@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>[TEST] 미디어위키 AI 자동 문서 생성기</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background-color: #f5f5f5; }
+        .container { background-color: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { color: #333; font-size: 24px; text-align: center; }
+        .warning { background-color: #fff3cd; color: #856404; padding: 10px; border-radius: 5px; font-size: 14px; margin-bottom: 20px; border: 1px solid #ffeeba; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: #555; }
+        input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        textarea { height: 120px; resize: vertical; }
+        button { background-color: #007bff; color: white; padding: 12px 20px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; font-weight: bold; }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #cccccc; cursor: not-allowed; }
+        #result-box { margin-top: 30px; padding: 20px; border: 1px solid #ddd; border-radius: 4px; background-color: #fafafa; display: none; }
+        .status-polling { color: #0056b3; font-weight: bold; }
+        .status-success { color: #28a745; font-weight: bold; }
+        .status-error { color: #dc3545; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>[TEST UI] 미디어위키 AI 문서 생성</h1>
+        <div class="warning">
+            <strong>⚠️ 테스트 코드 안내:</strong> 이 화면은 전체 파이프라인(프론트->API->Celery->AI->미디어위키)을 로컬에서 검증하기 위해 작성된 임시 UI입니다.
+        </div>
+
+        <form id="docForm">
+            <div class="form-group">
+                <label for="template_name">적용할 틀(Template) 이름 *</label>
+                <input type="text" id="template_name" name="template_name" list="template-list" placeholder="예: 인물정보" required>
+                <datalist id="template-list"></datalist>
+            </div>
+
+            <div class="form-group">
+                <label for="text">문서 설명 내용 (원본) *</label>
+                <textarea id="text" name="text" placeholder="문서에 들어갈 원본 내용을 자유롭게 작성해주세요." required></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="instruction">문서 작성 지시사항 (선택)</label>
+                <textarea id="instruction" name="instruction" placeholder="AI에게 특별히 지시할 내용이 있다면 적어주세요. (예: 사진 속 표의 내용을 중점적으로 추출해줘, 어투를 공식적으로 해줘 등)" style="height: 80px;"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="images">참고 이미지 (최대 4장 선택 가능)</label>
+                <input type="file" id="images" name="images" accept="image/*" multiple>
+                <small style="color: #666; display: block; margin-top: 5px;">* Ctrl(또는 Cmd) 키를 누르고 여러 장을 선택할 수 있습니다.</small>
+            </div>
+
+            <button type="submit" id="submitBtn">문서 자동 생성 시작</button>
+        </form>
+
+        <div id="result-box">
+            <h3>진행 상태</h3>
+            <p id="status-text">대기 중...</p>
+            <div id="result-content" style="margin-top: 15px; font-size: 14px; white-space: pre-wrap; background:#eee; padding:10px; border-radius:4px; display:none;"></div>
+            <a id="wiki-link" href="#" target="_blank" style="display:none; margin-top: 15px; color: #007bff; font-weight:bold; text-decoration: none;">[생성된 위키 문서 보러가기]</a>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('docForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const resultBox = document.getElementById('result-box');
+        const statusText = document.getElementById('status-text');
+        const resultContent = document.getElementById('result-content');
+        const wikiLink = document.getElementById('wiki-link');
+
+        async function loadTemplates() {
+            try {
+                const response = await fetch('/templates');
+                const templates = await response.json();
+                const datalist = document.getElementById('template-list');
+                templates.forEach(t => {
+                    const option = document.createElement('option');
+                    option.value = t.name;
+                    datalist.appendChild(option);
+                });
+            } catch (e) {
+                console.warn('틀 목록 로드 실패:', e);
+            }
+        }
+        loadTemplates();
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // 이미지 개수 체크 (최대 4장)
+            const imageInput = document.getElementById('images');
+            if (imageInput.files.length > 4) {
+                alert("이미지는 최대 4장까지만 업로드할 수 있습니다.");
+                return;
+            }
+            
+            // UI 초기화
+            submitBtn.disabled = true;
+            resultBox.style.display = 'block';
+            statusText.className = 'status-polling';
+            statusText.textContent = 'API로 데이터를 전송하고 있습니다...';
+            resultContent.style.display = 'none';
+            wikiLink.style.display = 'none';
+
+            const formData = new FormData(form);
+
+            try {
+                // 1. FastAPI 백엔드로 데이터 전송
+                const response = await fetch('/generate', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || data.message || '작업 등록에 실패했습니다.');
+                }
+
+                if (data.task_id) {
+                    statusText.textContent = `작업이 큐(Queue)에 등록되었습니다. (Task ID: ${data.task_id}) 대기 중...`;
+                    // 2. 상태 폴링 시작 (2초 간격)
+                    pollTaskStatus(data.task_id);
+                } else {
+                    throw new Error(data.message || '작업 등록에 실패했습니다.');
+                }
+            } catch (error) {
+                showError(`서버 연결 오류: ${error.message}`);
+            }
+        });
+
+        async function pollTaskStatus(taskId) {
+            try {
+                const response = await fetch(`/status/${taskId}`);
+                const data = await response.json();
+
+                if (data.status === 'SUCCESS') {
+                    // 완료 처리
+                    statusText.className = 'status-success';
+                    statusText.textContent = '문서 생성이 성공적으로 완료되었습니다!';
+                    
+                    resultContent.style.display = 'block';
+                    resultContent.textContent = JSON.stringify(data.result, null, 2);
+                    
+                    if (data.result.url) {
+                        wikiLink.href = data.result.url;
+                        wikiLink.style.display = 'inline-block';
+                    }
+                    submitBtn.disabled = false;
+                } 
+                else if (data.status === 'FAILURE') {
+                    showError(`작업 실패: ${data.error}`);
+                } 
+                else {
+                    const progressMsg = data.message ? ` — ${data.message}` : '';
+                    statusText.textContent = `AI가 문서를 생성 중입니다... (상태: ${data.status}${progressMsg})`;
+                    setTimeout(() => pollTaskStatus(taskId), 2000);
+                }
+            } catch (error) {
+                showError(`상태 조회 오류: ${error.message}`);
+            }
+        }
+
+        function showError(message) {
+            statusText.className = 'status-error';
+            statusText.textContent = message;
+            submitBtn.disabled = false;
+        }
+    </script>
+</body>
+</html>

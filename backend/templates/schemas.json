@@ -1,0 +1,17 @@
+{
+  "인물정보": {
+    "description": "인물 정보 문서 틀",
+    "required": ["이름"],
+    "optional": ["출생", "사망", "국적", "직업", "학력"]
+  },
+  "기관정보": {
+    "description": "기관·단체 정보 틀",
+    "required": ["기관명"],
+    "optional": ["설립", "해체", "소재지", "유형"]
+  },
+  "default": {
+    "description": "등록되지 않은 틀에 대한 기본 스키마",
+    "required": [],
+    "optional": []
+  }
+}

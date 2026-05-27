@@ -11,7 +11,10 @@
         .warning { background-color: #fff3cd; color: #856404; padding: 10px; border-radius: 5px; font-size: 14px; margin-bottom: 20px; border: 1px solid #ffeeba; }
         .form-group { margin-bottom: 20px; }
         label { display: block; font-weight: bold; margin-bottom: 8px; color: #555; }
-        input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        input[type="text"], textarea, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        select { background: white; }
+        .template-hint { font-size: 13px; color: #666; margin-top: 6px; min-height: 1.2em; }
+        .template-source { font-size: 12px; color: #888; }
         textarea { height: 120px; resize: vertical; }
         button { background-color: #007bff; color: white; padding: 12px 20px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; font-weight: bold; }
         button:hover { background-color: #0056b3; }
@@ -20,20 +23,48 @@
         .status-polling { color: #0056b3; font-weight: bold; }
         .status-success { color: #28a745; font-weight: bold; }
         .status-error { color: #dc3545; font-weight: bold; }
+        .status-warn { color: #e67e22; font-weight: bold; }
+        #log-box {
+            margin-top: 12px;
+            max-height: 280px;
+            overflow-y: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 12px;
+            line-height: 1.45;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 12px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>[TEST UI] 미디어위키 AI 문서 생성</h1>
+        <p style="text-align:center;margin-bottom:16px;"><a href="/dcimport">디시 import →</a></p>
         <div class="warning">
             <strong>⚠️ 테스트 코드 안내:</strong> 이 화면은 전체 파이프라인(프론트->API->Celery->AI->미디어위키)을 로컬에서 검증하기 위해 작성된 임시 UI입니다.
         </div>
 
         <form id="docForm">
             <div class="form-group">
-                <label for="template_name">적용할 틀(Template) 이름 *</label>
-                <input type="text" id="template_name" name="template_name" list="template-list" placeholder="예: 인물정보" required>
-                <datalist id="template-list"></datalist>
+                <label for="template_name">적용할 틀(Template) *</label>
+                <select id="template_name" name="template_name" required>
+                    <option value="">위키에서 틀 목록 불러오는 중...</option>
+                </select>
+                <p id="template-hint" class="template-hint"></p>
+                <p id="template-custom-wrap" style="display:none; margin-top:8px;">
+                    <label for="template_custom">직접 입력</label>
+                    <input type="text" id="template_custom" placeholder="틀 이름을 직접 입력">
+                </p>
+            </div>
+
+            <div class="form-group">
+                <label for="page_title">위키 문서 제목 *</label>
+                <input type="text" id="page_title" name="page_title" placeholder="저장할 미디어위키 문서의 제목" required>
+                <p class="template-hint">이 제목으로 위키에 페이지가 생성됩니다.</p>
             </div>
 
             <div class="form-group">
@@ -58,33 +89,109 @@
         <div id="result-box">
             <h3>진행 상태</h3>
             <p id="status-text">대기 중...</p>
+            <pre id="log-box">(작업 로그)</pre>
             <div id="result-content" style="margin-top: 15px; font-size: 14px; white-space: pre-wrap; background:#eee; padding:10px; border-radius:4px; display:none;"></div>
             <a id="wiki-link" href="#" target="_blank" style="display:none; margin-top: 15px; color: #007bff; font-weight:bold; text-decoration: none;">[생성된 위키 문서 보러가기]</a>
         </div>
     </div>
 
+    <script src="/static/task_status.js"></script>
     <script>
         const form = document.getElementById('docForm');
         const submitBtn = document.getElementById('submitBtn');
         const resultBox = document.getElementById('result-box');
-        const statusText = document.getElementById('status-text');
         const resultContent = document.getElementById('result-content');
         const wikiLink = document.getElementById('wiki-link');
+        const taskUI = initTaskStatusUI({
+            statusTextId: 'status-text',
+            logBoxId: 'log-box',
+            resultContentId: 'result-content',
+            wikiLinkId: 'wiki-link',
+            submitBtnId: 'submitBtn',
+        });
+        const templateSelect = document.getElementById('template_name');
+        const templateHint = document.getElementById('template-hint');
+        const templateCustomWrap = document.getElementById('template-custom-wrap');
+        const templateCustom = document.getElementById('template_custom');
+        let templateCatalog = [];
+
+        function updateTemplateHint(name) {
+            const t = templateCatalog.find(x => x.name === name);
+            if (!t) {
+                templateHint.textContent = '';
+                return;
+            }
+            const parts = [];
+            if (t.description) parts.push(t.description);
+            if (t.required?.length) parts.push(`필수: ${t.required.join(', ')}`);
+            if (t.optional?.length) parts.push(`선택: ${t.optional.join(', ')}`);
+            let src = t.source === 'wiki' ? '미디어위키' : '로컬 스키마';
+            if (t.has_template_data) src += ' + TemplateData';
+            else if (t.source === 'wiki') src += ' (TemplateData 없음 — 로컬 스키마 fallback)';
+            parts.push(`(${src})`);
+            templateHint.textContent = parts.join(' · ');
+        }
 
         async function loadTemplates() {
             try {
                 const response = await fetch('/templates');
                 const templates = await response.json();
-                const datalist = document.getElementById('template-list');
-                templates.forEach(t => {
-                    const option = document.createElement('option');
-                    option.value = t.name;
-                    datalist.appendChild(option);
-                });
+                templateCatalog = templates;
+                templateSelect.innerHTML = '<option value="">-- 틀을 선택하세요 --</option>';
+
+                const wikiTemplates = templates.filter(t => t.source === 'wiki');
+                const localOnly = templates.filter(t => t.source === 'local');
+
+                if (wikiTemplates.length) {
+                    const groupWiki = document.createElement('optgroup');
+                    groupWiki.label = '미디어위키 틀';
+                    wikiTemplates.forEach(t => {
+                        const opt = document.createElement('option');
+                        opt.value = t.name;
+                        opt.textContent = t.name;
+                        groupWiki.appendChild(opt);
+                    });
+                    templateSelect.appendChild(groupWiki);
+                }
+
+                if (localOnly.length) {
+                    const groupLocal = document.createElement('optgroup');
+                    groupLocal.label = '로컬 스키마 (위키에 없음)';
+                    localOnly.forEach(t => {
+                        const opt = document.createElement('option');
+                        opt.value = t.name;
+                        opt.textContent = t.name;
+                        groupLocal.appendChild(opt);
+                    });
+                    templateSelect.appendChild(groupLocal);
+                }
+
+                const optCustom = document.createElement('option');
+                optCustom.value = '__custom__';
+                optCustom.textContent = '직접 입력...';
+                templateSelect.appendChild(optCustom);
+
+                if (!templates.length) {
+                    templateSelect.innerHTML = '<option value="">등록된 틀이 없습니다</option>';
+                }
             } catch (e) {
+                templateSelect.innerHTML = '<option value="">틀 목록 로드 실패</option>';
                 console.warn('틀 목록 로드 실패:', e);
             }
         }
+
+        templateSelect.addEventListener('change', () => {
+            if (templateSelect.value === '__custom__') {
+                templateCustomWrap.style.display = 'block';
+                templateCustom.required = true;
+                templateHint.textContent = '위키에 없는 틀 이름을 직접 입력할 수 있습니다.';
+            } else {
+                templateCustomWrap.style.display = 'none';
+                templateCustom.required = false;
+                updateTemplateHint(templateSelect.value);
+            }
+        });
+
         loadTemplates();
 
         form.addEventListener('submit', async (e) => {
@@ -100,12 +207,23 @@
             // UI 초기화
             submitBtn.disabled = true;
             resultBox.style.display = 'block';
-            statusText.className = 'status-polling';
-            statusText.textContent = 'API로 데이터를 전송하고 있습니다...';
+            taskUI.setStatusClass('info');
+            taskUI.statusText.textContent = 'API로 데이터를 전송하고 있습니다...';
+            taskUI.renderLogs([]);
             resultContent.style.display = 'none';
             wikiLink.style.display = 'none';
 
             const formData = new FormData(form);
+            let templateName = templateSelect.value;
+            if (templateName === '__custom__') {
+                templateName = templateCustom.value.trim();
+                if (!templateName) {
+                    alert('틀 이름을 입력해 주세요.');
+                    submitBtn.disabled = false;
+                    return;
+                }
+            }
+            formData.set('template_name', templateName);
 
             try {
                 // 1. FastAPI 백엔드로 데이터 전송
@@ -121,54 +239,15 @@
                 }
 
                 if (data.task_id) {
-                    statusText.textContent = `작업이 큐(Queue)에 등록되었습니다. (Task ID: ${data.task_id}) 대기 중...`;
-                    // 2. 상태 폴링 시작 (2초 간격)
-                    pollTaskStatus(data.task_id);
+                    taskUI.statusText.textContent = `작업 큐 등록됨 (Task ID: ${data.task_id})`;
+                    taskUI.pollTaskStatus(data.task_id);
                 } else {
                     throw new Error(data.message || '작업 등록에 실패했습니다.');
                 }
             } catch (error) {
-                showError(`서버 연결 오류: ${error.message}`);
+                taskUI.showError(`서버 연결 오류: ${error.message}`);
             }
         });
-
-        async function pollTaskStatus(taskId) {
-            try {
-                const response = await fetch(`/status/${taskId}`);
-                const data = await response.json();
-
-                if (data.status === 'SUCCESS') {
-                    // 완료 처리
-                    statusText.className = 'status-success';
-                    statusText.textContent = '문서 생성이 성공적으로 완료되었습니다!';
-                    
-                    resultContent.style.display = 'block';
-                    resultContent.textContent = JSON.stringify(data.result, null, 2);
-                    
-                    if (data.result.url) {
-                        wikiLink.href = data.result.url;
-                        wikiLink.style.display = 'inline-block';
-                    }
-                    submitBtn.disabled = false;
-                } 
-                else if (data.status === 'FAILURE') {
-                    showError(`작업 실패: ${data.error}`);
-                } 
-                else {
-                    const progressMsg = data.message ? ` — ${data.message}` : '';
-                    statusText.textContent = `AI가 문서를 생성 중입니다... (상태: ${data.status}${progressMsg})`;
-                    setTimeout(() => pollTaskStatus(taskId), 2000);
-                }
-            } catch (error) {
-                showError(`상태 조회 오류: ${error.message}`);
-            }
-        }
-
-        function showError(message) {
-            statusText.className = 'status-error';
-            statusText.textContent = message;
-            submitBtn.disabled = false;
-        }
     </script>
 </body>
 </html>

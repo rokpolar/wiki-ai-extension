@@ -20,7 +20,8 @@ class Settings(BaseSettings):
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
 
     OPENROUTER_API_KEY: str = ""
-    AI_MODEL: str = "google/gemma-3-27b-it:free"
+    # AI_MODEL: str = "google/gemma-4-31b-it:free"
+    AI_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
 
     MW_SITE_URL: str = ""
     MW_BOT_USERNAME: str = ""
@@ -32,9 +33,17 @@ class Settings(BaseSettings):
     CELERY_TASK_SOFT_TIME_LIMIT: int = 300
     CELERY_TASK_TIME_LIMIT: int = 360
     CELERY_RESULT_EXPIRES: int = 86400
+    OPENROUTER_RETRY_DELAY_SEC: int = 10
 
     MAX_IMAGES: int = 4
     MAX_IMAGE_SIZE_BYTES: int = 10 * 1024 * 1024
+
+    DC_MAX_IMAGES: int = 10
+    DC_MAX_IMAGE_BYTES: int = 10 * 1024 * 1024
+    DC_FETCH_TIMEOUT: int = 15
+    DC_REQUEST_DELAY_SEC: float = 1.0
+
+    MW_PUBLIC_URL: str = ""
 
     @field_validator("PAGE_CONFLICT_POLICY")
     @classmethod

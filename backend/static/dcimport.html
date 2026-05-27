@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>[TEST] 디시인사이드 → 위키 import</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 700px; margin: 40px auto; padding: 20px; background-color: #f5f5f5; }
+        .container { background-color: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { color: #333; font-size: 24px; text-align: center; }
+        .nav { text-align: center; margin-bottom: 20px; }
+        .nav a { color: #007bff; text-decoration: none; margin: 0 10px; }
+        .warning { background-color: #fff3cd; color: #856404; padding: 10px; border-radius: 5px; font-size: 14px; margin-bottom: 20px; border: 1px solid #ffeeba; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: #555; }
+        input[type="text"], input[type="url"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        textarea { height: 80px; resize: vertical; }
+        button { background-color: #28a745; color: white; padding: 12px 20px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; font-weight: bold; }
+        button:hover { background-color: #218838; }
+        button:disabled { background-color: #cccccc; cursor: not-allowed; }
+        #result-box { margin-top: 30px; padding: 20px; border: 1px solid #ddd; border-radius: 4px; background-color: #fafafa; display: none; }
+        .status-polling { color: #0056b3; font-weight: bold; }
+        .status-success { color: #28a745; font-weight: bold; }
+        .status-error { color: #dc3545; font-weight: bold; }
+        .status-warn { color: #e67e22; font-weight: bold; }
+        #log-box {
+            margin-top: 12px;
+            max-height: 280px;
+            overflow-y: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 12px;
+            line-height: 1.45;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 12px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+        }
+        .example { font-size: 13px; color: #666; margin-top: 6px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>디시인사이드 → 위키 import</h1>
+        <div class="nav">
+            <a href="/">틀 기반 생성</a>
+            <a href="/docs">API 문서</a>
+        </div>
+        <div class="warning">
+            디시인사이드 <strong>gall.dcinside.com</strong> 글 URL만 지원합니다. AI가 본문·이미지를 위키 문서로 변환한 뒤 업로드합니다.
+        </div>
+
+        <form id="importForm">
+            <div class="form-group">
+                <label for="url">디시 글 URL *</label>
+                <input type="url" id="url" name="url" required
+                    placeholder="https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1626743">
+                <div class="example">예: SFF 갤러리 글 URL (mgallery/mini/board 지원)</div>
+            </div>
+
+            <div class="form-group">
+                <label for="instruction">추가 지시 (선택)</label>
+                <textarea id="instruction" name="instruction" placeholder="예: 비교 결과를 wikitable로 정리해줘"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="page_title">위키 제목 강제 (선택)</label>
+                <input type="text" id="page_title" name="page_title" placeholder="비우면 AI/원글 제목 사용">
+            </div>
+
+            <button type="submit" id="submitBtn">import 시작</button>
+        </form>
+
+        <div id="result-box">
+            <h3>진행 상태</h3>
+            <p id="status-text">대기 중...</p>
+            <pre id="log-box">(작업 로그)</pre>
+            <div id="result-content" style="margin-top: 15px; font-size: 14px; white-space: pre-wrap; background:#eee; padding:10px; border-radius:4px; display:none;"></div>
+            <a id="wiki-link" href="#" target="_blank" style="display:none; margin-top: 15px; color: #007bff; font-weight:bold; text-decoration: none;">[생성된 위키 문서 보러가기]</a>
+            <a id="source-link" href="#" target="_blank" style="display:none; margin-top: 10px; color: #666; text-decoration: none;">[디시 원문 보기]</a>
+        </div>
+    </div>
+
+    <script src="/static/task_status.js"></script>
+    <script>
+        const form = document.getElementById('importForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const resultBox = document.getElementById('result-box');
+        const resultContent = document.getElementById('result-content');
+        const wikiLink = document.getElementById('wiki-link');
+        const sourceLink = document.getElementById('source-link');
+        const taskUI = initTaskStatusUI({
+            statusTextId: 'status-text',
+            logBoxId: 'log-box',
+            resultContentId: 'result-content',
+            wikiLinkId: 'wiki-link',
+            sourceLinkId: 'source-link',
+            submitBtnId: 'submitBtn',
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            submitBtn.disabled = true;
+            resultBox.style.display = 'block';
+            taskUI.setStatusClass('info');
+            taskUI.statusText.textContent = 'API로 URL을 전송하고 있습니다...';
+            taskUI.renderLogs([]);
+            resultContent.style.display = 'none';
+            wikiLink.style.display = 'none';
+            sourceLink.style.display = 'none';
+
+            const payload = {
+                url: document.getElementById('url').value.trim(),
+                instruction: document.getElementById('instruction').value.trim() || null,
+                page_title: document.getElementById('page_title').value.trim() || null,
+            };
+
+            try {
+                const response = await fetch('/import/dcinside', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || '작업 등록에 실패했습니다.');
+                }
+                if (data.task_id) {
+                    taskUI.statusText.textContent = `작업 등록됨 (Task ID: ${data.task_id})`;
+                    taskUI.pollTaskStatus(data.task_id);
+                } else {
+                    throw new Error('task_id가 없습니다.');
+                }
+            } catch (error) {
+                taskUI.showError(`오류: ${error.message}`);
+            }
+        });
+    </script>
+</body>
+</html>

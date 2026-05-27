@@ -34,7 +34,8 @@ docker compose up --build
 | 변수 | 필수 | 설명 |
 |------|------|------|
 | `OPENROUTER_API_KEY` | ✅ | OpenRouter API 키 |
-| `AI_MODEL` | | 사용할 AI 모델 (기본: `google/gemma-3-27b-it:free`) |
+| `AI_MODEL` | | 사용할 AI 모델 (기본: `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`) |
+| `OPENROUTER_RETRY_DELAY_SEC` | | OpenRouter 실패 시 재시도 간격 초 (기본: `10`) |
 | `MW_SITE_URL` | | 위키 API URL (예: `https://wiki.example.com/w/`) |
 | `MW_BOT_USERNAME` | | 봇 사용자명 |
 | `MW_BOT_PASSWORD` | | 봇 비밀번호 |
@@ -48,14 +49,23 @@ MW 설정이 placeholder이거나 `MOCK_MODE=true`이면 실제 위키 업로드
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
 | `GET` | `/health` | Redis 연결 상태 확인 |
-| `GET` | `/templates` | 등록된 틀 스키마 목록 |
-| `POST` | `/generate` | 문서 생성 작업 큐 등록 |
+| `GET` | `/templates` | 미디어위키 틀 목록 + 로컬 스키마 (병합) |
+| `POST` | `/generate` | 문서 생성 작업 큐 등록 (틀 기반) |
+| `POST` | `/import/dcinside` | 디시인사이드 글 URL → 위키 문서 import |
 | `GET` | `/status/{task_id}` | 작업 상태·결과 조회 |
+| `GET` | `/dcimport` | 디시 import 테스트 UI |
+
+### POST /import/dcinside (application/json)
+
+- `url` (필수): `gall.dcinside.com` 디시 글 URL
+- `instruction` (선택): AI 추가 지시
+- `page_title` (선택): 위키 제목 강제
 
 ### POST /generate (multipart/form-data)
 
 - `text` (필수): 원본 설명
 - `template_name` (필수): 미디어위키 틀 이름
+- `page_title` (필수): 저장할 위키 문서 제목
 - `instruction` (선택): AI 추가 지시사항
 - `images` (선택): 참고 이미지, 최대 4장
 

@@ -1,29 +1,45 @@
 import base64
+from contextlib import asynccontextmanager
 
 import redis
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from ai_client import detect_image_mime
+from dcinside.errors import InvalidDcUrlError
+from dcinside.url_validator import parse_dc_url
 from config import settings
-from schemas import ErrorResponse, GenerateResponse, HealthResponse, TaskStatusResponse, TemplateInfo
-from template_loader import list_templates
-from worker import celery_app, generate_wiki_doc_task
-from celery.result import AsyncResult
-
-app = FastAPI(
-    title="MediaWiki AI Auto-Doc API",
-    description="AI 기반 미디어위키 자동 문서 생성 API",
+from schemas import (
+    DcImportRequest,
+    ErrorResponse,
+    GenerateResponse,
+    HealthResponse,
+    TaskStatusResponse,
+    TemplateInfo,
 )
+from template_service import list_templates_for_ui
+from worker import celery_app, generate_wiki_doc_task, import_dcinside_task
+from celery.result import AsyncResult
+from task_status import build_task_status
 
 
-@app.on_event("startup")
-def validate_settings_on_startup():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     if not settings.has_valid_openrouter_key:
         print(
             "WARNING: OPENROUTER_API_KEY가 설정되지 않았습니다. "
             "/generate 호출 시 오류가 발생합니다."
         )
+    yield
+
+
+app = FastAPI(
+    title="MediaWiki AI Auto-Doc API",
+    description="AI 기반 미디어위키 자동 문서 생성 API",
+    lifespan=lifespan,
+)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 def _error_response(status_code: int, code: str, message: str) -> JSONResponse:
@@ -55,7 +71,36 @@ async def serve_test_ui():
 
 @app.get("/templates", response_model=list[TemplateInfo])
 async def get_templates():
-    return [TemplateInfo(name=t["name"], **{k: v for k, v in t.items() if k != "name"}) for t in list_templates()]
+    return [TemplateInfo(**t) for t in list_templates_for_ui()]
+
+
+@app.get("/dcimport")
+async def serve_dcimport_ui():
+    return FileResponse("static/dcimport.html")
+
+
+@app.post("/import/dcinside", response_model=GenerateResponse, responses={400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+async def import_dcinside_post(body: DcImportRequest):
+    try:
+        parse_dc_url(body.url)
+    except InvalidDcUrlError as exc:
+        return _error_response(400, exc.code, str(exc))
+
+    try:
+        settings.validate_openrouter_key()
+    except ValueError as exc:
+        return _error_response(503, "MISSING_API_KEY", str(exc))
+
+    try:
+        task = import_dcinside_task.delay(
+            url=body.url.strip(),
+            instruction=body.instruction,
+            page_title=body.page_title,
+        )
+    except redis.RedisError as exc:
+        return _error_response(503, "QUEUE_UNAVAILABLE", f"Celery 큐 연결 실패: {exc}")
+
+    return GenerateResponse(task_id=task.id)
 
 
 @app.post("/generate", response_model=GenerateResponse, responses={400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
@@ -63,12 +108,15 @@ async def generate_document(
     text: str = Form(..., description="사용자가 입력한 문서 설명"),
     instruction: str = Form(None, description="문서 작성에 대한 추가 지시사항"),
     template_name: str = Form(..., description="적용할 미디어위키 틀 이름"),
+    page_title: str = Form(None, description="저장할 위키 문서 제목 (필수)"),
     images: list[UploadFile] = File(default=[]),
 ):
     if not text.strip():
         return _error_response(400, "EMPTY_TEXT", "text는 비어 있을 수 없습니다.")
     if not template_name.strip():
         return _error_response(400, "EMPTY_TEMPLATE", "template_name은 비어 있을 수 없습니다.")
+    if not (page_title and page_title.strip()):
+        return _error_response(400, "EMPTY_PAGE_TITLE", "page_title은 비어 있을 수 없습니다.")
 
     try:
         settings.validate_openrouter_key()
@@ -104,6 +152,7 @@ async def generate_document(
             text=text,
             instruction=instruction,
             template_name=template_name,
+            page_title=page_title.strip(),
             images=images_data,
         )
     except redis.RedisError as exc:
@@ -115,24 +164,4 @@ async def generate_document(
 @app.get("/status/{task_id}", response_model=TaskStatusResponse, responses={404: {"model": ErrorResponse}})
 async def get_task_status(task_id: str):
     task_result = AsyncResult(task_id, app=celery_app)
-
-    if task_result.status == "PENDING" and task_result.result is None:
-        # Celery는 존재하지 않는 task_id도 PENDING으로 반환할 수 있음
-        backend = celery_app.backend
-        if hasattr(backend, "get_task_meta"):
-            meta = backend.get_task_meta(task_id)
-            if meta.get("status") == "PENDING" and not meta.get("result") and meta.get("date_done") is None:
-                pass
-
-    response = TaskStatusResponse(task_id=task_id, status=task_result.status)
-
-    if task_result.status == "PROGRESS":
-        meta = task_result.info or {}
-        if isinstance(meta, dict):
-            response.message = meta.get("message")
-    elif task_result.status == "SUCCESS":
-        response.result = task_result.result
-    elif task_result.status == "FAILURE":
-        response.error = str(task_result.info)
-
-    return response
+    return TaskStatusResponse(**build_task_status(task_id, task_result, celery_app))

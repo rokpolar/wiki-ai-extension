@@ -5,7 +5,7 @@ services:
     image: redis:alpine
     container_name: autodocs_redis
     ports:
-      - "6379:6379"
+      - "49216:6379"
     restart: always
 
   api:
@@ -34,6 +34,8 @@ services:
     command: celery -A worker.celery_app worker --loglevel=info --concurrency=1
     volumes:
       - ./backend:/app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0

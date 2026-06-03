@@ -8,6 +8,16 @@
     <script>
       window.AI_EXTENSION_BASE = "{{AI_EXTENSION_BASE}}";
       window.AUTODOCS_BASE = window.AI_EXTENSION_BASE;
+      (function () {
+        var saved = localStorage.getItem("ai-extension-theme");
+        var theme =
+          saved === "light" || saved === "dark"
+            ? saved
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+      })();
     </script>
   </head>
   <body>

@@ -36,7 +36,7 @@ sudo docker run --rm \
   -v "$BUILD:/out" \
   -w /app \
   node:22-bookworm \
-  bash -lc 'rm -rf node_modules && npm ci && npm run build && cp -a ../ai_extension_build/. /out/'
+  bash -lc 'rm -rf node_modules && npm ci && npm run build && node scripts/verify-ui-chrome.js && cp -a ../ai_extension_build/. /out/'
 
 log "Deploying to FastAPI static ..."
 mkdir -p "$STATIC/ai-extension-ui"

@@ -2,8 +2,10 @@
   import { onMount } from "svelte";
   import FileDropzone from "./FileDropzone.svelte";
   import StatusPanel from "./StatusPanel.svelte";
+  import { applyTheme, resolveInitialTheme, toggleTheme as flipTheme } from "./theme.js";
 
   const base = window.AI_EXTENSION_BASE || window.AUTODOCS_BASE || "";
+  const wikiHome = `${window.location.origin}/`;
   const navItems = [
     { path: "/", label: "새 문서 생성" },
     { path: "/dcimport", label: "디시 import" },
@@ -45,6 +47,12 @@
 
   let submitBusy = false;
   let status = createEmptyStatus();
+  let theme = resolveInitialTheme();
+
+  // 라이트/다크 테마를 토글하고 위키 skin-theme와 동기화합니다
+  function toggleTheme() {
+    theme = flipTheme(theme);
+  }
 
   // 현재 URL에서 앱 라우트 경로를 계산합니다
   function currentRoute() {
@@ -306,6 +314,7 @@
 
   // 마운트 시 인증·설정·드래프트를 복원합니다
   onMount(async () => {
+    theme = applyTheme(resolveInitialTheme());
     await checkAuth();
     if (route !== "/login") {
       loadTemplates();
@@ -508,6 +517,17 @@
 </svelte:head>
 
 {#if route === "/login"}
+  <div class="floating-actions">
+    <a class="wiki-back-btn wiki-back-btn-floating" href={wikiHome}>sffwiki로 돌아가기</a>
+    <button
+      type="button"
+      class="theme-toggle theme-toggle-floating"
+      on:click={toggleTheme}
+      aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+    >
+      {theme === "dark" ? "라이트" : "다크"}
+    </button>
+  </div>
   <main class="login-page">
     <section class="login-panel">
       <div class="brand-mark">SFF Wiki</div>
@@ -564,7 +584,17 @@
           <p class="eyebrow">SFF Wiki 자동 문서화</p>
           <h1>{route === "/dcimport" ? "디시인사이드 import" : route === "/append" ? "기존 문서에 내용 추가" : "새 위키 문서 생성"}</h1>
         </div>
-        <div class="mode-chip">브라우저 테마 연동</div>
+        <div class="header-actions">
+          <a class="wiki-back-btn" href={wikiHome}>sffwiki로 돌아가기</a>
+          <button
+            type="button"
+            class="theme-toggle"
+            on:click={toggleTheme}
+            aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+          >
+            {theme === "dark" ? "라이트" : "다크"}
+          </button>
+        </div>
       </header>
 
       {#if route === "/dcimport"}

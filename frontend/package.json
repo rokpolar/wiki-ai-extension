@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "postbuild": "node scripts/postbuild.js"
+    "postbuild": "node scripts/postbuild.js && node scripts/verify-ui-chrome.js"
   },
   "dependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.3",

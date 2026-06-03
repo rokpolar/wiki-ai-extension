@@ -4,7 +4,7 @@
 
 공개 URL: `https://sffwiki.org/ai-extension/`
 
-GitHub: [rokpolar/wiki-ai-extention](https://github.com/rokpolar/wiki-ai-extention) (private)
+GitHub: [rokpolar/wiki-ai-extension](https://github.com/rokpolar/wiki-ai-extension) (private)
 
 ## 레포 구조
 

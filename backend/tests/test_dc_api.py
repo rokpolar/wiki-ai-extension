@@ -8,12 +8,15 @@ client = TestClient(app)
 
 
 def test_dcimport_ui_served():
+    """디시 import UI 페이지가 정상 서빙되는지 검증한다."""
     response = client.get("/dcimport")
     assert response.status_code == 200
-    assert "디시인사이드" in response.text
+    assert "AI Extension" in response.text
+    assert 'id="app"' in response.text
 
 
 def test_import_dcinside_rejects_invalid_url():
+    """잘못된 DC URL은 INVALID_DC_URL 오류를 반환하는지 검증한다."""
     response = client.post(
         "/import/dcinside",
         json={"url": "https://example.com/not-dc"},
@@ -24,6 +27,7 @@ def test_import_dcinside_rejects_invalid_url():
 
 @patch("main.import_dcinside_task.delay")
 def test_import_dcinside_queues_task(mock_delay, monkeypatch):
+    """유효한 DC import 요청이 Celery 작업을 큐잉하는지 검증한다."""
     monkeypatch.setattr("main.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
     mock_delay.return_value.id = "dc-task-id"
     response = client.post(

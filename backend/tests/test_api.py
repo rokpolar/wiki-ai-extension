@@ -9,6 +9,7 @@ client = TestClient(app)
 
 
 def test_health_endpoint():
+    """헬스 엔드포인트가 상태·Redis·mock 모드를 반환하는지 검증한다."""
     response = client.get("/health")
     assert response.status_code == 200
     data = response.json()
@@ -18,6 +19,7 @@ def test_health_endpoint():
 
 
 def test_templates_endpoint():
+    """템플릿 목록 API가 배열 형태로 응답하는지 검증한다."""
     response = client.get("/templates")
     assert response.status_code == 200
     data = response.json()
@@ -27,16 +29,36 @@ def test_templates_endpoint():
         assert "source" in data[0]
 
 
-def test_generate_rejects_empty_text():
+def test_generate_rejects_no_input():
+    """입력이 없으면 generate가 NO_INPUT 오류를 반환하는지 검증한다."""
     response = client.post(
         "/generate",
         data={"text": "  ", "template_name": "인물정보", "page_title": "테스트"},
     )
     assert response.status_code == 400
-    assert response.json()["code"] == "EMPTY_TEXT"
+    assert response.json()["code"] == "NO_INPUT"
+
+
+@patch("main.generate_wiki_doc_task.delay")
+def test_generate_allows_empty_text_with_instruction(mock_delay, monkeypatch):
+    """instruction만 있어도 generate 작업을 큐에 넣을 수 있는지 검증한다."""
+    monkeypatch.setattr("main.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
+    mock_delay.return_value.id = "test-task-id"
+    response = client.post(
+        "/generate",
+        data={
+            "text": "",
+            "instruction": "사진 속 제품 스펙을 표로 정리해줘",
+            "template_name": "인물정보",
+            "page_title": "테스트",
+        },
+    )
+    assert response.status_code == 200
+    assert mock_delay.call_args.kwargs["text"] == ""
 
 
 def test_generate_rejects_empty_page_title():
+    """페이지 제목이 비어 있으면 EMPTY_PAGE_TITLE 오류를 반환하는지 검증한다."""
     response = client.post(
         "/generate",
         data={"text": "내용", "template_name": "인물정보", "page_title": "  "},
@@ -47,6 +69,7 @@ def test_generate_rejects_empty_page_title():
 
 @patch("main.generate_wiki_doc_task.delay")
 def test_generate_queues_task(mock_delay, monkeypatch):
+    """유효한 generate 요청이 Celery 작업을 큐잉하는지 검증한다."""
     monkeypatch.setattr("main.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
     mock_delay.return_value.id = "test-task-id"
     response = client.post(

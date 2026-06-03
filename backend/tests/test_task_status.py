@@ -11,6 +11,7 @@ _shared_fake = fakeredis.FakeRedis(decode_responses=True)
 
 @patch.object(task_progress, "_redis_client", lambda: _shared_fake)
 def test_append_and_get_task_logs():
+    """작업 로그를 Redis에 추가·조회하는지 검증한다."""
     task_id = "test-log-task-001"
     task_progress.append_task_log(task_id, "첫 로그", level="info", step="start")
     task_progress.append_task_log(task_id, "에러 발생", level="error", step="ai")
@@ -22,6 +23,7 @@ def test_append_and_get_task_logs():
 
 @patch.object(task_progress, "_redis_client", lambda: _shared_fake)
 def test_build_task_status_retry():
+    """RETRY 상태 작업의 상태 페이로드와 재시도 메시지를 검증한다."""
     task_result = MagicMock()
     task_result.status = "RETRY"
     task_result.info = "HTTPError('429 Too Many Requests')"

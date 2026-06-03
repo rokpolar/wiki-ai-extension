@@ -1,0 +1,33 @@
+services:
+  mariadb:
+    image: mariadb:latest
+    container_name: mariadb
+    restart: unless-stopped
+    env_file:
+      - .env
+    # DB는 sffwiki 컨테이너가 도커 네트워크(서비스명 mariadb)로만 접근하므로 호스트 포트를 공개하지 않음
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: sffwiki
+      MYSQL_USER: sffwikibot
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+
+  sffwiki:
+    image: mediawiki:1.45
+    container_name: sffwiki
+    restart: unless-stopped
+    # 127.0.0.1 = 호스트 nginx 리버스프록시용, 172.17.0.1 = autodocs 워커(host.docker.internal)용. 공개 인터페이스(0.0.0.0)에는 바인딩하지 않음
+    ports:
+      - "127.0.0.1:54321:80"
+      - "172.17.0.1:54321:80"
+    depends_on:
+      - mariadb
+    volumes:
+      - ./LocalSettings.php:/var/www/html/LocalSettings.php
+      - ./images:/var/www/html/images
+      - ./extensions:/var/www/html/extensions
+
+volumes:
+  db_data:

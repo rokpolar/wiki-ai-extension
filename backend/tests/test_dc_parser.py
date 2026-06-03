@@ -7,6 +7,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "dcinside" / "sff_1626743.html"
 
 
 def test_parse_sff_fixture():
+    """SFF 갤러리 HTML 픽스처에서 게시글·이미지·본문을 파싱하는지 검증한다."""
     html = FIXTURE.read_text(encoding="utf-8")
     parts = DcUrlParts(
         gallery_type="mgallery",
@@ -29,6 +30,7 @@ def test_parse_sff_fixture():
 
 
 def test_body_text_excludes_dccon_numbers():
+    """본문 텍스트에서 디시콘 번호 줄을 제외하는지 검증한다."""
     html = FIXTURE.read_text(encoding="utf-8")
     parts = DcUrlParts("mgallery", "sff", 1626743, "https://example.com")
     post = parse_dc_post(html, parts)

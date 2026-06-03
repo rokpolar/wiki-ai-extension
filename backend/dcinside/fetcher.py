@@ -5,7 +5,7 @@ from dcinside.errors import DcFetchError
 
 DEFAULT_HEADERS = {
     "User-Agent": (
-        "Mozilla/5.0 (compatible; AutoDocsBot/1.0; +https://github.com/rokpolar/autodocs)"
+        "Mozilla/5.0 (compatible; WikiAIExtensionBot/1.0; +https://sffwiki.org/ai-extension)"
     ),
     "Accept-Language": "ko-KR,ko;q=0.9",
     "Referer": "https://gall.dcinside.com/",
@@ -13,6 +13,7 @@ DEFAULT_HEADERS = {
 
 
 def fetch_post_html(url: str) -> str:
+    """디시인사이드 글 URL에서 HTML 본문을 HTTP로 가져옵니다."""
     try:
         response = requests.get(
             url,

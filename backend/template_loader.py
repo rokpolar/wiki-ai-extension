@@ -1,47 +1,3 @@
-import json
-from pathlib import Path
-
-_SCHEMAS_PATH = Path(__file__).parent / "templates" / "schemas.json"
-_cached_schemas: dict | None = None
-
-
-def load_schemas() -> dict:
-    global _cached_schemas
-    if _cached_schemas is None:
-        with open(_SCHEMAS_PATH, encoding="utf-8") as f:
-            _cached_schemas = json.load(f)
-    return _cached_schemas
-
-
-def get_template_schema(template_name: str) -> dict:
-    schemas = load_schemas()
-    return schemas.get(template_name, schemas["default"])
-
-
-def list_templates() -> list[dict]:
-    schemas = load_schemas()
-    return [
-        {"name": name, **schema}
-        for name, schema in schemas.items()
-        if name != "default"
-    ]
-
-
-def build_schema_prompt_section(template_name: str) -> str:
-    schema = get_template_schema(template_name)
-    required = schema.get("required", [])
-    optional = schema.get("optional", [])
-
-    parts = [f"틀 '{template_name}' 필드 가이드 (로컬 스키마):"]
-    if required:
-        parts.append(f"- 필수 fields 키: {', '.join(required)}")
-    if optional:
-        parts.append(f"- 선택 fields 키: {', '.join(optional)}")
-    if not required and not optional:
-        parts.append("- 원본 내용에서 틀에 적합한 key-value를 자유롭게 추출하세요.")
-    return "\n".join(parts)
-
-
 def build_templatedata_prompt_section(template_name: str, td: dict) -> str:
     """미디어위키 TemplateData에서 추출한 파라미터 정의로 프롬프트 섹션을 구성합니다."""
     parts = [f"틀 '{template_name}' 필드 가이드 (MediaWiki TemplateData):"]
@@ -91,8 +47,18 @@ def build_templatedata_prompt_section(template_name: str, td: dict) -> str:
     return "\n".join(parts)
 
 
+def build_generic_prompt_section(template_name: str) -> str:
+    """TemplateData 없을 때 AI용 일반 틀 필드 가이드 프롬프트를 만듭니다."""
+    parts = [f"틀 '{template_name}' 필드 가이드:"]
+    parts.append(
+        "- 위키 TemplateData가 없으므로, 원본 내용에서 틀에 맞는 key-value를 추출하세요. "
+        "추측으로 새 키를 만들지 말고, 확실한 정보만 넣으세요."
+    )
+    return "\n".join(parts)
+
+
 def build_field_prompt_section(template_name: str, templatedata: dict | None = None) -> str:
-    """TemplateData가 있으면 그것을, 없으면 로컬 스키마를 사용합니다."""
+    """TemplateData 유무에 따라 적절한 틀 필드 프롬프트 섹션을 선택합니다."""
     if templatedata and templatedata.get("params"):
         return build_templatedata_prompt_section(template_name, templatedata)
-    return build_schema_prompt_section(template_name)
+    return build_generic_prompt_section(template_name)

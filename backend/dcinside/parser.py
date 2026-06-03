@@ -11,16 +11,19 @@ SKIP_IMG_ALT_PATTERN = re.compile(r"^\d{1,3}$")
 
 
 def _extract_gallery_name(page_title: str, fallback_id: str) -> str:
+    """HTML 페이지 제목에서 갤러리 표시 이름을 추출합니다."""
     if " - " in page_title:
         return page_title.rsplit(" - ", 1)[-1].strip()
     return fallback_id
 
 
 def _clean_title(raw: str) -> str:
+    """게시글 제목 문자열의 앞뒤 공백을 제거합니다."""
     return raw.strip()
 
 
 def _is_dccon_image(img: Tag) -> bool:
+    """이미지 태그가 디시콘·로딩 플레이스홀더인지 판별합니다."""
     src = (img.get("src") or "").lower()
     if any(marker in src for marker in DCCON_SRC_MARKERS):
         return True
@@ -31,6 +34,7 @@ def _is_dccon_image(img: Tag) -> bool:
 
 
 def _extract_attachments(soup: BeautifulSoup) -> list[tuple[str, str]]:
+    """HTML에서 첨부파일 다운로드 URL과 파일명 목록을 추출합니다."""
     attachments: list[tuple[str, str]] = []
     for link in soup.select(".appending_file a[href]"):
         href = link.get("href") or ""
@@ -41,11 +45,13 @@ def _extract_attachments(soup: BeautifulSoup) -> list[tuple[str, str]]:
 
 
 def _walk_write_div(write_div: Tag) -> tuple[str, list[DcImage]]:
+    """write_div DOM을 순회해 본문 텍스트와 이미지 목록을 만듭니다."""
     lines: list[str] = []
     images: list[DcImage] = []
     image_order = 0
 
     def append_line(text: str) -> None:
+        """중복 없이 본문 줄 목록에 텍스트 한 줄을 추가합니다."""
         text = text.strip()
         if not text:
             return
@@ -54,6 +60,7 @@ def _walk_write_div(write_div: Tag) -> tuple[str, list[DcImage]]:
         lines.append(text)
 
     def handle_node(node) -> None:
+        """DOM 노드 하나를 처리해 텍스트·이미지 플레이스홀더를 반영합니다."""
         nonlocal image_order
 
         if isinstance(node, NavigableString):
@@ -137,6 +144,7 @@ def _walk_write_div(write_div: Tag) -> tuple[str, list[DcImage]]:
 
 
 def parse_dc_post(html: str, parts: DcUrlParts) -> DcPostData:
+    """디시 글 HTML을 파싱해 DcPostData 구조로 변환합니다."""
     soup = BeautifulSoup(html, "html.parser")
 
     title_el = soup.select_one("h3.title .title_subject")

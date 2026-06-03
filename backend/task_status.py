@@ -1,9 +1,11 @@
 from celery.result import AsyncResult
 
+from job_queue import get_queue_id_for_task
 from task_progress import get_task_logs
 
 
 def _format_error(info) -> str | None:
+    """Celery 예외 정보를 사용자용 오류 문자열로 변환한다."""
     if info is None:
         return None
     if isinstance(info, dict):
@@ -12,6 +14,7 @@ def _format_error(info) -> str | None:
 
 
 def _get_backend_meta(celery_app, task_id: str) -> dict:
+    """Celery result backend에서 작업 메타데이터를 읽는다."""
     try:
         return celery_app.backend.get_task_meta(task_id) or {}
     except Exception:
@@ -19,6 +22,7 @@ def _get_backend_meta(celery_app, task_id: str) -> dict:
 
 
 def build_task_status(task_id: str, task_result: AsyncResult, celery_app) -> dict:
+    """AsyncResult로 작업 상태·로그·재시도 정보 dict를 조립한다."""
     status = task_result.status
     logs = get_task_logs(task_id)
     backend_meta = _get_backend_meta(celery_app, task_id)
@@ -35,6 +39,7 @@ def build_task_status(task_id: str, task_result: AsyncResult, celery_app) -> dic
 
     payload = {
         "task_id": task_id,
+        "queue_id": get_queue_id_for_task(task_id),
         "status": status,
         "message": None,
         "step": None,
@@ -91,7 +96,12 @@ def build_task_status(task_id: str, task_result: AsyncResult, celery_app) -> dic
         err = _format_error(task_result.info)
         payload["last_error"] = err
         payload["error"] = err
-        payload["message"] = f"작업 실패 — {err}" if err else "작업 실패"
+        payload["message"] = (
+            f"작업 실패 — {err}. 입력 내용은 대기열에 보관되어 있습니다. "
+            "잠시 후 '다시 시도'를 눌러 재실행할 수 있습니다."
+            if err else
+            "작업 실패. 입력 내용은 대기열에 보관되어 있습니다."
+        )
         payload["step"] = "failed"
         payload["level"] = "error"
         traceback = backend_meta.get("traceback")

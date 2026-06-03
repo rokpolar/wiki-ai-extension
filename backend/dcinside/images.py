@@ -14,6 +14,7 @@ LOADING_MARKERS = ("gallview_loading", "loading_ori.gif", "loading_btntype")
 
 
 def resolve_image_url(src: str | None, data_original: str | None) -> str | None:
+    """img 태그 속성에서 실제 디시 이미지 URL을 골라 반환합니다."""
     for candidate in (data_original, src):
         if not candidate:
             continue
@@ -25,6 +26,7 @@ def resolve_image_url(src: str | None, data_original: str | None) -> str | None:
 
 
 def _image_key(url: str) -> str | None:
+    """이미지·첨부 URL의 no 쿼리 값으로 매칭용 키를 추출합니다."""
     parsed = urlparse(url)
     query = parse_qs(parsed.query)
     no_values = query.get("no")
@@ -34,7 +36,7 @@ def _image_key(url: str) -> str | None:
 
 
 def match_attachment_filenames(images: list[DcImage], attachments: list[tuple[str, str]]) -> None:
-    """attachments: (download_url, filename)"""
+    """첨부파일 이름을 DcImage 목록의 filename 필드에 맞춥니다."""
     attachment_names = [filename for _, filename in attachments]
 
     if len(attachment_names) == len(images):
@@ -55,6 +57,7 @@ def match_attachment_filenames(images: list[DcImage], attachments: list[tuple[st
 
 
 def download_images(images: list[DcImage]) -> tuple[list[dict], list[str]]:
+    """디시 이미지를 다운로드해 base64·MIME 메타 dict 목록으로 반환합니다."""
     downloaded: list[dict] = []
     warnings: list[str] = []
     limit = settings.DC_MAX_IMAGES

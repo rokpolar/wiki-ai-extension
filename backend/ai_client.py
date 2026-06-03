@@ -6,6 +6,7 @@ from template_loader import build_field_prompt_section
 
 
 def detect_image_mime(content: bytes, content_type: str | None = None) -> str:
+    """바이트 시그니처와 Content-Type으로 이미지 MIME을 판별한다."""
     if content_type and content_type.startswith("image/"):
         return content_type
     if content.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -20,6 +21,7 @@ def detect_image_mime(content: bytes, content_type: str | None = None) -> str:
 
 
 def _parse_json_response(raw: str) -> dict:
+    """AI 응답 문자열에서 JSON 객체를 파싱한다."""
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
@@ -34,23 +36,29 @@ def _parse_json_response(raw: str) -> dict:
 
 
 def _build_system_prompt(template_name: str, templatedata: dict | None = None) -> str:
+    """틀 필드 추출용 OpenRouter 시스템 프롬프트를 생성한다."""
     schema_section = build_field_prompt_section(template_name, templatedata)
     return (
         "너는 미디어위키 문서 작성 어시스턴트야. "
-        f"주어진 사진(최대 4장)과 글, 그리고 사용자의 지시사항을 분석하여 '{template_name}' 틀(Template)에 들어갈 변수 값을 추출해. "
+        f"주어진 사진(최대 4장)과 글, 그리고 사용자의 지시사항을 종합적으로 분석하여 '{template_name}' 틀(Template)에 들어갈 변수 값과 문서 본문을 작성해. "
+        "사용자 입력 텍스트를 그대로 복사하지 말고, 사진에서 확인되는 정보와 함께 검토해 백과사전식 문장으로 재구성해. "
+        "사진이나 텍스트만으로 확인되지 않는 내용은 단정하지 말고, 불확실한 값은 fields에서 생략하거나 빈 문자열로 둬. "
+        "본문은 MediaWiki 위키텍스트로 작성하고, 문서 최상단 틀은 시스템이 별도로 붙이므로 body_wikitext에는 틀 호출을 포함하지 마. "
         "응답은 반드시 마크다운 코드 블록 없이 순수한 JSON 형식으로만 작성해. "
         "필수 최상위 키: "
         "1. 'title' (문서 제목, 사용자가 별도로 지정할 수 있음), "
-        "2. 'fields' (틀 항목 key-value 딕셔너리 — 키는 아래 가이드의 이름과 정확히 일치). "
+        "2. 'fields' (틀 항목 key-value 딕셔너리 — 키는 아래 가이드의 이름과 정확히 일치), "
+        "3. 'body_wikitext' (사진과 텍스트를 종합해 작성한 문서 본문 위키텍스트). "
         f"\n{schema_section}"
     )
 
 
 def _call_openrouter(messages: list) -> str:
+    """OpenRouter Chat Completions API를 호출해 응답 텍스트를 받는다."""
     headers = {
         "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
-        "HTTP-Referer": "https://github.com/autodocs",
-        "X-Title": "AutoDocs MediaWiki Bot",
+        "HTTP-Referer": "https://github.com/wiki-ai-extension",
+        "X-Title": "Wiki AI Extension Bot",
         "Content-Type": "application/json",
     }
     payload = {
@@ -83,14 +91,19 @@ def extract_template_fields(
     images: list[dict] | None = None,
     templatedata: dict | None = None,
 ) -> dict:
-    """OpenRouter API로 틀 필드를 추출합니다. JSON 파싱 실패 시 1회 재시도합니다.
-    templatedata가 주어지면 그 파라미터 정의를 프롬프트에 활용합니다.
-    """
+    """OpenRouter로 틀 필드와 본문 위키텍스트 JSON을 생성한다."""
     settings.validate_openrouter_key()
 
-    user_text = f"원본 내용:\n{text}\n"
+    user_parts: list[str] = []
+    if text.strip():
+        user_parts.append(f"원본 내용:\n{text.strip()}\n")
     if instruction:
-        user_text += f"\n추가 지시사항:\n{instruction}\n"
+        user_parts.append(f"추가 지시사항:\n{instruction}\n")
+    if not user_parts and images:
+        user_parts.append(
+            "별도 텍스트 없이 제공된 사진만을 분석하여 틀 필드와 문서 본문을 작성해.\n"
+        )
+    user_text = "\n".join(user_parts)
 
     content_array: list[dict] = [{"type": "text", "text": user_text}]
     for image in images or []:
@@ -116,30 +129,117 @@ def extract_template_fields(
             {"role": "assistant", "content": raw},
             {
                 "role": "user",
-                "content": "이전 응답이 유효한 JSON이 아닙니다. 마크다운 없이 순수 JSON만 다시 출력하세요.",
+                "content": "이전 응답이 유효한 JSON이 아닙니다. title, fields, body_wikitext 키를 가진 순수 JSON만 다시 출력하세요.",
             },
         ]
         repaired = _call_openrouter(repair_messages)
         return _parse_json_response(repaired)
 
 
-def _build_dc_wiki_prompt() -> str:
+def _build_append_system_prompt() -> str:
+    """기존 문서에 내용 추가용 시스템 프롬프트를 생성한다."""
     return (
+        "너는 미디어위키 문서 편집 어시스턴트야. "
+        "사용자가 기존 위키 문서에 새로운 사진과 텍스트를 추가하려고 해. "
+        "기존 문서의 wikitext가 주어지면, 새로운 정보를 기존 문서의 맥락과 스타일에 맞게 통합해. "
+        "기존 내용을 삭제하거나 크게 변경하지 말고, 적절한 위치에 새 내용을 추가해. "
+        "새 이미지는 [[파일:upload_N.jpg|thumb|설명]] 형식으로 본문 적절한 위치에 삽입해. "
+        "인포박스 틀의 필드값도 새 정보로 업데이트가 필요하면 반영해. "
+        "응답은 마크다운 코드 블록 없이 순수 JSON만: "
+        '{"updated_wikitext": "... 전체 업데이트된 wikitext ...", '
+        '"append_section": "... 새로 추가된 부분만 ...", '
+        '"summary": "... 변경 요약 ..."}'
+    )
+
+
+def append_to_existing_page(
+    existing_wikitext: str,
+    text: str,
+    instruction: str | None = None,
+    images: list[dict] | None = None,
+) -> dict:
+    """OpenRouter로 기존 문서에 추가할 위키텍스트 섹션을 생성한다."""
+    settings.validate_openrouter_key()
+
+    user_text = (
+        f"=== 기존 문서 wikitext ===\n{existing_wikitext}\n\n"
+        f"=== 추가할 내용 ===\n{text}\n"
+    )
+    if instruction:
+        user_text += f"\n=== 추가 지시사항 ===\n{instruction}\n"
+    if images:
+        user_text += f"\n=== 새 이미지 {len(images)}장 ===\n"
+        for i, img in enumerate(images):
+            user_text += f"- 이미지 {i+1}: upload_{i+1}.jpg\n"
+
+    content_array: list[dict] = [{"type": "text", "text": user_text}]
+    for image in images or []:
+        mime = image.get("mime", "image/jpeg")
+        b64 = image["base64"]
+        content_array.append(
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{mime};base64,{b64}"},
+            }
+        )
+
+    messages = [
+        {"role": "system", "content": _build_append_system_prompt()},
+        {"role": "user", "content": content_array},
+    ]
+
+    raw = _call_openrouter(messages)
+    try:
+        data = _parse_json_response(raw)
+    except json.JSONDecodeError:
+        repair_messages = messages + [
+            {"role": "assistant", "content": raw},
+            {
+                "role": "user",
+                "content": "이전 응답이 유효한 JSON이 아닙니다. updated_wikitext, append_section, summary 키를 가진 순수 JSON만 다시 출력하세요.",
+            },
+        ]
+        data = _parse_json_response(_call_openrouter(repair_messages))
+
+    if "append_section" not in data:
+        raise ValueError("AI 응답에 append_section이 없습니다.")
+    return data
+
+
+def _build_dc_wiki_prompt(template_name: str | None = None, templatedata: dict | None = None) -> str:
+    """디시 글→위키 변환용 시스템 프롬프트를 생성한다."""
+    base = (
         "너는 디시인사이드 갤러리 글을 미디어위키 문서로 변환하는 편집자다. "
         "구어체, 갤러리 은어, 욕설, 디시콘 잔재는 제거하거나 백과사전체로 순화한다. "
         "비교·실험·정리 글은 == 섹션 ==, bullet, wikitable을 적절히 사용한다. "
         "본문 [IMAGE:n] 마커 위치에 [[파일:파일명|설명]] 형식을 넣어라. "
         "파일명은 첨부파일 목록이 있으면 그 이름을, 없으면 dc_image_{n+1}.jpg 형식을 사용한다. "
         "문서 맨 아래 == 출처 == 섹션을 반드시 포함하고 원문 URL, 갤러리명, 작성자, 작성일을 적어라. "
-        "응답은 마크다운 코드 블록 없이 순수 JSON만: "
-        '{"title": "...", "wikitext": "...", "summary": "..."}'
     )
+    if template_name:
+        schema_section = build_field_prompt_section(template_name, templatedata)
+        base += (
+            f"\n추가로, '{template_name}' 틀(Template)에 들어갈 필드도 추출해라. "
+            "글과 이미지에서 확인 가능한 정보만 필드에 넣고 불확실하면 빈 문자열로 둬. "
+            "응답 JSON에 'fields' 키를 추가해라. "
+            f"\n{schema_section}\n"
+            "응답은 마크다운 코드 블록 없이 순수 JSON만: "
+            '{"title": "...", "fields": {...}, "wikitext": "... (틀 호출 없이 본문만) ...", "summary": "..."}'
+        )
+    else:
+        base += (
+            "응답은 마크다운 코드 블록 없이 순수 JSON만: "
+            '{"title": "...", "wikitext": "...", "summary": "..."}'
+        )
+    return base
 
 
 def transform_dc_post_to_wiki(
     post,
     images: list[dict] | None = None,
     instruction: str | None = None,
+    template_name: str | None = None,
+    templatedata: dict | None = None,
 ) -> dict:
     """디시 글을 위키 문서 JSON으로 변환합니다."""
     settings.validate_openrouter_key()
@@ -178,7 +278,7 @@ def transform_dc_post_to_wiki(
         )
 
     messages = [
-        {"role": "system", "content": _build_dc_wiki_prompt()},
+        {"role": "system", "content": _build_dc_wiki_prompt(template_name, templatedata)},
         {"role": "user", "content": content_array},
     ]
 
@@ -186,11 +286,12 @@ def transform_dc_post_to_wiki(
     try:
         data = _parse_json_response(raw)
     except json.JSONDecodeError:
+        repair_key_hint = "title, fields, wikitext, summary" if template_name else "title, wikitext, summary"
         repair_messages = messages + [
             {"role": "assistant", "content": raw},
             {
                 "role": "user",
-                "content": "이전 응답이 유효한 JSON이 아닙니다. title, wikitext, summary 키를 가진 순수 JSON만 다시 출력하세요.",
+                "content": f"이전 응답이 유효한 JSON이 아닙니다. {repair_key_hint} 키를 가진 순수 JSON만 다시 출력하세요.",
             },
         ]
         data = _parse_json_response(_call_openrouter(repair_messages))

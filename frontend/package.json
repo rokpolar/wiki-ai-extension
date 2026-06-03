@@ -1,0 +1,16 @@
+{
+  "name": "ai-extension-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "postbuild": "node scripts/postbuild.js"
+  },
+  "dependencies": {
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "vite": "^6.0.7",
+    "svelte": "^5.17.3"
+  },
+  "devDependencies": {}
+}

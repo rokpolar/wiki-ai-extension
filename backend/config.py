@@ -2,11 +2,7 @@ import os
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-MW_PLACEHOLDER_MARKERS = (
-    "your-wiki-site.com",
-    "your_bot_username",
-    "your_bot_password",
-)
+MW_PLACEHOLDER_MARKERS = ("your-wiki-site.com",)
 
 API_KEY_PLACEHOLDER_MARKERS = (
     "your_openrouter_api_key",
@@ -14,6 +10,8 @@ API_KEY_PLACEHOLDER_MARKERS = (
 
 
 class Settings(BaseSettings):
+    """환경 변수와 .env에서 애플리케이션 설정을 로드한다."""
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
@@ -24,8 +22,6 @@ class Settings(BaseSettings):
     AI_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
 
     MW_SITE_URL: str = ""
-    MW_BOT_USERNAME: str = ""
-    MW_BOT_PASSWORD: str = ""
 
     MOCK_MODE: bool = False
     PAGE_CONFLICT_POLICY: str = "reject"
@@ -43,11 +39,22 @@ class Settings(BaseSettings):
     DC_FETCH_TIMEOUT: int = 15
     DC_REQUEST_DELAY_SEC: float = 1.0
 
+    MAX_TEXT_LENGTH: int = 8000
+    MAX_APPEND_TEXT_LENGTH: int = 4000
+
     MW_PUBLIC_URL: str = ""
+
+    # 공개 URL 경로 접두사 (예: /ai-extension). 비우면 루트(/)에 마운트.
+    AI_EXTENSION_BASE_PATH: str = ""
+    # 이전 이름 — 하위 호환
+    AUTODOCS_BASE_PATH: str = ""
+
+    QUEUE_JOB_TTL_SEC: int = 7 * 24 * 3600
 
     @field_validator("PAGE_CONFLICT_POLICY")
     @classmethod
     def validate_conflict_policy_value(cls, value: str) -> str:
+        """페이지 충돌 처리 정책 값이 허용 목록인지 검증한다."""
         allowed = {"reject", "suffix", "append", "overwrite"}
         if value not in allowed:
             raise ValueError(f"PAGE_CONFLICT_POLICY는 {sorted(allowed)} 중 하나여야 합니다.")
@@ -55,29 +62,50 @@ class Settings(BaseSettings):
 
     @property
     def has_valid_openrouter_key(self) -> bool:
+        """OpenRouter API 키가 설정되어 있고 placeholder가 아닌지 판단한다."""
         if not self.OPENROUTER_API_KEY:
             return False
         return not any(m in self.OPENROUTER_API_KEY for m in API_KEY_PLACEHOLDER_MARKERS)
 
     @property
     def has_valid_mediawiki_config(self) -> bool:
-        if not all([self.MW_SITE_URL, self.MW_BOT_USERNAME, self.MW_BOT_PASSWORD]):
+        """위키 URL이 설정되어 있고 placeholder가 아닌지 판단한다."""
+        if not self.MW_SITE_URL:
             return False
-        combined = f"{self.MW_SITE_URL}{self.MW_BOT_USERNAME}{self.MW_BOT_PASSWORD}"
-        return not any(m in combined for m in MW_PLACEHOLDER_MARKERS)
+        return not any(m in self.MW_SITE_URL for m in MW_PLACEHOLDER_MARKERS)
 
     @property
     def is_mediawiki_mock(self) -> bool:
+        """Mock 모드이거나 위키 설정이 없어 모의 동작하는지 판단한다."""
         if self.MOCK_MODE:
             return True
         return not self.has_valid_mediawiki_config
 
     def validate_openrouter_key(self) -> None:
+        """OpenRouter API 키가 없거나 placeholder이면 ValueError를 발생시킨다."""
         if not self.has_valid_openrouter_key:
             raise ValueError(
                 "OPENROUTER_API_KEY가 설정되지 않았거나 placeholder 값입니다. "
                 ".env 파일을 확인하세요."
             )
+
+    @property
+    def ai_extension_base_path(self) -> str:
+        """공개 URL 접두 경로를 정규화한 문자열로 반환한다."""
+        path = (self.AI_EXTENSION_BASE_PATH or self.AUTODOCS_BASE_PATH or "").strip()
+        if not path:
+            return ""
+        return ("/" + path.lstrip("/")).rstrip("/") or ""
+
+    @property
+    def cookie_path(self) -> str:
+        """세션 쿠키에 사용할 path 속성 값을 반환한다."""
+        return self.ai_extension_base_path or "/"
+
+    @property
+    def cookie_secure(self) -> bool:
+        """공개 URL이 HTTPS이면 Secure 쿠키 플래그 사용 여부를 반환한다."""
+        return self.MW_PUBLIC_URL.strip().lower().startswith("https://")
 
 
 settings = Settings()

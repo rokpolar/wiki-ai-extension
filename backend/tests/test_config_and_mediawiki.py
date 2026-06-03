@@ -3,41 +3,42 @@ from unittest.mock import MagicMock
 import pytest
 
 from config import Settings
-from mediawiki_client import PageConflictError, _resolve_title
+from mediawiki_client import PageConflictError, _resolve_title, upload_to_mediawiki
 
 
 def test_settings_mediawiki_mock_when_placeholder():
+    """플레이스홀더 위키 URL이면 mock 모드로 간주되는지 검증한다."""
     s = Settings(
         MW_SITE_URL="https://your-wiki-site.com/w/",
-        MW_BOT_USERNAME="bot",
-        MW_BOT_PASSWORD="pass",
         MOCK_MODE=False,
     )
     assert s.is_mediawiki_mock is True
 
 
 def test_settings_mediawiki_mock_explicit():
+    """MOCK_MODE가 켜져 있으면 mock 모드로 간주되는지 검증한다."""
     s = Settings(
         MW_SITE_URL="https://real-wiki.example.com/w/",
-        MW_BOT_USERNAME="RealBot",
-        MW_BOT_PASSWORD="secret",
         MOCK_MODE=True,
     )
     assert s.is_mediawiki_mock is True
 
 
 def test_validate_conflict_policy_rejects_invalid():
+    """잘못된 PAGE_CONFLICT_POLICY 설정을 거부하는지 검증한다."""
     with pytest.raises(ValueError):
         Settings(PAGE_CONFLICT_POLICY="invalid")
 
 
 def _mock_site(pages: dict[str, MagicMock]) -> MagicMock:
+    """테스트용 미디어위키 site 객체를 만든다."""
     site = MagicMock()
     site.pages = pages
     return site
 
 
 def test_resolve_title_no_conflict():
+    """충돌 없을 때 원래 제목과 위키텍스트를 그대로 반환하는지 검증한다."""
     page = MagicMock()
     page.exists = False
     site = _mock_site({"새문서": page})
@@ -47,6 +48,7 @@ def test_resolve_title_no_conflict():
 
 
 def test_resolve_title_reject_on_conflict(monkeypatch):
+    """reject 정책에서 기존 문서와 충돌하면 예외를 발생시키는지 검증한다."""
     monkeypatch.setattr("mediawiki_client.settings.PAGE_CONFLICT_POLICY", "reject")
     page = MagicMock()
     page.exists = True
@@ -56,6 +58,7 @@ def test_resolve_title_reject_on_conflict(monkeypatch):
 
 
 def test_resolve_title_suffix_on_conflict(monkeypatch):
+    """suffix 정책에서 충돌 시 (2) 등 접미사 제목을 선택하는지 검증한다."""
     monkeypatch.setattr("mediawiki_client.settings.PAGE_CONFLICT_POLICY", "suffix")
     existing = MagicMock()
     existing.exists = True
@@ -64,3 +67,22 @@ def test_resolve_title_suffix_on_conflict(monkeypatch):
     site = _mock_site({"문서": existing, "문서 (2)": free})
     title, _ = _resolve_title(site, "문서", "{{틀}}")
     assert title == "문서 (2)"
+
+
+def test_upload_to_mediawiki_without_session_returns_draft(monkeypatch):
+    """위키 세션 없이 업로드하면 초안(draft) 결과를 반환하는지 검증한다."""
+    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", False)
+    monkeypatch.setattr("mediawiki_client.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+
+    result = upload_to_mediawiki(
+        doc_title="초안문서",
+        template_name="인물정보",
+        fields={"이름": "홍길동"},
+        body_wikitext="== 개요 ==\n사진과 텍스트를 종합한 본문입니다.",
+        task_id="tid",
+    )
+
+    assert result["draft"] is True
+    assert result["saved"] is False
+    assert "사진과 텍스트를 종합한 본문입니다." in result["wikitext"]
+    assert result["url"].endswith("title=%EC%B4%88%EC%95%88%EB%AC%B8%EC%84%9C&action=edit")

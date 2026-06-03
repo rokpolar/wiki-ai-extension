@@ -1,0 +1,12 @@
+[Unit]
+Description=sffwiki MediaWiki backup (database + files)
+Documentation=https://www.mediawiki.org/wiki/Manual:Backing_up_a_wiki
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/home/ubuntu/sffwiki_docker/scripts/wiki-backup.sh
+Nice=19
+IOSchedulingClass=idle

@@ -1,5 +1,8 @@
 .env
 .env.local
+sffwiki/.env
+sffwiki/backup.env
+sffwiki/LocalSettings.php
 *.pyc
 __pycache__/
 .pytest_cache/
@@ -7,7 +10,24 @@ __pycache__/
 .ruff_cache/
 .venv/
 venv/
+backend/.venv/
 *.egg-info/
 .DS_Store
+._*
+**/._*
 .idea/
 .vscode/
+node_modules/
+frontend/node_modules/
+ai_extension_build/
+
+# DB dumps / backups (use sffwiki/BACKUP.md for on-server backups)
+*.sql
+*.sql.gz
+sffwiki/images/
+sffwiki/extensions/
+
+# UI build output (rebuild with scripts/deploy-ai-extension-ui.sh)
+backend/static/ai-extension-ui/
+backend/static/autodocs-ui/
+backend/static.legacy.bak/

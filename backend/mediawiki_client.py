@@ -8,19 +8,37 @@ from wikitext import generate_wikitext
 
 
 class PageConflictError(Exception):
+    """페이지 제목 충돌 시 발생하는 예외."""
+
     pass
 
 
-def _connect_site() -> tuple[mwclient.Site, urlparse]:
+def _wiki_parsed_url() -> urlparse:
+    """설정의 미디어위키 사이트 URL을 파싱해 반환합니다."""
+    return urlparse(settings.MW_SITE_URL)
+
+
+def _connect_site_readonly() -> tuple[mwclient.Site, urlparse]:
+    """로그인 없이 읽기 전용 미디어위키 API에 연결합니다."""
+    parsed_url = _wiki_parsed_url()
+    host = parsed_url.netloc
+    path = parsed_url.path if parsed_url.path.endswith("/") else parsed_url.path + "/"
+    site = mwclient.Site(host, path=path, scheme=parsed_url.scheme)
+    return site, parsed_url
+
+
+def _connect_site_with_cookies(wiki_cookies: dict) -> tuple[mwclient.Site, urlparse]:
+    """위키 세션 쿠키로 인증된 미디어위키 사이트에 연결합니다."""
     parsed_url = urlparse(settings.MW_SITE_URL)
     host = parsed_url.netloc
     path = parsed_url.path if parsed_url.path.endswith("/") else parsed_url.path + "/"
     site = mwclient.Site(host, path=path, scheme=parsed_url.scheme)
-    site.login(settings.MW_BOT_USERNAME, settings.MW_BOT_PASSWORD)
+    site.connection.cookies.update(wiki_cookies)
     return site, parsed_url
 
 
 def _public_base_url(parsed_url) -> tuple[str, str, str]:
+    """공개 접근용 위키 URL의 scheme, host, path를 반환합니다."""
     if settings.MW_PUBLIC_URL:
         public = urlparse(settings.MW_PUBLIC_URL)
         host = public.netloc
@@ -33,8 +51,14 @@ def _public_base_url(parsed_url) -> tuple[str, str, str]:
 
 
 def _build_page_url(parsed_url, title: str) -> str:
+    """문서 제목으로 위키 문서 보기 URL을 만듭니다."""
     scheme, host, path = _public_base_url(parsed_url)
     return f"{scheme}://{host}{path}index.php?title={quote(title.replace(' ', '_'))}"
+
+
+def _build_edit_url(parsed_url, title: str) -> str:
+    """문서 제목으로 위키 편집 화면 URL을 만듭니다."""
+    return f"{_build_page_url(parsed_url, title)}&action=edit"
 
 
 def strip_template_namespace(title: str) -> str:
@@ -61,17 +85,14 @@ def _localize(value) -> str:
 
 
 def get_template_data(template_name: str) -> dict | None:
-    """미디어위키의 action=templatedata를 호출해 틀 파라미터 정의를 반환.
-    TemplateData 확장이 없거나 파라미터가 정의되지 않은 경우 None.
-    반환 형식: {"description": str, "params": {name: {label, description, required, type, aliases, suggested, default}}}.
-    """
+    """미디어위키 TemplateData API로 틀 파라미터 정의를 조회합니다."""
     if settings.is_mediawiki_mock:
         return None
 
     title = template_name if template_name.startswith("Template:") or template_name.startswith("틀:") else f"Template:{template_name}"
 
     try:
-        site, _ = _connect_site()
+        site, _ = _connect_site_readonly()
         result = site.api("templatedata", titles=title, redirects=1, includeMissingTitles=1)
     except Exception as exc:
         print(f"WARNING: TemplateData 조회 실패 ({template_name}): {exc}")
@@ -109,11 +130,103 @@ def get_template_data(template_name: str) -> dict | None:
     }
 
 
+def get_page_wikitext(page_title: str) -> str | None:
+    """위키 문서의 현재 wikitext를 가져옵니다. 없으면 None."""
+    if settings.is_mediawiki_mock:
+        return None
+    try:
+        site, _ = _connect_site_readonly()
+        page = site.pages[page_title]
+        if not page.exists:
+            return None
+        return page.text()
+    except Exception as exc:
+        print(f"WARNING: 페이지 조회 실패 ({page_title}): {exc}")
+        return None
+
+
+def list_page_titles(prefix: str = "", limit: int = 50) -> list[str]:
+    """위키 문서 제목 목록 (일반 네임스페이스)."""
+    if settings.is_mediawiki_mock:
+        return []
+    try:
+        site, _ = _connect_site_readonly()
+        params: dict = {
+            "list": "allpages",
+            "apnamespace": 0,
+            "aplimit": limit,
+        }
+        if prefix:
+            params["apprefix"] = prefix
+        result = site.get("query", **params)
+        return [p["title"] for p in result["query"].get("allpages", [])]
+    except Exception as exc:
+        print(f"WARNING: 문서 목록 조회 실패: {exc}")
+        return []
+
+
+def append_to_page(
+    page_title: str,
+    append_wikitext: str,
+    task_id: str,
+    wiki_cookies: dict | None = None,
+    wiki_username: str | None = None,
+) -> dict:
+    """기존 문서에 내용을 추가합니다."""
+    if settings.is_mediawiki_mock:
+        return {
+            "page_title": page_title,
+            "wikitext": append_wikitext,
+            "url": f"http://mock-wiki-url.local/wiki/{quote(page_title.replace(' ', '_'))}",
+            "mock": True,
+            "draft": True,
+            "saved": False,
+        }
+
+    # 사용자 세션으로 저장 (인증된 사용자)
+    if wiki_cookies:
+        site, parsed_url = _connect_site_with_cookies(wiki_cookies)
+        page = site.pages[page_title]
+        if not page.exists:
+            raise PageConflictError(f"페이지 '{page_title}'가 존재하지 않습니다.")
+        existing = page.text()
+        combined = f"{existing}\n\n{append_wikitext}"
+        who = wiki_username or "?"
+        summary = f"AI 내용 추가 [{who}] (task={task_id}, model={settings.AI_MODEL})"
+        page.save(combined, summary=summary)
+        return {
+            "page_title": page_title,
+            "wikitext": combined,
+            "url": _build_page_url(parsed_url, page_title),
+            "mock": False,
+            "draft": False,
+            "saved": True,
+        }
+
+    parsed_url = _wiki_parsed_url()
+    site, _ = _connect_site_readonly()
+    page = site.pages[page_title]
+    if not page.exists:
+        raise PageConflictError(f"페이지 '{page_title}'가 존재하지 않습니다.")
+    existing = page.text()
+    combined = f"{existing}\n\n{append_wikitext}"
+    return {
+        "page_title": page_title,
+        "wikitext": combined,
+        "url": _build_edit_url(parsed_url, page_title),
+        "mock": False,
+        "draft": True,
+        "saved": False,
+        "message": "위키 로그인이 필요합니다. 편집 화면에서 검토 후 저장하세요.",
+    }
+
+
 def list_mediawiki_template_names(limit: int = 500) -> list[str]:
+    """미디어위키 틀 네임스페이스의 틀 이름 목록을 반환합니다."""
     if settings.is_mediawiki_mock:
         return []
 
-    site, _ = _connect_site()
+    site, _ = _connect_site_readonly()
     names: list[str] = []
     apcontinue: str | None = None
 
@@ -173,9 +286,13 @@ def upload_to_mediawiki(
     doc_title: str,
     template_name: str,
     fields: dict,
+    body_wikitext: str | None,
     task_id: str,
+    wiki_cookies: dict | None = None,
+    wiki_username: str | None = None,
 ) -> dict:
-    wikitext = generate_wikitext(template_name, fields)
+    """틀 필드로 wikitext를 생성해 미디어위키에 저장하거나 초안을 반환합니다."""
+    wikitext = generate_wikitext(template_name, fields, body_wikitext)
 
     if settings.is_mediawiki_mock:
         time.sleep(1)
@@ -184,18 +301,35 @@ def upload_to_mediawiki(
             "wikitext": wikitext,
             "url": f"http://mock-wiki-url.local/wiki/{quote(doc_title.replace(' ', '_'))}",
             "mock": True,
+            "draft": True,
+            "saved": False,
         }
 
-    site, parsed_url = _connect_site()
-    final_title, final_wikitext = _resolve_title(site, doc_title, wikitext)
-    summary = f"AI 자동 생성 (task={task_id}, model={settings.AI_MODEL})"
-    site.pages[final_title].save(final_wikitext, summary=summary)
+    # 사용자 세션으로 저장 (인증된 사용자)
+    if wiki_cookies:
+        site, parsed_url = _connect_site_with_cookies(wiki_cookies)
+        final_title, final_wikitext = _resolve_title(site, doc_title, wikitext)
+        who = wiki_username or "?"
+        summary = f"AI 자동 생성 [{who}] (task={task_id}, model={settings.AI_MODEL})"
+        site.pages[final_title].save(final_wikitext, summary=summary)
+        return {
+            "page_title": final_title,
+            "wikitext": final_wikitext,
+            "url": _build_page_url(parsed_url, final_title),
+            "mock": False,
+            "draft": False,
+            "saved": True,
+        }
 
+    parsed_url = _wiki_parsed_url()
     return {
-        "page_title": final_title,
-        "wikitext": final_wikitext,
-        "url": _build_page_url(parsed_url, final_title),
+        "page_title": doc_title,
+        "wikitext": wikitext,
+        "url": _build_edit_url(parsed_url, doc_title),
         "mock": False,
+        "draft": True,
+        "saved": False,
+        "message": "위키 로그인이 필요합니다. 편집 화면에서 검토 후 저장하세요.",
     }
 
 
@@ -204,7 +338,10 @@ def upload_wikitext_page(
     wikitext: str,
     task_id: str,
     source_url: str,
+    wiki_cookies: dict | None = None,
+    wiki_username: str | None = None,
 ) -> dict:
+    """완성된 wikitext 페이지를 미디어위키에 저장하거나 편집 초안을 반환합니다."""
     if settings.is_mediawiki_mock:
         time.sleep(1)
         return {
@@ -212,18 +349,34 @@ def upload_wikitext_page(
             "wikitext": wikitext,
             "url": f"http://mock-wiki-url.local/wiki/{quote(doc_title.replace(' ', '_'))}",
             "mock": True,
+            "draft": True,
+            "saved": False,
         }
 
-    site, parsed_url = _connect_site()
-    final_title, final_wikitext = _resolve_title(site, doc_title, wikitext)
-    summary = (
-        f"디시 import (task={task_id}, source={source_url}, model={settings.AI_MODEL})"
-    )
-    site.pages[final_title].save(final_wikitext, summary=summary)
+    # 사용자 세션으로 저장 (인증된 사용자)
+    if wiki_cookies:
+        site, parsed_url = _connect_site_with_cookies(wiki_cookies)
+        final_title, final_wikitext = _resolve_title(site, doc_title, wikitext)
+        who = wiki_username or "?"
+        summary = f"디시 import [{who}] (task={task_id}, source={source_url}, model={settings.AI_MODEL})"
+        site.pages[final_title].save(final_wikitext, summary=summary)
+        return {
+            "page_title": final_title,
+            "wikitext": final_wikitext,
+            "url": _build_page_url(parsed_url, final_title),
+            "mock": False,
+            "draft": False,
+            "saved": True,
+        }
 
+    parsed_url = _wiki_parsed_url()
     return {
-        "page_title": final_title,
-        "wikitext": final_wikitext,
-        "url": _build_page_url(parsed_url, final_title),
+        "page_title": doc_title,
+        "wikitext": wikitext,
+        "url": _build_edit_url(parsed_url, doc_title),
         "mock": False,
+        "draft": True,
+        "saved": False,
+        "source_url": source_url,
+        "message": "위키 로그인이 필요합니다. 편집 화면에서 검토 후 저장하세요.",
     }

@@ -21,11 +21,11 @@ def test_auth_me_bootstraps_from_wiki_cookies(mock_bootstrap):
 
 @patch("main.get_session")
 @patch("main.bootstrap_session_from_wiki_cookies")
-def test_auth_me_uses_existing_autodocs_session(mock_bootstrap, mock_get_session):
+def test_auth_me_uses_existing_wiki_ai_extension_session(mock_bootstrap, mock_get_session):
     """기존 ai_extension 세션 쿠키가 있으면 위키 부트스트랩을 건너뛰는지 검증한다."""
     mock_get_session.return_value = {"username": "ExistingUser"}
 
-    response = client.get("/auth/me", cookies={"autodocs_session": "sid-1"})
+    response = client.get("/auth/me", cookies={"wiki_ai_extension_session": "sid-1"})
 
     assert response.status_code == 200
     assert response.json()["username"] == "ExistingUser"

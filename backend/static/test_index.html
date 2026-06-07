@@ -7,9 +7,19 @@
     <title>AI Extension</title>
     <script>
       window.AI_EXTENSION_BASE = "{{AI_EXTENSION_BASE}}";
-      window.AUTODOCS_BASE = window.AI_EXTENSION_BASE;
+      window.WIKI_AI_EXTENSION_BASE = window.AI_EXTENSION_BASE;
+      (function () {
+        var saved = localStorage.getItem("ai-extension-theme");
+        var theme =
+          saved === "light" || saved === "dark"
+            ? saved
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+      })();
     </script>
-    <script type="module" crossorigin src="/ai-extension/static/ai-extension-ui/assets/index-Co0ZHXSh.js"></script>
+    <script type="module" crossorigin src="/ai-extension/static/ai-extension-ui/assets/index-D9wz3SpQ.js"></script>
     <link rel="stylesheet" crossorigin href="/ai-extension/static/ai-extension-ui/assets/index-DuXv8vVm.css">
   </head>
   <body>

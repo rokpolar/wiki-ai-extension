@@ -29,5 +29,5 @@ sffwiki/extensions/
 
 # UI build output (rebuild with scripts/deploy-ai-extension-ui.sh)
 backend/static/ai-extension-ui/
-backend/static/autodocs-ui/
+backend/static/wiki-ai-extension-ui/
 backend/static.legacy.bak/

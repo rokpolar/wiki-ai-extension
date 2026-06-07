@@ -2,6 +2,7 @@ import time
 from urllib.parse import quote, urlparse
 
 import mwclient
+import requests
 
 from config import settings
 from wikitext import generate_wikitext
@@ -27,13 +28,38 @@ def _connect_site_readonly() -> tuple[mwclient.Site, urlparse]:
     return site, parsed_url
 
 
+def _wiki_api_url(parsed_url) -> str:
+    """파싱된 위키 URL에서 api.php 주소를 만듭니다."""
+    path = parsed_url.path if parsed_url.path.endswith("/") else parsed_url.path + "/"
+    return f"{parsed_url.scheme}://{parsed_url.netloc}{path.rstrip('/')}/api.php"
+
+
+def _refresh_wiki_cookies(wiki_cookies: dict) -> dict:
+    """브라우저/Redis에 저장된 위키 쿠키를 API로 검증·갱신하고 중복을 제거합니다."""
+    parsed_url = _wiki_parsed_url()
+    session = requests.Session()
+    session.cookies.update(wiki_cookies)
+    response = session.get(
+        _wiki_api_url(parsed_url),
+        params={"action": "query", "meta": "userinfo", "format": "json"},
+        timeout=10,
+    )
+    response.raise_for_status()
+    userinfo = response.json().get("query", {}).get("userinfo", {})
+    if userinfo.get("anon") or not userinfo.get("name"):
+        raise PermissionError("위키 세션이 만료되었습니다. 다시 로그인하세요.")
+    return requests.utils.dict_from_cookiejar(session.cookies)
+
+
 def _connect_site_with_cookies(wiki_cookies: dict) -> tuple[mwclient.Site, urlparse]:
     """위키 세션 쿠키로 인증된 미디어위키 사이트에 연결합니다."""
-    parsed_url = urlparse(settings.MW_SITE_URL)
+    parsed_url = _wiki_parsed_url()
     host = parsed_url.netloc
     path = parsed_url.path if parsed_url.path.endswith("/") else parsed_url.path + "/"
-    site = mwclient.Site(host, path=path, scheme=parsed_url.scheme)
-    site.connection.cookies.update(wiki_cookies)
+    refreshed = _refresh_wiki_cookies(wiki_cookies)
+    site = mwclient.Site(host, path=path, scheme=parsed_url.scheme, do_init=False)
+    site.connection.cookies.update(refreshed)
+    site.site_init()
     return site, parsed_url
 
 

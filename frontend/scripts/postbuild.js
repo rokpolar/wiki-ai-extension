@@ -9,7 +9,7 @@ const basePlaceholder = "{{AI_EXTENSION_BASE}}";
 // index.html의 베이스 경로 placeholder 토큰을 하나로 통일한다
 function normalizeBasePlaceholder(html) {
   let result = html;
-  for (const token of ["/__AI_EXTENSION_BASE__", "__AI_EXTENSION_BASE__", "/__AUTODOCS_BASE__", "__AUTODOCS_BASE__"]) {
+  for (const token of ["/__AI_EXTENSION_BASE__", "__AI_EXTENSION_BASE__", "/__WIKI_AI_EXTENSION_BASE__", "__WIKI_AI_EXTENSION_BASE__"]) {
     result = result.replaceAll(token, basePlaceholder);
   }
   return result;

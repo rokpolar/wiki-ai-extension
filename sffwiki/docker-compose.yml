@@ -18,7 +18,7 @@ services:
     image: mediawiki:1.45
     container_name: sffwiki
     restart: unless-stopped
-    # 127.0.0.1 = 호스트 nginx 리버스프록시용, 172.17.0.1 = autodocs 워커(host.docker.internal)용. 공개 인터페이스(0.0.0.0)에는 바인딩하지 않음
+    # 127.0.0.1 = 호스트 nginx 리버스프록시용, 172.17.0.1 = wiki-ai-extension 워커(host.docker.internal)용. 공개 인터페이스(0.0.0.0)에는 바인딩하지 않음
     ports:
       - "127.0.0.1:54321:80"
       - "172.17.0.1:54321:80"

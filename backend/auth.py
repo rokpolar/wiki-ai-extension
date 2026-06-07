@@ -18,7 +18,7 @@ from config import settings
 SESSION_PREFIX = "ai_extension:session:"
 SESSION_TTL = 30 * 24 * 3600  # 30일 (초)
 COOKIE_NAME = "ai_extension_session"
-LEGACY_COOKIE_NAME = "autodocs_session"
+LEGACY_COOKIE_NAME = "wiki_ai_extension_session"
 
 
 def _r() -> redis.Redis:
@@ -62,10 +62,10 @@ def browser_cookies_for_wiki(request_cookies: dict) -> dict:
 
 def resolve_session_id(
     ai_extension_session: Optional[str],
-    autodocs_session: Optional[str] = None,
+    wiki_ai_extension_session: Optional[str] = None,
 ) -> Optional[str]:
     """신·구 쿠키 이름에서 세션 ID를 선택한다."""
-    return ai_extension_session or autodocs_session
+    return ai_extension_session or wiki_ai_extension_session
 
 
 def resolve_wiki_session_from_browser(cookies: dict) -> Optional[tuple[str, dict]]:
@@ -91,7 +91,7 @@ def resolve_wiki_session_from_browser(cookies: dict) -> Optional[tuple[str, dict
         if userinfo.get("anon") or not userinfo.get("name"):
             return None
 
-        wiki_cookies = {**cookies, **dict(session.cookies)}
+        wiki_cookies = requests.utils.dict_from_cookiejar(session.cookies)
         return userinfo["name"], wiki_cookies
     except requests.RequestException:
         return None
@@ -163,7 +163,7 @@ def wiki_clientlogin(username: str, password: str) -> tuple[str, dict]:
         raise ValueError(msg)
 
     wiki_username: str = cl.get("username", username)
-    wiki_cookies: dict = dict(s.cookies)
+    wiki_cookies: dict = requests.utils.dict_from_cookiejar(s.cookies)
     return wiki_username, wiki_cookies
 
 
@@ -208,13 +208,13 @@ def delete_session(sid: str) -> None:
 
 def require_session(
     ai_extension_session: Optional[str] = Cookie(default=None, alias=COOKIE_NAME),
-    autodocs_session: Optional[str] = Cookie(default=None, alias=LEGACY_COOKIE_NAME),
+    wiki_ai_extension_session: Optional[str] = Cookie(default=None, alias=LEGACY_COOKIE_NAME),
 ) -> dict:
     """유효한 로그인 세션이 없으면 401을 반환하는 FastAPI 의존성이다."""
     if settings.is_mediawiki_mock:
         return {"username": "MockUser", "wiki_cookies": {}}
 
-    sid = resolve_session_id(ai_extension_session, autodocs_session)
+    sid = resolve_session_id(ai_extension_session, wiki_ai_extension_session)
     if not sid:
         raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
 

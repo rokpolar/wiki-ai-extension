@@ -89,7 +89,7 @@ def _serve_html(filename: str) -> HTMLResponse:
     """정적 HTML 파일을 읽어 베이스 경로를 치환해 반환한다."""
     content = (_STATIC_DIR / filename).read_text(encoding="utf-8")
     base = settings.ai_extension_base_path
-    return HTMLResponse(content.replace("{{AI_EXTENSION_BASE}}", base).replace("{{AUTODOCS_BASE}}", base))
+    return HTMLResponse(content.replace("{{AI_EXTENSION_BASE}}", base).replace("{{WIKI_AI_EXTENSION_BASE}}", base))
 
 
 def _require_openrouter():
@@ -161,10 +161,10 @@ async def auth_login(response: Response, username: str = Form(...), password: st
 async def auth_logout(
     response: Response,
     ai_extension_session: Optional[str] = Cookie(default=None, alias="ai_extension_session"),
-    autodocs_session: Optional[str] = Cookie(default=None, alias="autodocs_session"),
+    wiki_ai_extension_session: Optional[str] = Cookie(default=None, alias="wiki_ai_extension_session"),
 ):
     """세션을 삭제하고 로그인 쿠키를 지운다."""
-    if sid := resolve_session_id(ai_extension_session, autodocs_session):
+    if sid := resolve_session_id(ai_extension_session, wiki_ai_extension_session):
         delete_session(sid)
     clear_session_cookie(response)
     return {"ok": True}
@@ -175,13 +175,13 @@ async def auth_me(
     request: Request,
     response: Response,
     ai_extension_session: Optional[str] = Cookie(default=None, alias="ai_extension_session"),
-    autodocs_session: Optional[str] = Cookie(default=None, alias="autodocs_session"),
+    wiki_ai_extension_session: Optional[str] = Cookie(default=None, alias="wiki_ai_extension_session"),
 ):
     """현재 로그인 사용자 이름을 반환한다."""
     if settings.is_mediawiki_mock:
         return {"username": "MockUser"}
 
-    if sid := resolve_session_id(ai_extension_session, autodocs_session):
+    if sid := resolve_session_id(ai_extension_session, wiki_ai_extension_session):
         if sess := get_session(sid):
             return {"username": sess["username"]}
 

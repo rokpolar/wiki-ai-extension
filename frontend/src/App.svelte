@@ -4,7 +4,7 @@
   import StatusPanel from "./StatusPanel.svelte";
   import { applyTheme, resolveInitialTheme, toggleTheme as flipTheme } from "./theme.js";
 
-  const base = window.AI_EXTENSION_BASE || window.AUTODOCS_BASE || "";
+  const base = window.AI_EXTENSION_BASE || window.WIKI_AI_EXTENSION_BASE || "";
   const wikiHome = `${window.location.origin}/`;
   const navItems = [
     { path: "/", label: "새 문서 생성" },

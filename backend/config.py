@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     # 공개 URL 경로 접두사 (예: /ai-extension). 비우면 루트(/)에 마운트.
     AI_EXTENSION_BASE_PATH: str = ""
     # 이전 이름 — 하위 호환
-    AUTODOCS_BASE_PATH: str = ""
+    WIKI_AI_EXTENSION_BASE_PATH: str = ""
 
     QUEUE_JOB_TTL_SEC: int = 7 * 24 * 3600
 
@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     @property
     def ai_extension_base_path(self) -> str:
         """공개 URL 접두 경로를 정규화한 문자열로 반환한다."""
-        path = (self.AI_EXTENSION_BASE_PATH or self.AUTODOCS_BASE_PATH or "").strip()
+        path = (self.AI_EXTENSION_BASE_PATH or self.WIKI_AI_EXTENSION_BASE_PATH or "").strip()
         if not path:
             return ""
         return ("/" + path.lstrip("/")).rstrip("/") or ""

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run MediaWiki + AI Extension backups and refresh /var/backups/export for local rsync pull.
-# See BACKUP.md
+# See backup/README.md
 
 set -euo pipefail
 
@@ -8,6 +8,7 @@ PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 CONF_FILE="/var/backups/backup.conf"
 
 if [[ -f "${CONF_FILE}" ]]; then
@@ -15,8 +16,8 @@ if [[ -f "${CONF_FILE}" ]]; then
   source "${CONF_FILE}"
 fi
 
-: "${SFFWIKI_BACKUP_SCRIPT:=/home/ubuntu/sffwiki_docker/scripts/wiki-backup.sh}"
-: "${AI_EXTENSION_BACKUP_SCRIPT:=/home/ubuntu/wiki_ai_extension/scripts/ai-extension-backup.sh}"
+: "${SFFWIKI_BACKUP_SCRIPT:=${REPO_DIR}/backup/scripts/wiki-backup.sh}"
+: "${AI_EXTENSION_BACKUP_SCRIPT:=${REPO_DIR}/backup/scripts/ai-extension-backup.sh}"
 : "${EXPORT_ROOT:=/var/backups/export}"
 : "${SFFWIKI_BACKUP_ROOT:=/var/backups/sffwiki}"
 : "${AI_EXTENSION_BACKUP_ROOT:=/var/backups/ai-extension}"

@@ -1,6 +1,6 @@
 [Unit]
 Description=Daily backup timer (MediaWiki + AI Extension)
-Documentation=file:///home/ubuntu/wiki_ai_extension/BACKUP.md
+Documentation=file:///home/ubuntu/wiki_ai_extension/backup/README.md
 
 [Timer]
 OnCalendar=*-*-* 05:10:00

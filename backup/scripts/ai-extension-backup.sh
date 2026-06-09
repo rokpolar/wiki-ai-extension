@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # AI Extension Docker stack backup (.env, static assets, Redis).
-# See BACKUP.md
+# See backup/README.md
 
 set -euo pipefail
 
@@ -8,7 +8,7 @@ PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AI_EXTENSION_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+AI_EXTENSION_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 ENV_FILE="${AI_EXTENSION_DIR}/backup.env"
 
 if [[ -f "${ENV_FILE}" ]]; then

@@ -10,8 +10,7 @@
 | `.env.example` | DB 비밀번호 placeholder |
 | `LocalSettings.php.example` | 위키 설정 템플릿 (비밀값은 placeholder) |
 | `images/assets/` | 테마 CSS, 폰트 |
-| `scripts/`, `systemd/` | 백업 스크립트·타이머 |
-| `BACKUP.md` | DB + 파일시스템 백업 절차 |
+| `BACKUP.md` | 백업 문서 (`backup/` 디렉터리 안내) |
 
 ## 서버에 배치
 

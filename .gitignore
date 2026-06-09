@@ -22,7 +22,7 @@ node_modules/
 frontend/node_modules/
 ai_extension_build/
 
-# DB dumps / backups (use sffwiki/BACKUP.md for on-server backups)
+# DB dumps / backups (see backup/README.md for on-server backups)
 *.sql
 *.sql.gz
 sffwiki/images/

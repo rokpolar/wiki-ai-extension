@@ -1,12 +1,12 @@
 [Unit]
 Description=Daily backup (MediaWiki + AI Extension) for local sync
-Documentation=file:///home/ubuntu/wiki_ai_extension/BACKUP.md
+Documentation=file:///home/ubuntu/wiki_ai_extension/backup/README.md
 After=docker.service
 Requires=docker.service
 
 [Service]
 Type=oneshot
 User=root
-ExecStart=/home/ubuntu/wiki_ai_extension/scripts/daily-backup.sh
+ExecStart=/home/ubuntu/wiki_ai_extension/backup/scripts/daily-backup.sh
 Nice=19
 IOSchedulingClass=idle

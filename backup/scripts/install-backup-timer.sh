@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Legacy: install wiki-only backup timer (use install-daily-backup.sh for combined backups).
+set -euo pipefail
+
+WIKI_DIR="${WIKI_DIR:-/home/ubuntu/sffwiki_docker}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKUP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+chmod 700 "${BACKUP_DIR}/scripts/wiki-backup.sh"
+chmod 700 "${BACKUP_DIR}/scripts/install-backup-timer.sh"
+
+if [[ ! -f "${WIKI_DIR}/backup.env" ]]; then
+  echo "Creating ${WIKI_DIR}/backup.env from backup/sffwiki.env.example"
+  cp "${BACKUP_DIR}/sffwiki.env.example" "${WIKI_DIR}/backup.env"
+  echo "Edit backup.env (MYSQL_PASSWORD, paths) before the first backup."
+fi
+chmod 600 "${WIKI_DIR}/backup.env"
+
+install -d -m 700 /var/backups/sffwiki
+
+install -m 644 "${BACKUP_DIR}/systemd/wiki-backup.service" /etc/systemd/system/wiki-backup.service
+install -m 644 "${BACKUP_DIR}/systemd/wiki-backup.timer" /etc/systemd/system/wiki-backup.timer
+
+systemctl daemon-reload
+systemctl enable --now wiki-backup.timer
+systemctl list-timers wiki-backup.timer --no-pager
+
+echo "Installed. Manual run: sudo systemctl start wiki-backup.service"
+echo "Logs: journalctl -u wiki-backup.service -n 50"

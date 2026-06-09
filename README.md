@@ -11,7 +11,8 @@ GitHub: [rokpolar/wiki-ai-extension](https://github.com/rokpolar/wiki-ai-extensi
 ```
 backend/          FastAPI + Celery API
 frontend/         Svelte UI 소스
-sffwiki/          MediaWiki Docker 설정·테마·백업 스크립트 (DB/이미지/extensions 제외)
+backup/           MediaWiki + AI Extension 백업 스크립트·systemd
+sffwiki/          MediaWiki Docker 설정·테마 (DB/이미지/extensions 제외)
 scripts/          배포·마이그레이션 스크립트
 docker-compose.yml
 ```
@@ -42,7 +43,7 @@ docker compose up --build
 
 ## sffwiki 설정
 
-`sffwiki/` 디렉터리는 프로덕션 `/home/ubuntu/sffwiki_docker` 의 설정 백업입니다. 자세한 내용은 [sffwiki/README.md](sffwiki/README.md), 백업 절차는 [sffwiki/BACKUP.md](sffwiki/BACKUP.md) 를 참고하세요.
+`sffwiki/` 디렉터리는 프로덕션 `/home/ubuntu/sffwiki_docker` 의 설정 백업입니다. 자세한 내용은 [sffwiki/README.md](sffwiki/README.md), 백업 절차는 [backup/README.md](backup/README.md) 를 참고하세요.
 
 ## 대기열 (실패 시 입력 보존)
 

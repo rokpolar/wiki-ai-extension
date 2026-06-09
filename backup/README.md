@@ -2,6 +2,29 @@
 
 프로덕션 서버에서 Docker 스택을 매일 백업하고, 로컬 PC가 `rsync`로 가져갈 수 있도록 `/var/backups/export/` 에 최신본을 노출합니다.
 
+백업 스크립트·systemd 유닛·환경 변수 예시는 이 `backup/` 디렉터리에 모여 있습니다.
+
+## 디렉터리 구조
+
+```
+backup/
+  README.md                  이 문서 (통합 백업)
+  sffwiki.md                 MediaWiki 백업 상세
+  ai-extension.env.example   AI Extension 백업 설정 예시 → repo 루트 backup.env
+  sffwiki.env.example        MediaWiki 백업 설정 예시 → sffwiki_docker/backup.env
+  scripts/
+    daily-backup.sh          통합 일일 백업
+    ai-extension-backup.sh   AI Extension 단독
+    wiki-backup.sh           MediaWiki 단독
+    install-daily-backup.sh  systemd 타이머 설치 (권장)
+    install-backup-timer.sh  위키만 단독 (레거시)
+  systemd/
+    daily-backup.service
+    daily-backup.timer
+    wiki-backup.service
+    wiki-backup.timer
+```
+
 ## 백업 대상
 
 | 스택 | 저장 위치 | 내용 |
@@ -16,7 +39,7 @@
 
 ```bash
 cd /home/ubuntu/sffwiki_docker
-cp backup.env.example backup.env   # 없으면
+cp /home/ubuntu/wiki_ai_extension/backup/sffwiki.env.example backup.env
 chmod 600 backup.env
 # MYSQL_PASSWORD 를 docker-compose .env 와 동일하게 설정
 ```
@@ -25,14 +48,14 @@ chmod 600 backup.env
 
 ```bash
 cd /home/ubuntu/wiki_ai_extension
-cp backup.env.example backup.env
+cp backup/ai-extension.env.example backup.env
 chmod 600 backup.env
 ```
 
 ### systemd 타이머 설치 (한 번만)
 
 ```bash
-sudo /home/ubuntu/wiki_ai_extension/scripts/install-daily-backup.sh
+sudo /home/ubuntu/wiki_ai_extension/backup/scripts/install-daily-backup.sh
 ```
 
 - 매일 **05:10** (±10분 랜덤 지연) 실행
@@ -45,8 +68,8 @@ sudo /home/ubuntu/wiki_ai_extension/scripts/install-daily-backup.sh
 sudo systemctl start daily-backup.service
 
 # 개별
-sudo /home/ubuntu/sffwiki_docker/scripts/wiki-backup.sh
-sudo /home/ubuntu/wiki_ai_extension/scripts/ai-extension-backup.sh
+sudo /home/ubuntu/wiki_ai_extension/backup/scripts/wiki-backup.sh
+sudo /home/ubuntu/wiki_ai_extension/backup/scripts/ai-extension-backup.sh
 ```
 
 확인:
@@ -81,7 +104,7 @@ rsync -avz --delete \
 
 ### MediaWiki
 
-자세한 내용: [sffwiki/BACKUP.md](sffwiki/BACKUP.md)
+자세한 내용: [sffwiki.md](sffwiki.md)
 
 ```bash
 gunzip -c /var/backups/sffwiki/latest/database.sql.gz | \

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # MediaWiki backup for sffwiki Docker stack.
-# See BACKUP.md and https://www.mediawiki.org/wiki/Manual:Backing_up_a_wiki
+# See backup/sffwiki.md and https://www.mediawiki.org/wiki/Manual:Backing_up_a_wiki
 
 set -euo pipefail
 
@@ -8,7 +8,7 @@ PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WIKI_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+: "${WIKI_DIR:=/home/ubuntu/sffwiki_docker}"
 ENV_FILE="${WIKI_DIR}/backup.env"
 
 if [[ -f "${ENV_FILE}" ]]; then

@@ -1,5 +1,6 @@
 .env
 .env.local
+backup.env
 sffwiki/.env
 sffwiki/backup.env
 sffwiki/LocalSettings.php

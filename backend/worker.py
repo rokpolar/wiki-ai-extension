@@ -8,6 +8,7 @@ from celery.signals import task_failure, task_success
 from ai_client import append_to_existing_page, extract_template_fields, transform_dc_post_to_wiki
 from config import settings
 from dcinside.errors import DcFetchError, DcParseError, InvalidDcUrlError
+from url_fetcher import UrlFetchError, fetch_url_content
 from dcinside.fetcher import fetch_post_html
 from dcinside.images import download_images
 from dcinside.parser import parse_dc_post
@@ -99,6 +100,7 @@ def generate_wiki_doc_task(
     images: list[dict] | None = None,
     wiki_cookies: dict | None = None,
     wiki_username: str | None = None,
+    source_url: str | None = None,
 ):
     """AI로 틀 필드·본문을 생성해 새 위키 문서를 업로드한다."""
     progress = TaskProgress(self, task_label="generate")
@@ -108,9 +110,24 @@ def generate_wiki_doc_task(
             step="start",
         )
         progress.log(
-            f"입력: 텍스트 {len(text)}자, 이미지 {len(images or [])}장",
+            f"입력: 텍스트 {len(text)}자, 이미지 {len(images or [])}장"
+            + (f", URL: {source_url}" if source_url else ""),
             step="start",
         )
+
+        if source_url:
+            progress.log(f"URL에서 텍스트 추출 중: {source_url}", step="url_fetch")
+            fetched = fetch_url_content(source_url)
+            fetched_text = fetched["text"]
+            fetched_title = fetched["title"]
+            progress.log(
+                f"URL 추출 완료 — 제목: {fetched_title!r}, 텍스트 {fetched['content_length']}자",
+                step="url_fetch",
+            )
+            url_prefix = f"[출처: {fetched['url']}]\n제목: {fetched_title}\n\n{fetched_text}"
+            text = (url_prefix + "\n\n" + text).strip() if text.strip() else url_prefix
+            if not page_title.strip() and fetched_title:
+                page_title = fetched_title
 
         progress.log(
             f"미디어위키 TemplateData 조회 중 — Template:{template_name}",
@@ -186,7 +203,13 @@ def generate_wiki_doc_task(
             "message": upload_result.get("message"),
         }
 
+    except UrlFetchError as exc:
+        progress.log_error(exc, step="url_fetch")
+        raise
     except PageConflictError as exc:
+        progress.log_error(exc, step="wiki_upload")
+        raise
+    except PermissionError as exc:
         progress.log_error(exc, step="wiki_upload")
         raise
     except requests.RequestException as exc:
@@ -313,6 +336,9 @@ def import_dcinside_task(
     except PageConflictError as exc:
         progress.log_error(exc, step="wiki_upload")
         raise
+    except PermissionError as exc:
+        progress.log_error(exc, step="wiki_upload")
+        raise
     except requests.RequestException as exc:
         _handle_retryable_error(progress, self, exc, step="ai_transform")
     except SoftTimeLimitExceeded as exc:
@@ -400,6 +426,9 @@ def append_to_page_task(
 
     except PageConflictError as exc:
         progress.log_error(exc, step="fetch_page")
+        raise
+    except PermissionError as exc:
+        progress.log_error(exc, step="wiki_upload")
         raise
     except requests.RequestException as exc:
         _handle_retryable_error(progress, self, exc, step="ai_append")

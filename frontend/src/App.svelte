@@ -6,11 +6,19 @@
 
   const base = window.AI_EXTENSION_BASE || window.WIKI_AI_EXTENSION_BASE || "";
   const wikiHome = `${window.location.origin}/`;
-  const navItems = [
+  const baseNavItems = [
     { path: "/", label: "새 문서 생성" },
     { path: "/dcimport", label: "디시 import" },
     { path: "/append", label: "기존 문서 추가" }
   ];
+  let navItems = baseNavItems;
+
+  const USER_FAILURE_MESSAGE =
+    "문서 생성에 실패했습니다. 입력 내용은 운영자 확인을 위해 보관되었습니다. 잠시 후 다시 시도해 주세요.";
+
+  let adminQueueJobs = [];
+  let adminQueueLoading = false;
+  let adminQueueError = "";
 
   let route = currentRoute();
   let authUser = null;
@@ -24,6 +32,7 @@
   let templateName = "";
   let templateCustom = "";
   let pageTitle = "";
+  let sourceUrl = "";
   let text = "";
   let instruction = "";
   let maxText = 8000;
@@ -141,32 +150,72 @@
       progress: 100,
       failure: message,
       logs: data.logs || status.logs,
-      queueId: data.queueId || status.queueId || ""
+      queueId: data.queueId || data.queue_id || status.queueId || ""
     };
     submitBusy = false;
   }
 
-  // 큐에 저장된 작업을 재시도합니다
-  async function retryQueuedJob() {
-    if (!status.queueId) return;
-    submitBusy = true;
-    resetStatus("대기열에 저장된 입력으로 다시 시도합니다...");
+  // 운영자가 실패 대기열 작업을 삭제합니다
+  async function deleteAdminQueueJob(queueId) {
+    if (!queueId) return;
+    if (!window.confirm("이 대기열 항목을 삭제할까요? 저장된 입력 내용도 함께 제거됩니다.")) return;
+    adminQueueError = "";
     try {
-      const response = await fetch(aiExtensionUrl(`/queue/${status.queueId}/retry`), { method: "POST" });
+      const response = await fetch(aiExtensionUrl(`/admin/queue/jobs/${queueId}`), { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || data.detail || "삭제에 실패했습니다.");
+      await loadAdminQueue();
+    } catch (error) {
+      adminQueueError = `삭제 오류: ${error.message}`;
+    }
+  }
+
+  // 운영자가 실패 대기열 작업을 재시도합니다
+  async function retryAdminQueueJob(queueId) {
+    if (!queueId) return;
+    adminQueueError = "";
+    try {
+      const response = await fetch(aiExtensionUrl(`/admin/queue/jobs/${queueId}/retry`), { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || data.detail || "재시도에 실패했습니다.");
-      status = {
-        ...status,
-        text: `재시도 등록됨 (Task ID: ${data.task_id})`,
-        badge: "재시도",
-        progress: 12,
-        failure: "",
-        queueId: data.queue_id || status.queueId
-      };
-      pollTaskStatus(data.task_id, status.queueId);
+      await loadAdminQueue();
     } catch (error) {
-      setError(`재시도 오류: ${error.message}`);
+      adminQueueError = `재시도 오류: ${error.message}`;
     }
+  }
+
+  // 운영자용 실패 대기열을 불러옵니다
+  async function loadAdminQueue() {
+    adminQueueLoading = true;
+    adminQueueError = "";
+    try {
+      const response = await fetch(aiExtensionUrl("/admin/queue/jobs"));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || data.error || "대기열을 불러오지 못했습니다.");
+      adminQueueJobs = data;
+    } catch (error) {
+      adminQueueError = error.message;
+      adminQueueJobs = [];
+    } finally {
+      adminQueueLoading = false;
+    }
+  }
+
+  function formatQueueTime(ts) {
+    if (!ts) return "-";
+    return new Date(ts * 1000).toLocaleString("ko-KR");
+  }
+
+  function queueJobSummary(job) {
+    const payload = job.payload || {};
+    const parts = [];
+    if (payload.page_title) parts.push(`제목: ${payload.page_title}`);
+    if (payload.template_name) parts.push(`틀: ${payload.template_name}`);
+    if (payload.url) parts.push(`URL: ${payload.url}`);
+    if (payload.source_url) parts.push(`URL: ${payload.source_url}`);
+    if (job.text_length) parts.push(`텍스트 ${job.text_length}자`);
+    if (job.image_count) parts.push(`이미지 ${job.image_count}장`);
+    return parts.join(" · ") || "입력 요약 없음";
   }
 
   // API에 작업을 제출하고 상태 폴링을 시작합니다
@@ -180,10 +229,10 @@
       if (!data.task_id) throw new Error("task_id가 없습니다.");
       status = {
         ...status,
-        text: `작업 큐 등록됨 (Task ID: ${data.task_id})`,
+        text: "문서 생성을 시작했습니다.",
         badge: "등록됨",
         progress: 10,
-        queueId: data.queue_id || ""
+        queueId: ""
       };
       pollTaskStatus(data.task_id, data.queue_id || "");
     } catch (error) {
@@ -194,6 +243,7 @@
   const stepProgress = {
     start: 8,
     validate: 14,
+    url_fetch: 22,
     fetch_page: 24,
     templatedata: 28,
     dc_fetch: 26,
@@ -259,7 +309,7 @@
         submitBusy = false;
         if (DRAFT_BY_ROUTE[route]) clearDraft(DRAFT_BY_ROUTE[route]);
       } else if (data.status === "FAILURE") {
-        setError(data.message || data.error || "작업 실패", { ...data, queueId: activeQueueId });
+        setError(USER_FAILURE_MESSAGE, { logs: [] });
       } else {
         window.setTimeout(() => pollTaskStatus(taskId, activeQueueId), 2000);
       }
@@ -300,6 +350,9 @@
       }
       if (response.ok) {
         authUser = await response.json();
+        navItems = authUser.is_queue_admin
+          ? [...baseNavItems, { path: "/admin/queue", label: "실패 대기열" }]
+          : baseNavItems;
         if (route === "/login") {
           const next = new URLSearchParams(window.location.search).get("next") || aiExtensionUrl("/");
           window.location.href = next;
@@ -319,11 +372,15 @@
     if (route !== "/login") {
       loadTemplates();
       loadLimits();
+      if (route === "/admin/queue" && authUser?.is_queue_admin) {
+        loadAdminQueue();
+      }
       const generateDraft = loadDraft("generate");
       if (generateDraft) {
         templateName = generateDraft.templateName || templateName;
         templateCustom = generateDraft.templateCustom || templateCustom;
         pageTitle = generateDraft.pageTitle || pageTitle;
+        sourceUrl = generateDraft.sourceUrl || sourceUrl;
         text = generateDraft.text || text;
         instruction = generateDraft.instruction || instruction;
       }
@@ -392,19 +449,25 @@
     return parts.join(" · ");
   }
 
-  // 파일 input 선택 목록을 상태에 반영합니다
+  // 파일 input에서 새로 선택한 파일을 기존 목록에 누적합니다 (중복 제외, 최대 maxImages)
   function syncFiles() {
-    selectedFiles = Array.from(imageInput?.files || []);
+    const incoming = Array.from(imageInput?.files || []);
+    const existingKeys = new Set(selectedFiles.map((f) => `${f.name}_${f.size}`));
+    const toAdd = incoming.filter((f) => !existingKeys.has(`${f.name}_${f.size}`));
+    selectedFiles = [...selectedFiles, ...toAdd].slice(0, maxImages);
   }
 
-  // 드래그앤드롭 이미지를 input과 상태에 설정합니다
+  // 드래그앤드롭 이미지를 기존 목록에 누적합니다
   function setDroppedFiles(files) {
-    const dt = new DataTransfer();
-    Array.from(files)
-      .filter((file) => file.type.startsWith("image/"))
-      .forEach((file) => dt.items.add(file));
-    imageInput.files = dt.files;
-    syncFiles();
+    const incoming = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    const existingKeys = new Set(selectedFiles.map((f) => `${f.name}_${f.size}`));
+    const toAdd = incoming.filter((f) => !existingKeys.has(`${f.name}_${f.size}`));
+    selectedFiles = [...selectedFiles, ...toAdd].slice(0, maxImages);
+  }
+
+  // 인덱스로 개별 파일을 제거합니다
+  function removeFile(index) {
+    selectedFiles = selectedFiles.filter((_, i) => i !== index);
   }
 
   // 새 문서 생성 폼을 검증 후 제출합니다
@@ -427,18 +490,24 @@
         return;
       }
     }
+    if (!sourceUrl.trim() && !text.trim() && selectedFiles.length === 0) {
+      alert("URL, 텍스트, 이미지 중 하나 이상을 입력해 주세요.");
+      return;
+    }
 
-    saveDraft("generate", { templateName: selectedTemplate, templateCustom, pageTitle, text, instruction });
+    saveDraft("generate", { templateName: selectedTemplate, templateCustom, pageTitle, sourceUrl, text, instruction });
     const formData = new FormData();
     formData.set("template_name", selectedTemplate);
     formData.set("page_title", pageTitle);
     formData.set("text", text);
     formData.set("instruction", instruction);
+    if (sourceUrl.trim()) formData.set("source_url", sourceUrl.trim());
     selectedFiles.forEach((file) => formData.append("images", file));
     await submitTask("/generate", { method: "POST", body: formData }, {
       busyMessage: "API로 데이터를 전송하고 있습니다...",
       errorPrefix: "서버 연결 오류"
     });
+    selectedFiles = [];
   }
 
   // 디시인사이드 import 폼을 제출합니다
@@ -507,12 +576,13 @@
     await submitTask("/append", { method: "POST", body: formData }, {
       busyMessage: "API로 데이터를 전송하고 있습니다..."
     });
+    selectedFiles = [];
   }
 </script>
 
 <svelte:head>
   <title>
-    {route === "/login" ? "AI Extension - 로그인" : route === "/dcimport" ? "AI Extension - 디시 import" : route === "/append" ? "AI Extension - 문서 추가" : "AI Extension - 문서 생성"}
+    {route === "/login" ? "AI Extension - 로그인" : route === "/dcimport" ? "AI Extension - 디시 import" : route === "/append" ? "AI Extension - 문서 추가" : route === "/admin/queue" ? "AI Extension - 실패 대기열" : "AI Extension - 문서 생성"}
   </title>
 </svelte:head>
 
@@ -582,7 +652,7 @@
       <header class="page-header">
         <div>
           <p class="eyebrow">SFF Wiki 자동 문서화</p>
-          <h1>{route === "/dcimport" ? "디시인사이드 import" : route === "/append" ? "기존 문서에 내용 추가" : "새 위키 문서 생성"}</h1>
+          <h1>{route === "/dcimport" ? "디시인사이드 import" : route === "/append" ? "기존 문서에 내용 추가" : route === "/admin/queue" ? "실패 대기열" : "새 위키 문서 생성"}</h1>
         </div>
         <div class="header-actions">
           <a class="wiki-back-btn" href={wikiHome}>sffwiki로 돌아가기</a>
@@ -597,7 +667,50 @@
         </div>
       </header>
 
-      {#if route === "/dcimport"}
+      {#if route === "/admin/queue"}
+        <section class="tool-panel admin-queue">
+          <div class="admin-queue-head">
+            <p class="lede">사용자에게는 실패 사실만 안내되며, 아래 목록은 운영자만 볼 수 있습니다.</p>
+            <button class="secondary-action" type="button" on:click={loadAdminQueue} disabled={adminQueueLoading}>
+              {adminQueueLoading ? "불러오는 중..." : "새로고침"}
+            </button>
+          </div>
+
+          {#if adminQueueError}
+            <div class="notice error">{adminQueueError}</div>
+          {/if}
+
+          {#if adminQueueLoading}
+            <p>실패한 작업을 불러오는 중...</p>
+          {:else if !adminQueueJobs.length}
+            <p>현재 보관 중인 실패 작업이 없습니다.</p>
+          {:else}
+            <div class="admin-queue-list">
+              {#each adminQueueJobs as job}
+                <article class="admin-queue-card">
+                  <header>
+                    <strong>{job.job_type}</strong>
+                    <span>{job.username || "알 수 없음"}</span>
+                    <time datetime="">{formatQueueTime(job.created_at)}</time>
+                  </header>
+                  <p>{queueJobSummary(job)}</p>
+                  {#if job.error}
+                    <pre class="admin-queue-error">{job.error}</pre>
+                  {/if}
+                  <div class="admin-queue-actions">
+                    <button class="primary-action" type="button" on:click={() => retryAdminQueueJob(job.queue_id)}>
+                      다시 시도
+                    </button>
+                    <button class="danger-action" type="button" on:click={() => deleteAdminQueueJob(job.queue_id)}>
+                      삭제
+                    </button>
+                  </div>
+                </article>
+              {/each}
+            </div>
+          {/if}
+        </section>
+      {:else if route === "/dcimport"}
         <section class="tool-layout">
           <form class="tool-panel form-grid" on:submit={submitDcImport}>
             <label class="full">
@@ -629,7 +742,7 @@
             <button class="primary-action" type="submit" disabled={submitBusy}>{submitBusy ? "처리 중..." : "import 시작"}</button>
           </form>
 
-          <StatusPanel {status} onRetry={retryQueuedJob} />
+          <StatusPanel {status} />
         </section>
       {:else if route === "/append"}
         <section class="tool-layout">
@@ -660,12 +773,10 @@
               <textarea bind:value={appendInstruction} rows="4" placeholder="예: 성능 비교 섹션에 추가해줘"></textarea>
             </label>
 
-            <FileDropzone bind:imageInput bind:selectedFiles bind:dragActive {maxImages} {syncFiles} {setDroppedFiles} />
-
-            <button class="primary-action" type="submit" disabled={submitBusy}>{submitBusy ? "처리 중..." : "내용 추가 시작"}</button>
+            <FileDropzone bind:imageInput bind:selectedFiles bind:dragActive {maxImages} {syncFiles} {setDroppedFiles} {removeFile} />
           </form>
 
-          <StatusPanel {status} onRetry={retryQueuedJob} />
+          <StatusPanel {status} />
         </section>
       {:else}
         <section class="tool-layout">
@@ -701,14 +812,23 @@
             {/if}
 
             <label class="full">
-              <span>위키 문서 제목 *</span>
-              <input bind:value={pageTitle} type="text" required placeholder="저장할 미디어위키 문서의 제목" />
+              <span>위키 문서 제목{sourceUrl.trim() ? "" : " *"}</span>
+              <input bind:value={pageTitle} type="text" required={!sourceUrl.trim()} placeholder={sourceUrl.trim() ? "비우면 URL 페이지 제목으로 자동 설정" : "저장할 미디어위키 문서의 제목"} />
               <small>이 제목으로 위키 페이지가 생성됩니다.</small>
             </label>
 
             <label class="full">
-              <span>LLM에 전달할 텍스트 정보 *</span>
-              <textarea bind:value={text} rows="8" required placeholder="사진과 함께 판단할 제품/인물/대상 정보를 적어주세요."></textarea>
+              <span>참조할 URL <span class="tag-optional">선택</span></span>
+              <input bind:value={sourceUrl} type="url" placeholder="https://example.com/article" />
+              <small>
+                URL을 입력하면 해당 페이지에서 텍스트를 자동 추출합니다.
+                로그인·봇 차단·CAPTCHA가 있는 페이지는 지원되지 않습니다.
+              </small>
+            </label>
+
+            <label class="full">
+              <span>LLM에 전달할 텍스트 정보{sourceUrl.trim() ? "" : " *"}</span>
+              <textarea bind:value={text} rows="8" required={!sourceUrl.trim()} placeholder={sourceUrl.trim() ? "URL에서 자동 추출됩니다. 추가 정보를 직접 입력할 수도 있습니다." : "사진과 함께 판단할 제품/인물/대상 정보를 적어주세요."}></textarea>
               <small class:over={text.length > maxText}>{text.length.toLocaleString()} / {maxText.toLocaleString()}자</small>
             </label>
 
@@ -717,12 +837,12 @@
               <textarea bind:value={instruction} rows="4" placeholder="예: 사진 속 표의 내용을 중점적으로 추출해줘"></textarea>
             </label>
 
-            <FileDropzone bind:imageInput bind:selectedFiles bind:dragActive {maxImages} {syncFiles} {setDroppedFiles} />
+            <FileDropzone bind:imageInput bind:selectedFiles bind:dragActive {maxImages} {syncFiles} {setDroppedFiles} {removeFile} />
 
             <button class="primary-action" type="submit" disabled={submitBusy}>{submitBusy ? "처리 중..." : "문서 생성 시작"}</button>
           </form>
 
-          <StatusPanel {status} onRetry={retryQueuedJob} />
+          <StatusPanel {status} />
         </section>
       {/if}
     </main>

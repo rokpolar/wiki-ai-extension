@@ -41,9 +41,7 @@ $wgResourceBasePath = $wgScriptPath;
 ## The URL paths to the logo.  Make sure you change this from the default,
 ## or else you'll overwrite your logo when you upgrade!
 $wgLogos = [
-	'1x' => "$wgResourceBasePath/images/assets/sffwiki_logo_360.png",
-	'2x' => "$wgResourceBasePath/images/assets/sffwiki_logo_720.png",
-	'icon' => "$wgResourceBasePath/images/assets/sffwiki_logo_icon.png",
+	'icon' => "$wgResourceBasePath/images/assets/logo-icon.png",
 ];
 $wgFavicon = "$wgResourceBasePath/images/assets/favicon.ico";
 
@@ -195,4 +193,18 @@ $wgResourceModules['ext.sffwiki.notoSans'] = [
 
 $wgHooks['BeforePageDisplay'][] = static function ( $out ) {
 	$out->addModules( 'ext.sffwiki.notoSans' );
+	$base = $GLOBALS['wgResourceBasePath'];
+	foreach ( [ 32, 48, 64, 128, 192, 256, 512 ] as $size ) {
+		$out->addLink( [
+			'rel' => 'icon',
+			'type' => 'image/png',
+			'sizes' => "{$size}x{$size}",
+			'href' => "$base/images/assets/favicon-{$size}.png",
+		] );
+	}
+	$out->addLink( [
+		'rel' => 'apple-touch-icon',
+		'sizes' => '180x180',
+		'href' => "$base/images/assets/apple-touch-icon.png",
+	] );
 };

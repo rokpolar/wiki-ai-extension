@@ -3,6 +3,11 @@ from celery.result import AsyncResult
 from job_queue import get_queue_id_for_task
 from task_progress import get_task_logs
 
+USER_FAILURE_MESSAGE = (
+    "문서 생성에 실패했습니다. 입력 내용은 운영자 확인을 위해 보관되었습니다. "
+    "잠시 후 다시 시도해 주세요."
+)
+
 
 def _format_error(info) -> str | None:
     """Celery 예외 정보를 사용자용 오류 문자열로 변환한다."""
@@ -94,25 +99,15 @@ def build_task_status(task_id: str, task_result: AsyncResult, celery_app) -> dic
         payload["result"] = task_result.result
     elif status == "FAILURE":
         err = _format_error(task_result.info)
-        payload["last_error"] = err
-        payload["error"] = err
-        payload["message"] = (
-            f"작업 실패 — {err}. 입력 내용은 대기열에 보관되어 있습니다. "
-            "잠시 후 '다시 시도'를 눌러 재실행할 수 있습니다."
-            if err else
-            "작업 실패. 입력 내용은 대기열에 보관되어 있습니다."
-        )
+        payload["message"] = USER_FAILURE_MESSAGE
         payload["step"] = "failed"
         payload["level"] = "error"
-        traceback = backend_meta.get("traceback")
-        if traceback:
-            payload["logs"] = logs + [
-                {
-                    "ts": "",
-                    "level": "error",
-                    "message": traceback[-2000:],
-                    "step": "traceback",
-                }
+        payload["queue_id"] = None
+        if logs:
+            payload["logs"] = [
+                entry for entry in logs
+                if entry.get("step") not in {"traceback", "error"}
+                and entry.get("level") != "error"
             ]
 
     return payload

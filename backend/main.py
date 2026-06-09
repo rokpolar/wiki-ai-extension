@@ -14,6 +14,8 @@ from auth import (
     create_session,
     delete_session,
     get_session,
+    is_queue_admin,
+    require_queue_admin,
     require_session,
     resolve_session_id,
     set_session_cookie,
@@ -23,21 +25,23 @@ from config import settings
 from dcinside.errors import InvalidDcUrlError
 from dcinside.url_validator import parse_dc_url
 from job_queue import (
+    admin_job_view,
     build_task_payload,
     celery_kwargs,
     create_job,
+    delete_job,
     get_job,
     link_task,
-    list_jobs_for_user,
+    list_failed_jobs,
     mark_requeued,
 )
 from mediawiki_client import list_page_titles
 from schemas import (
+    AdminQueueJobInfo,
     DcImportRequest,
     ErrorResponse,
     GenerateResponse,
     HealthResponse,
-    QueueJobInfo,
     TaskStatusResponse,
     TemplateInfo,
 )
@@ -75,7 +79,6 @@ app = FastAPI(
     title="Wiki AI Extension API",
     description="AI 기반 미디어위키 자동 문서 생성 API",
     lifespan=lifespan,
-    root_path=settings.ai_extension_base_path,
 )
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -179,14 +182,17 @@ async def auth_me(
 ):
     """현재 로그인 사용자 이름을 반환한다."""
     if settings.is_mediawiki_mock:
-        return {"username": "MockUser"}
+        username = "MockUser"
+        return {"username": username, "is_queue_admin": is_queue_admin(username)}
 
     if sid := resolve_session_id(ai_extension_session, wiki_ai_extension_session):
         if sess := get_session(sid):
-            return {"username": sess["username"]}
+            username = sess["username"]
+            return {"username": username, "is_queue_admin": is_queue_admin(username)}
 
     if bootstrapped := bootstrap_session_from_wiki_cookies(dict(request.cookies), response):
-        return bootstrapped
+        username = bootstrapped["username"]
+        return {"username": username, "is_queue_admin": is_queue_admin(username)}
 
     return JSONResponse(status_code=401, content={"detail": "로그인이 필요합니다."})
 
@@ -278,13 +284,15 @@ async def generate_document(
     instruction: str = Form(None),
     template_name: str = Form(...),
     page_title: str = Form(None),
+    source_url: str = Form(None),
     images: list[UploadFile] = File(default=[]),
 ):
     """입력과 템플릿으로 새 위키 문서 생성 작업을 큐에 넣는다."""
     instruction_stripped = (instruction or "").strip()
+    source_url_stripped = (source_url or "").strip()
     valid_images = [img for img in images if img.filename]
-    if not text.strip() and not instruction_stripped and not valid_images:
-        return _error_response(400, "NO_INPUT", "텍스트, 지시사항, 이미지 중 하나 이상이 필요합니다.")
+    if not text.strip() and not instruction_stripped and not valid_images and not source_url_stripped:
+        return _error_response(400, "NO_INPUT", "URL, 텍스트, 지시사항, 이미지 중 하나 이상이 필요합니다.")
     if text.strip() and len(text) > settings.MAX_TEXT_LENGTH:
         return _error_response(
             400, "TEXT_TOO_LONG",
@@ -292,7 +300,7 @@ async def generate_document(
         )
     if not template_name.strip():
         return _error_response(400, "EMPTY_TEMPLATE", "template_name은 비어 있을 수 없습니다.")
-    if not (page_title and page_title.strip()):
+    if not (page_title and page_title.strip()) and not source_url_stripped:
         return _error_response(400, "EMPTY_PAGE_TITLE", "page_title은 비어 있을 수 없습니다.")
 
     images_data, code, msg = await read_uploaded_images(images)
@@ -304,8 +312,9 @@ async def generate_document(
         text=text,
         instruction=instruction,
         template_name=template_name,
-        page_title=page_title.strip(),
+        page_title=(page_title or "").strip(),
         images=images_data,
+        source_url=source_url_stripped or None,
     )
 
 
@@ -321,17 +330,32 @@ async def get_limits():
     }
 
 
-@app.get("/queue", response_model=list[QueueJobInfo])
-async def list_queue_jobs(session: dict = Depends(require_session), status: str | None = None):
-    """현재 사용자의 대기열 작업 목록을 반환한다."""
-    return [QueueJobInfo(**job) for job in list_jobs_for_user(session["username"], status=status)]
+@app.get("/admin/queue")
+async def serve_admin_queue_ui():
+    """운영자용 실패 대기열 UI HTML을 제공한다."""
+    return _serve_html("test_index.html")
 
 
-@app.post("/queue/{queue_id}/retry", response_model=GenerateResponse, responses={404: {"model": ErrorResponse}, 400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
-async def retry_queue_job(queue_id: str, session: dict = Depends(require_session)):
-    """실패한 대기열 작업을 다시 Celery에 등록한다."""
+@app.get("/admin/queue/jobs", response_model=list[AdminQueueJobInfo])
+async def list_admin_queue_jobs(_session: dict = Depends(require_queue_admin), limit: int = 100):
+    """운영자용 실패 대기열 작업 목록을 반환한다."""
+    return [AdminQueueJobInfo(**job) for job in list_failed_jobs(limit=min(limit, 200))]
+
+
+@app.get("/admin/queue/jobs/{queue_id}", response_model=AdminQueueJobInfo)
+async def get_admin_queue_job(queue_id: str, _session: dict = Depends(require_queue_admin)):
+    """운영자용 대기열 작업 한 건의 상세 정보를 반환한다."""
     job = get_job(queue_id)
-    if not job or job.get("username") != session["username"]:
+    if not job:
+        return _error_response(404, "QUEUE_NOT_FOUND", "대기열 작업을 찾을 수 없습니다.")
+    return AdminQueueJobInfo(**admin_job_view(job))
+
+
+@app.post("/admin/queue/jobs/{queue_id}/retry", response_model=GenerateResponse, responses={404: {"model": ErrorResponse}, 400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+async def retry_admin_queue_job(queue_id: str, session: dict = Depends(require_queue_admin)):
+    """운영자가 실패한 대기열 작업을 다시 Celery에 등록한다."""
+    job = get_job(queue_id)
+    if not job:
         return _error_response(404, "QUEUE_NOT_FOUND", "대기열 작업을 찾을 수 없습니다.")
     if job.get("status") not in ("failed", "queued"):
         return _error_response(400, "QUEUE_NOT_RETRYABLE", "재시도할 수 없는 상태입니다.")
@@ -353,6 +377,14 @@ async def retry_queue_job(queue_id: str, session: dict = Depends(require_session
         return _error_response(503, "QUEUE_UNAVAILABLE", f"Celery 큐 연결 실패: {exc}")
 
     return GenerateResponse(task_id=task.id, queue_id=queue_id, message="대기열 작업을 다시 실행합니다.")
+
+
+@app.delete("/admin/queue/jobs/{queue_id}")
+async def delete_admin_queue_job(queue_id: str, _session: dict = Depends(require_queue_admin)):
+    """운영자가 대기열 작업을 삭제한다."""
+    if not delete_job(queue_id):
+        return _error_response(404, "QUEUE_NOT_FOUND", "대기열 작업을 찾을 수 없습니다.")
+    return {"ok": True, "queue_id": queue_id}
 
 
 @app.get("/status/{task_id}", response_model=TaskStatusResponse, responses={404: {"model": ErrorResponse}})

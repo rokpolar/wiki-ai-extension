@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from job_queue import (
     create_job,
+    delete_job,
     get_job,
     link_task,
     mark_failed,
@@ -47,3 +48,28 @@ def test_mark_failed_and_public_view(mock_redis_fn):
     view = public_job_view(job)
     assert view["image_count"] == 1
     assert view["text_length"] == 4
+
+
+@patch("job_queue._redis")
+def test_delete_job_removes_record(mock_redis_fn):
+    """대기열 작업 삭제 시 Redis 레코드와 인덱스가 정리되는지 검증한다."""
+    client = mock_redis_fn.return_value
+    job = {
+        "queue_id": "q1",
+        "job_type": "generate",
+        "username": "User",
+        "status": "failed",
+        "task_id": "task-1",
+        "payload": {},
+        "error": "boom",
+        "created_at": 1.0,
+        "updated_at": 1.0,
+        "user_retry_count": 0,
+    }
+    client.get.return_value = __import__("json").dumps(job)
+
+    assert delete_job("q1") is True
+    client.delete.assert_any_call("ai_extension:queue:task:task-1")
+    client.zrem.assert_any_call("ai_extension:queue:user:User", "q1")
+    client.zrem.assert_any_call("ai_extension:queue:failed", "q1")
+    client.delete.assert_any_call("ai_extension:queue:q1")

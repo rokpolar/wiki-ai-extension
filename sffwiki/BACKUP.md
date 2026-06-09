@@ -29,15 +29,24 @@ sudo /home/ubuntu/sffwiki_docker/scripts/wiki-backup.sh
 ls -la /var/backups/sffwiki/latest/
 ```
 
-## 3. 매일 자동 백업 (systemd, 매뉴얼 05:10 권장)
+## 3. 매일 자동 백업
+
+**권장 (MediaWiki + AI Extension 통합):**
+
+```bash
+sudo /home/ubuntu/wiki_ai_extension/scripts/install-daily-backup.sh
+```
+
+- 타이머: 매일 05:10 (±10분 랜덤 지연)
+- 로그: `journalctl -u daily-backup.service`
+- 즉시 실행: `sudo systemctl start daily-backup.service`
+- 로컬 동기화용 export: `/var/backups/export/`
+
+**위키만 단독 (레거시):**
 
 ```bash
 sudo /home/ubuntu/sffwiki_docker/scripts/install-backup-timer.sh
 ```
-
-- 타이머: 매일 05:10 (±10분 랜덤 지연)
-- 로그: `journalctl -u wiki-backup.service`
-- 즉시 실행: `sudo systemctl start wiki-backup.service`
 
 ## 4. 복원 요약
 

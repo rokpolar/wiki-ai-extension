@@ -2,6 +2,7 @@ import time
 from urllib.parse import quote, urlparse
 
 import mwclient
+import mwclient.errors
 import requests
 
 from config import settings
@@ -60,7 +61,28 @@ def _connect_site_with_cookies(wiki_cookies: dict) -> tuple[mwclient.Site, urlpa
     site = mwclient.Site(host, path=path, scheme=parsed_url.scheme, do_init=False)
     site.connection.cookies.update(refreshed)
     site.site_init()
+    _assert_can_edit(site)
     return site, parsed_url
+
+
+def _assert_can_edit(site: mwclient.Site) -> None:
+    """로그인·편집 권한이 있는지 확인하고 없으면 PermissionError를 발생시킵니다."""
+    if not site.logged_in:
+        raise PermissionError("위키에 로그인되지 않았습니다. AI extension에서 다시 로그인하세요.")
+    rights = site.get("userinfo", uiprop="rights").get("rights", [])
+    if "edit" not in rights:
+        raise PermissionError("위키 편집 권한이 없습니다. 편집 권한이 있는 계정으로 다시 로그인하세요.")
+
+
+def _save_page(page, text: str, *, summary: str) -> None:
+    """위키 페이지를 저장하고 권한 오류를 사용자 친화적 메시지로 변환합니다."""
+    try:
+        page.save(text, summary=summary)
+    except mwclient.errors.ProtectedPageError as exc:
+        raise PermissionError(
+            f"위키에 '{page.name}' 문서를 저장할 권한이 없습니다. "
+            "세션이 만료됐거나 편집 권한이 없는 계정일 수 있습니다. 다시 로그인해 보세요."
+        ) from exc
 
 
 def _public_base_url(parsed_url) -> tuple[str, str, str]:
@@ -177,15 +199,34 @@ def list_page_titles(prefix: str = "", limit: int = 50) -> list[str]:
         return []
     try:
         site, _ = _connect_site_readonly()
-        params: dict = {
-            "list": "allpages",
-            "apnamespace": 0,
-            "aplimit": limit,
-        }
+        titles: list[str] = []
         if prefix:
-            params["apprefix"] = prefix
-        result = site.get("query", **params)
-        return [p["title"] for p in result["query"].get("allpages", [])]
+            prefix_result = site.get(
+                "query",
+                list="allpages",
+                apnamespace=0,
+                aplimit=limit,
+                apprefix=prefix,
+            )
+            titles = [p["title"] for p in prefix_result["query"].get("allpages", [])]
+
+            if len(titles) < limit:
+                search_result = site.get(
+                    "query",
+                    list="search",
+                    srsearch=prefix,
+                    srnamespace=0,
+                    srlimit=limit,
+                )
+                for item in search_result["query"].get("search", []):
+                    title = item["title"]
+                    if title not in titles:
+                        titles.append(title)
+                titles = titles[:limit]
+        else:
+            result = site.get("query", list="allpages", apnamespace=0, aplimit=limit)
+            titles = [p["title"] for p in result["query"].get("allpages", [])]
+        return titles
     except Exception as exc:
         print(f"WARNING: 문서 목록 조회 실패: {exc}")
         return []
@@ -219,7 +260,7 @@ def append_to_page(
         combined = f"{existing}\n\n{append_wikitext}"
         who = wiki_username or "?"
         summary = f"AI 내용 추가 [{who}] (task={task_id}, model={settings.AI_MODEL})"
-        page.save(combined, summary=summary)
+        _save_page(page, combined, summary=summary)
         return {
             "page_title": page_title,
             "wikitext": combined,
@@ -337,7 +378,7 @@ def upload_to_mediawiki(
         final_title, final_wikitext = _resolve_title(site, doc_title, wikitext)
         who = wiki_username or "?"
         summary = f"AI 자동 생성 [{who}] (task={task_id}, model={settings.AI_MODEL})"
-        site.pages[final_title].save(final_wikitext, summary=summary)
+        _save_page(site.pages[final_title], final_wikitext, summary=summary)
         return {
             "page_title": final_title,
             "wikitext": final_wikitext,
@@ -385,7 +426,7 @@ def upload_wikitext_page(
         final_title, final_wikitext = _resolve_title(site, doc_title, wikitext)
         who = wiki_username or "?"
         summary = f"디시 import [{who}] (task={task_id}, source={source_url}, model={settings.AI_MODEL})"
-        site.pages[final_title].save(final_wikitext, summary=summary)
+        _save_page(site.pages[final_title], final_wikitext, summary=summary)
         return {
             "page_title": final_title,
             "wikitext": final_wikitext,

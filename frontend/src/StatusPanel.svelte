@@ -1,7 +1,6 @@
 <script>
   // 작업 진행 상태·로그·실패 시 재시도 버튼을 표시하는 사이드 패널 컴포넌트
   export let status;
-  export let onRetry = null;
 </script>
 
 <aside class:visible={status.visible} class="status-panel">
@@ -16,9 +15,6 @@
 
   {#if status.failure}
     <div class="notice error">{status.failure}</div>
-    {#if status.queueId && onRetry}
-      <button class="primary-action" type="button" on:click={onRetry}>저장된 입력으로 다시 시도</button>
-    {/if}
   {/if}
 
   <div class="log-list">

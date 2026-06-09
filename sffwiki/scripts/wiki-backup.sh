@@ -25,6 +25,7 @@ fi
 : "${MYSQL_PASSWORD:=}"
 : "${RETENTION_DAYS:=14}"
 : "${WITH_XML_DUMP:=0}"
+: "${BACKUP_GROUP:=backup-sync}"
 
 log() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
@@ -62,6 +63,10 @@ main() {
   lock_opt="$(mysql_lock_opt)"
 
   mkdir -p "${dest}"
+  if getent group "${BACKUP_GROUP}" >/dev/null; then
+    chgrp "${BACKUP_GROUP}" "${dest}" "${BACKUP_ROOT}" 2>/dev/null || true
+    chmod 750 "${dest}" "${BACKUP_ROOT}" 2>/dev/null || true
+  fi
   log "Backup destination: ${dest}"
 
   log "Dumping MariaDB database '${MYSQL_DATABASE}'..."

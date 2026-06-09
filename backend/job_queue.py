@@ -14,6 +14,7 @@ from config import settings
 QUEUE_KEY_PREFIX = "ai_extension:queue:"
 TASK_INDEX_PREFIX = "ai_extension:queue:task:"
 USER_INDEX_PREFIX = "ai_extension:queue:user:"
+FAILED_INDEX_KEY = "ai_extension:queue:failed"
 
 
 def _redis() -> redis.Redis:
@@ -108,11 +109,31 @@ def get_job(queue_id: str) -> Optional[dict]:
 def mark_completed(queue_id: str) -> None:
     """큐 작업 상태를 완료로 표시한다."""
     _patch(queue_id, status="completed", error=None)
+    _redis().zrem(FAILED_INDEX_KEY, queue_id)
 
 
 def mark_failed(queue_id: str, error: str) -> None:
     """큐 작업 상태를 실패로 표시하고 오류 메시지를 저장한다."""
     _patch(queue_id, status="failed", error=error)
+    client = _redis()
+    client.zadd(FAILED_INDEX_KEY, {queue_id: _now()})
+    client.expire(FAILED_INDEX_KEY, settings.QUEUE_JOB_TTL_SEC)
+
+
+def delete_job(queue_id: str) -> bool:
+    """대기열 작업을 Redis에서 삭제하고 관련 인덱스를 정리한다."""
+    client = _redis()
+    record = _load(client, queue_id)
+    if not record:
+        return False
+
+    if task_id := record.get("task_id"):
+        client.delete(_task_index_key(task_id))
+    if username := record.get("username"):
+        client.zrem(_user_index_key(username), queue_id)
+    client.zrem(FAILED_INDEX_KEY, queue_id)
+    client.delete(_queue_key(queue_id))
+    return True
 
 
 def mark_requeued(queue_id: str, task_id: str) -> None:
@@ -129,6 +150,41 @@ def mark_requeued(queue_id: str, task_id: str) -> None:
         "user_retry_count": int(record.get("user_retry_count", 0)) + 1,
     })
     _save(client, queue_id, record, task_id=task_id)
+
+
+def list_failed_jobs(*, limit: int = 100) -> list[dict]:
+    """운영자용 실패 대기열 작업 목록을 반환한다."""
+    client = _redis()
+    queue_ids = client.zrevrange(FAILED_INDEX_KEY, 0, max(limit - 1, 0))
+    jobs = []
+    for queue_id in queue_ids:
+        job = get_job(queue_id)
+        if job and job.get("status") == "failed":
+            jobs.append(admin_job_view(job))
+    return jobs
+
+
+def admin_job_view(job: dict) -> dict:
+    """운영자에게 노출할 큐 작업 상세 뷰를 만든다."""
+    payload = dict(job.get("payload") or {})
+    cookies = payload.get("wiki_cookies") or {}
+    if cookies:
+        payload["wiki_cookies"] = {"_keys": list(cookies.keys())}
+    images = payload.get("images") or []
+    return {
+        "queue_id": job["queue_id"],
+        "job_type": job["job_type"],
+        "username": job.get("username"),
+        "status": job.get("status"),
+        "task_id": job.get("task_id"),
+        "error": job.get("error"),
+        "created_at": job.get("created_at"),
+        "updated_at": job.get("updated_at"),
+        "user_retry_count": job.get("user_retry_count", 0),
+        "payload": payload,
+        "image_count": len(images),
+        "text_length": len(str(payload.get("text") or "")),
+    }
 
 
 def list_jobs_for_user(username: str, *, status: str | None = None) -> list[dict]:

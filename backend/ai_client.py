@@ -35,20 +35,33 @@ def _parse_json_response(raw: str) -> dict:
         return json.loads(clean.strip())
 
 
-def _build_system_prompt(template_name: str, templatedata: dict | None = None) -> str:
+def _build_system_prompt(template_name: str, templatedata: dict | None = None, has_images: bool = False) -> str:
     """틀 필드 추출용 OpenRouter 시스템 프롬프트를 생성한다."""
     schema_section = build_field_prompt_section(template_name, templatedata)
+
+    image_instruction = ""
+    if has_images:
+        image_instruction = (
+            "사진이 제공되어 있으므로, body_wikitext 본문의 적절한 위치마다 "
+            "[[파일:이미지1.jpg|thumb|설명]], [[파일:이미지2.jpg|thumb|설명]] 형식으로 "
+            "사진을 삽입해. 파일명(이미지1.jpg 등)은 임시 이름이며 사용자가 실제 위키 업로드 후 변경한다. "
+        )
+
     return (
         "너는 미디어위키 문서 작성 어시스턴트야. "
         f"주어진 사진(최대 4장)과 글, 그리고 사용자의 지시사항을 종합적으로 분석하여 '{template_name}' 틀(Template)에 들어갈 변수 값과 문서 본문을 작성해. "
         "사용자 입력 텍스트를 그대로 복사하지 말고, 사진에서 확인되는 정보와 함께 검토해 백과사전식 문장으로 재구성해. "
         "사진이나 텍스트만으로 확인되지 않는 내용은 단정하지 말고, 불확실한 값은 fields에서 생략하거나 빈 문자열로 둬. "
         "본문은 MediaWiki 위키텍스트로 작성하고, 문서 최상단 틀은 시스템이 별도로 붙이므로 body_wikitext에는 틀 호출을 포함하지 마. "
+        "body_wikitext는 반드시 미디어위키 == 섹션 == 문법을 사용해 최소 2개 단락으로 구성해. "
+        "예: '== 개요 ==\\n제품 설명...\\n\\n== 특징 ==\\n주요 특징...' 형식. "
+        "각 섹션에 충분한 내용(2문장 이상)을 채워야 해. "
+        f"{image_instruction}"
         "응답은 반드시 마크다운 코드 블록 없이 순수한 JSON 형식으로만 작성해. "
         "필수 최상위 키: "
         "1. 'title' (문서 제목, 사용자가 별도로 지정할 수 있음), "
         "2. 'fields' (틀 항목 key-value 딕셔너리 — 키는 아래 가이드의 이름과 정확히 일치), "
-        "3. 'body_wikitext' (사진과 텍스트를 종합해 작성한 문서 본문 위키텍스트). "
+        "3. 'body_wikitext' (사진과 텍스트를 종합해 작성한 문서 본문 위키텍스트, 최소 == 섹션 == 2개 포함). "
         f"\n{schema_section}"
     )
 
@@ -117,7 +130,7 @@ def extract_template_fields(
         )
 
     messages = [
-        {"role": "system", "content": _build_system_prompt(template_name, templatedata)},
+        {"role": "system", "content": _build_system_prompt(template_name, templatedata, has_images=bool(images))},
         {"role": "user", "content": content_array},
     ]
 
@@ -143,7 +156,9 @@ def _build_append_system_prompt() -> str:
         "사용자가 기존 위키 문서에 새로운 사진과 텍스트를 추가하려고 해. "
         "기존 문서의 wikitext가 주어지면, 새로운 정보를 기존 문서의 맥락과 스타일에 맞게 통합해. "
         "기존 내용을 삭제하거나 크게 변경하지 말고, 적절한 위치에 새 내용을 추가해. "
-        "새 이미지는 [[파일:upload_N.jpg|thumb|설명]] 형식으로 본문 적절한 위치에 삽입해. "
+        "업데이트된 문서가 == 섹션 == 문법 기준으로 최소 2개 단락을 갖도록 해. "
+        "기존 문서에 섹션이 없으면 '== 개요 ==' 와 '== 추가 정보 ==' 등을 만들어라. "
+        "새 이미지는 [[파일:이미지N.jpg|thumb|설명]] 형식으로 본문 적절한 위치에 삽입해. "
         "인포박스 틀의 필드값도 새 정보로 업데이트가 필요하면 반영해. "
         "응답은 마크다운 코드 블록 없이 순수 JSON만: "
         '{"updated_wikitext": "... 전체 업데이트된 wikitext ...", '

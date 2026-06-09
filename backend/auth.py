@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 import redis
 import requests
-from fastapi import Cookie, HTTPException, Response
+from fastapi import Cookie, Depends, HTTPException, Response
 
 from config import settings
 
@@ -206,6 +206,13 @@ def delete_session(sid: str) -> None:
 # FastAPI dependency
 # ---------------------------------------------------------------------------
 
+def is_queue_admin(username: str | None) -> bool:
+    """위키 사용자명이 실패 대기열 관리자인지 판단한다."""
+    if not username:
+        return False
+    return username in settings.queue_admin_usernames
+
+
 def require_session(
     ai_extension_session: Optional[str] = Cookie(default=None, alias=COOKIE_NAME),
     wiki_ai_extension_session: Optional[str] = Cookie(default=None, alias=LEGACY_COOKIE_NAME),
@@ -223,3 +230,10 @@ def require_session(
         raise HTTPException(status_code=401, detail="세션이 만료되었습니다. 다시 로그인하세요.")
 
     return sess
+
+
+def require_queue_admin(session: dict = Depends(require_session)) -> dict:
+    """실패 대기열 관리 권한이 없으면 403을 반환하는 FastAPI 의존성이다."""
+    if not is_queue_admin(session.get("username")):
+        raise HTTPException(status_code=403, detail="대기열 관리 권한이 없습니다.")
+    return session

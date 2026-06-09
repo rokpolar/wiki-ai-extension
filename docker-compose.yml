@@ -10,7 +10,7 @@ services:
   api:
     build: ./backend
     container_name: ai_extension_api
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
     # 관리용 API는 공개하지 않고 로컬호스트에만 바인딩. 외부 접근은 SSH 터널 사용 (ssh -L 49215:127.0.0.1:49215 ...)
     ports:
       - "127.0.0.1:49215:8000"

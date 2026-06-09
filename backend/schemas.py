@@ -17,6 +17,23 @@ class GenerateResponse(BaseModel):
     message: str = "Task has been added to the queue."
 
 
+class AdminQueueJobInfo(BaseModel):
+    """운영자용 대기열 작업 상세 정보 형식이다."""
+
+    queue_id: str
+    job_type: str
+    username: str | None = None
+    status: str
+    task_id: str | None = None
+    error: str | None = None
+    created_at: float | None = None
+    updated_at: float | None = None
+    user_retry_count: int = 0
+    payload: dict = Field(default_factory=dict)
+    image_count: int = 0
+    text_length: int = 0
+
+
 class QueueJobInfo(BaseModel):
     """사용자 대기열 작업 한 건의 공개 정보 형식이다."""
 

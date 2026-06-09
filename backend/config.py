@@ -19,7 +19,8 @@ class Settings(BaseSettings):
 
     OPENROUTER_API_KEY: str = ""
     # AI_MODEL: str = "google/gemma-4-31b-it:free"
-    AI_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+    # AI_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+    AI_MODEL: str = "moonshotai/kimi-k2.6:free"
 
     MW_SITE_URL: str = ""
 
@@ -50,6 +51,8 @@ class Settings(BaseSettings):
     WIKI_AI_EXTENSION_BASE_PATH: str = ""
 
     QUEUE_JOB_TTL_SEC: int = 7 * 24 * 3600
+    # 쉼표로 구분된 위키 사용자명 — 실패 대기열 조회·재시도 권한
+    QUEUE_ADMIN_USERNAMES: str = ""
 
     @field_validator("PAGE_CONFLICT_POLICY")
     @classmethod
@@ -106,6 +109,11 @@ class Settings(BaseSettings):
     def cookie_secure(self) -> bool:
         """공개 URL이 HTTPS이면 Secure 쿠키 플래그 사용 여부를 반환한다."""
         return self.MW_PUBLIC_URL.strip().lower().startswith("https://")
+
+    @property
+    def queue_admin_usernames(self) -> set[str]:
+        """실패 대기열 관리 권한이 있는 위키 사용자명 집합을 반환한다."""
+        return {name.strip() for name in self.QUEUE_ADMIN_USERNAMES.split(",") if name.strip()}
 
 
 settings = Settings()

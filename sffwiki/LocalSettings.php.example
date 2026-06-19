@@ -175,6 +175,11 @@ wfLoadExtension( 'TemplateStyles' );
 wfLoadExtension( 'TitleBlacklist' );
 wfLoadExtension( 'VisualEditor' );
 wfLoadExtension( 'WikiEditor' );
+wfLoadExtension( 'MobileFrontend' );
+
+# MobileFrontend: 모바일 접속 시 MinervaNeue 스킨 사용 (vector 아님)
+$wgDefaultMobileSkin = 'minerva';
+$wgMFAutodetectMobileView = true;
 
 
 # End of automatically generated settings.
@@ -185,6 +190,7 @@ $wgResourceModules['ext.sffwiki.notoSans'] = [
 	'styles' => [
 		'images/assets/fonts/noto-sans-wiki.css',
 		'images/assets/sffwiki-theme.css',
+		'images/assets/sffwiki-mobile-theme.css',
 	],
 	'localBasePath' => $IP,
 	'remoteExtPath' => '',
@@ -193,6 +199,9 @@ $wgResourceModules['ext.sffwiki.notoSans'] = [
 
 $wgHooks['BeforePageDisplay'][] = static function ( $out ) {
 	$out->addModules( 'ext.sffwiki.notoSans' );
+	if ( $out->getSkin()->getSkinName() === 'minerva' ) {
+		$out->addMeta( 'theme-color', '#032f40' );
+	}
 	$base = $GLOBALS['wgResourceBasePath'];
 	foreach ( [ 32, 48, 64, 128, 192, 256, 512 ] as $size ) {
 		$out->addLink( [

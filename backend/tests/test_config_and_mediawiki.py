@@ -3,7 +3,13 @@ from unittest.mock import MagicMock
 import pytest
 
 from config import Settings
-from mediawiki_client import PageConflictError, _resolve_title, upload_to_mediawiki
+from mediawiki_client import (
+    PageConflictError,
+    _resolve_title,
+    find_representative_image_param,
+    sanitize_upload_filename,
+    upload_to_mediawiki,
+)
 
 
 def test_settings_mediawiki_mock_when_placeholder():
@@ -86,3 +92,20 @@ def test_upload_to_mediawiki_without_session_returns_draft(monkeypatch):
     assert result["saved"] is False
     assert "사진과 텍스트를 종합한 본문입니다." in result["wikitext"]
     assert result["url"].endswith("title=%EC%B4%88%EC%95%88%EB%AC%B8%EC%84%9C&action=edit")
+
+
+def test_find_representative_image_param_prefers_photo_field():
+    """TemplateData에서 사진 파라미터를 찾는지 검증한다."""
+    templatedata = {
+        "params": {
+            "이름": {"label": "이름"},
+            "사진": {"label": "대표 사진"},
+            "출시일": {"label": "출시일"},
+        }
+    }
+    assert find_representative_image_param(templatedata) == "사진"
+
+
+def test_sanitize_upload_filename_uses_page_title():
+    """페이지 제목 기반 업로드 파일명을 만드는지 검증한다."""
+    assert sanitize_upload_filename("갤럭시 S25", "image/jpeg") == "갤럭시_S25.jpg"

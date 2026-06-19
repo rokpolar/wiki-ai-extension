@@ -1,0 +1,5 @@
+# sffwiki stack health probes (CPU/network activity + early failure detection)
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+*/5 * * * * root /home/ubuntu/wiki_ai_extension/ops/health-check.sh >> /var/log/sffwiki-health.log 2>&1

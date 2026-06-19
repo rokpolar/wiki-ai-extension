@@ -1,0 +1,14 @@
+[Unit]
+Description=Keep Ollama model warm in memory
+After=network-online.target ollama.service
+Wants=ollama.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/home/ubuntu/wiki_ai_extension/ops/utilization-target.conf
+ExecStart=/home/ubuntu/wiki_ai_extension/ops/ollama-warm.sh
+RemainAfterExit=yes
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

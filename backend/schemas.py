@@ -96,6 +96,38 @@ class HealthResponse(BaseModel):
     write_mode: str = "draft"
 
 
+class DraftImageInfo(BaseModel):
+    """임시저장 이미지 메타데이터 한 항목 형식이다."""
+
+    image_id: str
+    filename: str
+    mime: str
+    role: str
+    size: int = 0
+
+
+class DraftListItem(BaseModel):
+    """임시저장 목록 항목 형식이다."""
+
+    draft_id: str
+    draft_type: str = "generate"
+    label: str
+    page_title: str = ""
+    template_name: str = ""
+    image_count: int = 0
+    created_at: float | None = None
+    updated_at: float | None = None
+    username: str | None = None
+
+
+class DraftDetail(DraftListItem):
+    """임시저장 상세 정보 형식이다."""
+
+    template_custom: str = ""
+    text: str = ""
+    images: list[DraftImageInfo] = Field(default_factory=list)
+
+
 class DcImportRequest(BaseModel):
     """디시인사이드 글 가져오기 요청 본문 형식이다."""
 

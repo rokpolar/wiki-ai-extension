@@ -1,3 +1,6 @@
+import base64
+import io
+import re
 import time
 from urllib.parse import quote, urlparse
 
@@ -5,6 +8,7 @@ import mwclient
 import mwclient.errors
 import requests
 
+from auth import wiki_api_url
 from config import settings
 from wikitext import generate_wikitext
 
@@ -29,19 +33,12 @@ def _connect_site_readonly() -> tuple[mwclient.Site, urlparse]:
     return site, parsed_url
 
 
-def _wiki_api_url(parsed_url) -> str:
-    """파싱된 위키 URL에서 api.php 주소를 만듭니다."""
-    path = parsed_url.path if parsed_url.path.endswith("/") else parsed_url.path + "/"
-    return f"{parsed_url.scheme}://{parsed_url.netloc}{path.rstrip('/')}/api.php"
-
-
 def _refresh_wiki_cookies(wiki_cookies: dict) -> dict:
     """브라우저/Redis에 저장된 위키 쿠키를 API로 검증·갱신하고 중복을 제거합니다."""
-    parsed_url = _wiki_parsed_url()
     session = requests.Session()
     session.cookies.update(wiki_cookies)
     response = session.get(
-        _wiki_api_url(parsed_url),
+        wiki_api_url(),
         params={"action": "query", "meta": "userinfo", "format": "json"},
         timeout=10,
     )
@@ -107,6 +104,71 @@ def _build_page_url(parsed_url, title: str) -> str:
 def _build_edit_url(parsed_url, title: str) -> str:
     """문서 제목으로 위키 편집 화면 URL을 만듭니다."""
     return f"{_build_page_url(parsed_url, title)}&action=edit"
+
+
+REPRESENTATIVE_IMAGE_PARAM_CANDIDATES = ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일")
+
+
+def find_representative_image_param(templatedata: dict | None) -> str:
+    """TemplateData에서 대표 이미지 파라미터 이름을 찾는다."""
+    if templatedata and templatedata.get("params"):
+        params = templatedata["params"]
+        for name in REPRESENTATIVE_IMAGE_PARAM_CANDIDATES:
+            if name in params:
+                return name
+        for name in params:
+            lowered = name.casefold()
+            if "사진" in name or lowered in {"image", "photo", "thumbnail"}:
+                return name
+    return "사진"
+
+
+def _mime_extension(mime: str) -> str:
+    return {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/gif": "gif",
+        "image/webp": "webp",
+    }.get(mime, "jpg")
+
+
+def sanitize_upload_filename(page_title: str, mime: str, original_filename: str | None = None) -> str:
+    """위키 파일 업로드용 파일명을 만든다."""
+    if original_filename:
+        base = re.sub(r"[^\w.\-가-힣]", "_", original_filename.rsplit("/", 1)[-1])
+        if "." in base:
+            return base
+    slug = re.sub(r"[^\w가-힣]+", "_", page_title.strip()).strip("_") or "image"
+    return f"{slug}.{_mime_extension(mime)}"
+
+
+def upload_representative_image(
+    image: dict,
+    page_title: str,
+    task_id: str,
+    wiki_cookies: dict | None = None,
+    wiki_username: str | None = None,
+) -> str:
+    """대표 이미지를 위키에 업로드하고 파일명을 반환한다."""
+    mime = image.get("mime", "image/jpeg")
+    filename = sanitize_upload_filename(page_title, mime, image.get("filename"))
+    content = base64.b64decode(image["base64"])
+
+    if settings.is_mediawiki_mock:
+        return filename
+
+    if wiki_cookies:
+        site, _ = _connect_site_with_cookies(wiki_cookies)
+        who = wiki_username or "?"
+        site.images.upload(
+            filename,
+            io.BytesIO(content),
+            comment=f"AI extension 대표 이미지 [{who}] (task={task_id})",
+            ignorewarnings=True,
+        )
+        return filename
+
+    return filename
 
 
 def strip_template_namespace(title: str) -> str:

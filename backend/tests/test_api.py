@@ -40,21 +40,23 @@ def test_generate_rejects_no_input():
 
 
 @patch("main.generate_wiki_doc_task.delay")
-def test_generate_allows_empty_text_with_instruction(mock_delay, monkeypatch):
-    """instruction만 있어도 generate 작업을 큐에 넣을 수 있는지 검증한다."""
+def test_generate_allows_empty_text_with_images(mock_delay, monkeypatch):
+    """AI 전송 이미지만 있어도 generate 작업을 큐에 넣을 수 있는지 검증한다."""
     monkeypatch.setattr("main.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
     mock_delay.return_value.id = "test-task-id"
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
     response = client.post(
         "/generate",
         data={
             "text": "",
-            "instruction": "사진 속 제품 스펙을 표로 정리해줘",
             "template_name": "인물정보",
             "page_title": "테스트",
         },
+        files={"images": ("spec.png", png, "image/png")},
     )
     assert response.status_code == 200
     assert mock_delay.call_args.kwargs["text"] == ""
+    assert len(mock_delay.call_args.kwargs["images"]) == 1
 
 
 def test_generate_rejects_empty_page_title():

@@ -5,7 +5,7 @@ from typing import Callable, Optional
 import redis
 from celery.result import AsyncResult
 from fastapi import Cookie, Depends, FastAPI, File, Form, Request, Response, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from auth import (
@@ -22,6 +22,14 @@ from auth import (
     wiki_clientlogin,
 )
 from config import settings
+from drafts import (
+    delete_draft,
+    draft_detail,
+    get_draft_for_session,
+    get_image_file,
+    list_drafts_for_session,
+    save_generate_draft,
+)
 from dcinside.errors import InvalidDcUrlError
 from dcinside.url_validator import parse_dc_url
 from job_queue import (
@@ -39,6 +47,8 @@ from mediawiki_client import list_page_titles
 from schemas import (
     AdminQueueJobInfo,
     DcImportRequest,
+    DraftDetail,
+    DraftListItem,
     ErrorResponse,
     GenerateResponse,
     HealthResponse,
@@ -47,7 +57,12 @@ from schemas import (
 )
 from task_status import build_task_status
 from template_service import list_templates_for_ui
-from uploads import read_uploaded_images
+from uploads import (
+    read_draft_representative_image,
+    read_draft_uploaded_images,
+    read_representative_image,
+    read_uploaded_images,
+)
 from worker import (
     append_to_page_task,
     celery_app,
@@ -281,18 +296,15 @@ async def append_to_document(
 async def generate_document(
     session: dict = Depends(require_session),
     text: str = Form(default=""),
-    instruction: str = Form(None),
     template_name: str = Form(...),
-    page_title: str = Form(None),
-    source_url: str = Form(None),
+    page_title: str = Form(...),
     images: list[UploadFile] = File(default=[]),
+    representative_image: UploadFile | None = File(None),
 ):
     """입력과 템플릿으로 새 위키 문서 생성 작업을 큐에 넣는다."""
-    instruction_stripped = (instruction or "").strip()
-    source_url_stripped = (source_url or "").strip()
     valid_images = [img for img in images if img.filename]
-    if not text.strip() and not instruction_stripped and not valid_images and not source_url_stripped:
-        return _error_response(400, "NO_INPUT", "URL, 텍스트, 지시사항, 이미지 중 하나 이상이 필요합니다.")
+    if not text.strip() and not valid_images:
+        return _error_response(400, "NO_INPUT", "텍스트 또는 AI 전송 이미지 중 하나 이상이 필요합니다.")
     if text.strip() and len(text) > settings.MAX_TEXT_LENGTH:
         return _error_response(
             400, "TEXT_TOO_LONG",
@@ -300,22 +312,114 @@ async def generate_document(
         )
     if not template_name.strip():
         return _error_response(400, "EMPTY_TEMPLATE", "template_name은 비어 있을 수 없습니다.")
-    if not (page_title and page_title.strip()) and not source_url_stripped:
+    if not (page_title and page_title.strip()):
         return _error_response(400, "EMPTY_PAGE_TITLE", "page_title은 비어 있을 수 없습니다.")
 
     images_data, code, msg = await read_uploaded_images(images)
     if code:
         return _error_response(400, code, msg)
 
+    representative_data, rep_code, rep_msg = await read_representative_image(representative_image)
+    if rep_code:
+        return _error_response(400, rep_code, rep_msg)
+
     return _dispatch(
         session, "generate",
         text=text,
-        instruction=instruction,
         template_name=template_name,
         page_title=(page_title or "").strip(),
         images=images_data,
-        source_url=source_url_stripped or None,
+        representative_image=representative_data,
     )
+
+
+@app.get("/drafts", response_model=list[DraftListItem])
+async def list_user_drafts(session: dict = Depends(require_session)):
+    """로그인 사용자의 새 문서 생성 임시저장 목록을 반환한다."""
+    return [DraftListItem(**item) for item in list_drafts_for_session(session)]
+
+
+@app.get("/drafts/{draft_id}", response_model=DraftDetail)
+async def get_user_draft(draft_id: str, session: dict = Depends(require_session)):
+    """임시저장 한 건의 상세 정보를 반환한다. 소유자와 관리자만 조회 가능하다."""
+    draft = get_draft_for_session(session, draft_id)
+    if not draft:
+        return _error_response(404, "DRAFT_NOT_FOUND", "임시저장 문서를 찾을 수 없습니다.")
+    return DraftDetail(**draft_detail(draft))
+
+
+@app.post("/drafts", response_model=DraftDetail)
+async def save_user_draft(
+    session: dict = Depends(require_session),
+    draft_id: str | None = Form(None),
+    template_name: str = Form(""),
+    template_custom: str = Form(""),
+    page_title: str = Form(""),
+    text: str = Form(""),
+    label: str = Form(""),
+    images: list[UploadFile] = File(default=[]),
+    representative_image: UploadFile | None = File(None),
+):
+    """새 문서 생성 폼을 임시저장한다. 이미지는 서버에 보관된다."""
+    if not page_title.strip() and not text.strip() and not any(img.filename for img in images):
+        if representative_image is None or not representative_image.filename:
+            if not draft_id:
+                return _error_response(400, "EMPTY_DRAFT", "저장할 내용이 없습니다.")
+
+    images_data, code, msg = await read_draft_uploaded_images(images)
+    if code:
+        return _error_response(400, code, msg)
+
+    representative_data, rep_code, rep_msg = await read_draft_representative_image(representative_image)
+    if rep_code:
+        return _error_response(400, rep_code, rep_msg)
+
+    try:
+        saved = save_generate_draft(
+            session,
+            draft_id=(draft_id or "").strip() or None,
+            template_name=template_name.strip(),
+            template_custom=template_custom.strip(),
+            page_title=page_title.strip(),
+            text=text,
+            label=label.strip(),
+            ai_images=images_data or [],
+            representative_image=representative_data,
+        )
+    except LookupError:
+        return _error_response(404, "DRAFT_NOT_FOUND", "임시저장 문서를 찾을 수 없습니다.")
+    except ValueError as exc:
+        if str(exc) == "draft_limit_reached":
+            return _error_response(
+                400,
+                "DRAFT_LIMIT_REACHED",
+                f"임시저장은 최대 {settings.DRAFT_MAX_PER_USER}개까지 보관할 수 있습니다.",
+            )
+        raise
+
+    return DraftDetail(**saved)
+
+
+@app.get("/drafts/{draft_id}/images/{image_id}")
+async def get_user_draft_image(
+    draft_id: str,
+    image_id: str,
+    session: dict = Depends(require_session),
+):
+    """임시저장 이미지를 반환한다. 소유자와 관리자만 조회 가능하다."""
+    found = get_image_file(session, draft_id, image_id)
+    if not found:
+        return _error_response(404, "DRAFT_IMAGE_NOT_FOUND", "임시저장 이미지를 찾을 수 없습니다.")
+    path, mime = found
+    return FileResponse(path, media_type=mime)
+
+
+@app.delete("/drafts/{draft_id}")
+async def delete_user_draft(draft_id: str, session: dict = Depends(require_session)):
+    """임시저장 문서를 삭제한다."""
+    if not delete_draft(session, draft_id):
+        return _error_response(404, "DRAFT_NOT_FOUND", "임시저장 문서를 찾을 수 없습니다.")
+    return {"ok": True, "draft_id": draft_id}
 
 
 @app.get("/limits")

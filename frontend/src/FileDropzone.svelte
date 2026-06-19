@@ -4,6 +4,8 @@
   export let selectedFiles = [];
   export let dragActive = false;
   export let maxImages = 4;
+  export let label = "이미지";
+  export let addLabel = "사진 추가";
   export let syncFiles;
   export let setDroppedFiles;
   export let removeFile;
@@ -21,7 +23,7 @@
 
 <div class="image-upload-field full">
   <div class="image-upload-header">
-    <span>이미지</span>
+    <span>{label}</span>
     <span class="count-badge" class:at-max={selectedFiles.length >= maxImages}>
       {selectedFiles.length}/{maxImages}장
     </span>
@@ -53,7 +55,7 @@
         on:drop={(e) => { e.preventDefault(); dragActive = false; setDroppedFiles(e.dataTransfer.files); }}
       >
         <span class="add-icon">+</span>
-        <small>{selectedFiles.length === 0 ? "사진 추가" : "더 추가"}</small>
+        <small>{selectedFiles.length === 0 ? addLabel : "더 추가"}</small>
       </button>
     {/if}
   </div>
@@ -70,7 +72,7 @@
       on:drop={(e) => { e.preventDefault(); dragActive = false; setDroppedFiles(e.dataTransfer.files); }}
     >
       <strong>이미지를 끌어오거나 클릭해서 선택</strong>
-      <small>최대 {maxImages}장 · JPG, PNG, GIF, WebP 지원</small>
+      <small>최대 {maxImages}장 / JPG, PNG, GIF, WebP</small>
     </button>
   {/if}
 

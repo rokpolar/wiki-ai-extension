@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh Ollama warm model
+After=ollama.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/home/ubuntu/wiki_ai_extension/ops/utilization-target.conf
+ExecStart=/home/ubuntu/wiki_ai_extension/ops/ollama-warm.sh

@@ -8,7 +8,6 @@ from celery.signals import task_failure, task_success
 from ai_client import append_to_existing_page, extract_template_fields, transform_dc_post_to_wiki
 from config import settings
 from dcinside.errors import DcFetchError, DcParseError, InvalidDcUrlError
-from url_fetcher import UrlFetchError, fetch_url_content
 from dcinside.fetcher import fetch_post_html
 from dcinside.images import download_images
 from dcinside.parser import parse_dc_post
@@ -17,8 +16,10 @@ from job_queue import get_queue_id_for_task, mark_completed, mark_failed
 from mediawiki_client import (
     PageConflictError,
     append_to_page,
+    find_representative_image_param,
     get_page_wikitext,
     get_template_data,
+    upload_representative_image,
     upload_to_mediawiki,
     upload_wikitext_page,
 )
@@ -96,10 +97,11 @@ def generate_wiki_doc_task(
     text: str,
     template_name: str,
     page_title: str,
-    instruction: str | None = None,
     images: list[dict] | None = None,
+    representative_image: dict | None = None,
     wiki_cookies: dict | None = None,
     wiki_username: str | None = None,
+    instruction: str | None = None,
     source_url: str | None = None,
 ):
     """AI로 틀 필드·본문을 생성해 새 위키 문서를 업로드한다."""
@@ -110,24 +112,10 @@ def generate_wiki_doc_task(
             step="start",
         )
         progress.log(
-            f"입력: 텍스트 {len(text)}자, 이미지 {len(images or [])}장"
-            + (f", URL: {source_url}" if source_url else ""),
+            f"입력: 텍스트 {len(text)}자, AI 이미지 {len(images or [])}장"
+            + (", 대표 이미지 1장" if representative_image else ""),
             step="start",
         )
-
-        if source_url:
-            progress.log(f"URL에서 텍스트 추출 중: {source_url}", step="url_fetch")
-            fetched = fetch_url_content(source_url)
-            fetched_text = fetched["text"]
-            fetched_title = fetched["title"]
-            progress.log(
-                f"URL 추출 완료 — 제목: {fetched_title!r}, 텍스트 {fetched['content_length']}자",
-                step="url_fetch",
-            )
-            url_prefix = f"[출처: {fetched['url']}]\n제목: {fetched_title}\n\n{fetched_text}"
-            text = (url_prefix + "\n\n" + text).strip() if text.strip() else url_prefix
-            if not page_title.strip() and fetched_title:
-                page_title = fetched_title
 
         progress.log(
             f"미디어위키 TemplateData 조회 중 — Template:{template_name}",
@@ -153,7 +141,6 @@ def generate_wiki_doc_task(
         extracted_data = extract_template_fields(
             text=text,
             template_name=template_name,
-            instruction=instruction,
             images=images,
             templatedata=templatedata,
         )
@@ -167,6 +154,19 @@ def generate_wiki_doc_task(
         )
 
         doc_title = page_title.strip() or extracted_data.get("title") or f"AutoDoc_{int(time.time())}"
+
+        if representative_image:
+            image_param = find_representative_image_param(templatedata)
+            progress.log(f"대표 이미지 업로드 중 — 틀 필드: {image_param}", step="wiki_upload")
+            uploaded_name = upload_representative_image(
+                representative_image,
+                page_title=doc_title,
+                task_id=self.request.id,
+                wiki_cookies=wiki_cookies,
+                wiki_username=wiki_username,
+            )
+            fields[image_param] = uploaded_name
+            progress.log(f"대표 이미지 설정 완료 — {image_param}={uploaded_name}", step="wiki_upload")
 
         progress.log(f"미디어위키 업로드 중 — 제목: {doc_title}", step="wiki_upload")
         upload_result = upload_to_mediawiki(
@@ -203,9 +203,6 @@ def generate_wiki_doc_task(
             "message": upload_result.get("message"),
         }
 
-    except UrlFetchError as exc:
-        progress.log_error(exc, step="url_fetch")
-        raise
     except PageConflictError as exc:
         progress.log_error(exc, step="wiki_upload")
         raise

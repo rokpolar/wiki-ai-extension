@@ -29,6 +29,15 @@ PRODUCT_STATUSES = frozenset({
     "deferred",
 })
 
+# 다시 집어올 수 있는 상태 (아직 초안이 없고 포기하지도 않은 것들)
+RETRYABLE_STATUSES = ("pending", "failed", "deferred")
+
+# 실패 후 재시도 간격 = 시도 횟수 × 이 값(초)
+RETRY_BACKOFF_SEC = 60
+
+# 한 번에 살펴볼 pending 후보 수
+DEQUEUE_SCAN_SIZE = 30
+
 DISTRIBUTOR_SUFFIXES = (
     "에즈윈",
     "대원씨티에스",
@@ -195,9 +204,19 @@ def set_product_status(source_id: str, product_key: str, status: str, **extra: A
         client.zadd(PRODUCT_DLQ_KEY, {pid: time.time()})
 
 
+def _apply_status(product: dict[str, Any], status: str, **extra: Any) -> bool:
+    """레코드에 source_id·product_key가 있으면 상태를 갱신하고 True를 반환한다."""
+    source_id = product.get("source_id", "")
+    product_key = product.get("product_key", "")
+    if not source_id or not product_key:
+        return False
+    set_product_status(source_id, product_key, status, **extra)
+    return True
+
+
 def mark_product_running(product_id: str) -> bool:
     product = get_product_by_id(product_id)
-    if not product or product.get("status") not in ("pending", "failed", "deferred"):
+    if not product or product.get("status") not in RETRYABLE_STATUSES:
         return False
     _redis().zrem(PRODUCT_PENDING_KEY, product_id)
     _update_product(
@@ -212,74 +231,48 @@ def mark_product_running(product_id: str) -> bool:
 
 
 def mark_product_failed(product_id: str, *, code: str, message: str) -> None:
+    """실패를 기록한다. 시도 횟수가 한도를 넘으면 skipped로 포기하고, 아니면 재시도를 예약한다."""
     product = get_product_by_id(product_id) or {}
     attempts = int(product.get("attempts") or 0) + 1
-    source_id = product.get("source_id", "")
-    product_key = product.get("product_key", "")
-    if not source_id or not product_key:
-        return
-    if attempts >= settings.BOT_MAX_ATTEMPTS:
-        set_product_status(
-            source_id,
-            product_key,
-            "skipped",
-            attempts=attempts,
-            last_error=message,
-            last_error_code=code,
-        )
-        return
-    set_product_status(
-        source_id,
-        product_key,
-        "failed",
+    give_up = attempts >= settings.BOT_MAX_ATTEMPTS
+
+    applied = _apply_status(
+        product,
+        "skipped" if give_up else "failed",
         attempts=attempts,
         last_error=message,
         last_error_code=code,
     )
-    _redis().zadd(PRODUCT_PENDING_KEY, {product_id: time.time() + attempts * 60})
+    if applied and not give_up:
+        retry_at = time.time() + attempts * RETRY_BACKOFF_SEC
+        _redis().zadd(PRODUCT_PENDING_KEY, {product_id: retry_at})
 
 
 def mark_product_deferred(product_id: str, *, code: str, message: str) -> None:
+    """일시적인 이유(한도·서킷)로 미뤄 두고 일정 시간 뒤 다시 시도하게 한다."""
     product = get_product_by_id(product_id) or {}
-    source_id = product.get("source_id", "")
-    product_key = product.get("product_key", "")
-    if not source_id or not product_key:
-        return
-    set_product_status(source_id, product_key, "deferred", last_error=message, last_error_code=code)
-    _redis().zadd(PRODUCT_PENDING_KEY, {product_id: time.time() + settings.BOT_SEED_DEFER_SEC})
+    if _apply_status(product, "deferred", last_error=message, last_error_code=code):
+        retry_at = time.time() + settings.BOT_SEED_DEFER_SEC
+        _redis().zadd(PRODUCT_PENDING_KEY, {product_id: retry_at})
 
 
 def mark_product_skipped(product_id: str, *, code: str, message: str) -> None:
+    """위키에 부적합하다고 판단해 더 시도하지 않는다."""
     product = get_product_by_id(product_id) or {}
-    source_id = product.get("source_id", "")
-    product_key = product.get("product_key", "")
-    if not source_id or not product_key:
-        return
-    set_product_status(
-        source_id,
-        product_key,
-        "skipped",
-        last_error=message,
-        last_error_code=code,
-    )
+    _apply_status(product, "skipped", last_error=message, last_error_code=code)
 
 
 def mark_product_draft_ready(product_id: str, draft_id: str) -> None:
+    """초안 생성 완료로 표시하고, 같은 제목이 다시 초안화되지 않게 등록한다."""
     product = get_product_by_id(product_id) or {}
-    source_id = product.get("source_id", "")
-    product_key = product.get("product_key", "")
-    if not source_id or not product_key:
-        return
-    set_product_status(
-        source_id,
-        product_key,
+    applied = _apply_status(
+        product,
         "draft_ready",
         draft_id=draft_id,
         last_error="",
         last_error_code="",
     )
-    page_title = product.get("page_title") or ""
-    if page_title:
+    if applied and (page_title := product.get("page_title") or ""):
         _mark_title_drafted(page_title, draft_id)
 
 
@@ -303,24 +296,27 @@ def requeue_product(product_id: str) -> bool:
 
 
 def dequeue_next_product() -> str | None:
+    """지금 처리할 수 있는 제품 후보 하나를 고른다. 사라진 항목은 큐에서 정리한다."""
     client = _redis()
-    now = time.time()
-    candidates = client.zrangebyscore(PRODUCT_PENDING_KEY, "-inf", now, start=0, num=30)
+    candidates = client.zrangebyscore(
+        PRODUCT_PENDING_KEY, "-inf", time.time(), start=0, num=DEQUEUE_SCAN_SIZE
+    )
     for product_id in candidates:
         product = get_product_by_id(product_id)
         if not product:
             client.zrem(PRODUCT_PENDING_KEY, product_id)
             continue
-        if product.get("status") in ("pending", "failed", "deferred"):
+        if product.get("status") in RETRYABLE_STATUSES:
             return product_id
     return None
 
 
 def list_products(*, status: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+    """저장된 제품 후보를 상태·제목 순으로 정렬해 반환한다."""
+    client = _redis()
     items: list[dict[str, Any]] = []
-    for key in _redis().keys(f"{PRODUCT_KEY_PREFIX}*"):
-        raw = _redis().hgetall(key)
-        product = _decode_product(raw)
+    for key in client.keys(f"{PRODUCT_KEY_PREFIX}*"):
+        product = _decode_product(client.hgetall(key))
         if status and product.get("status") != status:
             continue
         items.append(product)
@@ -329,6 +325,7 @@ def list_products(*, status: str | None = None, limit: int = 200) -> list[dict[s
 
 
 def recover_stale_running_products(*, stale_sec: int = 900) -> int:
+    """running 상태로 멈춘 지 오래된 제품을 다시 pending으로 돌린다."""
     cutoff = time.time() - stale_sec
     recovered = 0
     for product in list_products(status="running", limit=500):
@@ -340,11 +337,13 @@ def recover_stale_running_products(*, stale_sec: int = 900) -> int:
 
 
 def product_queue_stats() -> dict[str, Any]:
+    """상태별 제품 수와 큐 깊이를 반환한다."""
     products = list_products(limit=1000)
     by_status: dict[str, int] = {}
     for product in products:
-        st = product.get("status", "unknown")
-        by_status[st] = by_status.get(st, 0) + 1
+        status = product.get("status", "unknown")
+        by_status[status] = by_status.get(status, 0) + 1
+
     client = _redis()
     return {
         "pending_queue_depth": client.zcard(PRODUCT_PENDING_KEY),

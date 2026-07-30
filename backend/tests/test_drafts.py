@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from drafts import can_access_draft, draft_list_item, save_generate_draft
@@ -44,14 +45,18 @@ def test_save_generate_draft_writes_files(mock_redis, tmp_path, monkeypatch):
     assert (tmp_path / "drafts" / "alice").exists()
 
 
+@pytest.mark.real_auth
 def test_list_drafts_requires_auth(monkeypatch):
     """로그인 없이 임시저장 목록을 조회하면 401이어야 한다."""
-    monkeypatch.setattr("main.settings.is_mediawiki_mock", False)
+    monkeypatch.setattr("config.settings.MOCK_MODE", False)
+    monkeypatch.setattr("config.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+
     response = client.get("/drafts")
+
     assert response.status_code == 401
 
 
-@patch("main.list_drafts_for_session", return_value=[draft_list_item({
+@patch("api.drafts_routes.list_drafts_for_session", return_value=[draft_list_item({
     "draft_id": "d1",
     "draft_type": "generate",
     "label": "테스트",

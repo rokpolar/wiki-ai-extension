@@ -17,6 +17,14 @@ USER_INDEX_PREFIX = "ai_extension:queue:user:"
 FAILED_INDEX_KEY = "ai_extension:queue:failed"
 ALL_INDEX_KEY = "ai_extension:queue:all"
 
+# 운영자 대시보드 조회 한도
+MAX_ADMIN_PAGE_SIZE = 500
+# 필터링을 위해 한 번에 훑어보는 최근 작업 수
+MAX_ADMIN_SCAN = 5000
+ADMIN_SCAN_MARGIN = 500
+# 사용자 본인 대기열 조회 개수
+USER_JOB_LIST_SIZE = 50
+
 
 def _job_ttl() -> int:
     """대시보드·큐 작업 레코드 Redis TTL(초)을 반환한다."""
@@ -68,6 +76,33 @@ def _save(client: redis.Redis, queue_id: str, record: dict, *, task_id: str | No
         client.setex(_task_index_key(task_id), ttl, queue_id)
 
 
+def _patch(queue_id: str, **updates) -> None:
+    """큐 레코드 필드를 부분 갱신하고 저장한다."""
+    client = _redis()
+    record = _load(client, queue_id)
+    if not record:
+        return
+    record.update(updates)
+    record["updated_at"] = _now()
+    _save(client, queue_id, record)
+
+
+def _add_to_index(client: redis.Redis, index_key: str, queue_id: str, score: float, ttl: int) -> None:
+    """정렬 인덱스에 큐 ID를 추가하고 인덱스 자체의 TTL을 갱신한다."""
+    client.zadd(index_key, {queue_id: score})
+    client.expire(index_key, ttl)
+
+
+def _attach_task(queue_id: str, task_id: str, **updates) -> None:
+    """큐 작업에 Celery task ID를 연결하고 처리 중 상태로 갱신한다."""
+    client = _redis()
+    record = _load(client, queue_id)
+    if not record:
+        return
+    record.update({"task_id": task_id, "status": "processing", "updated_at": _now(), **updates})
+    _save(client, queue_id, record, task_id=task_id)
+
+
 def create_job(*, username: str, job_type: str, payload: dict[str, Any]) -> str:
     """사용자 입력을 보관하는 새 큐 작업을 생성한다."""
     queue_id = secrets.token_urlsafe(16)
@@ -87,24 +122,18 @@ def create_job(*, username: str, job_type: str, payload: dict[str, Any]) -> str:
         "result_url": None,
         "models_used": [],
     }
+
     client = _redis()
     ttl = _job_ttl()
     client.setex(_queue_key(queue_id), ttl, json.dumps(record, ensure_ascii=False))
-    client.zadd(_user_index_key(username), {queue_id: now})
-    client.expire(_user_index_key(username), ttl)
-    client.zadd(ALL_INDEX_KEY, {queue_id: now})
-    client.expire(ALL_INDEX_KEY, ttl)
+    _add_to_index(client, _user_index_key(username), queue_id, now, ttl)
+    _add_to_index(client, ALL_INDEX_KEY, queue_id, now, ttl)
     return queue_id
 
 
 def link_task(queue_id: str, task_id: str) -> None:
     """큐 작업에 Celery task ID를 연결하고 상태를 처리 중으로 바꾼다."""
-    client = _redis()
-    record = _load(client, queue_id)
-    if not record:
-        return
-    record.update({"task_id": task_id, "status": "processing", "updated_at": _now()})
-    _save(client, queue_id, record, task_id=task_id)
+    _attach_task(queue_id, task_id)
 
 
 def get_queue_id_for_task(task_id: str) -> Optional[str]:
@@ -137,9 +166,7 @@ def mark_completed(
 def mark_failed(queue_id: str, error: str) -> None:
     """큐 작업 상태를 실패로 표시하고 오류 메시지를 저장한다."""
     _patch(queue_id, status="failed", error=error)
-    client = _redis()
-    client.zadd(FAILED_INDEX_KEY, {queue_id: _now()})
-    client.expire(FAILED_INDEX_KEY, _job_ttl())
+    _add_to_index(_redis(), FAILED_INDEX_KEY, queue_id, _now(), _job_ttl())
 
 
 def delete_job(queue_id: str) -> bool:
@@ -161,18 +188,15 @@ def delete_job(queue_id: str) -> bool:
 
 def mark_requeued(queue_id: str, task_id: str) -> None:
     """재시도 시 큐 작업을 처리 중으로 갱신하고 재시도 횟수를 올린다."""
-    client = _redis()
-    record = _load(client, queue_id)
+    record = get_job(queue_id)
     if not record:
         return
-    record.update({
-        "status": "processing",
-        "task_id": task_id,
-        "error": None,
-        "updated_at": _now(),
-        "user_retry_count": int(record.get("user_retry_count", 0)) + 1,
-    })
-    _save(client, queue_id, record, task_id=task_id)
+    _attach_task(
+        queue_id,
+        task_id,
+        error=None,
+        user_retry_count=int(record.get("user_retry_count", 0)) + 1,
+    )
 
 
 def list_failed_jobs(*, limit: int = 100) -> list[dict]:
@@ -247,11 +271,14 @@ def list_jobs_for_admin(
     limit: int = 100,
     offset: int = 0,
 ) -> tuple[list[dict], int]:
-    """운영자 대시보드용 작업 목록을 필터·페이지네이션해 반환한다."""
+    """운영자 대시보드용 작업 목록을 필터·페이지네이션해 반환한다.
+
+    Redis에는 필터용 인덱스가 없으므로 최근 항목을 넉넉히 훑어 메모리에서 걸러낸다.
+    """
     client = _redis()
-    limit = max(1, min(limit, 500))
+    limit = max(1, min(limit, MAX_ADMIN_PAGE_SIZE))
     offset = max(0, offset)
-    scan_count = min(5000, offset + limit + 500)
+    scan_count = min(MAX_ADMIN_SCAN, offset + limit + ADMIN_SCAN_MARGIN)
     queue_ids = client.zrevrange(ALL_INDEX_KEY, 0, scan_count - 1)
 
     matched: list[dict] = []
@@ -275,7 +302,7 @@ def list_jobs_for_admin(
 
 def list_jobs_for_user(username: str, *, status: str | None = None) -> list[dict]:
     """사용자의 최근 큐 작업 목록을 상태 필터로 반환한다."""
-    queue_ids = _redis().zrevrange(_user_index_key(username), 0, 49)
+    queue_ids = _redis().zrevrange(_user_index_key(username), 0, USER_JOB_LIST_SIZE - 1)
     jobs = []
     for queue_id in queue_ids:
         job = get_job(queue_id)
@@ -315,14 +342,3 @@ def build_task_payload(*, job_type: str, session: dict, **fields: Any) -> dict[s
 def celery_kwargs(payload: dict) -> dict:
     """job_type을 제외한 Celery task 인자 dict를 만든다."""
     return {k: v for k, v in payload.items() if k != "job_type"}
-
-
-def _patch(queue_id: str, **updates) -> None:
-    """큐 레코드 필드를 부분 갱신하고 저장한다."""
-    client = _redis()
-    record = _load(client, queue_id)
-    if not record:
-        return
-    record.update(updates)
-    record["updated_at"] = _now()
-    _save(client, queue_id, record)

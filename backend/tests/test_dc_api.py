@@ -59,11 +59,11 @@ def test_import_dcinside_rejects_invalid_url():
         _clear_overrides()
 
 
-@patch("main.is_queue_admin", return_value=True)
-@patch("main.import_dcinside_task.delay")
+@patch("api.dispatch.is_queue_admin", return_value=True)
+@patch("worker.import_dcinside_task.delay")
 def test_import_dcinside_queues_task(mock_delay, _mock_admin, monkeypatch):
     """운영자의 유효한 DC import 요청이 Celery 작업을 큐잉하는지 검증한다."""
-    monkeypatch.setattr("main.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
+    monkeypatch.setattr("config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
     mock_delay.return_value.id = "dc-task-id"
     _admin_session()
     try:

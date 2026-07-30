@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from main import app
@@ -7,12 +8,19 @@ from main import app
 client = TestClient(app)
 
 
-@patch("main.bootstrap_session_from_wiki_cookies")
+@pytest.fixture(autouse=True)
+def real_wiki_config(monkeypatch):
+    """이 모듈은 실제 인증 흐름을 검증하므로 mock 위키 모드를 끈다."""
+    monkeypatch.setattr("config.settings.MOCK_MODE", False)
+    monkeypatch.setattr("config.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+
+
+@patch("api.auth_routes.bootstrap_session_from_wiki_cookies")
 def test_auth_me_bootstraps_from_wiki_cookies(mock_bootstrap):
     """위키 쿠키로 /auth/me 세션을 부트스트랩하는지 검증한다."""
     mock_bootstrap.return_value = {"username": "WikiUser", "wiki_cookies": {}}
 
-    with patch("main.user_auth_info", return_value={"username": "WikiUser", "is_queue_admin": False, "is_approved": True}):
+    with patch("api.auth_routes.user_auth_info", return_value={"username": "WikiUser", "is_queue_admin": False, "is_approved": True}):
         response = client.get("/auth/me", cookies={"sffwikisession": "abc123"})
 
     assert response.status_code == 200
@@ -20,10 +28,10 @@ def test_auth_me_bootstraps_from_wiki_cookies(mock_bootstrap):
     mock_bootstrap.assert_called_once()
 
 
-@patch("main.user_auth_info")
-@patch("main.maybe_refresh_wiki_cookies")
-@patch("main.get_session")
-@patch("main.bootstrap_session_from_wiki_cookies")
+@patch("api.auth_routes.user_auth_info")
+@patch("api.auth_routes.maybe_refresh_wiki_cookies")
+@patch("api.auth_routes.get_session")
+@patch("api.auth_routes.bootstrap_session_from_wiki_cookies")
 def test_auth_me_uses_existing_wiki_ai_extension_session(
     mock_bootstrap, mock_get_session, mock_refresh, mock_user_info
 ):
@@ -40,7 +48,7 @@ def test_auth_me_uses_existing_wiki_ai_extension_session(
     mock_bootstrap.assert_not_called()
 
 
-@patch("main.bootstrap_session_from_wiki_cookies")
+@patch("api.auth_routes.bootstrap_session_from_wiki_cookies")
 def test_auth_me_returns_401_when_not_logged_in(mock_bootstrap):
     """로그인되지 않았을 때 /auth/me가 401을 반환하는지 검증한다."""
     mock_bootstrap.return_value = None
@@ -50,7 +58,7 @@ def test_auth_me_returns_401_when_not_logged_in(mock_bootstrap):
     assert response.status_code == 401
 
 
-@patch("main.bootstrap_session_from_wiki_cookies")
+@patch("api.auth_routes.bootstrap_session_from_wiki_cookies")
 def test_auth_me_bootstrap_false_skips_wiki_sso(mock_bootstrap):
     """bootstrap=false이면 위키 쿠키만으로는 세션을 만들지 않는다."""
     mock_bootstrap.return_value = {"username": "WikiUser", "wiki_cookies": {}}
@@ -61,10 +69,10 @@ def test_auth_me_bootstrap_false_skips_wiki_sso(mock_bootstrap):
     mock_bootstrap.assert_not_called()
 
 
-@patch("main.user_auth_info")
-@patch("main.maybe_refresh_wiki_cookies")
-@patch("main.get_session")
-@patch("main.bootstrap_session_from_wiki_cookies")
+@patch("api.auth_routes.user_auth_info")
+@patch("api.auth_routes.maybe_refresh_wiki_cookies")
+@patch("api.auth_routes.get_session")
+@patch("api.auth_routes.bootstrap_session_from_wiki_cookies")
 def test_auth_me_bootstrap_false_uses_existing_session(
     mock_bootstrap,
     mock_get_session,

@@ -3,7 +3,6 @@ from unittest.mock import patch
 from job_queue import (
     create_job,
     delete_job,
-    get_job,
     link_task,
     mark_failed,
     public_job_view,

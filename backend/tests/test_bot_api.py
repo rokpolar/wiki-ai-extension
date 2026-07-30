@@ -21,7 +21,7 @@ def _clear_overrides():
     app.dependency_overrides.pop(require_queue_admin, None)
 
 
-@patch("main.get_bot_ingest_stats")
+@patch("api.admin_bot.get_bot_ingest_stats")
 def test_bot_drafts_status_admin_only(mock_stats):
     mock_stats.return_value = {
         "daily_limit": 600,

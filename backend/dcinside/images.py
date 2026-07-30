@@ -1,12 +1,10 @@
 import base64
-import re
 from urllib.parse import parse_qs, urlparse
 
 import requests
 
-from ai_client import detect_image_mime
+from image_utils import detect_image_mime
 from config import settings
-from dcinside.errors import DcFetchError
 from dcinside.fetcher import DEFAULT_HEADERS
 from dcinside.models import DcImage
 

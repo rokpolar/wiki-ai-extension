@@ -38,8 +38,8 @@ backup/
 ### MediaWiki
 
 ```bash
-cd /home/ubuntu/sffwiki_docker
-cp /home/ubuntu/wiki_ai_extension/backup/sffwiki.env.example backup.env
+cd /home/ubuntu/projects/sffwiki_docker
+cp /home/ubuntu/projects/wiki_ai_extension/backup/sffwiki.env.example backup.env
 chmod 600 backup.env
 # MYSQL_PASSWORD 를 docker-compose .env 와 동일하게 설정
 ```
@@ -47,7 +47,7 @@ chmod 600 backup.env
 ### AI Extension
 
 ```bash
-cd /home/ubuntu/wiki_ai_extension
+cd /home/ubuntu/projects/wiki_ai_extension
 cp backup/ai-extension.env.example backup.env
 chmod 600 backup.env
 ```
@@ -55,7 +55,7 @@ chmod 600 backup.env
 ### systemd 타이머 설치 (한 번만)
 
 ```bash
-sudo /home/ubuntu/wiki_ai_extension/backup/scripts/install-daily-backup.sh
+sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/install-daily-backup.sh
 ```
 
 - 매일 **05:10** (±10분 랜덤 지연) 실행
@@ -68,8 +68,8 @@ sudo /home/ubuntu/wiki_ai_extension/backup/scripts/install-daily-backup.sh
 sudo systemctl start daily-backup.service
 
 # 개별
-sudo /home/ubuntu/wiki_ai_extension/backup/scripts/wiki-backup.sh
-sudo /home/ubuntu/wiki_ai_extension/backup/scripts/ai-extension-backup.sh
+sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/wiki-backup.sh
+sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/ai-extension-backup.sh
 ```
 
 확인:
@@ -110,13 +110,13 @@ rsync -avz --delete \
 gunzip -c /var/backups/sffwiki/latest/database.sql.gz | \
   docker exec -i mariadb mariadb -u sffwikibot -p sffwiki
 
-tar -C /home/ubuntu/sffwiki_docker -xzf /var/backups/sffwiki/latest/filesystem.tar.gz
+tar -C /home/ubuntu/projects/sffwiki_docker -xzf /var/backups/sffwiki/latest/filesystem.tar.gz
 ```
 
 ### AI Extension
 
 ```bash
-cd /home/ubuntu/wiki_ai_extension
+cd /home/ubuntu/projects/wiki_ai_extension
 tar -xzf /var/backups/ai-extension/latest/config.tar.gz
 tar -xzf /var/backups/ai-extension/latest/static.tar.gz -C backend/
 
@@ -131,8 +131,8 @@ docker compose restart redis worker api
 
 | 파일 | 용도 |
 |------|------|
-| `/home/ubuntu/sffwiki_docker/backup.env` | 위키 DB 비밀번호, 보존 기간 |
-| `/home/ubuntu/wiki_ai_extension/backup.env` | AI Extension 백업 경로, Redis 옵션 |
+| `/home/ubuntu/projects/sffwiki_docker/backup.env` | 위키 DB 비밀번호, 보존 기간 |
+| `/home/ubuntu/projects/wiki_ai_extension/backup.env` | AI Extension 백업 경로, Redis 옵션 |
 | `/var/backups/backup.conf` | 통합 백업 스크립트 경로 (install 시 생성) |
 
 ## 7. 보존 기간

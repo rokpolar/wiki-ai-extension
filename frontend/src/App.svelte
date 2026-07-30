@@ -3,25 +3,35 @@
   import { cubicOut } from "svelte/easing";
   import FileDropzone from "./FileDropzone.svelte";
   import StatusPanel from "./StatusPanel.svelte";
+  import AdminDashboard from "./AdminDashboard.svelte";
+  import BotDrafts from "./BotDrafts.svelte";
+  import ThemeToggleButton from "./ThemeToggleButton.svelte";
   import { applyTheme, resolveInitialTheme, toggleTheme as flipTheme } from "./theme.js";
 
   const base = window.AI_EXTENSION_BASE || window.WIKI_AI_EXTENSION_BASE || "";
   const wikiHome = `${window.location.origin}/`;
   const logoUrl = `${base}/static/logo-icon.png`;
-  const baseNavItems = [
-    { path: "/", label: "새 문서 생성" },
-    { path: "/dcimport", label: "디시에서 불러오기" },
-    { path: "/append", label: "기존 문서 수정" }
+  const userNavItems = [
+    { path: "/", label: "새 문서 생성", shortLabel: "새 문서" },
+    { path: "/append", label: "기존 문서 수정", shortLabel: "문서 수정" }
+  ];
+  const dcImportNavItem = { path: "/dcimport", label: "디시에서 불러오기", shortLabel: "DC 불러오기" };
+  const adminExtraNavItems = [
+    { path: "/admin/dashboard", label: "대시보드", shortLabel: "대시보드" },
+    { path: "/admin/bot-drafts", label: "봇 초안", shortLabel: "봇 초안" },
+    { path: "/admin/queue", label: "실패 대기열", shortLabel: "대기열" }
   ];
   const ROUTE_ORDER = {
     "/": 0,
     "/dcimport": 1,
     "/append": 2,
-    "/admin/queue": 3
+    "/admin/queue": 3,
+    "/admin/bot-drafts": 4,
+    "/admin/dashboard": 5
   };
-  const SWIPEABLE_ROUTES = ["/", "/dcimport", "/append"];
+  let navItems = userNavItems;
+  let swipeableRoutes = ["/", "/append"];
   const SWIPE_THRESHOLD = 56;
-  let navItems = baseNavItems;
   let slideDirection = 1;
   let sideNavEl;
   let navIndicatorReady = false;
@@ -35,11 +45,14 @@
   $: navActiveIndex = navItems.findIndex((item) => item.path === route);
 
   const USER_FAILURE_MESSAGE =
-    "문서 생성에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+    "문서 생성에 실패했습니다. 임시저장 버튼을 눌러 입력 내용을 보관하세요.";
+
+  const BLOCKED_TEMPLATE_NAMES = new Set(["후기"]);
 
   let adminQueueJobs = [];
   let adminQueueLoading = false;
   let adminQueueError = "";
+  let adminQueueRetryId = "";
 
   let route = currentRoute();
   let authUser = null;
@@ -81,10 +94,48 @@
   let theme = resolveInitialTheme();
   let serverDrafts = [];
   let activeServerDraftId = null;
+  let activeAppendDraftId = null;
   let draftPanelOpen = false;
   let draftSaving = false;
   let draftLoading = false;
   let draftNotice = "";
+  let draftSaveBlink = false;
+
+  function normalizeTemplateName(name) {
+    return (name || "").trim().replace(/^(틀:|Template:)/i, "");
+  }
+
+  function isBlockedTemplateName(name) {
+    return BLOCKED_TEMPLATE_NAMES.has(normalizeTemplateName(name));
+  }
+
+  function blockedTemplateMessage(name) {
+    return `'${normalizeTemplateName(name)}' 틀은 AI Extension에서 사용할 수 없습니다.`;
+  }
+
+  function userFailureMessage() {
+    if (route === "/append") {
+      return "문서 수정에 실패했습니다. 임시저장 버튼을 눌러 입력 내용을 보관하세요.";
+    }
+    if (route === "/dcimport") {
+      return "import에 실패했습니다. 임시저장 버튼을 눌러 입력 내용을 보관하세요.";
+    }
+    return USER_FAILURE_MESSAGE;
+  }
+
+  function triggerDraftSaveHint() {
+    if (motionDuration === 0) return;
+    draftSaveBlink = false;
+    requestAnimationFrame(() => {
+      draftSaveBlink = true;
+    });
+  }
+
+  function onDraftSaveBlinkEnd(event) {
+    if (event.animationName === "draft-save-blink") {
+      draftSaveBlink = false;
+    }
+  }
 
   // 라이트/다크 테마를 토글하고 위키 skin-theme와 동기화합니다
   function toggleTheme() {
@@ -108,24 +159,43 @@
   }
 
   // 메뉴 이동 방향에 맞춰 스와이프처럼 보이는 전환을 적용합니다
-  function swipeIn(_node, { direction = 1, duration = 280 }) {
+  function swipeIn(_node, { direction = 1, duration = 300 }) {
     const sign = direction >= 0 ? 1 : -1;
     return {
       duration,
       easing: cubicOut,
       css: (t) =>
-        `transform: translate3d(${(1 - t) * sign * 18}%, 0, 0); opacity: ${0.4 + t * 0.6};`
+        `transform: translate3d(${(1 - t) * sign * 12}%, 0, 0); opacity: ${t};`
     };
   }
 
-  function swipeOut(_node, { direction = 1, duration = 280 }) {
+  function swipeOut(_node, { direction = 1, duration = 300 }) {
     const sign = direction >= 0 ? 1 : -1;
     return {
       duration,
       easing: cubicOut,
       css: (_t, u) =>
-        `transform: translate3d(${(u - 1) * sign * 18}%, 0, 0); opacity: ${0.4 + u * 0.6};`
+        `transform: translate3d(${(u - 1) * sign * 12}%, 0, 0); opacity: ${u};`
     };
+  }
+
+  // 운영자 여부에 따라 사이드 네비 항목을 구성합니다 (디시 import는 운영자 전용)
+  function buildNavItems(isAdmin) {
+    if (!isAdmin) return userNavItems;
+    return [userNavItems[0], dcImportNavItem, userNavItems[1], ...adminExtraNavItems];
+  }
+
+  // 운영자만 접근 가능한 라우트인지 확인합니다
+  function isAdminOnlyRoute(path) {
+    return path === "/dcimport" || path.startsWith("/admin/");
+  }
+
+  // 비운영자가 운영자 전용 URL에 접근하면 홈으로 돌립니다
+  function guardRestrictedRoute(path) {
+    if (authChecked && isAdminOnlyRoute(path) && !authUser?.is_queue_admin) {
+      return "/";
+    }
+    return path;
   }
 
   // 라우트 전환 방향을 계산합니다
@@ -140,12 +210,16 @@
     if (nextRoute === "/admin/queue" && authUser?.is_queue_admin) {
       loadAdminQueue();
     }
+    // 생성/수정 보관함은 별개 관리이므로 화면 전환 시 현재 종류 목록을 다시 불러온다
+    if (authUser && (nextRoute === "/" || nextRoute === "/append")) {
+      fetchServerDrafts();
+    }
     window.scrollTo({ top: 0, behavior: motionDuration ? "smooth" : "auto" });
   }
 
-  // 메인 3개 화면에서 좌우 스와이프로 이동할 수 있는지 확인합니다
+  // 메인 화면에서 좌우 스와이프로 이동할 수 있는지 확인합니다
   function swipeableIndex(path) {
-    return SWIPEABLE_ROUTES.indexOf(path);
+    return swipeableRoutes.indexOf(path);
   }
 
   // 스와이프 제스처가 폼 조작과 겹치지 않도록 시작 지점을 검사합니다
@@ -163,9 +237,9 @@
     if (index < 0) return;
 
     const nextIndex = index + direction;
-    if (nextIndex < 0 || nextIndex >= SWIPEABLE_ROUTES.length) return;
+    if (nextIndex < 0 || nextIndex >= swipeableRoutes.length) return;
 
-    const next = SWIPEABLE_ROUTES[nextIndex];
+    const next = swipeableRoutes[nextIndex];
     slideDirection = direction;
     route = next;
     history.pushState({ route: next }, "", aiExtensionUrl(next));
@@ -297,10 +371,21 @@
     });
   }
 
-  // 서버 임시저장 목록을 불러옵니다
+  // 현재 도구 화면(생성/수정)에 해당하는 임시저장 종류를 반환합니다
+  function currentDraftType() {
+    return route === "/append" ? "append" : "generate";
+  }
+
+  // 현재 화면이 서버 임시저장을 지원하는지 확인합니다
+  function supportsServerDraft() {
+    return route === "/" || route === "/append";
+  }
+
+  // 현재 도구 종류의 서버 임시저장 목록을 불러옵니다 (생성/수정 별개 관리)
   async function fetchServerDrafts() {
     try {
-      const response = await fetch(aiExtensionUrl("/drafts"), { credentials: "include" });
+      const url = aiExtensionUrl(`/drafts?draft_type=${currentDraftType()}`);
+      const response = await fetch(url, { credentials: "include" });
       if (!response.ok) return;
       serverDrafts = await response.json();
     } catch (_) {}
@@ -316,15 +401,54 @@
     return new File([blob], image.filename, { type: image.mime || blob.type || "image/jpeg" });
   }
 
+  // 임시저장 이미지를 폼 파일 입력으로 변환합니다 (AI 이미지 / 대표 이미지 분리)
+  async function draftImagesToFiles(draft) {
+    const aiFiles = [];
+    let representative = [];
+    for (const image of draft.images || []) {
+      const file = await draftImageToFile(draft.draft_id, image);
+      if (image.role === "representative") representative = [file];
+      else aiFiles.push(file);
+    }
+    return { aiFiles, representative };
+  }
+
+  // 기존 문서 수정(append) 임시저장을 폼에 적용합니다
+  async function applyAppendDraft(draft) {
+    appendPageTitle = draft.page_title || "";
+    appendText = draft.text || "";
+    appendInstruction = draft.instruction || "";
+    activeAppendDraftId = draft.draft_id;
+
+    const { aiFiles, representative } = await draftImagesToFiles(draft);
+    selectedFiles = aiFiles;
+    representativeFiles = representative;
+  }
+
   // 서버 임시저장을 폼에 적용합니다
   async function applyServerDraft(draft) {
+    if ((draft.draft_type || "generate") === "append") {
+      await applyAppendDraft(draft);
+      return;
+    }
+
     const templateNames = templates.map((item) => item.name);
     if (draft.template_name && templateNames.includes(draft.template_name)) {
-      templateName = draft.template_name;
-      templateCustom = "";
+      if (isBlockedTemplateName(draft.template_name)) {
+        templateName = "";
+        templateCustom = "";
+      } else {
+        templateName = draft.template_name;
+        templateCustom = "";
+      }
     } else if (draft.template_name) {
-      templateName = "__custom__";
-      templateCustom = draft.template_custom || draft.template_name;
+      if (isBlockedTemplateName(draft.template_custom || draft.template_name)) {
+        templateName = "";
+        templateCustom = "";
+      } else {
+        templateName = "__custom__";
+        templateCustom = draft.template_custom || draft.template_name;
+      }
     } else {
       templateName = "";
       templateCustom = "";
@@ -334,13 +458,7 @@
     text = draft.text || "";
     activeServerDraftId = draft.draft_id;
 
-    const aiFiles = [];
-    let representative = [];
-    for (const image of draft.images || []) {
-      const file = await draftImageToFile(draft.draft_id, image);
-      if (image.role === "representative") representative = [file];
-      else aiFiles.push(file);
-    }
+    const { aiFiles, representative } = await draftImagesToFiles(draft);
     selectedFiles = aiFiles;
     representativeFiles = representative;
   }
@@ -353,31 +471,44 @@
     draftLoading = false;
   }
 
-  // 현재 새 문서 생성 폼을 서버에 임시저장합니다
-  async function saveServerDraft() {
-    draftSaving = true;
-    draftNotice = "";
-    try {
+  // FormData에 현재 도구 폼 값을 채웁니다 (생성/수정 별개)
+  function buildDraftFormData() {
+    const formData = new FormData();
+    if (route === "/append") {
+      formData.set("draft_type", "append");
+      if (activeAppendDraftId) formData.set("draft_id", activeAppendDraftId);
+      formData.set("page_title", appendPageTitle || "");
+      formData.set("text", appendText || "");
+      formData.set("instruction", appendInstruction || "");
+      formData.set("label", appendPageTitle.trim() || "제목 없음");
+    } else {
       let selectedTemplate = templateName;
       if (selectedTemplate === "__custom__") {
         selectedTemplate = templateCustom.trim();
       }
-
-      const formData = new FormData();
+      formData.set("draft_type", "generate");
       if (activeServerDraftId) formData.set("draft_id", activeServerDraftId);
       formData.set("template_name", selectedTemplate || "");
       formData.set("template_custom", templateCustom || "");
       formData.set("page_title", pageTitle || "");
       formData.set("text", text || "");
       formData.set("label", pageTitle.trim() || "제목 없음");
-      selectedFiles.forEach((file) => formData.append("images", file));
-      if (representativeFiles[0]) {
-        formData.append("representative_image", representativeFiles[0]);
-      }
+    }
+    selectedFiles.forEach((file) => formData.append("images", file));
+    if (representativeFiles[0]) {
+      formData.append("representative_image", representativeFiles[0]);
+    }
+    return formData;
+  }
 
+  // 현재 도구(생성/수정) 폼을 서버에 임시저장합니다
+  async function saveServerDraft() {
+    draftSaving = true;
+    draftNotice = "";
+    try {
       const response = await fetch(aiExtensionUrl("/drafts"), {
         method: "POST",
-        body: formData,
+        body: buildDraftFormData(),
         credentials: "include"
       });
       const data = await response.json().catch(() => ({}));
@@ -386,7 +517,11 @@
         return;
       }
 
-      activeServerDraftId = data.draft_id;
+      if (route === "/append") {
+        activeAppendDraftId = data.draft_id;
+      } else {
+        activeServerDraftId = data.draft_id;
+      }
       draftNotice = "임시저장했습니다.";
       await fetchServerDrafts();
     } catch (_) {
@@ -408,8 +543,9 @@
         return;
       }
 
-      if (route !== "/") {
-        navigateTo("/", null);
+      const targetRoute = (data.draft_type || "generate") === "append" ? "/append" : "/";
+      if (route !== targetRoute) {
+        navigateTo(targetRoute, null);
       }
       await applyServerDraft(data);
       draftPanelOpen = false;
@@ -436,6 +572,9 @@
       }
       if (activeServerDraftId === draftId) {
         activeServerDraftId = null;
+      }
+      if (activeAppendDraftId === draftId) {
+        activeAppendDraftId = null;
       }
       await fetchServerDrafts();
     } catch (_) {
@@ -470,8 +609,7 @@
       visible: true,
       text: message,
       badge: "전송",
-      progress: 6,
-      logs: [{ level: "info", step: "READY", message: "작업을 등록하고 있습니다." }]
+      progress: 6
     };
   }
 
@@ -485,10 +623,12 @@
       badge: "실패",
       progress: 100,
       failure: message,
-      logs: data.logs || status.logs,
       queueId: data.queueId || data.queue_id || status.queueId || ""
     };
     submitBusy = false;
+    if (data.hintDraftSave) {
+      triggerDraftSaveHint();
+    }
   }
 
   // 운영자가 실패 대기열 작업을 삭제합니다
@@ -507,16 +647,33 @@
   }
 
   // 운영자가 실패 대기열 작업을 재시도합니다
+  async function fetchAdminJobError(queueId) {
+    try {
+      const response = await fetch(aiExtensionUrl(`/admin/queue/jobs/${queueId}`));
+      const job = await response.json();
+      if (response.ok) return job.error || "";
+    } catch (_) {}
+    return "";
+  }
+
   async function retryAdminQueueJob(queueId) {
-    if (!queueId) return;
+    if (!queueId || adminQueueRetryId) return;
     adminQueueError = "";
+    adminQueueRetryId = queueId;
+    const job = adminQueueJobs.find((item) => item.queue_id === queueId);
+    const summary = job ? queueJobSummary(job) : queueId;
+    resetStatus(`재시도 중 — ${summary}`);
     try {
       const response = await fetch(aiExtensionUrl(`/admin/queue/jobs/${queueId}/retry`), { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || data.detail || "재시도에 실패했습니다.");
-      await loadAdminQueue();
+      if (!data.task_id) throw new Error("task_id가 없습니다.");
+      pollTaskStatus(data.task_id, data.queue_id || queueId, { forAdmin: true });
     } catch (error) {
-      adminQueueError = `재시도 오류: ${error.message}`;
+      adminQueueRetryId = "";
+      const message = `재시도 오류: ${error.message}`;
+      setError(message);
+      adminQueueError = message;
     }
   }
 
@@ -572,7 +729,7 @@
       };
       pollTaskStatus(data.task_id, data.queue_id || "");
     } catch (error) {
-      setError(`${errorPrefix}: ${error.message}`);
+      setError(`${errorPrefix}: ${error.message}`, { hintDraftSave: true });
     }
   }
 
@@ -601,32 +758,58 @@
     return stepProgress[data.step] || (data.status === "PENDING" ? 4 : 18);
   }
 
+  // 사용자에게 보여줄 작업 상태 문구를 반환합니다
+  function userStatusText(data) {
+    if (data.status === "FAILURE") return userFailureMessage();
+    if (data.status === "SUCCESS") return "작업이 완료되었습니다";
+    if (data.status === "PENDING") return "작업을 준비하고 있습니다...";
+    if (data.status === "STARTED") return "문서 생성을 시작했습니다...";
+    if (data.status === "RETRY") return "일시적인 오류가 있어 다시 시도하고 있습니다...";
+    if (data.step === "model_switch" || data.message === "모델을 변경합니다") {
+      return "모델을 변경합니다";
+    }
+
+    const stepMessages = {
+      start: "작업을 시작합니다...",
+      validate: "입력 내용을 확인하고 있습니다...",
+      url_fetch: "URL을 불러오고 있습니다...",
+      fetch_page: "위키 문서를 불러오고 있습니다...",
+      templatedata: "틀 정보를 확인하고 있습니다...",
+      dc_fetch: "게시글을 불러오고 있습니다...",
+      dc_parse: "게시글을 분석하고 있습니다...",
+      dc_images: "이미지를 처리하고 있습니다...",
+      ai_extract: "AI가 문서 내용을 작성하고 있습니다...",
+      ai_transform: "AI가 위키 형식으로 변환하고 있습니다...",
+      ai_append: "AI가 문서를 수정하고 있습니다...",
+      wiki_upload: "위키에 업로드하고 있습니다...",
+      done: "완료되었습니다"
+    };
+
+    return stepMessages[data.step] || "처리 중입니다...";
+  }
+
   // Celery 작업 상태를 주기적으로 조회합니다
-  async function pollTaskStatus(taskId, queueId = "") {
+  async function pollTaskStatus(taskId, queueId = "", options = {}) {
+    const forAdmin = options.forAdmin === true;
     try {
       const response = await fetch(aiExtensionUrl(`/status/${taskId}`));
       const data = await response.json();
       const activeQueueId = data.queue_id || queueId || status.queueId || "";
       const level = data.level || (data.status === "FAILURE" ? "error" : "info");
-      const parts = [`상태: ${data.status}`];
-      if (data.step) parts.push(`단계: ${data.step}`);
-      if (data.message) parts.push(data.message);
-      if (data.status === "RETRY" && data.retry_count != null) {
-        parts.push(`재시도 ${data.retry_count}/${data.max_retries}`);
-      }
 
       status = {
         ...status,
         visible: true,
-        text: parts.join(" | "),
+        text: forAdmin && data.status === "FAILURE"
+          ? "재시도 작업이 실패했습니다"
+          : userStatusText(data),
         level,
         badge:
           data.status === "SUCCESS" ? "완료" :
           data.status === "FAILURE" ? "실패" :
           data.status === "RETRY" ? "재시도" :
-          data.step || "진행 중",
+          "진행 중",
         progress: progressFor(data),
-        logs: data.logs || [],
         failure: "",
         queueId: activeQueueId
       };
@@ -643,23 +826,47 @@
           queueId: activeQueueId
         };
         submitBusy = false;
-        if (DRAFT_BY_ROUTE[route]) clearDraft(DRAFT_BY_ROUTE[route]);
-        if (activeServerDraftId) {
-          fetch(aiExtensionUrl(`/drafts/${activeServerDraftId}`), {
-            method: "DELETE",
-            credentials: "include"
-          }).finally(() => {
-            activeServerDraftId = null;
-            fetchServerDrafts();
-          });
+        if (forAdmin) {
+          adminQueueRetryId = "";
+          await loadAdminQueue();
+        } else {
+          if (DRAFT_BY_ROUTE[route]) clearDraft(DRAFT_BY_ROUTE[route]);
+          const finishedDraftId = route === "/append" ? activeAppendDraftId : activeServerDraftId;
+          if (finishedDraftId) {
+            fetch(aiExtensionUrl(`/drafts/${finishedDraftId}`), {
+              method: "DELETE",
+              credentials: "include"
+            }).finally(() => {
+              if (route === "/append") activeAppendDraftId = null;
+              else activeServerDraftId = null;
+              fetchServerDrafts();
+            });
+          }
         }
       } else if (data.status === "FAILURE") {
-        setError(USER_FAILURE_MESSAGE, { logs: [] });
+        if (forAdmin) {
+          let failureMsg = data.last_error || data.error;
+          if (!failureMsg && activeQueueId) {
+            failureMsg = await fetchAdminJobError(activeQueueId);
+          }
+          setError(failureMsg || "재시도 작업이 실패했습니다.", { queueId: activeQueueId });
+          adminQueueRetryId = "";
+          await loadAdminQueue();
+        } else {
+          setError(userFailureMessage(), { hintDraftSave: true });
+        }
       } else {
-        window.setTimeout(() => pollTaskStatus(taskId, activeQueueId), 2000);
+        window.setTimeout(() => pollTaskStatus(taskId, activeQueueId, options), 2000);
       }
     } catch (error) {
-      setError(`상태 조회 오류: ${error.message}`);
+      if (forAdmin) {
+        adminQueueRetryId = "";
+        const message = `상태 조회 오류: ${error.message}`;
+        setError(message);
+        adminQueueError = message;
+      } else {
+        setError(`상태 조회 오류: ${error.message}`, { hintDraftSave: true });
+      }
     }
   }
 
@@ -667,7 +874,7 @@
   async function loadTemplates() {
     try {
       const response = await fetch(aiExtensionUrl("/templates"));
-      templates = await response.json();
+      templates = (await response.json()).filter((item) => !isBlockedTemplateName(item.name));
     } catch (error) {
       console.warn("틀 목록 로드 실패:", error);
     }
@@ -687,17 +894,29 @@
   // 로그인 여부를 확인하고 필요 시 리다이렉트합니다
   async function checkAuth() {
     try {
-      const response = await fetch(aiExtensionUrl("/auth/me"));
+      const authPath =
+        route === "/login" ? "/auth/me?bootstrap=false" : "/auth/me";
+      const response = await fetch(aiExtensionUrl(authPath), {
+        credentials: "include",
+      });
       if (response.status === 401 && route !== "/login") {
         const next = encodeURIComponent(window.location.pathname + window.location.search);
-        window.location.href = aiExtensionUrl(`/login?next=${next}`);
+        window.location.replace(aiExtensionUrl(`/login?next=${next}`));
         return;
       }
       if (response.ok) {
         authUser = await response.json();
-        navItems = authUser.is_queue_admin
-          ? [...baseNavItems, { path: "/admin/queue", label: "실패 대기열" }]
-          : baseNavItems;
+        if (!authUser.is_approved && route !== "/login") {
+          authChecked = true;
+          return;
+        }
+        navItems = buildNavItems(authUser.is_queue_admin);
+        swipeableRoutes = authUser.is_queue_admin ? ["/", "/dcimport", "/append"] : ["/", "/append"];
+        const safeRoute = guardRestrictedRoute(route);
+        if (safeRoute !== route) {
+          route = safeRoute;
+          history.replaceState({ route: safeRoute }, "", aiExtensionUrl(safeRoute));
+        }
         if (route === "/login") {
           const next = new URLSearchParams(window.location.search).get("next") || aiExtensionUrl("/");
           window.location.href = next;
@@ -713,7 +932,7 @@
   // 마운트 시 인증·설정·드래프트를 복원합니다
   onMount(() => {
     const onPopState = () => {
-      const next = currentRoute();
+      let next = guardRestrictedRoute(currentRoute());
       if (next === route) return;
       slideDirection = resolveSlideDirection(route, next);
       route = next;
@@ -773,6 +992,12 @@
         body: formData
       });
       if (response.ok) {
+        const data = await response.json();
+        if (!data.is_approved) {
+          authUser = data;
+          authChecked = true;
+          return;
+        }
         const next = new URLSearchParams(window.location.search).get("next") || aiExtensionUrl("/");
         window.location.href = next;
       } else {
@@ -866,6 +1091,14 @@
         return;
       }
     }
+    if (!selectedTemplate) {
+      alert("틀을 선택하세요.");
+      return;
+    }
+    if (isBlockedTemplateName(selectedTemplate)) {
+      alert(blockedTemplateMessage(selectedTemplate));
+      return;
+    }
     if (!pageTitle.trim()) {
       alert("위키 문서 제목을 입력하세요.");
       return;
@@ -895,6 +1128,18 @@
   // 디시인사이드 import 폼을 제출합니다
   async function submitDcImport(event) {
     event.preventDefault();
+    if (!dcTemplate) {
+      alert("틀을 선택하세요.");
+      return;
+    }
+    if (isBlockedTemplateName(dcTemplate)) {
+      alert(blockedTemplateMessage(dcTemplate));
+      return;
+    }
+    if (!dcPageTitle.trim()) {
+      alert("위키 문서 제목을 입력하세요.");
+      return;
+    }
     saveDraft("dcimport", { dcUrl, dcTemplate, dcInstruction, dcPageTitle });
     await submitTask(
       "/import/dcinside",
@@ -940,8 +1185,13 @@
   async function submitAppend(event) {
     event.preventDefault();
     syncFiles();
+    syncRepresentativeFiles();
     if (selectedFiles.length > maxImages) {
       alert(`이미지는 최대 ${maxImages}장까지만 업로드할 수 있습니다.`);
+      return;
+    }
+    if (!appendText.trim() && selectedFiles.length === 0 && representativeFiles.length === 0 && !appendInstruction.trim()) {
+      alert("추가할 내용, 이미지, 지시사항 중 하나 이상이 필요합니다.");
       return;
     }
     if (appendText.length > maxAppendText) {
@@ -955,30 +1205,27 @@
     formData.set("text", appendText);
     formData.set("instruction", appendInstruction);
     selectedFiles.forEach((file) => formData.append("images", file));
+    if (representativeFiles[0]) {
+      formData.append("representative_image", representativeFiles[0]);
+    }
     await submitTask("/append", { method: "POST", body: formData }, {
       busyMessage: "데이터를 전송하고 있습니다..."
     });
     selectedFiles = [];
+    representativeFiles = [];
   }
 </script>
 
 <svelte:head>
   <title>
-    {route === "/login" ? "AI Extension - 로그인" : route === "/dcimport" ? "AI Extension - 디시 import" : route === "/append" ? "AI Extension - 문서 추가" : route === "/admin/queue" ? "AI Extension - 실패 대기열" : "AI Extension - 문서 생성"}
+    {route === "/login" ? "AI Extension - 로그인" : route === "/dcimport" ? "AI Extension - 디시 import" : route === "/append" ? "AI Extension - 문서 추가" : route === "/admin/queue" ? "AI Extension - 실패 대기열" : route === "/admin/dashboard" ? "AI Extension - 운영자 대시보드" : "AI Extension - 문서 생성"}
   </title>
 </svelte:head>
 
 {#if route === "/login"}
   <div class="floating-actions">
     <a class="wiki-back-btn wiki-back-btn-floating" href={wikiHome}>sffwiki로 돌아가기</a>
-    <button
-      type="button"
-      class="theme-toggle theme-toggle-floating"
-      on:click={toggleTheme}
-      aria-label={theme === "dark" ? "라이트 모드" : "다크 모드"}
-    >
-      {theme === "dark" ? "라이트" : "다크"}
-    </button>
+    <ThemeToggleButton {theme} floating on:click={toggleTheme} />
   </div>
   <main class="login-page">
     <section class="login-panel">
@@ -1008,33 +1255,78 @@
       <p class="fineprint">비밀번호는 MediaWiki API 인증에만 사용됩니다.</p>
     </section>
   </main>
+{:else if authChecked && authUser && !authUser.is_approved}
+  <main class="login-page">
+    <section class="login-panel">
+      <a class="brand-logo" href={wikiHome}>
+        <img class="brand-logo-icon" src={logoUrl} alt="" width="50" height="50" />
+        <span class="brand-logo-wordmark">sffwiki</span>
+      </a>
+      <h1>승인 대기 중</h1>
+      <p class="lede">
+        <strong>{authUser.username}</strong> 계정은 가입이 완료되었지만, 운영자 승인 전까지 AI Extension을 사용할 수 없습니다.
+      </p>
+      <p class="fineprint">승인 후 다시 로그인하거나 페이지를 새로고침하세요.</p>
+      <div class="form-grid">
+        <a class="primary-action wiki-back-btn" href={wikiHome}>위키로 돌아가기</a>
+        <button type="button" on:click={logout}>로그아웃</button>
+      </div>
+    </section>
+  </main>
+{:else if !authChecked}
+  <main class="login-page">
+    <section class="login-panel">
+      <p class="lede">불러오는 중...</p>
+    </section>
+  </main>
+{:else if !authUser}
+  <div class="floating-actions">
+    <a class="wiki-back-btn wiki-back-btn-floating" href={wikiHome}>sffwiki로 돌아가기</a>
+    <ThemeToggleButton {theme} floating on:click={toggleTheme} />
+  </div>
+  <main class="login-page">
+    <section class="login-panel">
+      <a class="brand-logo" href={wikiHome}>
+        <img class="brand-logo-icon" src={logoUrl} alt="" width="50" height="50" />
+        <span class="brand-logo-wordmark">sffwiki</span>
+      </a>
+      <h1>AI Extension 로그인</h1>
+      <p class="lede">세션이 만료되었습니다. 다시 로그인해 주세요.</p>
+      <a class="primary-action" href={aiExtensionUrl("/login")}>로그인 화면으로 이동</a>
+    </section>
+  </main>
 {:else if authChecked}
   <div class="app-shell">
     <aside class="wiki-rail" aria-label="도구 내비게이션">
-      <div class="rail-head">
+      <div class="rail-top">
         <a class="site-wordmark" href={aiExtensionUrl("/")}>
           <img class="site-logo-icon" src={logoUrl} alt="" width="40" height="40" />
-          <span>
-            <strong>sffwiki</strong>
-            <small>AI Extension</small>
-          </span>
+          <span class="site-wordmark-title">sffwiki AI Extension</span>
         </a>
-
-        {#if authUser}
-          <div class="user-card">
-            <span class="user-card-name">{authUser.username}</span>
-            <div class="user-card-actions">
-              <button type="button" class="draft-list-btn" on:click={openDraftPanel}>
-                보관함{serverDrafts.length ? ` (${serverDrafts.length})` : ""}
-              </button>
-              <button type="button" class="draft-save-btn" on:click={saveServerDraft} disabled={draftSaving}>
-                {draftSaving ? "저장 중" : "임시저장"}
-              </button>
-              <button type="button" on:click={logout}>로그아웃</button>
-            </div>
-          </div>
-        {/if}
+        <ThemeToggleButton {theme} on:click={toggleTheme} />
       </div>
+
+      {#if authUser}
+        <div class="user-card">
+          <p class="user-card-name" title={authUser.username}>{authUser.username}</p>
+          <button type="button" class="user-logout-btn" on:click={logout}>로그아웃</button>
+          <div class="user-card-actions">
+            <button type="button" class="draft-list-btn" on:click={openDraftPanel}>
+              보관함{serverDrafts.length ? ` (${serverDrafts.length})` : ""}
+            </button>
+            <button
+              type="button"
+              class="draft-save-btn"
+              class:draft-save-btn-blink={draftSaveBlink}
+              on:animationend={onDraftSaveBlinkEnd}
+              on:click={saveServerDraft}
+              disabled={draftSaving}
+            >
+              {draftSaving ? "저장 중" : "임시저장"}
+            </button>
+          </div>
+        </div>
+      {/if}
 
       <nav class="side-nav" use:bindSideNav>
         <div
@@ -1074,24 +1366,20 @@
           >
             <header class="page-header">
               <div>
-                <p class="eyebrow">SFF Wiki 자동 문서화</p>
-                <h1>{route === "/dcimport" ? "디시인사이드 import" : route === "/append" ? "기존 문서에 내용 추가" : route === "/admin/queue" ? "실패 대기열" : "새 위키 문서 생성"}</h1>
+                <h1>{route === "/dcimport" ? "디시인사이드 import" : route === "/append" ? "기존 문서 수정" : route === "/admin/queue" ? "실패 대기열" : route === "/admin/bot-drafts" ? "봇 수집 초안" : route === "/admin/dashboard" ? "운영자 대시보드" : "새 위키 문서 생성"}</h1>
               </div>
               <div class="header-actions">
                 <a class="wiki-back-btn" href={wikiHome}>sffwiki로 돌아가기</a>
-                <button
-                  type="button"
-                  class="theme-toggle"
-                  on:click={toggleTheme}
-                  aria-label={theme === "dark" ? "라이트 모드" : "다크 모드"}
-                >
-                  {theme === "dark" ? "라이트" : "다크"}
-                </button>
               </div>
             </header>
 
-            {#if route === "/admin/queue"}
-        <section class="tool-panel admin-queue">
+            {#if route === "/admin/dashboard"}
+        <AdminDashboard {aiExtensionUrl} />
+      {:else if route === "/admin/bot-drafts"}
+        <BotDrafts {aiExtensionUrl} />
+      {:else if route === "/admin/queue"}
+        <section class="tool-layout">
+        <div class="tool-panel admin-queue">
           <div class="admin-queue-head">
             <p class="lede">사용자에게는 실패 사실만 안내되며, 아래 목록은 운영자만 볼 수 있습니다.</p>
             <button class="secondary-action" type="button" on:click={loadAdminQueue} disabled={adminQueueLoading}>
@@ -1121,8 +1409,13 @@
                     <pre class="admin-queue-error">{job.error}</pre>
                   {/if}
                   <div class="admin-queue-actions">
-                    <button class="primary-action" type="button" on:click={() => retryAdminQueueJob(job.queue_id)}>
-                      다시 시도
+                    <button
+                      class="primary-action"
+                      type="button"
+                      on:click={() => retryAdminQueueJob(job.queue_id)}
+                      disabled={!!adminQueueRetryId}
+                    >
+                      {adminQueueRetryId === job.queue_id ? "재시도 중..." : "다시 시도"}
                     </button>
                     <button class="danger-action" type="button" on:click={() => deleteAdminQueueJob(job.queue_id)}>
                       삭제
@@ -1132,8 +1425,10 @@
               {/each}
             </div>
           {/if}
+        </div>
+        <StatusPanel {status} />
         </section>
-      {:else if route === "/dcimport"}
+      {:else if route === "/dcimport" && authUser?.is_queue_admin}
         <section class="tool-layout">
           <form class="tool-panel form-grid" on:submit={submitDcImport}>
             <label class="full">
@@ -1143,18 +1438,20 @@
             </label>
 
             <label>
-              <span>틀 적용</span>
-              <select bind:value={dcTemplate}>
-                <option value="">틀 없이 자유 변환</option>
+              <span>틀 *</span>
+              <select bind:value={dcTemplate} required>
+                <option value="" disabled>틀을 선택하세요</option>
                 {#each templates as template}
                   <option value={template.name}>{template.name}{template.source === "wiki" ? "" : " (로컬)"}</option>
                 {/each}
               </select>
+              <small>문서 주제에 맞는 틀을 지정합니다. (예: GPU)</small>
             </label>
 
             <label>
-              <span>위키 제목 강제</span>
-              <input bind:value={dcPageTitle} type="text" placeholder="비우면 AI/원글 제목 사용" />
+              <span>위키 문서 제목 *</span>
+              <input bind:value={dcPageTitle} type="text" required placeholder="예: ASUS PROART 지포스 RTX5090 OC D7 32GB" />
+              <small>커뮤니티 글 제목이 아니라, 만들 위키 문서의 주제를 입력합니다.</small>
             </label>
 
             <label class="full">
@@ -1182,21 +1479,47 @@
                   {/each}
                 </ul>
               {/if}
-              <small>기존에 존재하는 위키 문서를 선택하세요.</small>
+              <small>기존에 존재하는 위키 문서를 선택하세요. (본문·틀·분류 등 모든 네임스페이스)</small>
             </label>
 
             <label class="full">
-              <span>추가할 내용 *</span>
-              <textarea bind:value={appendText} rows="7" required placeholder="이 문서에 추가하고 싶은 정보를 적어주세요."></textarea>
+              <span>추가·반영할 내용 <small class="optional-label">(선택)</small></span>
+              <textarea bind:value={appendText} rows="7" placeholder="문서에 반영할 새 정보를 적어주세요. 비워 두고 지시사항만으로 기존 문서를 고칠 수도 있습니다."></textarea>
               <small class:over={appendText.length > maxAppendText}>{appendText.length.toLocaleString()} / {maxAppendText.toLocaleString()}자</small>
             </label>
 
             <label class="full">
-              <span>지시사항</span>
-              <textarea bind:value={appendInstruction} rows="4" placeholder="예: 성능 비교 섹션에 추가해줘"></textarea>
+              <span>지시사항 <small class="optional-label">(선택)</small></span>
+              <textarea bind:value={appendInstruction} rows="4" placeholder="예: 성능 비교 섹션을 새로 써줘 / 오래된 스펙 문단을 최신 정보로 바꿔줘 / 빈 정보칸을 본문 내용으로 채워줘"></textarea>
             </label>
 
-            <FileDropzone bind:imageInput bind:selectedFiles bind:dragActive {maxImages} {syncFiles} {setDroppedFiles} {removeFile} />
+            <FileDropzone
+              bind:imageInput
+              bind:selectedFiles
+              bind:dragActive
+              {maxImages}
+              label="추가할 이미지"
+              addLabel="이미지 추가"
+              {syncFiles}
+              {setDroppedFiles}
+              {removeFile}
+            />
+
+            <FileDropzone
+              bind:imageInput={repImageInput}
+              bind:selectedFiles={representativeFiles}
+              bind:dragActive={repDragActive}
+              maxImages={1}
+              label="대표 사진 넣기"
+              addLabel="대표 사진"
+              syncFiles={syncRepresentativeFiles}
+              setDroppedFiles={setDroppedRepresentativeFiles}
+              removeFile={removeRepresentativeFile}
+            />
+
+            <p class="full append-note">AI가 기존 문서 전체(본문·인포박스·섹션)를 지시에 맞게 수정합니다. 추가 내용·이미지·지시사항 중 하나만 있어도 됩니다. 업로드한 대표 사진은 인포박스 사진 필드에 반영되고, 추가 이미지는 갤러리 섹션으로 붙습니다.</p>
+
+            <button class="primary-action" type="submit" disabled={submitBusy}>{submitBusy ? "처리 중..." : "문서 수정 시작"}</button>
           </form>
 
           <StatusPanel {status} />
@@ -1281,13 +1604,38 @@
       </div>
     </main>
 
+    {#if authUser?.is_approved}
+      <nav class="mobile-tab-nav" aria-label="도구 내비게이션">
+        {#each navItems as item}
+          <a
+            class:active={route === item.path}
+            href={aiExtensionUrl(item.path)}
+            on:click={(event) => navigateTo(item.path, event)}
+          >
+            <span class="mobile-nav-icon" aria-hidden="true">
+              {#if item.path === "/"}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+              {:else if item.path === "/dcimport"}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              {:else if item.path === "/append"}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              {:else}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              {/if}
+            </span>
+            <span class="mobile-nav-label">{item.shortLabel || item.label}</span>
+          </a>
+        {/each}
+      </nav>
+    {/if}
+
     {#if draftPanelOpen}
       <div class="draft-overlay" role="presentation" on:click={() => { draftPanelOpen = false; }}></div>
       <section class="draft-panel" aria-label="임시저장함">
         <header class="draft-panel-head">
           <div>
-            <h2>임시저장함</h2>
-            <p>계정에 저장된 새 문서 생성 초안입니다. 다른 기기에서도 불러올 수 있습니다.</p>
+            <h2>임시저장함 · {route === "/append" ? "기존 문서 수정" : "새 문서 생성"}</h2>
+            <p>계정에 저장된 {route === "/append" ? "기존 문서 수정" : "새 문서 생성"} 초안입니다. 생성과 수정 초안은 별개로 관리되며 다른 기기에서도 불러올 수 있습니다.</p>
           </div>
           <button type="button" class="draft-panel-close" on:click={() => { draftPanelOpen = false; }} aria-label="닫기">×</button>
         </header>

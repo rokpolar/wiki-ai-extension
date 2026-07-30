@@ -10,8 +10,10 @@ fi
 OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${OPS_DIR}/.." && pwd)"
 BACKUP_DIR="${REPO_DIR}/backup"
-WIKI_DIR="/home/ubuntu/sffwiki_docker"
-AI_DIR="/home/ubuntu/wiki_ai_extension"
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/paths.sh"
+WIKI_DIR="${SFFWIKI_DIR}"
+AI_DIR="${AI_EXTENSION_DIR}"
 TARGET_FILE="${OPS_DIR}/utilization-target.conf"
 
 # shellcheck disable=SC1090

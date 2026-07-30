@@ -15,6 +15,12 @@ QUEUE_KEY_PREFIX = "ai_extension:queue:"
 TASK_INDEX_PREFIX = "ai_extension:queue:task:"
 USER_INDEX_PREFIX = "ai_extension:queue:user:"
 FAILED_INDEX_KEY = "ai_extension:queue:failed"
+ALL_INDEX_KEY = "ai_extension:queue:all"
+
+
+def _job_ttl() -> int:
+    """대시보드·큐 작업 레코드 Redis TTL(초)을 반환한다."""
+    return settings.ADMIN_STATS_RETENTION_DAYS * 24 * 3600
 
 
 def _redis() -> redis.Redis:
@@ -45,7 +51,7 @@ def _now() -> float:
 def _ttl(client: redis.Redis, queue_id: str) -> int:
     """큐 레코드의 남은 TTL(초)을 조회한다."""
     ttl = client.ttl(_queue_key(queue_id))
-    return ttl if ttl >= 0 else settings.QUEUE_JOB_TTL_SEC
+    return ttl if ttl >= 0 else _job_ttl()
 
 
 def _load(client: redis.Redis, queue_id: str) -> dict | None:
@@ -77,12 +83,17 @@ def create_job(*, username: str, job_type: str, payload: dict[str, Any]) -> str:
         "created_at": now,
         "updated_at": now,
         "user_retry_count": 0,
+        "result_page_title": None,
+        "result_url": None,
+        "models_used": [],
     }
     client = _redis()
-    ttl = settings.QUEUE_JOB_TTL_SEC
+    ttl = _job_ttl()
     client.setex(_queue_key(queue_id), ttl, json.dumps(record, ensure_ascii=False))
     client.zadd(_user_index_key(username), {queue_id: now})
     client.expire(_user_index_key(username), ttl)
+    client.zadd(ALL_INDEX_KEY, {queue_id: now})
+    client.expire(ALL_INDEX_KEY, ttl)
     return queue_id
 
 
@@ -106,9 +117,20 @@ def get_job(queue_id: str) -> Optional[dict]:
     return _load(_redis(), queue_id)
 
 
-def mark_completed(queue_id: str) -> None:
-    """큐 작업 상태를 완료로 표시한다."""
-    _patch(queue_id, status="completed", error=None)
+def mark_completed(
+    queue_id: str,
+    result: dict | None = None,
+    *,
+    models_used: list[str] | None = None,
+) -> None:
+    """큐 작업 상태를 완료로 표시하고 결과 메타를 저장한다."""
+    updates: dict[str, Any] = {"status": "completed", "error": None}
+    if result:
+        updates["result_page_title"] = result.get("page_title") or result.get("title")
+        updates["result_url"] = result.get("url")
+    if models_used is not None:
+        updates["models_used"] = models_used
+    _patch(queue_id, **updates)
     _redis().zrem(FAILED_INDEX_KEY, queue_id)
 
 
@@ -117,7 +139,7 @@ def mark_failed(queue_id: str, error: str) -> None:
     _patch(queue_id, status="failed", error=error)
     client = _redis()
     client.zadd(FAILED_INDEX_KEY, {queue_id: _now()})
-    client.expire(FAILED_INDEX_KEY, settings.QUEUE_JOB_TTL_SEC)
+    client.expire(FAILED_INDEX_KEY, _job_ttl())
 
 
 def delete_job(queue_id: str) -> bool:
@@ -132,6 +154,7 @@ def delete_job(queue_id: str) -> bool:
     if username := record.get("username"):
         client.zrem(_user_index_key(username), queue_id)
     client.zrem(FAILED_INDEX_KEY, queue_id)
+    client.zrem(ALL_INDEX_KEY, queue_id)
     client.delete(_queue_key(queue_id))
     return True
 
@@ -184,7 +207,70 @@ def admin_job_view(job: dict) -> dict:
         "payload": payload,
         "image_count": len(images),
         "text_length": len(str(payload.get("text") or "")),
+        "page_title": payload.get("page_title"),
+        "result_page_title": job.get("result_page_title"),
+        "result_url": job.get("result_url"),
+        "models_used": job.get("models_used") or [],
     }
+
+
+def _job_matches_admin_filters(
+    job: dict,
+    *,
+    username: str | None,
+    job_type: str | None,
+    status: str | None,
+    from_ts: float | None,
+    to_ts: float | None,
+) -> bool:
+    if username and job.get("username") != username:
+        return False
+    if job_type and job.get("job_type") != job_type:
+        return False
+    if status and job.get("status") != status:
+        return False
+    created = float(job.get("created_at") or 0)
+    if from_ts is not None and created < from_ts:
+        return False
+    if to_ts is not None and created > to_ts:
+        return False
+    return True
+
+
+def list_jobs_for_admin(
+    *,
+    username: str | None = None,
+    job_type: str | None = None,
+    status: str | None = None,
+    from_ts: float | None = None,
+    to_ts: float | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> tuple[list[dict], int]:
+    """운영자 대시보드용 작업 목록을 필터·페이지네이션해 반환한다."""
+    client = _redis()
+    limit = max(1, min(limit, 500))
+    offset = max(0, offset)
+    scan_count = min(5000, offset + limit + 500)
+    queue_ids = client.zrevrange(ALL_INDEX_KEY, 0, scan_count - 1)
+
+    matched: list[dict] = []
+    for queue_id in queue_ids:
+        job = get_job(queue_id)
+        if not job:
+            continue
+        if _job_matches_admin_filters(
+            job,
+            username=username,
+            job_type=job_type,
+            status=status,
+            from_ts=from_ts,
+            to_ts=to_ts,
+        ):
+            matched.append(admin_job_view(job))
+
+    total = len(matched)
+    return matched[offset : offset + limit], total
 
 
 def list_jobs_for_user(username: str, *, status: str | None = None) -> list[dict]:

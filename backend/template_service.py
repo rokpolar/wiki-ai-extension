@@ -1,5 +1,36 @@
-from mediawiki_client import get_template_data, list_mediawiki_template_names
+from mediawiki_client import get_template_data, list_mediawiki_template_names, strip_template_namespace
 from config import settings
+
+# AI Extension에서 선택·생성을 허용하지 않는 틀 (위키에는 존재할 수 있음)
+BLOCKED_TEMPLATE_NAMES = frozenset({"후기"})
+
+
+def normalize_template_name(name: str) -> str:
+    """틀 이름을 비교용으로 정규화합니다."""
+    return strip_template_namespace((name or "").strip())
+
+
+def is_template_allowed(name: str) -> bool:
+    """해당 틀이 AI Extension에서 사용 가능한지 판별합니다."""
+    normalized = normalize_template_name(name)
+    if not normalized:
+        return True
+    blocked = {normalize_template_name(n).casefold() for n in BLOCKED_TEMPLATE_NAMES}
+    return normalized.casefold() not in blocked
+
+
+def blocked_template_message(name: str) -> str:
+    """차단된 틀 사용 시 사용자에게 보여줄 오류 메시지를 반환합니다."""
+    return f"'{normalize_template_name(name)}' 틀은 AI Extension에서 사용할 수 없습니다."
+
+
+def validate_template_allowed(name: str) -> str | None:
+    """차단된 틀이면 오류 메시지를, 허용이면 None을 반환합니다."""
+    if not (name or "").strip():
+        return None
+    if not is_template_allowed(name):
+        return blocked_template_message(name)
+    return None
 
 
 def _split_params_by_required(td: dict) -> tuple[list[str], list[str]]:
@@ -29,6 +60,8 @@ def list_templates_for_ui() -> list[dict]:
 
     result: list[dict] = []
     for name in wiki_names:
+        if not is_template_allowed(name):
+            continue
         td = None
         try:
             td = get_template_data(name)

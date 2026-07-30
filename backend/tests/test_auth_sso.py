@@ -10,20 +10,28 @@ client = TestClient(app)
 @patch("main.bootstrap_session_from_wiki_cookies")
 def test_auth_me_bootstraps_from_wiki_cookies(mock_bootstrap):
     """위키 쿠키로 /auth/me 세션을 부트스트랩하는지 검증한다."""
-    mock_bootstrap.return_value = {"username": "WikiUser"}
+    mock_bootstrap.return_value = {"username": "WikiUser", "wiki_cookies": {}}
 
-    response = client.get("/auth/me", cookies={"sffwikisession": "abc123"})
+    with patch("main.user_auth_info", return_value={"username": "WikiUser", "is_queue_admin": False, "is_approved": True}):
+        response = client.get("/auth/me", cookies={"sffwikisession": "abc123"})
 
     assert response.status_code == 200
     assert response.json()["username"] == "WikiUser"
     mock_bootstrap.assert_called_once()
 
 
+@patch("main.user_auth_info")
+@patch("main.maybe_refresh_wiki_cookies")
 @patch("main.get_session")
 @patch("main.bootstrap_session_from_wiki_cookies")
-def test_auth_me_uses_existing_wiki_ai_extension_session(mock_bootstrap, mock_get_session):
+def test_auth_me_uses_existing_wiki_ai_extension_session(
+    mock_bootstrap, mock_get_session, mock_refresh, mock_user_info
+):
     """기존 ai_extension 세션 쿠키가 있으면 위키 부트스트랩을 건너뛰는지 검증한다."""
-    mock_get_session.return_value = {"username": "ExistingUser"}
+    session = {"username": "ExistingUser", "wiki_cookies": {}}
+    mock_get_session.return_value = session
+    mock_refresh.return_value = session
+    mock_user_info.return_value = {"username": "ExistingUser", "is_queue_admin": False, "is_approved": True}
 
     response = client.get("/auth/me", cookies={"wiki_ai_extension_session": "sid-1"})
 
@@ -42,8 +50,46 @@ def test_auth_me_returns_401_when_not_logged_in(mock_bootstrap):
     assert response.status_code == 401
 
 
+@patch("main.bootstrap_session_from_wiki_cookies")
+def test_auth_me_bootstrap_false_skips_wiki_sso(mock_bootstrap):
+    """bootstrap=false이면 위키 쿠키만으로는 세션을 만들지 않는다."""
+    mock_bootstrap.return_value = {"username": "WikiUser", "wiki_cookies": {}}
+
+    response = client.get("/auth/me?bootstrap=false", cookies={"sffwikisession": "abc123"})
+
+    assert response.status_code == 401
+    mock_bootstrap.assert_not_called()
+
+
+@patch("main.user_auth_info")
+@patch("main.maybe_refresh_wiki_cookies")
+@patch("main.get_session")
+@patch("main.bootstrap_session_from_wiki_cookies")
+def test_auth_me_bootstrap_false_uses_existing_session(
+    mock_bootstrap,
+    mock_get_session,
+    mock_refresh,
+    mock_user_info,
+):
+    """bootstrap=false여도 기존 ai_extension 세션이 있으면 200을 반환한다."""
+    mock_get_session.return_value = {"username": "ExistingUser", "wiki_cookies": {}}
+    mock_refresh.return_value = {"username": "ExistingUser", "wiki_cookies": {"sffwikisession": "new"}}
+    mock_user_info.return_value = {"username": "ExistingUser", "is_queue_admin": False, "is_approved": True}
+
+    response = client.get(
+        "/auth/me?bootstrap=false",
+        cookies={"ai_extension_session": "sid-1", "sffwikisession": "abc123"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "ExistingUser"
+    mock_bootstrap.assert_not_called()
+    mock_refresh.assert_called_once()
+
+
+@patch("auth.requests.utils.dict_from_cookiejar", return_value={"sffwikisession": "x"})
 @patch("auth.requests.Session")
-def test_resolve_wiki_session_from_browser_logged_in(mock_session_cls):
+def test_resolve_wiki_session_from_browser_logged_in(mock_session_cls, _mock_cookiejar):
     """위키 API가 로그인 사용자를 반환하면 세션 정보를 해석하는지 검증한다."""
     from auth import resolve_wiki_session_from_browser
 

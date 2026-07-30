@@ -2,6 +2,7 @@ import base64
 import io
 import re
 import time
+import unicodedata
 from urllib.parse import quote, urlparse
 
 import mwclient
@@ -66,7 +67,8 @@ def _assert_can_edit(site: mwclient.Site) -> None:
     """로그인·편집 권한이 있는지 확인하고 없으면 PermissionError를 발생시킵니다."""
     if not site.logged_in:
         raise PermissionError("위키에 로그인되지 않았습니다. AI extension에서 다시 로그인하세요.")
-    rights = site.get("userinfo", uiprop="rights").get("rights", [])
+    result = site.get("query", meta="userinfo", uiprop="rights")
+    rights = result.get("query", {}).get("userinfo", {}).get("rights", [])
     if "edit" not in rights:
         raise PermissionError("위키 편집 권한이 없습니다. 편집 권한이 있는 계정으로 다시 로그인하세요.")
 
@@ -132,14 +134,41 @@ def _mime_extension(mime: str) -> str:
     }.get(mime, "jpg")
 
 
-def sanitize_upload_filename(page_title: str, mime: str, original_filename: str | None = None) -> str:
+def _mw_safe_filename_part(text: str) -> str:
+    """MediaWiki 업로드 API가 거부하지 않도록 파일명 조각을 정규화한다."""
+    normalized = unicodedata.normalize("NFC", text or "")
+    cleaned = "".join(
+        ch for ch in normalized
+        if unicodedata.category(ch)[0] != "C" or ch in ("\t", "\n", "\r")
+    )
+    safe = re.sub(r"[^\w.\-가-힣]+", "_", cleaned).strip("._ ")
+    return safe or "image"
+
+
+def sanitize_upload_filename(
+    page_title: str,
+    mime: str,
+    original_filename: str | None = None,
+    *,
+    task_id: str | None = None,
+) -> str:
     """위키 파일 업로드용 파일명을 만든다."""
+    ext = _mime_extension(mime)
     if original_filename:
-        base = re.sub(r"[^\w.\-가-힣]", "_", original_filename.rsplit("/", 1)[-1])
+        base = _mw_safe_filename_part(original_filename.rsplit("/", 1)[-1])
         if "." in base:
-            return base
-    slug = re.sub(r"[^\w가-힣]+", "_", page_title.strip()).strip("_") or "image"
-    return f"{slug}.{_mime_extension(mime)}"
+            return base[:240]
+    slug = _mw_safe_filename_part(page_title.strip())
+    # 비ASCII 제목은 API normalization 경고를 피하기 위해 안전한 이름 사용
+    if not slug.isascii() or not re.fullmatch(r"[\w.\-]+", slug):
+        suffix = (task_id or "")[:8] or str(int(time.time()))
+        slug = f"ai_doc_{suffix}"
+    return f"{slug}.{ext}"[:240]
+
+
+def _do_upload(site: mwclient.Site, content: bytes, filename: str, comment: str) -> None:
+    """미디어위키에 단일 파일을 업로드한다."""
+    site.upload(io.BytesIO(content), filename=filename, comment=comment, ignore=True)
 
 
 def upload_representative_image(
@@ -148,27 +177,78 @@ def upload_representative_image(
     task_id: str,
     wiki_cookies: dict | None = None,
     wiki_username: str | None = None,
-) -> str:
-    """대표 이미지를 위키에 업로드하고 파일명을 반환한다."""
+) -> str | None:
+    """대표 이미지를 위키에 업로드하고 파일명을 반환한다. 실패 시 None."""
     mime = image.get("mime", "image/jpeg")
-    filename = sanitize_upload_filename(page_title, mime, image.get("filename"))
+    filename = sanitize_upload_filename(page_title, mime, image.get("filename"), task_id=task_id)
     content = base64.b64decode(image["base64"])
 
     if settings.is_mediawiki_mock:
         return filename
 
-    if wiki_cookies:
-        site, _ = _connect_site_with_cookies(wiki_cookies)
-        who = wiki_username or "?"
-        site.images.upload(
-            filename,
-            io.BytesIO(content),
-            comment=f"AI extension 대표 이미지 [{who}] (task={task_id})",
-            ignorewarnings=True,
-        )
-        return filename
+    if not wiki_cookies:
+        return None
 
-    return filename
+    site, _ = _connect_site_with_cookies(wiki_cookies)
+    who = wiki_username or "?"
+    try:
+        _do_upload(site, content, filename, f"AI extension 대표 이미지 [{who}] (task={task_id})")
+        return filename
+    except mwclient.errors.APIError as exc:
+        detail = exc.args[1] if len(exc.args) > 1 else str(exc)
+        raise PermissionError(f"대표 이미지 업로드 실패: {detail}") from exc
+
+
+def upload_gallery_images(
+    images: list[dict],
+    page_title: str,
+    task_id: str,
+    wiki_cookies: dict | None = None,
+    wiki_username: str | None = None,
+) -> list[str]:
+    """추가 이미지 여러 장을 위키에 업로드하고 성공한 파일명 목록을 반환한다.
+
+    개별 이미지 업로드 실패는 건너뛰고 나머지를 계속 진행한다(append 흐름을 막지 않음).
+    """
+    if not images:
+        return []
+
+    if settings.is_mediawiki_mock:
+        return [
+            sanitize_upload_filename(
+                f"{page_title} {i + 1}", img.get("mime", "image/jpeg"), img.get("filename"), task_id=task_id
+            )
+            for i, img in enumerate(images)
+        ]
+
+    if not wiki_cookies:
+        return []
+
+    site, _ = _connect_site_with_cookies(wiki_cookies)
+    who = wiki_username or "?"
+    uploaded: list[str] = []
+    seen: set[str] = set()
+    for i, img in enumerate(images):
+        mime = img.get("mime", "image/jpeg")
+        filename = sanitize_upload_filename(
+            f"{page_title} {i + 1}", mime, img.get("filename"), task_id=task_id
+        )
+        if filename in seen:
+            base, _, ext = filename.rpartition(".")
+            filename = f"{base}_{i + 1}.{ext}" if ext else f"{filename}_{i + 1}"
+        try:
+            _do_upload(
+                site,
+                base64.b64decode(img["base64"]),
+                filename,
+                f"AI extension 추가 이미지 [{who}] (task={task_id})",
+            )
+            uploaded.append(filename)
+            seen.add(filename)
+        except mwclient.errors.APIError as exc:
+            detail = exc.args[1] if len(exc.args) > 1 else str(exc)
+            print(f"WARNING: 갤러리 이미지 업로드 실패 ({filename}): {detail}")
+    return uploaded
 
 
 def strip_template_namespace(title: str) -> str:
@@ -256,38 +336,52 @@ def get_page_wikitext(page_title: str) -> str | None:
 
 
 def list_page_titles(prefix: str = "", limit: int = 50) -> list[str]:
-    """위키 문서 제목 목록 (일반 네임스페이스)."""
+    """위키 문서 제목 목록 (모든 주요 네임스페이스)."""
     if settings.is_mediawiki_mock:
         return []
     try:
         site, _ = _connect_site_readonly()
         titles: list[str] = []
         if prefix:
-            prefix_result = site.get(
+            search_result = site.get(
                 "query",
-                list="allpages",
-                apnamespace=0,
-                aplimit=limit,
-                apprefix=prefix,
+                list="search",
+                srsearch=prefix,
+                srlimit=limit,
             )
-            titles = [p["title"] for p in prefix_result["query"].get("allpages", [])]
+            for item in search_result["query"].get("search", []):
+                title = item["title"]
+                if title not in titles:
+                    titles.append(title)
 
             if len(titles) < limit:
-                search_result = site.get(
-                    "query",
-                    list="search",
-                    srsearch=prefix,
-                    srnamespace=0,
-                    srlimit=limit,
-                )
-                for item in search_result["query"].get("search", []):
-                    title = item["title"]
+                for ns in (0, 10, 14, 2):
+                    prefix_result = site.get(
+                        "query",
+                        list="allpages",
+                        apnamespace=ns,
+                        aplimit=limit,
+                        apprefix=prefix,
+                    )
+                    for page in prefix_result["query"].get("allpages", []):
+                        title = page["title"]
+                        if title not in titles:
+                            titles.append(title)
+                    if len(titles) >= limit:
+                        break
+            titles = titles[:limit]
+        else:
+            for ns in (0, 10, 14):
+                result = site.get("query", list="allpages", apnamespace=ns, aplimit=limit)
+                for page in result["query"].get("allpages", []):
+                    title = page["title"]
                     if title not in titles:
                         titles.append(title)
-                titles = titles[:limit]
-        else:
-            result = site.get("query", list="allpages", apnamespace=0, aplimit=limit)
-            titles = [p["title"] for p in result["query"].get("allpages", [])]
+                    if len(titles) >= limit:
+                        break
+                if len(titles) >= limit:
+                    break
+            titles = titles[:limit]
         return titles
     except Exception as exc:
         print(f"WARNING: 문서 목록 조회 실패: {exc}")
@@ -321,7 +415,7 @@ def append_to_page(
         existing = page.text()
         combined = f"{existing}\n\n{append_wikitext}"
         who = wiki_username or "?"
-        summary = f"AI 내용 추가 [{who}] (task={task_id}, model={settings.AI_MODEL})"
+        summary = f"AI 문서 수정 [{who}] (task={task_id}, model={settings.AI_MODEL})"
         _save_page(page, combined, summary=summary)
         return {
             "page_title": page_title,
@@ -342,6 +436,57 @@ def append_to_page(
     return {
         "page_title": page_title,
         "wikitext": combined,
+        "url": _build_edit_url(parsed_url, page_title),
+        "mock": False,
+        "draft": True,
+        "saved": False,
+        "message": "위키 로그인이 필요합니다. 편집 화면에서 검토 후 저장하세요.",
+    }
+
+
+def save_existing_page(
+    page_title: str,
+    new_wikitext: str,
+    task_id: str,
+    wiki_cookies: dict | None = None,
+    wiki_username: str | None = None,
+) -> dict:
+    """워커가 만든 수정본 wikitext를 기존 문서에 저장한다."""
+    if settings.is_mediawiki_mock:
+        return {
+            "page_title": page_title,
+            "wikitext": new_wikitext,
+            "url": f"http://mock-wiki-url.local/wiki/{quote(page_title.replace(' ', '_'))}",
+            "mock": True,
+            "draft": True,
+            "saved": False,
+        }
+
+    # 사용자 세션으로 저장 (인증된 사용자)
+    if wiki_cookies:
+        site, parsed_url = _connect_site_with_cookies(wiki_cookies)
+        page = site.pages[page_title]
+        if not page.exists:
+            raise PageConflictError(f"페이지 '{page_title}'가 존재하지 않습니다.")
+        who = wiki_username or "?"
+        summary = f"AI 문서 수정 [{who}] (task={task_id}, model={settings.AI_MODEL})"
+        _save_page(page, new_wikitext, summary=summary)
+        return {
+            "page_title": page_title,
+            "wikitext": new_wikitext,
+            "url": _build_page_url(parsed_url, page_title),
+            "mock": False,
+            "draft": False,
+            "saved": True,
+        }
+
+    parsed_url = _wiki_parsed_url()
+    site, _ = _connect_site_readonly()
+    if not site.pages[page_title].exists:
+        raise PageConflictError(f"페이지 '{page_title}'가 존재하지 않습니다.")
+    return {
+        "page_title": page_title,
+        "wikitext": new_wikitext,
         "url": _build_edit_url(parsed_url, page_title),
         "mock": False,
         "draft": True,

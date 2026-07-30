@@ -14,7 +14,7 @@
 
 ## 서버에 배치
 
-프로덕션 경로는 `/home/ubuntu/sffwiki_docker` 입니다. 설정을 복원할 때:
+프로덕션 경로는 `/home/ubuntu/projects/sffwiki_docker` 입니다. 설정을 복원할 때:
 
 ```bash
 rsync -av \

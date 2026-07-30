@@ -17,26 +17,6 @@
     <div class="notice error">{status.failure}</div>
   {/if}
 
-  <div class="log-list">
-    {#if status.logs.length}
-      {#each status.logs as entry}
-        <article class={`log-entry ${entry.level || "info"}`}>
-          <strong>{(entry.level || "info").toUpperCase()}{entry.step ? ` · ${entry.step}` : ""}</strong>
-          <span>{entry.message || ""}</span>
-        </article>
-      {/each}
-    {:else}
-      <article class="log-entry">
-        <strong>READY</strong>
-        <span>작업을 시작하면 로그가 여기에 표시됩니다.</span>
-      </article>
-    {/if}
-  </div>
-
-  {#if status.result}
-    <pre class="result-json">{JSON.stringify(status.result, null, 2)}</pre>
-  {/if}
-
   <div class="result-links">
     {#if status.wikiUrl}
       <a class="primary-link" href={status.wikiUrl} target="_blank" rel="noreferrer">{status.wikiLabel}</a>

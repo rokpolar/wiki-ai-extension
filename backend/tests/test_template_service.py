@@ -1,6 +1,11 @@
 from unittest.mock import patch
 
-from template_service import list_templates_for_ui
+from template_service import (
+    blocked_template_message,
+    is_template_allowed,
+    list_templates_for_ui,
+    validate_template_allowed,
+)
 
 
 @patch("template_service.settings")
@@ -40,3 +45,30 @@ def test_list_templates_for_ui_mock_returns_empty(mock_settings):
     """mock 모드에서는 템플릿 목록을 반환하지 않는지 검증한다."""
     mock_settings.is_mediawiki_mock = True
     assert list_templates_for_ui() == []
+
+
+def test_is_template_allowed_blocks_review_template():
+    """후기 틀은 AI Extension에서 사용할 수 없어야 한다."""
+    assert is_template_allowed("후기") is False
+    assert is_template_allowed("틀:후기") is False
+    assert is_template_allowed("Template:후기") is False
+    assert is_template_allowed("인물정보") is True
+
+
+def test_validate_template_allowed_returns_message_for_blocked():
+    """차단된 틀 이름이면 오류 메시지를 반환하는지 검증한다."""
+    assert validate_template_allowed("후기") == blocked_template_message("후기")
+    assert validate_template_allowed("인물정보") is None
+    assert validate_template_allowed("") is None
+
+
+@patch("template_service.settings")
+@patch("template_service.list_mediawiki_template_names", return_value=["후기", "인물정보"])
+@patch("template_service.get_template_data", return_value=None)
+def test_list_templates_for_ui_excludes_blocked(mock_td, mock_wiki, mock_settings):
+    """차단된 틀은 목록에서 제외되는지 검증한다."""
+    mock_settings.is_mediawiki_mock = False
+    items = list_templates_for_ui()
+    names = {t["name"] for t in items}
+    assert "후기" not in names
+    assert "인물정보" in names

@@ -9,7 +9,7 @@ def test_compute_retry_countdown_defaults_to_openrouter_delay():
     """Retry-After 없을 때 OpenRouter 기본 재시도 대기 시간을 쓰는지 검증한다."""
     task = SimpleNamespace(request=SimpleNamespace(retries=0))
 
-    assert _compute_retry_countdown(task, requests.RequestException()) == 10
+    assert _compute_retry_countdown(task, requests.RequestException()) == 30
 
 
 def test_compute_retry_countdown_respects_longer_retry_after():
@@ -24,7 +24,7 @@ def test_compute_retry_countdown_respects_longer_retry_after():
 
 def test_openrouter_tasks_use_fixed_retry_delay():
     """OpenRouter 관련 Celery 작업이 고정 재시도 지연을 사용하는지 검증한다."""
-    assert generate_wiki_doc_task.retry_kwargs["countdown"] == 10
-    assert import_dcinside_task.retry_kwargs["countdown"] == 10
+    assert generate_wiki_doc_task.retry_kwargs["countdown"] == 30
+    assert import_dcinside_task.retry_kwargs["countdown"] == 30
     assert generate_wiki_doc_task.retry_backoff is False
     assert import_dcinside_task.retry_backoff is False

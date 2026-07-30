@@ -17,9 +17,9 @@ class Settings(BaseSettings):
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
 
     OPENROUTER_API_KEY: str = ""
-    # AI_MODEL: str = "google/gemma-4-31b-it:free"
-    # AI_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
-    AI_MODEL: str = "moonshotai/kimi-k2.6:free"
+    AI_MODEL: str = "google/gemma-4-31b-it:free"
+    # Gemma 429 시 전환할 2순위 모델
+    AI_MODEL_FALLBACK: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
 
     MW_SITE_URL: str = ""
 
@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     CELERY_TASK_SOFT_TIME_LIMIT: int = 300
     CELERY_TASK_TIME_LIMIT: int = 360
     CELERY_RESULT_EXPIRES: int = 86400
-    OPENROUTER_RETRY_DELAY_SEC: int = 10
+    OPENROUTER_RETRY_DELAY_SEC: int = 30
 
     MAX_IMAGES: int = 4
     MAX_IMAGE_SIZE_BYTES: int = 10 * 1024 * 1024
@@ -48,12 +48,38 @@ class Settings(BaseSettings):
     AI_EXTENSION_BASE_PATH: str = ""
 
     QUEUE_JOB_TTL_SEC: int = 7 * 24 * 3600
+    # 운영자 대시보드 통계·로그·작업 메타 보관 일수
+    ADMIN_STATS_RETENTION_DAYS: int = 90
     # 쉼표로 구분된 위키 사용자명 — 실패 대기열 조회·재시도 권한
     QUEUE_ADMIN_USERNAMES: str = ""
 
     DRAFT_STORAGE_ROOT: str = "/tmp/ai_extension_drafts"
     DRAFT_TTL_SEC: int = 30 * 24 * 3600
     DRAFT_MAX_PER_USER: int = 30
+
+    # 부품 수집 봇 (ingest 전용 OpenRouter)
+    BOT_INGEST_ENABLED: bool = True
+    BOT_AI_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+    BOT_AI_MODEL_FALLBACK: str = "google/gemma-4-31b-it:free"
+    BOT_INGEST_DAILY_CALL_LIMIT: int = 600
+    BOT_MANIFEST_PATH: str = ""
+    BOT_SEED_INTERVAL_SEC: int = 120
+    BOT_SEED_DEFER_SEC: int = 3600
+    BOT_MAX_ATTEMPTS: int = 5
+    BOT_DRAFT_TTL_SEC: int = 60 * 24 * 3600
+    BOT_INGEST_SOFT_TIME_LIMIT: int = 300
+    BOT_INGEST_TIME_LIMIT: int = 360
+    BOT_BEAT_INTERVAL_SEC: int = 120
+    BOT_SOURCE_PARSE_TTL_SEC: int = 6 * 3600
+    BOT_CIRCUIT_WINDOW_SEC: int = 600
+    BOT_CIRCUIT_FETCH_THRESHOLD: int = 5
+    BOT_CIRCUIT_LLM_THRESHOLD: int = 5
+    BOT_CIRCUIT_OPEN_SEC: int = 1800
+    BOT_MAX_ENRICH_URLS: int = 2
+    BOT_DANAWA_DETAIL_DELAY_SEC: float = 2.0
+    BOT_DANAWA_DETAIL_MAX_CHARS: int = 6000
+    BOT_BULK_MAX_INFLIGHT: int = 5
+    BOT_DDG_TIMEOUT_SEC: float = 20.0
 
     @field_validator("PAGE_CONFLICT_POLICY")
     @classmethod

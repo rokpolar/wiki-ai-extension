@@ -7,6 +7,6 @@ Requires=docker.service
 [Service]
 Type=oneshot
 User=root
-ExecStart=/home/ubuntu/wiki_ai_extension/backup/scripts/wiki-backup.sh
+ExecStart=/home/ubuntu/projects/wiki_ai_extension/backup/scripts/wiki-backup.sh
 Nice=19
 IOSchedulingClass=idle

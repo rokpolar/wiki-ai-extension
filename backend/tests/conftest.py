@@ -10,6 +10,9 @@ def enable_mock_auth(request, monkeypatch):
     if "test_auth_sso" in str(request.fspath):
         yield
         return
+    if "test_admin_dashboard_api" in str(request.fspath):
+        yield
+        return
     monkeypatch.setattr("config.settings.MOCK_MODE", True)
     monkeypatch.setattr("main.settings.MOCK_MODE", True)
     app.dependency_overrides[require_session] = lambda: {

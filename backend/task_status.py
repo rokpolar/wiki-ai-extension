@@ -3,10 +3,7 @@ from celery.result import AsyncResult
 from job_queue import get_queue_id_for_task
 from task_progress import get_task_logs
 
-USER_FAILURE_MESSAGE = (
-    "문서 생성에 실패했습니다. 입력 내용은 운영자 확인을 위해 보관되었습니다. "
-    "잠시 후 다시 시도해 주세요."
-)
+USER_FAILURE_MESSAGE = "임시저장 버튼을 눌러 보관함에 저장하세요"
 
 
 def _format_error(info) -> str | None:

@@ -1,0 +1,5 @@
+# filter-extension index refresh (new wiki pages → filter UI within ~1 min)
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+* * * * * root flock -n /var/lock/sffwiki-filter-refresh.lock /home/ubuntu/projects/wiki_ai_extension/ops/filter-refresh.sh >> /var/log/sffwiki-filter-refresh.log 2>&1

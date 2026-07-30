@@ -1,0 +1,70 @@
+GIGABYTE B850M GAMING X WIFI6E 제이씨현
+AMD(소켓AM5)
+/
+AMD B850
+/
+DDR5
+/
+VGA 연결: PCIe5.0 x16
+/
+M-ATX (24.4x24.4cm)
+/
+M.2: 2개
+/
+USB A타입: 6개
+/
+USB C타입: 7개
+/
+2.5Gbps
+/
+무선랜(Wi-Fi)
+/
+블루투스
+/
+247,500원
+
+MSI MAG B860M 박격포 WIFI
+인텔(소켓1851)
+/
+인텔 B860
+/
+DDR5
+/
+VGA 연결: PCIe5.0 x16
+/
+M-ATX (24.4x24.4cm)
+/
+M.2: 3개
+/
+USB A타입: 7개
+/
+USB C타입: 2개
+/
+5Gbps
+/
+무선랜(Wi-Fi)
+/
+블루투스
+/
+312,000원
+
+ASUS PRIME B650M-A II STCOM
+AMD(소켓AM5)
+/
+AMD B650
+/
+DDR5
+/
+VGA 연결: PCIe4.0 x16
+/
+M-ATX (24.4x24.4cm)
+/
+M.2: 2개
+/
+USB A타입: 6개
+/
+USB C타입: 1개
+/
+1Gbps
+/
+189,000원

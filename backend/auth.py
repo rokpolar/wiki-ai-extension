@@ -19,6 +19,9 @@ SESSION_PREFIX = "ai_extension:session:"
 SESSION_TTL = 30 * 24 * 3600  # 30일 (초)
 COOKIE_NAME = "ai_extension_session"
 LEGACY_COOKIE_NAME = "wiki_ai_extension_session"
+PENDING_GROUP = "pending"
+APPROVAL_EXEMPT_GROUPS = frozenset({"user", "sysop", "bureaucrat"})
+QUEUE_ADMIN_GROUPS = frozenset({"sysop", "bureaucrat"})
 
 
 def _r() -> redis.Redis:
@@ -27,8 +30,17 @@ def _r() -> redis.Redis:
 
 
 def wiki_api_url() -> str:
-    """설정된 위키 사이트의 api.php URL을 만든다."""
-    parsed = urlparse(settings.MW_SITE_URL)
+    """설정된 위키 사이트의 api.php URL을 만든다.
+
+    위키에 $wgForceHTTPS=true 이면 HTTP 내부 URL로 받은 CSRF 토큰이 무효(badtoken)가 되므로,
+    MW_SITE_URL이 http이고 MW_PUBLIC_URL이 https이면 공개 HTTPS URL을 사용한다.
+    """
+    site = (settings.MW_SITE_URL or "").strip()
+    public = (settings.MW_PUBLIC_URL or "").strip()
+    if site.startswith("http://") and public.startswith("https://"):
+        parsed = urlparse(public)
+    else:
+        parsed = urlparse(site)
     return f"{parsed.scheme}://{parsed.netloc}{parsed.path.rstrip('/')}/api.php"
 
 
@@ -52,6 +64,62 @@ def clear_session_cookie(response: Response) -> None:
         path=settings.cookie_path,
         samesite="lax",
     )
+
+
+def fetch_wiki_user_groups(wiki_cookies: dict) -> list[str]:
+    """위키 API로 로그인 사용자의 그룹 목록을 조회한다."""
+    if settings.is_mediawiki_mock or not wiki_cookies:
+        return ["user"]
+
+    try:
+        session = requests.Session()
+        session.cookies.update(wiki_cookies)
+        response = session.get(
+            wiki_api_url(),
+            params={
+                "action": "query",
+                "meta": "userinfo",
+                "uiprop": "name|groups",
+                "format": "json",
+            },
+            timeout=10,
+        )
+        response.raise_for_status()
+        groups = response.json().get("query", {}).get("userinfo", {}).get("groups", [])
+        return groups if isinstance(groups, list) else []
+    except requests.RequestException:
+        return []
+
+
+def is_ai_extension_approved(
+    username: str,
+    groups: list[str] | None = None,
+    wiki_cookies: dict | None = None,
+) -> bool:
+    """AI Extension 사용 승인 여부. pending 그룹은 차단, 운영자는 예외."""
+    if settings.is_mediawiki_mock:
+        return True
+    if is_queue_admin(username, wiki_cookies=wiki_cookies):
+        return True
+
+    if groups is None:
+        groups = fetch_wiki_user_groups(wiki_cookies or {})
+
+    if any(group in APPROVAL_EXEMPT_GROUPS for group in groups):
+        return True
+    if PENDING_GROUP in groups:
+        return False
+    return True
+
+
+def user_auth_info(username: str, wiki_cookies: dict | None = None) -> dict:
+    """클라이언트에 반환할 인증 정보를 만든다."""
+    cookies = wiki_cookies or {}
+    return {
+        "username": username,
+        "is_queue_admin": is_queue_admin(username, wiki_cookies=cookies),
+        "is_approved": is_ai_extension_approved(username, wiki_cookies=cookies),
+    }
 
 
 def browser_cookies_for_wiki(request_cookies: dict) -> dict:
@@ -110,7 +178,7 @@ def bootstrap_session_from_wiki_cookies(
     username, validated_cookies = resolved
     sid = create_session(username, validated_cookies)
     set_session_cookie(response, sid)
-    return {"username": username}
+    return {"username": username, "wiki_cookies": validated_cookies}
 
 
 # ---------------------------------------------------------------------------
@@ -155,9 +223,12 @@ def wiki_clientlogin(username: str, password: str) -> tuple[str, dict]:
 
     cl = r2.json().get("clientlogin", {})
     if cl.get("status") != "PASS":
+        api_error = r2.json().get("error") or {}
         msg = (
             cl.get("message")
+            or api_error.get("info")
             or cl.get("messagecode")
+            or api_error.get("code")
             or "아이디 또는 비밀번호가 올바르지 않습니다."
         )
         raise ValueError(msg)
@@ -202,15 +273,43 @@ def delete_session(sid: str) -> None:
     _r().delete(f"{SESSION_PREFIX}{sid}")
 
 
+def save_session(sid: str, session: dict) -> None:
+    """Redis 세션 payload를 갱신한다."""
+    payload = json.dumps(session)
+    _r().setex(f"{SESSION_PREFIX}{sid}", SESSION_TTL, payload)
+
+
+def maybe_refresh_wiki_cookies(sid: str, session: dict, request_cookies: dict) -> dict:
+    """브라우저 위키 쿠키가 유효하고 같은 사용자면 세션 wiki_cookies만 갱신한다."""
+    wiki_cookies = browser_cookies_for_wiki(request_cookies)
+    resolved = resolve_wiki_session_from_browser(wiki_cookies)
+    if not resolved:
+        return session
+
+    username, validated_cookies = resolved
+    if username != session.get("username"):
+        return session
+
+    updated = {**session, "wiki_cookies": validated_cookies}
+    save_session(sid, updated)
+    return updated
+
+
 # ---------------------------------------------------------------------------
 # FastAPI dependency
 # ---------------------------------------------------------------------------
 
-def is_queue_admin(username: str | None) -> bool:
-    """위키 사용자명이 실패 대기열 관리자인지 판단한다."""
+def is_queue_admin(username: str | None, wiki_cookies: dict | None = None) -> bool:
+    """위키 사용자명이 실패 대기열·봇 초안 관리자인지 판단한다."""
     if not username:
         return False
-    return username in settings.queue_admin_usernames
+    if username in settings.queue_admin_usernames:
+        return True
+    if wiki_cookies:
+        groups = fetch_wiki_user_groups(wiki_cookies)
+        if any(group in QUEUE_ADMIN_GROUPS for group in groups):
+            return True
+    return False
 
 
 def require_session(
@@ -232,8 +331,19 @@ def require_session(
     return sess
 
 
-def require_queue_admin(session: dict = Depends(require_session)) -> dict:
+def require_approved_session(session: dict = Depends(require_session)) -> dict:
+    """승인된 사용자만 통과시키는 FastAPI 의존성이다."""
+    username = session.get("username", "")
+    if not is_ai_extension_approved(username, wiki_cookies=session.get("wiki_cookies", {})):
+        raise HTTPException(
+            status_code=403,
+            detail="계정 승인 대기 중입니다. 운영자 승인 후 AI Extension을 사용할 수 있습니다.",
+        )
+    return session
+
+
+def require_queue_admin(session: dict = Depends(require_approved_session)) -> dict:
     """실패 대기열 관리 권한이 없으면 403을 반환하는 FastAPI 의존성이다."""
-    if not is_queue_admin(session.get("username")):
+    if not is_queue_admin(session.get("username"), wiki_cookies=session.get("wiki_cookies")):
         raise HTTPException(status_code=403, detail="대기열 관리 권한이 없습니다.")
     return session

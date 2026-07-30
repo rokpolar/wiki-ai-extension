@@ -43,7 +43,7 @@ docker compose up --build
 
 ## sffwiki 설정
 
-`sffwiki/` 디렉터리는 프로덕션 `/home/ubuntu/sffwiki_docker` 의 설정 백업입니다. 자세한 내용은 [sffwiki/README.md](sffwiki/README.md), 백업 절차는 [backup/README.md](backup/README.md) 를 참고하세요.
+`sffwiki/` 디렉터리는 프로덕션 `/home/ubuntu/projects/sffwiki_docker` 의 설정 백업입니다. 자세한 내용은 [sffwiki/README.md](sffwiki/README.md), 백업 절차는 [backup/README.md](backup/README.md) 를 참고하세요.
 
 ## 대기열 (실패 시 입력 보존)
 

@@ -2,7 +2,10 @@
 # Legacy: install wiki-only backup timer (use install-daily-backup.sh for combined backups).
 set -euo pipefail
 
-WIKI_DIR="${WIKI_DIR:-/home/ubuntu/sffwiki_docker}"
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../lib" && pwd)/paths.sh"
+WIKI_DIR="${WIKI_DIR:-${SFFWIKI_DIR}}"
+WIKI_DIR="${WIKI_DIR:-${SFFWIKI_DIR}}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 

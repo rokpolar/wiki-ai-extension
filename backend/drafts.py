@@ -18,6 +18,7 @@ from config import settings
 DRAFT_KEY_PREFIX = "ai_extension:draft:"
 USER_DRAFTS_PREFIX = "ai_extension:drafts:user:"
 DRAFT_TYPE_GENERATE = "generate"
+DRAFT_TYPE_APPEND = "append"
 
 
 def _redis() -> redis.Redis:
@@ -86,7 +87,8 @@ def _image_path(username: str, draft_id: str, image_id: str, filename: str) -> P
     return draft_dir(username, draft_id) / f"{image_id}{suffix}"
 
 
-def list_drafts_for_session(session: dict) -> list[dict]:
+def list_drafts_for_session(session: dict, draft_type: str | None = None) -> list[dict]:
+    """사용자 임시저장 목록을 반환한다. draft_type을 주면 해당 종류만 거른다."""
     username = session["username"]
     client = _redis()
     draft_ids = client.zrevrange(_user_drafts_key(username), 0, settings.DRAFT_MAX_PER_USER - 1)
@@ -94,6 +96,8 @@ def list_drafts_for_session(session: dict) -> list[dict]:
     for draft_id in draft_ids:
         draft = _load(draft_id)
         if not draft or not can_access_draft(session, draft):
+            continue
+        if draft_type and draft.get("draft_type", DRAFT_TYPE_GENERATE) != draft_type:
             continue
         items.append(draft_list_item(draft))
     return items
@@ -119,6 +123,7 @@ def draft_detail(draft: dict) -> dict:
         {
             "template_custom": draft.get("template_custom", ""),
             "text": draft.get("text", ""),
+            "instruction": draft.get("instruction", ""),
             "images": draft.get("images") or [],
         }
     )
@@ -190,6 +195,54 @@ def _write_images(
     return out
 
 
+def _upsert_draft(
+    session: dict,
+    *,
+    draft_id: str | None,
+    draft_type: str,
+    fields: dict,
+    ai_images: list[dict],
+    representative_image: dict | None,
+) -> dict:
+    """종류(generate/append)별 임시저장을 생성하거나 갱신하는 공통 경로."""
+    username = session["username"]
+    client = _redis()
+    now = _now()
+
+    if draft_id:
+        existing = get_draft_for_session(session, draft_id)
+        if not existing:
+            raise LookupError("draft_not_found")
+        _delete_files(username, draft_id)
+        record = existing
+        record.update(fields)
+        record["draft_type"] = draft_type
+        record["updated_at"] = now
+    else:
+        count = client.zcard(_user_drafts_key(username))
+        if count >= settings.DRAFT_MAX_PER_USER:
+            raise ValueError("draft_limit_reached")
+        draft_id = secrets.token_urlsafe(12)
+        record = {
+            "draft_id": draft_id,
+            "username": username,
+            "draft_type": draft_type,
+            "images": [],
+            "created_at": now,
+            "updated_at": now,
+            **fields,
+        }
+
+    record["images"] = _write_images(
+        username,
+        draft_id,
+        ai_images=ai_images,
+        representative_image=representative_image,
+    )
+    _save(record)
+    return draft_detail(record)
+
+
 def save_generate_draft(
     session: dict,
     *,
@@ -202,53 +255,47 @@ def save_generate_draft(
     ai_images: list[dict],
     representative_image: dict | None,
 ) -> dict:
-    username = session["username"]
-    client = _redis()
-    now = _now()
-
-    if draft_id:
-        existing = get_draft_for_session(session, draft_id)
-        if not existing:
-            raise LookupError("draft_not_found")
-        _delete_files(username, draft_id)
-        record = existing
-        record.update(
-            {
-                "template_name": template_name,
-                "template_custom": template_custom,
-                "page_title": page_title,
-                "text": text,
-                "label": label or page_title or "제목 없음",
-                "updated_at": now,
-            }
-        )
-    else:
-        count = client.zcard(_user_drafts_key(username))
-        if count >= settings.DRAFT_MAX_PER_USER:
-            raise ValueError("draft_limit_reached")
-        draft_id = secrets.token_urlsafe(12)
-        record = {
-            "draft_id": draft_id,
-            "username": username,
-            "draft_type": DRAFT_TYPE_GENERATE,
+    return _upsert_draft(
+        session,
+        draft_id=draft_id,
+        draft_type=DRAFT_TYPE_GENERATE,
+        fields={
             "template_name": template_name,
             "template_custom": template_custom,
             "page_title": page_title,
             "text": text,
             "label": label or page_title or "제목 없음",
-            "images": [],
-            "created_at": now,
-            "updated_at": now,
-        }
-
-    record["images"] = _write_images(
-        username,
-        draft_id,
+        },
         ai_images=ai_images,
         representative_image=representative_image,
     )
-    _save(record)
-    return draft_detail(record)
+
+
+def save_append_draft(
+    session: dict,
+    *,
+    draft_id: str | None,
+    page_title: str,
+    text: str,
+    instruction: str,
+    label: str,
+    ai_images: list[dict],
+    representative_image: dict | None,
+) -> dict:
+    """기존 문서 수정(append) 폼을 임시저장한다. 생성 초안과 별개로 관리된다."""
+    return _upsert_draft(
+        session,
+        draft_id=draft_id,
+        draft_type=DRAFT_TYPE_APPEND,
+        fields={
+            "page_title": page_title,
+            "text": text,
+            "instruction": instruction,
+            "label": label or page_title or "제목 없음",
+        },
+        ai_images=ai_images,
+        representative_image=representative_image,
+    )
 
 
 def delete_draft(session: dict, draft_id: str) -> bool:

@@ -8,6 +8,7 @@ from fastapi import Cookie, Depends, FastAPI, File, Form, Request, Response, Upl
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from admin_logs import list_admin_logs
 from auth import (
     bootstrap_session_from_wiki_cookies,
     clear_session_cookie,
@@ -15,19 +16,24 @@ from auth import (
     delete_session,
     get_session,
     is_queue_admin,
+    maybe_refresh_wiki_cookies,
+    require_approved_session,
     require_queue_admin,
-    require_session,
     resolve_session_id,
     set_session_cookie,
+    user_auth_info,
     wiki_clientlogin,
 )
 from config import settings
 from drafts import (
+    DRAFT_TYPE_APPEND,
+    DRAFT_TYPE_GENERATE,
     delete_draft,
     draft_detail,
     get_draft_for_session,
     get_image_file,
     list_drafts_for_session,
+    save_append_draft,
     save_generate_draft,
 )
 from dcinside.errors import InvalidDcUrlError
@@ -41,11 +47,21 @@ from job_queue import (
     get_job,
     link_task,
     list_failed_jobs,
+    list_jobs_for_admin,
     mark_requeued,
 )
 from mediawiki_client import list_page_titles
 from schemas import (
+    AdminDashboardStats,
+    AdminJobListResponse,
+    AdminJobRecord,
+    AdminLogEntry,
+    AdminLogListResponse,
     AdminQueueJobInfo,
+    BotDraftDetail,
+    BotDraftListItem,
+    BotDraftRejectRequest,
+    BotIngestStatus,
     DcImportRequest,
     DraftDetail,
     DraftListItem,
@@ -55,8 +71,9 @@ from schemas import (
     TaskStatusResponse,
     TemplateInfo,
 )
+from usage_tracker import get_bot_ingest_stats, get_dashboard_stats
 from task_status import build_task_status
-from template_service import list_templates_for_ui
+from template_service import list_templates_for_ui, validate_template_allowed
 from uploads import (
     read_draft_representative_image,
     read_draft_uploaded_images,
@@ -87,6 +104,12 @@ async def lifespan(app: FastAPI):
             "WARNING: OPENROUTER_API_KEY가 설정되지 않았습니다. "
             "/generate 호출 시 오류가 발생합니다."
         )
+    if settings.BOT_INGEST_ENABLED:
+        from bot.sources import sync_manifest_to_redis
+
+        added = sync_manifest_to_redis()
+        if added:
+            print(f"Bot ingest: {added}개 시드를 Redis에 등록했습니다.")
     yield
 
 
@@ -128,9 +151,34 @@ def _enqueue(session: dict, job_type: str, task_fn: Callable, **fields):
     return queue_id, task.id
 
 
+def _check_blocked_template(job_type: str, fields: dict) -> JSONResponse | None:
+    """generate/dcimport 작업에서 차단된 틀 사용을 거부한다."""
+    if job_type not in ("generate", "dcimport"):
+        return None
+    template_name = fields.get("template_name")
+    if not template_name:
+        return None
+    if msg := validate_template_allowed(template_name):
+        return _error_response(400, "TEMPLATE_BLOCKED", msg)
+    return None
+
+
+def _check_dcimport_admin(job_type: str, session: dict) -> JSONResponse | None:
+    """dcimport 작업은 운영자만 큐에 넣을 수 있다."""
+    if job_type != "dcimport":
+        return None
+    if not is_queue_admin(session.get("username"), wiki_cookies=session.get("wiki_cookies")):
+        return _error_response(403, "FORBIDDEN", "디시 import는 운영자만 사용할 수 있습니다.")
+    return None
+
+
 def _dispatch(session: dict, job_type: str, **fields):
     """OpenRouter 검증 후 작업 유형별 Celery 작업을 큐에 넣는다."""
     if err := _require_openrouter():
+        return err
+    if err := _check_blocked_template(job_type, fields):
+        return err
+    if err := _check_dcimport_admin(job_type, session):
         return err
     try:
         queue_id, task_id = _enqueue(session, job_type, TASK_BY_TYPE[job_type], **fields)
@@ -172,7 +220,7 @@ async def auth_login(response: Response, username: str = Form(...), password: st
         return JSONResponse(status_code=503, content={"detail": f"위키 서버 오류: {exc}"})
 
     set_session_cookie(response, create_session(wiki_username, wiki_cookies))
-    return {"username": wiki_username}
+    return user_auth_info(wiki_username, wiki_cookies)
 
 
 @app.post("/auth/logout")
@@ -192,22 +240,26 @@ async def auth_logout(
 async def auth_me(
     request: Request,
     response: Response,
+    bootstrap: bool = True,
     ai_extension_session: Optional[str] = Cookie(default=None, alias="ai_extension_session"),
     wiki_ai_extension_session: Optional[str] = Cookie(default=None, alias="wiki_ai_extension_session"),
 ):
     """현재 로그인 사용자 이름을 반환한다."""
     if settings.is_mediawiki_mock:
-        username = "MockUser"
-        return {"username": username, "is_queue_admin": is_queue_admin(username)}
+        return user_auth_info("MockUser")
 
     if sid := resolve_session_id(ai_extension_session, wiki_ai_extension_session):
         if sess := get_session(sid):
-            username = sess["username"]
-            return {"username": username, "is_queue_admin": is_queue_admin(username)}
+            sess = maybe_refresh_wiki_cookies(sid, sess, dict(request.cookies))
+            return user_auth_info(sess["username"], sess.get("wiki_cookies", {}))
 
-    if bootstrapped := bootstrap_session_from_wiki_cookies(dict(request.cookies), response):
-        username = bootstrapped["username"]
-        return {"username": username, "is_queue_admin": is_queue_admin(username)}
+    if bootstrap and (
+        bootstrapped := bootstrap_session_from_wiki_cookies(dict(request.cookies), response)
+    ):
+        return user_auth_info(
+            bootstrapped["username"],
+            bootstrapped.get("wiki_cookies", {}),
+        )
 
     return JSONResponse(status_code=401, content={"detail": "로그인이 필요합니다."})
 
@@ -231,20 +283,29 @@ async def serve_dcimport_ui():
 
 
 @app.post("/import/dcinside", response_model=GenerateResponse, responses={400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
-async def import_dcinside_post(body: DcImportRequest, session: dict = Depends(require_session)):
-    """디시 글 URL을 받아 위키 문서 생성 작업을 큐에 넣는다."""
+async def import_dcinside_post(body: DcImportRequest, session: dict = Depends(require_queue_admin)):
+    """디시 글 URL을 받아 위키 문서 생성 작업을 큐에 넣는다. (운영자 전용)"""
     try:
         parse_dc_url(body.url)
     except InvalidDcUrlError as exc:
         return _error_response(400, exc.code, str(exc))
+
+    template_name = (body.template_name or "").strip()
+    page_title = (body.page_title or "").strip()
+    if not template_name:
+        return _error_response(400, "EMPTY_TEMPLATE", "디시 import에는 틀을 지정해야 합니다.")
+    if not page_title:
+        return _error_response(400, "EMPTY_PAGE_TITLE", "디시 import에는 위키 문서 제목을 지정해야 합니다.")
+    if msg := validate_template_allowed(template_name):
+        return _error_response(400, "TEMPLATE_BLOCKED", msg)
 
     return _dispatch(
         session,
         "dcimport",
         url=body.url.strip(),
         instruction=body.instruction,
-        page_title=body.page_title,
-        template_name=body.template_name,
+        page_title=page_title,
+        template_name=template_name,
     )
 
 
@@ -262,17 +323,25 @@ async def serve_append_ui():
 
 @app.post("/append", response_model=GenerateResponse, responses={400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
 async def append_to_document(
-    session: dict = Depends(require_session),
+    session: dict = Depends(require_approved_session),
     page_title: str = Form(...),
-    text: str = Form(...),
+    text: str = Form(default=""),
     instruction: str = Form(None),
     images: list[UploadFile] = File(default=[]),
+    representative_image: UploadFile | None = File(None),
 ):
-    """기존 위키 페이지에 AI 생성 내용을 추가하는 작업을 큐에 넣는다."""
+    """기존 위키 페이지를 AI로 편집하는 작업을 큐에 넣는다."""
     if not page_title.strip():
         return _error_response(400, "EMPTY_PAGE_TITLE", "page_title은 비어 있을 수 없습니다.")
-    if not text.strip():
-        return _error_response(400, "EMPTY_TEXT", "text는 비어 있을 수 없습니다.")
+    valid_images = [img for img in images if img.filename]
+    has_rep = representative_image is not None and representative_image.filename
+    has_instruction = bool((instruction or "").strip())
+    if not text.strip() and not valid_images and not has_rep and not has_instruction:
+        return _error_response(
+            400,
+            "NO_INPUT",
+            "추가할 텍스트, 이미지, 지시사항 중 하나 이상이 필요합니다.",
+        )
     if len(text) > settings.MAX_APPEND_TEXT_LENGTH:
         return _error_response(
             400, "TEXT_TOO_LONG",
@@ -283,18 +352,23 @@ async def append_to_document(
     if code:
         return _error_response(400, code, msg)
 
+    representative_data, rep_code, rep_msg = await read_representative_image(representative_image)
+    if rep_code:
+        return _error_response(400, rep_code, rep_msg)
+
     return _dispatch(
         session, "append",
         page_title=page_title.strip(),
         text=text,
         instruction=instruction,
         images=images_data,
+        representative_image=representative_data,
     )
 
 
 @app.post("/generate", response_model=GenerateResponse, responses={400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
 async def generate_document(
-    session: dict = Depends(require_session),
+    session: dict = Depends(require_approved_session),
     text: str = Form(default=""),
     template_name: str = Form(...),
     page_title: str = Form(...),
@@ -334,13 +408,16 @@ async def generate_document(
 
 
 @app.get("/drafts", response_model=list[DraftListItem])
-async def list_user_drafts(session: dict = Depends(require_session)):
-    """로그인 사용자의 새 문서 생성 임시저장 목록을 반환한다."""
-    return [DraftListItem(**item) for item in list_drafts_for_session(session)]
+async def list_user_drafts(
+    session: dict = Depends(require_approved_session),
+    draft_type: str | None = None,
+):
+    """로그인 사용자의 임시저장 목록을 반환한다. draft_type으로 종류별로 분리 조회한다."""
+    return [DraftListItem(**item) for item in list_drafts_for_session(session, draft_type)]
 
 
 @app.get("/drafts/{draft_id}", response_model=DraftDetail)
-async def get_user_draft(draft_id: str, session: dict = Depends(require_session)):
+async def get_user_draft(draft_id: str, session: dict = Depends(require_approved_session)):
     """임시저장 한 건의 상세 정보를 반환한다. 소유자와 관리자만 조회 가능하다."""
     draft = get_draft_for_session(session, draft_id)
     if not draft:
@@ -350,21 +427,23 @@ async def get_user_draft(draft_id: str, session: dict = Depends(require_session)
 
 @app.post("/drafts", response_model=DraftDetail)
 async def save_user_draft(
-    session: dict = Depends(require_session),
+    session: dict = Depends(require_approved_session),
     draft_id: str | None = Form(None),
+    draft_type: str = Form(DRAFT_TYPE_GENERATE),
     template_name: str = Form(""),
     template_custom: str = Form(""),
     page_title: str = Form(""),
     text: str = Form(""),
+    instruction: str = Form(""),
     label: str = Form(""),
     images: list[UploadFile] = File(default=[]),
     representative_image: UploadFile | None = File(None),
 ):
-    """새 문서 생성 폼을 임시저장한다. 이미지는 서버에 보관된다."""
-    if not page_title.strip() and not text.strip() and not any(img.filename for img in images):
-        if representative_image is None or not representative_image.filename:
-            if not draft_id:
-                return _error_response(400, "EMPTY_DRAFT", "저장할 내용이 없습니다.")
+    """생성/수정 폼을 임시저장한다. 종류(draft_type)별로 별개 관리되며 이미지는 서버에 보관된다."""
+    has_content = page_title.strip() or text.strip() or any(img.filename for img in images)
+    has_rep = representative_image is not None and representative_image.filename
+    if not has_content and not has_rep and not draft_id:
+        return _error_response(400, "EMPTY_DRAFT", "저장할 내용이 없습니다.")
 
     images_data, code, msg = await read_draft_uploaded_images(images)
     if code:
@@ -375,17 +454,29 @@ async def save_user_draft(
         return _error_response(400, rep_code, rep_msg)
 
     try:
-        saved = save_generate_draft(
-            session,
-            draft_id=(draft_id or "").strip() or None,
-            template_name=template_name.strip(),
-            template_custom=template_custom.strip(),
-            page_title=page_title.strip(),
-            text=text,
-            label=label.strip(),
-            ai_images=images_data or [],
-            representative_image=representative_data,
-        )
+        if draft_type == DRAFT_TYPE_APPEND:
+            saved = save_append_draft(
+                session,
+                draft_id=(draft_id or "").strip() or None,
+                page_title=page_title.strip(),
+                text=text,
+                instruction=instruction,
+                label=label.strip(),
+                ai_images=images_data or [],
+                representative_image=representative_data,
+            )
+        else:
+            saved = save_generate_draft(
+                session,
+                draft_id=(draft_id or "").strip() or None,
+                template_name=template_name.strip(),
+                template_custom=template_custom.strip(),
+                page_title=page_title.strip(),
+                text=text,
+                label=label.strip(),
+                ai_images=images_data or [],
+                representative_image=representative_data,
+            )
     except LookupError:
         return _error_response(404, "DRAFT_NOT_FOUND", "임시저장 문서를 찾을 수 없습니다.")
     except ValueError as exc:
@@ -404,7 +495,7 @@ async def save_user_draft(
 async def get_user_draft_image(
     draft_id: str,
     image_id: str,
-    session: dict = Depends(require_session),
+    session: dict = Depends(require_approved_session),
 ):
     """임시저장 이미지를 반환한다. 소유자와 관리자만 조회 가능하다."""
     found = get_image_file(session, draft_id, image_id)
@@ -415,7 +506,7 @@ async def get_user_draft_image(
 
 
 @app.delete("/drafts/{draft_id}")
-async def delete_user_draft(draft_id: str, session: dict = Depends(require_session)):
+async def delete_user_draft(draft_id: str, session: dict = Depends(require_approved_session)):
     """임시저장 문서를 삭제한다."""
     if not delete_draft(session, draft_id):
         return _error_response(404, "DRAFT_NOT_FOUND", "임시저장 문서를 찾을 수 없습니다.")
@@ -471,6 +562,10 @@ async def retry_admin_queue_job(queue_id: str, session: dict = Depends(require_q
         return err
 
     payload = dict(job.get("payload") or {})
+    template_name = payload.get("template_name")
+    if template_name:
+        if msg := validate_template_allowed(template_name):
+            return _error_response(400, "TEMPLATE_BLOCKED", msg)
     payload["wiki_cookies"] = session.get("wiki_cookies", payload.get("wiki_cookies", {}))
     payload["wiki_username"] = session.get("username")
 
@@ -491,8 +586,239 @@ async def delete_admin_queue_job(queue_id: str, _session: dict = Depends(require
     return {"ok": True, "queue_id": queue_id}
 
 
+@app.get("/admin/dashboard")
+async def serve_admin_dashboard_ui():
+    """운영자용 대시보드 UI HTML을 제공한다."""
+    return _serve_html("test_index.html")
+
+
+@app.get("/admin/dashboard/stats", response_model=AdminDashboardStats)
+async def admin_dashboard_stats(
+    _session: dict = Depends(require_queue_admin),
+    days: int = 30,
+):
+    """OpenRouter 호출량·모델별 사용 통계를 반환한다."""
+    return AdminDashboardStats(**get_dashboard_stats(days=days))
+
+
+@app.get("/admin/dashboard/jobs", response_model=AdminJobListResponse)
+async def admin_dashboard_jobs(
+    _session: dict = Depends(require_queue_admin),
+    username: str | None = None,
+    job_type: str | None = None,
+    status: str | None = None,
+    from_ts: float | None = None,
+    to_ts: float | None = None,
+    limit: int = 100,
+    offset: int = 0,
+):
+    """문서 생성 작업 기록을 필터·페이지네이션해 반환한다."""
+    items, total = list_jobs_for_admin(
+        username=username or None,
+        job_type=job_type or None,
+        status=status or None,
+        from_ts=from_ts,
+        to_ts=to_ts,
+        limit=min(limit, 500),
+        offset=max(offset, 0),
+    )
+    return AdminJobListResponse(
+        items=[AdminJobRecord(**job) for job in items],
+        total=total,
+        limit=min(limit, 500),
+        offset=max(offset, 0),
+    )
+
+
+@app.get("/admin/dashboard/logs", response_model=AdminLogListResponse)
+async def admin_dashboard_logs(
+    _session: dict = Depends(require_queue_admin),
+    username: str | None = None,
+    level: str | None = None,
+    step: str | None = None,
+    source: str | None = None,
+    from_ts: float | None = None,
+    to_ts: float | None = None,
+    limit: int = 100,
+    offset: int = 0,
+):
+    """운영자 로그를 필터·페이지네이션해 반환한다."""
+    items, total = list_admin_logs(
+        username=username or None,
+        level=level or None,
+        step=step or None,
+        source=source or None,
+        from_ts=from_ts,
+        to_ts=to_ts,
+        limit=min(limit, 500),
+        offset=max(offset, 0),
+    )
+    return AdminLogListResponse(
+        items=[AdminLogEntry(**item) for item in items],
+        total=total,
+        limit=min(limit, 500),
+        offset=max(offset, 0),
+    )
+
+
 @app.get("/status/{task_id}", response_model=TaskStatusResponse, responses={404: {"model": ErrorResponse}})
 async def get_task_status(task_id: str):
     """Celery 작업 ID로 진행 상태와 로그를 조회한다."""
     task_result = AsyncResult(task_id, app=celery_app)
     return TaskStatusResponse(**build_task_status(task_id, task_result, celery_app))
+
+
+# ─── 부품 수집 봇 (운영자 전용) ─────────────────────────────────────────────
+
+
+@app.get("/admin/bot-drafts")
+async def serve_admin_bot_drafts_ui():
+    """운영자용 봇 초안 검토 UI HTML을 제공한다."""
+    return _serve_html("test_index.html")
+
+
+@app.get("/admin/bot-drafts/status", response_model=BotIngestStatus)
+async def admin_bot_ingest_status(_session: dict = Depends(require_queue_admin)):
+    """봇 ingest 일일 한도·큐·서킷 상태를 반환한다."""
+    from bot.tasks import is_bulk_mode
+
+    stats = get_bot_ingest_stats()
+    stats["bulk_mode"] = is_bulk_mode()
+    return BotIngestStatus(**stats)
+
+
+@app.post("/admin/bot/start")
+async def admin_bot_start(_session: dict = Depends(require_queue_admin)):
+    """대량 수집 모드를 켠다 — manifest를 재동기화하고 Beat이 연속으로 product를 enqueue하게 한다."""
+    from bot.drafts import requeue_products_for_rejected_drafts
+    from bot.sources import sync_manifest_to_redis
+    from bot.tasks import set_bulk_mode
+
+    added = sync_manifest_to_redis(force=True)
+    requeued = requeue_products_for_rejected_drafts()
+    set_bulk_mode(True)
+    return {"ok": True, "bulk_mode": True, "added_sources": added, "requeued_products": requeued}
+
+
+@app.post("/admin/bot/stop")
+async def admin_bot_stop(_session: dict = Depends(require_queue_admin)):
+    """대량 수집 모드를 끈다 — Beat은 평소처럼 2분마다 1건씩만 처리한다."""
+    from bot.tasks import set_bulk_mode
+
+    set_bulk_mode(False)
+    return {"ok": True, "bulk_mode": False}
+
+
+@app.get("/admin/bot-drafts/items", response_model=list[BotDraftListItem])
+async def admin_list_bot_drafts(
+    _session: dict = Depends(require_queue_admin),
+    status: str | None = None,
+    limit: int = 100,
+):
+    """운영자 전용 봇 초안 목록."""
+    from bot.drafts import list_bot_drafts
+
+    return [BotDraftListItem(**item) for item in list_bot_drafts(status=status, limit=min(limit, 200))]
+
+
+@app.get("/admin/bot-drafts/{draft_id}", response_model=BotDraftDetail)
+async def admin_get_bot_draft(draft_id: str, _session: dict = Depends(require_queue_admin)):
+    """봇 초안 상세."""
+    from bot.drafts import bot_draft_detail, get_bot_draft
+
+    draft = get_bot_draft(draft_id)
+    if not draft:
+        return _error_response(404, "BOT_DRAFT_NOT_FOUND", "봇 초안을 찾을 수 없습니다.")
+    return BotDraftDetail(**bot_draft_detail(draft))
+
+
+@app.post("/admin/bot-drafts/{draft_id}/approve")
+async def admin_approve_bot_draft(
+    draft_id: str,
+    session: dict = Depends(require_queue_admin),
+    representative_image: UploadFile | None = File(None),
+):
+    """봇 초안을 승인해 위키에 publish한다."""
+    from bot.drafts import get_bot_draft, mark_bot_draft_published
+    from bot.tasks import publish_bot_draft_to_wiki
+
+    representative_data, rep_code, rep_msg = await read_representative_image(representative_image)
+    if rep_code:
+        return _error_response(400, rep_code, rep_msg)
+
+    draft = get_bot_draft(draft_id)
+    if not draft:
+        return _error_response(404, "BOT_DRAFT_NOT_FOUND", "봇 초안을 찾을 수 없습니다.")
+    if draft.get("status") != "pending_review":
+        return _error_response(400, "BOT_DRAFT_NOT_REVIEWABLE", "검토 대기 상태의 초안만 승인할 수 있습니다.")
+
+    try:
+        result = publish_bot_draft_to_wiki(
+            draft,
+            wiki_cookies=session.get("wiki_cookies") or {},
+            wiki_username=session.get("username") or "",
+            task_id=f"bot-approve-{draft_id}",
+            representative_image=representative_data,
+        )
+    except Exception as exc:
+        return _error_response(500, "WIKI_PUBLISH_FAILED", str(exc))
+
+    mark_bot_draft_published(draft_id, url=result.get("url", ""))
+    return {
+        "ok": True,
+        "draft_id": draft_id,
+        "page_title": result.get("page_title"),
+        "url": result.get("url"),
+    }
+
+
+@app.post("/admin/bot-drafts/{draft_id}/reject")
+async def admin_reject_bot_draft(
+    draft_id: str,
+    body: BotDraftRejectRequest,
+    _session: dict = Depends(require_queue_admin),
+):
+    """봇 초안을 거절한다."""
+    from bot.drafts import get_bot_draft, reject_bot_draft
+
+    if not get_bot_draft(draft_id):
+        return _error_response(404, "BOT_DRAFT_NOT_FOUND", "봇 초안을 찾을 수 없습니다.")
+    reject_bot_draft(draft_id, body.reason)
+    return {"ok": True, "draft_id": draft_id}
+
+
+@app.post("/admin/bot-drafts/reject-all")
+async def admin_reject_all_bot_drafts(
+    body: BotDraftRejectRequest,
+    _session: dict = Depends(require_queue_admin),
+):
+    """검토 대기 중인 봇 초안을 모두 거절한다."""
+    from bot.drafts import reject_all_pending_bot_drafts
+
+    reason = body.reason or "전체 삭제"
+    rejected = reject_all_pending_bot_drafts(reason=reason)
+    return {"ok": True, "rejected": rejected}
+
+
+@app.post("/admin/bot-drafts/{draft_id}/recollect")
+async def admin_recollect_bot_draft(draft_id: str, _session: dict = Depends(require_queue_admin)):
+    """시드를 pending으로 되돌려 재수집을 예약한다."""
+    from bot.drafts import get_bot_draft, reject_bot_draft
+    from bot.tasks import recollect_seed_for_draft
+
+    draft = get_bot_draft(draft_id)
+    if not draft:
+        return _error_response(404, "BOT_DRAFT_NOT_FOUND", "봇 초안을 찾을 수 없습니다.")
+    if not recollect_seed_for_draft(draft):
+        return _error_response(400, "SEED_NOT_FOUND", "연결된 시드를 찾을 수 없습니다.")
+    reject_bot_draft(draft_id, "재수집 요청")
+    return {"ok": True, "draft_id": draft_id, "seed_id": draft.get("seed_id")}
+
+
+@app.post("/admin/bot-seeds/sync")
+async def admin_sync_bot_seeds(_session: dict = Depends(require_queue_admin)):
+    """manifest 시드를 Redis에 동기화한다."""
+    from bot.sources import sync_manifest_to_redis
+
+    added = sync_manifest_to_redis(force=True)
+    return {"ok": True, "added": added}

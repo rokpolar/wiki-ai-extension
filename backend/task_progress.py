@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import redis
 
 from config import settings
+from admin_logs import append_admin_log
 
 LOG_KEY_PREFIX = "ai_extension:logs:"
 MAX_LOG_ENTRIES = 50
@@ -57,6 +58,27 @@ class TaskProgress:
         self.task_label = task_label
         self.step = "init"
         self._max_retries = task.max_retries if task.max_retries is not None else 3
+        self._context: dict = {}
+
+    @property
+    def context(self) -> dict:
+        """작업 컨텍스트(username, queue_id, job_type)를 반환한다."""
+        return dict(self._context)
+
+    def set_context(
+        self,
+        *,
+        username: str | None = None,
+        queue_id: str | None = None,
+        job_type: str | None = None,
+    ) -> None:
+        """운영자 로그·통계에 포함할 작업 컨텍스트를 설정한다."""
+        if username is not None:
+            self._context["username"] = username
+        if queue_id is not None:
+            self._context["queue_id"] = queue_id
+        if job_type is not None:
+            self._context["job_type"] = job_type
 
     @property
     def task_id(self) -> str:
@@ -79,6 +101,16 @@ class TaskProgress:
             self.step = step
         full = f"[{self.task_label}] {message}" if self.task_label else message
         append_task_log(self.task_id, full, level=level, step=self.step)
+        append_admin_log(
+            full,
+            level=level,
+            step=self.step,
+            username=self._context.get("username"),
+            task_id=self.task_id,
+            queue_id=self._context.get("queue_id"),
+            job_type=self._context.get("job_type"),
+            source="task",
+        )
         print(f"[{self.task_id}] {full}")
         self._update_state(message, level=level)
 

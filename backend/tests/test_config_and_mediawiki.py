@@ -5,9 +5,11 @@ import pytest
 from config import Settings
 from mediawiki_client import (
     PageConflictError,
+    _assert_can_edit,
     _resolve_title,
     find_representative_image_param,
     sanitize_upload_filename,
+    upload_representative_image,
     upload_to_mediawiki,
 )
 
@@ -94,6 +96,27 @@ def test_upload_to_mediawiki_without_session_returns_draft(monkeypatch):
     assert result["url"].endswith("title=%EC%B4%88%EC%95%88%EB%AC%B8%EC%84%9C&action=edit")
 
 
+def test_assert_can_edit_uses_query_userinfo():
+    """편집 권한 확인 시 action=query&meta=userinfo를 사용하는지 검증한다."""
+    site = MagicMock()
+    site.logged_in = True
+    site.get.return_value = {"query": {"userinfo": {"rights": ["edit", "read"]}}}
+
+    _assert_can_edit(site)
+
+    site.get.assert_called_once_with("query", meta="userinfo", uiprop="rights")
+
+
+def test_assert_can_edit_raises_without_edit_right():
+    """edit 권한이 없으면 PermissionError를 발생시키는지 검증한다."""
+    site = MagicMock()
+    site.logged_in = True
+    site.get.return_value = {"query": {"userinfo": {"rights": ["read"]}}}
+
+    with pytest.raises(PermissionError, match="편집 권한"):
+        _assert_can_edit(site)
+
+
 def test_find_representative_image_param_prefers_photo_field():
     """TemplateData에서 사진 파라미터를 찾는지 검증한다."""
     templatedata = {
@@ -108,4 +131,42 @@ def test_find_representative_image_param_prefers_photo_field():
 
 def test_sanitize_upload_filename_uses_page_title():
     """페이지 제목 기반 업로드 파일명을 만드는지 검증한다."""
-    assert sanitize_upload_filename("갤럭시 S25", "image/jpeg") == "갤럭시_S25.jpg"
+    assert sanitize_upload_filename("갤럭시 S25", "image/jpeg", task_id="t1") == "ai_doc_t1.jpg"
+
+
+def test_sanitize_upload_filename_ascii_fallback_for_korean_title():
+    """한글 제목은 업로드용 ASCII 안전 파일명으로 대체된다."""
+    assert sanitize_upload_filename("DAN C4-SFX", "image/jpeg", task_id="abcd1234") == "DAN_C4-SFX.jpg"
+
+
+def test_upload_representative_image_uses_site_upload(monkeypatch):
+    """대표 이미지 업로드가 mwclient Site.upload를 사용하는지 검증한다."""
+    import base64
+
+    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", False)
+    monkeypatch.setattr("mediawiki_client.settings.MW_SITE_URL", "https://sffwiki.org/")
+    uploaded = {}
+
+    def fake_connect(_cookies):
+        site = MagicMock()
+        site.upload = MagicMock(side_effect=lambda file, **kwargs: uploaded.update(kwargs) or {"result": "ok"})
+        return site, MagicMock()
+
+    monkeypatch.setattr("mediawiki_client._connect_site_with_cookies", fake_connect)
+
+    name = upload_representative_image(
+        {
+            "mime": "image/jpeg",
+            "base64": base64.b64encode(b"fake-image").decode("utf-8"),
+            "filename": "photo.jpg",
+        },
+        page_title="테스트 문서",
+        task_id="task-1",
+        wiki_cookies={"sffwiki_session": "x"},
+        wiki_username="TestUser",
+    )
+
+    assert name == "photo.jpg"
+    assert uploaded["filename"] == "photo.jpg"
+    assert uploaded["ignore"] is True
+    assert "TestUser" in uploaded["comment"]

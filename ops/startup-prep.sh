@@ -8,8 +8,10 @@ if [[ "$(id -u)" -ne 0 ]]; then
 fi
 
 OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WIKI_DIR="/home/ubuntu/sffwiki_docker"
-AI_DIR="/home/ubuntu/wiki_ai_extension"
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/paths.sh"
+WIKI_DIR="${SFFWIKI_DIR}"
+AI_DIR="${AI_EXTENSION_DIR}"
 
 log() { echo "[startup-prep] $*"; }
 

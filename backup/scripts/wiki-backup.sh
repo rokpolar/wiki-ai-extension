@@ -8,7 +8,9 @@ PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-: "${WIKI_DIR:=/home/ubuntu/sffwiki_docker}"
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../lib" && pwd)/paths.sh"
+: "${WIKI_DIR:=${SFFWIKI_DIR}}"
 ENV_FILE="${WIKI_DIR}/backup.env"
 
 if [[ -f "${ENV_FILE}" ]]; then

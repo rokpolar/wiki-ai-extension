@@ -13,18 +13,27 @@ from dcinside.images import download_images
 from dcinside.parser import parse_dc_post
 from dcinside.url_validator import parse_dc_url
 from job_queue import get_queue_id_for_task, mark_completed, mark_failed
+from usage_tracker import get_models_for_task
 from mediawiki_client import (
     PageConflictError,
-    append_to_page,
     find_representative_image_param,
     get_page_wikitext,
     get_template_data,
+    save_existing_page,
+    upload_gallery_images,
     upload_representative_image,
     upload_to_mediawiki,
     upload_wikitext_page,
 )
 from task_progress import TaskProgress
-from wikitext import generate_wikitext
+from template_loader import filter_ai_fields
+from wikitext import (
+    build_gallery_section,
+    generate_wikitext,
+    list_templates,
+    set_infobox_params,
+    strip_markdown_artifacts,
+)
 
 celery_app = Celery(
     "ai_extension_worker",
@@ -45,6 +54,25 @@ celery_app.conf.update(
     retry_kwargs=OPENROUTER_RETRY_KWARGS,
     retry_backoff=False,
 )
+
+if settings.BOT_INGEST_ENABLED:
+    celery_app.conf.beat_schedule = {
+        "bot-ingest-tick": {
+            "task": "bot.tick_ingest",
+            "schedule": float(settings.BOT_BEAT_INTERVAL_SEC),
+        },
+    }
+    celery_app.conf.task_routes = {
+        "bot.tick_ingest": {"queue": "bot_ingest"},
+        "bot.parse_danawa_source": {"queue": "bot_ingest"},
+        "bot.ingest_product_draft": {"queue": "bot_ingest"},
+        "bot.ingest_part_draft": {"queue": "bot_ingest"},
+    }
+
+from bot.tasks import _register_tasks  # noqa: E402
+
+tick_bot_ingest, ingest_product_draft_task, parse_danawa_source_task = _register_tasks(celery_app)
+ingest_part_draft_task = ingest_product_draft_task
 
 
 def _compute_retry_countdown(task, exc: Exception) -> int:
@@ -70,12 +98,23 @@ def _handle_retryable_error(progress: TaskProgress, task, exc: Exception, step: 
     raise
 
 
+def _init_progress(progress: TaskProgress, job_type: str, wiki_username: str | None) -> None:
+    """운영자 로그·통계용 작업 컨텍스트를 설정한다."""
+    queue_id = get_queue_id_for_task(progress.task_id)
+    progress.set_context(username=wiki_username, queue_id=queue_id, job_type=job_type)
+
+
 @task_success.connect
-def _on_task_success(sender=None, **kwargs):
+def _on_task_success(sender=None, result=None, **kwargs):
     """Celery 작업 성공 시 연결된 큐 작업을 완료로 표시한다."""
     if task_id := getattr(getattr(sender, "request", None), "id", None):
         if queue_id := get_queue_id_for_task(task_id):
-            mark_completed(queue_id)
+            models_used = get_models_for_task(task_id)
+            mark_completed(
+                queue_id,
+                result if isinstance(result, dict) else None,
+                models_used=models_used,
+            )
 
 
 @task_failure.connect
@@ -106,6 +145,7 @@ def generate_wiki_doc_task(
 ):
     """AI로 틀 필드·본문을 생성해 새 위키 문서를 업로드한다."""
     progress = TaskProgress(self, task_label="generate")
+    _init_progress(progress, "generate", wiki_username)
     try:
         progress.log(
             f"작업 시작 — 틀: {template_name}, 제목: {page_title}",
@@ -143,12 +183,16 @@ def generate_wiki_doc_task(
             template_name=template_name,
             images=images,
             templatedata=templatedata,
+            progress=progress,
         )
-        fields = extracted_data.get("fields", {})
+        raw_fields = extracted_data.get("fields", {})
+        fields = filter_ai_fields(raw_fields, templatedata)
+        dropped = len(raw_fields) - len(fields)
         body_wikitext = (extracted_data.get("body_wikitext") or "").strip()
         progress.log(
             f"AI 추출 완료 — fields={len(fields)}개"
             + (f", 키: {', '.join(list(fields.keys())[:8])}" if fields else " (필드 없음)")
+            + (f" (빈 값·틀 외 키 {dropped}개 정리)" if dropped > 0 else "")
             + f", 본문 {len(body_wikitext)}자",
             step="ai_extract",
         )
@@ -158,15 +202,26 @@ def generate_wiki_doc_task(
         if representative_image:
             image_param = find_representative_image_param(templatedata)
             progress.log(f"대표 이미지 업로드 중 — 틀 필드: {image_param}", step="wiki_upload")
-            uploaded_name = upload_representative_image(
-                representative_image,
-                page_title=doc_title,
-                task_id=self.request.id,
-                wiki_cookies=wiki_cookies,
-                wiki_username=wiki_username,
-            )
-            fields[image_param] = uploaded_name
-            progress.log(f"대표 이미지 설정 완료 — {image_param}={uploaded_name}", step="wiki_upload")
+            try:
+                uploaded_name = upload_representative_image(
+                    representative_image,
+                    page_title=doc_title,
+                    task_id=self.request.id,
+                    wiki_cookies=wiki_cookies,
+                    wiki_username=wiki_username,
+                )
+                if uploaded_name:
+                    fields[image_param] = uploaded_name
+                    progress.log(
+                        f"대표 이미지 설정 완료 — {image_param}={uploaded_name}",
+                        step="wiki_upload",
+                    )
+            except PermissionError as exc:
+                progress.log(
+                    f"{exc} — 대표 이미지 없이 문서 생성을 계속합니다.",
+                    level="warn",
+                    step="wiki_upload",
+                )
 
         progress.log(f"미디어위키 업로드 중 — 제목: {doc_title}", step="wiki_upload")
         upload_result = upload_to_mediawiki(
@@ -236,6 +291,7 @@ def import_dcinside_task(
 ):
     """디시 글을 가져와 AI 변환 후 위키 문서로 업로드한다."""
     progress = TaskProgress(self, task_label="dcimport")
+    _init_progress(progress, "dcimport", wiki_username)
     try:
         progress.log(f"작업 시작 — URL: {url}", step="start")
 
@@ -273,8 +329,13 @@ def import_dcinside_task(
 
         progress.log("OpenRouter API 호출 중 (위키 변환)...", step="ai_transform")
         article = transform_dc_post_to_wiki(
-            post, images=images, instruction=instruction,
-            template_name=template_name, templatedata=templatedata,
+            post,
+            images=images,
+            instruction=instruction,
+            template_name=template_name,
+            templatedata=templatedata,
+            page_title=page_title,
+            progress=progress,
         )
         final_title = (page_title or article.get("title") or post.title).strip()
 
@@ -283,7 +344,7 @@ def import_dcinside_task(
             wikitext = generate_wikitext(template_name, article["fields"], body_wikitext)
             progress.log(f"틀 '{template_name}' 적용 — fields {len(article['fields'])}개", step="ai_transform")
         else:
-            wikitext = article["wikitext"]
+            wikitext = strip_markdown_artifacts(article["wikitext"])
         progress.log(f"AI 변환 완료 — 위키 제목: {final_title}", step="ai_transform")
 
         progress.log("미디어위키 업로드 중...", step="wiki_upload")
@@ -346,6 +407,19 @@ def import_dcinside_task(
         raise
 
 
+def _detect_infobox(existing_wikitext: str) -> tuple[str | None, dict, dict | None]:
+    """기존 wikitext에서 TemplateData를 가진 첫 인포박스 틀을 찾는다.
+
+    (틀 이름, 현재 파라미터{이름: 값}, TemplateData) 튜플을 반환한다.
+    못 찾으면 (None, {}, None).
+    """
+    for tpl in list_templates(existing_wikitext)[:10]:
+        td = get_template_data(tpl["name"])
+        if td and td.get("params"):
+            return tpl["name"], tpl["params"], td
+    return None, {}, None
+
+
 @celery_app.task(
     bind=True,
     autoretry_for=(requests.RequestException,),
@@ -358,15 +432,22 @@ def append_to_page_task(
     text: str,
     instruction: str | None = None,
     images: list[dict] | None = None,
+    representative_image: dict | None = None,
     wiki_cookies: dict | None = None,
     wiki_username: str | None = None,
 ):
-    """기존 위키 페이지에 AI 생성 섹션을 추가한다."""
+    """기존 위키 페이지를 AI로 편집한다.
+
+    본문·인포박스·섹션을 지시에 따라 수정하고, 대표사진·갤러리 이미지를 반영한다.
+    """
     progress = TaskProgress(self, task_label="append")
+    _init_progress(progress, "append", wiki_username)
     try:
         progress.log(f"작업 시작 — 대상 문서: {page_title}", step="start")
         progress.log(
-            f"입력: 텍스트 {len(text)}자, 이미지 {len(images or [])}장",
+            f"입력: 텍스트 {len(text)}자, 이미지 {len(images or [])}장"
+            + (", 대표 이미지 1장" if representative_image else "")
+            + (f", 지시사항 {len((instruction or '').strip())}자" if (instruction or "").strip() else ""),
             step="start",
         )
 
@@ -376,23 +457,94 @@ def append_to_page_task(
             raise PageConflictError(f"페이지 '{page_title}'를 찾을 수 없습니다.")
         progress.log(f"기존 문서 {len(existing_wikitext)}자 로드 완료", step="fetch_page")
 
-        progress.log("OpenRouter API 호출 중 (내용 추가 생성)...", step="ai_append")
+        infobox_name, infobox_params, templatedata = _detect_infobox(existing_wikitext)
+        if infobox_name and templatedata:
+            progress.log(
+                f"인포박스 감지 — 틀:{infobox_name}, 필드 {len(infobox_params)}개",
+                step="ai_append",
+            )
+        else:
+            progress.log("인포박스 틀 없음 — 본문 편집만 진행", step="ai_append")
+
+        progress.log("OpenRouter API 호출 중 (문서 편집 생성)...", step="ai_append")
         result = append_to_existing_page(
             existing_wikitext=existing_wikitext,
             text=text,
             instruction=instruction,
             images=images,
+            template_name=infobox_name,
+            templatedata=templatedata,
+            progress=progress,
         )
-        append_section = result.get("append_section", "")
+        merged_wikitext = strip_markdown_artifacts(result.get("wikitext", "")).strip()
+        if not merged_wikitext:
+            raise ValueError("AI가 수정된 wikitext를 반환하지 않았습니다.")
         progress.log(
-            f"AI 생성 완료 — 추가 섹션 {len(append_section)}자, 요약: {result.get('summary', '')}",
+            f"AI 생성 완료 — {len(merged_wikitext)}자, 요약: {result.get('summary', '')}",
             step="ai_append",
         )
 
+        # 대표 이미지: 업로드 시 인포박스 사진 필드를 덮어쓴다
+        if representative_image and infobox_name and templatedata:
+            image_param = find_representative_image_param(templatedata)
+            if image_param:
+                progress.log(f"대표 이미지 업로드 중 — 틀 필드: {image_param}", step="wiki_upload")
+                try:
+                    uploaded = upload_representative_image(
+                        representative_image,
+                        page_title=page_title,
+                        task_id=self.request.id,
+                        wiki_cookies=wiki_cookies,
+                        wiki_username=wiki_username,
+                    )
+                    if uploaded:
+                        merged_wikitext, updated = set_infobox_params(
+                            merged_wikitext,
+                            infobox_name,
+                            {image_param: uploaded},
+                            overwrite=True,
+                        )
+                        if updated:
+                            progress.log(
+                                f"대표 이미지 설정 완료 — {image_param}={uploaded}",
+                                step="wiki_upload",
+                            )
+                except PermissionError as exc:
+                    progress.log(
+                        f"{exc} — 대표 이미지 없이 계속합니다.",
+                        level="warn",
+                        step="wiki_upload",
+                    )
+
+        # 추가 이미지: 위키에 업로드 후 갤러리 섹션으로 덧붙인다
+        gallery_section = ""
+        if images:
+            progress.log(f"추가 이미지 {len(images)}장 업로드 중...", step="wiki_upload")
+            uploaded_names = upload_gallery_images(
+                images,
+                page_title=page_title,
+                task_id=self.request.id,
+                wiki_cookies=wiki_cookies,
+                wiki_username=wiki_username,
+            )
+            gallery_section = build_gallery_section(uploaded_names)
+            if uploaded_names:
+                progress.log(f"갤러리 이미지 {len(uploaded_names)}장 추가", step="wiki_upload")
+
+        if gallery_section:
+            merged_wikitext = merged_wikitext.rstrip() + "\n\n" + gallery_section + "\n"
+
+        if merged_wikitext == existing_wikitext:
+            progress.log(
+                "변경된 내용이 없습니다.",
+                level="warn",
+                step="wiki_upload",
+            )
+
         progress.log("미디어위키 업로드 중...", step="wiki_upload")
-        upload_result = append_to_page(
+        upload_result = save_existing_page(
             page_title=page_title,
-            append_wikitext=append_section,
+            new_wikitext=merged_wikitext,
             task_id=self.request.id,
             wiki_cookies=wiki_cookies,
             wiki_username=wiki_username,
@@ -412,7 +564,7 @@ def append_to_page_task(
         return {
             "status": "success",
             "page_title": upload_result["page_title"],
-            "append_section": append_section,
+            "summary": result.get("summary", ""),
             "wikitext": upload_result["wikitext"],
             "url": upload_result["url"],
             "mock": upload_result.get("mock", False),

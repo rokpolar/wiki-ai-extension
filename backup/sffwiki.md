@@ -17,8 +17,8 @@
 ## 1. 설정
 
 ```bash
-cd /home/ubuntu/sffwiki_docker
-cp /home/ubuntu/wiki_ai_extension/backup/sffwiki.env.example backup.env
+cd /home/ubuntu/projects/sffwiki_docker
+cp /home/ubuntu/projects/wiki_ai_extension/backup/sffwiki.env.example backup.env
 chmod 600 backup.env
 # backup.env 에서 MYSQL_PASSWORD 등 확인 (docker-compose.yml 과 동일)
 ```
@@ -27,7 +27,7 @@ chmod 600 backup.env
 
 ```bash
 docker compose up -d
-sudo /home/ubuntu/wiki_ai_extension/backup/scripts/wiki-backup.sh
+sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/wiki-backup.sh
 ls -la /var/backups/sffwiki/latest/
 ```
 
@@ -36,7 +36,7 @@ ls -la /var/backups/sffwiki/latest/
 **권장 (MediaWiki + AI Extension 통합):**
 
 ```bash
-sudo /home/ubuntu/wiki_ai_extension/backup/scripts/install-daily-backup.sh
+sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/install-daily-backup.sh
 ```
 
 - 타이머: 매일 05:10 (±10분 랜덤 지연)
@@ -47,7 +47,7 @@ sudo /home/ubuntu/wiki_ai_extension/backup/scripts/install-daily-backup.sh
 **위키만 단독 (레거시):**
 
 ```bash
-sudo /home/ubuntu/wiki_ai_extension/backup/scripts/install-backup-timer.sh
+sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/install-backup-timer.sh
 ```
 
 ## 4. 복원 요약
@@ -62,7 +62,7 @@ gunzip -c /var/backups/sffwiki/latest/database.sql.gz | \
 파일:
 
 ```bash
-tar -C /home/ubuntu/sffwiki_docker -xzf /var/backups/sffwiki/latest/filesystem.tar.gz
+tar -C /home/ubuntu/projects/sffwiki_docker -xzf /var/backups/sffwiki/latest/filesystem.tar.gz
 ```
 
 자세한 절차: [Manual:Restoring a wiki from backup](https://www.mediawiki.org/wiki/Manual:Restoring_a_wiki_from_backup)

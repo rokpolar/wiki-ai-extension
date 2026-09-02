@@ -157,9 +157,11 @@ def parse_dc_post(html: str, parts: DcUrlParts) -> DcPostData:
         raise DcParseError("PARSE_NO_BODY", "글 본문(.write_div)을 찾을 수 없습니다.")
 
     author = ""
-    writer = soup.select_one(".gall_writer[data-nick]")
+    author_uid = None
+    writer = soup.select_one(".gall_writer[data-uid], .gall_writer[data-nick]")
     if writer:
         author = writer.get("data-nick") or writer.get_text(strip=True)
+        author_uid = (writer.get("data-uid") or "").strip() or None
 
     posted_at = ""
     date_el = soup.select_one(".gall_date")
@@ -187,6 +189,7 @@ def parse_dc_post(html: str, parts: DcUrlParts) -> DcPostData:
         author=author,
         posted_at=posted_at,
         body_text=body_text,
+        author_uid=author_uid,
         images=images,
         attachments=attachment_names,
     )

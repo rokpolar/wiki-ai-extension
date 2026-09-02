@@ -1,16 +1,18 @@
 <script>
   /**
-   * 좌측 레일 — 로고, 테마 토글, 사용자 카드(보관함·임시저장), 메뉴.
+   * 좌측 레일 — 로고, 사용자 카드(보관함·임시저장), 메뉴.
    *
    * 활성 메뉴 뒤의 주황색 인디케이터는 활성 링크의 실제 위치·크기를 재서 옮긴다.
    */
   import { tick } from "svelte";
 
+  import StatusPanel from "./StatusPanel.svelte";
   import ThemeToggleButton from "./ThemeToggleButton.svelte";
 
-  export let theme;
   export let logoUrl;
   export let homeUrl;
+  export let wikiHome;
+  export let theme;
   export let navItems = [];
   export let route;
   export let hrefFor;
@@ -23,6 +25,9 @@
   export let onSaveDraft;
   export let onLogout;
   export let onDraftSaveBlinkEnd;
+  export let onThemeToggle;
+  export let pageHeading = "";
+  export let status = null;
 
   let navEl;
   let indicatorReady = false;
@@ -78,13 +83,21 @@
       <img class="site-logo-icon" src={logoUrl} alt="" width="40" height="40" />
       <span class="site-wordmark-title">sffwiki AI Extension</span>
     </a>
-    <ThemeToggleButton {theme} on:click />
+    <div class="rail-header-actions">
+      <h1 class="rail-page-title">{pageHeading}</h1>
+      <div class="rail-header-buttons">
+        <ThemeToggleButton {theme} on:click={onThemeToggle} />
+        <a class="wiki-back-btn" href={wikiHome}>sffwiki로 돌아가기</a>
+      </div>
+    </div>
   </div>
 
   {#if authUser}
     <div class="user-card">
-      <p class="user-card-name" title={authUser.username}>{authUser.username}</p>
-      <button type="button" class="user-logout-btn" on:click={onLogout}>로그아웃</button>
+      <div class="user-card-head">
+        <p class="user-card-name" title={authUser.username}>{authUser.username}</p>
+        <button type="button" class="user-logout-btn" on:click={onLogout}>로그아웃</button>
+      </div>
       <div class="user-card-actions">
         <button type="button" class="draft-list-btn" on:click={onOpenDraftPanel}>
           보관함{draftCount ? ` (${draftCount})` : ""}
@@ -101,6 +114,7 @@
         </button>
       </div>
     </div>
+    <StatusPanel {status} />
   {/if}
 
   <nav class="side-nav" use:trackResize>

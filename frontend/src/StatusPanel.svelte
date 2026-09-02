@@ -5,7 +5,7 @@
 
 <aside class:visible={status.visible} class="status-panel">
   <div class="status-head">
-    <div>
+    <div class="status-head-main">
       <p class="eyebrow">작업 상태</p>
       <h2>{status.visible ? status.text : "아직 등록된 작업이 없습니다"}</h2>
     </div>

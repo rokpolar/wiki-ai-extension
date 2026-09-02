@@ -76,6 +76,26 @@ services:
       - sffwiki
     restart: always
 
+  registration_worker:
+    build: ./backend
+    container_name: ai_extension_registration_worker
+    command: celery -A worker.celery_app worker -Q registration --loglevel=info --concurrency=1 --max-tasks-per-child=100
+    volumes:
+      - ./backend:/app
+      - approval_data:/data/approvals
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - AUTO_APPROVAL_DB_PATH=/data/approvals/approvals.sqlite3
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    networks:
+      - default
+      - sffwiki
+    restart: always
+
   beat:
     build: ./backend
     container_name: ai_extension_beat
@@ -91,12 +111,14 @@ services:
     depends_on:
       - redis
       - bot_worker
+      - registration_worker
     networks:
       - default
     restart: always
 
 volumes:
   draft_data:
+  approval_data:
 
 networks:
   sffwiki:

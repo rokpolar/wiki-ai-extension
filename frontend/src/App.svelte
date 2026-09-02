@@ -18,7 +18,7 @@
   import PendingApprovalScreen from "./PendingApprovalScreen.svelte";
   import SessionExpiredScreen from "./SessionExpiredScreen.svelte";
   import SideNav from "./SideNav.svelte";
-  import StatusPanel from "./StatusPanel.svelte";
+  import ThemeToggleButton from "./ThemeToggleButton.svelte";
   import { aiExtensionUrl, errorMessage, fetchJson } from "./lib/api.js";
   import { queueJobSummary } from "./lib/format.js";
   import { firstFileOrKeep, imagesOnly, mergeFiles } from "./lib/imageFiles.js";
@@ -127,6 +127,7 @@
 
   // ── 작업 상태 ─────────────────────────────────────────────────────────────
   let submitBusy = false;
+  let activeTaskRoute = null;
   let status = createEmptyStatus();
 
   // ── 임시저장(보관함) ──────────────────────────────────────────────────────
@@ -478,7 +479,11 @@
   }
 
   // API에 작업을 제출하고 상태 폴링을 시작합니다
-  async function submitTask(url, init, { busyMessage, errorPrefix = "오류" } = {}) {
+  async function submitTask(
+    url,
+    init,
+    { busyMessage, errorPrefix = "오류", taskRoute = route } = {}
+  ) {
     submitBusy = true;
     resetStatus(busyMessage);
     try {
@@ -486,6 +491,7 @@
       if (!ok) throw new Error(data.error || data.message || "작업 등록에 실패했습니다.");
       if (!data.task_id) throw new Error("task_id가 없습니다.");
 
+      activeTaskRoute = taskRoute;
       status = {
         ...status,
         text: "문서 생성을 시작했습니다.",
@@ -495,6 +501,7 @@
       };
       pollTaskStatus(data.task_id, data.queue_id || "");
     } catch (error) {
+      activeTaskRoute = null;
       setError(`${errorPrefix}: ${error.message}`, { hintDraftSave: true });
     }
   }
@@ -553,8 +560,12 @@
           adminQueueRetryId = "";
           await loadAdminQueue();
         } else {
+          if (activeTaskRoute === ROUTE_HOME) {
+            clearGenerateForm();
+          }
           discardFinishedDraft();
         }
+        activeTaskRoute = null;
       } else if (data.status === "FAILURE") {
         if (forAdmin) {
           let failureMsg = data.last_error || data.error;
@@ -567,6 +578,7 @@
         } else {
           setError(userFailureMessage(), { hintDraftSave: true });
         }
+        activeTaskRoute = null;
       } else {
         window.setTimeout(
           () => pollTaskStatus(taskId, activeQueueId, options),
@@ -582,6 +594,7 @@
       } else {
         setError(message, { hintDraftSave: true });
       }
+      activeTaskRoute = null;
     }
   }
 
@@ -839,6 +852,18 @@
   function clearImageInputs() {
     selectedFiles = [];
     representativeFiles = [];
+    if (imageInput) imageInput.value = "";
+    if (repImageInput) repImageInput.value = "";
+  }
+
+  // 새 문서 생성 폼 입력을 모두 비웁니다 (성공 후 연속 생성용)
+  function clearGenerateForm() {
+    templateName = "";
+    templateCustom = "";
+    pageTitle = "";
+    text = "";
+    clearImageInputs();
+    clearLocalDraft("generate");
   }
 
   // ── 문서 제목 자동완성 ────────────────────────────────────────────────────
@@ -939,9 +964,12 @@
     await submitTask(
       "/generate",
       { method: "POST", body },
-      { busyMessage: "데이터를 전송하고 있습니다...", errorPrefix: "서버 연결 오류" }
+      {
+        busyMessage: "데이터를 전송하고 있습니다...",
+        errorPrefix: "서버 연결 오류",
+        taskRoute: ROUTE_HOME
+      }
     );
-    clearImageInputs();
   }
 
   async function submitAppend(event) {
@@ -1055,13 +1083,14 @@
 {:else}
   <div class="app-shell">
     <SideNav
-      {theme}
       {logoUrl}
       {navItems}
       {route}
       {authUser}
       {draftSaving}
       {draftSaveBlink}
+      {theme}
+      {wikiHome}
       homeUrl={aiExtensionUrl(ROUTE_HOME)}
       hrefFor={aiExtensionUrl}
       draftCount={serverDrafts.length}
@@ -1069,8 +1098,10 @@
       onOpenDraftPanel={openDraftPanel}
       onSaveDraft={saveServerDraft}
       onLogout={logout}
+      onThemeToggle={toggleTheme}
+      pageHeading={pageHeadingFor(route)}
       {onDraftSaveBlinkEnd}
-      on:click={toggleTheme}
+      {status}
     />
 
     <main class="workspace">
@@ -1095,6 +1126,7 @@
                 <h1>{pageHeadingFor(route)}</h1>
               </div>
               <div class="header-actions">
+                <ThemeToggleButton {theme} on:click={toggleTheme} />
                 <a class="wiki-back-btn" href={wikiHome}>sffwiki로 돌아가기</a>
               </div>
             </header>
@@ -1114,7 +1146,6 @@
                   onRetry={retryAdminQueueJob}
                   onDelete={deleteAdminQueueJob}
                 />
-                <StatusPanel {status} />
               </section>
             {:else if route === ROUTE_DCIMPORT && isAdmin}
               <section class="tool-layout">
@@ -1127,7 +1158,6 @@
                   {submitBusy}
                   on:submit={submitDcImport}
                 />
-                <StatusPanel {status} />
               </section>
             {:else if route === ROUTE_APPEND}
               <section class="tool-layout">
@@ -1156,7 +1186,6 @@
                   {removeRepresentativeFile}
                   on:submit={submitAppend}
                 />
-                <StatusPanel {status} />
               </section>
             {:else}
               <section class="tool-layout">
@@ -1183,7 +1212,6 @@
                   {removeRepresentativeFile}
                   on:submit={submitGenerate}
                 />
-                <StatusPanel {status} />
               </section>
             {/if}
           </div>

@@ -79,24 +79,41 @@ celery_app.conf.update(
     retry_backoff=False,
 )
 
+beat_schedule = {}
+task_routes = {}
+
 if settings.BOT_INGEST_ENABLED:
-    celery_app.conf.beat_schedule = {
+    beat_schedule.update({
         "bot-ingest-tick": {
             "task": "bot.tick_ingest",
             "schedule": float(settings.BOT_BEAT_INTERVAL_SEC),
         },
-    }
-    celery_app.conf.task_routes = {
+    })
+    task_routes.update({
         "bot.tick_ingest": {"queue": "bot_ingest"},
         "bot.parse_danawa_source": {"queue": "bot_ingest"},
         "bot.ingest_product_draft": {"queue": "bot_ingest"},
         "bot.ingest_part_draft": {"queue": "bot_ingest"},
+    })
+
+if settings.AUTO_APPROVAL_ENABLED:
+    beat_schedule["registration-tick"] = {
+        "task": "registration.tick_check",
+        "schedule": float(settings.AUTO_APPROVAL_INTERVAL_SEC),
     }
+task_routes.update({
+    "registration.tick_check": {"queue": "registration"},
+    "registration.verify_post": {"queue": "registration"},
+})
+celery_app.conf.beat_schedule = beat_schedule
+celery_app.conf.task_routes = task_routes
 
 from bot.tasks import _register_tasks  # noqa: E402
+from registration.tasks import _register_tasks as _register_registration_tasks  # noqa: E402
 
 tick_bot_ingest, ingest_product_draft_task, parse_danawa_source_task = _register_tasks(celery_app)
 ingest_part_draft_task = ingest_product_draft_task
+tick_registration, verify_registration_post = _register_registration_tasks(celery_app)
 
 
 # ─── Celery 시그널 — 큐 작업 상태 동기화 ────────────────────────────────────

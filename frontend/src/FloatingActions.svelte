@@ -7,6 +7,6 @@
 </script>
 
 <div class="floating-actions">
-  <a class="wiki-back-btn wiki-back-btn-floating" href={wikiHome}>sffwiki로 돌아가기</a>
   <ThemeToggleButton {theme} floating on:click />
+  <a class="wiki-back-btn wiki-back-btn-floating" href={wikiHome}>sffwiki로 돌아가기</a>
 </div>

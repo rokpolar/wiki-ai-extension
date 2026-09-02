@@ -6,6 +6,8 @@ sffwiki/backup.env
 sffwiki/LocalSettings.php
 *.pyc
 __pycache__/
+backend/celerybeat-schedule
+backend/celerybeat-schedule.*
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

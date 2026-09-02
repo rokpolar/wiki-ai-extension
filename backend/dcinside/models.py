@@ -34,5 +34,6 @@ class DcPostData:
     author: str
     posted_at: str
     body_text: str
+    author_uid: str | None = None
     images: list[DcImage] = field(default_factory=list)
     attachments: list[str] = field(default_factory=list)

@@ -417,7 +417,7 @@
 
   .bot-run-badge {
     padding: 4px 10px;
-    border-radius: 999px;
+    border-radius: 0;
     font-size: 0.8rem;
     font-weight: 600;
     background: var(--bg);
@@ -447,7 +447,7 @@
   .bot-draft-list,
   .bot-draft-detail {
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 0;
     padding: 16px;
     background: var(--panel);
   }
@@ -472,7 +472,7 @@
     padding: 12px;
     margin-bottom: 8px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 0;
     background: transparent;
     cursor: pointer;
   }
@@ -500,7 +500,7 @@
     word-break: break-word;
     background: var(--bg);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 0;
     padding: 12px;
     max-height: 240px;
     overflow: auto;

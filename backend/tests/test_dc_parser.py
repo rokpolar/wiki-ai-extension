@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from dcinside.models import DcUrlParts
-from dcinside.parser import parse_dc_post
+from app.integrations.dcinside.models import DcUrlParts
+from app.integrations.dcinside.parser import parse_dc_post
 
 FIXTURE = Path(__file__).parent / "fixtures" / "dcinside" / "sff_1626743.html"
 

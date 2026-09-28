@@ -3,8 +3,8 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from drafts import can_access_draft, draft_list_item, save_generate_draft
-from main import app
+from app.main import app
+from app.storage.drafts import can_access_draft, draft_list_item, save_generate_draft
 
 client = TestClient(app)
 
@@ -13,16 +13,16 @@ def test_can_access_draft_owner_and_admin():
     """소유자와 관리자만 임시저장에 접근할 수 있는지 검증한다."""
     draft = {"username": "alice"}
     assert can_access_draft({"username": "alice"}, draft) is True
-    with patch("drafts.is_queue_admin", return_value=True):
+    with patch("app.storage.drafts.is_queue_admin", return_value=True):
         assert can_access_draft({"username": "admin"}, draft) is True
-    with patch("drafts.is_queue_admin", return_value=False):
+    with patch("app.storage.drafts.is_queue_admin", return_value=False):
         assert can_access_draft({"username": "bob"}, draft) is False
 
 
-@patch("drafts._redis")
+@patch("app.storage.drafts._redis")
 def test_save_generate_draft_writes_files(mock_redis, tmp_path, monkeypatch):
     """임시저장 시 Redis 메타데이터와 이미지 파일이 생성되는지 검증한다."""
-    monkeypatch.setattr("drafts.settings.DRAFT_STORAGE_ROOT", str(tmp_path / "drafts"))
+    monkeypatch.setattr("app.storage.drafts.settings.DRAFT_STORAGE_ROOT", str(tmp_path / "drafts"))
 
     fake = mock_redis.return_value
     fake.zcard.return_value = 0
@@ -48,8 +48,8 @@ def test_save_generate_draft_writes_files(mock_redis, tmp_path, monkeypatch):
 @pytest.mark.real_auth
 def test_list_drafts_requires_auth(monkeypatch):
     """로그인 없이 임시저장 목록을 조회하면 401이어야 한다."""
-    monkeypatch.setattr("config.settings.MOCK_MODE", False)
-    monkeypatch.setattr("config.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+    monkeypatch.setattr("app.core.config.settings.MOCK_MODE", False)
+    monkeypatch.setattr("app.core.config.settings.MW_SITE_URL", "https://wiki.example.com/w/")
 
     response = client.get("/drafts")
 
@@ -57,7 +57,7 @@ def test_list_drafts_requires_auth(monkeypatch):
 
 
 @patch(
-    "api.drafts_routes.list_drafts_for_session",
+    "app.api.drafts_routes.list_drafts_for_session",
     return_value=[
         draft_list_item(
             {

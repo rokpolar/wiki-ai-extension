@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from job_queue import (
+from app.storage.job_queue import (
     create_job,
     delete_job,
     link_task,
@@ -9,7 +9,7 @@ from job_queue import (
 )
 
 
-@patch("job_queue._redis")
+@patch("app.storage.job_queue._redis")
 def test_create_and_link_task(mock_redis_fn):
     """작업 생성 후 Celery task_id를 Redis 작업에 연결하는지 검증한다."""
     client = mock_redis_fn.return_value
@@ -24,7 +24,7 @@ def test_create_and_link_task(mock_redis_fn):
     assert client.setex.called
 
 
-@patch("job_queue._redis")
+@patch("app.storage.job_queue._redis")
 def test_mark_failed_and_public_view(mock_redis_fn):
     """실패 표시와 공개용 작업 뷰의 이미지·텍스트 요약을 검증한다."""
     client = mock_redis_fn.return_value
@@ -49,7 +49,7 @@ def test_mark_failed_and_public_view(mock_redis_fn):
     assert view["text_length"] == 4
 
 
-@patch("job_queue._redis")
+@patch("app.storage.job_queue._redis")
 def test_delete_job_removes_record(mock_redis_fn):
     """대기열 작업 삭제 시 Redis 레코드와 인덱스가 정리되는지 검증한다."""
     client = mock_redis_fn.return_value

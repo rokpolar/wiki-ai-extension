@@ -1,4 +1,4 @@
-from template_loader import (
+from app.content.template_fields import (
     build_field_prompt_section,
     build_generic_prompt_section,
     build_templatedata_prompt_section,

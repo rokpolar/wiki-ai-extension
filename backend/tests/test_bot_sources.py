@@ -4,12 +4,12 @@ from unittest.mock import patch
 
 import fakeredis
 
-from bot.manifest import load_manifest
-from bot.products import dequeue_next_product, get_product_by_id, upsert_product_candidate
-from bot.sources import dequeue_next_source_for_parse, get_source, sync_manifest_to_redis
+from app.bot.manifest import load_manifest
+from app.bot.products import dequeue_next_product, get_product_by_id, upsert_product_candidate
+from app.bot.sources import dequeue_next_source_for_parse, get_source, sync_manifest_to_redis
 
 
-@patch("bot.sources._redis")
+@patch("app.bot.sources._redis")
 def test_sync_source_pages(mock_redis_fn):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_redis_fn.return_value = client
@@ -22,7 +22,7 @@ def test_sync_source_pages(mock_redis_fn):
     assert source["source_type"] == "danawa_list"
 
 
-@patch("bot.products._redis")
+@patch("app.bot.products._redis")
 def test_upsert_and_dequeue_product(mock_redis_fn):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_redis_fn.return_value = client

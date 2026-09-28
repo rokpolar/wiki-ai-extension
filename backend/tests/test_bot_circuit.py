@@ -4,13 +4,13 @@ from unittest.mock import patch
 
 import fakeredis
 
-from bot.circuit import is_fetch_circuit_open, record_fetch_failure
+from app.bot.circuit import is_fetch_circuit_open, record_fetch_failure
 
 
-@patch("bot.circuit._redis")
-@patch("bot.circuit.settings.BOT_CIRCUIT_FETCH_THRESHOLD", 3)
-@patch("bot.circuit.settings.BOT_CIRCUIT_WINDOW_SEC", 600)
-@patch("bot.circuit.settings.BOT_CIRCUIT_OPEN_SEC", 60)
+@patch("app.bot.circuit._redis")
+@patch("app.bot.circuit.settings.BOT_CIRCUIT_FETCH_THRESHOLD", 3)
+@patch("app.bot.circuit.settings.BOT_CIRCUIT_WINDOW_SEC", 600)
+@patch("app.bot.circuit.settings.BOT_CIRCUIT_OPEN_SEC", 60)
 def test_fetch_circuit_opens_after_threshold(mock_redis_fn):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_redis_fn.return_value = client

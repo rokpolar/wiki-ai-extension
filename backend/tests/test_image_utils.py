@@ -1,6 +1,6 @@
 """이미지 MIME 판별 테스트."""
 
-from image_utils import detect_image_mime
+from app.content.images import detect_image_mime
 
 
 def test_detect_image_mime_from_content_type():

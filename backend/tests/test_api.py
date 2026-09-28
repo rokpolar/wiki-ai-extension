@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from main import app
+from app.main import app
 
 client = TestClient(app)
 
@@ -38,10 +38,12 @@ def test_generate_rejects_no_input():
     assert response.json()["code"] == "NO_INPUT"
 
 
-@patch("worker.generate_wiki_doc_task.delay")
+@patch("app.worker.generate_wiki_doc_task.delay")
 def test_generate_allows_empty_text_with_images(mock_delay, monkeypatch):
     """AI 전송 이미지만 있어도 generate 작업을 큐에 넣을 수 있는지 검증한다."""
-    monkeypatch.setattr("config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
+    monkeypatch.setattr(
+        "app.core.config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests"
+    )
     mock_delay.return_value.id = "test-task-id"
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
     response = client.post(
@@ -70,7 +72,9 @@ def test_generate_rejects_empty_page_title():
 
 def test_generate_rejects_blocked_template(monkeypatch):
     """차단된 후기 틀로는 문서 생성을 요청할 수 없어야 한다."""
-    monkeypatch.setattr("config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
+    monkeypatch.setattr(
+        "app.core.config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests"
+    )
     response = client.post(
         "/generate",
         data={"text": "내용", "template_name": "후기", "page_title": "테스트"},
@@ -79,10 +83,12 @@ def test_generate_rejects_blocked_template(monkeypatch):
     assert response.json()["code"] == "TEMPLATE_BLOCKED"
 
 
-@patch("worker.generate_wiki_doc_task.delay")
+@patch("app.worker.generate_wiki_doc_task.delay")
 def test_generate_queues_task(mock_delay, monkeypatch):
     """유효한 generate 요청이 Celery 작업을 큐잉하는지 검증한다."""
-    monkeypatch.setattr("config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
+    monkeypatch.setattr(
+        "app.core.config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests"
+    )
     mock_delay.return_value.id = "test-task-id"
     response = client.post(
         "/generate",
@@ -110,10 +116,12 @@ def test_append_rejects_no_input():
     assert response.json()["code"] == "NO_INPUT"
 
 
-@patch("worker.append_to_page_task.delay")
+@patch("app.worker.append_to_page_task.delay")
 def test_append_allows_instruction_only(mock_delay, monkeypatch):
     """지시사항만 있어도 append 작업을 큐에 넣을 수 있는지 검증한다."""
-    monkeypatch.setattr("config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests")
+    monkeypatch.setattr(
+        "app.core.config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests"
+    )
     mock_delay.return_value.id = "append-task-id"
     response = client.post(
         "/append",

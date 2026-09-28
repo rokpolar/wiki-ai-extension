@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from template_service import (
+from app.services.templates import (
     blocked_template_message,
     is_template_allowed,
     list_templates_for_ui,
@@ -8,9 +8,9 @@ from template_service import (
 )
 
 
-@patch("template_service.settings")
-@patch("template_service.list_mediawiki_template_names", return_value=["Case", "인물정보"])
-@patch("template_service.get_template_data")
+@patch("app.services.templates.settings")
+@patch("app.services.templates.list_mediawiki_template_names", return_value=["Case", "인물정보"])
+@patch("app.services.templates.get_template_data")
 def test_list_templates_for_ui_from_wiki(mock_td, mock_wiki, mock_settings):
     """위키에서 템플릿 목록과 TemplateData를 UI용으로 변환하는지 검증한다."""
     mock_settings.is_mediawiki_mock = False
@@ -32,15 +32,15 @@ def test_list_templates_for_ui_from_wiki(mock_td, mock_wiki, mock_settings):
     assert case["required"] == ["name"]
 
 
-@patch("template_service.settings")
-@patch("template_service.list_mediawiki_template_names", return_value=[])
+@patch("app.services.templates.settings")
+@patch("app.services.templates.list_mediawiki_template_names", return_value=[])
 def test_list_templates_for_ui_empty_when_wiki_empty(mock_wiki, mock_settings):
     """위키에 템플릿이 없으면 빈 목록을 반환하는지 검증한다."""
     mock_settings.is_mediawiki_mock = False
     assert list_templates_for_ui() == []
 
 
-@patch("template_service.settings")
+@patch("app.services.templates.settings")
 def test_list_templates_for_ui_mock_returns_empty(mock_settings):
     """mock 모드에서는 템플릿 목록을 반환하지 않는지 검증한다."""
     mock_settings.is_mediawiki_mock = True
@@ -62,9 +62,9 @@ def test_validate_template_allowed_returns_message_for_blocked():
     assert validate_template_allowed("") is None
 
 
-@patch("template_service.settings")
-@patch("template_service.list_mediawiki_template_names", return_value=["후기", "인물정보"])
-@patch("template_service.get_template_data", return_value=None)
+@patch("app.services.templates.settings")
+@patch("app.services.templates.list_mediawiki_template_names", return_value=["후기", "인물정보"])
+@patch("app.services.templates.get_template_data", return_value=None)
 def test_list_templates_for_ui_excludes_blocked(mock_td, mock_wiki, mock_settings):
     """차단된 틀은 목록에서 제외되는지 검증한다."""
     mock_settings.is_mediawiki_mock = False

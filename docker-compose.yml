@@ -11,7 +11,7 @@ services:
   api:
     build: ./backend
     container_name: ai_extension_api
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 2
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
     # 관리용 API는 공개하지 않고 로컬호스트에만 바인딩. 외부 접근은 SSH 터널 사용 (ssh -L 49215:127.0.0.1:49215 ...)
     ports:
       - "127.0.0.1:49215:8000"
@@ -37,7 +37,7 @@ services:
     build: ./backend
     container_name: ai_extension_worker
     # concurrency=1로 설정하여 무조건 1개씩 순차 처리하도록 강제함 (OOM 방지)
-    command: celery -A worker.celery_app worker --loglevel=info --concurrency=1
+    command: celery -A app.worker.celery_app worker --loglevel=info --concurrency=1
     volumes:
       - ./backend:/app
     environment:
@@ -58,7 +58,7 @@ services:
   bot_worker:
     build: ./backend
     container_name: ai_extension_bot_worker
-    command: celery -A worker.celery_app worker -Q bot_ingest --loglevel=info --concurrency=1 --max-tasks-per-child=50
+    command: celery -A app.worker.celery_app worker -Q bot_ingest --loglevel=info --concurrency=1 --max-tasks-per-child=50
     volumes:
       - ./backend:/app
     environment:
@@ -79,7 +79,7 @@ services:
   registration_worker:
     build: ./backend
     container_name: ai_extension_registration_worker
-    command: celery -A worker.celery_app worker -Q registration --loglevel=info --concurrency=1 --max-tasks-per-child=100
+    command: celery -A app.worker.celery_app worker -Q registration --loglevel=info --concurrency=1 --max-tasks-per-child=100
     volumes:
       - ./backend:/app
       - approval_data:/data/approvals
@@ -99,7 +99,7 @@ services:
   beat:
     build: ./backend
     container_name: ai_extension_beat
-    command: celery -A worker.celery_app beat --loglevel=info
+    command: celery -A app.worker.celery_app beat --loglevel=info
     volumes:
       - ./backend:/app
     environment:

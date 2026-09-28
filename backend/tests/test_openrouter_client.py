@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 import requests
 
-from openrouter_client import (
+from app.ai.openrouter import (
     MODEL_SWITCH_USER_MESSAGE,
     build_image_content,
     build_messages,
@@ -34,9 +34,9 @@ def _mock_response(status_code: int, body: str = "") -> requests.Response:
 @pytest.fixture
 def default_models(monkeypatch):
     """기본 프로필의 primary/fallback 모델을 테스트 값으로 고정한다."""
-    monkeypatch.setattr("openrouter_client.settings.AI_MODEL", PRIMARY_MODEL)
-    monkeypatch.setattr("openrouter_client.settings.AI_MODEL_FALLBACK", FALLBACK_MODEL)
-    monkeypatch.setattr("openrouter_client.time.sleep", lambda _sec: None)
+    monkeypatch.setattr("app.ai.openrouter.settings.AI_MODEL", PRIMARY_MODEL)
+    monkeypatch.setattr("app.ai.openrouter.settings.AI_MODEL_FALLBACK", FALLBACK_MODEL)
+    monkeypatch.setattr("app.ai.openrouter.time.sleep", lambda _sec: None)
 
 
 def test_parse_json_response_plain():
@@ -123,8 +123,8 @@ def test_call_openrouter_retries_primary_once_on_rate_limit(default_models):
         return _mock_response(200, OK_BODY)
 
     with (
-        patch("openrouter_client.requests.post", side_effect=fake_post),
-        patch("openrouter_client.record_openrouter_call"),
+        patch("app.ai.openrouter.requests.post", side_effect=fake_post),
+        patch("app.ai.openrouter.record_openrouter_call"),
     ):
         result = call_openrouter([{"role": "user", "content": "hi"}])
 
@@ -147,8 +147,8 @@ def test_call_openrouter_switches_to_fallback_after_second_rate_limit(default_mo
         return _mock_response(200, FALLBACK_OK_BODY)
 
     with (
-        patch("openrouter_client.requests.post", side_effect=fake_post),
-        patch("openrouter_client.record_openrouter_call"),
+        patch("app.ai.openrouter.requests.post", side_effect=fake_post),
+        patch("app.ai.openrouter.record_openrouter_call"),
     ):
         result = call_openrouter([{"role": "user", "content": "hi"}], progress=progress)
 
@@ -164,8 +164,8 @@ def test_call_openrouter_raises_non_rate_limit_immediately(default_models):
         return _mock_response(401, '{"error":"unauthorized"}')
 
     with (
-        patch("openrouter_client.requests.post", side_effect=fake_post),
-        patch("openrouter_client.record_openrouter_call"),
+        patch("app.ai.openrouter.requests.post", side_effect=fake_post),
+        patch("app.ai.openrouter.record_openrouter_call"),
     ):
         with pytest.raises(requests.HTTPError) as exc:
             call_openrouter([{"role": "user", "content": "hi"}])
@@ -175,9 +175,9 @@ def test_call_openrouter_raises_non_rate_limit_immediately(default_models):
 
 def test_call_openrouter_raises_when_fallback_same_as_primary(monkeypatch):
     """fallback이 primary와 같으면 전환하지 않고 429 오류를 올리는지 검증한다."""
-    monkeypatch.setattr("openrouter_client.settings.AI_MODEL", PRIMARY_MODEL)
-    monkeypatch.setattr("openrouter_client.settings.AI_MODEL_FALLBACK", PRIMARY_MODEL)
-    monkeypatch.setattr("openrouter_client.time.sleep", lambda _sec: None)
+    monkeypatch.setattr("app.ai.openrouter.settings.AI_MODEL", PRIMARY_MODEL)
+    monkeypatch.setattr("app.ai.openrouter.settings.AI_MODEL_FALLBACK", PRIMARY_MODEL)
+    monkeypatch.setattr("app.ai.openrouter.time.sleep", lambda _sec: None)
 
     calls: list[str] = []
 
@@ -186,8 +186,8 @@ def test_call_openrouter_raises_when_fallback_same_as_primary(monkeypatch):
         return _mock_response(429, RATE_LIMIT_BODY)
 
     with (
-        patch("openrouter_client.requests.post", side_effect=fake_post),
-        patch("openrouter_client.record_openrouter_call"),
+        patch("app.ai.openrouter.requests.post", side_effect=fake_post),
+        patch("app.ai.openrouter.record_openrouter_call"),
     ):
         with pytest.raises(requests.HTTPError):
             call_openrouter([{"role": "user", "content": "hi"}])
@@ -197,10 +197,10 @@ def test_call_openrouter_raises_when_fallback_same_as_primary(monkeypatch):
 
 def test_call_openrouter_records_usage(monkeypatch):
     """성공적인 OpenRouter 호출이 usage tracker에 기록되는지 검증한다."""
-    monkeypatch.setattr("openrouter_client.settings.AI_MODEL", "test/model")
+    monkeypatch.setattr("app.ai.openrouter.settings.AI_MODEL", "test/model")
     recorded: list[tuple] = []
     monkeypatch.setattr(
-        "openrouter_client.record_openrouter_call",
+        "app.ai.openrouter.record_openrouter_call",
         lambda model, **kwargs: recorded.append((model, kwargs)),
     )
 
@@ -210,7 +210,7 @@ def test_call_openrouter_records_usage(monkeypatch):
             '{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":10,"completion_tokens":5}}',
         )
 
-    with patch("openrouter_client.requests.post", side_effect=fake_post):
+    with patch("app.ai.openrouter.requests.post", side_effect=fake_post):
         call_openrouter([{"role": "user", "content": "hi"}])
 
     assert len(recorded) == 1

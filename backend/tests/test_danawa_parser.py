@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from bot.danawa import DanawaParseError, parse_danawa_search_text
+from app.bot.danawa import DanawaParseError, parse_danawa_search_text
 
 B850I_FIXTURE = Path(__file__).parent / "fixtures" / "danawa_b850i.txt"
 MOTHERBOARD_FIXTURE = Path(__file__).parent / "fixtures" / "danawa_motherboard_list.txt"

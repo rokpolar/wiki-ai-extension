@@ -1,6 +1,6 @@
 """URL 발견 도메인 필터 테스트."""
 
-from bot.discover import _domain_matches
+from app.bot.discover import _domain_matches
 
 
 def test_domain_matches_subdomain():

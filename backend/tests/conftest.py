@@ -3,8 +3,8 @@ import pytest
 import redis
 import requests
 
-from auth import require_session
-from main import app
+from app.main import app
+from app.services.auth import require_session
 
 MOCK_SESSION = {"username": "TestUser", "wiki_cookies": {}}
 
@@ -55,7 +55,7 @@ def enable_mock_auth(request, monkeypatch):
         yield
         return
 
-    monkeypatch.setattr("config.settings.MOCK_MODE", True)
+    monkeypatch.setattr("app.core.config.settings.MOCK_MODE", True)
     app.dependency_overrides[require_session] = lambda: dict(MOCK_SESSION)
     yield
     app.dependency_overrides.pop(require_session, None)

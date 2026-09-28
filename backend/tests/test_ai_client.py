@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from ai_client import transform_dc_post_to_wiki
+from app.ai.client import transform_dc_post_to_wiki
 
 
 def _dc_post(**overrides):
@@ -25,7 +25,7 @@ def _dc_post(**overrides):
 
 def _capture_messages(monkeypatch, response_json: str) -> dict:
     """OpenRouter 호출을 가로채 전달된 messages를 담아 주는 헬퍼."""
-    monkeypatch.setattr("ai_client.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key")
+    monkeypatch.setattr("app.ai.client.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key")
     captured: dict = {}
 
     def fake_call(messages, progress=None, *, llm_profile="default"):
@@ -33,7 +33,7 @@ def _capture_messages(monkeypatch, response_json: str) -> dict:
         captured["llm_profile"] = llm_profile
         return response_json
 
-    monkeypatch.setattr("openrouter_client.call_openrouter", fake_call)
+    monkeypatch.setattr("app.ai.openrouter.call_openrouter", fake_call)
     return captured
 
 

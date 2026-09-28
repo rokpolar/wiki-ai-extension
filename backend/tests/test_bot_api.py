@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from auth import require_queue_admin
-from main import app
+from app.main import app
+from app.services.auth import require_queue_admin
 
 client = TestClient(app)
 
@@ -21,7 +21,7 @@ def _clear_overrides():
     app.dependency_overrides.pop(require_queue_admin, None)
 
 
-@patch("api.admin_bot.get_bot_ingest_stats")
+@patch("app.api.admin_bot.get_bot_ingest_stats")
 def test_bot_drafts_status_admin_only(mock_stats):
     mock_stats.return_value = {
         "daily_limit": 600,
@@ -45,7 +45,7 @@ def test_bot_drafts_status_admin_only(mock_stats):
     _clear_overrides()
 
 
-@patch("bot.drafts.list_bot_drafts", return_value=[])
+@patch("app.bot.drafts.list_bot_drafts", return_value=[])
 def test_list_bot_drafts(_mock_list):
     _as_queue_admin()
     response = client.get("/admin/bot-drafts/items")
@@ -54,7 +54,7 @@ def test_list_bot_drafts(_mock_list):
     _clear_overrides()
 
 
-@patch("bot.drafts.reject_all_pending_bot_drafts", return_value=3)
+@patch("app.bot.drafts.reject_all_pending_bot_drafts", return_value=3)
 def test_reject_all_bot_drafts(mock_reject_all):
     _as_queue_admin()
     response = client.post(
@@ -67,9 +67,9 @@ def test_reject_all_bot_drafts(mock_reject_all):
     _clear_overrides()
 
 
-@patch("bot.tasks.publish_bot_draft_to_wiki")
-@patch("bot.drafts.get_bot_draft")
-@patch("bot.drafts.mark_bot_draft_published")
+@patch("app.bot.tasks.publish_bot_draft_to_wiki")
+@patch("app.bot.drafts.get_bot_draft")
+@patch("app.bot.drafts.mark_bot_draft_published")
 def test_approve_bot_draft_with_representative_image(
     mock_published,
     mock_get_draft,

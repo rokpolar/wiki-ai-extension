@@ -6,7 +6,7 @@ import io
 
 from fastapi import UploadFile
 
-from uploads import (
+from app.api.uploads import (
     read_draft_representative_image,
     read_draft_uploaded_images,
     read_representative_image,
@@ -55,7 +55,7 @@ def test_read_uploaded_images_skips_unnamed_uploads():
 
 def test_read_uploaded_images_rejects_too_many(monkeypatch):
     """장수 제한을 넘으면 TOO_MANY_IMAGES 오류를 반환하는지 검증한다."""
-    monkeypatch.setattr("uploads.settings.MAX_IMAGES", 1)
+    monkeypatch.setattr("app.api.uploads.settings.MAX_IMAGES", 1)
 
     images, code, message = _run(read_uploaded_images([_upload("a.png"), _upload("b.png")]))
 
@@ -66,7 +66,7 @@ def test_read_uploaded_images_rejects_too_many(monkeypatch):
 
 def test_read_uploaded_images_rejects_too_large(monkeypatch):
     """크기 제한을 넘으면 IMAGE_TOO_LARGE 오류를 반환하는지 검증한다."""
-    monkeypatch.setattr("uploads.settings.MAX_IMAGE_SIZE_BYTES", 4)
+    monkeypatch.setattr("app.api.uploads.settings.MAX_IMAGE_SIZE_BYTES", 4)
 
     images, code, message = _run(read_uploaded_images([_upload("big.png")]))
 
@@ -77,7 +77,7 @@ def test_read_uploaded_images_rejects_too_large(monkeypatch):
 
 def test_read_representative_image_labels_error(monkeypatch):
     """대표 이미지 오류 메시지에 '대표 이미지' 라벨이 붙는지 검증한다."""
-    monkeypatch.setattr("uploads.settings.MAX_IMAGE_SIZE_BYTES", 4)
+    monkeypatch.setattr("app.api.uploads.settings.MAX_IMAGE_SIZE_BYTES", 4)
 
     _, code, message = _run(read_representative_image(_upload("rep.png")))
 

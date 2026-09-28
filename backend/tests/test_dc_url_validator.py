@@ -1,7 +1,7 @@
 import pytest
 
-from dcinside.errors import InvalidDcUrlError
-from dcinside.url_validator import build_canonical_url, parse_dc_url
+from app.integrations.dcinside.errors import InvalidDcUrlError
+from app.integrations.dcinside.url_validator import build_canonical_url, parse_dc_url
 
 
 def test_parse_valid_mgallery_url():

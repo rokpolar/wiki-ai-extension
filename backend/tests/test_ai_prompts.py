@@ -1,6 +1,6 @@
 """시스템 프롬프트 문구 테스트."""
 
-from ai_prompts import build_append_prompt, build_dc_wiki_prompt, build_extract_fields_prompt
+from app.ai.prompts import build_append_prompt, build_dc_wiki_prompt, build_extract_fields_prompt
 
 
 def test_dc_prompt_uses_analysis_only_images_and_allows_stub():

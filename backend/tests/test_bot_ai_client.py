@@ -2,11 +2,11 @@
 
 from unittest.mock import MagicMock
 
-from openrouter_client import call_openrouter, resolve_models
+from app.ai.openrouter import call_openrouter, resolve_models
 
 
 def test_resolve_models_bot_profile():
-    from config import settings
+    from app.core.config import settings
 
     primary, fallback, any_err = resolve_models("bot")
     assert primary == settings.BOT_AI_MODEL.strip()
@@ -15,9 +15,9 @@ def test_resolve_models_bot_profile():
 
 
 def test_call_openrouter_bot_falls_back_on_non_429(monkeypatch):
-    monkeypatch.setattr("openrouter_client.settings.BOT_AI_MODEL", "nvidia/bot-primary")
-    monkeypatch.setattr("openrouter_client.settings.BOT_AI_MODEL_FALLBACK", "google/bot-fallback")
-    monkeypatch.setattr("openrouter_client.settings.OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr("app.ai.openrouter.settings.BOT_AI_MODEL", "nvidia/bot-primary")
+    monkeypatch.setattr("app.ai.openrouter.settings.BOT_AI_MODEL_FALLBACK", "google/bot-fallback")
+    monkeypatch.setattr("app.ai.openrouter.settings.OPENROUTER_API_KEY", "test-key")
 
     calls: list[str] = []
 
@@ -32,9 +32,9 @@ def test_call_openrouter_bot_falls_back_on_non_429(monkeypatch):
         return response
 
     monkeypatch.setattr(
-        "openrouter_client.requests.post", lambda *a, **k: fake_post(k["json"]["model"])
+        "app.ai.openrouter.requests.post", lambda *a, **k: fake_post(k["json"]["model"])
     )
-    monkeypatch.setattr("openrouter_client._record_openrouter_response", lambda *a, **k: None)
+    monkeypatch.setattr("app.ai.openrouter._record_openrouter_response", lambda *a, **k: None)
 
     result = call_openrouter([{"role": "user", "content": "hi"}], llm_profile="bot")
     assert result == "{}"

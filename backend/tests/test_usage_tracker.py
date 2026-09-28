@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from usage_tracker import get_dashboard_stats, record_openrouter_call
+from app.storage.usage import get_dashboard_stats, record_openrouter_call
 
 
 @pytest.fixture
@@ -44,8 +44,8 @@ def mock_redis(monkeypatch):
     client.smembers.side_effect = smembers
     client.sadd.side_effect = sadd
 
-    monkeypatch.setattr("usage_tracker._redis", lambda: client)
-    monkeypatch.setattr("admin_logs.append_admin_log", lambda *a, **k: "log-id")
+    monkeypatch.setattr("app.storage.usage._redis", lambda: client)
+    monkeypatch.setattr("app.storage.admin_logs.append_admin_log", lambda *a, **k: "log-id")
     return client, store, zsets, ttls
 
 
@@ -78,7 +78,7 @@ def test_get_dashboard_stats_returns_daily_series(mock_redis):
 
 def test_get_models_for_task(mock_redis):
     """작업별 사용 모델 목록을 조회하는지 검증한다."""
-    from usage_tracker import get_models_for_task
+    from app.storage.usage import get_models_for_task
 
     record_openrouter_call("model/a", ok=True, task_id="task-99")
     record_openrouter_call("model/b", ok=True, task_id="task-99")

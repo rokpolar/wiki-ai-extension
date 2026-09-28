@@ -4,15 +4,15 @@ from unittest.mock import patch
 
 import fakeredis
 
-from usage_tracker import (
+from app.storage.usage import (
     bot_ingest_budget_remaining,
     get_bot_ingest_calls_today,
     record_openrouter_call,
 )
 
 
-@patch("admin_logs._redis")
-@patch("usage_tracker._redis")
+@patch("app.storage.admin_logs._redis")
+@patch("app.storage.usage._redis")
 def test_bot_ingest_calls_tracked_separately(mock_redis_fn, mock_admin_redis):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_redis_fn.return_value = client
@@ -25,9 +25,9 @@ def test_bot_ingest_calls_tracked_separately(mock_redis_fn, mock_admin_redis):
     assert bot_calls.get("total") == 1
 
 
-@patch("admin_logs._redis")
-@patch("usage_tracker._redis")
-@patch("usage_tracker.settings.BOT_INGEST_DAILY_CALL_LIMIT", 600)
+@patch("app.storage.admin_logs._redis")
+@patch("app.storage.usage._redis")
+@patch("app.storage.usage.settings.BOT_INGEST_DAILY_CALL_LIMIT", 600)
 def test_bot_budget_remaining(mock_redis_fn, mock_admin_redis):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_redis_fn.return_value = client

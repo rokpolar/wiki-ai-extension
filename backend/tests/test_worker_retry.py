@@ -1,7 +1,7 @@
 import requests
 
-from task_support import compute_retry_countdown
-from worker import generate_wiki_doc_task, import_dcinside_task
+from app.tasks.support import compute_retry_countdown
+from app.worker import generate_wiki_doc_task, import_dcinside_task
 
 
 def test_compute_retry_countdown_defaults_to_openrouter_delay():

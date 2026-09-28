@@ -1,4 +1,4 @@
-from mediawiki_client import strip_template_namespace
+from app.integrations.mediawiki import strip_template_namespace
 
 
 def test_strip_template_namespace_korean():

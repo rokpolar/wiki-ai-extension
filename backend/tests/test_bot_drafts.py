@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import fakeredis
 
-from bot.drafts import (
+from app.bot.drafts import (
     compute_field_coverage,
     get_bot_draft,
     list_bot_drafts,
@@ -14,7 +14,7 @@ from bot.drafts import (
 )
 
 
-@patch("bot.drafts._redis")
+@patch("app.bot.drafts._redis")
 def test_save_and_list_bot_draft(mock_redis_fn):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_redis_fn.return_value = client
@@ -47,7 +47,7 @@ def test_compute_field_coverage_without_templatedata():
     assert coverage["coverage_pct"] == 100.0
 
 
-@patch("bot.drafts._redis")
+@patch("app.bot.drafts._redis")
 def test_reject_all_pending_bot_drafts(mock_redis_fn):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_redis_fn.return_value = client
@@ -82,14 +82,18 @@ def test_reject_all_pending_bot_drafts(mock_redis_fn):
     assert list_bot_drafts(status="pending_review") == []
 
 
-@patch("bot.products._redis")
-@patch("bot.drafts._redis")
+@patch("app.bot.products._redis")
+@patch("app.bot.drafts._redis")
 def test_reject_bot_draft_requeues_product(mock_drafts_redis, mock_products_redis):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_drafts_redis.return_value = client
     mock_products_redis.return_value = client
 
-    from bot.products import get_product_by_id, mark_product_draft_ready, upsert_product_candidate
+    from app.bot.products import (
+        get_product_by_id,
+        mark_product_draft_ready,
+        upsert_product_candidate,
+    )
 
     product = upsert_product_candidate(
         source_id="danawa-gpu-p1",
@@ -118,15 +122,15 @@ def test_reject_bot_draft_requeues_product(mock_drafts_redis, mock_products_redi
     assert reloaded["draft_id"] == ""
 
 
-@patch("bot.products._redis")
-@patch("bot.drafts._redis")
+@patch("app.bot.products._redis")
+@patch("app.bot.drafts._redis")
 def test_requeue_products_for_rejected_drafts(mock_drafts_redis, mock_products_redis):
     client = fakeredis.FakeRedis(decode_responses=True)
     mock_drafts_redis.return_value = client
     mock_products_redis.return_value = client
 
-    from bot.drafts import reject_bot_draft, requeue_products_for_rejected_drafts
-    from bot.products import (
+    from app.bot.drafts import reject_bot_draft, requeue_products_for_rejected_drafts
+    from app.bot.products import (
         get_product_by_id,
         mark_product_draft_ready,
         set_product_status,

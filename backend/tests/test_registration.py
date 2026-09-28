@@ -4,25 +4,25 @@ import fakeredis
 import pytest
 from celery import Celery
 
-from dcinside.models import DcPostData
-from dcinside.parser import parse_dc_post
-from dcinside.url_validator import parse_dc_url
-from registration.alerts import ParseFailureMonitor
-from registration.dc_client import (
+from app.integrations.dcinside.models import DcPostData
+from app.integrations.dcinside.parser import parse_dc_post
+from app.integrations.dcinside.url_validator import parse_dc_url
+from app.registration.alerts import ParseFailureMonitor
+from app.registration.dc_client import (
     DcFailureKind,
     DcRegistrationClient,
     GalleryPost,
     GallogActivity,
     RegistrationDcError,
 )
-from registration.matcher import (
+from app.registration.matcher import (
     has_registration_keyword,
     match_pending_usernames,
     normalize_wiki_username,
 )
-from registration.state import ApprovalState, BindingConflict
-from registration.tasks import _register_tasks
-from registration.wiki_approval import WikiApprovalClient, WikiApprovalError
+from app.registration.state import ApprovalState, BindingConflict
+from app.registration.tasks import _register_tasks
+from app.registration.wiki_approval import WikiApprovalClient, WikiApprovalError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -169,7 +169,7 @@ def test_state_enforces_one_to_one_bindings(tmp_path):
 def test_parse_failure_alerts_once_then_reports_recovery(monkeypatch):
     messages = []
     monkeypatch.setattr(
-        "registration.alerts.append_admin_log",
+        "app.registration.alerts.append_admin_log",
         lambda message, **kwargs: messages.append((message, kwargs["step"])),
     )
     monitor = ParseFailureMonitor(fakeredis.FakeRedis(decode_responses=True))
@@ -192,11 +192,11 @@ def test_registration_celery_tasks_have_names_and_rate_limit():
 
 
 def test_verify_task_dry_run_is_idempotent(tmp_path, monkeypatch):
-    import registration.tasks as task_module
+    import app.registration.tasks as task_module
 
     db_path = str(tmp_path / "task-approvals.sqlite3")
-    monkeypatch.setattr("config.settings.AUTO_APPROVAL_DB_PATH", db_path)
-    monkeypatch.setattr("config.settings.AUTO_APPROVAL_DRY_RUN", True)
+    monkeypatch.setattr("app.core.config.settings.AUTO_APPROVAL_DB_PATH", db_path)
+    monkeypatch.setattr("app.core.config.settings.AUTO_APPROVAL_DRY_RUN", True)
     fake_redis = fakeredis.FakeRedis(decode_responses=True)
     monkeypatch.setattr(task_module, "_redis", lambda: fake_redis)
     monkeypatch.setattr(task_module, "_log", lambda *args, **kwargs: None)

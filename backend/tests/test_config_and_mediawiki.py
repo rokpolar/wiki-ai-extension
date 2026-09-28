@@ -2,8 +2,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from config import Settings
-from mediawiki_client import (
+from app.core.config import Settings
+from app.integrations.mediawiki import (
     PageConflictError,
     _assert_can_edit,
     _edit_summary,
@@ -62,7 +62,7 @@ def test_resolve_title_no_conflict():
 
 def test_resolve_title_reject_on_conflict(monkeypatch):
     """reject 정책에서 기존 문서와 충돌하면 예외를 발생시키는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.PAGE_CONFLICT_POLICY", "reject")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.PAGE_CONFLICT_POLICY", "reject")
     page = MagicMock()
     page.exists = True
     site = _mock_site({"기존문서": page})
@@ -72,7 +72,7 @@ def test_resolve_title_reject_on_conflict(monkeypatch):
 
 def test_resolve_title_suffix_on_conflict(monkeypatch):
     """suffix 정책에서 충돌 시 (2) 등 접미사 제목을 선택하는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.PAGE_CONFLICT_POLICY", "suffix")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.PAGE_CONFLICT_POLICY", "suffix")
     existing = MagicMock()
     existing.exists = True
     free = MagicMock()
@@ -84,8 +84,10 @@ def test_resolve_title_suffix_on_conflict(monkeypatch):
 
 def test_upload_to_mediawiki_without_session_returns_draft(monkeypatch):
     """위키 세션 없이 업로드하면 초안(draft) 결과를 반환하는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", False)
-    monkeypatch.setattr("mediawiki_client.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MOCK_MODE", False)
+    monkeypatch.setattr(
+        "app.integrations.mediawiki.settings.MW_SITE_URL", "https://wiki.example.com/w/"
+    )
 
     result = upload_to_mediawiki(
         doc_title="초안문서",
@@ -150,8 +152,8 @@ def test_upload_representative_image_uses_site_upload(monkeypatch):
     """대표 이미지 업로드가 mwclient Site.upload를 사용하는지 검증한다."""
     import base64
 
-    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", False)
-    monkeypatch.setattr("mediawiki_client.settings.MW_SITE_URL", "https://sffwiki.org/")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MOCK_MODE", False)
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MW_SITE_URL", "https://sffwiki.org/")
     uploaded = {}
 
     def fake_connect(_cookies):
@@ -161,7 +163,7 @@ def test_upload_representative_image_uses_site_upload(monkeypatch):
         )
         return site, MagicMock()
 
-    monkeypatch.setattr("mediawiki_client._connect_site_with_cookies", fake_connect)
+    monkeypatch.setattr("app.integrations.mediawiki._connect_site_with_cookies", fake_connect)
 
     name = upload_representative_image(
         {
@@ -183,7 +185,7 @@ def test_upload_representative_image_uses_site_upload(monkeypatch):
 
 def test_edit_summary_includes_user_task_and_model(monkeypatch):
     """편집 요약문에 사용자·task·모델이 담기는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.AI_MODEL", "test/model")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.AI_MODEL", "test/model")
 
     summary = _edit_summary("AI 자동 생성", task_id="t1", wiki_username="Kim")
 
@@ -192,7 +194,7 @@ def test_edit_summary_includes_user_task_and_model(monkeypatch):
 
 def test_edit_summary_includes_source_url_when_given(monkeypatch):
     """디시 import 요약문에는 원문 URL이 함께 담기는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.AI_MODEL", "test/model")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.AI_MODEL", "test/model")
 
     summary = _edit_summary(
         "디시 import", task_id="t1", wiki_username=None, source_url="https://dc.example/1"
@@ -203,8 +205,10 @@ def test_edit_summary_includes_source_url_when_given(monkeypatch):
 
 def test_upload_wikitext_page_draft_keeps_source_url(monkeypatch):
     """세션 없이 디시 import하면 초안 결과에 원문 URL이 남는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", False)
-    monkeypatch.setattr("mediawiki_client.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MOCK_MODE", False)
+    monkeypatch.setattr(
+        "app.integrations.mediawiki.settings.MW_SITE_URL", "https://wiki.example.com/w/"
+    )
 
     result = upload_wikitext_page(
         doc_title="문서",
@@ -221,7 +225,7 @@ def test_upload_wikitext_page_draft_keeps_source_url(monkeypatch):
 
 def test_save_existing_page_mock_does_not_touch_wiki(monkeypatch):
     """mock 모드에서 기존 문서 저장은 위키를 건드리지 않고 mock 결과를 주는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", True)
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MOCK_MODE", True)
 
     result = save_existing_page(page_title="문서", new_wikitext="새 본문", task_id="tid")
 
@@ -237,13 +241,15 @@ def test_save_existing_page_mock_does_not_touch_wiki(monkeypatch):
 
 def test_save_existing_page_raises_when_page_missing(monkeypatch):
     """존재하지 않는 문서를 저장하려 하면 PageConflictError를 내는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", False)
-    monkeypatch.setattr("mediawiki_client.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MOCK_MODE", False)
+    monkeypatch.setattr(
+        "app.integrations.mediawiki.settings.MW_SITE_URL", "https://wiki.example.com/w/"
+    )
 
     missing = MagicMock()
     missing.exists = False
     monkeypatch.setattr(
-        "mediawiki_client._connect_site_readonly",
+        "app.integrations.mediawiki._connect_site_readonly",
         lambda: (_mock_site({"없는문서": missing}), MagicMock()),
     )
 
@@ -253,7 +259,7 @@ def test_save_existing_page_raises_when_page_missing(monkeypatch):
 
 def test_upload_gallery_images_mock_returns_indexed_names(monkeypatch):
     """mock 모드 갤러리 업로드가 순번이 붙은 파일명을 반환하는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", True)
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MOCK_MODE", True)
 
     names = upload_gallery_images(
         [{"mime": "image/png"}, {"mime": "image/png"}],
@@ -266,8 +272,10 @@ def test_upload_gallery_images_mock_returns_indexed_names(monkeypatch):
 
 def test_list_page_titles_merges_search_and_prefix_results(monkeypatch):
     """접두사 조회가 검색 결과와 네임스페이스 결과를 중복 없이 합치는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", False)
-    monkeypatch.setattr("mediawiki_client.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MOCK_MODE", False)
+    monkeypatch.setattr(
+        "app.integrations.mediawiki.settings.MW_SITE_URL", "https://wiki.example.com/w/"
+    )
 
     def fake_get(_action, **params):
         if params.get("list") == "search":
@@ -278,20 +286,26 @@ def test_list_page_titles_merges_search_and_prefix_results(monkeypatch):
 
     site = MagicMock()
     site.get = fake_get
-    monkeypatch.setattr("mediawiki_client._connect_site_readonly", lambda: (site, MagicMock()))
+    monkeypatch.setattr(
+        "app.integrations.mediawiki._connect_site_readonly", lambda: (site, MagicMock())
+    )
 
     assert list_page_titles(prefix="DAN", limit=10) == ["DAN A4", "DAN C4"]
 
 
 def test_list_page_titles_stops_at_limit(monkeypatch):
     """제목 목록이 limit을 넘지 않게 잘리는지 검증한다."""
-    monkeypatch.setattr("mediawiki_client.settings.MOCK_MODE", False)
-    monkeypatch.setattr("mediawiki_client.settings.MW_SITE_URL", "https://wiki.example.com/w/")
+    monkeypatch.setattr("app.integrations.mediawiki.settings.MOCK_MODE", False)
+    monkeypatch.setattr(
+        "app.integrations.mediawiki.settings.MW_SITE_URL", "https://wiki.example.com/w/"
+    )
 
     site = MagicMock()
     site.get = lambda _action, **params: {
         "query": {"allpages": [{"title": f"문서{i}"} for i in range(5)]}
     }
-    monkeypatch.setattr("mediawiki_client._connect_site_readonly", lambda: (site, MagicMock()))
+    monkeypatch.setattr(
+        "app.integrations.mediawiki._connect_site_readonly", lambda: (site, MagicMock())
+    )
 
     assert list_page_titles(limit=3) == ["문서0", "문서1", "문서2"]

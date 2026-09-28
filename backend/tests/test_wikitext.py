@@ -1,4 +1,4 @@
-from wikitext import (
+from app.content.wikitext import (
     fill_empty_infobox_params,
     generate_wikitext,
     set_infobox_params,

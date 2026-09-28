@@ -2,8 +2,8 @@ from unittest.mock import MagicMock, patch
 
 import fakeredis
 
-import task_progress
-from task_status import build_task_status
+import app.tasks.progress as task_progress
+from app.services.task_status import build_task_status
 
 _shared_fake = fakeredis.FakeRedis(decode_responses=True)
 

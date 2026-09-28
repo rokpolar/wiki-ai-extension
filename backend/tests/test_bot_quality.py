@@ -1,6 +1,6 @@
 """위키 적합성 휴리스틱 테스트."""
 
-from bot.quality import is_wiki_worthy_candidate, is_wiki_worthy_draft
+from app.bot.quality import is_wiki_worthy_candidate, is_wiki_worthy_draft
 
 
 def test_motherboard_candidate_ok():

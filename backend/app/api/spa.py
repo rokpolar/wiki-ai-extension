@@ -22,7 +22,6 @@ SPA_ROUTES = (
     "/dcimport",
     "/admin/queue",
     "/admin/dashboard",
-    "/admin/bot-drafts",
 )
 
 router = APIRouter(include_in_schema=False)

@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     MAX_TEXT_LENGTH: int = 8000
     MAX_APPEND_TEXT_LENGTH: int = 4000
 
-    # 외부 페이지 fetch (디시·다나와·공식 스펙 페이지)
+    # 외부 페이지 fetch (디시인사이드)
     HTTP_FETCH_TIMEOUT: int = 15
     HTTP_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
 
@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     USER_GROUPS_CACHE_SEC: int = 60
     # 틀 목록·TemplateData 캐시 시간 (0이면 캐시하지 않음)
     TEMPLATEDATA_CACHE_SEC: int = 300
-    # 쉼표로 구분된 위키 사용자명 — 운영자 권한 (대기열·대시보드·봇 초안)
+    # 쉼표로 구분된 위키 사용자명 — 운영자 권한 (디시 가져오기·대기열·대시보드)
     ADMIN_USERNAMES: str = ""
 
     # 운영자 대시보드 통계·로그·작업 기록 보관 일수
@@ -80,29 +80,13 @@ class Settings(BaseSettings):
     DRAFT_TTL_SEC: int = 30 * 24 * 3600
     DRAFT_MAX_PER_USER: int = 30
 
-    # 부품 수집 봇 (ingest 전용 OpenRouter)
-    BOT_INGEST_ENABLED: bool = True
-    BOT_AI_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
-    BOT_AI_MODEL_FALLBACK: str = "google/gemma-4-31b-it:free"
-    BOT_INGEST_DAILY_CALL_LIMIT: int = 600
-    BOT_MANIFEST_PATH: str = ""
-    BOT_PRODUCT_INTERVAL_SEC: int = 120
-    BOT_DEFER_SEC: int = 3600
-    BOT_MAX_ATTEMPTS: int = 5
-    BOT_DRAFT_TTL_SEC: int = 60 * 24 * 3600
-    BOT_INGEST_SOFT_TIME_LIMIT: int = 300
-    BOT_INGEST_TIME_LIMIT: int = 360
-    BOT_BEAT_INTERVAL_SEC: int = 120
-    BOT_SOURCE_PARSE_TTL_SEC: int = 6 * 3600
-    BOT_CIRCUIT_WINDOW_SEC: int = 600
-    BOT_CIRCUIT_FETCH_THRESHOLD: int = 5
-    BOT_CIRCUIT_LLM_THRESHOLD: int = 5
-    BOT_CIRCUIT_OPEN_SEC: int = 1800
-    BOT_MAX_ENRICH_URLS: int = 2
-    BOT_DANAWA_DETAIL_DELAY_SEC: float = 2.0
-    BOT_DANAWA_DETAIL_MAX_CHARS: int = 6000
-    BOT_BULK_MAX_INFLIGHT: int = 5
-    BOT_DDG_TIMEOUT_SEC: float = 20.0
+    # 호출 횟수 제한 — 문서 작업(사용자·운영자 따로)과 로그인 시도(IP·계정별)
+    USER_JOB_RATE_LIMIT: int = 20
+    ADMIN_JOB_RATE_LIMIT: int = 120
+    JOB_RATE_WINDOW_SEC: int = 3600
+    LOGIN_IP_RATE_LIMIT: int = 10
+    LOGIN_ACCOUNT_RATE_LIMIT: int = 8
+    LOGIN_RATE_WINDOW_SEC: int = 600
 
     @field_validator("PAGE_CONFLICT_POLICY")
     @classmethod

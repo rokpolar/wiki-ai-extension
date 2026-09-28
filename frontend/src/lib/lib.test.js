@@ -109,3 +109,14 @@ describe("swipe", () => {
     expect(swipeDirection(100, 0, 200, 120)).toBe(0);
   });
 });
+
+describe("theme", () => {
+  it("follows the wiki skin-theme cookie", async () => {
+    const { wikiThemeFromCookie } = await import("../theme.js");
+    const cookie = (value) => `a=1; mwclientpreferences=${encodeURIComponent(value)}; b=2`;
+    expect(wikiThemeFromCookie(cookie("vector-feature-limited-width-clientpref~1!skin-theme~night"))).toBe("dark");
+    expect(wikiThemeFromCookie(cookie("skin-theme~day"))).toBe("light");
+    expect(wikiThemeFromCookie(cookie("skin-theme~os"))).toBe(null);
+    expect(wikiThemeFromCookie("a=1")).toBe(null);
+  });
+});

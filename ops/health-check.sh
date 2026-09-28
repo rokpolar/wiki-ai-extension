@@ -22,7 +22,7 @@ elif command -v docker >/dev/null 2>&1 && docker inspect -f '{{.State.Running}}'
 fi
 
 if command -v docker >/dev/null 2>&1; then
-  for svc in ai_extension_bot_worker ai_extension_registration_worker ai_extension_beat; do
+  for svc in ai_extension_worker ai_extension_registration_worker ai_extension_beat; do
     if docker inspect "${svc}" >/dev/null 2>&1; then
       test "$(docker inspect -f '{{.State.Running}}' "${svc}")" = "true"
     fi

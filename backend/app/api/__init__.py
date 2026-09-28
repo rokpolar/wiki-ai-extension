@@ -1,6 +1,6 @@
 """HTTP 라우터 모음. API는 모두 /api 아래에 있고, 그 밖의 GET 경로는 SPA 화면이다."""
 
-from app.api import admin, auth, documents, drafts, spa, system
+from app.api import admin, auth, documents, drafts, spa, system, wiki_chrome
 
 ROUTERS = (
     system.router,
@@ -8,6 +8,7 @@ ROUTERS = (
     documents.router,
     drafts.router,
     admin.router,
+    wiki_chrome.router,
     spa.router,
 )
 

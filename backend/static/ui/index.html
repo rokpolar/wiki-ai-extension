@@ -10,25 +10,21 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{AI_EXTENSION_BASE}}/static/apple-touch-icon.png" />
     <script>
       // 베이스 경로는 서버가 채운다. 테마는 첫 페인트 전에 적용해 깜빡임을 막는다
-      // (src/theme.js의 resolveInitialTheme과 같은 순서: 저장값 → 위키 쿠키 → 시스템 설정)
+      // (src/theme.js와 같은 규칙: 위키 skin-theme 쿠키 → 시스템 설정)
       window.AI_EXTENSION_BASE = "{{AI_EXTENSION_BASE}}";
       (function () {
-        var theme = null;
+        var match = document.cookie.match(/(?:^|;\s*)mwclientpreferences=([^;]*)/);
+        var pref = null;
         try {
-          theme = localStorage.getItem("ai-extension-theme");
+          pref = match && decodeURIComponent(match[1]).match(/(?:^|!)skin-theme~(night|day)(?:!|$)/);
         } catch (e) {}
-        if (theme !== "light" && theme !== "dark") {
-          var match = document.cookie.match(/(?:^|;\s*)mwclientpreferences=([^;]*)/);
-          var pref = match && decodeURIComponent(match[1]).match(/skin-theme~(night|day)/);
-          theme = pref
-            ? pref[1] === "night" ? "dark" : "light"
-            : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
-        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.theme = pref
+          ? pref[1] === "night" ? "dark" : "light"
+          : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       })();
     </script>
-    <script type="module" crossorigin src="{{AI_EXTENSION_BASE}}/static/ui/assets/index-BVaWzvW-.js"></script>
-    <link rel="stylesheet" crossorigin href="{{AI_EXTENSION_BASE}}/static/ui/assets/index-D_g02RNB.css">
+    <script type="module" crossorigin src="{{AI_EXTENSION_BASE}}/static/ui/assets/index-WPmtngd-.js"></script>
+    <link rel="stylesheet" crossorigin href="{{AI_EXTENSION_BASE}}/static/ui/assets/index-CkqKmfJT.css">
     <link rel="preload" href="{{AI_EXTENSION_BASE}}/static/ui/assets/NotoSans-Latin-BuKNhM-z.woff2" as="font" type="font/woff2" crossorigin>
   </head>
   <body>

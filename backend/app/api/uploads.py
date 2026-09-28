@@ -1,7 +1,7 @@
 """업로드 이미지 검증·변환.
 
 AI 전송용은 base64 문자열로, 임시저장용은 원본 바이트로 담는다. 검증 규칙(장수·크기·MIME)은 같다.
-검증에 실패하면 ApiError(400)를 던진다. 엔드포인트가 동기 함수라 파일을 동기로 읽는다.
+형식은 파일 내용(시그니처)으로만 판별한다. 검증에 실패하면 ApiError(400)를 던진다. 엔드포인트가 동기 함수라 파일을 동기로 읽는다.
 """
 
 from __future__ import annotations
@@ -31,7 +31,15 @@ def _read(upload: UploadFile, label: str) -> tuple[bytes, str]:
         raise ApiError(
             400, "IMAGE_TOO_LARGE", f"{label} '{upload.filename}' 크기가 {max_mb}MB를 초과합니다."
         )
-    return content, detect_image_mime(content, upload.content_type)
+    mime = detect_image_mime(content)
+    if mime is None:
+        raise ApiError(
+            400,
+            "INVALID_IMAGE",
+            f"{label} '{upload.filename}'은 지원하지 않는 형식입니다. "
+            "PNG, JPEG, GIF, WEBP만 올릴 수 있습니다.",
+        )
+    return content, mime
 
 
 def _read_one(upload: UploadFile | None, *, label: str, as_base64: bool) -> dict | None:

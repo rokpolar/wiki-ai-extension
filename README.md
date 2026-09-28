@@ -7,17 +7,16 @@
 
 ```
 브라우저(Svelte SPA) → FastAPI(/api) → Celery(Redis) → OpenRouter → MediaWiki
-                                     ↘ 부품 수집 봇(bot_ingest 큐) · 가입 자동 승인(registration 큐)
+                                     ↘ 가입 자동 승인(registration 큐)
 ```
 
 | 경로 | 내용 |
 | --- | --- |
 | `backend/app/api` | HTTP 라우터 (`/api/*`, `/health`, SPA 화면 경로) |
-| `backend/app/services` | 인증·권한, 작업 등록/재시도, 틀 목록, 작업 상태 |
+| `backend/app/services` | 인증·권한, 호출 횟수 제한, 작업 등록/재시도, 틀 목록, 작업 상태 |
 | `backend/app/tasks` | 문서 작업(생성·수정·디시 가져오기) Celery 태스크 |
-| `backend/app/integrations` | MediaWiki, 디시인사이드, 외부 HTTP(SSRF 방어), URL 텍스트 추출 |
+| `backend/app/integrations` | MediaWiki(위키 상단 바 포함), 디시인사이드, 외부 HTTP(SSRF 방어) |
 | `backend/app/storage` | Redis 저장소 (작업 기록, 임시저장, 사용량, 운영자 로그) |
-| `backend/app/bot` | 다나와 기반 부품 초안 수집 봇 |
 | `backend/app/registration` | 디시 갤러리 글 기반 신규 가입 자동 승인 |
 | `backend/app/core` | 설정(`config.py`), Redis 클라이언트, Redis 키 목록(`keys.py`), 오류 타입 |
 | `frontend/src` | Svelte 5 UI (`pages/`, `components/`, 상태 모듈 `lib/*.svelte.js`) |
@@ -30,7 +29,9 @@
 - 위키 계정으로 로그인합니다 (아이디·비밀번호 또는 브라우저의 위키 로그인 쿠키).
 - `pending` 그룹 사용자는 운영자 목록에 있어도 사용할 수 없습니다.
 - 위키에서 계정 상태를 확인할 수 없으면 요청을 거부합니다(503).
-- 운영자는 `sysop`·`bureaucrat` 그룹이거나 `ADMIN_USERNAMES`에 있는 사용자입니다. 운영자만 디시 가져오기, 실패 대기열, 대시보드, 봇 초안을 쓸 수 있습니다.
+- 운영자는 `sysop`·`bureaucrat` 그룹이거나 `ADMIN_USERNAMES`에 있는 사용자입니다. 운영자만 디시 가져오기, 실패 대기열, 대시보드를 쓸 수 있습니다.
+- 로그인 시도는 IP·계정별로, 문서 작업은 사용자별로 횟수를 제한합니다 (`*_RATE_LIMIT`). Redis에 닿지 않으면 요청을 거부합니다.
+- 화면 맨 위에는 위키 대문의 Vector 상단 바를 그대로 가져와 씁니다. 검색, 사용자 메뉴, 로그아웃, 테마는 위키 기능을 따릅니다.
 
 ## 로컬 개발
 
@@ -41,7 +42,7 @@ python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cp ../.env.example .env        # MW_SITE_URL, OPENROUTER_API_KEY 등 입력
 .venv/bin/uvicorn app.main:app --reload            # http://127.0.0.1:8000
 # macOS에서는 기본 prefork 풀이 동작하지 않으므로 --pool=solo를 쓴다
-.venv/bin/celery -A app.celery_app worker -Q celery,bot_ingest,registration --pool=solo
+.venv/bin/celery -A app.celery_app worker -Q celery,registration --pool=solo
 
 # 프런트엔드 (Node 22) — /api·/static은 8000번 백엔드로 프록시된다
 cd frontend
@@ -79,7 +80,6 @@ UI를 고쳤으면 `frontend`에서 `npm run build`를 실행하고, 바뀐 `bac
 | --- | --- |
 | `api` | 웹 서버. `127.0.0.1:49215`로만 열리고, 호스트의 nginx가 `/ai-extension/`으로 프록시합니다. |
 | `worker` | 문서 작업 |
-| `bot_worker` | 부품 수집 봇 |
 | `registration_worker` | 가입 자동 승인 |
 | `beat` | 주기 작업 스케줄러 |
 | `redis` | 큐·저장소 |
@@ -98,8 +98,8 @@ UI를 고쳤으면 `frontend`에서 `npm run build`를 실행하고, 바뀐 `bac
 | `AI_EXTENSION_BASE_PATH` | 공개 경로 접두사 (예: `/ai-extension`) |
 | `ADMIN_USERNAMES` | 추가 운영자 (쉼표 구분) |
 | `PAGE_CONFLICT_POLICY` | 같은 제목 문서가 있을 때: `reject`·`suffix`·`append`·`overwrite` |
-| `BOT_*` | 부품 수집 봇 (모델, 일일 호출 한도, 주기) |
-| `AUTO_APPROVAL_*`, `MW_APPROVAL_*` | 가입 자동 승인 (처음에는 `AUTO_APPROVAL_DRY_RUN=true`) |
+| `USER_JOB_RATE_LIMIT`, `LOGIN_*_RATE_LIMIT` 등 | 호출 횟수 제한 |
+| `AUTO_APPROVAL_*`, `MW_APPROVAL_*` | 가입 자동 승인 (처음에는 `AUTO_APPROVAL_DRY_RUN=true`). 실제 승인에는 userrights 권한이 있는 Bot Password가 필요합니다. |
 
 ## API 요약
 
@@ -114,16 +114,15 @@ UI를 고쳤으면 `frontend`에서 `npm run build`를 실행하고, 바뀐 `bac
 | `/api/drafts` | 임시저장 (생성용·수정용 따로 관리) |
 | `/api/admin/queue/*` | 실패 작업 목록·재시도·삭제 |
 | `/api/admin/dashboard/*` | 호출량 통계, 작업 기록, 로그 |
-| `/api/admin/bot/*` | 봇 상태·시작·중지, 초안 승인·거절·재수집 |
+| `GET /api/wiki-chrome/header` | 위키 상단 바 HTML (위키 로그인 쿠키 반영) |
 | `GET /health` | 헬스 체크 (인증 없음) |
 
 ## 운영 도구
 
 ```bash
 cd backend
-.venv/bin/python -m app.cli.bot once           # 봇 1사이클 (source 파싱 → 제품 1건 ingest)
-.venv/bin/python -m app.cli.bot drain          # 오늘 호출 한도까지 계속
 .venv/bin/python -m app.cli.approval_check <data-uid>   # 갤로그 활동량 확인
+.venv/bin/python -m app.cli.migrate_redis_keys          # 리팩토링 전 Redis 키 이름을 새 이름으로 이전 (1회)
 ```
 
 `tools/`의 스크립트:

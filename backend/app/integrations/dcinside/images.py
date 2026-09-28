@@ -62,10 +62,14 @@ def download_images(images: list[DcImage], client: DcClient) -> tuple[list[dict]
         except DcFetchError as exc:
             warnings.append(f"이미지 {image.order} 다운로드 실패: {exc}")
             continue
+        mime = detect_image_mime(response.content)
+        if mime is None:
+            warnings.append(f"이미지 {image.order}은 지원하지 않는 형식이라 건너뜀")
+            continue
         downloaded.append(
             {
                 "order": image.order,
-                "mime": detect_image_mime(response.content, response.headers.get("content-type")),
+                "mime": mime,
                 "base64": base64.b64encode(response.content).decode("ascii"),
                 "filename": image.filename or f"dc_image_{image.order + 1}.jpg",
                 "alt": image.alt,

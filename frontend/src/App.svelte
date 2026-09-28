@@ -12,15 +12,13 @@
   import PendingApprovalScreen from "./components/PendingApprovalScreen.svelte";
   import SessionExpiredScreen from "./components/SessionExpiredScreen.svelte";
   import SideNav from "./components/SideNav.svelte";
-  import ThemeToggleButton from "./components/ThemeToggleButton.svelte";
+  import WikiHeader from "./components/WikiHeader.svelte";
   import { base } from "./lib/api.js";
   import { loadCatalog } from "./lib/catalog.svelte.js";
   import { drafts, loadDraft, openDraftPanel, refreshDrafts, saveDraft } from "./lib/drafts.svelte.js";
   import { DRAFT_APPEND, DRAFT_GENERATE } from "./lib/forms.svelte.js";
-  import { WIKI_HOME } from "./lib/links.js";
   import { navigate, queryParam, router, startRouter } from "./lib/router.svelte.js";
   import {
-    ROUTE_ADMIN_BOT_DRAFTS,
     ROUTE_ADMIN_DASHBOARD,
     ROUTE_ADMIN_QUEUE,
     ROUTE_APPEND,
@@ -46,8 +44,7 @@
   const LAZY_PAGES = {
     [ROUTE_DCIMPORT]: () => import("./pages/DcImportPage.svelte"),
     [ROUTE_ADMIN_QUEUE]: () => import("./pages/AdminQueuePage.svelte"),
-    [ROUTE_ADMIN_DASHBOARD]: () => import("./pages/AdminDashboardPage.svelte"),
-    [ROUTE_ADMIN_BOT_DRAFTS]: () => import("./pages/BotDraftsPage.svelte")
+    [ROUTE_ADMIN_DASHBOARD]: () => import("./pages/AdminDashboardPage.svelte")
   };
   // 폼 화면은 tool-layout 격자 안에 둔다
   const TOOL_LAYOUT_ROUTES = new Set([ROUTE_HOME, ROUTE_APPEND, ROUTE_DCIMPORT, ROUTE_ADMIN_QUEUE]);
@@ -164,100 +161,104 @@
   <title>{documentTitleFor(router.route)}</title>
 </svelte:head>
 
-{#snippet loadingScreen()}
-  <main class="login-page">
-    <section class="login-panel">
-      <p class="lede" role="status">불러오는 중...</p>
-    </section>
-  </main>
-{/snippet}
+<div class="app-frame">
+  <WikiHeader />
 
-{#if !session.checked}
-  {@render loadingScreen()}
-{:else if user && !user.is_approved}
-  <PendingApprovalScreen username={user.username} onLogout={onLogout} />
-{:else if router.route === ROUTE_LOGIN}
-  <LoginPage {onLoggedIn} />
-{:else if !user && session.error}
-  <SessionExpiredScreen
-    message={`서버에 연결하지 못했습니다. ${session.error}`}
-    actionLabel="다시 시도"
-    onAction={boot}
-  />
-{:else if !user || session.expired}
-  <SessionExpiredScreen onAction={goToLogin} />
-{:else}
-  <div class="app-shell">
-    <SideNav
-      {navItems}
-      route={router.route}
-      pageHeading={pageHeadingFor(router.route)}
-      username={user.username}
-      draftCount={drafts.type === draftType ? drafts.items.length : 0}
-      draftSaving={drafts.saving}
-      blinkDraftSave={task.blinkDraftSave}
-      onOpenDrafts={() => openDraftPanel(draftType)}
-      onSaveDraft={() => saveDraft(draftType)}
-      {onLogout}
-    />
-
-    <main class="workspace">
-      <div
-        class="workspace-stage"
-        role="region"
-        aria-label="문서 작업 화면"
-        ontouchstart={onTouchStart}
-        ontouchend={onTouchEnd}
-        ontouchcancel={() => (swipeStart = null)}
-      >
-        {#key router.route}
-          <div
-            class="route-view"
-            in:swipeIn={{ direction: router.direction, duration: motionDuration }}
-            out:swipeOut={{ direction: router.direction, duration: motionDuration }}
-          >
-            <header class="page-header">
-              <div>
-                <h1>{pageHeadingFor(router.route)}</h1>
-              </div>
-              <div class="header-actions">
-                <ThemeToggleButton />
-                <a class="wiki-back-btn" href={WIKI_HOME}>sffwiki로 돌아가기</a>
-              </div>
-            </header>
-
-            {#snippet page()}
-              {#if router.route === ROUTE_APPEND}
-                <AppendPage />
-              {:else if router.route in LAZY_PAGES}
-                {#await loadPage(router.route)}
-                  <p class="lede" role="status">화면을 불러오는 중...</p>
-                {:then Page}
-                  <Page />
-                {:catch}
-                  <div class="notice error" role="alert">
-                    화면을 불러오지 못했습니다. 새로고침해 주세요.
-                  </div>
-                {/await}
-              {:else}
-                <GeneratePage />
-              {/if}
-            {/snippet}
-
-            {#if TOOL_LAYOUT_ROUTES.has(router.route)}
-              <section class="tool-layout">{@render page()}</section>
-            {:else}
-              {@render page()}
-            {/if}
-          </div>
-        {/key}
-      </div>
-    </main>
-
-    <MobileTabNav {navItems} route={router.route} />
-
-    {#if drafts.open}
-      <DraftPanel kindLabel={draftType === DRAFT_APPEND ? "기존 문서 수정" : "새 문서 생성"} onLoad={onLoadDraft} />
+  {#if router.route === ROUTE_LOGIN}
+    {#if session.checked && user && !user.is_approved}
+      <PendingApprovalScreen username={user.username} {onLogout} />
+    {:else}
+      <LoginPage {onLoggedIn} />
     {/if}
-  </div>
-{/if}
+  {:else}
+    <div class="app-shell">
+      <SideNav
+        {navItems}
+        route={router.route}
+        pageHeading={pageHeadingFor(router.route)}
+        showActions={inApp}
+        draftCount={drafts.type === draftType ? drafts.items.length : 0}
+        draftSaving={drafts.saving}
+        blinkDraftSave={task.blinkDraftSave}
+        onOpenDrafts={() => openDraftPanel(draftType)}
+        onSaveDraft={() => saveDraft(draftType)}
+      />
+
+      <main class="workspace">
+        {#if !session.checked}
+          <div class="route-view workspace-loading">
+            <p class="lede" role="status">불러오는 중...</p>
+          </div>
+        {:else if user && !user.is_approved}
+          <PendingApprovalScreen username={user.username} {onLogout} />
+        {:else if !user && session.error}
+          <SessionExpiredScreen
+            message={`서버에 연결하지 못했습니다. ${session.error}`}
+            actionLabel="다시 시도"
+            onAction={boot}
+          />
+        {:else if !user || session.expired}
+          <SessionExpiredScreen onAction={goToLogin} />
+        {:else}
+          <div
+            class="workspace-stage"
+            role="region"
+            aria-label="문서 작업 화면"
+            ontouchstart={onTouchStart}
+            ontouchend={onTouchEnd}
+            ontouchcancel={() => (swipeStart = null)}
+          >
+            {#key router.route}
+              <div
+                class="route-view"
+                in:swipeIn={{ direction: router.direction, duration: motionDuration }}
+                out:swipeOut={{ direction: router.direction, duration: motionDuration }}
+              >
+                <header class="page-header">
+                  <div>
+                    <h1>{pageHeadingFor(router.route)}</h1>
+                  </div>
+                </header>
+
+                {#snippet page()}
+                  {#if router.route === ROUTE_APPEND}
+                    <AppendPage />
+                  {:else if router.route in LAZY_PAGES}
+                    {#await loadPage(router.route)}
+                      <p class="lede" role="status">화면을 불러오는 중...</p>
+                    {:then Page}
+                      <Page />
+                    {:catch}
+                      <div class="notice error" role="alert">
+                        화면을 불러오지 못했습니다. 새로고침해 주세요.
+                      </div>
+                    {/await}
+                  {:else}
+                    <GeneratePage />
+                  {/if}
+                {/snippet}
+
+                {#if TOOL_LAYOUT_ROUTES.has(router.route)}
+                  <section class="tool-layout">{@render page()}</section>
+                {:else}
+                  {@render page()}
+                {/if}
+              </div>
+            {/key}
+          </div>
+        {/if}
+      </main>
+
+      {#if inApp}
+        <MobileTabNav {navItems} route={router.route} />
+      {/if}
+
+      {#if drafts.open}
+        <DraftPanel
+          kindLabel={draftType === DRAFT_APPEND ? "기존 문서 수정" : "새 문서 생성"}
+          onLoad={onLoadDraft}
+        />
+      {/if}
+    </div>
+  {/if}
+</div>

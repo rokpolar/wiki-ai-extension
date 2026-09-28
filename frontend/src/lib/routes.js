@@ -10,7 +10,6 @@ export const ROUTE_DCIMPORT = "/dcimport";
 export const ROUTE_LOGIN = "/login";
 export const ROUTE_ADMIN_QUEUE = "/admin/queue";
 export const ROUTE_ADMIN_DASHBOARD = "/admin/dashboard";
-export const ROUTE_ADMIN_BOT_DRAFTS = "/admin/bot-drafts";
 
 export const ALL_ROUTES = [
   ROUTE_HOME,
@@ -18,8 +17,7 @@ export const ALL_ROUTES = [
   ROUTE_APPEND,
   ROUTE_DCIMPORT,
   ROUTE_ADMIN_QUEUE,
-  ROUTE_ADMIN_DASHBOARD,
-  ROUTE_ADMIN_BOT_DRAFTS
+  ROUTE_ADMIN_DASHBOARD
 ];
 
 const USER_NAV = [
@@ -32,7 +30,6 @@ const ADMIN_NAV = [
   { path: ROUTE_DCIMPORT, label: "디시에서 불러오기", shortLabel: "DC 불러오기", icon: "download" },
   USER_NAV[1],
   { path: ROUTE_ADMIN_DASHBOARD, label: "대시보드", shortLabel: "대시보드", icon: "chart" },
-  { path: ROUTE_ADMIN_BOT_DRAFTS, label: "봇 초안", shortLabel: "봇 초안", icon: "chart" },
   { path: ROUTE_ADMIN_QUEUE, label: "실패 대기열", shortLabel: "대기열", icon: "chart" }
 ];
 
@@ -42,8 +39,7 @@ const ROUTE_ORDER = {
   [ROUTE_DCIMPORT]: 1,
   [ROUTE_APPEND]: 2,
   [ROUTE_ADMIN_QUEUE]: 3,
-  [ROUTE_ADMIN_BOT_DRAFTS]: 4,
-  [ROUTE_ADMIN_DASHBOARD]: 5
+  [ROUTE_ADMIN_DASHBOARD]: 4
 };
 
 const DOCUMENT_TITLES = {
@@ -51,15 +47,13 @@ const DOCUMENT_TITLES = {
   [ROUTE_DCIMPORT]: "AI Extension - 디시 import",
   [ROUTE_APPEND]: "AI Extension - 문서 수정",
   [ROUTE_ADMIN_QUEUE]: "AI Extension - 실패 대기열",
-  [ROUTE_ADMIN_DASHBOARD]: "AI Extension - 운영자 대시보드",
-  [ROUTE_ADMIN_BOT_DRAFTS]: "AI Extension - 봇 초안"
+  [ROUTE_ADMIN_DASHBOARD]: "AI Extension - 운영자 대시보드"
 };
 
 const PAGE_HEADINGS = {
   [ROUTE_DCIMPORT]: "디시인사이드 import",
   [ROUTE_APPEND]: "기존 문서 수정",
   [ROUTE_ADMIN_QUEUE]: "실패 대기열",
-  [ROUTE_ADMIN_BOT_DRAFTS]: "봇 수집 초안",
   [ROUTE_ADMIN_DASHBOARD]: "운영자 대시보드"
 };
 

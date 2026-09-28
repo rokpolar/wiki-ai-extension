@@ -12,6 +12,7 @@ import shutil
 import time
 from pathlib import Path
 
+from app.content.images import SAFE_IMAGE_MIMES
 from app.core import keys
 from app.core.config import settings
 from app.core.redis import get_redis
@@ -150,8 +151,10 @@ def get_image_file(draft: dict, image_id: str) -> tuple[Path, str] | None:
         path = _image_path(
             draft["username"], draft["draft_id"], image_id, image.get("filename", "image.jpg")
         )
-        if path.exists():
-            return path, image.get("mime") or "application/octet-stream"
+        mime = image.get("mime")
+        # 허용된 이미지 형식만 내려준다 (저장 당시 검증을 우회한 레코드 대비)
+        if path.exists() and mime in SAFE_IMAGE_MIMES:
+            return path, mime
         return None
     return None
 

@@ -54,7 +54,10 @@ def test_download_images_collects_warnings(responses, monkeypatch):
     responses.extend(
         [
             FetchResult(
-                url="a", status=200, headers={"content-type": "image/png"}, content=b"\x89PNG"
+                url="a",
+                status=200,
+                headers={"content-type": "image/png"},
+                content=b"\x89PNG\r\n\x1a\n",
             ),
             FetchError("RESPONSE_TOO_LARGE", "too big"),
         ]
@@ -68,3 +71,13 @@ def test_download_images_collects_warnings(responses, monkeypatch):
     assert downloaded[0]["mime"] == "image/png"
     assert len(warnings) == 2
     assert "3장 중 2장" in warnings[-1]
+
+
+def test_download_images_skips_non_image_responses(responses):
+    responses.append(
+        FetchResult(url="a", status=200, headers={"content-type": "image/jpeg"}, content=b"<html>")
+    )
+    image = DcImage(url="https://dcimg1.dcinside.co.kr/viewimage.php?no=1", order=0)
+    downloaded, warnings = download_images([image], DcClient())
+    assert downloaded == []
+    assert "지원하지 않는 형식" in warnings[0]

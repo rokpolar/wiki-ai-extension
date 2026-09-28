@@ -10,8 +10,6 @@ from app.core.config import settings
 from app.core.redis import get_redis
 from app.storage.admin_logs import append_admin_log
 
-BOT_JOB_TYPE = "bot_ingest"
-
 
 def _retention_sec() -> int:
     return settings.ADMIN_STATS_RETENTION_DAYS * 24 * 3600
@@ -66,12 +64,6 @@ def record_openrouter_call(
         pipe.hincrby(calls_key, "completion_tokens", completion_tokens)
     pipe.expire(calls_key, ttl)
 
-    if job_type == BOT_JOB_TYPE:
-        bot_key = keys.stats_bot_calls(day)
-        pipe.hincrby(bot_key, "total", 1)
-        pipe.hincrby(bot_key, outcome, 1)
-        pipe.expire(bot_key, ttl)
-
     models_key = keys.stats_models(day)
     pipe.hincrby(models_key, model, 1)
     pipe.expire(models_key, ttl)
@@ -104,42 +96,6 @@ def get_models_for_task(task_id: str | None) -> list[str]:
     if not task_id:
         return []
     return sorted(get_redis().smembers(keys.stats_task_models(task_id)) or [])
-
-
-# ─── 봇 ingest 예산 ────────────────────────────────────────────────────────
-
-
-def get_bot_ingest_calls_today() -> dict[str, int]:
-    return _int_hash(keys.stats_bot_calls(_today()))
-
-
-def bot_ingest_budget_remaining() -> int:
-    used = get_bot_ingest_calls_today().get("total", 0)
-    return max(0, settings.BOT_INGEST_DAILY_CALL_LIMIT - used)
-
-
-def record_bot_ingest_skip(reason: str) -> None:
-    key = keys.stats_bot_skips(_today())
-    client = get_redis()
-    client.hincrby(key, reason, 1)
-    client.expire(key, _retention_sec())
-
-
-def get_bot_ingest_calls_summary() -> dict[str, Any]:
-    """오늘의 봇 호출 수·남은 예산·건너뜀 사유 요약."""
-    calls = get_bot_ingest_calls_today()
-    used = calls.get("total", 0)
-    return {
-        "daily_limit": settings.BOT_INGEST_DAILY_CALL_LIMIT,
-        "calls_today": used,
-        "remaining": max(0, settings.BOT_INGEST_DAILY_CALL_LIMIT - used),
-        "success": calls.get("success", 0),
-        "error": calls.get("error", 0),
-        "skips": _int_hash(keys.stats_bot_skips(_today())),
-    }
-
-
-# ─── 대시보드 ──────────────────────────────────────────────────────────────
 
 
 def get_dashboard_stats(*, days: int = 30) -> dict[str, Any]:

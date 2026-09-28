@@ -1,9 +1,7 @@
 <script>
   // 운영자 대시보드 — OpenRouter 호출량, 모델별 사용량, 작업 기록, 작업 로그
-  import Link from "../components/Link.svelte";
   import { api, errorText } from "../lib/api.js";
   import { formatTime } from "../lib/format.js";
-  import { ROUTE_ADMIN_BOT_DRAFTS } from "../lib/routes.js";
 
   const periodOptions = [
     { days: 1, label: "오늘" },
@@ -117,12 +115,6 @@
             <span class="stat-label">오늘 호출</span>
             <strong class="stat-value">{stats.today.calls}</strong>
           </div>
-          {#if stats.bot_ingest}
-          <div class="stat-card">
-            <span class="stat-label">봇 API</span>
-            <strong class="stat-value">{stats.bot_ingest.calls_today} / {stats.bot_ingest.daily_limit}</strong>
-          </div>
-          {/if}
           <div class="stat-card">
             <span class="stat-label">성공</span>
             <strong class="stat-value">{stats.today.success}</strong>
@@ -136,13 +128,6 @@
             <strong class="stat-value">{stats.today.rate_limit}</strong>
           </div>
         </div>
-
-        {#if stats.bot_ingest}
-        <p class="dashboard-lede">
-          <Link to={ROUTE_ADMIN_BOT_DRAFTS}>봇 수집 초안 검토</Link>
-          — 검토 대기 {stats.bot_ingest.drafts?.pending_review ?? 0}건
-        </p>
-        {/if}
 
         <div class="bar-chart" aria-label="일별 OpenRouter 호출량">
           {#each stats.daily as day}

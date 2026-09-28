@@ -10,6 +10,7 @@ from kombu.exceptions import OperationalError
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.schemas import GenerateResponse
+from app.services import rate_limit
 from app.services.templates import validate_template_allowed
 from app.storage.jobs import (
     RETRYABLE_STATUSES,
@@ -61,6 +62,7 @@ def enqueue_job(session: dict, job_type: str, **fields) -> GenerateResponse:
     ensure_openrouter_configured()
     if job_type != JOB_APPEND:
         ensure_template_allowed(fields.get("template_name"))
+    rate_limit.check_job(session)
 
     payload = build_task_payload(job_type=job_type, session=session, **fields)
     try:

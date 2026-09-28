@@ -1,27 +1,24 @@
 <script>
   /**
-   * 좌측 레일 — 로고, 사용자 카드(보관함·임시저장), 작업 상태, 메뉴.
+   * 좌측 레일 — 임시저장·보관함, 작업 상태, 도구 메뉴.
+   * 로고·검색·사용자 메뉴·로그아웃은 위쪽 위키 헤더가 맡는다.
    * 활성 메뉴 뒤의 인디케이터는 활성 링크의 실제 위치·크기를 재서 옮긴다.
    */
   import { tick } from "svelte";
 
-  import { LOGO_URL, WIKI_HOME } from "../lib/links.js";
-  import { ROUTE_HOME } from "../lib/routes.js";
   import Link from "./Link.svelte";
   import StatusPanel from "./StatusPanel.svelte";
-  import ThemeToggleButton from "./ThemeToggleButton.svelte";
 
   let {
     navItems,
     route,
     pageHeading,
-    username,
+    showActions = true,
     draftCount = 0,
     draftSaving = false,
     blinkDraftSave = 0,
     onOpenDrafts,
-    onSaveDraft,
-    onLogout
+    onSaveDraft
   } = $props();
 
   let navEl = $state();
@@ -67,44 +64,29 @@
 </script>
 
 <aside class="wiki-rail" aria-label="도구 내비게이션">
-  <div class="rail-top">
-    <Link class="site-wordmark" to={ROUTE_HOME}>
-      <img class="site-logo-icon" src={LOGO_URL} alt="" width="40" height="40" />
-      <span class="site-wordmark-title">sffwiki AI Extension</span>
-    </Link>
-    <div class="rail-header-actions">
-      <p class="rail-page-title">{pageHeading}</p>
-      <div class="rail-header-buttons">
-        <ThemeToggleButton />
-        <a class="wiki-back-btn" href={WIKI_HOME}>sffwiki로 돌아가기</a>
+  {#if showActions}
+    <div class="user-card">
+      <div class="user-card-actions">
+        <button type="button" class="draft-list-btn" onclick={onOpenDrafts}>
+          보관함{draftCount ? ` (${draftCount})` : ""}
+        </button>
+        <button
+          type="button"
+          class="draft-save-btn"
+          class:draft-save-btn-blink={blinking}
+          onanimationend={() => (blinking = false)}
+          onclick={onSaveDraft}
+          disabled={draftSaving}
+        >
+          {draftSaving ? "저장 중" : "임시저장"}
+        </button>
       </div>
     </div>
-  </div>
 
-  <div class="user-card">
-    <div class="user-card-head">
-      <p class="user-card-name" title={username}>{username}</p>
-      <button type="button" class="user-logout-btn" onclick={onLogout}>로그아웃</button>
-    </div>
-    <div class="user-card-actions">
-      <button type="button" class="draft-list-btn" onclick={onOpenDrafts}>
-        보관함{draftCount ? ` (${draftCount})` : ""}
-      </button>
-      <button
-        type="button"
-        class="draft-save-btn"
-        class:draft-save-btn-blink={blinking}
-        onanimationend={() => (blinking = false)}
-        onclick={onSaveDraft}
-        disabled={draftSaving}
-      >
-        {draftSaving ? "저장 중" : "임시저장"}
-      </button>
-    </div>
-  </div>
+    <StatusPanel />
+  {/if}
 
-  <StatusPanel />
-
+  <p class="rail-menu-heading">도구</p>
   <nav class="side-nav" bind:this={navEl}>
     <div
       class="side-nav-indicator"
@@ -113,9 +95,18 @@
       aria-hidden="true"
     ></div>
     {#each navItems as item (item.path)}
-      <Link to={item.path} class={route === item.path ? "active" : ""} aria-current={route === item.path ? "page" : undefined}>
+      <Link
+        to={item.path}
+        class={route === item.path ? "active" : ""}
+        aria-current={route === item.path ? "page" : undefined}
+      >
         {item.label}
       </Link>
     {/each}
   </nav>
+
+  <!-- 모바일에서는 레일 맨 위에 현재 화면 제목을 보여 준다 -->
+  <div class="rail-top">
+    <p class="rail-page-title">{pageHeading}</p>
+  </div>
 </aside>

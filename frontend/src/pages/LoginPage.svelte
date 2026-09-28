@@ -1,7 +1,6 @@
 <script>
   // 위키 계정 로그인 화면
   import BrandLogo from "../components/BrandLogo.svelte";
-  import FloatingActions from "../components/FloatingActions.svelte";
   import { errorText } from "../lib/api.js";
   import { login } from "../lib/session.svelte.js";
 
@@ -27,8 +26,6 @@
     }
   }
 </script>
-
-<FloatingActions />
 
 <main class="login-page">
   <section class="login-panel">

@@ -34,7 +34,6 @@ def extract_template_fields(
     images: list[dict] | None = None,
     templatedata: dict | None = None,
     progress: TaskProgress | None = None,
-    llm_profile: str = "default",
 ) -> dict:
     """OpenRouter로 틀 필드와 본문 위키텍스트 JSON을 생성한다."""
     settings.validate_openrouter_key()
@@ -60,7 +59,6 @@ def extract_template_fields(
             "title, fields, body_wikitext 키를 가진 순수 JSON만 다시 출력하라."
         ),
         progress=progress,
-        llm_profile=llm_profile,
     )
 
 

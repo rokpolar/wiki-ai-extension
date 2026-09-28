@@ -47,3 +47,14 @@ def test_too_large_image_labels(monkeypatch):
         read_images([], _upload("rep.png"), as_base64=True)
     assert exc_info.value.code == "IMAGE_TOO_LARGE"
     assert exc_info.value.message.startswith("대표 이미지 'rep.png'")
+
+
+def test_non_image_content_is_rejected_even_with_image_content_type():
+    fake = UploadFile(
+        filename="x.png",
+        file=io.BytesIO(b"<svg onload=alert(1)>"),
+        headers={"content-type": "image/png"},
+    )
+    with pytest.raises(ApiError) as exc_info:
+        read_images([fake], None, as_base64=True)
+    assert exc_info.value.code == "INVALID_IMAGE"

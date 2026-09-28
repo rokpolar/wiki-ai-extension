@@ -1,7 +1,7 @@
 """Redis 키 이름 레지스트리.
 
 앱이 쓰는 모든 Redis 키는 여기서만 만든다. 모든 키는 `ai_extension:` 네임스페이스
-아래에 영역(session, job, draft, stats, log, bot, registration)별로 나뉜다.
+아래에 영역(session, job, draft, stats, log, ratelimit, registration)별로 나뉜다.
 Celery 자체 키(celery-task-meta-*, _kombu.*)는 Celery가 관리한다.
 """
 
@@ -76,14 +76,6 @@ def stats_calls(day: str) -> str:
     return _key("stats", "calls", day)
 
 
-def stats_bot_calls(day: str) -> str:
-    return _key("stats", "bot_calls", day)
-
-
-def stats_bot_skips(day: str) -> str:
-    return _key("stats", "bot_skips", day)
-
-
 def stats_models(day: str) -> str:
     return _key("stats", "models", day)
 
@@ -105,44 +97,11 @@ def admin_log(log_id: str) -> str:
 ADMIN_LOGS_INDEX = _key("admin_logs", "index")
 
 
-# ─── 부품 수집 봇 ──────────────────────────────────────────────────────────
-
-BOT_BULK_MODE = _key("bot", "bulk_mode")
-BOT_CIRCUIT_FETCH = _key("bot", "circuit", "fetch")
-BOT_CIRCUIT_LLM = _key("bot", "circuit", "llm")
-BOT_FAILURES_FETCH = _key("bot", "failures", "fetch")
-BOT_FAILURES_LLM = _key("bot", "failures", "llm")
-BOT_DRAFTED_TITLES = _key("bot", "drafted_titles")
-BOT_MANIFEST_VERSION = _key("bot", "manifest_version")
+# ─── 호출 횟수 제한 ────────────────────────────────────────────────────────
 
 
-def bot_source(source_id: str) -> str:
-    return _key("bot", "source", source_id)
-
-
-BOT_SOURCES_ALL = _key("bot", "sources", "all")
-BOT_SOURCES_PENDING = _key("bot", "sources", "pending")
-BOT_SOURCES_DLQ = _key("bot", "sources", "dlq")
-
-
-def bot_product(product_id: str) -> str:
-    return _key("bot", "product", product_id)
-
-
-BOT_PRODUCTS_ALL = _key("bot", "products", "all")
-BOT_PRODUCTS_PENDING = _key("bot", "products", "pending")
-BOT_PRODUCTS_DLQ = _key("bot", "products", "dlq")
-
-
-def bot_draft(draft_id: str) -> str:
-    return _key("bot", "draft", draft_id)
-
-
-def bot_drafts_by_status(status: str) -> str:
-    return _key("bot", "drafts", "status", status)
-
-
-BOT_DRAFTS_INDEX = _key("bot", "drafts", "index")
+def rate_limit(bucket: str) -> str:
+    return _key("ratelimit", bucket)
 
 
 # ─── 신규 가입 자동 승인 ───────────────────────────────────────────────────

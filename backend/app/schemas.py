@@ -62,52 +62,11 @@ class AdminTodayStats(BaseModel):
     by_model: dict[str, int] = Field(default_factory=dict)
 
 
-class BotIngestStatus(BaseModel):
-    daily_limit: int = 0
-    calls_today: int = 0
-    remaining: int = 0
-    success: int = 0
-    error: int = 0
-    skips: dict = Field(default_factory=dict)
-    circuits: dict = Field(default_factory=dict)
-    drafts: dict = Field(default_factory=dict)
-    sources: dict = Field(default_factory=dict)
-    products: dict = Field(default_factory=dict)
-    bulk_mode: bool = False
-
-
 class AdminDashboardStats(BaseModel):
     """운영자 대시보드 OpenRouter 통계 응답 형식이다."""
 
     today: AdminTodayStats
     daily: list[AdminDailyStats] = Field(default_factory=list)
-    bot_ingest: BotIngestStatus | None = None
-
-
-class BotDraftListItem(BaseModel):
-    draft_id: str
-    product_id: str = ""
-    source_id: str = ""
-    page_title: str = ""
-    template_name: str = ""
-    source_url: str = ""
-    status: str = ""
-    coverage_pct: float = 0
-    created_at: float | None = None
-    updated_at: float | None = None
-
-
-class BotDraftDetail(BotDraftListItem):
-    fields: dict = Field(default_factory=dict)
-    body_wikitext: str = ""
-    source_text_preview: str = ""
-    coverage: dict = Field(default_factory=dict)
-    published_url: str = ""
-    reject_reason: str = ""
-
-
-class BotDraftRejectRequest(BaseModel):
-    reason: str = ""
 
 
 class AdminJobRecord(AdminQueueJobInfo):

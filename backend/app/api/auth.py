@@ -6,6 +6,7 @@ from fastapi import APIRouter, Cookie, Form, Request, Response
 
 from app.core.errors import ApiError
 from app.integrations.mediawiki import WikiApiError
+from app.services import rate_limit
 from app.services.auth import (
     COOKIE_NAME,
     WikiAuthError,
@@ -24,8 +25,14 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 @router.post("/login")
-def login(response: Response, username: str = Form(...), password: str = Form(...)):
-    """위키 계정으로 로그인하고 세션 쿠키를 발급한다."""
+def login(
+    request: Request,
+    response: Response,
+    username: str = Form(...),
+    password: str = Form(...),
+):
+    """위키 계정으로 로그인하고 세션 쿠키를 발급한다. 시도 횟수는 IP·계정별로 제한한다."""
+    rate_limit.check_login(request, username)
     try:
         wiki_login = wiki_clientlogin(username, password)
     except WikiAuthError as exc:

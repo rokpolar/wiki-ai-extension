@@ -1,11 +1,9 @@
-"""운영자 API 테스트 — 권한, 실패 대기열 재시도, 대시보드, 봇 초안 검토."""
+"""운영자 API 테스트 — 권한, 실패 대기열 재시도, 대시보드."""
 
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.bot import drafts as bot_drafts
-from app.bot import products
 from app.storage.jobs import create_job, get_job, link_task, mark_failed
 
 ADMIN_GET_ROUTES = [
@@ -13,8 +11,6 @@ ADMIN_GET_ROUTES = [
     "/api/admin/dashboard/stats",
     "/api/admin/dashboard/jobs",
     "/api/admin/dashboard/logs",
-    "/api/admin/bot/status",
-    "/api/admin/bot/drafts",
 ]
 
 
@@ -86,80 +82,7 @@ def test_dashboard_jobs_filters(admin_client):
     assert body["items"][0]["username"] == "Alice"
 
 
-def test_dashboard_stats_includes_bot_status(admin_client):
+def test_dashboard_stats(admin_client):
     body = admin_client.get("/api/admin/dashboard/stats?days=3").json()
     assert len(body["daily"]) == 3
-    assert body["bot_ingest"]["products"]["total_products"] == 0
-
-
-def _pending_draft(title="MSI RTX 5070") -> tuple[dict, dict]:
-    product = products.upsert_product_candidate(
-        source_id="danawa-gpu-p1",
-        template="GPU",
-        page_title=title,
-        source_title=title,
-        source_specs_text="RTX 5070",
-    )
-    draft = bot_drafts.save_bot_draft(
-        product_id=product["product_id"],
-        source_id="danawa-gpu-p1",
-        page_title=title,
-        template_name="GPU",
-        fields={"제조사": "MSI"},
-        body_wikitext="",
-        source_url="https://example.com",
-        source_text="",
-        templatedata=None,
-    )
-    products.mark_product_draft_ready(product["product_id"], draft["draft_id"])
-    return product, draft
-
-
-def test_bot_draft_list_and_detail(admin_client):
-    _, draft = _pending_draft()
-    items = admin_client.get("/api/admin/bot/drafts?status=pending_review").json()
-    assert [item["draft_id"] for item in items] == [draft["draft_id"]]
-    detail = admin_client.get(f"/api/admin/bot/drafts/{draft['draft_id']}").json()
-    assert detail["fields"] == {"제조사": "MSI"}
-
-
-def test_bot_draft_approve_publishes_with_admin_session(admin_client):
-    _, draft = _pending_draft()
-    with patch(
-        "app.bot.review.publish_new_page",
-        return_value={"page_title": "MSI RTX 5070", "url": "https://wiki.test/x", "saved": True},
-    ) as publish:
-        response = admin_client.post(f"/api/admin/bot/drafts/{draft['draft_id']}/approve")
-    assert response.status_code == 200
-    assert response.json()["saved"] is True
-    assert publish.call_args.kwargs["wiki_username"] == "AdminUser"
-    assert bot_drafts.get_bot_draft(draft["draft_id"])["status"] == "published"
-
-
-def test_bot_draft_reject_requeues_product(admin_client):
-    product, draft = _pending_draft()
-    response = admin_client.post(
-        f"/api/admin/bot/drafts/{draft['draft_id']}/reject", json={"reason": "품질"}
-    )
-    assert response.status_code == 200
-    assert bot_drafts.get_bot_draft(draft["draft_id"])["status"] == "rejected"
-    assert products.get_product(product["product_id"])["status"] == "pending"
-
-
-def test_bot_reject_all(admin_client):
-    _pending_draft("A")
-    _pending_draft("B")
-    assert admin_client.post("/api/admin/bot/drafts/reject-all", json={}).json() == {
-        "ok": True,
-        "rejected": 2,
-    }
-    assert admin_client.get("/api/admin/bot/drafts?status=pending_review").json() == []
-
-
-def test_bot_start_and_stop(admin_client):
-    body = admin_client.post("/api/admin/bot/start").json()
-    assert body["bulk_mode"] is True
-    assert body["added_sources"] >= 1
-    assert admin_client.get("/api/admin/bot/status").json()["bulk_mode"] is True
-    admin_client.post("/api/admin/bot/stop")
-    assert admin_client.get("/api/admin/bot/status").json()["bulk_mode"] is False
+    assert "bot_ingest" not in body

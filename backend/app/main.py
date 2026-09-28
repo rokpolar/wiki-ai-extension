@@ -34,18 +34,6 @@ class CachedStaticFiles(StaticFiles):
         return response
 
 
-def _sync_bot_sources() -> None:
-    if not settings.BOT_INGEST_ENABLED:
-        return
-    from app.bot.sources import sync_manifest_to_redis
-
-    try:
-        if added := sync_manifest_to_redis():
-            logger.info("봇 source %d개를 Redis에 등록했습니다.", added)
-    except Exception:
-        logger.exception("봇 manifest 동기화 실패")
-
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logging.basicConfig(
@@ -55,7 +43,6 @@ async def lifespan(_app: FastAPI):
         logger.warning("OPENROUTER_API_KEY가 설정되지 않았습니다. 문서 작업 요청이 거부됩니다.")
     if not settings.MW_SITE_URL.strip():
         logger.warning("MW_SITE_URL이 설정되지 않았습니다. 위키 연동 API가 503을 반환합니다.")
-    _sync_bot_sources()
     yield
 
 
@@ -64,6 +51,10 @@ def create_app() -> FastAPI:
         title="Wiki AI Extension API",
         description="AI 기반 미디어위키 문서 생성 API",
         lifespan=lifespan,
+        # 공개 서버에서 API 구조를 노출하지 않는다
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
     )
     register_exception_handlers(app)
     app.add_middleware(GZipMiddleware, minimum_size=1024)

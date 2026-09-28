@@ -1,13 +1,7 @@
 """OpenRouter 사용량 통계 테스트."""
 
 from app.core import keys
-from app.storage.usage import (
-    bot_ingest_budget_remaining,
-    get_bot_ingest_calls_today,
-    get_dashboard_stats,
-    get_models_for_task,
-    record_openrouter_call,
-)
+from app.storage.usage import get_dashboard_stats, get_models_for_task, record_openrouter_call
 
 
 def test_record_openrouter_call_increments_daily_stats(fake_redis):
@@ -43,11 +37,3 @@ def test_models_for_task_only_successful_calls():
     record_openrouter_call("model/a", ok=True, task_id="task-99")
     record_openrouter_call("model/c", ok=False, task_id="task-99")
     assert get_models_for_task("task-99") == ["model/a", "model/b"]
-
-
-def test_bot_calls_tracked_separately(monkeypatch):
-    monkeypatch.setattr("app.storage.usage.settings.BOT_INGEST_DAILY_CALL_LIMIT", 600)
-    record_openrouter_call("nvidia/test", ok=True, job_type="bot_ingest")
-    record_openrouter_call("google/test", ok=True, job_type="generate")
-    assert get_bot_ingest_calls_today()["total"] == 1
-    assert bot_ingest_budget_remaining() == 599

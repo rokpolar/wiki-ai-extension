@@ -1,4 +1,4 @@
-# 공통 설정 — 파이썬 서비스 5개가 같은 이미지·코드·환경을 쓴다
+# 공통 설정 — 파이썬 서비스 4개가 같은 이미지·코드·환경을 쓴다
 x-backend: &backend
   build: ./backend
   volumes:
@@ -16,7 +16,7 @@ x-backend: &backend
 
 services:
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: ai_extension_redis
     # 세션·작업 기록 등 TTL이 없는 키는 지우지 않도록 TTL 있는 키만 축출한다
     command: redis-server --maxmemory 2560mb --maxmemory-policy volatile-lru --lazyfree-lazy-eviction yes --lazyfree-lazy-expire yes --activedefrag yes --save 900 1 --save 300 10
@@ -54,11 +54,6 @@ services:
     container_name: ai_extension_worker
     # concurrency=1 — 한 번에 한 작업만 처리 (OOM 방지)
     command: celery -A app.celery_app worker -Q celery --loglevel=info --concurrency=1
-
-  bot_worker:
-    <<: *backend
-    container_name: ai_extension_bot_worker
-    command: celery -A app.celery_app worker -Q bot_ingest --loglevel=info --concurrency=1 --max-tasks-per-child=50
 
   registration_worker:
     <<: *backend

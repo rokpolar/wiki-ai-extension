@@ -28,9 +28,8 @@ def _capture_messages(monkeypatch, response_json: str) -> dict:
     monkeypatch.setattr("app.ai.client.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key")
     captured: dict = {}
 
-    def fake_call(messages, progress=None, *, llm_profile="default"):
+    def fake_call(messages, progress=None):
         captured["messages"] = messages
-        captured["llm_profile"] = llm_profile
         return response_json
 
     monkeypatch.setattr("app.ai.openrouter.call_openrouter", fake_call)

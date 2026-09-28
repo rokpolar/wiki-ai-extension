@@ -12,7 +12,7 @@ from app.core.errors import ApiError
 from app.core.redis import get_redis
 from app.integrations.mediawiki import list_page_titles
 from app.schemas import HealthResponse, TaskStatusResponse, TemplateInfo
-from app.services.auth import require_approved_session, require_session
+from app.services.auth import require_approved_session
 from app.services.task_status import build_task_status
 from app.services.templates import list_templates_for_ui
 from app.storage.jobs import get_job, get_queue_id_for_task
@@ -28,19 +28,22 @@ def health_check():
     try:
         get_redis().ping()
         redis_status = "ok"
-    except redis.RedisError as exc:
-        redis_status = f"error: {exc}"
+    except redis.RedisError:
+        # 내부 주소 등이 새지 않도록 오류 상세는 응답에 넣지 않는다
+        redis_status = "error"
     return HealthResponse(status="ok" if redis_status == "ok" else "degraded", redis=redis_status)
 
 
 @router.get("/api/templates", response_model=list[TemplateInfo])
-def get_templates(_session: dict = Depends(require_session)):
+def get_templates(_session: dict = Depends(require_approved_session)):
     """고를 수 있는 위키 틀 목록."""
     return list_templates_for_ui()
 
 
 @router.get("/api/pages", response_model=list[str])
-def list_pages(prefix: str = "", limit: int = 50, _session: dict = Depends(require_session)):
+def list_pages(
+    prefix: str = "", limit: int = 50, _session: dict = Depends(require_approved_session)
+):
     """접두사로 위키 문서 제목을 찾는다."""
     return list_page_titles(prefix=prefix.strip(), limit=max(1, min(limit, MAX_PAGE_TITLES)))
 

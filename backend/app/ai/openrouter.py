@@ -176,22 +176,9 @@ def _record_openrouter_response(
 # ─── 모델 선택·호출 ─────────────────────────────────────────────────────────
 
 
-def resolve_models(llm_profile: str) -> tuple[str, str, bool]:
-    """(primary, fallback, fallback_on_any_error) 튜플을 반환한다.
-
-    'bot' 프로필은 수집 봇용 모델을 쓰고, primary가 어떤 오류로 실패해도 바로 fallback한다.
-    """
-    if llm_profile == "bot":
-        return (
-            settings.BOT_AI_MODEL.strip(),
-            settings.BOT_AI_MODEL_FALLBACK.strip(),
-            True,
-        )
-    return (
-        settings.AI_MODEL.strip(),
-        settings.AI_MODEL_FALLBACK.strip(),
-        False,
-    )
+def resolve_models() -> tuple[str, str]:
+    """(primary, fallback) 모델 ID."""
+    return settings.AI_MODEL.strip(), settings.AI_MODEL_FALLBACK.strip()
 
 
 def _post_chat_completion(model: str, messages: list) -> requests.Response:
@@ -199,7 +186,7 @@ def _post_chat_completion(model: str, messages: list) -> requests.Response:
     headers = {
         "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
         "HTTP-Referer": "https://github.com/wiki-ai-extension",
-        "X-Title": "Wiki AI Extension Bot",
+        "X-Title": "Wiki AI Extension",
         "Content-Type": "application/json",
     }
     payload = {
@@ -232,19 +219,13 @@ def _try_model(
     return response, extract_openrouter_content(response) if response.ok else None
 
 
-def call_openrouter(
-    messages: list,
-    progress: TaskProgress | None = None,
-    *,
-    llm_profile: str = "default",
-) -> str:
+def call_openrouter(messages: list, progress: TaskProgress | None = None) -> str:
     """OpenRouter를 호출해 응답 텍스트를 받는다.
 
     기본 모델이 429면 잠깐 기다렸다 같은 모델로 한 번 더 시도하고, 그래도 429면
-    fallback 모델로 전환한다. llm_profile='bot'이면 429가 아닌 오류에도 바로 전환한다.
-    fallback이 없거나 primary와 같으면 전환하지 않고 오류를 그대로 올린다.
+    fallback 모델로 전환한다. fallback이 없거나 primary와 같으면 전환하지 않고 오류를 그대로 올린다.
     """
-    primary, fallback, fallback_on_any_error = resolve_models(llm_profile)
+    primary, fallback = resolve_models()
     can_fallback = bool(fallback) and fallback != primary
 
     for attempt in (1, 2):
@@ -256,7 +237,7 @@ def call_openrouter(
         if rate_limited and attempt == 1:
             time.sleep(RATE_LIMIT_RETRY_SLEEP_SEC)
             continue
-        if not (can_fallback and (rate_limited or fallback_on_any_error)):
+        if not (can_fallback and rate_limited):
             raise openrouter_http_error(response)
         break
 
@@ -300,14 +281,13 @@ def request_json(
     repair_hint: str,
     required_keys: tuple[str, ...] = (),
     progress: TaskProgress | None = None,
-    llm_profile: str = "default",
 ) -> dict:
     """OpenRouter 호출 → JSON 파싱 → 실패 시 1회 repair 후 재파싱하는 공통 경로.
 
     파싱에 실패하거나 required_keys가 빠졌을 때만 추가로 한 번 더 호출한다
     (약한 모델 대비 + rate limit 절약).
     """
-    raw = call_openrouter(messages, progress=progress, llm_profile=llm_profile)
+    raw = call_openrouter(messages, progress=progress)
     try:
         data = parse_json_response(raw)
         if all(key in data for key in required_keys):
@@ -319,6 +299,4 @@ def request_json(
         {"role": "assistant", "content": raw},
         {"role": "user", "content": repair_hint},
     ]
-    return parse_json_response(
-        call_openrouter(repair_messages, progress=progress, llm_profile=llm_profile)
-    )
+    return parse_json_response(call_openrouter(repair_messages, progress=progress))

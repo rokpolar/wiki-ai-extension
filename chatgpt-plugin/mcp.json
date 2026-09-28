@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sffwiki": {
+      "type": "streamable-http",
+      "url": "https://plugin.sffwiki.org/mcp"
+    }
+  }
+}

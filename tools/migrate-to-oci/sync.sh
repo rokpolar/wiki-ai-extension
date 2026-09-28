@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 로컬 Docker 상태 → OCI 서버 동기화
-# 사용: ./scripts/migrate-to-oci/sync.sh [ssh-host]
+# 사용: ./tools/migrate-to-oci/sync.sh [ssh-host]
 set -euo pipefail
 
 # shellcheck disable=SC1091
@@ -49,4 +49,4 @@ echo "==> Sync .env (secrets)"
 rsync -avz "$WIKI_AI_EXTENSION_SRC/.env" "${SSH_HOST}:~/projects/wiki_ai_extension/.env"
 
 echo "==> Done. Run restore on server:"
-echo "    ssh ${SSH_HOST} 'bash ~/projects/wiki_ai_extension/scripts/migrate-to-oci/restore.sh'"
+echo "    ssh ${SSH_HOST} 'bash ~/projects/wiki_ai_extension/tools/migrate-to-oci/restore.sh'"

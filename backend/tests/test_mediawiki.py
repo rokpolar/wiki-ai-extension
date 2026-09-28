@@ -356,3 +356,17 @@ def test_wiki_api_network_error_is_unavailable():
     session.post.side_effect = requests.ConnectionError("refused")
     with pytest.raises(WikiUnavailableError):
         WikiApi(session=session).post(action="login")
+
+
+def test_get_templates_data_works_without_redis(monkeypatch):
+    import redis
+
+    class BrokenRedis:
+        def mget(self, *_args):
+            raise redis.ConnectionError("no redis")
+
+    fake = MagicMock()
+    fake.api.return_value = {"pages": {"1": {"title": "Template:A", "params": {"x": {}}}}}
+    monkeypatch.setattr(templatedata, "readonly_site", lambda: fake)
+    monkeypatch.setattr(templatedata, "get_redis", lambda: BrokenRedis())
+    assert get_templates_data(["A"])["A"]["params"]["x"]["required"] is False

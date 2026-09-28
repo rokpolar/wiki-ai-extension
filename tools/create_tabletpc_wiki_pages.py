@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Create 틀:TabletPC, 틀:태블릿PC redirect, and Form:TabletPCForm on local sffwiki."""
+"""Create 틀:TabletPC, 틀:태블릿PC redirect, and Form:TabletPCForm on sffwiki.
 
-import sys
-from pathlib import Path
+    cd backend && .venv/bin/python ../tools/create_tabletpc_wiki_pages.py
+"""
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
-
-from mediawiki_client import _connect_site
+from _common import bot_site
 
 FIELDS = [
     "이름",
@@ -187,7 +185,7 @@ def save_page(site, title: str, text: str, summary: str) -> None:
 
 def main() -> None:
     """TabletPC 틀·넘겨주기·폼 페이지를 위키에 생성한다."""
-    site, _ = _connect_site()
+    site = bot_site()
 
     save_page(
         site,

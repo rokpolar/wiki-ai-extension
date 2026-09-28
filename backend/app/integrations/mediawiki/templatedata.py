@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import logging
 
+import redis
+
 from app.core import keys
 from app.core.config import settings
 from app.core.redis import get_redis
@@ -95,7 +97,14 @@ def get_templates_data(names: list[str]) -> dict[str, dict | None]:
     unique = list(dict.fromkeys(n for n in names if n))
     result: dict[str, dict | None] = {}
 
-    cached = client.mget([keys.templatedata(name) for name in unique]) if unique and ttl else []
+    cached: list = []
+    if unique and ttl:
+        try:
+            cached = client.mget([keys.templatedata(name) for name in unique])
+        except redis.RedisError as exc:
+            # 캐시를 못 쓰면 위키에서 바로 받는다 (Redis 없이 도는 도구 스크립트 포함)
+            logger.warning("TemplateData 캐시 조회 실패: %s", exc)
+            ttl = 0
     missing = []
     for name, raw in zip(unique, cached or [None] * len(unique), strict=True):
         if raw is None:

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""13개 부품 틀 TemplateData 존재 여부를 점검한다."""
+"""13개 부품 틀 TemplateData 존재 여부를 점검한다.
+
+    cd backend && .venv/bin/python ../tools/audit_part_templatedata.py
+"""
 
 from __future__ import annotations
 
 import json
 import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+import _common  # noqa: F401  backend 경로 등록
 
-from mediawiki_client import get_template_data
+from app.integrations.mediawiki import get_templates_data
 
 PART_TEMPLATES = [
     "Case",
@@ -31,8 +33,9 @@ PART_TEMPLATES = [
 def main() -> int:
     report: dict[str, dict] = {}
     missing: list[str] = []
+    templatedata = get_templates_data(PART_TEMPLATES)
     for name in PART_TEMPLATES:
-        td = get_template_data(name)
+        td = templatedata.get(name)
         params = (td or {}).get("params") or {}
         required = [k for k, v in params.items() if v.get("required")]
         report[name] = {

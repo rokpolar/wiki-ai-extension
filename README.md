@@ -24,6 +24,65 @@
 | `tools/` | 위키 틀·페이지를 만드는 일회성 운영 스크립트 |
 | `ops/`, `backup/`, `sffwiki/` | 서버 운영·백업 스크립트, 위키 설정 예시 |
 
+## ChatGPT 플러그인 (MVP)
+
+기존 AI Extension과 별도로 ChatGPT가 직접 추론·문서 작성을 담당하는 원격 MCP 플러그인을 제공합니다.
+
+```
+ChatGPT 모델 + 웹 검색
+        ↓
+https://plugin.sffwiki.org/mcp
+        ↓
+MCP 도구 서버 ── Redis(OAuth 세션)
+        ↓
+     MediaWiki
+```
+
+이 경로에서는 **OpenRouter를 호출하지 않습니다.** GPT가 텍스트·사진·웹 자료를 분석해
+인포박스 필드와 MediaWiki wikitext를 만들고, 플러그인은 TemplateData 조회·현재 문서 조회·
+파일 업로드·문서 저장 같은 위키 I/O만 수행합니다. 기존 `/ai-extension/` 웹 UI와
+OpenRouter 기반 작업 큐는 그대로 유지됩니다.
+
+### 문서 생성 흐름
+
+1. GPT가 `list_wiki_templates` / `get_wiki_template`로 사용할 틀과 TemplateData를 확인합니다.
+2. 사용자가 준 텍스트·사진 또는 URL의 실시간 자료를 GPT가 분석합니다.
+3. GPT가 `fields`와 `body_wikitext`를 작성합니다.
+4. 사용자가 저장을 의도한 경우 `create_wiki_page`를 호출합니다.
+5. 대표 사진·갤러리 사진은 ChatGPT 파일 입력을 통해 사용자 권한으로 위키에 업로드합니다.
+
+URL 입력은 기본적으로 ChatGPT의 웹 기능으로 읽고 판단합니다. `fetch_source_url`은
+웹 페이지 본문을 MCP 서버에서 직접 가져와야 할 때 쓰는 보조 도구이며 기존 SSRF 방어 계층을 공유합니다.
+
+### 문서 수정 흐름
+
+문서 수정은 단순 덮어쓰기가 아니라 revision lock을 사용합니다.
+
+1. `get_wiki_page`가 현재 전체 wikitext와 `revision_id`를 반환합니다.
+2. GPT가 기존 내용을 보존하면서 요청된 수정사항을 반영한 전체 wikitext를 만듭니다.
+3. `update_wiki_page(page_title, base_revision_id, new_wikitext)`로 저장합니다.
+4. 읽은 뒤 다른 사용자가 먼저 편집했다면 revision이 달라져 저장을 거부합니다. GPT가 최신 문서를 다시 읽고 수정안을 재적용해야 합니다.
+
+### SFFWiki 인증
+
+ChatGPT 대화에 SFFWiki 비밀번호를 전달하지 않습니다. 플러그인 연결 시
+`plugin.sffwiki.org`의 OAuth 로그인 화면에서만 위키 아이디·비밀번호를 입력하고,
+서버가 기존 MediaWiki `clientlogin`으로 검증합니다. 비밀번호는 저장하지 않으며,
+로그인 결과인 MediaWiki 세션 쿠키만 OAuth access/refresh token과 함께 Redis에 서버 측으로 보관합니다.
+
+기존 승인 정책도 재사용하여 `pending` 사용자는 차단하고 승인된 `user` 그룹만 연결할 수 있습니다.
+
+### 배포
+
+1. `plugin.sffwiki.org` DNS를 현재 서버로 연결하고 HTTPS를 설정합니다.
+2. `.env`에 `PLUGIN_PUBLIC_URL=https://plugin.sffwiki.org`를 설정합니다.
+3. `ops/nginx-chatgpt-plugin.conf.example`을 참고해 `127.0.0.1:49216`으로 reverse proxy합니다.
+4. `docker compose up -d --build plugin redis`로 MCP 서비스를 실행합니다.
+5. ChatGPT 개발자 모드에서 `https://plugin.sffwiki.org/mcp`를 연결해 OAuth 로그인을 테스트합니다.
+
+플러그인 패키지 메타데이터는 `chatgpt-plugin/.codex-plugin/plugin.json`,
+원격 MCP 설정은 `chatgpt-plugin/.mcp.json`에 있습니다.
+
 ## 권한
 
 - 위키 계정으로 로그인합니다 (아이디·비밀번호 또는 브라우저의 위키 로그인 쿠키).

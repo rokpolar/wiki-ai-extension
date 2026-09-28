@@ -1,0 +1,298 @@
+"""MCP tools exposed to ChatGPT for SFFWiki document work."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from bs4 import BeautifulSoup
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server import MCPServer
+from mcp.types import ToolAnnotations
+from pydantic import BaseModel
+
+from app.content.template_fields import filter_ai_fields
+from app.content.wikitext import (
+    build_gallery_section,
+    generate_wikitext,
+    list_templates,
+    strip_markdown_artifacts,
+)
+from app.core.config import settings
+from app.integrations.http import FetchError, fetch
+from app.integrations.mediawiki import (
+    find_representative_image_param,
+    get_template_data,
+    list_page_titles,
+    upload_gallery_images,
+    upload_representative_image,
+)
+from app.plugin.auth_provider import provider
+from app.plugin.wiki import create_page, download_chatgpt_image, get_page_snapshot, update_page
+from app.services.templates import is_template_allowed, list_templates_for_ui, normalize_template_name
+
+
+class ChatGPTFile(BaseModel):
+    download_url: str
+    file_id: str
+    mime_type: str | None = None
+    file_name: str | None = None
+
+
+class WikiSession(BaseModel):
+    username: str
+    wiki_cookies: dict[str, Any]
+
+
+def _session(required_scope: str = "wiki:read") -> WikiSession:
+    access = get_access_token()
+    if not access:
+        raise PermissionError("OAuth 로그인이 필요합니다.")
+    if required_scope not in access.scopes:
+        raise PermissionError(f"OAuth scope '{required_scope}'가 필요합니다.")
+    session = provider.wiki_session_for_access_token(access.token)
+    if not session:
+        raise PermissionError("OAuth 세션이 만료되었습니다. SFFWiki를 다시 연결하세요.")
+    return WikiSession.model_validate(session)
+
+
+def _snapshot_dict(snapshot) -> dict:
+    return {
+        "page_title": snapshot.page_title,
+        "exists": snapshot.exists,
+        "revision_id": snapshot.revision_id,
+        "revision_timestamp": snapshot.revision_timestamp,
+        "wikitext": snapshot.wikitext,
+        "url": snapshot.url,
+    }
+
+
+def register_tools(mcp: MCPServer) -> None:
+    @mcp.tool(
+        title="SFFWiki profile",
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        meta={"openai/profile": True},
+    )
+    def get_profile() -> dict:
+        """Return the connected SFFWiki username and plugin capabilities."""
+        session = _session()
+        return {
+            "username": session.username,
+            "wiki": settings.MW_PUBLIC_URL or settings.MW_SITE_URL,
+            "capabilities": ["read", "create", "revision-locked edit", "image upload"],
+        }
+
+    @mcp.tool(
+        title="List SFFWiki templates",
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+    )
+    def list_wiki_templates(prefix: str = "", limit: int = 50) -> dict:
+        """List allowed SFFWiki templates and TemplateData summaries."""
+        _session()
+        prefix_fold = prefix.strip().casefold()
+        templates = list_templates_for_ui()
+        if prefix_fold:
+            templates = [t for t in templates if t["name"].casefold().startswith(prefix_fold)]
+        return {"templates": templates[: max(1, min(limit, 100))]}
+
+    @mcp.tool(
+        title="Get SFFWiki template schema",
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+    )
+    def get_wiki_template(template_name: str) -> dict:
+        """Return MediaWiki TemplateData for one template so ChatGPT can fill its infobox fields."""
+        _session()
+        name = normalize_template_name(template_name)
+        if not name or not is_template_allowed(name):
+            raise ValueError(f"허용되지 않은 틀입니다: {template_name}")
+        data = get_template_data(name)
+        return {"template_name": name, "templatedata": data or {}, "has_templatedata": bool(data)}
+
+    @mcp.tool(
+        title="Search SFFWiki pages",
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+    )
+    def search_wiki_pages(query: str = "", limit: int = 20) -> dict:
+        """Search page titles on SFFWiki."""
+        _session()
+        return {"pages": list_page_titles(query.strip(), max(1, min(limit, 50)))}
+
+    @mcp.tool(
+        title="Read SFFWiki page",
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+    )
+    def get_wiki_page(page_title: str) -> dict:
+        """Read the current full wikitext and revision ID. Always call this before editing an existing page."""
+        session = _session()
+        snapshot = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
+        result = _snapshot_dict(snapshot)
+        result["top_level_templates"] = list_templates(snapshot.wikitext)[:10] if snapshot.exists else []
+        return result
+
+    @mcp.tool(
+        title="Fetch source URL",
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True),
+    )
+    def fetch_source_url(url: str, max_chars: int = 30000) -> dict:
+        """Fetch a public HTTP(S) page with SSRF protection and return readable text for article sourcing."""
+        _session()
+        result = fetch(url.strip())
+        if result.status < 200 or result.status >= 300:
+            raise FetchError("FETCH_HTTP_ERROR", f"원문 요청 실패: HTTP {result.status}")
+        soup = BeautifulSoup(result.text, "html.parser")
+        for node in soup(["script", "style", "noscript", "svg"]):
+            node.decompose()
+        title = soup.title.get_text(" ", strip=True) if soup.title else ""
+        text = "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
+        cap = max(1000, min(max_chars, 60000))
+        return {
+            "requested_url": url,
+            "final_url": result.url,
+            "title": title,
+            "text": text[:cap],
+            "truncated": len(text) > cap,
+        }
+
+    @mcp.tool(
+        title="Create SFFWiki page",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
+        meta={"openai/fileParams": ["representative_image", "gallery_images"]},
+    )
+    def create_wiki_page(
+        page_title: str,
+        template_name: str,
+        fields: dict[str, str],
+        body_wikitext: str,
+        edit_summary: str = "ChatGPT 문서 생성",
+        representative_image: ChatGPTFile | None = None,
+        gallery_images: list[ChatGPTFile] | None = None,
+    ) -> dict:
+        """Create a new SFFWiki page from already-generated infobox fields and MediaWiki wikitext.
+
+        This tool does not call any external LLM. ChatGPT should first inspect TemplateData,
+        draft the content, and call this tool only when the user intends to save it.
+        Existing pages are never overwritten by this tool.
+        """
+        session = _session("wiki:write")
+        title = page_title.strip()
+        template = normalize_template_name(template_name)
+        if not title:
+            raise ValueError("문서 제목이 비어 있습니다.")
+        if not template or not is_template_allowed(template):
+            raise ValueError(f"허용되지 않은 틀입니다: {template_name}")
+
+        templatedata = get_template_data(template)
+        clean_fields = filter_ai_fields(fields or {}, templatedata)
+        uploaded_rep = None
+        if representative_image:
+            image = download_chatgpt_image(representative_image.model_dump())
+            uploaded_rep = upload_representative_image(
+                image,
+                page_title=title,
+                task_id="chatgpt-plugin",
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+            )
+            if uploaded_rep:
+                clean_fields[find_representative_image_param(templatedata)] = uploaded_rep
+
+        uploaded_gallery: list[str] = []
+        if gallery_images:
+            images = [
+                download_chatgpt_image(item.model_dump())
+                for item in gallery_images[: settings.MAX_IMAGES]
+            ]
+            uploaded_gallery = upload_gallery_images(
+                images,
+                page_title=title,
+                task_id="chatgpt-plugin",
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+            )
+
+        body = body_wikitext.strip()
+        gallery = build_gallery_section(uploaded_gallery)
+        if gallery:
+            body = f"{body}\n\n{gallery}".strip()
+        wikitext = generate_wikitext(template, clean_fields, body)
+        snapshot = create_page(
+            title,
+            wikitext,
+            summary=edit_summary.strip() or "ChatGPT 문서 생성",
+            wiki_cookies=session.wiki_cookies,
+        )
+        result = _snapshot_dict(snapshot)
+        result.update(
+            {
+                "saved": True,
+                "representative_image": uploaded_rep,
+                "gallery_images": uploaded_gallery,
+            }
+        )
+        return result
+
+    @mcp.tool(
+        title="Upload SFFWiki images",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
+        meta={"openai/fileParams": ["images"]},
+    )
+    def upload_wiki_images(page_title: str, images: list[ChatGPTFile]) -> dict:
+        """Upload image files to SFFWiki and return their wiki filenames.
+
+        Use this for edits that need new files. After upload, call get_wiki_page again and
+        place the returned filenames into the infobox, gallery, or body with update_wiki_page.
+        """
+        session = _session("wiki:write")
+        title = page_title.strip()
+        if not title:
+            raise ValueError("문서 제목이 비어 있습니다.")
+        limited = images[: settings.MAX_IMAGES]
+        image_payloads = [download_chatgpt_image(item.model_dump()) for item in limited]
+        filenames = upload_gallery_images(
+            image_payloads,
+            page_title=title,
+            task_id="chatgpt-plugin",
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+        )
+        return {"page_title": title, "filenames": filenames, "uploaded": len(filenames)}
+
+    @mcp.tool(
+        title="Update SFFWiki page",
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=True,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
+    )
+    def update_wiki_page(
+        page_title: str,
+        base_revision_id: int,
+        new_wikitext: str,
+        edit_summary: str = "ChatGPT 문서 수정",
+    ) -> dict:
+        """Replace an existing page using optimistic revision locking.
+
+        base_revision_id must come from the latest get_wiki_page call. If another editor
+        saved first, this tool rejects the write instead of silently overwriting their work.
+        """
+        session = _session("wiki:write")
+        cleaned = strip_markdown_artifacts(new_wikitext).strip()
+        snapshot = update_page(
+            page_title.strip(),
+            cleaned,
+            base_revision_id=base_revision_id,
+            summary=edit_summary.strip() or "ChatGPT 문서 수정",
+            wiki_cookies=session.wiki_cookies,
+        )
+        return {**_snapshot_dict(snapshot), "saved": True}

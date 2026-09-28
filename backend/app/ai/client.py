@@ -4,12 +4,18 @@
 프롬프트 문구는 ai_prompts, OpenRouter 통신은 openrouter_client에 있다.
 """
 
+from __future__ import annotations
+
 import re
+from typing import TYPE_CHECKING
 
 from app.ai.openrouter import build_messages, request_json
 from app.ai.prompts import build_append_prompt, build_dc_wiki_prompt, build_extract_fields_prompt
 from app.core.config import settings
-from app.tasks.progress import TaskProgress
+from app.integrations.dcinside import DcPostData
+
+if TYPE_CHECKING:
+    from app.tasks.progress import TaskProgress
 
 # 사진을 본문에 삽입하지 않으므로 디시 본문의 [IMAGE:n] 위치 마커는 제거한다
 _IMAGE_MARKER_RE = re.compile(r"\[IMAGE:\d+\]")
@@ -111,7 +117,7 @@ def _clean_dc_body(body_text: str) -> str:
 
 
 def _dc_user_sections(
-    post, subject: str, images: list[dict] | None, instruction: str | None
+    post: DcPostData, subject: str, images: list[dict] | None, instruction: str | None
 ) -> list[str]:
     """디시 글 자료를 [블록] 단위 사용자 메시지 조각으로 정리한다."""
     sections: list[str] = []
@@ -145,7 +151,7 @@ def _dc_user_sections(
 
 
 def transform_dc_post_to_wiki(
-    post,
+    post: DcPostData,
     images: list[dict] | None = None,
     instruction: str | None = None,
     template_name: str | None = None,

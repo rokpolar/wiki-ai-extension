@@ -1,124 +1,87 @@
-version: "3.8"
+# 공통 설정 — 파이썬 서비스 5개가 같은 이미지·코드·환경을 쓴다
+x-backend: &backend
+  build: ./backend
+  volumes:
+    - ./backend:/app
+  env_file:
+    - .env
+  environment: &backend-env
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    - redis
+  networks:
+    - default
+    - sffwiki
+  restart: always
 
 services:
   redis:
-    image: redis:alpine
+    image: redis:7-alpine
     container_name: ai_extension_redis
-    command: redis-server --maxmemory 2560mb --maxmemory-policy allkeys-lru --lazyfree-lazy-eviction yes --lazyfree-lazy-expire yes --activedefrag yes --save 900 1 --save 300 10
-    # Redis는 api/worker가 도커 네트워크(서비스명 redis)로만 접근하므로 호스트 포트를 공개하지 않음
+    # 세션·작업 기록 등 TTL이 없는 키는 지우지 않도록 TTL 있는 키만 축출한다
+    command: redis-server --maxmemory 2560mb --maxmemory-policy volatile-lru --lazyfree-lazy-eviction yes --lazyfree-lazy-expire yes --activedefrag yes --save 900 1 --save 300 10
+    # api/worker가 도커 네트워크(서비스명 redis)로만 접근하므로 호스트 포트를 공개하지 않음
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     restart: always
 
   api:
-    build: ./backend
+    <<: *backend
     container_name: ai_extension_api
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
-    # 관리용 API는 공개하지 않고 로컬호스트에만 바인딩. 외부 접근은 SSH 터널 사용 (ssh -L 49215:127.0.0.1:49215 ...)
+    # 로컬호스트에만 바인딩. 외부 접근은 호스트 nginx 리버스 프록시(/ai-extension/)를 거친다
     ports:
       - "127.0.0.1:49215:8000"
     volumes:
       - ./backend:/app
       - draft_data:/data/drafts
     environment:
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
-      - DRAFT_STORAGE_ROOT=/data/drafts
-      - MOCK_MODE=${MOCK_MODE:-false}
-      - PAGE_CONFLICT_POLICY=${PAGE_CONFLICT_POLICY:-reject}
-    env_file:
-      - .env
-    depends_on:
-      - redis
-    networks:
-      - default
-      - sffwiki
-    restart: always
+      <<: *backend-env
+      DRAFT_STORAGE_ROOT: /data/drafts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   worker:
-    build: ./backend
+    <<: *backend
     container_name: ai_extension_worker
-    # concurrency=1로 설정하여 무조건 1개씩 순차 처리하도록 강제함 (OOM 방지)
-    command: celery -A app.worker.celery_app worker --loglevel=info --concurrency=1
-    volumes:
-      - ./backend:/app
-    environment:
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
-      - MOCK_MODE=${MOCK_MODE:-false}
-      - PAGE_CONFLICT_POLICY=${PAGE_CONFLICT_POLICY:-reject}
-    env_file:
-      - .env
-    depends_on:
-      - redis
-      - api
-    networks:
-      - default
-      - sffwiki
-    restart: always
+    # concurrency=1 — 한 번에 한 작업만 처리 (OOM 방지)
+    command: celery -A app.celery_app worker -Q celery --loglevel=info --concurrency=1
 
   bot_worker:
-    build: ./backend
+    <<: *backend
     container_name: ai_extension_bot_worker
-    command: celery -A app.worker.celery_app worker -Q bot_ingest --loglevel=info --concurrency=1 --max-tasks-per-child=50
-    volumes:
-      - ./backend:/app
-    environment:
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
-      - MOCK_MODE=${MOCK_MODE:-false}
-      - BOT_INGEST_ENABLED=true
-    env_file:
-      - .env
-    depends_on:
-      - redis
-      - api
-    networks:
-      - default
-      - sffwiki
-    restart: always
+    command: celery -A app.celery_app worker -Q bot_ingest --loglevel=info --concurrency=1 --max-tasks-per-child=50
 
   registration_worker:
-    build: ./backend
+    <<: *backend
     container_name: ai_extension_registration_worker
-    command: celery -A app.worker.celery_app worker -Q registration --loglevel=info --concurrency=1 --max-tasks-per-child=100
+    command: celery -A app.celery_app worker -Q registration --loglevel=info --concurrency=1 --max-tasks-per-child=100
     volumes:
       - ./backend:/app
       - approval_data:/data/approvals
     environment:
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
-      - AUTO_APPROVAL_DB_PATH=/data/approvals/approvals.sqlite3
-    env_file:
-      - .env
-    depends_on:
-      - redis
-    networks:
-      - default
-      - sffwiki
-    restart: always
+      <<: *backend-env
+      AUTO_APPROVAL_DB_PATH: /data/approvals/approvals.sqlite3
 
   beat:
-    build: ./backend
+    <<: *backend
     container_name: ai_extension_beat
-    command: celery -A app.worker.celery_app beat --loglevel=info
-    volumes:
-      - ./backend:/app
-    environment:
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
-      - BOT_INGEST_ENABLED=true
-    env_file:
-      - .env
-    depends_on:
-      - redis
-      - bot_worker
-      - registration_worker
+    command: celery -A app.celery_app beat --loglevel=info --schedule /tmp/celerybeat-schedule
     networks:
       - default
-    restart: always
 
 volumes:
   draft_data:
   approval_data:
+  redis_data:
 
 networks:
   sffwiki:

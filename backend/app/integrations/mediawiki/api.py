@@ -1,0 +1,81 @@
+"""미디어위키 Action API 저수준 클라이언트 (requests 기반).
+
+인증(clientlogin·userinfo)과 가입 승인(userrights)이 이 클라이언트를 공유한다.
+응답은 formatversion=2로 받아 불리언 필드(anon 등)를 그대로 쓸 수 있게 한다.
+"""
+
+from __future__ import annotations
+
+import requests
+
+from app.integrations.http import build_session
+from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
+from app.integrations.mediawiki.urls import api_url
+
+DEFAULT_TIMEOUT_SEC = 15
+
+
+class WikiApi:
+    """api.php 호출 하나하나를 감싼다. 세션 쿠키는 인스턴스의 requests.Session에 쌓인다."""
+
+    def __init__(
+        self,
+        *,
+        cookies: dict | None = None,
+        session: requests.Session | None = None,
+        timeout: float = DEFAULT_TIMEOUT_SEC,
+    ):
+        self.session = session or build_session()
+        if cookies:
+            self.session.cookies.update(cookies)
+        self.timeout = timeout
+        self.url = api_url()
+
+    def _request(self, method: str, params: dict) -> dict:
+        params = {"format": "json", "formatversion": "2", **params}
+        try:
+            if method == "POST":
+                response = self.session.post(self.url, data=params, timeout=self.timeout)
+            else:
+                response = self.session.get(self.url, params=params, timeout=self.timeout)
+            response.raise_for_status()
+            payload = response.json()
+        except requests.RequestException as exc:
+            raise WikiUnavailableError(f"위키 서버에 연결할 수 없습니다: {exc}") from exc
+        except ValueError as exc:
+            raise WikiUnavailableError(f"위키 API 응답이 JSON이 아닙니다: {exc}") from exc
+
+        if error := payload.get("error"):
+            code = error.get("code", "unknown")
+            raise WikiApiError(f"위키 API 오류 {code}: {error.get('info', '')}", code=code)
+        return payload
+
+    def get(self, **params) -> dict:
+        return self._request("GET", params)
+
+    def post(self, **params) -> dict:
+        return self._request("POST", params)
+
+    def token(self, token_type: str) -> str:
+        payload = self.get(action="query", meta="tokens", type=token_type)
+        token = payload.get("query", {}).get("tokens", {}).get(f"{token_type}token")
+        if not token:
+            raise WikiApiError(f"위키 {token_type} 토큰을 받지 못했습니다.")
+        return token
+
+    def cookies(self) -> dict:
+        return requests.utils.dict_from_cookiejar(self.session.cookies)
+
+    def userinfo(self, *props: str) -> dict:
+        """현재 쿠키의 사용자 정보. 익명이면 anon=True가 들어 있다."""
+        params = {"action": "query", "meta": "userinfo"}
+        if props:
+            params["uiprop"] = "|".join(props)
+        return self.get(**params).get("query", {}).get("userinfo", {})
+
+
+def is_logged_in(userinfo: dict) -> bool:
+    """userinfo가 로그인한(익명이 아닌) 사용자를 가리키는지 판단한다."""
+    return (
+        not userinfo.get("anon") and int(userinfo.get("id") or 0) > 0 and bool(userinfo.get("name"))
+    )

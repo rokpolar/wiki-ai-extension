@@ -1,100 +1,116 @@
-"""Per-user generate form drafts with filesystem image storage."""
+"""사용자 임시저장(보관함) — 메타데이터는 Redis, 이미지 바이트는 파일시스템에 둔다.
+
+생성용(generate)·수정용(append) 두 종류가 있고 종류별로 따로 조회한다.
+접근은 소유자 또는 운영자만 가능하며, 권한 판단 결과(is_admin)는 호출부가 넘긴다.
+"""
 
 from __future__ import annotations
 
-import json
 import mimetypes
 import secrets
 import shutil
 import time
 from pathlib import Path
 
-import redis
-
+from app.core import keys
 from app.core.config import settings
-from app.services.auth import is_queue_admin
+from app.core.redis import get_redis
+from app.storage.common import dump_json, load_json
 
-DRAFT_KEY_PREFIX = "ai_extension:draft:"
-USER_DRAFTS_PREFIX = "ai_extension:drafts:user:"
 DRAFT_TYPE_GENERATE = "generate"
 DRAFT_TYPE_APPEND = "append"
+DRAFT_TYPES = (DRAFT_TYPE_GENERATE, DRAFT_TYPE_APPEND)
 
 
-def _redis() -> redis.Redis:
-    return redis.from_url(settings.CELERY_RESULT_BACKEND, decode_responses=True)
+class DraftNotFound(LookupError):
+    pass
 
 
-def _draft_key(draft_id: str) -> str:
-    return f"{DRAFT_KEY_PREFIX}{draft_id}"
+class DraftLimitReached(ValueError):
+    pass
 
 
-def _user_drafts_key(username: str) -> str:
-    return f"{USER_DRAFTS_PREFIX}{username}"
-
-
-def _now() -> float:
-    return time.time()
+# ─── 파일 경로 ─────────────────────────────────────────────────────────────
 
 
 def _safe_segment(value: str) -> str:
-    return "".join(c if c.isalnum() or c in "-_" else "_" for c in value)
+    """경로 조각에서 영숫자·-·_ 외의 문자를 모두 _로 바꿔 경로 이탈을 막는다."""
+    return "".join(c if c.isalnum() or c in "-_" else "_" for c in value) or "_"
 
 
-def storage_root() -> Path:
-    root = Path(settings.DRAFT_STORAGE_ROOT)
-    root.mkdir(parents=True, exist_ok=True)
-    return root
-
-
-def draft_dir(username: str, draft_id: str) -> Path:
-    return storage_root() / _safe_segment(username) / _safe_segment(draft_id)
-
-
-def can_access_draft(session: dict, draft: dict) -> bool:
-    username = session.get("username")
-    if not username:
-        return False
-    owner = draft.get("username")
-    return owner == username or is_queue_admin(username)
-
-
-def _load(draft_id: str) -> dict | None:
-    raw = _redis().get(_draft_key(draft_id))
-    return json.loads(raw) if raw else None
-
-
-def _save(record: dict) -> None:
-    client = _redis()
-    draft_id = record["draft_id"]
-    username = record["username"]
-    ttl = settings.DRAFT_TTL_SEC
-    client.setex(_draft_key(draft_id), ttl, json.dumps(record, ensure_ascii=False))
-    client.zadd(_user_drafts_key(username), {draft_id: record["updated_at"]})
-    client.expire(_user_drafts_key(username), ttl)
-
-
-def _delete_files(username: str, draft_id: str) -> None:
-    path = draft_dir(username, draft_id)
-    if path.exists():
-        shutil.rmtree(path, ignore_errors=True)
+def _draft_dir(username: str, draft_id: str) -> Path:
+    return Path(settings.DRAFT_STORAGE_ROOT) / _safe_segment(username) / _safe_segment(draft_id)
 
 
 def _image_path(username: str, draft_id: str, image_id: str, filename: str) -> Path:
     suffix = Path(filename).suffix.lower()
-    if not suffix or len(suffix) > 8:
+    if not suffix or len(suffix) > 8 or not suffix[1:].isalnum():
         suffix = mimetypes.guess_extension("image/jpeg") or ".jpg"
-    return draft_dir(username, draft_id) / f"{image_id}{suffix}"
+    return _draft_dir(username, draft_id) / f"{_safe_segment(image_id)}{suffix}"
 
 
-def list_drafts_for_session(session: dict, draft_type: str | None = None) -> list[dict]:
-    """사용자 임시저장 목록을 반환한다. draft_type을 주면 해당 종류만 거른다."""
-    username = session["username"]
-    client = _redis()
-    draft_ids = client.zrevrange(_user_drafts_key(username), 0, settings.DRAFT_MAX_PER_USER - 1)
-    items: list[dict] = []
+def _delete_files(username: str, draft_id: str) -> None:
+    shutil.rmtree(_draft_dir(username, draft_id), ignore_errors=True)
+
+
+def _write_images(
+    username: str,
+    draft_id: str,
+    *,
+    ai_images: list[dict],
+    representative_image: dict | None,
+) -> list[dict]:
+    """이미지 바이트를 파일로 쓰고 레코드에 담을 이미지 메타 목록을 반환한다."""
+    target = _draft_dir(username, draft_id)
+    target.mkdir(parents=True, exist_ok=True)
+
+    tagged = [(image, "ai") for image in ai_images]
+    if representative_image:
+        tagged.append((representative_image, "representative"))
+
+    written: list[dict] = []
+    for image, role in tagged:
+        image_id = secrets.token_urlsafe(10)
+        filename = image.get("filename") or f"{role}.jpg"
+        _image_path(username, draft_id, image_id, filename).write_bytes(image["content"])
+        written.append(
+            {
+                "image_id": image_id,
+                "filename": filename,
+                "mime": image.get("mime") or "application/octet-stream",
+                "role": role,
+                "size": len(image["content"]),
+            }
+        )
+    return written
+
+
+# ─── 조회 ──────────────────────────────────────────────────────────────────
+
+
+def _load(draft_id: str) -> dict | None:
+    return load_json(get_redis(), keys.draft(draft_id))
+
+
+def get_accessible_draft(draft_id: str, *, username: str, is_admin: bool) -> dict | None:
+    """소유자이거나 운영자일 때만 임시저장 레코드를 반환한다."""
+    draft = _load(draft_id)
+    if not draft or not username:
+        return None
+    if draft.get("username") != username and not is_admin:
+        return None
+    return draft
+
+
+def list_user_drafts(username: str, draft_type: str | None = None) -> list[dict]:
+    """사용자 본인의 임시저장 목록(최신순). draft_type을 주면 해당 종류만."""
+    draft_ids = get_redis().zrevrange(
+        keys.drafts_by_user(username), 0, settings.DRAFT_MAX_PER_USER - 1
+    )
+    items = []
     for draft_id in draft_ids:
         draft = _load(draft_id)
-        if not draft or not can_access_draft(session, draft):
+        if not draft or draft.get("username") != username:
             continue
         if draft_type and draft.get("draft_type", DRAFT_TYPE_GENERATE) != draft_type:
             continue
@@ -117,195 +133,101 @@ def draft_list_item(draft: dict) -> dict:
 
 
 def draft_detail(draft: dict) -> dict:
-    base = draft_list_item(draft)
-    base.update(
-        {
-            "template_custom": draft.get("template_custom", ""),
-            "text": draft.get("text", ""),
-            "instruction": draft.get("instruction", ""),
-            "images": draft.get("images") or [],
-        }
-    )
-    return base
+    return {
+        **draft_list_item(draft),
+        "template_custom": draft.get("template_custom", ""),
+        "text": draft.get("text", ""),
+        "instruction": draft.get("instruction", ""),
+        "images": draft.get("images") or [],
+    }
 
 
-def get_draft_for_session(session: dict, draft_id: str) -> dict | None:
-    draft = _load(draft_id)
-    if not draft or not can_access_draft(session, draft):
-        return None
-    return draft
-
-
-def get_image_file(session: dict, draft_id: str, image_id: str) -> tuple[Path, str] | None:
-    draft = get_draft_for_session(session, draft_id)
-    if not draft:
-        return None
+def get_image_file(draft: dict, image_id: str) -> tuple[Path, str] | None:
+    """임시저장 레코드에서 이미지 파일 경로와 MIME을 찾는다."""
     for image in draft.get("images") or []:
         if image.get("image_id") != image_id:
             continue
         path = _image_path(
-            draft["username"], draft_id, image_id, image.get("filename", "image.jpg")
+            draft["username"], draft["draft_id"], image_id, image.get("filename", "image.jpg")
         )
-        if not path.exists():
-            return None
-        return path, image.get("mime") or "application/octet-stream"
+        if path.exists():
+            return path, image.get("mime") or "application/octet-stream"
+        return None
     return None
 
 
-def _write_images(
+# ─── 저장·삭제 ─────────────────────────────────────────────────────────────
+
+
+def _live_draft_count(username: str) -> int:
+    """TTL로 사라진 임시저장을 인덱스에서 정리한 뒤 남은 개수를 센다."""
+    client = get_redis()
+    index_key = keys.drafts_by_user(username)
+    stale = [d for d in client.zrange(index_key, 0, -1) if not client.exists(keys.draft(d))]
+    if stale:
+        client.zrem(index_key, *stale)
+    return client.zcard(index_key)
+
+
+def save_draft(
+    *,
     username: str,
-    draft_id: str,
-    *,
-    ai_images: list[dict],
-    representative_image: dict | None,
-) -> list[dict]:
-    out: list[dict] = []
-    target = draft_dir(username, draft_id)
-    target.mkdir(parents=True, exist_ok=True)
-
-    for image in ai_images:
-        image_id = secrets.token_urlsafe(10)
-        filename = image.get("filename") or "image.jpg"
-        path = _image_path(username, draft_id, image_id, filename)
-        path.write_bytes(image["content"])
-        out.append(
-            {
-                "image_id": image_id,
-                "filename": filename,
-                "mime": image.get("mime") or "application/octet-stream",
-                "role": "ai",
-                "size": len(image["content"]),
-            }
-        )
-
-    if representative_image:
-        image_id = secrets.token_urlsafe(10)
-        filename = representative_image.get("filename") or "representative.jpg"
-        path = _image_path(username, draft_id, image_id, filename)
-        path.write_bytes(representative_image["content"])
-        out.append(
-            {
-                "image_id": image_id,
-                "filename": filename,
-                "mime": representative_image.get("mime") or "application/octet-stream",
-                "role": "representative",
-                "size": len(representative_image["content"]),
-            }
-        )
-
-    return out
-
-
-def _upsert_draft(
-    session: dict,
-    *,
+    is_admin: bool,
     draft_id: str | None,
     draft_type: str,
     fields: dict,
     ai_images: list[dict],
     representative_image: dict | None,
 ) -> dict:
-    """종류(generate/append)별 임시저장을 생성하거나 갱신하는 공통 경로."""
-    username = session["username"]
-    client = _redis()
-    now = _now()
+    """임시저장을 새로 만들거나 갱신한다. 이미지는 매번 통째로 교체한다.
+
+    Raises:
+        DraftNotFound: 갱신할 draft_id가 없거나 접근 권한이 없을 때.
+        DraftLimitReached: 새로 만들 때 사용자 보관 한도를 넘었을 때.
+    """
+    client = get_redis()
+    now = time.time()
+    label = fields.get("label") or fields.get("page_title") or "제목 없음"
 
     if draft_id:
-        existing = get_draft_for_session(session, draft_id)
-        if not existing:
-            raise LookupError("draft_not_found")
-        _delete_files(username, draft_id)
-        record = existing
-        record.update(fields)
-        record["draft_type"] = draft_type
-        record["updated_at"] = now
+        record = get_accessible_draft(draft_id, username=username, is_admin=is_admin)
+        if not record:
+            raise DraftNotFound(draft_id)
+        _delete_files(record["username"], draft_id)
+        record.update(fields, draft_type=draft_type, label=label, updated_at=now)
     else:
-        count = client.zcard(_user_drafts_key(username))
-        if count >= settings.DRAFT_MAX_PER_USER:
-            raise ValueError("draft_limit_reached")
+        if _live_draft_count(username) >= settings.DRAFT_MAX_PER_USER:
+            raise DraftLimitReached(username)
         draft_id = secrets.token_urlsafe(12)
         record = {
             "draft_id": draft_id,
             "username": username,
             "draft_type": draft_type,
-            "images": [],
             "created_at": now,
             "updated_at": now,
             **fields,
+            "label": label,
         }
 
     record["images"] = _write_images(
-        username,
+        record["username"],
         draft_id,
         ai_images=ai_images,
         representative_image=representative_image,
     )
-    _save(record)
+
+    ttl = settings.DRAFT_TTL_SEC
+    index_key = keys.drafts_by_user(record["username"])
+    pipe = client.pipeline()
+    pipe.setex(keys.draft(draft_id), ttl, dump_json(record))
+    pipe.zadd(index_key, {draft_id: now})
+    pipe.expire(index_key, ttl)
+    pipe.execute()
     return draft_detail(record)
 
 
-def save_generate_draft(
-    session: dict,
-    *,
-    draft_id: str | None,
-    template_name: str,
-    template_custom: str,
-    page_title: str,
-    text: str,
-    label: str,
-    ai_images: list[dict],
-    representative_image: dict | None,
-) -> dict:
-    return _upsert_draft(
-        session,
-        draft_id=draft_id,
-        draft_type=DRAFT_TYPE_GENERATE,
-        fields={
-            "template_name": template_name,
-            "template_custom": template_custom,
-            "page_title": page_title,
-            "text": text,
-            "label": label or page_title or "제목 없음",
-        },
-        ai_images=ai_images,
-        representative_image=representative_image,
-    )
-
-
-def save_append_draft(
-    session: dict,
-    *,
-    draft_id: str | None,
-    page_title: str,
-    text: str,
-    instruction: str,
-    label: str,
-    ai_images: list[dict],
-    representative_image: dict | None,
-) -> dict:
-    """기존 문서 수정(append) 폼을 임시저장한다. 생성 초안과 별개로 관리된다."""
-    return _upsert_draft(
-        session,
-        draft_id=draft_id,
-        draft_type=DRAFT_TYPE_APPEND,
-        fields={
-            "page_title": page_title,
-            "text": text,
-            "instruction": instruction,
-            "label": label or page_title or "제목 없음",
-        },
-        ai_images=ai_images,
-        representative_image=representative_image,
-    )
-
-
-def delete_draft(session: dict, draft_id: str) -> bool:
-    draft = get_draft_for_session(session, draft_id)
-    if not draft:
-        return False
-    username = draft["username"]
-    client = _redis()
-    client.delete(_draft_key(draft_id))
-    client.zrem(_user_drafts_key(username), draft_id)
-    _delete_files(username, draft_id)
-    return True
+def delete_draft(draft: dict) -> None:
+    client = get_redis()
+    client.delete(keys.draft(draft["draft_id"]))
+    client.zrem(keys.drafts_by_user(draft["username"]), draft["draft_id"])
+    _delete_files(draft["username"], draft["draft_id"])

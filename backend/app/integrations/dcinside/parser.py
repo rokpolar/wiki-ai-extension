@@ -17,20 +17,13 @@ def _extract_gallery_name(page_title: str, fallback_id: str) -> str:
     return fallback_id
 
 
-def _clean_title(raw: str) -> str:
-    """게시글 제목 문자열의 앞뒤 공백을 제거합니다."""
-    return raw.strip()
-
-
 def _is_dccon_image(img: Tag) -> bool:
     """이미지 태그가 디시콘·로딩 플레이스홀더인지 판별합니다."""
     src = (img.get("src") or "").lower()
     if any(marker in src for marker in DCCON_SRC_MARKERS):
         return True
     alt = (img.get("alt") or "").strip()
-    if SKIP_IMG_ALT_PATTERN.match(alt):
-        return True
-    return False
+    return bool(SKIP_IMG_ALT_PATTERN.match(alt))
 
 
 def _extract_attachments(soup: BeautifulSoup) -> list[tuple[str, str]]:
@@ -45,101 +38,77 @@ def _extract_attachments(soup: BeautifulSoup) -> list[tuple[str, str]]:
 
 
 def _walk_write_div(write_div: Tag) -> tuple[str, list[DcImage]]:
-    """write_div DOM을 순회해 본문 텍스트와 이미지 목록을 만듭니다."""
+    """write_div DOM을 순회해 본문 텍스트와 이미지 목록을 만든다.
+
+    이미지 위치에는 `[IMAGE:n]` 마커를 남겨 AI가 순서를 알 수 있게 한다.
+    """
     lines: list[str] = []
     images: list[DcImage] = []
-    image_order = 0
 
     def append_line(text: str) -> None:
-        """중복 없이 본문 줄 목록에 텍스트 한 줄을 추가합니다."""
         text = text.strip()
-        if not text:
-            return
-        if lines and lines[-1] == text:
-            return
-        lines.append(text)
+        if text and (not lines or lines[-1] != text):
+            lines.append(text)
+
+    def append_break() -> None:
+        if lines and lines[-1] != "":
+            lines.append("")
+
+    def image_marker(img: Tag) -> str | None:
+        """본문 이미지면 목록에 추가하고 마커를 반환한다. 디시콘·플레이스홀더면 None."""
+        if _is_dccon_image(img):
+            return None
+        url = resolve_image_url(img.get("src"), img.get("data-original"))
+        if not url:
+            return None
+        order = len(images)
+        images.append(DcImage(url=url, order=order, alt=img.get("alt")))
+        return f"[IMAGE:{order}]"
+
+    def handle_paragraph(node: Tag) -> None:
+        parts: list[str] = []
+        for child in node.children:
+            if isinstance(child, NavigableString):
+                part = str(child).strip()
+            elif isinstance(child, Tag) and child.name.lower() == "img":
+                part = image_marker(child) or ""
+            elif isinstance(child, Tag):
+                part = child.get_text(" ", strip=True)
+            else:
+                part = ""
+            if part:
+                parts.append(part)
+        if parts:
+            append_line("\n".join(parts))
+        else:
+            append_break()
 
     def handle_node(node) -> None:
-        """DOM 노드 하나를 처리해 텍스트·이미지 플레이스홀더를 반영합니다."""
-        nonlocal image_order
-
         if isinstance(node, NavigableString):
-            text = str(node).replace("\xa0", " ")
-            if text.strip():
-                append_line(text.strip())
+            append_line(str(node).replace("\xa0", " "))
             return
-
         if not isinstance(node, Tag):
             return
 
         name = node.name.lower()
-        if name in {"script", "style"}:
-            return
-
         classes = " ".join(node.get("class") or [])
-        if "dccon" in classes or "zzbang" in classes:
+        if name in {"script", "style"} or "dccon" in classes or "zzbang" in classes:
             return
-
         if name == "img":
-            if _is_dccon_image(node):
-                return
-            url = resolve_image_url(node.get("src"), node.get("data-original"))
-            if url:
-                images.append(
-                    DcImage(
-                        url=url,
-                        order=image_order,
-                        alt=node.get("alt"),
-                    )
-                )
-                lines.append(f"[IMAGE:{image_order}]")
-                image_order += 1
-            return
-
-        if name == "br":
-            if lines and lines[-1] != "":
-                lines.append("")
-            return
-
-        if name == "p":
-            block_parts: list[str] = []
+            if marker := image_marker(node):
+                lines.append(marker)
+        elif name == "br":
+            append_break()
+        elif name == "p":
+            handle_paragraph(node)
+        else:
             for child in node.children:
-                if isinstance(child, NavigableString):
-                    part = str(child).strip()
-                    if part:
-                        block_parts.append(part)
-                elif isinstance(child, Tag) and child.name.lower() == "img":
-                    if not _is_dccon_image(child):
-                        url = resolve_image_url(child.get("src"), child.get("data-original"))
-                        if url:
-                            images.append(
-                                DcImage(
-                                    url=url,
-                                    order=image_order,
-                                    alt=child.get("alt"),
-                                )
-                            )
-                            block_parts.append(f"[IMAGE:{image_order}]")
-                            image_order += 1
-                elif isinstance(child, Tag):
-                    inner = child.get_text(" ", strip=True)
-                    if inner:
-                        block_parts.append(inner)
-            if block_parts:
-                append_line("\n".join(block_parts))
-            else:
-                if lines and lines[-1] != "":
-                    lines.append("")
-            return
-
-        for child in node.children:
-            handle_node(child)
+                handle_node(child)
 
     for child in write_div.children:
         handle_node(child)
 
-    body_text = "\n".join(lines)
-    body_text = re.sub(r"\n{3,}", "\n\n", body_text).strip()
+    body_text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return body_text, images
 
 
@@ -150,7 +119,7 @@ def parse_dc_post(html: str, parts: DcUrlParts) -> DcPostData:
     title_el = soup.select_one("h3.title .title_subject")
     if not title_el:
         raise DcParseError("PARSE_NO_TITLE", "글 제목을 찾을 수 없습니다.")
-    title = _clean_title(title_el.get_text(strip=True))
+    title = title_el.get_text(strip=True)
 
     write_div = soup.select_one(".write_div")
     if not write_div:

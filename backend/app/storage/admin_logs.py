@@ -2,30 +2,19 @@
 
 from __future__ import annotations
 
-import json
 import secrets
 import time
 from datetime import UTC, datetime
 from typing import Any
 
-import redis
-
+from app.core import keys
 from app.core.config import settings
-
-LOG_KEY_PREFIX = "ai_extension:admin:log:"
-LOGS_INDEX_KEY = "ai_extension:admin:logs:index"
-
-
-def _redis() -> redis.Redis:
-    return redis.from_url(settings.CELERY_RESULT_BACKEND, decode_responses=True)
+from app.core.redis import get_redis
+from app.storage.common import dump_json, fields_match, in_time_range, load_json, paginate_recent
 
 
 def _retention_sec() -> int:
     return settings.ADMIN_STATS_RETENTION_DAYS * 24 * 3600
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
 def append_admin_log(
@@ -40,12 +29,12 @@ def append_admin_log(
     source: str = "task",
     extra: dict[str, Any] | None = None,
 ) -> str:
-    """운영자 로그 한 건을 Redis에 저장한다."""
+    """운영자 로그 한 건을 저장하고 로그 ID를 반환한다."""
     log_id = secrets.token_urlsafe(12)
     now = time.time()
     record = {
         "id": log_id,
-        "ts": _now_iso(),
+        "ts": datetime.fromtimestamp(now, UTC).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "ts_unix": now,
         "level": level,
         "step": step,
@@ -57,38 +46,14 @@ def append_admin_log(
         "source": source,
         "extra": extra or {},
     }
-    client = _redis()
+    client = get_redis()
     ttl = _retention_sec()
-    client.setex(f"{LOG_KEY_PREFIX}{log_id}", ttl, json.dumps(record, ensure_ascii=False))
-    client.zadd(LOGS_INDEX_KEY, {log_id: now})
-    client.expire(LOGS_INDEX_KEY, ttl)
+    pipe = client.pipeline()
+    pipe.setex(keys.admin_log(log_id), ttl, dump_json(record))
+    pipe.zadd(keys.ADMIN_LOGS_INDEX, {log_id: now})
+    pipe.expire(keys.ADMIN_LOGS_INDEX, ttl)
+    pipe.execute()
     return log_id
-
-
-def _matches_filters(
-    record: dict,
-    *,
-    username: str | None,
-    level: str | None,
-    step: str | None,
-    source: str | None,
-    from_ts: float | None,
-    to_ts: float | None,
-) -> bool:
-    if username and record.get("username") != username:
-        return False
-    if level and record.get("level") != level:
-        return False
-    if step and record.get("step") != step:
-        return False
-    if source and record.get("source") != source:
-        return False
-    ts = float(record.get("ts_unix") or 0)
-    if from_ts is not None and ts < from_ts:
-        return False
-    if to_ts is not None and ts > to_ts:
-        return False
-    return True
 
 
 def list_admin_logs(
@@ -102,35 +67,19 @@ def list_admin_logs(
     limit: int = 100,
     offset: int = 0,
 ) -> tuple[list[dict], int]:
-    """필터 조건에 맞는 운영자 로그 목록과 전체 매칭 건수를 반환한다."""
-    client = _redis()
-    limit = max(1, min(limit, 500))
-    offset = max(0, offset)
+    """필터에 맞는 로그 한 페이지와 전체 매칭 건수를 반환한다."""
+    client = get_redis()
+    filters = {"username": username, "level": level, "step": step, "source": source}
 
-    # 넉넉히 가져와 필터 후 페이지네이션 (Redis에 복합 인덱스 없음)
-    scan_count = min(5000, offset + limit + 500)
-    log_ids = client.zrevrange(LOGS_INDEX_KEY, 0, scan_count - 1)
+    def matches(record: dict) -> bool:
+        ts = float(record.get("ts_unix") or 0)
+        return fields_match(record, filters) and in_time_range(ts, from_ts, to_ts)
 
-    matched: list[dict] = []
-    for log_id in log_ids:
-        raw = client.get(f"{LOG_KEY_PREFIX}{log_id}")
-        if not raw:
-            continue
-        try:
-            record = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        if _matches_filters(
-            record,
-            username=username,
-            level=level,
-            step=step,
-            source=source,
-            from_ts=from_ts,
-            to_ts=to_ts,
-        ):
-            matched.append(record)
-
-    total = len(matched)
-    page = matched[offset : offset + limit]
-    return page, total
+    return paginate_recent(
+        client,
+        keys.ADMIN_LOGS_INDEX,
+        load=lambda log_id: load_json(client, keys.admin_log(log_id)),
+        matches=matches,
+        limit=limit,
+        offset=offset,
+    )

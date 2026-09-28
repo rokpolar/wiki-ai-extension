@@ -1,23 +1,22 @@
-"""봇 ingest Celery 작업 (v4 — 다나와 source page + product 후보).
+"""부품 수집 봇 Celery 작업.
 
-작업은 세 갈래다.
-
-- tick_bot_ingest       : Beat이 주기적으로 호출해 다음 할 일을 큐에 넣는다
-- parse_danawa_source   : 다나와 필터 페이지 → 제품 후보 목록
-- ingest_product_draft  : 제품 후보 1건 → 스펙 보강 → AI 추출 → 봇 초안
-
-Celery 태스크 이름(`bot.*`)은 라우팅·Beat 설정에서 참조하므로 바꾸지 않는다.
+- bot.tick_ingest          : Beat이 주기적으로 호출해 다음 할 일을 큐에 넣는다
+- bot.parse_danawa_source  : 다나와 목록 페이지 → 제품 후보 목록
+- bot.ingest_product_draft : 제품 후보 1건 → 스펙 보강 → AI 추출 → 봇 초안
 """
 
 from __future__ import annotations
 
-import redis
+import logging
+
 import requests
 from celery.exceptions import SoftTimeLimitExceeded
 
 from app.ai.client import extract_template_fields
+from app.bot import products, sources
 from app.bot.circuit import (
     circuit_status,
+    is_bulk_mode,
     is_fetch_circuit_open,
     is_llm_circuit_open,
     record_fetch_failure,
@@ -26,60 +25,19 @@ from app.bot.circuit import (
 from app.bot.danawa import DanawaParseError, parse_danawa_search_text
 from app.bot.drafts import compute_field_coverage, save_bot_draft
 from app.bot.enrich import enrich_product_specs
-from app.bot.products import (
-    dequeue_next_product,
-    get_product_by_id,
-    mark_product_deferred,
-    mark_product_draft_ready,
-    mark_product_failed,
-    mark_product_running,
-    mark_product_skipped,
-    recover_stale_running_products,
-    requeue_product,
-    upsert_product_candidate,
-)
 from app.bot.quality import is_wiki_worthy_candidate, is_wiki_worthy_draft
-from app.bot.sources import (
-    dequeue_next_source_for_parse,
-    get_source,
-    mark_source_failed,
-    mark_source_parsed,
-    mark_source_running,
-    recover_stale_running_sources,
-)
+from app.celery_app import QUEUE_BOT, celery_app
 from app.content.template_fields import filter_ai_fields
 from app.core.config import settings
 from app.integrations.mediawiki import get_template_data
 from app.integrations.url_fetcher import UrlFetchError, fetch_url_content
-from app.storage.usage import bot_ingest_budget_remaining, record_bot_ingest_skip
+from app.storage.usage import BOT_JOB_TYPE, bot_ingest_budget_remaining, record_bot_ingest_skip
 from app.tasks.progress import TaskProgress
 
-BOT_JOB_TYPE = "bot_ingest"
-BULK_MODE_KEY = "ai_extension:bot:bulk_mode"
-BOT_INGEST_QUEUE = "bot_ingest"
+logger = logging.getLogger(__name__)
 
-
-def _redis() -> redis.Redis:
-    return redis.from_url(settings.CELERY_RESULT_BACKEND, decode_responses=True)
-
-
-# ─── 대량 수집 모드 ─────────────────────────────────────────────────────────
-
-
-def is_bulk_mode() -> bool:
-    """운영자가 '수집 시작' 버튼을 눌러 대량 수집 모드를 켰는지 확인한다."""
-    return bool(_redis().get(BULK_MODE_KEY))
-
-
-def set_bulk_mode(enabled: bool) -> None:
-    """대량 수집 모드를 켜거나 끈다."""
-    if enabled:
-        _redis().set(BULK_MODE_KEY, "1")
-    else:
-        _redis().delete(BULK_MODE_KEY)
-
-
-# ─── AI 지시문 ──────────────────────────────────────────────────────────────
+# 대량 모드에서 연달아 예약하는 작업 사이 간격(초)
+BULK_STAGGER_SEC = 2
 
 _FIELD_HINTS_BY_TEMPLATE = {
     "GPU": (
@@ -98,8 +56,16 @@ _FIELD_HINTS_BY_TEMPLATE = {
 }
 
 
-def _build_ingest_instruction(page_title: str, template_name: str) -> str:
-    """봇 수집용 추출 지시문을 만든다. 틀별 필드 매핑 힌트를 덧붙인다."""
+class _Outcome(Exception):
+    """작업을 도중에 끝내며 반환할 결과를 전달한다 (정상 흐름 제어용)."""
+
+    def __init__(self, result: dict):
+        super().__init__(result.get("status"))
+        self.result = result
+
+
+def build_ingest_instruction(page_title: str, template_name: str) -> str:
+    """봇 수집용 추출 지시문. 틀별 필드 매핑 힌트를 덧붙인다."""
     hints = _FIELD_HINTS_BY_TEMPLATE.get(template_name, "")
     hint_line = f" 필드 매핑 힌트: {hints}." if hints else ""
     return (
@@ -114,34 +80,79 @@ def _build_ingest_instruction(page_title: str, template_name: str) -> str:
     )
 
 
-# ─── source 파싱 단계 ───────────────────────────────────────────────────────
+# ─── tick ──────────────────────────────────────────────────────────────────
 
 
-def _fetch_source_page(source_id: str, url: str) -> tuple[dict | None, dict | None]:
-    """source 페이지를 받아 온다. 실패하면 (None, 태스크 반환값) 을 돌려준다."""
+def _enqueue_products(bulk: bool) -> list[str]:
+    """처리할 제품 후보를 예약한다. 평소에는 1건, 대량 모드에서는 BOT_BULK_MAX_INFLIGHT건까지."""
+    max_enqueue = settings.BOT_BULK_MAX_INFLIGHT if bulk else 1
+    base_countdown = 0 if bulk else max(0, settings.BOT_PRODUCT_INTERVAL_SEC - 1)
+    stagger = BULK_STAGGER_SEC if bulk else 0
+
+    enqueued: list[str] = []
+    for index in range(max_enqueue):
+        if bot_ingest_budget_remaining() <= 0:
+            break
+        product_id = products.dequeue_next_product()
+        if not product_id or not products.mark_product_running(product_id):
+            break
+        ingest_product_draft_task.apply_async(
+            kwargs={"product_id": product_id},
+            queue=QUEUE_BOT,
+            countdown=base_countdown + index * stagger,
+        )
+        enqueued.append(product_id)
+    return enqueued
+
+
+@celery_app.task(name="bot.tick_ingest")
+def tick_bot_ingest() -> dict:
+    """source 파싱이 필요하면 그것부터, 아니면 제품 ingest를 예약한다."""
+    if not settings.BOT_INGEST_ENABLED:
+        return {"status": "disabled"}
+
+    sources.recover_stale_running_sources()
+    products.recover_stale_running_products()
+
+    if bot_ingest_budget_remaining() <= 0:
+        return {"status": "daily_limit_reached", "remaining": 0}
+    if is_fetch_circuit_open() or is_llm_circuit_open():
+        return {"status": "circuit_open", **circuit_status()}
+
+    source_id = sources.dequeue_next_source_for_parse()
+    if source_id and sources.mark_source_running(source_id):
+        parse_danawa_source_task.apply_async(
+            kwargs={"source_id": source_id}, queue=QUEUE_BOT, countdown=1
+        )
+        return {"status": "enqueued_source", "source_id": source_id}
+
+    bulk = is_bulk_mode()
+    if enqueued := _enqueue_products(bulk):
+        return {"status": "enqueued_product", "product_ids": enqueued, "bulk_mode": bulk}
+    return {"status": "idle", "bulk_mode": bulk}
+
+
+# ─── source 파싱 ───────────────────────────────────────────────────────────
+
+
+def _fetch_source_page(source_id: str, url: str) -> dict:
     if is_fetch_circuit_open():
-        mark_source_failed(source_id, code="CIRCUIT_FETCH", message="fetch 서킷 오픈")
-        return None, {"status": "failed", "code": "CIRCUIT_FETCH"}
-
+        sources.mark_source_failed(source_id, code="CIRCUIT_FETCH", message="fetch 서킷 오픈")
+        raise _Outcome({"status": "failed", "code": "CIRCUIT_FETCH"})
     try:
-        return fetch_url_content(url), None
+        return fetch_url_content(url)
     except UrlFetchError as exc:
         if exc.code == "BLOCKED":
             record_fetch_failure()
-        mark_source_failed(source_id, code=exc.code, message=str(exc))
-        return None, {"status": "failed", "code": exc.code}
+        sources.mark_source_failed(source_id, code=exc.code, message=str(exc))
+        raise _Outcome({"status": "failed", "code": exc.code}) from exc
 
 
 def _register_candidates(
-    candidates: list[dict],
-    *,
-    source_id: str,
-    source: dict,
-    fetched_url: str,
+    candidates: list[dict], *, source: dict, fetched_url: str
 ) -> tuple[int, int, int]:
     """후보를 품질 게이트에 통과시켜 등록하고 (등록, 제외, 중복) 건수를 반환한다."""
     created = skipped = duplicate = 0
-
     for candidate in candidates:
         worthy, _reason = is_wiki_worthy_candidate(
             page_title=candidate["page_title"],
@@ -151,9 +162,8 @@ def _register_candidates(
         if not worthy:
             skipped += 1
             continue
-
-        registered = upsert_product_candidate(
-            source_id=source_id,
+        registered = products.upsert_product_candidate(
+            source_id=source["source_id"],
             template=source["template"],
             page_title=candidate["page_title"],
             source_title=candidate["source_title"],
@@ -166,25 +176,75 @@ def _register_candidates(
             duplicate += 1
         else:
             created += 1
-
     return created, skipped, duplicate
 
 
-# ─── product ingest 단계 ────────────────────────────────────────────────────
+@celery_app.task(
+    name="bot.parse_danawa_source",
+    bind=True,
+    soft_time_limit=settings.BOT_INGEST_SOFT_TIME_LIMIT,
+    time_limit=settings.BOT_INGEST_TIME_LIMIT,
+)
+def parse_danawa_source_task(self, source_id: str) -> dict:
+    """다나와 목록 URL → 제품 후보 등록."""
+    progress = TaskProgress(self, task_label="bot_parse")
+    progress.set_context(username="bot", job_type=BOT_JOB_TYPE, queue_id=source_id)
+
+    source = sources.get_source(source_id)
+    if not source:
+        return {"status": "skipped", "reason": "source_not_found"}
+
+    try:
+        progress.log(f"다나와 source 파싱 — {source_id}", step="danawa_parse")
+        fetched = _fetch_source_page(source_id, source["url"])
+        candidates = parse_danawa_search_text(
+            fetched["text"], product_filter=source.get("product_filter") or {}
+        )
+        created, skipped, duplicate = _register_candidates(
+            candidates, source=source, fetched_url=fetched["url"]
+        )
+        progress.log(
+            f"제품 후보 {len(candidates)}건 추출 "
+            f"(적합 {created}건, 제외 {skipped}건, 중복제외 {duplicate}건)",
+            step="danawa_parse",
+        )
+        sources.mark_source_parsed(source_id, products_found=created)
+        progress.log(f"source 파싱 완료 — 후보 {created}건", step="done", level="success")
+        return {"status": "success", "products_found": created}
+    except _Outcome as outcome:
+        return outcome.result
+    except DanawaParseError as exc:
+        sources.mark_source_failed(source_id, code=exc.code, message=str(exc))
+        progress.log(str(exc), level="error", step="danawa_parse")
+        return {"status": "failed", "code": exc.code}
+    except SoftTimeLimitExceeded as exc:
+        sources.mark_source_failed(source_id, code="PARSE_TIMEOUT", message=str(exc))
+        return {"status": "failed", "code": "PARSE_TIMEOUT"}
+    except Exception as exc:
+        logger.exception("다나와 source 파싱 실패 (%s)", source_id)
+        sources.mark_source_failed(source_id, code="UNKNOWN", message=str(exc))
+        progress.log_error(exc, step="error")
+        return {"status": "failed", "code": "UNKNOWN"}
 
 
-def _deferral_reason(product_id: str) -> dict | None:
-    """지금 AI를 호출할 수 없는 사유가 있으면 미뤄 두고 태스크 반환값을 돌려준다."""
+# ─── 제품 ingest ───────────────────────────────────────────────────────────
+
+
+def _ensure_can_call_llm(product_id: str) -> None:
+    """일일 한도·LLM 서킷 때문에 지금 AI를 부를 수 없으면 미뤄 두고 작업을 끝낸다."""
     if bot_ingest_budget_remaining() <= 0:
         record_bot_ingest_skip("daily_limit")
-        mark_product_deferred(product_id, code="DAILY_LIMIT", message="일일 API 한도 도달")
-        return {"status": "deferred", "code": "DAILY_LIMIT"}
-
+        products.mark_product_deferred(product_id, code="DAILY_LIMIT", message="일일 API 한도 도달")
+        raise _Outcome({"status": "deferred", "code": "DAILY_LIMIT"})
     if is_llm_circuit_open():
-        mark_product_deferred(product_id, code="CIRCUIT_LLM", message="LLM 서킷 오픈")
-        return {"status": "deferred", "code": "CIRCUIT_LLM"}
+        products.mark_product_deferred(product_id, code="CIRCUIT_LLM", message="LLM 서킷 오픈")
+        raise _Outcome({"status": "deferred", "code": "CIRCUIT_LLM"})
 
-    return None
+
+def _skip(progress: TaskProgress, product_id: str, code: str, reason: str, label: str) -> None:
+    products.mark_product_skipped(product_id, code=code, message=reason)
+    progress.log(f"{label} — {reason}", step="quality_gate", level="warn")
+    raise _Outcome({"status": "skipped", "code": code, "reason": reason})
 
 
 def _collect_specs(progress: TaskProgress, product: dict) -> str:
@@ -202,306 +262,112 @@ def _collect_specs(progress: TaskProgress, product: dict) -> str:
     return combined_text
 
 
-def _extract_for_product(
-    progress: TaskProgress,
-    *,
-    product_id: str,
-    page_title: str,
-    template_name: str,
-    combined_text: str,
-    templatedata: dict | None,
-) -> tuple[dict | None, dict | None]:
-    """AI로 필드를 추출한다. 실패하면 (None, 태스크 반환값) 을 돌려준다."""
-    progress.log("OpenRouter 추출 중 (nemotron→gemma)...", step="ai_extract")
+def _extract(
+    progress: TaskProgress, product: dict, combined_text: str, templatedata: dict | None
+) -> tuple[dict, str]:
+    """AI로 (fields, body_wikitext)를 추출한다. 실패하면 LLM 서킷에 기록하고 작업을 끝낸다."""
+    progress.log("OpenRouter 추출 중 (봇 모델)...", step="ai_extract")
     try:
         extracted = extract_template_fields(
             text=combined_text,
-            template_name=template_name,
-            instruction=_build_ingest_instruction(page_title, template_name),
-            images=None,
+            template_name=product["template"],
+            instruction=build_ingest_instruction(product["page_title"], product["template"]),
             templatedata=templatedata,
             progress=progress,
             llm_profile="bot",
         )
     except (requests.RequestException, ValueError) as exc:
         record_llm_failure()
-        mark_product_failed(product_id, code="LLM_ERROR", message=str(exc))
+        products.mark_product_failed(product["product_id"], code="LLM_ERROR", message=str(exc))
         progress.log_error(exc, step="ai_extract")
-        return None, {"status": "failed", "code": "LLM_ERROR"}
+        raise _Outcome({"status": "failed", "code": "LLM_ERROR"}) from exc
 
-    return extracted, None
+    fields = filter_ai_fields(extracted.get("fields", {}), templatedata)
+    body_wikitext = (extracted.get("body_wikitext") or "").strip()
+    if not fields and not body_wikitext:
+        products.mark_product_failed(
+            product["product_id"], code="JSON_INVALID", message="추출 결과가 비어 있습니다."
+        )
+        raise _Outcome({"status": "failed", "code": "JSON_INVALID"})
+    return fields, body_wikitext
 
 
-def _register_tasks(celery_app):
-    """세 봇 태스크를 celery_app에 등록하고 태스크 함수들을 반환한다."""
+def _ingest(progress: TaskProgress, product: dict) -> dict:
+    product_id = product["product_id"]
+    template_name = product["template"]
+    page_title = product["page_title"]
+    progress.log(f"봇 ingest — {page_title} ({template_name})", step="start")
 
-    @celery_app.task(name="bot.tick_ingest", bind=True)
-    def tick_bot_ingest(self):
-        """Beat — source page 파싱 또는 product ingest 1건(대량 모드는 다건) enqueue."""
-        if not settings.BOT_INGEST_ENABLED:
-            return {"status": "disabled"}
-
-        recover_stale_running_sources()
-        recover_stale_running_products()
-
-        if bot_ingest_budget_remaining() <= 0:
-            return {"status": "daily_limit_reached", "remaining": 0}
-
-        if is_fetch_circuit_open() or is_llm_circuit_open():
-            return {"status": "circuit_open", **circuit_status()}
-
-        # source 파싱이 있으면 먼저 처리해 제품 후보를 채운다
-        source_id = dequeue_next_source_for_parse()
-        if source_id and mark_source_running(source_id):
-            parse_danawa_source_task.apply_async(
-                kwargs={"source_id": source_id},
-                queue=BOT_INGEST_QUEUE,
-                countdown=1,
-            )
-            return {"status": "enqueued_source", "source_id": source_id}
-
-        bulk = is_bulk_mode()
-        enqueued = _enqueue_products(bulk)
-        if enqueued:
-            return {"status": "enqueued_product", "product_ids": enqueued, "bulk_mode": bulk}
-        return {"status": "idle", "bulk_mode": bulk}
-
-    def _enqueue_products(bulk: bool) -> list[str]:
-        """처리할 제품 후보를 큐에 넣고 넣은 product_id 목록을 반환한다.
-
-        평소에는 1건만, 대량 모드에서는 BOT_BULK_MAX_INFLIGHT건까지 예약한다.
-        """
-        max_enqueue = settings.BOT_BULK_MAX_INFLIGHT if bulk else 1
-        base_countdown = 0 if bulk else max(0, settings.BOT_SEED_INTERVAL_SEC - 1)
-        stagger = 2 if bulk else 0
-
-        enqueued: list[str] = []
-        for index in range(max_enqueue):
-            if bot_ingest_budget_remaining() <= 0:
-                break
-            product_id = dequeue_next_product()
-            if not product_id or not mark_product_running(product_id):
-                break
-            ingest_product_draft_task.apply_async(
-                kwargs={"product_id": product_id},
-                queue=BOT_INGEST_QUEUE,
-                countdown=base_countdown + index * stagger,
-            )
-            enqueued.append(product_id)
-        return enqueued
-
-    @celery_app.task(
-        name="bot.parse_danawa_source",
-        bind=True,
-        soft_time_limit=settings.BOT_INGEST_SOFT_TIME_LIMIT,
-        time_limit=settings.BOT_INGEST_TIME_LIMIT,
+    _ensure_can_call_llm(product_id)
+    worthy, reason = is_wiki_worthy_candidate(
+        page_title=page_title,
+        source_specs_text=product.get("source_specs_text") or "",
+        template=template_name,
     )
-    def parse_danawa_source_task(self, source_id: str):
-        """다나와 필터 URL → product 후보 큐 생성."""
-        progress = TaskProgress(self, task_label="bot_parse")
-        progress.set_context(username="bot", job_type=BOT_JOB_TYPE, queue_id=source_id)
+    if not worthy:
+        _skip(progress, product_id, "NOT_WIKI_WORTHY", reason, "위키 부적합")
 
-        source = get_source(source_id)
-        if not source:
-            return {"status": "skipped", "reason": "source_not_found"}
+    combined_text = _collect_specs(progress, product)
+    progress.log(f"TemplateData 조회 — {template_name}", step="templatedata")
+    templatedata = get_template_data(template_name)
+    fields, body_wikitext = _extract(progress, product, combined_text, templatedata)
 
-        try:
-            progress.log(f"다나와 source 파싱 — {source_id}", step="danawa_parse")
-
-            fetched, failure = _fetch_source_page(source_id, source["url"])
-            if failure:
-                return failure
-
-            candidates = parse_danawa_search_text(
-                fetched["text"],
-                product_filter=source.get("product_filter") or {},
-            )
-            created, skipped, duplicate = _register_candidates(
-                candidates,
-                source_id=source_id,
-                source=source,
-                fetched_url=fetched["url"],
-            )
-
-            progress.log(
-                f"제품 후보 {len(candidates)}건 추출 "
-                f"(적합 {created}건, 제외 {skipped}건, 중복제외 {duplicate}건)",
-                step="danawa_parse",
-            )
-            mark_source_parsed(source_id, products_found=created)
-            progress.log(f"source 파싱 완료 — 후보 {created}건", step="done", level="success")
-            return {"status": "success", "products_found": created}
-
-        except DanawaParseError as exc:
-            mark_source_failed(source_id, code=exc.code, message=str(exc))
-            progress.log(str(exc), level="error", step="danawa_parse")
-            return {"status": "failed", "code": exc.code}
-        except SoftTimeLimitExceeded as exc:
-            mark_source_failed(source_id, code="PARSE_TIMEOUT", message=str(exc))
-            return {"status": "failed", "code": "PARSE_TIMEOUT"}
-        except Exception as exc:
-            mark_source_failed(source_id, code="UNKNOWN", message=str(exc))
-            progress.log_error(exc, step="error")
-            return {"status": "failed", "code": "UNKNOWN"}
-
-    @celery_app.task(
-        name="bot.ingest_product_draft",
-        bind=True,
-        soft_time_limit=settings.BOT_INGEST_SOFT_TIME_LIMIT,
-        time_limit=settings.BOT_INGEST_TIME_LIMIT,
+    draft_ok, draft_reason = is_wiki_worthy_draft(
+        fields=fields,
+        body_wikitext=body_wikitext,
+        coverage=compute_field_coverage(fields, templatedata),
+        template=template_name,
     )
-    def ingest_product_draft_task(self, product_id: str):
-        """product 1건: 다나와 스펙 + 공식 보강 → OpenRouter → bot_draft."""
-        progress = TaskProgress(self, task_label="bot_ingest")
-        progress.set_context(username="bot", job_type=BOT_JOB_TYPE, queue_id=product_id)
+    if not draft_ok:
+        _skip(progress, product_id, "LOW_QUALITY", draft_reason, "초안 품질 미달")
 
-        product = get_product_by_id(product_id)
-        if not product:
-            return {"status": "skipped", "reason": "product_not_found"}
-
-        template_name = product["template"]
-        page_title = product["page_title"]
-
-        try:
-            progress.log(f"봇 ingest — {page_title} ({template_name})", step="start")
-
-            if deferred := _deferral_reason(product_id):
-                return deferred
-
-            worthy, skip_reason = is_wiki_worthy_candidate(
-                page_title=page_title,
-                source_specs_text=product.get("source_specs_text") or "",
-                template=template_name,
-            )
-            if not worthy:
-                mark_product_skipped(product_id, code="NOT_WIKI_WORTHY", message=skip_reason)
-                progress.log(f"위키 부적합 — {skip_reason}", step="quality_gate", level="warning")
-                return {"status": "skipped", "code": "NOT_WIKI_WORTHY", "reason": skip_reason}
-
-            combined_text = _collect_specs(progress, product)
-
-            progress.log(f"TemplateData 조회 — {template_name}", step="templatedata")
-            templatedata = get_template_data(template_name)
-
-            extracted, failure = _extract_for_product(
-                progress,
-                product_id=product_id,
-                page_title=page_title,
-                template_name=template_name,
-                combined_text=combined_text,
-                templatedata=templatedata,
-            )
-            if failure:
-                return failure
-
-            fields = filter_ai_fields(extracted.get("fields", {}), templatedata)
-            body_wikitext = (extracted.get("body_wikitext") or "").strip()
-            if not fields and not body_wikitext:
-                mark_product_failed(
-                    product_id, code="JSON_INVALID", message="추출 결과가 비어 있습니다."
-                )
-                return {"status": "failed", "code": "JSON_INVALID"}
-
-            draft_ok, draft_reason = is_wiki_worthy_draft(
-                fields=fields,
-                body_wikitext=body_wikitext,
-                coverage=compute_field_coverage(fields, templatedata),
-                template=template_name,
-            )
-            if not draft_ok:
-                mark_product_skipped(product_id, code="LOW_QUALITY", message=draft_reason)
-                progress.log(
-                    f"초안 품질 미달 — {draft_reason}", step="quality_gate", level="warning"
-                )
-                return {"status": "skipped", "code": "LOW_QUALITY", "reason": draft_reason}
-
-            progress.log("bot_draft 저장 중...", step="save_draft")
-            draft = save_bot_draft(
-                product_id=product_id,
-                source_id=product["source_id"],
-                page_title=page_title,
-                template_name=template_name,
-                fields=fields,
-                body_wikitext=body_wikitext,
-                source_url=product.get("source_url") or "",
-                source_text=combined_text,
-                source_title=product.get("source_title") or page_title,
-                templatedata=templatedata,
-            )
-            mark_product_draft_ready(product_id, draft["draft_id"])
-            progress.log(
-                f"초안 저장 — draft_id={draft['draft_id']}, "
-                f"coverage={draft['coverage'].get('coverage_pct')}%",
-                step="done",
-                level="success",
-            )
-            return {
-                "status": "success",
-                "draft_id": draft["draft_id"],
-                "coverage_pct": draft["coverage"].get("coverage_pct"),
-            }
-
-        except SoftTimeLimitExceeded as exc:
-            mark_product_failed(product_id, code="LLM_TIMEOUT", message=str(exc))
-            return {"status": "failed", "code": "LLM_TIMEOUT"}
-        except Exception as exc:
-            mark_product_failed(product_id, code="UNKNOWN", message=str(exc))
-            progress.log_error(exc, step="error")
-            return {"status": "failed", "code": "UNKNOWN"}
-
-    return tick_bot_ingest, ingest_product_draft_task, parse_danawa_source_task
-
-
-# ─── 초안 승인·재수집 (운영자 API에서 호출) ─────────────────────────────────
-
-
-def publish_bot_draft_to_wiki(
-    draft: dict,
-    *,
-    wiki_cookies: dict,
-    wiki_username: str,
-    task_id: str,
-    representative_image: dict | None = None,
-) -> dict:
-    """승인된 봇 초안을 위키에 저장한다. 대표 이미지가 있고 사진 필드가 비었으면 채워 넣는다."""
-    from app.integrations.mediawiki import (
-        find_representative_image_param,
-        get_template_data,
-        upload_representative_image,
-        upload_to_mediawiki,
-    )
-
-    fields = dict(draft.get("fields") or {})
-    template_name = draft["template_name"]
-    page_title = draft["page_title"]
-
-    if representative_image:
-        image_param = find_representative_image_param(get_template_data(template_name))
-        if not str(fields.get(image_param) or "").strip():
-            uploaded_name = upload_representative_image(
-                representative_image,
-                page_title=page_title,
-                task_id=task_id,
-                wiki_cookies=wiki_cookies,
-                wiki_username=wiki_username,
-            )
-            if uploaded_name:
-                fields[image_param] = uploaded_name
-
-    return upload_to_mediawiki(
-        doc_title=page_title,
+    progress.log("bot_draft 저장 중...", step="save_draft")
+    draft = save_bot_draft(
+        product_id=product_id,
+        source_id=product["source_id"],
+        page_title=page_title,
         template_name=template_name,
         fields=fields,
-        body_wikitext=draft.get("body_wikitext") or "",
-        task_id=task_id,
-        wiki_cookies=wiki_cookies,
-        wiki_username=wiki_username,
+        body_wikitext=body_wikitext,
+        source_url=product.get("source_url") or "",
+        source_text=combined_text,
+        source_title=product.get("source_title") or page_title,
+        templatedata=templatedata,
     )
+    products.mark_product_draft_ready(product_id, draft["draft_id"])
+    coverage_pct = draft["coverage"].get("coverage_pct")
+    progress.log(
+        f"초안 저장 — draft_id={draft['draft_id']}, coverage={coverage_pct}%",
+        step="done",
+        level="success",
+    )
+    return {"status": "success", "draft_id": draft["draft_id"], "coverage_pct": coverage_pct}
 
 
-def recollect_seed_for_draft(draft: dict) -> bool:
-    """초안에 연결된 제품을 pending으로 되돌려 재수집을 예약한다."""
-    product_id = draft.get("product_id") or draft.get("seed_id")
-    if not product_id:
-        return False
-    return requeue_product(product_id)
+@celery_app.task(
+    name="bot.ingest_product_draft",
+    bind=True,
+    soft_time_limit=settings.BOT_INGEST_SOFT_TIME_LIMIT,
+    time_limit=settings.BOT_INGEST_TIME_LIMIT,
+)
+def ingest_product_draft_task(self, product_id: str) -> dict:
+    """제품 1건: 다나와 스펙 + 공식 보강 → OpenRouter → 봇 초안."""
+    progress = TaskProgress(self, task_label="bot_ingest")
+    progress.set_context(username="bot", job_type=BOT_JOB_TYPE, queue_id=product_id)
+
+    product = products.get_product(product_id)
+    if not product:
+        return {"status": "skipped", "reason": "product_not_found"}
+
+    try:
+        return _ingest(progress, product)
+    except _Outcome as outcome:
+        return outcome.result
+    except SoftTimeLimitExceeded as exc:
+        products.mark_product_failed(product_id, code="LLM_TIMEOUT", message=str(exc))
+        return {"status": "failed", "code": "LLM_TIMEOUT"}
+    except Exception as exc:
+        logger.exception("봇 ingest 실패 (%s)", product_id)
+        products.mark_product_failed(product_id, code="UNKNOWN", message=str(exc))
+        progress.log_error(exc, step="error")
+        return {"status": "failed", "code": "UNKNOWN"}

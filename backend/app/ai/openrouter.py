@@ -4,15 +4,20 @@
 프롬프트는 ai_prompts, 작업별 조립은 ai_client가 담당한다.
 """
 
+from __future__ import annotations
+
 import json
 import time
+from typing import TYPE_CHECKING
 
 import requests
 
 from app.core.config import settings
-from app.storage.job_queue import get_queue_id_for_task
+from app.storage.jobs import get_queue_id_for_task
 from app.storage.usage import record_openrouter_call
-from app.tasks.progress import TaskProgress
+
+if TYPE_CHECKING:
+    from app.tasks.progress import TaskProgress
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 REQUEST_TIMEOUT_SEC = 120

@@ -1,87 +1,72 @@
+"""디시 글 이미지 — 실제 이미지 URL 선택, 첨부 파일명 매칭, 다운로드."""
+
+from __future__ import annotations
+
 import base64
 from urllib.parse import parse_qs, urlparse
 
-import requests
-
 from app.content.images import detect_image_mime
 from app.core.config import settings
-from app.integrations.dcinside.fetcher import DEFAULT_HEADERS
+from app.integrations.dcinside.client import DcClient
+from app.integrations.dcinside.errors import DcFetchError
 from app.integrations.dcinside.models import DcImage
 
 LOADING_MARKERS = ("gallview_loading", "loading_ori.gif", "loading_btntype")
+# 디시 이미지 CDN 호스트 (dcimg1~9.dcinside.co.kr, image.dcinside.com 등)
+_IMAGE_HOST_SUFFIXES = (".dcinside.co.kr", ".dcinside.com")
+
+
+def _is_dc_image_host(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return any(host.endswith(suffix) for suffix in _IMAGE_HOST_SUFFIXES)
 
 
 def resolve_image_url(src: str | None, data_original: str | None) -> str | None:
-    """img 태그 속성에서 실제 디시 이미지 URL을 골라 반환합니다."""
+    """img 태그 속성에서 디시 CDN의 실제 이미지 URL을 고른다 (로딩 플레이스홀더 제외)."""
     for candidate in (data_original, src):
-        if not candidate:
+        if not candidate or any(marker in candidate for marker in LOADING_MARKERS):
             continue
-        if any(marker in candidate for marker in LOADING_MARKERS):
-            continue
-        if "dcimg" in candidate or "viewimage.php" in candidate:
+        if ("dcimg" in candidate or "viewimage.php" in candidate) and _is_dc_image_host(candidate):
             return candidate
     return None
 
 
 def _image_key(url: str) -> str | None:
-    """이미지·첨부 URL의 no 쿼리 값으로 매칭용 키를 추출합니다."""
-    parsed = urlparse(url)
-    query = parse_qs(parsed.query)
-    no_values = query.get("no")
-    if no_values:
-        return no_values[0][:32]
-    return None
+    """이미지·첨부 URL의 no 쿼리 값으로 매칭용 키를 만든다."""
+    no_values = parse_qs(urlparse(url).query).get("no")
+    return no_values[0][:32] if no_values else None
 
 
 def match_attachment_filenames(images: list[DcImage], attachments: list[tuple[str, str]]) -> None:
-    """첨부파일 이름을 DcImage 목록의 filename 필드에 맞춥니다."""
-    attachment_names = [filename for _, filename in attachments]
-
-    if len(attachment_names) == len(images):
-        for image, filename in zip(images, attachment_names, strict=False):
+    """첨부파일 이름을 이미지 목록의 filename에 채운다 (개수가 같으면 순서대로, 아니면 no 키로)."""
+    if len(attachments) == len(images):
+        for image, (_, filename) in zip(images, attachments, strict=True):
             image.filename = filename
         return
 
-    by_key: dict[str, str] = {}
-    for download_url, filename in attachments:
-        key = _image_key(download_url)
-        if key:
-            by_key[key[:32]] = filename
-
+    by_key = {key: filename for url, filename in attachments if (key := _image_key(url))}
     for image in images:
-        key = _image_key(image.url)
-        if key and key[:32] in by_key:
-            image.filename = by_key[key[:32]]
+        if (key := _image_key(image.url)) and key in by_key:
+            image.filename = by_key[key]
 
 
-def download_images(images: list[DcImage]) -> tuple[list[dict], list[str]]:
-    """디시 이미지를 다운로드해 base64·MIME 메타 dict 목록으로 반환합니다."""
+def download_images(images: list[DcImage], client: DcClient) -> tuple[list[dict], list[str]]:
+    """이미지를 받아 AI 전송용 {order, mime, base64, filename, alt} 목록과 경고 목록을 반환한다."""
     downloaded: list[dict] = []
     warnings: list[str] = []
     limit = settings.DC_MAX_IMAGES
 
     for image in images[:limit]:
         try:
-            response = requests.get(
-                image.url,
-                headers=DEFAULT_HEADERS,
-                timeout=settings.DC_FETCH_TIMEOUT,
-            )
-            response.raise_for_status()
-            content = response.content
-        except requests.RequestException as exc:
+            response = client.get_image(image.url)
+        except DcFetchError as exc:
             warnings.append(f"이미지 {image.order} 다운로드 실패: {exc}")
             continue
-
-        if len(content) > settings.DC_MAX_IMAGE_BYTES:
-            warnings.append(f"이미지 {image.order} 크기 초과로 건너뜀")
-            continue
-
         downloaded.append(
             {
                 "order": image.order,
-                "mime": detect_image_mime(content, response.headers.get("Content-Type")),
-                "base64": base64.b64encode(content).decode("utf-8"),
+                "mime": detect_image_mime(response.content, response.headers.get("content-type")),
+                "base64": base64.b64encode(response.content).decode("ascii"),
                 "filename": image.filename or f"dc_image_{image.order + 1}.jpg",
                 "alt": image.alt,
             }
@@ -89,5 +74,4 @@ def download_images(images: list[DcImage]) -> tuple[list[dict], list[str]]:
 
     if len(images) > limit:
         warnings.append(f"이미지 {len(images)}장 중 {limit}장만 AI에 전달합니다.")
-
     return downloaded, warnings

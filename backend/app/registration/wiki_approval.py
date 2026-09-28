@@ -1,11 +1,13 @@
+"""위키 가입 승인 — Bot Password 계정으로 pending 사용자 조회·pending 그룹 제거."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-import requests
-
 from app.core.config import settings
-from app.services.auth import wiki_api_url
+from app.integrations.mediawiki import WikiApi, WikiApiError
+
+PENDING_GROUP = "pending"
 
 
 class WikiApprovalError(RuntimeError):
@@ -23,35 +25,20 @@ class WikiApprovalClient:
     def __init__(
         self,
         *,
-        session: requests.Session | None = None,
+        api: WikiApi | None = None,
         username: str | None = None,
         password: str | None = None,
     ):
-        self.session = session or requests.Session()
-        self.username = username if username is not None else settings.MW_APPROVAL_USERNAME
-        self.password = password if password is not None else settings.MW_APPROVAL_PASSWORD
-        self.api_url = wiki_api_url()
+        self.api = api or WikiApi()
+        self.username = settings.MW_APPROVAL_USERNAME if username is None else username
+        self.password = settings.MW_APPROVAL_PASSWORD if password is None else password
         self._authenticated = False
 
-    def _api(self, *, method: str = "GET", **params) -> dict:
-        params.setdefault("format", "json")
-        params.setdefault("formatversion", "2")
+    def _call(self, method: str, **params) -> dict:
         try:
-            if method == "POST":
-                response = self.session.post(self.api_url, data=params, timeout=15)
-            else:
-                response = self.session.get(self.api_url, params=params, timeout=15)
-            response.raise_for_status()
-            payload = response.json()
-        except (requests.RequestException, ValueError) as exc:
-            raise WikiApprovalError(f"MediaWiki API 요청 실패: {exc}") from exc
-        if payload.get("error"):
-            error = payload["error"]
-            raise WikiApprovalError(
-                f"MediaWiki API 오류 {error.get('code', 'unknown')}: "
-                f"{error.get('info', 'unknown error')}"
-            )
-        return payload
+            return self.api.post(**params) if method == "POST" else self.api.get(**params)
+        except WikiApiError as exc:
+            raise WikiApprovalError(str(exc)) from exc
 
     def login(self) -> None:
         if self._authenticated:
@@ -62,20 +49,12 @@ class WikiApprovalClient:
             raise WikiApprovalError(
                 "MW_APPROVAL_USERNAME은 Bot Password 로그인명(계정명@봇이름)이어야 합니다."
             )
-        token_payload = self._api(
-            action="query",
-            meta="tokens",
-            type="login",
-        )
-        token = token_payload.get("query", {}).get("tokens", {}).get("logintoken")
-        if not token:
-            raise WikiApprovalError("MediaWiki 로그인 토큰을 받지 못했습니다.")
-        result = self._api(
-            method="POST",
-            action="login",
-            lgname=self.username,
-            lgpassword=self.password,
-            lgtoken=token,
+        try:
+            token = self.api.token("login")
+        except WikiApiError as exc:
+            raise WikiApprovalError(str(exc)) from exc
+        result = self._call(
+            "POST", action="login", lgname=self.username, lgpassword=self.password, lgtoken=token
         ).get("login", {})
         if result.get("result") != "Success":
             raise WikiApprovalError(
@@ -87,10 +66,11 @@ class WikiApprovalClient:
         users: list[str] = []
         continuation: dict[str, str] = {}
         while True:
-            payload = self._api(
+            payload = self._call(
+                "GET",
                 action="query",
                 list="allusers",
-                augroup="pending",
+                augroup=PENDING_GROUP,
                 aulimit="max",
                 **continuation,
             )
@@ -100,51 +80,40 @@ class WikiApprovalClient:
                 if item.get("name")
             )
             if "continue" not in payload:
-                break
+                return users
             continuation = payload["continue"]
-        return users
 
     def user_groups(self, username: str) -> tuple[str, tuple[str, ...]]:
-        payload = self._api(
-            action="query",
-            list="users",
-            ususers=username,
-            usprop="groups",
-        )
+        payload = self._call("GET", action="query", list="users", ususers=username, usprop="groups")
         users = payload.get("query", {}).get("users", [])
         if not users or users[0].get("missing"):
             raise WikiApprovalError(f"존재하지 않는 위키 계정입니다: {username}")
-        canonical = users[0].get("name") or username
-        groups = tuple(users[0].get("groups") or ())
-        return canonical, groups
+        return users[0].get("name") or username, tuple(users[0].get("groups") or ())
 
     def remove_pending(self, username: str, *, reason: str) -> ApprovalResult:
+        """pending 그룹을 제거하고, 제거 후 그룹을 다시 조회해 확인한다."""
         self.login()
         canonical, groups = self.user_groups(username)
-        if "pending" not in groups:
+        if PENDING_GROUP not in groups:
             raise WikiApprovalError(f"{canonical} 계정이 pending 그룹에 없습니다.")
-        token_payload = self._api(
-            action="query",
-            meta="tokens",
-            type="csrf",
-        )
-        token = token_payload.get("query", {}).get("tokens", {}).get("csrftoken")
-        if not token:
-            raise WikiApprovalError("MediaWiki CSRF 토큰을 받지 못했습니다.")
-        result = self._api(
-            method="POST",
+        try:
+            token = self.api.token("csrf")
+        except WikiApiError as exc:
+            raise WikiApprovalError(str(exc)) from exc
+        result = self._call(
+            "POST",
             action="userrights",
             user=canonical,
-            remove="pending",
+            remove=PENDING_GROUP,
             reason=reason,
             token=token,
         ).get("userrights", {})
         removed = tuple(result.get("removed") or ())
-        if "pending" not in removed:
+        if PENDING_GROUP not in removed:
             raise WikiApprovalError(
                 f"MediaWiki가 pending 제거를 확인하지 않았습니다: removed={removed!r}"
             )
-        final_canonical, final_groups = self.user_groups(canonical)
-        if "pending" in final_groups:
+        final_name, final_groups = self.user_groups(canonical)
+        if PENDING_GROUP in final_groups:
             raise WikiApprovalError("승인 API 성공 후에도 pending 그룹이 남아 있습니다.")
-        return ApprovalResult(final_canonical, removed, final_groups)
+        return ApprovalResult(final_name, removed, final_groups)

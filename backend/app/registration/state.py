@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.registration.dc_client import GalleryPost
+from app.integrations.dcinside import GalleryPost
 from app.registration.matcher import normalize_wiki_username
 
 

@@ -1,140 +1,181 @@
-from unittest.mock import patch
+"""문서 작업 API·시스템 API 테스트."""
 
-from fastapi.testclient import TestClient
+from unittest.mock import MagicMock, patch
 
-from app.main import app
+from app.core import keys
+from app.storage.jobs import create_job, get_job, link_task
 
-client = TestClient(app)
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
 
-def test_health_endpoint():
-    """헬스 엔드포인트가 상태·Redis·mock 모드를 반환하는지 검증한다."""
+def _fake_task(task_id: str) -> MagicMock:
+    task = MagicMock()
+    task.delay.return_value.id = task_id
+    return task
+
+
+def test_health_reports_redis(client):
     response = client.get("/health")
     assert response.status_code == 200
-    data = response.json()
-    assert "status" in data
-    assert "redis" in data
-    assert "mock_mode" in data
+    assert response.json() == {"status": "ok", "redis": "ok"}
 
 
-def test_templates_endpoint():
-    """템플릿 목록 API가 배열 형태로 응답하는지 검증한다."""
-    response = client.get("/templates")
-    assert response.status_code == 200
-    data = response.json()
-    assert isinstance(data, list)
-    if data:
-        assert "name" in data[0]
-        assert "source" in data[0]
+def test_generate_requires_login(client):
+    response = client.post("/api/generate", data={"template_name": "인물", "page_title": "x"})
+    assert response.status_code == 401
+    assert response.json()["code"] == "LOGIN_REQUIRED"
 
 
-def test_generate_rejects_no_input():
-    """입력이 없으면 generate가 NO_INPUT 오류를 반환하는지 검증한다."""
-    response = client.post(
-        "/generate",
-        data={"text": "  ", "template_name": "인물정보", "page_title": "테스트"},
+def test_generate_rejects_no_input(user_client):
+    response = user_client.post(
+        "/api/generate", data={"text": "  ", "template_name": "인물정보", "page_title": "테스트"}
     )
     assert response.status_code == 400
-    assert response.json()["code"] == "NO_INPUT"
+    assert response.json() == {
+        "error": "텍스트 또는 AI 전송 이미지 중 하나 이상이 필요합니다.",
+        "code": "NO_INPUT",
+    }
 
 
-@patch("app.worker.generate_wiki_doc_task.delay")
-def test_generate_allows_empty_text_with_images(mock_delay, monkeypatch):
-    """AI 전송 이미지만 있어도 generate 작업을 큐에 넣을 수 있는지 검증한다."""
-    monkeypatch.setattr(
-        "app.core.config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests"
-    )
-    mock_delay.return_value.id = "test-task-id"
-    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
-    response = client.post(
-        "/generate",
-        data={
-            "text": "",
-            "template_name": "인물정보",
-            "page_title": "테스트",
-        },
-        files={"images": ("spec.png", png, "image/png")},
-    )
-    assert response.status_code == 200
-    assert mock_delay.call_args.kwargs["text"] == ""
-    assert len(mock_delay.call_args.kwargs["images"]) == 1
-
-
-def test_generate_rejects_empty_page_title():
-    """페이지 제목이 비어 있으면 EMPTY_PAGE_TITLE 오류를 반환하는지 검증한다."""
-    response = client.post(
-        "/generate",
-        data={"text": "내용", "template_name": "인물정보", "page_title": "  "},
+def test_generate_rejects_empty_page_title(user_client):
+    response = user_client.post(
+        "/api/generate", data={"text": "내용", "template_name": "인물정보", "page_title": "  "}
     )
     assert response.status_code == 400
     assert response.json()["code"] == "EMPTY_PAGE_TITLE"
 
 
-def test_generate_rejects_blocked_template(monkeypatch):
-    """차단된 후기 틀로는 문서 생성을 요청할 수 없어야 한다."""
-    monkeypatch.setattr(
-        "app.core.config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests"
-    )
-    response = client.post(
-        "/generate",
-        data={"text": "내용", "template_name": "후기", "page_title": "테스트"},
+def test_generate_rejects_blocked_template(user_client):
+    response = user_client.post(
+        "/api/generate", data={"text": "내용", "template_name": "후기", "page_title": "테스트"}
     )
     assert response.status_code == 400
     assert response.json()["code"] == "TEMPLATE_BLOCKED"
 
 
-@patch("app.worker.generate_wiki_doc_task.delay")
-def test_generate_queues_task(mock_delay, monkeypatch):
-    """유효한 generate 요청이 Celery 작업을 큐잉하는지 검증한다."""
-    monkeypatch.setattr(
-        "app.core.config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests"
+def test_generate_requires_openrouter_key(user_client, monkeypatch):
+    monkeypatch.setattr("app.core.config.settings.OPENROUTER_API_KEY", "")
+    response = user_client.post(
+        "/api/generate", data={"text": "내용", "template_name": "인물정보", "page_title": "테스트"}
     )
-    mock_delay.return_value.id = "test-task-id"
-    response = client.post(
-        "/generate",
-        data={
-            "text": "테스트 내용",
-            "template_name": "인물정보",
-            "page_title": "홍길동",
-        },
-    )
+    assert response.status_code == 503
+    assert response.json()["code"] == "MISSING_API_KEY"
+
+
+def test_generate_queues_task_and_records_job(user_client):
+    task = _fake_task("task-1")
+    with patch.dict("app.services.jobs.TASK_BY_TYPE", {"generate": task}):
+        response = user_client.post(
+            "/api/generate",
+            data={"text": "테스트 내용", "template_name": "인물정보", "page_title": " 홍길동 "},
+            files={"images": ("spec.png", PNG, "image/png")},
+        )
     assert response.status_code == 200
-    assert response.json()["task_id"] == "test-task-id"
-    mock_delay.assert_called_once()
-    kwargs = mock_delay.call_args.kwargs
+    body = response.json()
+    assert body["task_id"] == "task-1"
+
+    kwargs = task.delay.call_args.kwargs
     assert kwargs["page_title"] == "홍길동"
-    assert kwargs["template_name"] == "인물정보"
+    assert kwargs["wiki_username"] == "TestUser"
+    assert len(kwargs["images"]) == 1
+    job = get_job(body["queue_id"])
+    assert job["status"] == "processing"
+    assert job["task_id"] == "task-1"
 
 
-def test_append_rejects_no_input():
-    """입력이 없으면 append가 NO_INPUT 오류를 반환하는지 검증한다."""
-    response = client.post(
-        "/append",
-        data={"page_title": "테스트 문서", "text": "", "instruction": ""},
-    )
+def test_append_allows_instruction_only(user_client):
+    task = _fake_task("append-1")
+    with patch.dict("app.services.jobs.TASK_BY_TYPE", {"append": task}):
+        response = user_client.post(
+            "/api/append",
+            data={"page_title": "테스트 문서", "text": "", "instruction": "요약 섹션 추가"},
+        )
+    assert response.status_code == 200
+    kwargs = task.delay.call_args.kwargs
+    assert kwargs["instruction"] == "요약 섹션 추가"
+    assert kwargs["text"] == ""
+
+
+def test_append_rejects_no_input(user_client):
+    response = user_client.post("/api/append", data={"page_title": "문서"})
     assert response.status_code == 400
     assert response.json()["code"] == "NO_INPUT"
 
 
-@patch("app.worker.append_to_page_task.delay")
-def test_append_allows_instruction_only(mock_delay, monkeypatch):
-    """지시사항만 있어도 append 작업을 큐에 넣을 수 있는지 검증한다."""
-    monkeypatch.setattr(
-        "app.core.config.settings.OPENROUTER_API_KEY", "sk-or-v1-test-key-for-unit-tests"
+def test_dcimport_is_admin_only(user_client):
+    response = user_client.post(
+        "/api/dcimport",
+        json={"url": "https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1"},
     )
-    mock_delay.return_value.id = "append-task-id"
-    response = client.post(
-        "/append",
-        data={
-            "page_title": "테스트 문서",
-            "text": "",
-            "instruction": "본문을 요약해 개요 섹션을 추가해줘",
-        },
-    )
+    assert response.status_code == 403
+
+
+def test_dcimport_rejects_invalid_url(admin_client):
+    response = admin_client.post("/api/dcimport", json={"url": "https://example.com/not-dc"})
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_DC_URL"
+
+
+def test_dcimport_queues_task(admin_client):
+    task = _fake_task("dc-1")
+    with patch.dict("app.services.jobs.TASK_BY_TYPE", {"dcimport": task}):
+        response = admin_client.post(
+            "/api/dcimport",
+            json={
+                "url": "https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1626743",
+                "template_name": "그래픽카드",
+                "page_title": "테스트 문서",
+            },
+        )
     assert response.status_code == 200
-    assert response.json()["task_id"] == "append-task-id"
-    mock_delay.assert_called_once()
-    kwargs = mock_delay.call_args.kwargs
-    assert kwargs["page_title"] == "테스트 문서"
-    assert kwargs["instruction"] == "본문을 요약해 개요 섹션을 추가해줘"
-    assert kwargs["text"] == ""
+    assert task.delay.call_args.kwargs["wiki_username"] == "AdminUser"
+
+
+def test_validation_errors_use_error_shape(user_client):
+    response = user_client.post("/api/generate", data={"text": "x"})
+    assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_task_status_hidden_from_other_users(user_client):
+    queue_id = create_job(username="SomeoneElse", job_type="generate", payload={})
+    link_task(queue_id, "foreign-task")
+    response = user_client.get("/api/tasks/foreign-task")
+    assert response.status_code == 404
+
+
+def test_task_status_visible_to_owner(user_client, fake_redis):
+    queue_id = create_job(username="TestUser", job_type="generate", payload={})
+    link_task(queue_id, "own-task")
+    fake_redis.lpush(keys.task_logs("own-task"), '{"message": "시작", "level": "info"}')
+    response = user_client.get("/api/tasks/own-task")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["queue_id"] == queue_id
+    assert body["logs"][0]["message"] == "시작"
+
+
+def test_templates_endpoint_uses_template_service(user_client):
+    items = [
+        {
+            "name": "Case",
+            "description": "",
+            "required": [],
+            "optional": [],
+            "source": "wiki",
+            "has_template_data": False,
+        }
+    ]
+    with patch("app.api.system.list_templates_for_ui", return_value=items):
+        response = user_client.get("/api/templates")
+    assert response.status_code == 200
+    assert response.json()[0]["name"] == "Case"
+
+
+def test_wiki_unavailable_maps_to_503(user_client):
+    from app.integrations.mediawiki import WikiUnavailableError
+
+    with patch("app.api.system.list_page_titles", side_effect=WikiUnavailableError("down")):
+        response = user_client.get("/api/pages?prefix=DAN")
+    assert response.status_code == 503
+    assert response.json()["code"] == "WIKI_UNAVAILABLE"

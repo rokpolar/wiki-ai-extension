@@ -1,60 +1,53 @@
-"""서비스 상태·메타 정보 엔드포인트 — 헬스 체크, 틀 목록, 문서 검색, 입력 제한, 작업 상태."""
+"""서비스 상태·메타 정보 — 헬스 체크, 틀 목록, 문서 검색, 입력 제한, 작업 상태."""
+
+from __future__ import annotations
 
 import redis
 from celery.result import AsyncResult
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.api.responses import serve_html
+from app.celery_app import celery_app
 from app.core.config import settings
+from app.core.errors import ApiError
+from app.core.redis import get_redis
 from app.integrations.mediawiki import list_page_titles
-from app.schemas import ErrorResponse, HealthResponse, TaskStatusResponse, TemplateInfo
+from app.schemas import HealthResponse, TaskStatusResponse, TemplateInfo
+from app.services.auth import require_approved_session, require_session
 from app.services.task_status import build_task_status
 from app.services.templates import list_templates_for_ui
-from app.worker import celery_app
+from app.storage.jobs import get_job, get_queue_id_for_task
 
-router = APIRouter()
+router = APIRouter(tags=["system"])
 
 MAX_PAGE_TITLES = 100
 
 
 @router.get("/health", response_model=HealthResponse)
-async def health_check():
-    """Redis 연결과 서비스 상태를 확인하는 헬스 체크 엔드포인트이다."""
+def health_check():
+    """Redis 연결을 확인한다 (외부 헬스 체크용, 인증 없음)."""
     try:
-        redis.from_url(settings.CELERY_BROKER_URL, socket_connect_timeout=2).ping()
+        get_redis().ping()
         redis_status = "ok"
     except redis.RedisError as exc:
         redis_status = f"error: {exc}"
-
-    return HealthResponse(
-        status="ok" if redis_status == "ok" else "degraded",
-        redis=redis_status,
-        mock_mode=settings.is_mediawiki_mock,
-        write_mode="user",
-    )
+    return HealthResponse(status="ok" if redis_status == "ok" else "degraded", redis=redis_status)
 
 
-@router.get("/")
-async def serve_test_ui():
-    """문서 생성 테스트 UI HTML을 제공한다."""
-    return serve_html("test_index.html")
+@router.get("/api/templates", response_model=list[TemplateInfo])
+def get_templates(_session: dict = Depends(require_session)):
+    """고를 수 있는 위키 틀 목록."""
+    return list_templates_for_ui()
 
 
-@router.get("/templates", response_model=list[TemplateInfo])
-async def get_templates():
-    """사용 가능한 위키 템플릿 목록을 반환한다."""
-    return [TemplateInfo(**template) for template in list_templates_for_ui()]
+@router.get("/api/pages", response_model=list[str])
+def list_pages(prefix: str = "", limit: int = 50, _session: dict = Depends(require_session)):
+    """접두사로 위키 문서 제목을 찾는다."""
+    return list_page_titles(prefix=prefix.strip(), limit=max(1, min(limit, MAX_PAGE_TITLES)))
 
 
-@router.get("/pages")
-async def list_pages(prefix: str = "", limit: int = 50):
-    """접두사로 위키 페이지 제목 목록을 조회한다."""
-    return list_page_titles(prefix=prefix, limit=min(limit, MAX_PAGE_TITLES))
-
-
-@router.get("/limits")
-async def get_limits():
-    """입력 길이·이미지 등 API 제한값을 반환한다."""
+@router.get("/api/limits")
+def get_limits():
+    """입력 길이·이미지 수 등 제한값."""
     return {
         "max_text_length": settings.MAX_TEXT_LENGTH,
         "max_append_text_length": settings.MAX_APPEND_TEXT_LENGTH,
@@ -64,12 +57,12 @@ async def get_limits():
     }
 
 
-@router.get(
-    "/status/{task_id}",
-    response_model=TaskStatusResponse,
-    responses={404: {"model": ErrorResponse}},
-)
-async def get_task_status(task_id: str):
-    """Celery 작업 ID로 진행 상태와 로그를 조회한다."""
-    task_result = AsyncResult(task_id, app=celery_app)
-    return TaskStatusResponse(**build_task_status(task_id, task_result, celery_app))
+@router.get("/api/tasks/{task_id}", response_model=TaskStatusResponse)
+def get_task_status(task_id: str, session: dict = Depends(require_approved_session)):
+    """Celery 작업의 진행 상태와 로그. 본인 작업(운영자는 전체)만 볼 수 있다."""
+    queue_id = get_queue_id_for_task(task_id)
+    job = get_job(queue_id) if queue_id else None
+    owner = job.get("username") if job else None
+    if not session.get("is_admin") and owner != session["username"]:
+        raise ApiError(404, "TASK_NOT_FOUND", "작업을 찾을 수 없습니다.")
+    return build_task_status(task_id, AsyncResult(task_id, app=celery_app), celery_app)

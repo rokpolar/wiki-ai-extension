@@ -1,26 +1,19 @@
+"""디시 파서 연속 실패 감시 — 임계치를 넘으면 운영자 로그·webhook으로 알리고 회로를 연다."""
+
 from __future__ import annotations
 
 import redis
 import requests
 
+from app.core import keys
 from app.core.config import settings
+from app.core.redis import get_redis
 from app.storage.admin_logs import append_admin_log
 
 
 class ParseFailureMonitor:
     def __init__(self, redis_client: redis.Redis | None = None):
-        self.redis = redis_client or redis.from_url(
-            settings.CELERY_RESULT_BACKEND,
-            decode_responses=True,
-        )
-
-    @staticmethod
-    def _counter_key(parser_name: str) -> str:
-        return f"registration:parse-failures:{parser_name}"
-
-    @staticmethod
-    def _incident_key(parser_name: str) -> str:
-        return f"registration:parse-incident:{parser_name}"
+        self.redis = redis_client or get_redis()
 
     def _notify(self, message: str, *, recovery: bool = False) -> None:
         append_admin_log(
@@ -34,9 +27,7 @@ class ParseFailureMonitor:
             return
         try:
             requests.post(
-                webhook,
-                json={"content": message, "text": message},
-                timeout=10,
+                webhook, json={"content": message, "text": message}, timeout=10
             ).raise_for_status()
         except requests.RequestException as exc:
             append_admin_log(
@@ -47,12 +38,12 @@ class ParseFailureMonitor:
             )
 
     def record_failure(self, parser_name: str, detail: str) -> int:
-        key = self._counter_key(parser_name)
+        key = keys.registration_parse_failures(parser_name)
         count = self.redis.incr(key)
         self.redis.expire(key, settings.AUTO_APPROVAL_ALERT_COOLDOWN_SEC * 2)
         threshold = settings.AUTO_APPROVAL_PARSE_FAILURE_ALERT_THRESHOLD
         if count >= threshold and self.redis.set(
-            self._incident_key(parser_name),
+            keys.registration_parse_incident(parser_name),
             "1",
             nx=True,
             ex=settings.AUTO_APPROVAL_ALERT_COOLDOWN_SEC,
@@ -64,14 +55,15 @@ class ParseFailureMonitor:
         return count
 
     def record_success(self, parser_name: str) -> None:
-        previous = int(self.redis.get(self._counter_key(parser_name)) or 0)
-        incident = bool(self.redis.get(self._incident_key(parser_name)))
-        self.redis.delete(self._counter_key(parser_name), self._incident_key(parser_name))
+        counter_key = keys.registration_parse_failures(parser_name)
+        incident_key = keys.registration_parse_incident(parser_name)
+        previous = int(self.redis.get(counter_key) or 0)
+        incident = bool(self.redis.exists(incident_key))
+        self.redis.delete(counter_key, incident_key)
         if incident and previous >= settings.AUTO_APPROVAL_PARSE_FAILURE_ALERT_THRESHOLD:
             self._notify(
-                f"자동가입 {parser_name} 파서가 정상 상태로 복구되었습니다.",
-                recovery=True,
+                f"자동가입 {parser_name} 파서가 정상 상태로 복구되었습니다.", recovery=True
             )
 
     def circuit_open(self, parser_name: str) -> bool:
-        return bool(self.redis.get(self._incident_key(parser_name)))
+        return bool(self.redis.exists(keys.registration_parse_incident(parser_name)))

@@ -62,17 +62,32 @@ class AdminTodayStats(BaseModel):
     by_model: dict[str, int] = Field(default_factory=dict)
 
 
+class BotIngestStatus(BaseModel):
+    daily_limit: int = 0
+    calls_today: int = 0
+    remaining: int = 0
+    success: int = 0
+    error: int = 0
+    skips: dict = Field(default_factory=dict)
+    circuits: dict = Field(default_factory=dict)
+    drafts: dict = Field(default_factory=dict)
+    sources: dict = Field(default_factory=dict)
+    products: dict = Field(default_factory=dict)
+    bulk_mode: bool = False
+
+
 class AdminDashboardStats(BaseModel):
     """운영자 대시보드 OpenRouter 통계 응답 형식이다."""
 
     today: AdminTodayStats
     daily: list[AdminDailyStats] = Field(default_factory=list)
-    bot_ingest: dict = Field(default_factory=dict)
+    bot_ingest: BotIngestStatus | None = None
 
 
 class BotDraftListItem(BaseModel):
     draft_id: str
-    seed_id: str = ""
+    product_id: str = ""
+    source_id: str = ""
     page_title: str = ""
     template_name: str = ""
     source_url: str = ""
@@ -93,19 +108,6 @@ class BotDraftDetail(BotDraftListItem):
 
 class BotDraftRejectRequest(BaseModel):
     reason: str = ""
-
-
-class BotIngestStatus(BaseModel):
-    daily_limit: int = 600
-    calls_today: int = 0
-    remaining: int = 600
-    success: int = 0
-    error: int = 0
-    skips: dict = Field(default_factory=dict)
-    circuits: dict = Field(default_factory=dict)
-    drafts: dict = Field(default_factory=dict)
-    seeds: dict = Field(default_factory=dict)
-    bulk_mode: bool = False
 
 
 class AdminJobRecord(AdminQueueJobInfo):
@@ -145,22 +147,6 @@ class AdminJobListResponse(BaseModel):
     total: int = 0
     limit: int = 100
     offset: int = 0
-
-
-class QueueJobInfo(BaseModel):
-    """사용자 대기열 작업 한 건의 공개 정보 형식이다."""
-
-    queue_id: str
-    job_type: str
-    status: str
-    task_id: str | None = None
-    error: str | None = None
-    created_at: float | None = None
-    updated_at: float | None = None
-    user_retry_count: int = 0
-    payload_preview: dict = Field(default_factory=dict)
-    image_count: int = 0
-    text_length: int = 0
 
 
 class TaskLogEntry(BaseModel):
@@ -205,8 +191,6 @@ class HealthResponse(BaseModel):
 
     status: str
     redis: str
-    mock_mode: bool
-    write_mode: str = "draft"
 
 
 class DraftImageInfo(BaseModel):

@@ -1,0 +1,21 @@
+{
+  "name": "sffwiki",
+  "version": "0.1.0",
+  "description": "Create and edit SFFWiki pages from ChatGPT through an authenticated remote MCP server.",
+  "repository": "https://github.com/rokpolar/wiki-ai-extension",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "SFFWiki",
+    "shortDescription": "Create and edit SFFWiki pages",
+    "longDescription": "Use the model running in ChatGPT for research and drafting, then read SFFWiki TemplateData, upload images, create pages, and revision-lock edits through the connected user's wiki account.",
+    "developerName": "SFFWiki",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://sffwiki.org",
+    "defaultPrompt": [
+      "이 텍스트와 사진으로 SFFWiki 문서를 만들어줘.",
+      "이 URL의 정보를 바탕으로 SFFWiki 문서를 만들어줘.",
+      "기존 SFFWiki 문서를 읽고 내가 지시한 부분만 수정해줘."
+    ]
+  }
+}

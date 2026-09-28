@@ -104,6 +104,28 @@ def rate_limit(bucket: str) -> str:
     return _key("ratelimit", bucket)
 
 
+# ─── ChatGPT MCP plugin OAuth ───────────────────────────────────────────────
+
+def plugin_oauth_client(client_id_hash: str) -> str:
+    return _key("plugin", "oauth", "client", client_id_hash)
+
+
+def plugin_oauth_transaction(transaction_hash: str) -> str:
+    return _key("plugin", "oauth", "transaction", transaction_hash)
+
+
+def plugin_oauth_code(code_hash: str) -> str:
+    return _key("plugin", "oauth", "code", code_hash)
+
+
+def plugin_oauth_access(token_hash: str) -> str:
+    return _key("plugin", "oauth", "access", token_hash)
+
+
+def plugin_oauth_refresh(token_hash: str) -> str:
+    return _key("plugin", "oauth", "refresh", token_hash)
+
+
 # ─── 신규 가입 자동 승인 ───────────────────────────────────────────────────
 
 REGISTRATION_TICK_LOCK = _key("registration", "tick_lock")

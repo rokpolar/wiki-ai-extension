@@ -65,6 +65,14 @@ class Settings(BaseSettings):
     # 공개 URL 경로 접두사 (예: /ai-extension). 비우면 루트(/)에 마운트.
     AI_EXTENSION_BASE_PATH: str = ""
 
+    # ChatGPT MCP plugin — dedicated public origin is recommended so OAuth discovery
+    # can live at the origin root without conflicting with the main wiki routes.
+    PLUGIN_PUBLIC_URL: str = "https://plugin.sffwiki.org"
+    PLUGIN_ACCESS_TOKEN_TTL_SEC: int = 3600
+    PLUGIN_REFRESH_TOKEN_TTL_SEC: int = 30 * 24 * 3600
+    PLUGIN_AUTH_CODE_TTL_SEC: int = 300
+    PLUGIN_AUTH_TRANSACTION_TTL_SEC: int = 600
+
     SESSION_TTL_SEC: int = 30 * 24 * 3600
     # 위키 사용자 그룹(pending·sysop 등) 조회 결과 캐시 시간
     USER_GROUPS_CACHE_SEC: int = 60
@@ -130,6 +138,14 @@ class Settings(BaseSettings):
     def cookie_secure(self) -> bool:
         """공개 URL이 HTTPS이면 Secure 쿠키 플래그 사용 여부를 반환한다."""
         return self.MW_PUBLIC_URL.strip().lower().startswith("https://")
+
+    @property
+    def plugin_public_url(self) -> str:
+        return self.PLUGIN_PUBLIC_URL.strip().rstrip("/")
+
+    @property
+    def plugin_resource_url(self) -> str:
+        return f"{self.plugin_public_url}/mcp"
 
     @property
     def admin_usernames(self) -> set[str]:

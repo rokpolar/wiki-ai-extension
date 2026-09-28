@@ -6,7 +6,6 @@ from template_loader import (
     valid_field_names,
 )
 
-
 SAMPLE_TD = {
     "description": "사건/사례 정보 틀",
     "params": {

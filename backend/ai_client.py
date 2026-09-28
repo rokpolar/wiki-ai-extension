@@ -110,7 +110,9 @@ def _clean_dc_body(body_text: str) -> str:
     return _BLANK_LINES_RE.sub("\n\n", without_markers).strip()
 
 
-def _dc_user_sections(post, subject: str, images: list[dict] | None, instruction: str | None) -> list[str]:
+def _dc_user_sections(
+    post, subject: str, images: list[dict] | None, instruction: str | None
+) -> list[str]:
     """디시 글 자료를 [블록] 단위 사용자 메시지 조각으로 정리한다."""
     sections: list[str] = []
     if subject:
@@ -165,7 +167,9 @@ def transform_dc_post_to_wiki(
         images,
     )
 
-    expected_keys = "title, fields, wikitext, summary" if template_name else "title, wikitext, summary"
+    expected_keys = (
+        "title, fields, wikitext, summary" if template_name else "title, wikitext, summary"
+    )
     data = request_json(
         messages,
         repair_hint=(

@@ -75,4 +75,3 @@ class ParseFailureMonitor:
 
     def circuit_open(self, parser_name: str) -> bool:
         return bool(self.redis.get(self._incident_key(parser_name)))
-

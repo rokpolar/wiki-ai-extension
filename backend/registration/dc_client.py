@@ -82,9 +82,7 @@ class DcRegistrationClient:
         )
         self.request_delay = max(
             0.0,
-            settings.AUTO_APPROVAL_DC_REQUEST_DELAY_SEC
-            if request_delay is None
-            else request_delay,
+            settings.AUTO_APPROVAL_DC_REQUEST_DELAY_SEC if request_delay is None else request_delay,
         )
 
     def _throttle(self) -> None:
@@ -217,8 +215,7 @@ class DcRegistrationClient:
         total_count = int(total_match.group(1).replace(",", "")) if total_match else None
 
         rows = soup.select(
-            ".cont_listbox li, .gallog_list li, ul.cont_list li, "
-            "tr.ub-content, .posting_list li"
+            ".cont_listbox li, .gallog_list li, ul.cont_list li, " "tr.ub-content, .posting_list li"
         )
         gallery_names = tuple(
             element.get_text(" ", strip=True)
@@ -237,8 +234,7 @@ class DcRegistrationClient:
             soup.select_one(".private, .private_txt, .secret, .no_access")
         ) or bool(
             re.search(
-                r"(?:게시글|포스팅)[^.\n]{0,30}비공개|"
-                r"비공개[^.\n]{0,30}(?:게시글|포스팅)",
+                r"(?:게시글|포스팅)[^.\n]{0,30}비공개|" r"비공개[^.\n]{0,30}(?:게시글|포스팅)",
                 text,
             )
         )
@@ -319,10 +315,7 @@ class DcRegistrationClient:
                     if name.strip()
                 }
                 normalized_filters.discard("전체")
-                if (
-                    total_count is not None
-                    and normalized_filters == {gallery_name.casefold()}
-                ):
+                if total_count is not None and normalized_filters == {gallery_name.casefold()}:
                     result = GallogActivity(
                         uid,
                         gallery_name,
@@ -375,4 +368,3 @@ class DcRegistrationClient:
             ex=settings.AUTO_APPROVAL_ACTIVITY_CACHE_SEC,
         )
         return result
-

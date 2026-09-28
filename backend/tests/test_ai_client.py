@@ -72,9 +72,7 @@ def test_transform_dc_subject_mode_foregrounds_title(monkeypatch):
 
 def test_transform_dc_notes_missing_body(monkeypatch):
     """본문이 비어 있으면 제목·사진으로 작성하라는 안내가 들어가는지 검증한다."""
-    captured = _capture_messages(
-        monkeypatch, '{"title": "T", "wikitext": "개요", "summary": "s"}'
-    )
+    captured = _capture_messages(monkeypatch, '{"title": "T", "wikitext": "개요", "summary": "s"}')
 
     transform_dc_post_to_wiki(_dc_post(body_text=""))
 

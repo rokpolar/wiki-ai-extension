@@ -4,7 +4,7 @@
 큐에 넣는다. 점검에 걸리면 곧바로 오류 응답을 돌려준다.
 """
 
-from typing import Callable
+from collections.abc import Callable
 
 import redis
 from fastapi.responses import JSONResponse

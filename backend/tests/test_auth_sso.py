@@ -20,7 +20,10 @@ def test_auth_me_bootstraps_from_wiki_cookies(mock_bootstrap):
     """위키 쿠키로 /auth/me 세션을 부트스트랩하는지 검증한다."""
     mock_bootstrap.return_value = {"username": "WikiUser", "wiki_cookies": {}}
 
-    with patch("api.auth_routes.user_auth_info", return_value={"username": "WikiUser", "is_queue_admin": False, "is_approved": True}):
+    with patch(
+        "api.auth_routes.user_auth_info",
+        return_value={"username": "WikiUser", "is_queue_admin": False, "is_approved": True},
+    ):
         response = client.get("/auth/me", cookies={"sffwikisession": "abc123"})
 
     assert response.status_code == 200
@@ -39,7 +42,11 @@ def test_auth_me_uses_existing_wiki_ai_extension_session(
     session = {"username": "ExistingUser", "wiki_cookies": {}}
     mock_get_session.return_value = session
     mock_refresh.return_value = session
-    mock_user_info.return_value = {"username": "ExistingUser", "is_queue_admin": False, "is_approved": True}
+    mock_user_info.return_value = {
+        "username": "ExistingUser",
+        "is_queue_admin": False,
+        "is_approved": True,
+    }
 
     response = client.get("/auth/me", cookies={"wiki_ai_extension_session": "sid-1"})
 
@@ -81,8 +88,15 @@ def test_auth_me_bootstrap_false_uses_existing_session(
 ):
     """bootstrap=false여도 기존 ai_extension 세션이 있으면 200을 반환한다."""
     mock_get_session.return_value = {"username": "ExistingUser", "wiki_cookies": {}}
-    mock_refresh.return_value = {"username": "ExistingUser", "wiki_cookies": {"sffwikisession": "new"}}
-    mock_user_info.return_value = {"username": "ExistingUser", "is_queue_admin": False, "is_approved": True}
+    mock_refresh.return_value = {
+        "username": "ExistingUser",
+        "wiki_cookies": {"sffwikisession": "new"},
+    }
+    mock_user_info.return_value = {
+        "username": "ExistingUser",
+        "is_queue_admin": False,
+        "is_approved": True,
+    }
 
     response = client.get(
         "/auth/me?bootstrap=false",

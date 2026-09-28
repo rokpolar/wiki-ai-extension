@@ -63,7 +63,9 @@ def _looks_like_product_title(line: str) -> bool:
     text = line.strip()
     if len(text) < 8 or len(text) > 180:
         return False
-    if any(x in text for x in ("검색 결과", "상품목록", "공유하기", "다나와", "로그인", "회원가입")):
+    if any(
+        x in text for x in ("검색 결과", "상품목록", "공유하기", "다나와", "로그인", "회원가입")
+    ):
         return False
     if text.startswith("http"):
         return False
@@ -106,7 +108,9 @@ def _looks_like_spec_fragment(line: str) -> bool:
         return False
     if any(marker in text for marker in SPEC_MARKERS):
         return True
-    if text.startswith(("인텔 ", "AMD ", "VGA ", "USB ", "M.2", "무선랜", "블루투스", "SPS", "전원부")):
+    if text.startswith(
+        ("인텔 ", "AMD ", "VGA ", "USB ", "M.2", "무선랜", "블루투스", "SPS", "전원부")
+    ):
         return True
     if re.match(r"^\d+(\.\d+)?Gbps$", text):
         return True

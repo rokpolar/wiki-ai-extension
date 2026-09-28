@@ -4,15 +4,15 @@ import fakeredis
 import pytest
 from celery import Celery
 
-from dcinside.parser import parse_dc_post
 from dcinside.models import DcPostData
+from dcinside.parser import parse_dc_post
 from dcinside.url_validator import parse_dc_url
 from registration.alerts import ParseFailureMonitor
 from registration.dc_client import (
     DcFailureKind,
     DcRegistrationClient,
-    GallogActivity,
     GalleryPost,
+    GallogActivity,
     RegistrationDcError,
 )
 from registration.matcher import (
@@ -52,9 +52,7 @@ class FakeSession:
 
 
 def test_gallery_and_view_extract_mjatalmo():
-    posts = DcRegistrationClient.parse_gallery_list(
-        fixture("registration_gallery_list.html")
-    )
+    posts = DcRegistrationClient.parse_gallery_list(fixture("registration_gallery_list.html"))
     assert posts == [
         GalleryPost(
             106,
@@ -74,12 +72,8 @@ def test_gallery_and_view_extract_mjatalmo():
 
 
 def test_gallog_total_and_private_are_distinct():
-    public = DcRegistrationClient.parse_gallog_page(
-        fixture("registration_gallog_public.html")
-    )
-    private = DcRegistrationClient.parse_gallog_page(
-        fixture("registration_gallog_private.html")
-    )
+    public = DcRegistrationClient.parse_gallog_page(fixture("registration_gallog_public.html"))
+    private = DcRegistrationClient.parse_gallog_page(fixture("registration_gallog_private.html"))
     assert public.total_count == 1152
     assert public.private is False
     assert private.total_count == 37
@@ -273,4 +267,3 @@ def test_userrights_requires_removed_pending_and_rechecks_groups():
     result = StubWikiClient(["pending"]).remove_pending("testuser", reason="test")
     assert result.username == "TestUser"
     assert "pending" not in result.final_groups
-

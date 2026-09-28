@@ -37,7 +37,9 @@ def _source_record(source: dict, manifest: dict) -> dict[str, Any]:
         "source_type": source.get("source_type", "danawa_search"),
         "url": source["url"],
         "product_filter": json.dumps(product_filter, ensure_ascii=False),
-        "trusted_domains": json.dumps(trusted_domains_for_source(source, manifest), ensure_ascii=False),
+        "trusted_domains": json.dumps(
+            trusted_domains_for_source(source, manifest), ensure_ascii=False
+        ),
         "status": "pending",
         "attempts": 0,
         "last_error": "",

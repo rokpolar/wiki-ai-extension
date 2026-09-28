@@ -19,7 +19,6 @@ from dcinside.images import download_images
 from dcinside.parser import parse_dc_post
 from dcinside.url_validator import parse_dc_url
 from job_queue import get_queue_id_for_task, mark_completed, mark_failed
-from usage_tracker import get_models_for_task
 from mediawiki_client import (
     PageConflictError,
     find_representative_image_param,
@@ -43,6 +42,7 @@ from task_support import (
     upload_summary,
 )
 from template_loader import filter_ai_fields
+from usage_tracker import get_models_for_task
 from wikitext import (
     build_gallery_section,
     generate_wikitext,
@@ -83,28 +83,34 @@ beat_schedule = {}
 task_routes = {}
 
 if settings.BOT_INGEST_ENABLED:
-    beat_schedule.update({
-        "bot-ingest-tick": {
-            "task": "bot.tick_ingest",
-            "schedule": float(settings.BOT_BEAT_INTERVAL_SEC),
-        },
-    })
-    task_routes.update({
-        "bot.tick_ingest": {"queue": "bot_ingest"},
-        "bot.parse_danawa_source": {"queue": "bot_ingest"},
-        "bot.ingest_product_draft": {"queue": "bot_ingest"},
-        "bot.ingest_part_draft": {"queue": "bot_ingest"},
-    })
+    beat_schedule.update(
+        {
+            "bot-ingest-tick": {
+                "task": "bot.tick_ingest",
+                "schedule": float(settings.BOT_BEAT_INTERVAL_SEC),
+            },
+        }
+    )
+    task_routes.update(
+        {
+            "bot.tick_ingest": {"queue": "bot_ingest"},
+            "bot.parse_danawa_source": {"queue": "bot_ingest"},
+            "bot.ingest_product_draft": {"queue": "bot_ingest"},
+            "bot.ingest_part_draft": {"queue": "bot_ingest"},
+        }
+    )
 
 if settings.AUTO_APPROVAL_ENABLED:
     beat_schedule["registration-tick"] = {
         "task": "registration.tick_check",
         "schedule": float(settings.AUTO_APPROVAL_INTERVAL_SEC),
     }
-task_routes.update({
-    "registration.tick_check": {"queue": "registration"},
-    "registration.verify_post": {"queue": "registration"},
-})
+task_routes.update(
+    {
+        "registration.tick_check": {"queue": "registration"},
+        "registration.verify_post": {"queue": "registration"},
+    }
+)
 celery_app.conf.beat_schedule = beat_schedule
 celery_app.conf.task_routes = task_routes
 
@@ -156,8 +162,7 @@ def _load_templatedata_verbose(progress: TaskProgress, template_name: str) -> di
     param_names = list(templatedata["params"].keys())
     progress.log(
         f"TemplateData 사용 — 파라미터 {len(param_names)}개: "
-        f"{', '.join(param_names[:10])}"
-        + ("..." if len(param_names) > 10 else ""),
+        f"{', '.join(param_names[:10])}" + ("..." if len(param_names) > 10 else ""),
         step="templatedata",
     )
     return templatedata

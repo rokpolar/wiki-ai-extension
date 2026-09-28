@@ -23,7 +23,14 @@ def _clear_overrides():
 def test_admin_dashboard_stats_requires_admin(mock_stats):
     """비관리자는 대시보드 통계 API에 접근할 수 없다."""
     mock_stats.return_value = {
-        "today": {"date": "2026-06-24", "calls": 0, "success": 0, "error": 0, "rate_limit": 0, "by_model": {}},
+        "today": {
+            "date": "2026-06-24",
+            "calls": 0,
+            "success": 0,
+            "error": 0,
+            "rate_limit": 0,
+            "by_model": {},
+        },
         "daily": [],
         "bot_ingest": {
             "daily_limit": 600,

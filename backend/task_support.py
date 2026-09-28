@@ -15,7 +15,9 @@ from mediawiki_client import PageConflictError, upload_representative_image
 from task_progress import TaskProgress
 
 MOCK_UPLOAD_MESSAGE = "Mock 모드 — 실제 위키 업로드 생략"
-NEW_PAGE_DRAFT_MESSAGE = "초안 생성 완료 — 위키 저장은 허용된 사용자가 로그인 후 직접 수행해야 합니다"
+NEW_PAGE_DRAFT_MESSAGE = (
+    "초안 생성 완료 — 위키 저장은 허용된 사용자가 로그인 후 직접 수행해야 합니다"
+)
 EDIT_PAGE_DRAFT_MESSAGE = "초안 생성 완료 — 위키 편집 화면에서 검토 후 저장하세요"
 
 # 업로드 단계에서 나는 예외 → 로그를 남길 진행 단계

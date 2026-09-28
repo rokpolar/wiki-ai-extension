@@ -148,4 +148,3 @@ class WikiApprovalClient:
         if "pending" in final_groups:
             raise WikiApprovalError("승인 API 성공 후에도 pending 그룹이 남아 있습니다.")
         return ApprovalResult(final_canonical, removed, final_groups)
-

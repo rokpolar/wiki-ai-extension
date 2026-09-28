@@ -23,7 +23,7 @@ from worker import ingest_product_draft_task, parse_danawa_source_task
 
 def _force_reparse_new_sources() -> int:
     """manifest에 새로 추가된 source를 파싱 대기 상태로 올린다."""
-    from bot.sources import get_source, set_source_status
+    from bot.sources import set_source_status
 
     queued = 0
     for source in list_sources(limit=100):

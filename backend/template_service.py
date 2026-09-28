@@ -1,5 +1,9 @@
-from mediawiki_client import get_template_data, list_mediawiki_template_names, strip_template_namespace
 from config import settings
+from mediawiki_client import (
+    get_template_data,
+    list_mediawiki_template_names,
+    strip_template_namespace,
+)
 
 # AI Extension에서 선택·생성을 허용하지 않는 틀 (위키에는 존재할 수 있음)
 BLOCKED_TEMPLATE_NAMES = frozenset({"후기"})

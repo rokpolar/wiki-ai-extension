@@ -1,7 +1,5 @@
 """로그인·로그아웃·현재 사용자 조회 엔드포인트."""
 
-from typing import Optional
-
 from fastapi import APIRouter, Cookie, Form, Request, Response
 from fastapi.responses import JSONResponse
 
@@ -46,10 +44,8 @@ async def auth_login(response: Response, username: str = Form(...), password: st
 @router.post("/auth/logout")
 async def auth_logout(
     response: Response,
-    ai_extension_session: Optional[str] = Cookie(default=None, alias="ai_extension_session"),
-    wiki_ai_extension_session: Optional[str] = Cookie(
-        default=None, alias="wiki_ai_extension_session"
-    ),
+    ai_extension_session: str | None = Cookie(default=None, alias="ai_extension_session"),
+    wiki_ai_extension_session: str | None = Cookie(default=None, alias="wiki_ai_extension_session"),
 ):
     """세션을 삭제하고 로그인 쿠키를 지운다."""
     if sid := resolve_session_id(ai_extension_session, wiki_ai_extension_session):
@@ -63,10 +59,8 @@ async def auth_me(
     request: Request,
     response: Response,
     bootstrap: bool = True,
-    ai_extension_session: Optional[str] = Cookie(default=None, alias="ai_extension_session"),
-    wiki_ai_extension_session: Optional[str] = Cookie(
-        default=None, alias="wiki_ai_extension_session"
-    ),
+    ai_extension_session: str | None = Cookie(default=None, alias="ai_extension_session"),
+    wiki_ai_extension_session: str | None = Cookie(default=None, alias="wiki_ai_extension_session"),
 ):
     """현재 로그인 사용자 정보를 반환한다.
 

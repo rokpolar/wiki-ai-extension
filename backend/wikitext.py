@@ -56,7 +56,7 @@ def _normalize_template_name(name: str) -> str:
     n = str(name).strip()
     for prefix in ("틀:", "Template:", "template:"):
         if n.startswith(prefix):
-            n = n[len(prefix):]
+            n = n[len(prefix) :]
             break
     return n.strip().replace("_", " ").casefold()
 
@@ -74,7 +74,7 @@ def list_templates(existing_wikitext: str) -> list[dict]:
 def _set_param_value(param, new_value: str) -> None:
     """기존 파라미터의 후행 공백(줄바꿈)을 보존하며 값을 설정한다."""
     original = str(param.value)
-    trailing = original[len(original.rstrip()):]
+    trailing = original[len(original.rstrip()) :]
     param.value = new_value + trailing
 
 

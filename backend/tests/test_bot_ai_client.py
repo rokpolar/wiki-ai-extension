@@ -31,7 +31,9 @@ def test_call_openrouter_bot_falls_back_on_non_429(monkeypatch):
         response.headers = {}
         return response
 
-    monkeypatch.setattr("openrouter_client.requests.post", lambda *a, **k: fake_post(k["json"]["model"]))
+    monkeypatch.setattr(
+        "openrouter_client.requests.post", lambda *a, **k: fake_post(k["json"]["model"])
+    )
     monkeypatch.setattr("openrouter_client._record_openrouter_response", lambda *a, **k: None)
 
     result = call_openrouter([{"role": "user", "content": "hi"}], llm_profile="bot")

@@ -3,10 +3,10 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
-from image_utils import detect_image_mime
 from config import settings
 from dcinside.fetcher import DEFAULT_HEADERS
 from dcinside.models import DcImage
+from image_utils import detect_image_mime
 
 LOADING_MARKERS = ("gallview_loading", "loading_ori.gif", "loading_btntype")
 

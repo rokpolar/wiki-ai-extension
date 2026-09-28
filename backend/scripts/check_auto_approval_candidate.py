@@ -25,12 +25,11 @@ def main() -> None:
         use_cache=not args.no_cache,
     )
     payload = asdict(result)
-    payload["status"] = "private" if result.private else (
-        "eligible" if result.threshold_reached else "ineligible"
+    payload["status"] = (
+        "private" if result.private else ("eligible" if result.threshold_reached else "ineligible")
     )
     print(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
     main()
-

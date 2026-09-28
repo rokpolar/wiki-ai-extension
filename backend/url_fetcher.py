@@ -2,6 +2,7 @@
 
 로그인 필요, 봇 차단, CAPTCHA 감지 시 즉시 실패하며 재시도하지 않는다.
 """
+
 import re
 from urllib.parse import urlparse
 
@@ -10,9 +11,7 @@ from bs4 import BeautifulSoup
 
 from config import settings
 
-_USER_AGENT = (
-    "Mozilla/5.0 (compatible; WikiAIExtensionBot/1.0; +https://sffwiki.org/ai-extension)"
-)
+_USER_AGENT = "Mozilla/5.0 (compatible; WikiAIExtensionBot/1.0; +https://sffwiki.org/ai-extension)"
 
 _LOGIN_URL_PATTERNS = re.compile(
     r"/(login|signin|sign-in|auth|account|member|login\.php|user/login)",
@@ -37,8 +36,16 @@ _BOT_BLOCK_PATTERNS = re.compile(
 )
 
 _REMOVE_TAGS = {
-    "script", "style", "noscript", "nav", "header", "footer",
-    "aside", "advertisement", "iframe", "form",
+    "script",
+    "style",
+    "noscript",
+    "nav",
+    "header",
+    "footer",
+    "aside",
+    "advertisement",
+    "iframe",
+    "form",
 }
 
 _MAX_EXTRACTED_CHARS = 10_000

@@ -42,4 +42,3 @@ def match_pending_usernames(body: str, pending_usernames: list[str]) -> list[str
 def match_single_pending_username(body: str, pending_usernames: list[str]) -> str | None:
     matches = match_pending_usernames(body, pending_usernames)
     return matches[0] if len(matches) == 1 else None
-

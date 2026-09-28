@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import redis
@@ -26,7 +26,7 @@ def _retention_sec() -> int:
 
 
 def _today_str() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
 def _parse_usage(response_json: dict | None) -> tuple[int | None, int | None]:
@@ -91,7 +91,7 @@ def record_openrouter_call(
     pipe.hincrby(models_key, model, 1)
     pipe.expire(models_key, ttl)
 
-    day_score = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+    day_score = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=UTC).timestamp()
     pipe.zadd(DATES_INDEX_KEY, {day: day_score})
     pipe.expire(DATES_INDEX_KEY, ttl)
     pipe.execute()
@@ -191,25 +191,31 @@ def get_dashboard_stats(*, days: int = 30) -> dict[str, Any]:
         day = (today - timedelta(days=offset)).isoformat()
         calls = _day_calls(client, day)
         models = _day_models(client, day)
-        daily.append({
-            "date": day,
-            "calls": calls.get("total", 0),
-            "success": calls.get("success", 0),
-            "error": calls.get("error", 0),
-            "rate_limit": calls.get("rate_limit", 0),
-            "prompt_tokens": calls.get("prompt_tokens", 0),
-            "completion_tokens": calls.get("completion_tokens", 0),
-            "by_model": models,
-        })
+        daily.append(
+            {
+                "date": day,
+                "calls": calls.get("total", 0),
+                "success": calls.get("success", 0),
+                "error": calls.get("error", 0),
+                "rate_limit": calls.get("rate_limit", 0),
+                "prompt_tokens": calls.get("prompt_tokens", 0),
+                "completion_tokens": calls.get("completion_tokens", 0),
+                "by_model": models,
+            }
+        )
 
-    today_stats = daily[-1] if daily else {
-        "date": today.isoformat(),
-        "calls": 0,
-        "success": 0,
-        "error": 0,
-        "rate_limit": 0,
-        "by_model": {},
-    }
+    today_stats = (
+        daily[-1]
+        if daily
+        else {
+            "date": today.isoformat(),
+            "calls": 0,
+            "success": 0,
+            "error": 0,
+            "rate_limit": 0,
+            "by_model": {},
+        }
+    )
 
     return {
         "today": {

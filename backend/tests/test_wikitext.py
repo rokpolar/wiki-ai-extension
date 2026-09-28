@@ -92,7 +92,9 @@ def test_generate_wikitext_sanitizes_markdown_in_body_and_fields():
 
 def test_set_infobox_params_overwrites_existing_values():
     source = "{{GPU\n|이름=옛이름\n|TDP=200W\n}}\n\n== 개요 ==\n본문"
-    updated, changed = set_infobox_params(source, "GPU", {"이름": "새이름", "TDP": "250W"}, overwrite=True)
+    updated, changed = set_infobox_params(
+        source, "GPU", {"이름": "새이름", "TDP": "250W"}, overwrite=True
+    )
     assert "|이름=새이름" in updated
     assert "|TDP=250W" in updated
     assert set(changed) == {"이름", "TDP"}

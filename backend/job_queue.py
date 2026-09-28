@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import secrets
 import time
-from typing import Any, Optional
+from typing import Any
 
 import redis
 
@@ -87,7 +87,9 @@ def _patch(queue_id: str, **updates) -> None:
     _save(client, queue_id, record)
 
 
-def _add_to_index(client: redis.Redis, index_key: str, queue_id: str, score: float, ttl: int) -> None:
+def _add_to_index(
+    client: redis.Redis, index_key: str, queue_id: str, score: float, ttl: int
+) -> None:
     """정렬 인덱스에 큐 ID를 추가하고 인덱스 자체의 TTL을 갱신한다."""
     client.zadd(index_key, {queue_id: score})
     client.expire(index_key, ttl)
@@ -136,12 +138,12 @@ def link_task(queue_id: str, task_id: str) -> None:
     _attach_task(queue_id, task_id)
 
 
-def get_queue_id_for_task(task_id: str) -> Optional[str]:
+def get_queue_id_for_task(task_id: str) -> str | None:
     """Celery task ID로 대응하는 queue ID를 조회한다."""
     return _redis().get(_task_index_key(task_id))
 
 
-def get_job(queue_id: str) -> Optional[dict]:
+def get_job(queue_id: str) -> dict | None:
     """queue ID로 큐 작업 전체 레코드를 조회한다."""
     return _load(_redis(), queue_id)
 
@@ -323,7 +325,9 @@ def public_job_view(job: dict) -> dict:
         "created_at": job.get("created_at"),
         "updated_at": job.get("updated_at"),
         "user_retry_count": job.get("user_retry_count", 0),
-        "payload_preview": {k: v for k, v in payload.items() if k not in ("wiki_cookies", "images")},
+        "payload_preview": {
+            k: v for k, v in payload.items() if k not in ("wiki_cookies", "images")
+        },
         "image_count": len(payload.get("images") or []),
         "text_length": len(str(payload.get("text") or "")),
     }

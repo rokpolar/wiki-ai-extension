@@ -182,7 +182,8 @@ def _dc_output_format(
         f"{build_field_prompt_section(template_name, templatedata)}\n"
         "\n[출력 형식]\n"
         "아래 키를 가진 순수 JSON만 출력한다. 코드블록이나 설명 문장을 붙이지 않는다.\n"
-        "{" + title_field
+        "{"
+        + title_field
         + ', "fields": {"필드이름": "값"}, "wikitext": "틀 호출 없이 본문만", "summary": "변경 요약"}'
     )
 

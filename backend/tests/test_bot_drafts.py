@@ -125,7 +125,7 @@ def test_requeue_products_for_rejected_drafts(mock_drafts_redis, mock_products_r
     mock_drafts_redis.return_value = client
     mock_products_redis.return_value = client
 
-    from bot.drafts import requeue_products_for_rejected_drafts, reject_bot_draft
+    from bot.drafts import reject_bot_draft, requeue_products_for_rejected_drafts
     from bot.products import (
         get_product_by_id,
         mark_product_draft_ready,

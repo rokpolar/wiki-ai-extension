@@ -35,8 +35,9 @@ def test_is_ai_extension_approved_allows_user_group(monkeypatch):
 def test_is_ai_extension_approved_allows_queue_admin(monkeypatch):
     """대기열 관리자는 pending이어도 사용할 수 있다."""
     _disable_mock_mode(monkeypatch)
-    with patch("auth.fetch_wiki_user_groups", return_value=["pending"]), patch(
-        "auth.is_queue_admin", return_value=True
+    with (
+        patch("auth.fetch_wiki_user_groups", return_value=["pending"]),
+        patch("auth.is_queue_admin", return_value=True),
     ):
         assert is_ai_extension_approved("AdminUser", wiki_cookies={"s": "1"}) is True
 

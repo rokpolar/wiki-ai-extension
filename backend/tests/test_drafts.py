@@ -56,17 +56,24 @@ def test_list_drafts_requires_auth(monkeypatch):
     assert response.status_code == 401
 
 
-@patch("api.drafts_routes.list_drafts_for_session", return_value=[draft_list_item({
-    "draft_id": "d1",
-    "draft_type": "generate",
-    "label": "테스트",
-    "page_title": "테스트",
-    "template_name": "인물정보",
-    "images": [],
-    "created_at": 1.0,
-    "updated_at": 2.0,
-    "username": "MockUser",
-})])
+@patch(
+    "api.drafts_routes.list_drafts_for_session",
+    return_value=[
+        draft_list_item(
+            {
+                "draft_id": "d1",
+                "draft_type": "generate",
+                "label": "테스트",
+                "page_title": "테스트",
+                "template_name": "인물정보",
+                "images": [],
+                "created_at": 1.0,
+                "updated_at": 2.0,
+                "username": "MockUser",
+            }
+        )
+    ],
+)
 def test_list_drafts_endpoint(mock_list):
     """임시저장 목록 API가 배열을 반환하는지 검증한다."""
     response = client.get("/drafts")

@@ -1,10 +1,10 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import redis
 
-from config import settings
 from admin_logs import append_admin_log
+from config import settings
 
 LOG_KEY_PREFIX = "ai_extension:logs:"
 MAX_LOG_ENTRIES = 50
@@ -17,7 +17,7 @@ def _redis_client():
 
 def _now_iso() -> str:
     """UTC ISO 형식 현재 시각 문자열을 반환한다."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
 def append_task_log(task_id: str, message: str, level: str = "info", step: str = "") -> None:

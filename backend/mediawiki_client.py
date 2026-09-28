@@ -99,7 +99,9 @@ def _assert_can_edit(site: mwclient.Site) -> None:
     result = site.get("query", meta="userinfo", uiprop="rights")
     rights = result.get("query", {}).get("userinfo", {}).get("rights", [])
     if "edit" not in rights:
-        raise PermissionError("위키 편집 권한이 없습니다. 편집 권한이 있는 계정으로 다시 로그인하세요.")
+        raise PermissionError(
+            "위키 편집 권한이 없습니다. 편집 권한이 있는 계정으로 다시 로그인하세요."
+        )
 
 
 # ─── URL 만들기 ─────────────────────────────────────────────────────────────
@@ -210,7 +212,14 @@ def _require_existing_page(site: mwclient.Site, page_title: str):
 
 # ─── 파일 업로드 ────────────────────────────────────────────────────────────
 
-REPRESENTATIVE_IMAGE_PARAM_CANDIDATES = ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일")
+REPRESENTATIVE_IMAGE_PARAM_CANDIDATES = (
+    "사진",
+    "대표사진",
+    "대표 사진",
+    "image",
+    "photo",
+    "썸네일",
+)
 
 _MIME_EXTENSIONS = {
     "image/jpeg": "jpg",
@@ -236,8 +245,7 @@ def _mw_safe_filename_part(text: str) -> str:
     """MediaWiki 업로드 API가 거부하지 않도록 파일명 조각을 정규화한다."""
     normalized = unicodedata.normalize("NFC", text or "")
     cleaned = "".join(
-        ch for ch in normalized
-        if unicodedata.category(ch)[0] != "C" or ch in ("\t", "\n", "\r")
+        ch for ch in normalized if unicodedata.category(ch)[0] != "C" or ch in ("\t", "\n", "\r")
     )
     safe = re.sub(r"[^\w.\-가-힣]+", "_", cleaned).strip("._ ")
     return safe or "image"

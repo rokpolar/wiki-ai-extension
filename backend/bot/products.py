@@ -20,14 +20,16 @@ DRAFTED_TITLES_KEY = "ai_extension:bot:drafted_titles"
 PRIORITY_TEMPLATES = frozenset({"Motherboard", "GPU"})
 PRIORITY_BOOST = 1_000_000.0
 
-PRODUCT_STATUSES = frozenset({
-    "pending",
-    "running",
-    "draft_ready",
-    "failed",
-    "skipped",
-    "deferred",
-})
+PRODUCT_STATUSES = frozenset(
+    {
+        "pending",
+        "running",
+        "draft_ready",
+        "failed",
+        "skipped",
+        "deferred",
+    }
+)
 
 # 다시 집어올 수 있는 상태 (아직 초안이 없고 포기하지도 않은 것들)
 RETRYABLE_STATUSES = ("pending", "failed", "deferred")

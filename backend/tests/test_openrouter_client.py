@@ -122,8 +122,9 @@ def test_call_openrouter_retries_primary_once_on_rate_limit(default_models):
             return _mock_response(429, RATE_LIMIT_BODY)
         return _mock_response(200, OK_BODY)
 
-    with patch("openrouter_client.requests.post", side_effect=fake_post), patch(
-        "openrouter_client.record_openrouter_call"
+    with (
+        patch("openrouter_client.requests.post", side_effect=fake_post),
+        patch("openrouter_client.record_openrouter_call"),
     ):
         result = call_openrouter([{"role": "user", "content": "hi"}])
 
@@ -145,8 +146,9 @@ def test_call_openrouter_switches_to_fallback_after_second_rate_limit(default_mo
             return _mock_response(429, RATE_LIMIT_BODY)
         return _mock_response(200, FALLBACK_OK_BODY)
 
-    with patch("openrouter_client.requests.post", side_effect=fake_post), patch(
-        "openrouter_client.record_openrouter_call"
+    with (
+        patch("openrouter_client.requests.post", side_effect=fake_post),
+        patch("openrouter_client.record_openrouter_call"),
     ):
         result = call_openrouter([{"role": "user", "content": "hi"}], progress=progress)
 
@@ -161,8 +163,9 @@ def test_call_openrouter_raises_non_rate_limit_immediately(default_models):
     def fake_post(url, headers=None, json=None, timeout=None):
         return _mock_response(401, '{"error":"unauthorized"}')
 
-    with patch("openrouter_client.requests.post", side_effect=fake_post), patch(
-        "openrouter_client.record_openrouter_call"
+    with (
+        patch("openrouter_client.requests.post", side_effect=fake_post),
+        patch("openrouter_client.record_openrouter_call"),
     ):
         with pytest.raises(requests.HTTPError) as exc:
             call_openrouter([{"role": "user", "content": "hi"}])
@@ -182,8 +185,9 @@ def test_call_openrouter_raises_when_fallback_same_as_primary(monkeypatch):
         calls.append(json["model"])
         return _mock_response(429, RATE_LIMIT_BODY)
 
-    with patch("openrouter_client.requests.post", side_effect=fake_post), patch(
-        "openrouter_client.record_openrouter_call"
+    with (
+        patch("openrouter_client.requests.post", side_effect=fake_post),
+        patch("openrouter_client.record_openrouter_call"),
     ):
         with pytest.raises(requests.HTTPError):
             call_openrouter([{"role": "user", "content": "hi"}])

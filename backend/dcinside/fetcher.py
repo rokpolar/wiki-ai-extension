@@ -24,7 +24,9 @@ def fetch_post_html(url: str) -> str:
         raise DcFetchError("FETCH_FAILED", f"디시 페이지 요청 실패: {exc}") from exc
 
     if response.status_code in {403, 429}:
-        raise DcFetchError("BLOCKED", f"디시 페이지 접근이 차단되었습니다 (HTTP {response.status_code}).")
+        raise DcFetchError(
+            "BLOCKED", f"디시 페이지 접근이 차단되었습니다 (HTTP {response.status_code})."
+        )
 
     if response.status_code != 200:
         raise DcFetchError(

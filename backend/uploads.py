@@ -7,7 +7,7 @@ AI 전송용은 base64 문자열로, 임시저장용은 원본 바이트로 담�
 """
 
 import base64
-from typing import Callable
+from collections.abc import Callable
 
 from fastapi import UploadFile
 

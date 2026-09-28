@@ -256,7 +256,7 @@ def _register_tasks(celery_app):
                 return {"status": "failed", "reason": str(exc)}
             delay = settings.AUTO_APPROVAL_RETRY_DELAY_SEC * max(1, record.attempts + 1)
             state.mark_retry(post_no, str(exc), delay)
-            raise self.retry(exc=exc, countdown=delay)
+            raise self.retry(exc=exc, countdown=delay) from exc
         except (WikiApprovalError, requests.RequestException) as exc:
             if record.attempts + 1 >= settings.AUTO_APPROVAL_MAX_RETRIES:
                 state.finish(post_no, "failed", str(exc))
@@ -269,7 +269,6 @@ def _register_tasks(celery_app):
                 return {"status": "failed", "reason": str(exc)}
             delay = settings.AUTO_APPROVAL_RETRY_DELAY_SEC * max(1, record.attempts + 1)
             state.mark_retry(post_no, str(exc), delay)
-            raise self.retry(exc=exc, countdown=delay)
+            raise self.retry(exc=exc, countdown=delay) from exc
 
     return tick_check, verify_post
-

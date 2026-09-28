@@ -8,6 +8,7 @@ import secrets
 import shutil
 import time
 from pathlib import Path
+
 import redis
 
 from auth import is_queue_admin
@@ -142,7 +143,9 @@ def get_image_file(session: dict, draft_id: str, image_id: str) -> tuple[Path, s
     for image in draft.get("images") or []:
         if image.get("image_id") != image_id:
             continue
-        path = _image_path(draft["username"], draft_id, image_id, image.get("filename", "image.jpg"))
+        path = _image_path(
+            draft["username"], draft_id, image_id, image.get("filename", "image.jpg")
+        )
         if not path.exists():
             return None
         return path, image.get("mime") or "application/octet-stream"

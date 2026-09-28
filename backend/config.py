@@ -3,9 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MW_PLACEHOLDER_MARKERS = ("your-wiki-site.com",)
 
-API_KEY_PLACEHOLDER_MARKERS = (
-    "your_openrouter_api_key",
-)
+API_KEY_PLACEHOLDER_MARKERS = ("your_openrouter_api_key",)
 
 
 class Settings(BaseSettings):

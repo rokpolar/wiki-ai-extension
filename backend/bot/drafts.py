@@ -52,16 +52,20 @@ def compute_field_coverage(fields: dict, templatedata: dict | None) -> dict[str,
             suggested.append(name)
 
     filled_required = sum(
-        1 for name in required
-        if any(str(fields.get(c, "")).strip() for c in [name, *(
-            (templatedata["params"].get(name) or {}).get("aliases") or []
-        )])
+        1
+        for name in required
+        if any(
+            str(fields.get(c, "")).strip()
+            for c in [name, *((templatedata["params"].get(name) or {}).get("aliases") or [])]
+        )
     )
     filled_suggested = sum(
-        1 for name in suggested
-        if any(str(fields.get(c, "")).strip() for c in [name, *(
-            (templatedata["params"].get(name) or {}).get("aliases") or []
-        )])
+        1
+        for name in suggested
+        if any(
+            str(fields.get(c, "")).strip()
+            for c in [name, *((templatedata["params"].get(name) or {}).get("aliases") or [])]
+        )
     )
     req_total = len(required) or 1
     sug_total = len(suggested) or 1
@@ -182,14 +186,16 @@ def bot_draft_list_item(draft: dict) -> dict[str, Any]:
 
 def bot_draft_detail(draft: dict) -> dict[str, Any]:
     item = bot_draft_list_item(draft)
-    item.update({
-        "fields": draft.get("fields") or {},
-        "body_wikitext": draft.get("body_wikitext") or "",
-        "source_text_preview": draft.get("source_text_preview") or "",
-        "coverage": draft.get("coverage") or {},
-        "published_url": draft.get("published_url") or "",
-        "reject_reason": draft.get("reject_reason") or "",
-    })
+    item.update(
+        {
+            "fields": draft.get("fields") or {},
+            "body_wikitext": draft.get("body_wikitext") or "",
+            "source_text_preview": draft.get("source_text_preview") or "",
+            "coverage": draft.get("coverage") or {},
+            "published_url": draft.get("published_url") or "",
+            "reject_reason": draft.get("reject_reason") or "",
+        }
+    )
     return item
 
 

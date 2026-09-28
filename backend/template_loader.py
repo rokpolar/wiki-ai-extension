@@ -23,7 +23,11 @@ def build_templatedata_prompt_section(template_name: str, td: dict) -> str:
         return head
 
     required = [n for n in order if params.get(n, {}).get("required")]
-    suggested = [n for n in order if params.get(n, {}).get("suggested") and not params.get(n, {}).get("required")]
+    suggested = [
+        n
+        for n in order
+        if params.get(n, {}).get("suggested") and not params.get(n, {}).get("required")
+    ]
     optional = [n for n in order if n not in required and n not in suggested]
 
     if required:
@@ -75,11 +79,7 @@ def filter_ai_fields(fields: dict | None, templatedata: dict | None = None) -> d
     - 값이 비었거나 공백뿐이면 제거한다.
     - TemplateData가 있으면 허용되지 않은(환각) key를 제거한다.
     """
-    cleaned = {
-        str(k): v
-        for k, v in (fields or {}).items()
-        if v is not None and str(v).strip()
-    }
+    cleaned = {str(k): v for k, v in (fields or {}).items() if v is not None and str(v).strip()}
     if templatedata and templatedata.get("params"):
         allowed = valid_field_names(templatedata)
         cleaned = {k: v for k, v in cleaned.items() if k in allowed}

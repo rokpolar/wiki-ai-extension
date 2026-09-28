@@ -3,10 +3,10 @@ Wiki AI Extension 인증 모듈.
 MediaWiki action=clientlogin 또는 브라우저 위키 세션 쿠키(SSO)로 인증하고,
 Redis에 서버 사이드 세션을 30일 슬라이딩 TTL로 유지한다.
 """
+
 import json
 import secrets
 import time
-from typing import Optional
 from urllib.parse import urlparse
 
 import redis
@@ -129,14 +129,14 @@ def browser_cookies_for_wiki(request_cookies: dict) -> dict:
 
 
 def resolve_session_id(
-    ai_extension_session: Optional[str],
-    wiki_ai_extension_session: Optional[str] = None,
-) -> Optional[str]:
+    ai_extension_session: str | None,
+    wiki_ai_extension_session: str | None = None,
+) -> str | None:
     """신·구 쿠키 이름에서 세션 ID를 선택한다."""
     return ai_extension_session or wiki_ai_extension_session
 
 
-def resolve_wiki_session_from_browser(cookies: dict) -> Optional[tuple[str, dict]]:
+def resolve_wiki_session_from_browser(cookies: dict) -> tuple[str, dict] | None:
     """브라우저 위키 쿠키로 로그인 사용자와 쿠키를 확인한다."""
     if settings.is_mediawiki_mock or not cookies:
         return None
@@ -168,7 +168,7 @@ def resolve_wiki_session_from_browser(cookies: dict) -> Optional[tuple[str, dict
 def bootstrap_session_from_wiki_cookies(
     request_cookies: dict,
     response: Response,
-) -> Optional[dict]:
+) -> dict | None:
     """위키 로그인 쿠키가 유효하면 ai_extension_session을 발급."""
     wiki_cookies = browser_cookies_for_wiki(request_cookies)
     resolved = resolve_wiki_session_from_browser(wiki_cookies)
@@ -184,6 +184,7 @@ def bootstrap_session_from_wiki_cookies(
 # ---------------------------------------------------------------------------
 # Wiki clientlogin
 # ---------------------------------------------------------------------------
+
 
 def wiki_clientlogin(username: str, password: str) -> tuple[str, dict]:
     """위키 clientlogin API로 아이디·비밀번호 인증한다."""
@@ -242,6 +243,7 @@ def wiki_clientlogin(username: str, password: str) -> tuple[str, dict]:
 # 세션 CRUD
 # ---------------------------------------------------------------------------
 
+
 def create_session(username: str, wiki_cookies: dict) -> str:
     """Redis에 세션을 저장하고 세션 ID 반환."""
     sid = secrets.token_urlsafe(32)
@@ -256,7 +258,7 @@ def create_session(username: str, wiki_cookies: dict) -> str:
     return sid
 
 
-def get_session(sid: str) -> Optional[dict]:
+def get_session(sid: str) -> dict | None:
     """Redis에서 세션 조회. 존재하면 슬라이딩 TTL 갱신 후 반환."""
     if not sid:
         return None
@@ -299,6 +301,7 @@ def maybe_refresh_wiki_cookies(sid: str, session: dict, request_cookies: dict) -
 # FastAPI dependency
 # ---------------------------------------------------------------------------
 
+
 def is_queue_admin(username: str | None, wiki_cookies: dict | None = None) -> bool:
     """위키 사용자명이 실패 대기열·봇 초안 관리자인지 판단한다."""
     if not username:
@@ -313,8 +316,8 @@ def is_queue_admin(username: str | None, wiki_cookies: dict | None = None) -> bo
 
 
 def require_session(
-    ai_extension_session: Optional[str] = Cookie(default=None, alias=COOKIE_NAME),
-    wiki_ai_extension_session: Optional[str] = Cookie(default=None, alias=LEGACY_COOKIE_NAME),
+    ai_extension_session: str | None = Cookie(default=None, alias=COOKIE_NAME),
+    wiki_ai_extension_session: str | None = Cookie(default=None, alias=LEGACY_COOKIE_NAME),
 ) -> dict:
     """유효한 로그인 세션이 없으면 401을 반환하는 FastAPI 의존성이다."""
     if settings.is_mediawiki_mock:

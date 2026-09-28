@@ -76,9 +76,8 @@ def build_task_status(task_id: str, task_result: AsyncResult, celery_app) -> dic
         payload["step"] = "retry"
         payload["level"] = "warn"
         payload["retry_count"] = retry_count
-        payload["message"] = (
-            f"오류로 인해 재시도 대기 중 ({retry_count}/{max_retries})"
-            + (f" — {err}" if err else "")
+        payload["message"] = f"오류로 인해 재시도 대기 중 ({retry_count}/{max_retries})" + (
+            f" — {err}" if err else ""
         )
         if not logs and err:
             payload["logs"] = [
@@ -102,9 +101,9 @@ def build_task_status(task_id: str, task_result: AsyncResult, celery_app) -> dic
         payload["queue_id"] = None
         if logs:
             payload["logs"] = [
-                entry for entry in logs
-                if entry.get("step") not in {"traceback", "error"}
-                and entry.get("level") != "error"
+                entry
+                for entry in logs
+                if entry.get("step") not in {"traceback", "error"} and entry.get("level") != "error"
             ]
 
     return payload

@@ -5,9 +5,10 @@
 
 from fastapi import APIRouter, Depends
 
-from api.responses import serve_html
 from admin_logs import list_admin_logs
+from api.responses import serve_html
 from auth import require_queue_admin
+from job_queue import list_jobs_for_admin
 from schemas import (
     AdminDashboardStats,
     AdminJobListResponse,
@@ -15,7 +16,6 @@ from schemas import (
     AdminLogEntry,
     AdminLogListResponse,
 )
-from job_queue import list_jobs_for_admin
 from usage_tracker import get_dashboard_stats
 
 router = APIRouter()

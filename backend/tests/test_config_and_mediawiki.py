@@ -141,7 +141,9 @@ def test_sanitize_upload_filename_uses_page_title():
 
 def test_sanitize_upload_filename_ascii_fallback_for_korean_title():
     """한글 제목은 업로드용 ASCII 안전 파일명으로 대체된다."""
-    assert sanitize_upload_filename("DAN C4-SFX", "image/jpeg", task_id="abcd1234") == "DAN_C4-SFX.jpg"
+    assert (
+        sanitize_upload_filename("DAN C4-SFX", "image/jpeg", task_id="abcd1234") == "DAN_C4-SFX.jpg"
+    )
 
 
 def test_upload_representative_image_uses_site_upload(monkeypatch):
@@ -154,7 +156,9 @@ def test_upload_representative_image_uses_site_upload(monkeypatch):
 
     def fake_connect(_cookies):
         site = MagicMock()
-        site.upload = MagicMock(side_effect=lambda file, **kwargs: uploaded.update(kwargs) or {"result": "ok"})
+        site.upload = MagicMock(
+            side_effect=lambda file, **kwargs: uploaded.update(kwargs) or {"result": "ok"}
+        )
         return site, MagicMock()
 
     monkeypatch.setattr("mediawiki_client._connect_site_with_cookies", fake_connect)

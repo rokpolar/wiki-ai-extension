@@ -18,7 +18,9 @@ def _redis() -> redis.Redis:
     return redis.from_url(settings.CELERY_RESULT_BACKEND, decode_responses=True)
 
 
-def _record_failure(counter_key: str, *, window_sec: int, threshold: int, circuit_key: str, open_sec: int) -> None:
+def _record_failure(
+    counter_key: str, *, window_sec: int, threshold: int, circuit_key: str, open_sec: int
+) -> None:
     client = _redis()
     now = time.time()
     pipe = client.pipeline()

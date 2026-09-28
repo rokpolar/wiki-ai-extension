@@ -40,7 +40,8 @@ cd backend
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cp ../.env.example .env        # MW_SITE_URL, OPENROUTER_API_KEY 등 입력
 .venv/bin/uvicorn app.main:app --reload            # http://127.0.0.1:8000
-.venv/bin/celery -A app.celery_app worker -Q celery,bot_ingest,registration --concurrency=1
+# macOS에서는 기본 prefork 풀이 동작하지 않으므로 --pool=solo를 쓴다
+.venv/bin/celery -A app.celery_app worker -Q celery,bot_ingest,registration --pool=solo
 
 # 프런트엔드 (Node 22) — /api·/static은 8000번 백엔드로 프록시된다
 cd frontend

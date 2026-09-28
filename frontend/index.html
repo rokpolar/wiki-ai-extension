@@ -7,20 +7,23 @@
     <title>AI Extension</title>
     <link rel="icon" href="{{AI_EXTENSION_BASE}}/static/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="{{AI_EXTENSION_BASE}}/static/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="128x128" href="{{AI_EXTENSION_BASE}}/static/favicon-128.png" />
-    <link rel="icon" type="image/png" sizes="256x256" href="{{AI_EXTENSION_BASE}}/static/favicon-256.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="{{AI_EXTENSION_BASE}}/static/apple-touch-icon.png" />
     <script>
+      // 베이스 경로는 서버가 채운다. 테마는 첫 페인트 전에 적용해 깜빡임을 막는다
+      // (src/theme.js의 resolveInitialTheme과 같은 순서: 저장값 → 위키 쿠키 → 시스템 설정)
       window.AI_EXTENSION_BASE = "{{AI_EXTENSION_BASE}}";
-      window.WIKI_AI_EXTENSION_BASE = window.AI_EXTENSION_BASE;
       (function () {
-        var saved = localStorage.getItem("ai-extension-theme");
-        var theme =
-          saved === "light" || saved === "dark"
-            ? saved
-            : window.matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light";
+        var theme = null;
+        try {
+          theme = localStorage.getItem("ai-extension-theme");
+        } catch (e) {}
+        if (theme !== "light" && theme !== "dark") {
+          var match = document.cookie.match(/(?:^|;\s*)mwclientpreferences=([^;]*)/);
+          var pref = match && decodeURIComponent(match[1]).match(/skin-theme~(night|day)/);
+          theme = pref
+            ? pref[1] === "night" ? "dark" : "light"
+            : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
         document.documentElement.dataset.theme = theme;
       })();
     </script>

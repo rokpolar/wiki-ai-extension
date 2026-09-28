@@ -1,14 +1,8 @@
-import { initThemeEarly } from "./theme.js";
-
-initThemeEarly();
-
-// Svelte 앱을 DOM #app 요소에 마운트한다
-import App from "./App.svelte";
 import "./styles.css";
+
 import { mount } from "svelte";
 
-const app = mount(App, {
-  target: document.getElementById("app")
-});
+import App from "./App.svelte";
 
-export default app;
+// 테마는 index.html의 인라인 스크립트가 첫 페인트 전에 적용한다
+mount(App, { target: document.getElementById("app") });

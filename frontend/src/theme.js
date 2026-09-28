@@ -1,4 +1,4 @@
-/** AI Extension ↔ MediaWiki Vector 테마 연동 (리팩터 시 App.svelte에서 분리 유지) */
+/** AI Extension ↔ MediaWiki Vector 테마 연동 (초기값 규칙은 index.html 인라인 스크립트와 같게 유지) */
 export const THEME_STORAGE_KEY = "ai-extension-theme";
 const MW_COOKIE = "mwclientpreferences";
 
@@ -29,7 +29,12 @@ export function wikiThemeFromCookie() {
 
 // 저장값·위키 쿠키·시스템 순으로 초기 테마를 결정합니다
 export function resolveInitialTheme() {
-  const saved = localStorage.getItem(THEME_STORAGE_KEY);
+  let saved = null;
+  try {
+    saved = localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    // 저장소를 쓸 수 없는 환경
+  }
   if (saved === "light" || saved === "dark") return saved;
   return wikiThemeFromCookie() || systemTheme();
 }
@@ -68,7 +73,11 @@ export function syncThemeToWiki(theme) {
 // document data-theme·localStorage·(선택) 위키 쿠키에 테마를 적용합니다
 export function applyTheme(theme, { syncWiki = false } = {}) {
   document.documentElement.dataset.theme = theme;
-  localStorage.setItem(THEME_STORAGE_KEY, theme);
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // 저장소를 쓸 수 없어도 화면에는 적용한다
+  }
   if (syncWiki) syncThemeToWiki(theme);
   return theme;
 }
@@ -78,9 +87,4 @@ export function toggleTheme(current) {
   const next = current === "dark" ? "light" : "dark";
   applyTheme(next, { syncWiki: true });
   return next;
-}
-
-// 첫 페인트 전 테마를 적용합니다 (main.js·index.html에서 호출)
-export function initThemeEarly() {
-  applyTheme(resolveInitialTheme());
 }

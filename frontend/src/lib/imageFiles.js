@@ -1,28 +1,30 @@
 /**
  * 이미지 파일 선택 목록 관리.
  *
- * 파일 선택창과 드래그앤드롭 모두 기존 목록에 "누적"되므로,
- * 이름+크기가 같은 파일은 중복으로 보고 걸러내고 최대 장수까지만 남긴다.
+ * 파일 선택창과 드래그앤드롭 모두 기존 목록에 "누적"된다.
+ * 이름+크기가 같은 파일은 중복으로 보고 걸러내며, 최대 장수까지만 남긴다.
  */
 
 function fileKey(file) {
-  return `${file.name}_${file.size}`;
+  return `${file.name}_${file.size}_${file.lastModified}`;
 }
 
-// 이미지 타입만 남깁니다 (드롭된 파일에 문서·폴더가 섞일 수 있음)
+/** 이미지 타입만 남긴다 (드롭된 파일에 문서·폴더가 섞일 수 있음). */
 export function imagesOnly(files) {
-  return Array.from(files).filter((file) => file.type.startsWith("image/"));
+  return Array.from(files || []).filter((file) => file.type.startsWith("image/"));
 }
 
-// 기존 목록에 새 파일을 중복 없이 덧붙이고 최대 장수까지만 남깁니다
-export function mergeFiles(existing, incoming, maxFiles) {
-  const existingKeys = new Set(existing.map(fileKey));
-  const added = Array.from(incoming).filter((file) => !existingKeys.has(fileKey(file)));
-  return [...existing, ...added].slice(0, maxFiles);
-}
-
-// 대표 사진은 1장만 쓰므로 첫 파일만 남깁니다 (없으면 기존 값 유지)
-export function firstFileOrKeep(current, incoming) {
-  const files = Array.from(incoming);
-  return files.length > 0 ? [files[0]] : current;
+/**
+ * 새 파일을 기존 목록에 더한다. max가 1이면 새 파일로 바꾼다 (대표 사진).
+ * @param {File[]} existing
+ * @param {Iterable<File>} incoming
+ * @param {number} max
+ */
+export function addFiles(existing, incoming, max) {
+  const added = imagesOnly(incoming);
+  if (!added.length) return existing;
+  if (max === 1) return [added[0]];
+  const seen = new Set(existing.map(fileKey));
+  const unique = added.filter((file) => !seen.has(fileKey(file)));
+  return [...existing, ...unique].slice(0, max);
 }

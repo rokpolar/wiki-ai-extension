@@ -22,7 +22,6 @@ backend/.venv/
 .vscode/
 node_modules/
 frontend/node_modules/
-ai_extension_build/
 
 # DB dumps / backups (see backup/README.md for on-server backups)
 *.sql
@@ -30,7 +29,4 @@ ai_extension_build/
 sffwiki/images/
 sffwiki/extensions/
 
-# UI build output (rebuild with scripts/deploy-ai-extension-ui.sh)
-backend/static/ai-extension-ui/
-backend/static/wiki-ai-extension-ui/
-backend/static.legacy.bak/
+# UI 빌드 결과(backend/static/ui)는 커밋한다 — frontend에서 npm run build

@@ -16,20 +16,21 @@ import time
 from html import escape
 from urllib.parse import urlencode
 
-from pydantic import AnyUrl
-from starlette.requests import Request
-from starlette.responses import HTMLResponse, RedirectResponse, Response
-from starlette.routing import Route
-
+import anyio.to_thread
 from mcp.server.auth.provider import (
     AccessToken,
     AuthorizationCode,
     AuthorizationParams,
     OAuthAuthorizationServerProvider,
     RefreshToken,
+    TokenError,
     construct_redirect_uri,
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+from pydantic import AnyUrl
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core import keys
 from app.core.config import settings
@@ -39,7 +40,38 @@ from app.integrations.mediawiki import WikiApiError
 from app.services import rate_limit
 from app.services.auth import WikiAuthError, fetch_user_groups, is_approved, wiki_clientlogin
 
-SCOPES = ["wiki:read", "wiki:write"]
+READ_SCOPE = "wiki:read"
+WRITE_SCOPE = "wiki:write"
+SCOPES = [READ_SCOPE, WRITE_SCOPE]
+
+
+class WikiSessionRejected(Exception):
+    """위키 세션이 만료됐거나 계정이 더 이상 승인 상태가 아니다."""
+
+
+def _same_resource(resource: str | None) -> bool:
+    return (resource or "").rstrip("/") == settings.plugin_resource_url.rstrip("/")
+
+
+def live_wiki_groups(username: str, cookies: dict) -> list[str] | None:
+    """현재 위키 세션의 그룹을 반환한다.
+
+    위키에 닿지 못하면 None이다. 세션이 만료됐거나 승인되지 않았으면 WikiSessionRejected.
+    """
+    try:
+        groups = fetch_user_groups(username, cookies)
+    except ApiError as exc:
+        if exc.code == "WIKI_UNAVAILABLE":
+            return None
+        raise WikiSessionRejected(_error_message(exc)) from exc
+    if not is_approved(groups):
+        raise WikiSessionRejected("승인된 SFFWiki 계정만 플러그인을 사용할 수 있습니다.")
+    return groups
+
+
+async def _live_wiki_groups_async(username: str, cookies: dict) -> list[str] | None:
+    """위키 HTTP 호출이 이벤트 루프를 막지 않도록 스레드에서 실행한다."""
+    return await anyio.to_thread.run_sync(live_wiki_groups, username, cookies)
 
 
 def _digest(value: str) -> str:
@@ -82,17 +114,35 @@ class WikiOAuthProvider(
         return OAuthClientInformationFull.model_validate_json(raw)
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
+        # 인증 없이 누구나 부를 수 있다 — IP 빈도·전체 개수는 RegistrationLimitMiddleware가 막고,
+        # 여기서는 토큰을 받지 않은 클라이언트가 PLUGIN_UNUSED_CLIENT_TTL_SEC 뒤 사라지게 한다.
         if not client_info.client_id:
             raise ValueError("OAuth client_id is required")
-        get_redis().set(
-            keys.plugin_oauth_client(_digest(client_info.client_id)),
-            client_info.model_dump_json(),
-        )
+        client_hash = _digest(client_info.client_id)
+        ttl = settings.PLUGIN_UNUSED_CLIENT_TTL_SEC
+        pipe = get_redis().pipeline()
+        pipe.setex(keys.plugin_oauth_client(client_hash), ttl, client_info.model_dump_json())
+        pipe.zadd(keys.PLUGIN_OAUTH_CLIENT_INDEX, {client_hash: _now() + ttl})
+        pipe.execute()
 
-    async def authorize(self, client: OAuthClientInformationFull, params: AuthorizationParams) -> str:
+    def _keep_client(self, client_id: str | None) -> None:
+        """토큰을 발급받은 클라이언트는 refresh token보다 오래 남긴다."""
+        if not client_id:
+            return
+        client_hash = _digest(client_id)
+        ttl = settings.PLUGIN_REFRESH_TOKEN_TTL_SEC + settings.PLUGIN_UNUSED_CLIENT_TTL_SEC
+        client = get_redis()
+        if client.expire(keys.plugin_oauth_client(client_hash), ttl):
+            client.zadd(keys.PLUGIN_OAUTH_CLIENT_INDEX, {client_hash: _now() + ttl})
+
+    async def authorize(
+        self, client: OAuthClientInformationFull, params: AuthorizationParams
+    ) -> str:
         if not client.client_id:
             raise ValueError("OAuth client_id is required")
-        if params.resource and params.resource.rstrip("/") != settings.plugin_resource_url.rstrip("/"):
+        if params.resource and params.resource.rstrip("/") != settings.plugin_resource_url.rstrip(
+            "/"
+        ):
             return construct_redirect_uri(
                 str(params.redirect_uri),
                 error="invalid_target",
@@ -177,18 +227,19 @@ class WikiOAuthProvider(
         wiki_cookies: dict,
     ) -> tuple[str, RefreshToken]:
         token = "sff_rt_" + secrets.token_urlsafe(32)
+        # mcp 2.0.1 RefreshToken에는 resource 필드가 없다. 리소스는 payload에 따로 둔다.
         refresh = RefreshToken(
             token=token,
             client_id=client_id,
             scopes=scopes,
             expires_at=_now() + settings.PLUGIN_REFRESH_TOKEN_TTL_SEC,
-            resource=resource or settings.plugin_resource_url,
             subject=subject,
         )
         payload = {
             "refresh": refresh.model_dump(mode="json"),
             "wiki_username": subject,
             "wiki_cookies": wiki_cookies,
+            "resource": resource or settings.plugin_resource_url,
         }
         get_redis().setex(
             keys.plugin_oauth_refresh(_digest(token)),
@@ -201,15 +252,28 @@ class WikiOAuthProvider(
         self, client: OAuthClientInformationFull, authorization_code: AuthorizationCode
     ) -> OAuthToken:
         key = keys.plugin_oauth_code(_digest(authorization_code.code))
-        payload = _load(get_redis().get(key))
-        if not payload:
-            raise ValueError("authorization code expired")
         if client.client_id != authorization_code.client_id:
-            raise ValueError("authorization code belongs to another client")
-        get_redis().delete(key)
-
+            raise TokenError(
+                error="invalid_grant",
+                error_description="authorization code belongs to another client",
+            )
+        # GETDEL로 먼저 소비한다 — 같은 code로 동시에 요청해도 하나만 토큰을 받는다 (RFC 6749 §4.1.2)
+        payload = _load(get_redis().getdel(key))
+        if not payload:
+            raise TokenError(error="invalid_grant", error_description="authorization code expired")
+        if authorization_code.resource and not _same_resource(authorization_code.resource):
+            raise TokenError(
+                error="invalid_target", error_description="authorization code resource mismatch"
+            )
         username = payload["wiki_username"]
         cookies = payload["wiki_cookies"]
+        try:
+            await _live_wiki_groups_async(username, cookies)
+        except WikiSessionRejected as exc:
+            raise TokenError(error="invalid_grant", error_description=str(exc)) from exc
+
+        self._keep_client(authorization_code.client_id)
+
         access_token, _ = self._mint_access_token(
             client_id=authorization_code.client_id,
             scopes=authorization_code.scopes,
@@ -239,6 +303,13 @@ class WikiOAuthProvider(
         access = AccessToken.model_validate(payload["access"])
         if access.expires_at and access.expires_at <= _now():
             return None
+        if not _same_resource(access.resource):
+            return None
+        try:
+            await _live_wiki_groups_async(payload["wiki_username"], payload["wiki_cookies"])
+        except WikiSessionRejected:
+            get_redis().delete(keys.plugin_oauth_access(_digest(token)))
+            return None
         return access
 
     async def load_refresh_token(
@@ -261,27 +332,47 @@ class WikiOAuthProvider(
         scopes: list[str],
     ) -> OAuthToken:
         old_key = keys.plugin_oauth_refresh(_digest(refresh_token.token))
-        payload = _load(get_redis().get(old_key))
+        # GETDEL로 먼저 소비한다 — 같은 refresh token으로 동시에 요청해도 하나만 새 토큰을 받는다
+        payload = _load(get_redis().getdel(old_key))
         if not payload:
-            raise ValueError("refresh token expired")
-        get_redis().delete(old_key)
+            raise TokenError(error="invalid_grant", error_description="refresh token expired")
+        if payload.get("refresh", {}).get("client_id") != (
+            client.client_id or refresh_token.client_id
+        ):
+            raise TokenError(
+                error="invalid_grant", error_description="refresh token belongs to another client"
+            )
 
         final_scopes = scopes or refresh_token.scopes
         if any(scope not in refresh_token.scopes for scope in final_scopes):
-            raise ValueError("refresh token cannot gain new scopes")
+            raise TokenError(
+                error="invalid_scope", error_description="refresh token cannot gain new scopes"
+            )
+        resource = payload.get("resource") or settings.plugin_resource_url
+        if not _same_resource(resource):
+            raise TokenError(
+                error="invalid_target", error_description="refresh token resource mismatch"
+            )
         username = payload["wiki_username"]
         cookies = payload["wiki_cookies"]
+        try:
+            await _live_wiki_groups_async(username, cookies)
+        except WikiSessionRejected as exc:
+            raise TokenError(error="invalid_grant", error_description=str(exc)) from exc
+
+        self._keep_client(client.client_id or refresh_token.client_id)
+
         access_token, _ = self._mint_access_token(
             client_id=client.client_id or refresh_token.client_id,
             scopes=final_scopes,
-            resource=refresh_token.resource,
+            resource=resource,
             subject=username,
             wiki_cookies=cookies,
         )
         new_refresh_token, _ = self._mint_refresh_token(
             client_id=client.client_id or refresh_token.client_id,
             scopes=final_scopes,
-            resource=refresh_token.resource,
+            resource=resource,
             subject=username,
             wiki_cookies=cookies,
         )
@@ -318,6 +409,11 @@ class WikiOAuthProvider(
         groups = fetch_user_groups(login.username, login.cookies)
         if not is_approved(groups):
             raise PermissionError("승인된 SFFWiki 계정만 플러그인에 연결할 수 있습니다.")
+        # 비밀번호를 틀리면 같은 화면에서 다시 시도할 수 있게, 로그인이 성공한 뒤에 GETDEL로 소비한다.
+        # 동시에 두 번 성공해도 authorization code는 하나만 만들어진다.
+        payload = _load(get_redis().getdel(tx_key))
+        if not payload:
+            raise ValueError("로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.")
 
         code_value = "sff_code_" + secrets.token_urlsafe(32)
         code = AuthorizationCode(
@@ -342,7 +438,6 @@ class WikiOAuthProvider(
                 }
             ),
         )
-        get_redis().delete(tx_key)
         return construct_redirect_uri(
             payload["redirect_uri"],
             code=code_value,
@@ -390,7 +485,9 @@ async def wiki_login_get(request: Request) -> Response:
     if not transaction:
         return HTMLResponse("잘못된 OAuth 요청입니다.", status_code=400)
     if not get_redis().exists(keys.plugin_oauth_transaction(_digest(transaction))):
-        return HTMLResponse("로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.", status_code=400)
+        return HTMLResponse(
+            "로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.", status_code=400
+        )
     return HTMLResponse(_login_html(transaction))
 
 
@@ -400,18 +497,72 @@ async def wiki_login_post(request: Request) -> Response:
     username = str(form.get("username") or "").strip()
     password = str(form.get("password") or "")
     if not transaction or not username or not password:
-        return HTMLResponse(_login_html(transaction, "사용자명과 비밀번호를 입력하세요."), status_code=400)
+        return HTMLResponse(
+            _login_html(transaction, "사용자명과 비밀번호를 입력하세요."), status_code=400
+        )
 
     try:
         rate_limit.check_login(request, username)
-        redirect_uri = provider.complete_wiki_login(transaction, username, password)
+        redirect_uri = await anyio.to_thread.run_sync(
+            provider.complete_wiki_login, transaction, username, password
+        )
     except (WikiAuthError, WikiApiError, ApiError, PermissionError, ValueError) as exc:
         return HTMLResponse(_login_html(transaction, _error_message(exc)), status_code=400)
     return RedirectResponse(redirect_uri, status_code=302)
 
 
-def oauth_ui_routes() -> list[Route]:
-    return [
-        Route("/oauth/wiki-login", wiki_login_get, methods=["GET"]),
-        Route("/oauth/wiki-login", wiki_login_post, methods=["POST"]),
-    ]
+def check_client_registration(request: Request) -> None:
+    """동적 클라이언트 등록(POST /register)을 IP별 빈도와 전체 개수로 제한한다."""
+    client = get_redis()
+    client.zremrangebyscore(keys.PLUGIN_OAUTH_CLIENT_INDEX, "-inf", _now())
+    if client.zcard(keys.PLUGIN_OAUTH_CLIENT_INDEX) >= settings.PLUGIN_MAX_OAUTH_CLIENTS:
+        raise ApiError(
+            503,
+            "OAUTH_CLIENT_LIMIT",
+            "등록된 OAuth 클라이언트가 너무 많습니다. 잠시 후 다시 시도하세요.",
+        )
+    rate_limit.consume(
+        f"plugin:register:ip:{rate_limit.client_ip(request)}",
+        limit=settings.PLUGIN_REGISTER_IP_RATE_LIMIT,
+        window_sec=settings.PLUGIN_REGISTER_RATE_WINDOW_SEC,
+        message="OAuth 클라이언트 등록 요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
+    )
+
+
+class RegistrationLimitMiddleware:
+    """mcp 프레임워크의 /register 처리기 앞에서 등록 제한을 건다 (처리기에는 요청이 전달되지 않는다)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope.get("path") == "/register"
+            and scope.get("method") == "POST"
+        ):
+            try:
+                check_client_registration(Request(scope))
+            except ApiError as exc:
+                error = "temporarily_unavailable" if exc.status_code == 503 else "slow_down"
+                response = JSONResponse(
+                    {"error": error, "error_description": exc.message},
+                    status_code=exc.status_code,
+                    headers={
+                        "Cache-Control": "no-store",
+                        "Retry-After": str(settings.PLUGIN_REGISTER_RATE_WINDOW_SEC),
+                    },
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+def register_oauth_routes(server) -> None:
+    """위키 로그인 화면을 MCP 서버에 등록한다.
+
+    mcp 2.0.1의 MCPServer.streamable_http_app()은 custom_starlette_routes를 받지 않고,
+    custom_route로 미리 등록된 경로만 앱에 넣는다.
+    """
+    server.custom_route("/oauth/wiki-login", methods=["GET"])(wiki_login_get)
+    server.custom_route("/oauth/wiki-login", methods=["POST"])(wiki_login_post)

@@ -223,31 +223,136 @@ def test_find_representative_image_param():
     assert find_representative_image_param(None) == "사진"
 
 
-def test_sanitize_upload_filename():
-    assert sanitize_upload_filename("갤럭시 S25", "image/jpeg", task_id="t1") == "ai_doc_t1.jpg"
-    assert sanitize_upload_filename("DAN C4-SFX", "image/png", task_id="x") == "DAN_C4-SFX.png"
-    assert sanitize_upload_filename("x", "image/png", "dir/사진 1.png") == "사진_1.png"
+def test_sanitize_upload_filename_uses_content_hash_and_real_extension():
+    import hashlib
+
+    digest = hashlib.sha256(b"img").hexdigest()[:12]
+    assert (
+        sanitize_upload_filename("갤럭시 S25", "image/jpeg", content=b"img", task_id="t1")
+        == f"ai_doc_t1_{digest}.jpg"
+    )
+    assert (
+        sanitize_upload_filename("DAN C4-SFX", "image/png", content=b"img", task_id="x")
+        == f"DAN_C4-SFX_{digest}.png"
+    )
+    # 원본 이름은 살리되 확장자는 실제 MIME을 따른다
+    assert (
+        sanitize_upload_filename("x", "image/png", "dir/사진 1.jpg", content=b"img")
+        == f"사진_1_{digest}.png"
+    )
 
 
-def test_upload_representative_image_uses_site_upload(monkeypatch):
+def test_different_images_with_same_name_get_different_filenames():
+    first = sanitize_upload_filename("p", "image/png", "photo.png", content=b"one")
+    second = sanitize_upload_filename("p", "image/png", "photo.png", content=b"two")
+    assert first != second
+
+
+def test_long_filename_stays_under_mediawiki_limit():
+    name = sanitize_upload_filename("p", "image/png", "가" * 300 + ".png", content=b"x")
+    assert len(name.encode()) <= 200
+    assert name.endswith(".png")
+
+
+def _fake_upload_site(*responses):
     fake = MagicMock()
+    fake.upload.side_effect = list(responses)
+    return fake
+
+
+def _image(content: bytes = b"img", filename: str | None = "photo.jpg") -> dict:
+    return {
+        "mime": "image/jpeg",
+        "base64": base64.b64encode(content).decode(),
+        "filename": filename,
+    }
+
+
+def test_upload_never_ignores_warnings(monkeypatch):
+    fake = _fake_upload_site({"result": "Success", "filename": "photo_x.jpg"})
     monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
     name = upload_representative_image(
-        {
-            "mime": "image/jpeg",
-            "base64": base64.b64encode(b"img").decode(),
-            "filename": "photo.jpg",
-        },
+        _image(),
         page_title="문서",
         task_id="task-1",
         wiki_cookies={"s": "x"},
         wiki_username="TestUser",
     )
-    assert name == "photo.jpg"
+    assert name == "photo_x.jpg"
     kwargs = fake.upload.call_args.kwargs
-    assert kwargs["filename"] == "photo.jpg"
-    assert kwargs["ignore"] is True
+    assert kwargs["ignore"] is False
+    assert kwargs["filename"].startswith("photo_") and kwargs["filename"].endswith(".jpg")
     assert "TestUser" in kwargs["comment"]
+
+
+def test_existing_file_with_other_content_is_not_overwritten(monkeypatch):
+    fake = _fake_upload_site(
+        {"result": "Warning", "warnings": {"exists": "photo.jpg"}},
+        {"result": "Success"},
+    )
+    monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
+    name = upload_representative_image(
+        _image(), page_title="p", task_id="t", wiki_cookies={"s": "1"}, wiki_username="u"
+    )
+    first, second = (call.kwargs["filename"] for call in fake.upload.call_args_list)
+    assert first != second
+    assert name == second
+    assert all(call.kwargs["ignore"] is False for call in fake.upload.call_args_list)
+
+
+def test_identical_existing_file_is_reused(monkeypatch):
+    fake = _fake_upload_site({"result": "Warning", "warnings": {"nochange": {}}})
+    monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
+    name = upload_representative_image(
+        _image(), page_title="p", task_id="t", wiki_cookies={"s": "1"}, wiki_username="u"
+    )
+    assert fake.upload.call_count == 1
+    assert name == fake.upload.call_args.kwargs["filename"]
+
+
+def test_duplicate_content_reuses_existing_file(monkeypatch):
+    fake = _fake_upload_site({"result": "Warning", "warnings": {"duplicate": ["Old_photo.jpg"]}})
+    monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
+    name = upload_representative_image(
+        _image(), page_title="p", task_id="t", wiki_cookies={"s": "1"}, wiki_username="u"
+    )
+    assert name == "Old_photo.jpg"
+
+
+def test_chunked_upload_response_shape_is_understood(monkeypatch):
+    # mwclient 분할 업로드(1MiB 초과)는 {"upload": {...}} 전체 응답을 돌려준다
+    fake = _fake_upload_site({"upload": {"result": "Success", "filename": "big.jpg"}})
+    monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
+    name = upload_representative_image(
+        _image(), page_title="p", task_id="t", wiki_cookies={"s": "1"}, wiki_username="u"
+    )
+    assert name == "big.jpg"
+
+
+def test_bad_filename_warning_retries_with_safe_name(monkeypatch):
+    fake = _fake_upload_site(
+        {"result": "Warning", "warnings": {"bad-prefix": "DSC"}},
+        {"result": "Success"},
+    )
+    monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
+    name = upload_representative_image(
+        _image(filename="DSC_0001.jpg"),
+        page_title="p",
+        task_id="t",
+        wiki_cookies={"s": "1"},
+        wiki_username="u",
+    )
+    assert name.startswith("ai_doc_")
+
+
+def test_deleted_file_warning_is_not_bypassed(monkeypatch):
+    fake = _fake_upload_site({"result": "Warning", "warnings": {"was-deleted": "photo.jpg"}})
+    monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
+    with pytest.raises(WikiPermissionError, match="was-deleted"):
+        upload_representative_image(
+            _image(), page_title="p", task_id="t", wiki_cookies={"s": "1"}, wiki_username="u"
+        )
+    assert fake.upload.call_count == 1
 
 
 def test_upload_without_session_is_skipped():
@@ -268,14 +373,17 @@ def test_upload_without_session_is_skipped():
 def test_gallery_upload_continues_after_failure(monkeypatch):
     import mwclient.errors
 
-    fake = MagicMock()
-    fake.upload.side_effect = [mwclient.errors.APIError("x", "fail", {}), None]
+    fake = _fake_upload_site(mwclient.errors.APIError("x", "fail", {}), {"result": "Success"})
     monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
-    images = [{"mime": "image/png", "base64": ""}, {"mime": "image/png", "base64": ""}]
+    images = [
+        {"mime": "image/png", "base64": base64.b64encode(b"a").decode()},
+        {"mime": "image/png", "base64": base64.b64encode(b"b").decode()},
+    ]
     names = upload_gallery_images(
         images, page_title="DAN A4", task_id="t", wiki_cookies={"s": "1"}, wiki_username="u"
     )
-    assert names == ["DAN_A4_2.png"]
+    assert len(names) == 1
+    assert names[0].startswith("DAN_A4_2_") and names[0].endswith(".png")
 
 
 # ─── TemplateData ──────────────────────────────────────────────────────────

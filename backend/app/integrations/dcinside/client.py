@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from app.core.config import settings
 from app.integrations.dcinside.errors import DcFetchError
-from app.integrations.http import FetchError, FetchResult, build_session, fetch
+from app.integrations.http import FetchError, FetchResult, build_public_session, fetch
 
 DC_HEADERS = {
     "Accept-Language": "ko-KR,ko;q=0.9",
@@ -20,7 +20,7 @@ class DcClient:
     """요청 전 `throttle`(있으면)을 호출하고, 차단·실패·빈 응답을 DcFetchError로 바꾼다."""
 
     def __init__(self, *, session=None, throttle: Callable[[], None] | None = None):
-        self.session = session or build_session(DC_HEADERS)
+        self.session = session or build_public_session(DC_HEADERS)
         self.throttle = throttle
 
     def _get(

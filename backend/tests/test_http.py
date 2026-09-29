@@ -121,3 +121,59 @@ def test_text_uses_declared_charset(dns):
     body = "한글".encode("euc-kr")
     response = FakeResponse(200, body, headers={"Content-Type": "text/html; charset=euc-kr"})
     assert fetch("https://public.example/", session=FakeSession([response])).text == "한글"
+
+
+# ─── DNS rebinding — 연결 시점 IP 고정 ─────────────────────────────────────
+
+
+def _pinned_connection(host: str, *, https: bool = False):
+    cls = http._PinnedHTTPSConnection if https else http._PinnedHTTPConnection
+    return cls(host, 443 if https else 80, timeout=3)
+
+
+def test_connect_time_rebinding_to_private_address_is_blocked(monkeypatch):
+    # 사전 검증 뒤 DNS가 내부 주소로 바뀌어도 소켓을 열기 전에 다시 검증해 막는다
+    monkeypatch.setattr(http, "resolve_host", lambda host: ["127.0.0.1"])
+    opened = []
+    monkeypatch.setattr(
+        http.urllib3_connection, "create_connection", lambda *a, **kw: opened.append(a)
+    )
+    with pytest.raises(FetchError) as exc_info:
+        _pinned_connection("rebind.example")._new_conn()
+    assert exc_info.value.code == "URL_NOT_ALLOWED"
+    assert opened == []
+
+
+def test_connection_uses_validated_ip_and_keeps_hostname_for_tls(monkeypatch):
+    monkeypatch.setattr(http, "resolve_host", lambda host: ["93.184.216.34"])
+    opened = []
+
+    def fake_create_connection(address, *args, **kwargs):
+        opened.append(address)
+        return object()
+
+    monkeypatch.setattr(http.urllib3_connection, "create_connection", fake_create_connection)
+    conn = _pinned_connection("public.example", https=True)
+    conn._new_conn()
+    assert opened == [("93.184.216.34", 443)]
+    # Host 헤더·SNI·인증서 검증에 쓰는 이름은 원래 호스트 이름 그대로다
+    assert conn.host == "public.example"
+
+
+def test_public_session_ignores_env_proxies_and_refuses_proxy_use(monkeypatch):
+    monkeypatch.setenv("HTTPS_PROXY", "http://10.0.0.1:3128")
+    session = http.build_public_session()
+    assert session.trust_env is False
+    assert session.proxies == {}
+    adapter = session.get_adapter("https://public.example/")
+    assert isinstance(adapter, http.PublicHTTPAdapter)
+    with pytest.raises(FetchError):
+        adapter.proxy_manager_for("http://10.0.0.1:3128")
+
+
+def test_fetch_pins_caller_supplied_sessions(dns):
+    session = http.build_session()
+    with pytest.raises(RuntimeError, match="실제 네트워크"):
+        fetch("https://public.example/", session=session)
+    assert isinstance(session.get_adapter("https://public.example/"), http.PublicHTTPAdapter)
+    assert session.trust_env is False

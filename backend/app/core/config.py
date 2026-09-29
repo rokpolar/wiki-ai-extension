@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     PLUGIN_REFRESH_TOKEN_TTL_SEC: int = 30 * 24 * 3600
     PLUGIN_AUTH_CODE_TTL_SEC: int = 300
     PLUGIN_AUTH_TRANSACTION_TTL_SEC: int = 600
+    # 동적 등록(DCR)된 OAuth 클라이언트 — 인증 없이 누구나 등록할 수 있으므로 수명·개수·빈도를 제한한다.
+    # 토큰을 한 번도 받지 않은 클라이언트는 이 시간 뒤 지워지고, 토큰을 받으면 refresh token 수명만큼 연장된다.
+    PLUGIN_UNUSED_CLIENT_TTL_SEC: int = 24 * 3600
+    PLUGIN_MAX_OAUTH_CLIENTS: int = 5000
+    PLUGIN_REGISTER_IP_RATE_LIMIT: int = 10
+    PLUGIN_REGISTER_RATE_WINDOW_SEC: int = 3600
 
     SESSION_TTL_SEC: int = 30 * 24 * 3600
     # 위키 사용자 그룹(pending·sysop 등) 조회 결과 캐시 시간

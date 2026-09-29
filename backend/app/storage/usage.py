@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.core import keys
@@ -101,7 +101,7 @@ def get_models_for_task(task_id: str | None) -> list[str]:
 def get_dashboard_stats(*, days: int = 30) -> dict[str, Any]:
     """운영자 대시보드용 일별 OpenRouter 호출·모델 통계."""
     days = max(1, min(days, settings.ADMIN_STATS_RETENTION_DAYS))
-    today = date.today()
+    today = datetime.now(UTC).date()
     daily: list[dict[str, Any]] = []
 
     for offset in range(days - 1, -1, -1):

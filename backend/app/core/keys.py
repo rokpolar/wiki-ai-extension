@@ -106,8 +106,13 @@ def rate_limit(bucket: str) -> str:
 
 # ─── ChatGPT MCP plugin OAuth ───────────────────────────────────────────────
 
+
 def plugin_oauth_client(client_id_hash: str) -> str:
     return _key("plugin", "oauth", "client", client_id_hash)
+
+
+# 등록된 OAuth 클라이언트 목록 (sorted set, score = 만료 시각) — 전체 개수 상한 계산용
+PLUGIN_OAUTH_CLIENT_INDEX = _key("plugin", "oauth", "clients")
 
 
 def plugin_oauth_transaction(transaction_hash: str) -> str:

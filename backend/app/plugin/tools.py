@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from bs4 import BeautifulSoup
-from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server import MCPServer
+from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel
 
@@ -15,9 +15,9 @@ from app.content.wikitext import (
     build_gallery_section,
     generate_wikitext,
     list_templates,
-    strip_markdown_artifacts,
 )
 from app.core.config import settings
+from app.core.errors import ApiError
 from app.integrations.http import FetchError, fetch
 from app.integrations.mediawiki import (
     find_representative_image_param,
@@ -26,9 +26,21 @@ from app.integrations.mediawiki import (
     upload_gallery_images,
     upload_representative_image,
 )
-from app.plugin.auth_provider import provider
+from app.plugin.auth_provider import (
+    READ_SCOPE,
+    WRITE_SCOPE,
+    WikiSessionRejected,
+    live_wiki_groups,
+    provider,
+)
 from app.plugin.wiki import create_page, download_chatgpt_image, get_page_snapshot, update_page
-from app.services.templates import is_template_allowed, list_templates_for_ui, normalize_template_name
+from app.services import rate_limit
+from app.services.auth import is_admin
+from app.services.templates import (
+    is_template_allowed,
+    list_templates_for_ui,
+    normalize_template_name,
+)
 
 
 class ChatGPTFile(BaseModel):
@@ -41,9 +53,10 @@ class ChatGPTFile(BaseModel):
 class WikiSession(BaseModel):
     username: str
     wiki_cookies: dict[str, Any]
+    is_admin: bool = False
 
 
-def _session(required_scope: str = "wiki:read") -> WikiSession:
+def _session(required_scope: str = READ_SCOPE) -> WikiSession:
     access = get_access_token()
     if not access:
         raise PermissionError("OAuth 로그인이 필요합니다.")
@@ -52,7 +65,27 @@ def _session(required_scope: str = "wiki:read") -> WikiSession:
     session = provider.wiki_session_for_access_token(access.token)
     if not session:
         raise PermissionError("OAuth 세션이 만료되었습니다. SFFWiki를 다시 연결하세요.")
-    return WikiSession.model_validate(session)
+    try:
+        groups = live_wiki_groups(session["username"], session["wiki_cookies"])
+    except WikiSessionRejected as exc:
+        raise PermissionError(str(exc)) from exc
+    if groups is None:
+        raise ApiError(
+            503,
+            "WIKI_UNAVAILABLE",
+            "위키에서 계정 상태를 확인하지 못했습니다. 잠시 후 다시 시도하세요.",
+        )
+    return WikiSession(
+        username=session["username"],
+        wiki_cookies=session["wiki_cookies"],
+        is_admin=is_admin(session["username"], groups),
+    )
+
+
+def _write_session() -> WikiSession:
+    session = _session(WRITE_SCOPE)
+    rate_limit.check_job({"username": session.username, "is_admin": session.is_admin})
+    return session
 
 
 def _snapshot_dict(snapshot) -> dict:
@@ -125,7 +158,9 @@ def register_tools(mcp: MCPServer) -> None:
         session = _session()
         snapshot = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
         result = _snapshot_dict(snapshot)
-        result["top_level_templates"] = list_templates(snapshot.wikitext)[:10] if snapshot.exists else []
+        result["top_level_templates"] = (
+            list_templates(snapshot.wikitext)[:10] if snapshot.exists else []
+        )
         return result
 
     @mcp.tool(
@@ -177,7 +212,7 @@ def register_tools(mcp: MCPServer) -> None:
         draft the content, and call this tool only when the user intends to save it.
         Existing pages are never overwritten by this tool.
         """
-        session = _session("wiki:write")
+        session = _write_session()
         title = page_title.strip()
         template = normalize_template_name(template_name)
         if not title:
@@ -187,11 +222,28 @@ def register_tools(mcp: MCPServer) -> None:
 
         templatedata = get_template_data(template)
         clean_fields = filter_ai_fields(fields or {}, templatedata)
+
+        # 업로드 전에 실패할 수 있는 검사를 먼저 끝낸다 — 문서가 이미 있거나 이미지가 잘못됐으면
+        # 위키에 파일을 하나도 올리지 않는다.
+        if get_page_snapshot(title, wiki_cookies=session.wiki_cookies).exists:
+            raise ValueError(
+                f"문서 '{title}'가 이미 있습니다. 기존 문서는 get_wiki_page와 "
+                "update_wiki_page로 수정하세요."
+            )
+        rep_payload = (
+            download_chatgpt_image(representative_image.model_dump())
+            if representative_image
+            else None
+        )
+        gallery_payloads = [
+            download_chatgpt_image(item.model_dump())
+            for item in (gallery_images or [])[: settings.MAX_IMAGES]
+        ]
+
         uploaded_rep = None
-        if representative_image:
-            image = download_chatgpt_image(representative_image.model_dump())
+        if rep_payload:
             uploaded_rep = upload_representative_image(
-                image,
+                rep_payload,
                 page_title=title,
                 task_id="chatgpt-plugin",
                 wiki_cookies=session.wiki_cookies,
@@ -201,13 +253,9 @@ def register_tools(mcp: MCPServer) -> None:
                 clean_fields[find_representative_image_param(templatedata)] = uploaded_rep
 
         uploaded_gallery: list[str] = []
-        if gallery_images:
-            images = [
-                download_chatgpt_image(item.model_dump())
-                for item in gallery_images[: settings.MAX_IMAGES]
-            ]
+        if gallery_payloads:
             uploaded_gallery = upload_gallery_images(
-                images,
+                gallery_payloads,
                 page_title=title,
                 task_id="chatgpt-plugin",
                 wiki_cookies=session.wiki_cookies,
@@ -224,6 +272,7 @@ def register_tools(mcp: MCPServer) -> None:
             wikitext,
             summary=edit_summary.strip() or "ChatGPT 문서 생성",
             wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
         )
         result = _snapshot_dict(snapshot)
         result.update(
@@ -251,7 +300,7 @@ def register_tools(mcp: MCPServer) -> None:
         Use this for edits that need new files. After upload, call get_wiki_page again and
         place the returned filenames into the infobox, gallery, or body with update_wiki_page.
         """
-        session = _session("wiki:write")
+        session = _write_session()
         title = page_title.strip()
         if not title:
             raise ValueError("문서 제목이 비어 있습니다.")
@@ -285,14 +334,15 @@ def register_tools(mcp: MCPServer) -> None:
 
         base_revision_id must come from the latest get_wiki_page call. If another editor
         saved first, this tool rejects the write instead of silently overwriting their work.
+        new_wikitext is saved exactly as given (no Markdown conversion), so write MediaWiki syntax.
         """
-        session = _session("wiki:write")
-        cleaned = strip_markdown_artifacts(new_wikitext).strip()
+        session = _write_session()
         snapshot = update_page(
             page_title.strip(),
-            cleaned,
+            new_wikitext,
             base_revision_id=base_revision_id,
             summary=edit_summary.strip() or "ChatGPT 문서 수정",
             wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
         )
         return {**_snapshot_dict(snapshot), "saved": True}

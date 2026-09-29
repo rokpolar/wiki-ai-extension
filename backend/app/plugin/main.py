@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+from mcp.server import MCPServer
+from mcp.server.auth.middleware.bearer_auth import RequireAuthMiddleware
+from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
 from pydantic import AnyHttpUrl
 
-from mcp.server import MCPServer
-from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
-
 from app.core.config import settings
-from app.plugin.auth_provider import SCOPES, oauth_ui_routes, provider
+from app.plugin.auth_provider import (
+    READ_SCOPE,
+    SCOPES,
+    RegistrationLimitMiddleware,
+    provider,
+    register_oauth_routes,
+)
 from app.plugin.tools import register_tools
 
 INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
@@ -28,7 +34,6 @@ auth = AuthSettings(
         valid_scopes=SCOPES,
         default_scopes=SCOPES,
     ),
-    validate_token_resource=True,
 )
 
 mcp = MCPServer(
@@ -41,11 +46,37 @@ mcp = MCPServer(
     auth_server_provider=provider,
 )
 register_tools(mcp)
+register_oauth_routes(mcp)
 
-app = mcp.streamable_http_app(
-    streamable_http_path="/mcp",
-    json_response=True,
-    stateless_http=True,
-    host="0.0.0.0",
-    custom_starlette_routes=oauth_ui_routes(),
-)
+
+def _require_read_scope_only(starlette_app) -> None:
+    """/mcp 전송 계층에서는 wiki:read만 요구한다.
+
+    mcp 2.0.1은 required_scopes 하나로 (1) /mcp의 모든 요청에 요구할 scope와 (2) 보호 리소스
+    메타데이터의 scopes_supported를 함께 정한다. read·write를 모두 광고하되 읽기 전용 토큰도
+    읽기 도구를 쓸 수 있도록, /mcp 인증 미들웨어만 wiki:read로 낮춘다. 쓰기 도구는
+    tools._write_session()이 wiki:write를 직접 확인한다.
+    """
+    for route in starlette_app.routes:
+        if getattr(route, "path", None) == "/mcp" and isinstance(
+            getattr(route, "endpoint", None), RequireAuthMiddleware
+        ):
+            route.endpoint.required_scopes = [READ_SCOPE]
+            return
+    raise RuntimeError("/mcp 인증 미들웨어를 찾지 못했습니다 (mcp 버전 변경 확인 필요).")
+
+
+def create_app():
+    """ASGI 앱을 만든다. 호출할 때마다 새 MCP 세션 매니저(수명 주기)를 가진 앱이 생긴다."""
+    starlette_app = mcp.streamable_http_app(
+        streamable_http_path="/mcp",
+        json_response=True,
+        stateless_http=True,
+        host="0.0.0.0",
+    )
+    _require_read_scope_only(starlette_app)
+    starlette_app.add_middleware(RegistrationLimitMiddleware)
+    return starlette_app
+
+
+app = create_app()

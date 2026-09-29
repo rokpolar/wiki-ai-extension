@@ -10,11 +10,13 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 
+from app.content.images import detect_image_mime
 from app.core.config import settings
 from app.integrations.http import FetchError, fetch
-from app.integrations.mediawiki import WikiApi, WikiApiError, page_url
+from app.integrations.mediawiki import WikiApi, WikiApiError, WikiPermissionError, page_url
 
-_ALLOWED_IMAGE_MIMES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+# 위키 세션이 만료됐거나 다른 계정으로 바뀌었을 때 MediaWiki가 돌려주는 오류 코드
+_ASSERT_FAILURES = frozenset({"assertuserfailed", "assertnameduserfailed"})
 
 
 @dataclass(frozen=True)
@@ -55,24 +57,42 @@ def get_page_snapshot(page_title: str, *, wiki_cookies: dict | None = None) -> P
     )
 
 
+def _edit(api: WikiApi, *, wiki_username: str, **params) -> dict:
+    """사용자 이름 assertion을 붙여 편집한다 — 세션이 만료·교체됐으면 익명·타인 이름으로 저장하지 않는다."""
+    try:
+        return api.post(
+            action="edit",
+            token=api.token("csrf"),
+            **{"assert": "user", "assertuser": wiki_username},
+            **params,
+        ).get("edit", {})
+    except WikiApiError as exc:
+        if exc.code in _ASSERT_FAILURES:
+            raise WikiPermissionError(
+                "위키 로그인이 만료되었거나 연결한 계정과 다릅니다. SFFWiki를 다시 연결하세요."
+            ) from exc
+        raise
+
+
 def create_page(
     page_title: str,
     wikitext: str,
     *,
     summary: str,
     wiki_cookies: dict,
+    wiki_username: str,
 ) -> PageSnapshot:
     if not wikitext.strip():
         raise ValueError("빈 문서는 저장할 수 없습니다.")
     api = WikiApi(cookies=wiki_cookies, timeout=20)
-    result = api.post(
-        action="edit",
+    result = _edit(
+        api,
+        wiki_username=wiki_username,
         title=page_title,
         text=wikitext,
         summary=summary,
         createonly=1,
-        token=api.token("csrf"),
-    ).get("edit", {})
+    )
     if result.get("result") != "Success":
         raise WikiApiError(f"위키 문서 생성 실패: {result}")
     return get_page_snapshot(result.get("title") or page_title, wiki_cookies=wiki_cookies)
@@ -85,7 +105,9 @@ def update_page(
     base_revision_id: int,
     summary: str,
     wiki_cookies: dict,
+    wiki_username: str,
 ) -> PageSnapshot:
+    """문서 전체를 new_wikitext로 바꾼다. 내용은 변환하지 않고 그대로 저장한다."""
     if not new_wikitext.strip():
         raise ValueError("빈 문서로 덮어쓸 수 없습니다.")
     current = get_page_snapshot(page_title, wiki_cookies=wiki_cookies)
@@ -99,22 +121,25 @@ def update_page(
         )
 
     api = WikiApi(cookies=wiki_cookies, timeout=20)
-    result = api.post(
-        action="edit",
+    result = _edit(
+        api,
+        wiki_username=wiki_username,
         title=page_title,
         text=new_wikitext,
         summary=summary,
         baserevid=base_revision_id,
         nocreate=1,
-        token=api.token("csrf"),
-    ).get("edit", {})
+    )
     if result.get("result") != "Success":
         raise WikiApiError(f"위키 문서 수정 실패: {result}")
     return get_page_snapshot(result.get("title") or page_title, wiki_cookies=wiki_cookies)
 
 
 def download_chatgpt_image(file_info: dict) -> dict:
-    """Download a ChatGPT temporary file URL and convert it to the extension image shape."""
+    """Download a ChatGPT temporary file URL and convert it to the extension image shape.
+
+    형식은 응답 헤더·요청 mime_type이 아니라 실제 바이트(파일 시그니처)로 판별한다.
+    """
     url = str(file_info.get("download_url") or "").strip()
     if not url:
         raise ValueError("이미지 download_url이 없습니다.")
@@ -122,11 +147,11 @@ def download_chatgpt_image(file_info: dict) -> dict:
     if result.status < 200 or result.status >= 300:
         raise FetchError("FILE_DOWNLOAD_FAILED", f"이미지 다운로드 실패: HTTP {result.status}")
 
-    response_mime = result.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-    requested_mime = str(file_info.get("mime_type") or "").strip().lower()
-    mime = response_mime or requested_mime
-    if mime not in _ALLOWED_IMAGE_MIMES:
-        raise ValueError(f"지원하지 않는 이미지 형식입니다: {mime or 'unknown'}")
+    mime = detect_image_mime(result.content)
+    if mime is None:
+        raise ValueError(
+            "지원하지 않는 이미지입니다. PNG, JPEG, GIF, WEBP 파일만 올릴 수 있습니다."
+        )
     return {
         "base64": base64.b64encode(result.content).decode("ascii"),
         "mime": mime,

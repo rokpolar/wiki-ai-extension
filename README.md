@@ -76,7 +76,7 @@ ChatGPT 대화에 SFFWiki 비밀번호를 전달하지 않습니다. 플러그�
 
 1. `plugin.sffwiki.org` DNS를 현재 서버로 연결하고 HTTPS를 설정합니다.
 2. `.env`에 `PLUGIN_PUBLIC_URL=https://plugin.sffwiki.org`를 설정합니다.
-3. `ops/nginx-chatgpt-plugin.conf.example`을 참고해 `127.0.0.1:49216`으로 reverse proxy합니다.
+3. `ops/nginx-chatgpt-plugin.conf.example`을 참고해 `127.0.0.1:49218`으로 reverse proxy합니다. 이 호스트의 49216은 필터 확장이 이미 씁니다.
 4. `docker compose up -d --build plugin redis`로 MCP 서비스를 실행합니다.
 5. ChatGPT 개발자 모드에서 `https://plugin.sffwiki.org/mcp`를 연결해 OAuth 로그인을 테스트합니다.
 

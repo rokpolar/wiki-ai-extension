@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     PLUGIN_MAX_OAUTH_CLIENTS: int = 5000
     PLUGIN_REGISTER_IP_RATE_LIMIT: int = 10
     PLUGIN_REGISTER_RATE_WINDOW_SEC: int = 3600
+    # 플러그인 요청·응답 진단 로그 (JSONL, 비밀값 마스킹). 비우면 파일 없이 표준 출력 요약만 남긴다.
+    PLUGIN_REQUEST_LOG_PATH: str = ""
+    PLUGIN_REQUEST_LOG_MAX_BODY_BYTES: int = 16 * 1024
+    PLUGIN_REQUEST_LOG_MAX_FILE_BYTES: int = 20 * 1024 * 1024
+    PLUGIN_REQUEST_LOG_BACKUP_COUNT: int = 5
 
     SESSION_TTL_SEC: int = 30 * 24 * 3600
     # 위키 사용자 그룹(pending·sysop 등) 조회 결과 캐시 시간

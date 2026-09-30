@@ -37,6 +37,7 @@ from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.redis import get_redis
 from app.integrations.mediawiki import WikiApiError
+from app.plugin.request_log import note
 from app.services import rate_limit
 from app.services.auth import WikiAuthError, fetch_user_groups, is_approved, wiki_clientlogin
 
@@ -140,9 +141,21 @@ class WikiOAuthProvider(
     ) -> str:
         if not client.client_id:
             raise ValueError("OAuth client_id is required")
+        request_info = {
+            "client_id": client.client_id,
+            "redirect_uri": str(params.redirect_uri),
+            "scopes": params.scopes,
+            "resource": params.resource,
+        }
         if params.resource and params.resource.rstrip("/") != settings.plugin_resource_url.rstrip(
             "/"
         ):
+            note(
+                "authorize",
+                result="invalid_target",
+                expected=settings.plugin_resource_url,
+                **request_info,
+            )
             return construct_redirect_uri(
                 str(params.redirect_uri),
                 error="invalid_target",
@@ -151,6 +164,7 @@ class WikiOAuthProvider(
 
         requested = params.scopes or SCOPES
         if any(scope not in SCOPES for scope in requested):
+            note("authorize", result="invalid_scope", allowed=SCOPES, **request_info)
             return construct_redirect_uri(
                 str(params.redirect_uri),
                 error="invalid_scope",
@@ -172,6 +186,7 @@ class WikiOAuthProvider(
             settings.PLUGIN_AUTH_TRANSACTION_TTL_SEC,
             _dump(payload),
         )
+        note("authorize", result="login_page", **request_info)
         return f"{settings.plugin_public_url}/oauth/wiki-login?{urlencode({'transaction': transaction})}"
 
     async def load_authorization_code(
@@ -299,17 +314,27 @@ class WikiOAuthProvider(
     async def load_access_token(self, token: str) -> AccessToken | None:
         payload = _load(get_redis().get(keys.plugin_oauth_access(_digest(token))))
         if not payload:
+            note("access_token", result="unknown_or_expired")
             return None
         access = AccessToken.model_validate(payload["access"])
         if access.expires_at and access.expires_at <= _now():
+            note("access_token", result="expired", subject=access.subject)
             return None
         if not _same_resource(access.resource):
+            note(
+                "access_token",
+                result="resource_mismatch",
+                resource=access.resource,
+                expected=settings.plugin_resource_url,
+            )
             return None
         try:
             await _live_wiki_groups_async(payload["wiki_username"], payload["wiki_cookies"])
-        except WikiSessionRejected:
+        except WikiSessionRejected as exc:
             get_redis().delete(keys.plugin_oauth_access(_digest(token)))
+            note("access_token", result="wiki_rejected", subject=access.subject, reason=str(exc))
             return None
+        note("access_token", result="ok", subject=access.subject, scopes=access.scopes)
         return access
 
     async def load_refresh_token(
@@ -483,8 +508,10 @@ small{{color:#666}}
 async def wiki_login_get(request: Request) -> Response:
     transaction = request.query_params.get("transaction", "")
     if not transaction:
+        note("wiki_login_page", result="missing_transaction")
         return HTMLResponse("잘못된 OAuth 요청입니다.", status_code=400)
     if not get_redis().exists(keys.plugin_oauth_transaction(_digest(transaction))):
+        note("wiki_login_page", result="expired_transaction")
         return HTMLResponse(
             "로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.", status_code=400
         )
@@ -497,6 +524,7 @@ async def wiki_login_post(request: Request) -> Response:
     username = str(form.get("username") or "").strip()
     password = str(form.get("password") or "")
     if not transaction or not username or not password:
+        note("wiki_login", result="missing_fields", username=username)
         return HTMLResponse(
             _login_html(transaction, "사용자명과 비밀번호를 입력하세요."), status_code=400
         )
@@ -507,7 +535,15 @@ async def wiki_login_post(request: Request) -> Response:
             provider.complete_wiki_login, transaction, username, password
         )
     except (WikiAuthError, WikiApiError, ApiError, PermissionError, ValueError) as exc:
+        note(
+            "wiki_login",
+            result="rejected",
+            username=username,
+            error_type=type(exc).__name__,
+            error=_error_message(exc),
+        )
         return HTMLResponse(_login_html(transaction, _error_message(exc)), status_code=400)
+    note("wiki_login", result="ok", username=username)
     return RedirectResponse(redirect_uri, status_code=302)
 
 

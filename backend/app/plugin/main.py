@@ -5,7 +5,6 @@ from __future__ import annotations
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.bearer_auth import RequireAuthMiddleware
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
-from pydantic import AnyHttpUrl
 
 from app.core.config import settings
 from app.plugin.auth_provider import (
@@ -15,6 +14,7 @@ from app.plugin.auth_provider import (
     provider,
     register_oauth_routes,
 )
+from app.plugin.request_log import RequestLogMiddleware
 from app.plugin.tools import register_tools
 
 INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
@@ -26,8 +26,11 @@ Never invent infobox facts that are not supported by the supplied or retrieved s
 """
 
 auth = AuthSettings(
-    issuer_url=AnyHttpUrl(settings.plugin_public_url),
-    resource_server_url=AnyHttpUrl(settings.plugin_resource_url),
+    # 문자열로 넘긴다. AnyHttpUrl(...)을 먼저 만들면 pydantic이 경로 없는 URL 끝에 "/"를 붙여
+    # issuer가 "https://sffwiki.org/"가 된다. AuthSettings·OAuthMetadata는 빈 경로를 보존하므로
+    # 문자열이면 issuer·authorization_servers가 설정값("https://sffwiki.org")과 정확히 같아진다.
+    issuer_url=settings.plugin_public_url,
+    resource_server_url=settings.plugin_resource_url,
     required_scopes=SCOPES,
     client_registration_options=ClientRegistrationOptions(
         enabled=True,
@@ -76,6 +79,8 @@ def create_app():
     )
     _require_read_scope_only(starlette_app)
     starlette_app.add_middleware(RegistrationLimitMiddleware)
+    # 마지막에 추가한 미들웨어가 가장 바깥이다 — 등록 제한 응답까지 요청 로그에 남는다
+    starlette_app.add_middleware(RequestLogMiddleware)
     return starlette_app
 
 

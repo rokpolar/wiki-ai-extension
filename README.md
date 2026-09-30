@@ -83,6 +83,16 @@ ChatGPT 대화에 SFFWiki 비밀번호를 전달하지 않습니다. 플러그�
 플러그인 패키지 메타데이터는 `chatgpt-plugin/.codex-plugin/plugin.json`,
 원격 MCP 설정은 `chatgpt-plugin/.mcp.json`에 있습니다.
 
+### 요청 로그
+
+플러그인은 요청마다 요약 한 줄을 `docker compose logs plugin`에, 헤더·본문·판단 근거(`notes`)를 담은
+상세 기록을 `plugin_log_data` 볼륨의 `requests.jsonl`(20MB × 5개 순환)에 남깁니다. 비밀번호는 남기지 않고,
+client secret·code·토큰·transaction은 `sha256` 앞 12자리와 길이만 남깁니다. 컨테이너 헬스체크는 제외합니다.
+
+```bash
+docker compose exec plugin tail -n 50 /data/plugin_logs/requests.jsonl
+```
+
 ## 권한
 
 - 위키 계정으로 로그인합니다 (아이디·비밀번호 또는 브라우저의 위키 로그인 쿠키).

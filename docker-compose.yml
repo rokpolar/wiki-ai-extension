@@ -52,9 +52,17 @@ services:
   plugin:
     <<: *backend
     container_name: ai_extension_plugin
-    command: uvicorn app.plugin.main:app --host 0.0.0.0 --port 8001 --workers 1
+    # uvicorn 접근 로그 대신 app.plugin.request_log가 요청마다 요약(표준 출력)과
+    # 마스킹된 상세 기록(/data/plugin_logs/requests.jsonl)을 남긴다. 헬스체크는 제외한다.
+    command: uvicorn app.plugin.main:app --host 0.0.0.0 --port 8001 --workers 1 --no-access-log
     ports:
       - "127.0.0.1:49218:8001"
+    volumes:
+      - ./backend:/app
+      - plugin_log_data:/data/plugin_logs
+    environment:
+      <<: *backend-env
+      PLUGIN_REQUEST_LOG_PATH: /data/plugin_logs/requests.jsonl
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/.well-known/oauth-authorization-server', timeout=3)"]
       interval: 30s
@@ -88,6 +96,7 @@ services:
 volumes:
   draft_data:
   approval_data:
+  plugin_log_data:
   redis_data:
 
 networks:

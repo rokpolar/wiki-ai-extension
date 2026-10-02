@@ -13,7 +13,8 @@ from app.core import keys
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.plugin import tools
-from app.plugin.auth_provider import WikiSessionRejected, _digest, provider
+from app.plugin.auth_provider import _digest, provider
+from app.plugin.sessions import WikiSessionRejected
 
 CLIENT = SimpleNamespace(client_id="chatgpt")
 SCOPES = ["wiki:read", "wiki:write"]
@@ -26,7 +27,7 @@ def _groups(monkeypatch, groups: list[str] | None = None, error: ApiError | None
             raise error
         return list(groups or ["*", "user"])
 
-    monkeypatch.setattr("app.plugin.auth_provider.fetch_user_groups", fetch)
+    monkeypatch.setattr("app.plugin.sessions.fetch_user_groups", fetch)
 
 
 def _mint_access(**overrides):
@@ -364,7 +365,7 @@ def test_read_only_token_cannot_use_write_tools(monkeypatch):
 
 
 class _FakeWikiApi:
-    """plugin.wiki가 쓰는 WikiApi 대역 — 편집 요청 파라미터를 기록한다."""
+    """mediawiki.revisions가 쓰는 WikiApi 대역 — 편집 요청 파라미터를 기록한다."""
 
     edits: list[dict] = []
     revision = 7
@@ -406,18 +407,18 @@ class _FakeWikiApi:
 
 @pytest.fixture
 def fake_wiki_api(monkeypatch):
-    from app.plugin import wiki as plugin_wiki
+    from app.integrations.mediawiki import revisions
 
     _FakeWikiApi.edits = []
     _FakeWikiApi.revision = 7
     _FakeWikiApi.exists = True
     _FakeWikiApi.error = None
-    monkeypatch.setattr(plugin_wiki, "WikiApi", _FakeWikiApi)
+    monkeypatch.setattr(revisions, "WikiApi", _FakeWikiApi)
     return _FakeWikiApi
 
 
 def test_update_saves_wikitext_verbatim_and_asserts_the_user(fake_wiki_api):
-    from app.plugin.wiki import update_page
+    from app.integrations.mediawiki.revisions import update_page
 
     text = (
         "{{틀}}\n== 개요 ==\n- 원래 불릿\n**별표 유지**\n## 마크다운 아님\n"
@@ -455,7 +456,7 @@ def test_update_tool_does_not_rewrite_existing_content(monkeypatch, fake_wiki_ap
 
 def test_edit_assertion_failure_becomes_permission_error(fake_wiki_api):
     from app.integrations.mediawiki import WikiApiError, WikiPermissionError
-    from app.plugin.wiki import create_page
+    from app.integrations.mediawiki.revisions import create_page
 
     fake_wiki_api.error = WikiApiError("x", code="assertnameduserfailed")
     with pytest.raises(WikiPermissionError):
@@ -471,36 +472,36 @@ def test_edit_assertion_failure_becomes_permission_error(fake_wiki_api):
 )
 def test_chatgpt_image_is_validated_by_bytes_not_headers(monkeypatch, body, content_type):
     from app.integrations.http import FetchResult
-    from app.plugin import wiki as plugin_wiki
+    from app.plugin import files
 
     monkeypatch.setattr(
-        plugin_wiki,
+        files,
         "fetch",
         lambda url, **kw: FetchResult(url, 200, {"content-type": content_type}, body),
     )
     with pytest.raises(ValueError, match="지원하지 않는 이미지"):
-        plugin_wiki.download_chatgpt_image(
+        files.download_chatgpt_image(
             {"download_url": "https://files.example/x", "mime_type": "image/png"}
         )
 
 
 def test_chatgpt_image_mime_comes_from_signature(monkeypatch):
     from app.integrations.http import FetchResult
-    from app.plugin import wiki as plugin_wiki
+    from app.plugin import files
 
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
     monkeypatch.setattr(
-        plugin_wiki,
+        files,
         "fetch",
         lambda url, **kw: FetchResult(url, 200, {"content-type": "image/jpeg"}, png),
     )
-    image = plugin_wiki.download_chatgpt_image({"download_url": "https://files.example/x"})
+    image = files.download_chatgpt_image({"download_url": "https://files.example/x"})
     assert image["mime"] == "image/png"
 
 
 def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):
+    from app.integrations.mediawiki.revisions import PageSnapshot
     from app.plugin.main import mcp
-    from app.plugin.wiki import PageSnapshot
 
     _stub_tool_auth(monkeypatch)
     uploads: list = []
@@ -537,12 +538,12 @@ def test_extract_dcinside_post_returns_title_and_body(monkeypatch):
     from pathlib import Path
 
     from app.integrations.dcinside import InvalidDcUrlError
-    from app.plugin.tools import extract_dcinside_post
+    from app.plugin.sources import extract_dcinside_post
 
     html = (Path(__file__).parent / "fixtures" / "dcinside" / "sff_1626743.html").read_text(
         encoding="utf-8"
     )
-    monkeypatch.setattr("app.plugin.tools.DcClient.get_html", lambda self, url, params=None: html)
+    monkeypatch.setattr("app.plugin.sources.DcClient.get_html", lambda self, url, params=None: html)
     post = extract_dcinside_post("https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1626743")
     assert post["title"] == "흰둥이 슬림팬 3종 비교"
     assert "신분증랭각 구형 TF-12015-W" in post["body_text"]

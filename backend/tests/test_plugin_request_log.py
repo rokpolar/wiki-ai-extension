@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 
 from app.core.config import settings
 from app.plugin import request_log
-from app.plugin.request_log import fingerprint, mask, redact_text
+from app.plugin.redaction import fingerprint, mask, redact_text
 
 CHATGPT_UA = "Python/3.14 aiohttp/3.13.5"
 PUBLIC_IP = "4.218.24.64"

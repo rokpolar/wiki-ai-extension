@@ -5,10 +5,13 @@
  * 이미지는 백업하지 않는다 (서버 임시저장으로 보관).
  */
 
-import { clearLocalDraft, loadLocalDraft } from "./localDrafts.js";
+import { clearLocalDraft, loadLocalDraft, saveLocalDraft } from "./localDrafts.js";
 
 export const DRAFT_GENERATE = "generate";
 export const DRAFT_APPEND = "append";
+export const DRAFT_DCIMPORT = "dcimport";
+
+const AUTOSAVE_DELAY_MS = 400;
 
 function emptyGenerate() {
   return {
@@ -39,7 +42,7 @@ function emptyDcImport() {
 
 const restoredGenerate = loadLocalDraft(DRAFT_GENERATE) || {};
 const restoredAppend = loadLocalDraft(DRAFT_APPEND) || {};
-const restoredDc = loadLocalDraft("dcimport") || {};
+const restoredDc = loadLocalDraft(DRAFT_DCIMPORT) || {};
 
 export const generateForm = $state({
   ...emptyGenerate(),
@@ -66,6 +69,25 @@ export function textSnapshot(form, fields) {
 export const GENERATE_BACKUP_FIELDS = ["templateName", "templateCustom", "pageTitle", "text"];
 export const APPEND_BACKUP_FIELDS = ["pageTitle", "text", "instruction"];
 export const DC_BACKUP_FIELDS = ["url", "templateName", "pageTitle", "instruction"];
+
+/**
+ * 입력이 바뀔 때마다 텍스트 필드를 잠시 뒤 브라우저에 백업한다.
+ * 컴포넌트 초기화 중에 호출해야 한다 ($effect).
+ */
+export function autosaveLocalDraft(draftKey, form, fields) {
+  $effect(() => {
+    const snapshot = textSnapshot(form, fields);
+    const timer = setTimeout(() => saveLocalDraft(draftKey, snapshot), AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  });
+}
+
+/** 텍스트 길이·이미지 장수가 한도를 넘으면 안내 문구를, 아니면 빈 문자열을 반환한다. */
+export function inputLimitError({ textLength, maxText, imageCount, maxImages }) {
+  if (textLength > maxText) return `텍스트는 최대 ${maxText.toLocaleString()}자까지 입력할 수 있습니다.`;
+  if (imageCount > maxImages) return `이미지는 최대 ${maxImages}장까지 업로드할 수 있습니다.`;
+  return "";
+}
 
 export function resetGenerateForm() {
   Object.assign(generateForm, emptyGenerate());

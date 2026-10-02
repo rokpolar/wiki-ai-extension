@@ -7,13 +7,9 @@ from mcp.server.auth.middleware.bearer_auth import RequireAuthMiddleware
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
 
 from app.core.config import settings
-from app.plugin.auth_provider import (
-    READ_SCOPE,
-    SCOPES,
-    RegistrationLimitMiddleware,
-    provider,
-    register_oauth_routes,
-)
+from app.plugin.auth_provider import READ_SCOPE, SCOPES, provider
+from app.plugin.client_registration import RegistrationLimitMiddleware
+from app.plugin.login import register_login_routes
 from app.plugin.request_log import RequestLogMiddleware
 from app.plugin.tools import register_tools
 
@@ -61,7 +57,7 @@ mcp = MCPServer(
     auth_server_provider=provider,
 )
 register_tools(mcp)
-register_oauth_routes(mcp)
+register_login_routes(mcp)
 
 
 def _require_read_scope_only(starlette_app) -> None:

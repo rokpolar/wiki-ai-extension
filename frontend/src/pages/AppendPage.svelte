@@ -1,92 +1,40 @@
 <script>
   // 기존 위키 문서 수정 — 대상 문서 자동완성, 추가 내용, 지시사항, 이미지
   import ImageFields from "../components/ImageFields.svelte";
+  import PageTitleInput from "../components/PageTitleInput.svelte";
   import { api } from "../lib/api.js";
   import { catalog } from "../lib/catalog.svelte.js";
-  import { debounce } from "../lib/debounce.js";
   import { discardUsedDraft } from "../lib/drafts.svelte.js";
   import {
     APPEND_BACKUP_FIELDS,
     DRAFT_APPEND,
     appendForm as form,
+    autosaveLocalDraft,
     buildFormData,
-    resetAppendForm,
-    textSnapshot
+    inputLimitError,
+    resetAppendForm
   } from "../lib/forms.svelte.js";
-  import { saveLocalDraft } from "../lib/localDrafts.js";
   import { runTask, task } from "../lib/task.svelte.js";
 
   const FAILURE_MESSAGE = "문서 수정에 실패했습니다. 임시저장 버튼을 눌러 입력 내용을 보관하세요.";
-  const SUGGESTION_DEBOUNCE_MS = 250;
 
   let formError = $state("");
-  let suggestions = $state([]);
-  let suggestionsOpen = $state(false);
-  let activeIndex = $state(-1);
-  let suggestionController = null;
 
   const overLimit = $derived(form.text.length > catalog.maxAppendText);
 
-  $effect(() => {
-    const snapshot = textSnapshot(form, APPEND_BACKUP_FIELDS);
-    const timer = setTimeout(() => saveLocalDraft(DRAFT_APPEND, snapshot), 400);
-    return () => clearTimeout(timer);
-  });
-
-  async function fetchSuggestions() {
-    const prefix = form.pageTitle.trim();
-    suggestionController?.abort();
-    if (!prefix) {
-      suggestions = [];
-      suggestionsOpen = false;
-      return;
-    }
-    suggestionController = new AbortController();
-    try {
-      suggestions = await api.get("/pages", {
-        query: { prefix, limit: 10 },
-        signal: suggestionController.signal
-      });
-      activeIndex = -1;
-      suggestionsOpen = suggestions.length > 0;
-    } catch (error) {
-      if (error?.name !== "AbortError") suggestionsOpen = false;
-    }
-  }
-
-  const scheduleSuggestions = debounce(fetchSuggestions, SUGGESTION_DEBOUNCE_MS);
-  $effect(() => () => {
-    scheduleSuggestions.cancel();
-    suggestionController?.abort();
-  });
-
-  function pick(title) {
-    form.pageTitle = title;
-    suggestionsOpen = false;
-  }
-
-  function onTitleKeydown(event) {
-    if (!suggestionsOpen) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      activeIndex = (activeIndex + step + suggestions.length) % suggestions.length;
-    } else if (event.key === "Enter" && activeIndex >= 0) {
-      event.preventDefault();
-      pick(suggestions[activeIndex]);
-    } else if (event.key === "Escape") {
-      suggestionsOpen = false;
-    }
-  }
+  autosaveLocalDraft(DRAFT_APPEND, form, APPEND_BACKUP_FIELDS);
 
   function validate() {
     if (!form.pageTitle.trim()) return "대상 위키 문서를 입력하세요.";
     const hasInput =
       form.text.trim() || form.images.length || form.representative.length || form.instruction.trim();
     if (!hasInput) return "추가할 내용, 이미지, 지시사항 중 하나 이상이 필요합니다.";
-    if (overLimit) return `텍스트는 최대 ${catalog.maxAppendText.toLocaleString()}자까지 입력할 수 있습니다.`;
-    if (form.images.length > catalog.maxImages) return `이미지는 최대 ${catalog.maxImages}장까지 업로드할 수 있습니다.`;
-    return "";
+    return inputLimitError({
+      textLength: form.text.length,
+      maxText: catalog.maxAppendText,
+      imageCount: form.images.length,
+      maxImages: catalog.maxImages
+    });
   }
 
   async function submit(event) {
@@ -114,39 +62,7 @@
     <div class="notice error" role="alert">{formError}</div>
   {/if}
 
-  <label class="full autocomplete">
-    <span>대상 위키 문서 *</span>
-    <input
-      bind:value={form.pageTitle}
-      oninput={scheduleSuggestions}
-      onfocus={fetchSuggestions}
-      onkeydown={onTitleKeydown}
-      onblur={() => setTimeout(() => (suggestionsOpen = false), 150)}
-      type="text"
-      required
-      autocomplete="off"
-      role="combobox"
-      aria-expanded={suggestionsOpen}
-      aria-controls="page-suggestions"
-      aria-autocomplete="list"
-      placeholder="문서 제목을 입력하면 자동완성됩니다"
-    />
-    {#if suggestionsOpen}
-      <ul class="suggestions" id="page-suggestions" role="listbox">
-        {#each suggestions as suggestion, index (suggestion)}
-          <li role="option" aria-selected={index === activeIndex}>
-            <button
-              type="button"
-              class:active={index === activeIndex}
-              onmousedown={(event) => event.preventDefault()}
-              onclick={() => pick(suggestion)}>{suggestion}</button
-            >
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    <small>기존에 존재하는 위키 문서를 선택하세요. (본문·틀·분류 등 모든 네임스페이스)</small>
-  </label>
+  <PageTitleInput bind:value={form.pageTitle} />
 
   <label class="full">
     <span>추가·반영할 내용 <small class="optional-label">(선택)</small></span>

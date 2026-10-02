@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from bs4 import BeautifulSoup
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.types import ToolAnnotations
@@ -19,8 +18,6 @@ from app.content.wikitext import (
 )
 from app.core.config import settings
 from app.core.errors import ApiError
-from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
-from app.integrations.http import FetchError, fetch
 from app.integrations.mediawiki import (
     find_representative_image_param,
     get_template_data,
@@ -28,20 +25,34 @@ from app.integrations.mediawiki import (
     upload_gallery_images,
     upload_representative_image,
 )
-from app.plugin.auth_provider import (
-    READ_SCOPE,
-    WRITE_SCOPE,
-    WikiSessionRejected,
-    live_wiki_groups,
-    provider,
+from app.integrations.mediawiki.revisions import (
+    PageSnapshot,
+    create_page,
+    get_page_snapshot,
+    update_page,
 )
-from app.plugin.wiki import create_page, download_chatgpt_image, get_page_snapshot, update_page
+from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
+from app.plugin.files import download_chatgpt_image
+from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
+from app.plugin.sources import extract_dcinside_post, fetch_page_text
 from app.services import rate_limit
 from app.services.auth import is_admin
 from app.services.templates import (
     is_template_allowed,
     list_templates_for_ui,
     normalize_template_name,
+)
+
+# 업로드 파일 설명에 남는 작업 ID (Celery 작업 대신 플러그인에서 올렸다는 표시)
+UPLOAD_TASK_ID = "chatgpt-plugin"
+
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+READ_EXTERNAL = ToolAnnotations(read_only_hint=True, open_world_hint=True)
+WRITE_NEW = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
+)
+WRITE_REPLACE = ToolAnnotations(
+    read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False
 )
 
 
@@ -56,6 +67,9 @@ class WikiSession(BaseModel):
     username: str
     wiki_cookies: dict[str, Any]
     is_admin: bool = False
+
+
+# ─── 호출자 확인 ─────────────────────────────────────────────────────────────
 
 
 def _session(required_scope: str = READ_SCOPE) -> WikiSession:
@@ -90,25 +104,46 @@ def _write_session() -> WikiSession:
     return session
 
 
-def extract_dcinside_post(url: str, max_chars: int = 30000) -> dict:
-    """디시인사이드 글 URL에서 제목과 본문을 추출한다."""
-    parts = parse_dc_url(url.strip())
-    html = DcClient().get_html(parts.canonical_url)
-    post = parse_dc_post(html, parts)
-    cap = max(1000, min(max_chars, 60000))
-    body = post.body_text
-    return {
-        "source_url": post.source_url,
-        "title": post.title,
-        "body_text": body[:cap],
-        "truncated": len(body) > cap,
-        "gallery_name": post.gallery_name,
-        "posted_at": post.posted_at,
-        "image_count": len(post.images),
-    }
+# ─── 입력 검사·공통 처리 ─────────────────────────────────────────────────────
 
 
-def _snapshot_dict(snapshot) -> dict:
+def _clamp(value: int, low: int, high: int) -> int:
+    return max(low, min(value, high))
+
+
+def _required_title(page_title: str) -> str:
+    title = page_title.strip()
+    if not title:
+        raise ValueError("문서 제목이 비어 있습니다.")
+    return title
+
+
+def _allowed_template(template_name: str) -> str:
+    name = normalize_template_name(template_name)
+    if not name or not is_template_allowed(name):
+        raise ValueError(f"허용되지 않은 틀입니다: {template_name}")
+    return name
+
+
+def _download_images(files: list[ChatGPTFile] | None) -> list[dict]:
+    return [
+        download_chatgpt_image(item.model_dump()) for item in (files or [])[: settings.MAX_IMAGES]
+    ]
+
+
+def _upload_gallery(session: WikiSession, page_title: str, images: list[dict]) -> list[str]:
+    if not images:
+        return []
+    return upload_gallery_images(
+        images,
+        page_title=page_title,
+        task_id=UPLOAD_TASK_ID,
+        wiki_cookies=session.wiki_cookies,
+        wiki_username=session.username,
+    )
+
+
+def _snapshot_dict(snapshot: PageSnapshot) -> dict:
     return {
         "page_title": snapshot.page_title,
         "exists": snapshot.exists,
@@ -119,12 +154,11 @@ def _snapshot_dict(snapshot) -> dict:
     }
 
 
+# ─── 도구 ─────────────────────────────────────────────────────────────────
+
+
 def register_tools(mcp: MCPServer) -> None:
-    @mcp.tool(
-        title="SFFWiki profile",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
-        meta={"openai/profile": True},
-    )
+    @mcp.tool(title="SFFWiki profile", annotations=READ_ONLY, meta={"openai/profile": True})
     def get_profile() -> dict:
         """Return the connected SFFWiki username and plugin capabilities."""
         session = _session()
@@ -140,10 +174,7 @@ def register_tools(mcp: MCPServer) -> None:
             ],
         }
 
-    @mcp.tool(
-        title="List SFFWiki templates",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
-    )
+    @mcp.tool(title="List SFFWiki templates", annotations=READ_ONLY)
     def list_wiki_templates(prefix: str = "", limit: int = 50) -> dict:
         """List allowed SFFWiki templates and TemplateData summaries."""
         _session()
@@ -151,34 +182,23 @@ def register_tools(mcp: MCPServer) -> None:
         templates = list_templates_for_ui()
         if prefix_fold:
             templates = [t for t in templates if t["name"].casefold().startswith(prefix_fold)]
-        return {"templates": templates[: max(1, min(limit, 100))]}
+        return {"templates": templates[: _clamp(limit, 1, 100)]}
 
-    @mcp.tool(
-        title="Get SFFWiki template schema",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
-    )
+    @mcp.tool(title="Get SFFWiki template schema", annotations=READ_ONLY)
     def get_wiki_template(template_name: str) -> dict:
         """Return MediaWiki TemplateData for one template so ChatGPT can fill its infobox fields."""
         _session()
-        name = normalize_template_name(template_name)
-        if not name or not is_template_allowed(name):
-            raise ValueError(f"허용되지 않은 틀입니다: {template_name}")
+        name = _allowed_template(template_name)
         data = get_template_data(name)
         return {"template_name": name, "templatedata": data or {}, "has_templatedata": bool(data)}
 
-    @mcp.tool(
-        title="Search SFFWiki pages",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
-    )
+    @mcp.tool(title="Search SFFWiki pages", annotations=READ_ONLY)
     def search_wiki_pages(query: str = "", limit: int = 20) -> dict:
         """Search page titles on SFFWiki."""
         _session()
-        return {"pages": list_page_titles(query.strip(), max(1, min(limit, 50)))}
+        return {"pages": list_page_titles(query.strip(), _clamp(limit, 1, 50))}
 
-    @mcp.tool(
-        title="Read SFFWiki page",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
-    )
+    @mcp.tool(title="Read SFFWiki page", annotations=READ_ONLY)
     def get_wiki_page(page_title: str) -> dict:
         """Read the current full wikitext, revision ID, and section outline.
 
@@ -194,34 +214,13 @@ def register_tools(mcp: MCPServer) -> None:
         result["sections"] = outline_sections(snapshot.wikitext) if snapshot.exists else []
         return result
 
-    @mcp.tool(
-        title="Fetch source URL",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True),
-    )
+    @mcp.tool(title="Fetch source URL", annotations=READ_EXTERNAL)
     def fetch_source_url(url: str, max_chars: int = 30000) -> dict:
         """Fetch a public HTTP(S) page with SSRF protection and return readable text for article sourcing."""
         _session()
-        result = fetch(url.strip())
-        if result.status < 200 or result.status >= 300:
-            raise FetchError("FETCH_HTTP_ERROR", f"원문 요청 실패: HTTP {result.status}")
-        soup = BeautifulSoup(result.text, "html.parser")
-        for node in soup(["script", "style", "noscript", "svg"]):
-            node.decompose()
-        title = soup.title.get_text(" ", strip=True) if soup.title else ""
-        text = "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
-        cap = max(1000, min(max_chars, 60000))
-        return {
-            "requested_url": url,
-            "final_url": result.url,
-            "title": title,
-            "text": text[:cap],
-            "truncated": len(text) > cap,
-        }
+        return fetch_page_text(url, max_chars)
 
-    @mcp.tool(
-        title="Read DCInside post",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True),
-    )
+    @mcp.tool(title="Read DCInside post", annotations=READ_EXTERNAL)
     def read_dcinside_post(url: str, max_chars: int = 30000) -> dict:
         """Extract the title and body of a DCInside gallery post.
 
@@ -234,12 +233,7 @@ def register_tools(mcp: MCPServer) -> None:
 
     @mcp.tool(
         title="Create SFFWiki page",
-        annotations=ToolAnnotations(
-            read_only_hint=False,
-            destructive_hint=False,
-            idempotent_hint=False,
-            open_world_hint=False,
-        ),
+        annotations=WRITE_NEW,
         meta={"openai/fileParams": ["representative_image", "gallery_images"]},
     )
     def create_wiki_page(
@@ -258,12 +252,8 @@ def register_tools(mcp: MCPServer) -> None:
         Existing pages are never overwritten by this tool.
         """
         session = _write_session()
-        title = page_title.strip()
-        template = normalize_template_name(template_name)
-        if not title:
-            raise ValueError("문서 제목이 비어 있습니다.")
-        if not template or not is_template_allowed(template):
-            raise ValueError(f"허용되지 않은 틀입니다: {template_name}")
+        title = _required_title(page_title)
+        template = _allowed_template(template_name)
 
         templatedata = get_template_data(template)
         clean_fields = filter_ai_fields(fields or {}, templatedata)
@@ -280,63 +270,42 @@ def register_tools(mcp: MCPServer) -> None:
             if representative_image
             else None
         )
-        gallery_payloads = [
-            download_chatgpt_image(item.model_dump())
-            for item in (gallery_images or [])[: settings.MAX_IMAGES]
-        ]
+        gallery_payloads = _download_images(gallery_images)
 
         uploaded_rep = None
         if rep_payload:
             uploaded_rep = upload_representative_image(
                 rep_payload,
                 page_title=title,
-                task_id="chatgpt-plugin",
+                task_id=UPLOAD_TASK_ID,
                 wiki_cookies=session.wiki_cookies,
                 wiki_username=session.username,
             )
             if uploaded_rep:
                 clean_fields[find_representative_image_param(templatedata)] = uploaded_rep
-
-        uploaded_gallery: list[str] = []
-        if gallery_payloads:
-            uploaded_gallery = upload_gallery_images(
-                gallery_payloads,
-                page_title=title,
-                task_id="chatgpt-plugin",
-                wiki_cookies=session.wiki_cookies,
-                wiki_username=session.username,
-            )
+        uploaded_gallery = _upload_gallery(session, title, gallery_payloads)
 
         body = body_wikitext.strip()
         gallery = build_gallery_section(uploaded_gallery)
         if gallery:
             body = f"{body}\n\n{gallery}".strip()
-        wikitext = generate_wikitext(template, clean_fields, body)
         snapshot = create_page(
             title,
-            wikitext,
+            generate_wikitext(template, clean_fields, body),
             summary=edit_summary.strip() or "ChatGPT 문서 생성",
             wiki_cookies=session.wiki_cookies,
             wiki_username=session.username,
         )
-        result = _snapshot_dict(snapshot)
-        result.update(
-            {
-                "saved": True,
-                "representative_image": uploaded_rep,
-                "gallery_images": uploaded_gallery,
-            }
-        )
-        return result
+        return {
+            **_snapshot_dict(snapshot),
+            "saved": True,
+            "representative_image": uploaded_rep,
+            "gallery_images": uploaded_gallery,
+        }
 
     @mcp.tool(
         title="Upload SFFWiki images",
-        annotations=ToolAnnotations(
-            read_only_hint=False,
-            destructive_hint=False,
-            idempotent_hint=False,
-            open_world_hint=False,
-        ),
+        annotations=WRITE_NEW,
         meta={"openai/fileParams": ["images"]},
     )
     def upload_wiki_images(page_title: str, images: list[ChatGPTFile]) -> dict:
@@ -346,29 +315,11 @@ def register_tools(mcp: MCPServer) -> None:
         place the returned filenames into the infobox, gallery, or body with update_wiki_page.
         """
         session = _write_session()
-        title = page_title.strip()
-        if not title:
-            raise ValueError("문서 제목이 비어 있습니다.")
-        limited = images[: settings.MAX_IMAGES]
-        image_payloads = [download_chatgpt_image(item.model_dump()) for item in limited]
-        filenames = upload_gallery_images(
-            image_payloads,
-            page_title=title,
-            task_id="chatgpt-plugin",
-            wiki_cookies=session.wiki_cookies,
-            wiki_username=session.username,
-        )
+        title = _required_title(page_title)
+        filenames = _upload_gallery(session, title, _download_images(images))
         return {"page_title": title, "filenames": filenames, "uploaded": len(filenames)}
 
-    @mcp.tool(
-        title="Update SFFWiki page",
-        annotations=ToolAnnotations(
-            read_only_hint=False,
-            destructive_hint=True,
-            idempotent_hint=False,
-            open_world_hint=False,
-        ),
-    )
+    @mcp.tool(title="Update SFFWiki page", annotations=WRITE_REPLACE)
     def update_wiki_page(
         page_title: str,
         base_revision_id: int,

@@ -12,6 +12,7 @@ from app.integrations.mediawiki import (
     PageConflictError,
     WikiPermissionError,
     WikiUnavailableError,
+    find_representative_image_param,
     upload_representative_image,
 )
 from app.storage.jobs import get_queue_id_for_task
@@ -117,19 +118,25 @@ def upload_summary(upload_result: dict) -> dict:
     }
 
 
-def upload_representative_or_warn(
+def upload_representative_for_template(
     progress: TaskProgress,
     image: dict,
+    templatedata: dict | None,
     *,
     page_title: str,
     task_id: str,
     wiki_cookies: dict | None,
     wiki_username: str | None,
     skip_note: str,
-) -> str | None:
-    """대표 이미지를 올려 파일명을 반환한다. 권한 오류면 경고만 남기고 None."""
+) -> tuple[str, str] | None:
+    """대표 이미지를 올리고 (틀의 사진 필드, 파일명)을 반환한다.
+
+    업로드하지 못했으면 None이다. 권한 오류는 경고만 남기고 작업을 계속한다.
+    """
+    image_param = find_representative_image_param(templatedata)
+    progress.log(f"대표 이미지 업로드 중 — 틀 필드: {image_param}", step="wiki_upload")
     try:
-        return upload_representative_image(
+        uploaded = upload_representative_image(
             image,
             page_title=page_title,
             task_id=task_id,
@@ -139,3 +146,4 @@ def upload_representative_or_warn(
     except WikiPermissionError as exc:
         progress.log(f"{exc} — {skip_note}", level="warn", step="wiki_upload")
         return None
+    return (image_param, uploaded) if uploaded else None

@@ -1,19 +1,17 @@
-"""MediaWiki operations used by the ChatGPT MCP plugin.
+"""revision을 확인하며 문서를 읽고 저장한다 (ChatGPT 플러그인용).
 
-This module intentionally contains no LLM calls. ChatGPT produces the proposed
-wikitext; this layer reads wiki state, validates revisions, uploads files and
-commits the final edit with the authenticated user's MediaWiki session.
+`pages.py`의 저장 함수는 제목 충돌 정책과 초안 대체를 쓰는 문서 작업용이다. 여기 함수는
+읽은 revision이 그대로일 때만 저장하고, 연결한 사용자 이름을 assertion으로 붙인다.
+내용은 바꾸지 않고 받은 그대로 저장한다.
 """
 
 from __future__ import annotations
 
-import base64
 from dataclasses import dataclass
 
-from app.content.images import detect_image_mime
-from app.core.config import settings
-from app.integrations.http import FetchError, fetch
-from app.integrations.mediawiki import WikiApi, WikiApiError, WikiPermissionError, page_url
+from app.integrations.mediawiki.api import WikiApi
+from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
+from app.integrations.mediawiki.urls import page_url
 
 # 위키 세션이 만료됐거나 다른 계정으로 바뀌었을 때 MediaWiki가 돌려주는 오류 코드
 _ASSERT_FAILURES = frozenset({"assertuserfailed", "assertnameduserfailed"})
@@ -57,12 +55,24 @@ def get_page_snapshot(page_title: str, *, wiki_cookies: dict | None = None) -> P
     )
 
 
-def _edit(api: WikiApi, *, wiki_username: str, **params) -> dict:
-    """사용자 이름 assertion을 붙여 편집한다 — 세션이 만료·교체됐으면 익명·타인 이름으로 저장하지 않는다."""
+def _edit(
+    page_title: str,
+    *,
+    wiki_cookies: dict,
+    wiki_username: str,
+    failure: str,
+    **params,
+) -> PageSnapshot:
+    """사용자 이름 assertion을 붙여 편집하고 저장된 문서를 다시 읽는다.
+
+    세션이 만료·교체됐으면 익명이나 다른 사람 이름으로 저장하지 않는다.
+    """
+    api = WikiApi(cookies=wiki_cookies, timeout=20)
     try:
-        return api.post(
+        result = api.post(
             action="edit",
             token=api.token("csrf"),
+            title=page_title,
             **{"assert": "user", "assertuser": wiki_username},
             **params,
         ).get("edit", {})
@@ -72,6 +82,9 @@ def _edit(api: WikiApi, *, wiki_username: str, **params) -> dict:
                 "위키 로그인이 만료되었거나 연결한 계정과 다릅니다. SFFWiki를 다시 연결하세요."
             ) from exc
         raise
+    if result.get("result") != "Success":
+        raise WikiApiError(f"{failure}: {result}")
+    return get_page_snapshot(result.get("title") or page_title, wiki_cookies=wiki_cookies)
 
 
 def create_page(
@@ -82,20 +95,18 @@ def create_page(
     wiki_cookies: dict,
     wiki_username: str,
 ) -> PageSnapshot:
+    """새 문서를 만든다. 같은 제목 문서가 이미 있으면 위키가 거부한다(createonly)."""
     if not wikitext.strip():
         raise ValueError("빈 문서는 저장할 수 없습니다.")
-    api = WikiApi(cookies=wiki_cookies, timeout=20)
-    result = _edit(
-        api,
+    return _edit(
+        page_title,
+        wiki_cookies=wiki_cookies,
         wiki_username=wiki_username,
-        title=page_title,
+        failure="위키 문서 생성 실패",
         text=wikitext,
         summary=summary,
         createonly=1,
     )
-    if result.get("result") != "Success":
-        raise WikiApiError(f"위키 문서 생성 실패: {result}")
-    return get_page_snapshot(result.get("title") or page_title, wiki_cookies=wiki_cookies)
 
 
 def update_page(
@@ -107,7 +118,7 @@ def update_page(
     wiki_cookies: dict,
     wiki_username: str,
 ) -> PageSnapshot:
-    """문서 전체를 new_wikitext로 바꾼다. 내용은 변환하지 않고 그대로 저장한다."""
+    """문서 전체를 new_wikitext로 바꾼다. 읽은 뒤 다른 편집이 있었으면 저장하지 않는다."""
     if not new_wikitext.strip():
         raise ValueError("빈 문서로 덮어쓸 수 없습니다.")
     current = get_page_snapshot(page_title, wiki_cookies=wiki_cookies)
@@ -119,41 +130,13 @@ def update_page(
             f"현재 revision={current.revision_id}, 요청 revision={base_revision_id}. "
             "문서를 다시 읽고 수정안을 재적용하세요."
         )
-
-    api = WikiApi(cookies=wiki_cookies, timeout=20)
-    result = _edit(
-        api,
+    return _edit(
+        page_title,
+        wiki_cookies=wiki_cookies,
         wiki_username=wiki_username,
-        title=page_title,
+        failure="위키 문서 수정 실패",
         text=new_wikitext,
         summary=summary,
         baserevid=base_revision_id,
         nocreate=1,
     )
-    if result.get("result") != "Success":
-        raise WikiApiError(f"위키 문서 수정 실패: {result}")
-    return get_page_snapshot(result.get("title") or page_title, wiki_cookies=wiki_cookies)
-
-
-def download_chatgpt_image(file_info: dict) -> dict:
-    """Download a ChatGPT temporary file URL and convert it to the extension image shape.
-
-    형식은 응답 헤더·요청 mime_type이 아니라 실제 바이트(파일 시그니처)로 판별한다.
-    """
-    url = str(file_info.get("download_url") or "").strip()
-    if not url:
-        raise ValueError("이미지 download_url이 없습니다.")
-    result = fetch(url, timeout=20, max_bytes=settings.MAX_IMAGE_SIZE_BYTES)
-    if result.status < 200 or result.status >= 300:
-        raise FetchError("FILE_DOWNLOAD_FAILED", f"이미지 다운로드 실패: HTTP {result.status}")
-
-    mime = detect_image_mime(result.content)
-    if mime is None:
-        raise ValueError(
-            "지원하지 않는 이미지입니다. PNG, JPEG, GIF, WEBP 파일만 올릴 수 있습니다."
-        )
-    return {
-        "base64": base64.b64encode(result.content).decode("ascii"),
-        "mime": mime,
-        "filename": file_info.get("file_name") or None,
-    }

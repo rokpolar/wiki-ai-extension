@@ -7,12 +7,12 @@
   import {
     DRAFT_GENERATE,
     GENERATE_BACKUP_FIELDS,
+    autosaveLocalDraft,
     buildFormData,
     generateForm as form,
-    resetGenerateForm,
-    textSnapshot
+    inputLimitError,
+    resetGenerateForm
   } from "../lib/forms.svelte.js";
-  import { saveLocalDraft } from "../lib/localDrafts.js";
   import { runTask, task } from "../lib/task.svelte.js";
   import {
     CUSTOM_TEMPLATE_VALUE,
@@ -34,11 +34,7 @@
   const overLimit = $derived(form.text.length > catalog.maxText);
 
   // 입력 텍스트는 브라우저에도 백업한다 (새로고침·전송 실패 대비)
-  $effect(() => {
-    const snapshot = textSnapshot(form, GENERATE_BACKUP_FIELDS);
-    const timer = setTimeout(() => saveLocalDraft(DRAFT_GENERATE, snapshot), 400);
-    return () => clearTimeout(timer);
-  });
+  autosaveLocalDraft(DRAFT_GENERATE, form, GENERATE_BACKUP_FIELDS);
 
   function validate() {
     const template = resolveSelectedTemplate(form.templateName, form.templateCustom);
@@ -48,9 +44,12 @@
     if (!form.text.trim() && form.images.length === 0) {
       return "텍스트 정보 또는 AI 전송 이미지 중 하나 이상을 입력해 주세요.";
     }
-    if (overLimit) return `텍스트는 최대 ${catalog.maxText.toLocaleString()}자까지 입력할 수 있습니다.`;
-    if (form.images.length > catalog.maxImages) return `이미지는 최대 ${catalog.maxImages}장까지 업로드할 수 있습니다.`;
-    return "";
+    return inputLimitError({
+      textLength: form.text.length,
+      maxText: catalog.maxText,
+      imageCount: form.images.length,
+      maxImages: catalog.maxImages
+    });
   }
 
   async function submit(event) {

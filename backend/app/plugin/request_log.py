@@ -3,9 +3,7 @@
 ChatGPT가 OAuth discovery → 클라이언트 등록 → 로그인 → 토큰 → MCP 호출 중 어디서 멈추는지
 서버 쪽에서 재구성할 수 있도록 요청마다 JSON 한 줄(JSONL)을 파일에 남기고 표준 출력에 요약을 찍는다.
 
-- 비밀번호는 남기지 않는다.
-- client_secret·authorization code·access/refresh token·transaction 등은 값 대신
-  SHA-256 앞 12자리와 길이만 남긴다. Redis 키(`_digest(token)`)와 앞자리로 대조할 수 있다.
+- 비밀번호·토큰 값은 `app.plugin.redaction` 규칙으로 가린다.
 - 쿠키는 이름만 남긴다.
 - 컨테이너 헬스체크(컨테이너 안 127.0.0.1에서 온 요청)는 기록하지 않는다.
 
@@ -14,9 +12,7 @@ ChatGPT가 OAuth discovery → 클라이언트 등록 → 로그인 → 토큰 �
 
 from __future__ import annotations
 
-import base64
 import contextvars
-import hashlib
 import html
 import json
 import logging
@@ -28,35 +24,21 @@ from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
+from app.plugin.redaction import (
+    mask,
+    masked_authorization,
+    masked_pairs,
+    masked_query,
+    masked_url,
+    redact_text,
+)
 
 logger = logging.getLogger("app.plugin.requests")
-
-REDACTED = "[redacted]"
-# 값을 전혀 남기지 않는 필드
-PASSWORD_FIELDS = frozenset({"password"})
-# 값 대신 지문(sha256 앞 12자리 + 길이)을 남기는 필드
-SECRET_FIELDS = frozenset(
-    {
-        "access_token",
-        "assertion",
-        "client_assertion",
-        "client_secret",
-        "code",
-        "code_verifier",
-        "cookies",
-        "download_url",
-        "id_token",
-        "refresh_token",
-        "token",
-        "transaction",
-        "wiki_cookies",
-    }
-)
 
 REQUEST_HEADERS = (
     "host",
@@ -86,102 +68,12 @@ RESPONSE_HEADERS = (
 INTERNAL_HOSTS = frozenset({"127.0.0.1", "::1"})
 SUMMARY_NOTES_MAX_CHARS = 600
 
-_SECRET_KEYS_PATTERN = "|".join(sorted(re.escape(k) for k in PASSWORD_FIELDS | SECRET_FIELDS))
-# 잘린 JSON·텍스트에서도 비밀값이 새지 않게 한다 (닫는 따옴표가 잘려 나간 경우 포함)
-_JSON_SECRET_RE = re.compile(
-    rf'("(?:{_SECRET_KEYS_PATTERN})"\s*:\s*)"(?:[^"\\]|\\.)*(?:"|$)', re.IGNORECASE
-)
-_FORM_SECRET_RE = re.compile(rf"(^|[?&])((?:{_SECRET_KEYS_PATTERN})=)[^&\s]*", re.IGNORECASE)
 _HTML_TITLE_RE = re.compile(r"<title>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _HTML_ERROR_RE = re.compile(r'<p class="error">(.*?)</p>', re.IGNORECASE | re.DOTALL)
 
 _notes: contextvars.ContextVar[list[dict] | None] = contextvars.ContextVar(
     "plugin_request_notes", default=None
 )
-
-
-# ─── 마스킹 ──────────────────────────────────────────────────────────────
-
-
-def fingerprint(value: str) -> str:
-    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
-    return f"[sha256:{digest} len={len(value)}]"
-
-
-def mask(value: Any, key: str | None = None) -> Any:
-    """키 이름을 보고 비밀값을 지운다. 숫자(JSON-RPC error code 등)는 그대로 둔다."""
-    name = key.lower() if isinstance(key, str) else None
-    if name in PASSWORD_FIELDS:
-        return REDACTED
-    if name in SECRET_FIELDS:
-        if isinstance(value, str):
-            return fingerprint(value)
-        if isinstance(value, dict):
-            return {str(k): REDACTED for k in value}
-        if isinstance(value, list):
-            return [mask(item, key) for item in value]
-        return value
-    if isinstance(value, dict):
-        return {k: mask(v, k) for k, v in value.items()}
-    if isinstance(value, list | tuple):
-        return [mask(item) for item in value]
-    return value
-
-
-def redact_text(text: str) -> str:
-    """파싱할 수 없는(잘렸거나 형식이 다른) 본문에서 비밀 필드 값을 지운다."""
-    text = _JSON_SECRET_RE.sub(rf'\1"{REDACTED}"', text)
-    return _FORM_SECRET_RE.sub(rf"\1\2{REDACTED}", text)
-
-
-def _masked_pairs(pairs: list[tuple[str, str]]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for key, value in pairs:
-        masked = mask(value, key)
-        if key in out:
-            existing = out[key]
-            out[key] = [*existing, masked] if isinstance(existing, list) else [existing, masked]
-        else:
-            out[key] = masked
-    return out
-
-
-def _masked_query(query: str) -> dict[str, Any] | None:
-    if not query:
-        return None
-    return _masked_pairs(parse_qsl(query, keep_blank_values=True))
-
-
-def _masked_url(url: str) -> str:
-    """Location 헤더의 쿼리(code·transaction 등)를 가린다. error·state 등은 그대로 보인다."""
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return redact_text(url)
-    if not parts.query:
-        return url
-    pairs = parse_qsl(parts.query, keep_blank_values=True)
-    masked = [(k, str(mask(v, k))) for k, v in pairs]
-    return urlunsplit(parts._replace(query=urlencode(masked, safe="[]:= ")))
-
-
-def _authorization(value: str) -> dict[str, Any]:
-    scheme, _, credential = value.partition(" ")
-    info: dict[str, Any] = {"scheme": scheme}
-    credential = credential.strip()
-    if not credential:
-        return info
-    if scheme.lower() == "basic":
-        # client_secret_basic — client_id는 보이고 secret은 지문만 남긴다
-        try:
-            client_id, _, secret = base64.b64decode(credential).decode("utf-8").partition(":")
-            info["client_id"] = client_id
-            info["client_secret"] = fingerprint(secret)
-            return info
-        except (ValueError, UnicodeDecodeError):
-            pass
-    info["credential"] = fingerprint(credential)
-    return info
 
 
 # ─── 본문 캡처 ───────────────────────────────────────────────────────────
@@ -239,7 +131,7 @@ def _render_body(capture: _Capture, content_type: str) -> dict[str, Any] | None:
         if capture.truncated:
             out["text"] = redact_text(text)
         else:
-            out["form"] = _masked_pairs(parse_qsl(text, keep_blank_values=True))
+            out["form"] = masked_pairs(parse_qsl(text, keep_blank_values=True))
     elif ctype == "text/html":
         # 우리 로그인 화면이면 제목과 오류 문구만 남긴다
         title = _HTML_TITLE_RE.search(text)
@@ -422,7 +314,7 @@ class RequestLogMiddleware:
             "headers": {k: request_headers[k] for k in REQUEST_HEADERS if k in request_headers}
         }
         if "authorization" in request_headers:
-            req["auth"] = _authorization(request_headers["authorization"])
+            req["auth"] = masked_authorization(request_headers["authorization"])
         if "cookie" in request_headers:
             req["cookies"] = sorted(
                 {part.split("=", 1)[0].strip() for part in request_headers["cookie"].split(";")}
@@ -437,7 +329,7 @@ class RequestLogMiddleware:
             "headers": {k: response_headers[k] for k in RESPONSE_HEADERS if k in response_headers}
         }
         if "location" in res["headers"]:
-            res["headers"]["location"] = _masked_url(res["headers"]["location"])
+            res["headers"]["location"] = masked_url(res["headers"]["location"])
         body = _render_body(response_body, response_headers.get("content-type", ""))
         if body:
             res["body"] = body
@@ -448,7 +340,7 @@ class RequestLogMiddleware:
             "ip": ip,
             "method": method,
             "path": path,
-            "query": _masked_query(query),
+            "query": masked_query(query),
             "status": status,
             "ms": round(elapsed_ms, 1),
             "request": req,

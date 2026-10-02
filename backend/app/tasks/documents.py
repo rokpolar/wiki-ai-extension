@@ -34,7 +34,6 @@ from app.integrations.dcinside.images import download_images
 from app.integrations.mediawiki import (
     PageConflictError,
     WikiPermissionError,
-    find_representative_image_param,
     get_page_wikitext,
     get_template_data,
     get_templates_data,
@@ -53,7 +52,7 @@ from app.tasks.support import (
     failure_logging,
     init_task_context,
     log_upload_outcome,
-    upload_representative_or_warn,
+    upload_representative_for_template,
     upload_summary,
 )
 
@@ -123,32 +122,6 @@ def _extract_fields_and_body(
     return fields, body_wikitext, extracted.get("title") or ""
 
 
-def _upload_representative_for_template(
-    progress: TaskProgress,
-    image: dict,
-    templatedata: dict | None,
-    *,
-    page_title: str,
-    task_id: str,
-    wiki_cookies: dict | None,
-    wiki_username: str | None,
-    skip_note: str,
-) -> tuple[str, str] | None:
-    """대표 이미지 필드를 결정해 업로드하고 (필드, 파일명)을 반환한다."""
-    image_param = find_representative_image_param(templatedata)
-    progress.log(f"대표 이미지 업로드 중 — 틀 필드: {image_param}", step="wiki_upload")
-    uploaded = upload_representative_or_warn(
-        progress,
-        image,
-        page_title=page_title,
-        task_id=task_id,
-        wiki_cookies=wiki_cookies,
-        wiki_username=wiki_username,
-        skip_note=skip_note,
-    )
-    return (image_param, uploaded) if uploaded else None
-
-
 @celery_app.task(name="documents.generate", **DOCUMENT_TASK_OPTIONS)
 def generate_wiki_doc_task(
     self,
@@ -182,7 +155,7 @@ def generate_wiki_doc_task(
 
         doc_title = page_title.strip() or ai_title or f"AutoDoc_{int(time.time())}"
         if representative_image:
-            representative = _upload_representative_for_template(
+            representative = upload_representative_for_template(
                 progress,
                 representative_image,
                 templatedata,
@@ -374,9 +347,8 @@ def append_to_page_task(
     """기존 위키 문서를 AI로 편집하고 대표사진·갤러리 이미지를 반영한다."""
     progress = TaskProgress(self, task_label=JOB_APPEND)
     init_task_context(progress, JOB_APPEND, wiki_username)
-    task_id = self.request.id
     upload_kwargs = {
-        "task_id": task_id,
+        "task_id": self.request.id,
         "wiki_cookies": wiki_cookies,
         "wiki_username": wiki_username,
     }
@@ -410,15 +382,13 @@ def append_to_page_task(
         )
 
         if representative_image and infobox_name:
-            representative = _upload_representative_for_template(
+            representative = upload_representative_for_template(
                 progress,
                 representative_image,
                 templatedata,
                 page_title=page_title,
-                task_id=task_id,
-                wiki_cookies=wiki_cookies,
-                wiki_username=wiki_username,
                 skip_note="대표 이미지 없이 계속합니다.",
+                **upload_kwargs,
             )
             if representative:
                 image_param, uploaded = representative

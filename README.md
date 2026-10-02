@@ -15,7 +15,8 @@
 | `backend/app/api` | HTTP 라우터 (`/api/*`, `/health`, SPA 화면 경로) |
 | `backend/app/services` | 인증·권한, 호출 횟수 제한, 작업 등록/재시도, 틀 목록, 작업 상태 |
 | `backend/app/tasks` | 문서 작업(생성·수정·디시 가져오기) Celery 태스크 |
-| `backend/app/integrations` | MediaWiki(위키 상단 바 포함), 디시인사이드, 외부 HTTP(SSRF 방어) |
+| `backend/app/integrations` | MediaWiki(위키 상단 바, revision 확인 저장 포함), 디시인사이드, 외부 HTTP(SSRF 방어) |
+| `backend/app/plugin` | ChatGPT MCP 플러그인 — OAuth(`auth_provider`, 로그인 화면 `login`, 등록 제한 `client_registration`), 위키 세션 확인(`sessions`), 도구(`tools`, 자료 읽기 `sources`), 요청 진단 로그(`request_log`, `redaction`) |
 | `backend/app/storage` | Redis 저장소 (작업 기록, 임시저장, 사용량, 운영자 로그) |
 | `backend/app/registration` | 디시 갤러리 글 기반 신규 가입 자동 승인 |
 | `backend/app/core` | 설정(`config.py`), Redis 클라이언트, Redis 키 목록(`keys.py`), 오류 타입 |

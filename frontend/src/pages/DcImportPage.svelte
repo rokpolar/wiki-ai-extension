@@ -2,8 +2,7 @@
   // 디시인사이드 글을 위키 문서로 불러오기 (운영자 전용)
   import { api } from "../lib/api.js";
   import { catalog } from "../lib/catalog.svelte.js";
-  import { DC_BACKUP_FIELDS, dcForm as form, textSnapshot } from "../lib/forms.svelte.js";
-  import { saveLocalDraft } from "../lib/localDrafts.js";
+  import { DC_BACKUP_FIELDS, DRAFT_DCIMPORT, autosaveLocalDraft, dcForm as form } from "../lib/forms.svelte.js";
   import { runTask, task } from "../lib/task.svelte.js";
   import { blockedTemplateMessage, isBlockedTemplateName } from "../lib/templates.js";
 
@@ -11,11 +10,7 @@
 
   let formError = $state("");
 
-  $effect(() => {
-    const snapshot = textSnapshot(form, DC_BACKUP_FIELDS);
-    const timer = setTimeout(() => saveLocalDraft("dcimport", snapshot), 400);
-    return () => clearTimeout(timer);
-  });
+  autosaveLocalDraft(DRAFT_DCIMPORT, form, DC_BACKUP_FIELDS);
 
   function validate() {
     if (!form.url.trim()) return "디시 글 URL을 입력하세요.";

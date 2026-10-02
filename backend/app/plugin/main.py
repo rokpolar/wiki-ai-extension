@@ -18,11 +18,23 @@ from app.plugin.request_log import RequestLogMiddleware
 from app.plugin.tools import register_tools
 
 INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
-For a new page: inspect the selected template with get_wiki_template, gather facts from user text/images/web sources,
-draft fields and MediaWiki body_wikitext, then call create_wiki_page only when the user intends to save.
-For an edit: call get_wiki_page first, preserve unrelated content, prepare the full updated wikitext, and call
-update_wiki_page with the returned revision_id. If a revision conflict occurs, read the page again and re-apply changes.
-Never invent infobox facts that are not supported by the supplied or retrieved sources.
+Never invent infobox facts or body sentences that are not supported by the user or a retrieved source.
+
+DCInside: if the user gives a gall.dcinside.com post URL, call read_dcinside_post and use its title and body_text.
+Do not use fetch_source_url for those links. Other public pages may use fetch_source_url.
+
+Follow the user's command. Create a page with create_wiki_page only when they want a new page and that title
+does not already exist. Edit with get_wiki_page then update_wiki_page when they want a change, or when the
+target page already exists. If they only share a source and do not say which, search for an existing page on
+that subject and edit it; create one only when none exists.
+
+When editing, place new information where it belongs in the current article:
+- Read get_wiki_page sections. Put each new fact in the section whose heading matches the topic.
+- Insert it beside related sentences. Keep the rest of that section and every section you were not asked to change.
+- Do not paste the source as a new block at the bottom, and do not replace the page with only the new text.
+- If no heading fits, add one new section before trailing sections such as 갤러리, 각주, 같이 보기, 외부 링크.
+- Change an infobox field only when the source states that fact. Leave other fields, categories, and references as they are.
+If a revision conflict occurs, read the page again and re-apply the same placement.
 """
 
 auth = AuthSettings(

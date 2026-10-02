@@ -15,9 +15,11 @@ from app.content.wikitext import (
     build_gallery_section,
     generate_wikitext,
     list_templates,
+    outline_sections,
 )
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
 from app.integrations.http import FetchError, fetch
 from app.integrations.mediawiki import (
     find_representative_image_param,
@@ -88,6 +90,24 @@ def _write_session() -> WikiSession:
     return session
 
 
+def extract_dcinside_post(url: str, max_chars: int = 30000) -> dict:
+    """디시인사이드 글 URL에서 제목과 본문을 추출한다."""
+    parts = parse_dc_url(url.strip())
+    html = DcClient().get_html(parts.canonical_url)
+    post = parse_dc_post(html, parts)
+    cap = max(1000, min(max_chars, 60000))
+    body = post.body_text
+    return {
+        "source_url": post.source_url,
+        "title": post.title,
+        "body_text": body[:cap],
+        "truncated": len(body) > cap,
+        "gallery_name": post.gallery_name,
+        "posted_at": post.posted_at,
+        "image_count": len(post.images),
+    }
+
+
 def _snapshot_dict(snapshot) -> dict:
     return {
         "page_title": snapshot.page_title,
@@ -111,7 +131,13 @@ def register_tools(mcp: MCPServer) -> None:
         return {
             "username": session.username,
             "wiki": settings.MW_PUBLIC_URL or settings.MW_SITE_URL,
-            "capabilities": ["read", "create", "revision-locked edit", "image upload"],
+            "capabilities": [
+                "read",
+                "create",
+                "revision-locked edit",
+                "image upload",
+                "dcinside title and body",
+            ],
         }
 
     @mcp.tool(
@@ -154,13 +180,18 @@ def register_tools(mcp: MCPServer) -> None:
         annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
     )
     def get_wiki_page(page_title: str) -> dict:
-        """Read the current full wikitext and revision ID. Always call this before editing an existing page."""
+        """Read the current full wikitext, revision ID, and section outline.
+
+        Always call this before editing. Use sections to choose where new facts belong
+        instead of appending them at the end of the page.
+        """
         session = _session()
         snapshot = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
         result = _snapshot_dict(snapshot)
         result["top_level_templates"] = (
             list_templates(snapshot.wikitext)[:10] if snapshot.exists else []
         )
+        result["sections"] = outline_sections(snapshot.wikitext) if snapshot.exists else []
         return result
 
     @mcp.tool(
@@ -186,6 +217,20 @@ def register_tools(mcp: MCPServer) -> None:
             "text": text[:cap],
             "truncated": len(text) > cap,
         }
+
+    @mcp.tool(
+        title="Read DCInside post",
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True),
+    )
+    def read_dcinside_post(url: str, max_chars: int = 30000) -> dict:
+        """Extract the title and body of a DCInside gallery post.
+
+        Use this for gall.dcinside.com view URLs. Then create or edit a wiki page
+        according to the user's command. Do not treat the raw HTML from fetch_source_url
+        as the article text.
+        """
+        _session()
+        return extract_dcinside_post(url, max_chars)
 
     @mcp.tool(
         title="Create SFFWiki page",
@@ -334,7 +379,8 @@ def register_tools(mcp: MCPServer) -> None:
 
         base_revision_id must come from the latest get_wiki_page call. If another editor
         saved first, this tool rejects the write instead of silently overwriting their work.
-        new_wikitext is saved exactly as given (no Markdown conversion), so write MediaWiki syntax.
+        new_wikitext is the full page. Insert new facts into the matching section and keep
+        the rest of the article. This tool saves the text exactly as given, so write MediaWiki syntax.
         """
         session = _write_session()
         snapshot = update_page(

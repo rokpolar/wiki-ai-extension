@@ -263,6 +263,38 @@ class WikiOAuthProvider(
         )
         return token, refresh
 
+    def _issue_token_pair(
+        self,
+        *,
+        client_id: str,
+        scopes: list[str],
+        resource: str | None,
+        subject: str,
+        wiki_cookies: dict,
+    ) -> OAuthToken:
+        """같은 위키 세션에 묶인 access/refresh 토큰 쌍을 발급한다."""
+        access_token, _ = self._mint_access_token(
+            client_id=client_id,
+            scopes=scopes,
+            resource=resource,
+            subject=subject,
+            wiki_cookies=wiki_cookies,
+        )
+        refresh_token, _ = self._mint_refresh_token(
+            client_id=client_id,
+            scopes=scopes,
+            resource=resource,
+            subject=subject,
+            wiki_cookies=wiki_cookies,
+        )
+        return OAuthToken(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            token_type="Bearer",
+            expires_in=settings.PLUGIN_ACCESS_TOKEN_TTL_SEC,
+            scope=" ".join(scopes),
+        )
+
     async def exchange_authorization_code(
         self, client: OAuthClientInformationFull, authorization_code: AuthorizationCode
     ) -> OAuthToken:
@@ -289,26 +321,12 @@ class WikiOAuthProvider(
 
         self._keep_client(authorization_code.client_id)
 
-        access_token, _ = self._mint_access_token(
+        return self._issue_token_pair(
             client_id=authorization_code.client_id,
             scopes=authorization_code.scopes,
             resource=authorization_code.resource,
             subject=username,
             wiki_cookies=cookies,
-        )
-        refresh_token, _ = self._mint_refresh_token(
-            client_id=authorization_code.client_id,
-            scopes=authorization_code.scopes,
-            resource=authorization_code.resource,
-            subject=username,
-            wiki_cookies=cookies,
-        )
-        return OAuthToken(
-            access_token=access_token,
-            refresh_token=refresh_token,
-            token_type="Bearer",
-            expires_in=settings.PLUGIN_ACCESS_TOKEN_TTL_SEC,
-            scope=" ".join(authorization_code.scopes),
         )
 
     async def load_access_token(self, token: str) -> AccessToken | None:
@@ -387,26 +405,12 @@ class WikiOAuthProvider(
 
         self._keep_client(client.client_id or refresh_token.client_id)
 
-        access_token, _ = self._mint_access_token(
+        return self._issue_token_pair(
             client_id=client.client_id or refresh_token.client_id,
             scopes=final_scopes,
             resource=resource,
             subject=username,
             wiki_cookies=cookies,
-        )
-        new_refresh_token, _ = self._mint_refresh_token(
-            client_id=client.client_id or refresh_token.client_id,
-            scopes=final_scopes,
-            resource=resource,
-            subject=username,
-            wiki_cookies=cookies,
-        )
-        return OAuthToken(
-            access_token=access_token,
-            refresh_token=new_refresh_token,
-            token_type="Bearer",
-            expires_in=settings.PLUGIN_ACCESS_TOKEN_TTL_SEC,
-            scope=" ".join(final_scopes),
         )
 
     async def revoke_token(self, token: AccessToken | RefreshToken) -> None:

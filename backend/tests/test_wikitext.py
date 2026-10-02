@@ -1,6 +1,7 @@
 from app.content.wikitext import (
     fill_empty_infobox_params,
     generate_wikitext,
+    outline_sections,
     set_infobox_params,
     strip_markdown_artifacts,
 )
@@ -98,6 +99,15 @@ def test_set_infobox_params_overwrites_existing_values():
     assert "|이름=새이름" in updated
     assert "|TDP=250W" in updated
     assert set(changed) == {"이름", "TDP"}
+
+
+def test_outline_sections_keeps_lead_and_headings():
+    source = "{{정보|이름=제품}}\n\n도입 문장\n\n== 사양 ==\n전원 120W\n\n== 갤러리 ==\n<gallery></gallery>"
+    sections = outline_sections(source)
+    assert [item["heading"] for item in sections] == ["", "사양", "갤러리"]
+    assert sections[1]["level"] == 2
+    assert "전원 120W" in sections[1]["preview"]
+    assert "도입 문장" in sections[0]["preview"]
 
 
 def test_fill_empty_infobox_params_preserves_existing_values():

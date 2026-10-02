@@ -531,3 +531,23 @@ def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):
             )
         )
     assert uploads == []
+
+
+def test_extract_dcinside_post_returns_title_and_body(monkeypatch):
+    from pathlib import Path
+
+    from app.integrations.dcinside import InvalidDcUrlError
+    from app.plugin.tools import extract_dcinside_post
+
+    html = (Path(__file__).parent / "fixtures" / "dcinside" / "sff_1626743.html").read_text(
+        encoding="utf-8"
+    )
+    monkeypatch.setattr("app.plugin.tools.DcClient.get_html", lambda self, url, params=None: html)
+    post = extract_dcinside_post("https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1626743")
+    assert post["title"] == "흰둥이 슬림팬 3종 비교"
+    assert "신분증랭각 구형 TF-12015-W" in post["body_text"]
+    assert post["image_count"] == 4
+    assert post["truncated"] is False
+
+    with pytest.raises(InvalidDcUrlError):
+        extract_dcinside_post("https://example.com/not-dc")

@@ -82,6 +82,19 @@ def test_dashboard_jobs_filters(admin_client):
     assert body["items"][0]["username"] == "Alice"
 
 
+@pytest.mark.parametrize("path", ["/api/admin/dashboard/jobs", "/api/admin/dashboard/logs"])
+@pytest.mark.parametrize(
+    ("limit", "offset", "expected_limit", "expected_offset"),
+    [(0, -1, 1, 0), (999, 7, 500, 7)],
+)
+def test_dashboard_pagination_is_clamped(
+    admin_client, path, limit, offset, expected_limit, expected_offset
+):
+    body = admin_client.get(path, params={"limit": limit, "offset": offset}).json()
+    assert body["limit"] == expected_limit
+    assert body["offset"] == expected_offset
+
+
 def test_dashboard_stats(admin_client):
     body = admin_client.get("/api/admin/dashboard/stats?days=3").json()
     assert len(body["daily"]) == 3

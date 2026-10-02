@@ -67,7 +67,7 @@ class Settings(BaseSettings):
 
     # ChatGPT MCP plugin — dedicated public origin is recommended so OAuth discovery
     # can live at the origin root without conflicting with the main wiki routes.
-    PLUGIN_PUBLIC_URL: str = "https://plugin.sffwiki.org"
+    PLUGIN_PUBLIC_URL: str = "https://sffwiki.org"
     PLUGIN_ACCESS_TOKEN_TTL_SEC: int = 3600
     PLUGIN_REFRESH_TOKEN_TTL_SEC: int = 30 * 24 * 3600
     PLUGIN_AUTH_CODE_TTL_SEC: int = 300

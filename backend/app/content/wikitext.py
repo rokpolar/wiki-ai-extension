@@ -61,6 +61,39 @@ def _normalize_template_name(name: str) -> str:
     return n.strip().replace("_", " ").casefold()
 
 
+_SECTION_HEADING_RE = re.compile(r"^(={2,6})\s*(.+?)\s*\1\s*$", re.MULTILINE)
+
+
+def outline_sections(wikitext: str, *, preview_chars: int = 160) -> list[dict]:
+    """위키 본문을 섹션 목록으로 나눈다.
+
+    첫 문단(인포박스 포함)은 heading이 빈 lead다. preview는 그 섹션 앞부분이라
+    새 정보를 어느 제목 아래에 넣을지 고르는 데 쓴다.
+    """
+    text = wikitext or ""
+    matches = list(_SECTION_HEADING_RE.finditer(text))
+    chunks: list[tuple[str, int, str]] = []
+    if not matches:
+        if text.strip():
+            chunks.append(("", 0, text.strip()))
+    else:
+        lead = text[: matches[0].start()].strip()
+        if lead:
+            chunks.append(("", 0, lead))
+        for index, match in enumerate(matches):
+            start = match.end()
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+            chunks.append((match.group(2).strip(), len(match.group(1)), text[start:end].strip()))
+
+    sections: list[dict] = []
+    for heading, level, body in chunks:
+        preview = " ".join(body.split())
+        if len(preview) > preview_chars:
+            preview = preview[:preview_chars].rstrip() + "…"
+        sections.append({"heading": heading, "level": level, "preview": preview})
+    return sections
+
+
 def list_templates(existing_wikitext: str) -> list[dict]:
     """본문 최상위 틀 호출 목록을 [{name, params{이름: 값}}] 형태로 반환한다."""
     code = mwparserfromhell.parse(existing_wikitext or "")

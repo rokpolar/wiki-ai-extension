@@ -123,6 +123,32 @@ def _extract_fields_and_body(
     return fields, body_wikitext, extracted.get("title") or ""
 
 
+def _upload_representative_for_template(
+    progress: TaskProgress,
+    image: dict,
+    templatedata: dict | None,
+    *,
+    page_title: str,
+    task_id: str,
+    wiki_cookies: dict | None,
+    wiki_username: str | None,
+    skip_note: str,
+) -> tuple[str, str] | None:
+    """대표 이미지 필드를 결정해 업로드하고 (필드, 파일명)을 반환한다."""
+    image_param = find_representative_image_param(templatedata)
+    progress.log(f"대표 이미지 업로드 중 — 틀 필드: {image_param}", step="wiki_upload")
+    uploaded = upload_representative_or_warn(
+        progress,
+        image,
+        page_title=page_title,
+        task_id=task_id,
+        wiki_cookies=wiki_cookies,
+        wiki_username=wiki_username,
+        skip_note=skip_note,
+    )
+    return (image_param, uploaded) if uploaded else None
+
+
 @celery_app.task(name="documents.generate", **DOCUMENT_TASK_OPTIONS)
 def generate_wiki_doc_task(
     self,
@@ -156,18 +182,18 @@ def generate_wiki_doc_task(
 
         doc_title = page_title.strip() or ai_title or f"AutoDoc_{int(time.time())}"
         if representative_image:
-            image_param = find_representative_image_param(templatedata)
-            progress.log(f"대표 이미지 업로드 중 — 틀 필드: {image_param}", step="wiki_upload")
-            uploaded = upload_representative_or_warn(
+            representative = _upload_representative_for_template(
                 progress,
                 representative_image,
+                templatedata,
                 page_title=doc_title,
                 task_id=self.request.id,
                 wiki_cookies=wiki_cookies,
                 wiki_username=wiki_username,
                 skip_note="대표 이미지 없이 문서 생성을 계속합니다.",
             )
-            if uploaded:
+            if representative:
+                image_param, uploaded = representative
                 fields[image_param] = uploaded
                 progress.log(
                     f"대표 이미지 설정 완료 — {image_param}={uploaded}", step="wiki_upload"
@@ -384,16 +410,18 @@ def append_to_page_task(
         )
 
         if representative_image and infobox_name:
-            image_param = find_representative_image_param(templatedata)
-            progress.log(f"대표 이미지 업로드 중 — 틀 필드: {image_param}", step="wiki_upload")
-            uploaded = upload_representative_or_warn(
+            representative = _upload_representative_for_template(
                 progress,
                 representative_image,
+                templatedata,
                 page_title=page_title,
+                task_id=task_id,
+                wiki_cookies=wiki_cookies,
+                wiki_username=wiki_username,
                 skip_note="대표 이미지 없이 계속합니다.",
-                **upload_kwargs,
             )
-            if uploaded:
+            if representative:
+                image_param, uploaded = representative
                 merged, updated = set_infobox_params(
                     merged, infobox_name, {image_param: uploaded}, overwrite=True
                 )

@@ -31,7 +31,7 @@
 ```
 ChatGPT 모델 + 웹 검색
         ↓
-https://plugin.sffwiki.org/mcp
+https://sffwiki.org/mcp
         ↓
 MCP 도구 서버 ── Redis(OAuth 세션)
         ↓
@@ -51,22 +51,23 @@ OpenRouter 기반 작업 큐는 그대로 유지됩니다.
 4. 사용자가 저장을 의도한 경우 `create_wiki_page`를 호출합니다.
 5. 대표 사진·갤러리 사진은 ChatGPT 파일 입력을 통해 사용자 권한으로 위키에 업로드합니다.
 
-URL 입력은 기본적으로 ChatGPT의 웹 기능으로 읽고 판단합니다. `fetch_source_url`은
-웹 페이지 본문을 MCP 서버에서 직접 가져와야 할 때 쓰는 보조 도구이며 기존 SSRF 방어 계층을 공유합니다.
+디시인사이드 글 링크는 `read_dcinside_post`가 제목과 본문을 추출합니다. 그 밖의 URL은
+ChatGPT의 웹 기능으로 읽고, 서버에서 본문을 직접 가져와야 할 때만 `fetch_source_url`을 씁니다.
+사용자가 만들라고 하면 새 문서를 만들고, 고치라고 하면 기존 문서를 수정합니다.
 
 ### 문서 수정 흐름
 
 문서 수정은 단순 덮어쓰기가 아니라 revision lock을 사용합니다.
 
-1. `get_wiki_page`가 현재 전체 wikitext와 `revision_id`를 반환합니다.
-2. GPT가 기존 내용을 보존하면서 요청된 수정사항을 반영한 전체 wikitext를 만듭니다.
+1. `get_wiki_page`가 현재 전체 wikitext, `revision_id`, 섹션 목록을 반환합니다.
+2. GPT가 본문의 섹션을 보고, 새 정보를 주제와 맞는 섹션 안에 넣습니다. 관련 없는 문단은 그대로 둡니다.
 3. `update_wiki_page(page_title, base_revision_id, new_wikitext)`로 저장합니다.
 4. 읽은 뒤 다른 사용자가 먼저 편집했다면 revision이 달라져 저장을 거부합니다. GPT가 최신 문서를 다시 읽고 수정안을 재적용해야 합니다.
 
 ### SFFWiki 인증
 
 ChatGPT 대화에 SFFWiki 비밀번호를 전달하지 않습니다. 플러그인 연결 시
-`plugin.sffwiki.org`의 OAuth 로그인 화면에서만 위키 아이디·비밀번호를 입력하고,
+`sffwiki.org`의 OAuth 로그인 화면에서만 위키 아이디·비밀번호를 입력하고,
 서버가 기존 MediaWiki `clientlogin`으로 검증합니다. 비밀번호는 저장하지 않으며,
 로그인 결과인 MediaWiki 세션 쿠키만 OAuth access/refresh token과 함께 Redis에 서버 측으로 보관합니다.
 
@@ -74,14 +75,14 @@ ChatGPT 대화에 SFFWiki 비밀번호를 전달하지 않습니다. 플러그�
 
 ### 배포
 
-1. `plugin.sffwiki.org` DNS를 현재 서버로 연결하고 HTTPS를 설정합니다.
-2. `.env`에 `PLUGIN_PUBLIC_URL=https://plugin.sffwiki.org`를 설정합니다.
-3. `ops/nginx-chatgpt-plugin.conf.example`을 참고해 `127.0.0.1:49218`으로 reverse proxy합니다. 이 호스트의 49216은 필터 확장이 이미 씁니다.
-4. `docker compose up -d --build plugin redis`로 MCP 서비스를 실행합니다.
-5. ChatGPT 개발자 모드에서 `https://plugin.sffwiki.org/mcp`를 연결해 OAuth 로그인을 테스트합니다.
+1. `sffwiki.org`의 HTTPS 서버에서 `/mcp`, OAuth 경로와 `/.well-known/` 경로를 `127.0.0.1:49218`로 reverse proxy합니다. 별도 호스트를 쓸 경우 `ops/nginx-chatgpt-plugin.conf.example`을 참고하고 `PLUGIN_PUBLIC_URL`도 그 호스트로 변경합니다.
+2. `.env`에 `PLUGIN_PUBLIC_URL=https://sffwiki.org`를 설정합니다.
+3. `docker compose up -d --build plugin redis`로 MCP 서비스를 실행합니다.
+4. ChatGPT 개발자 모드에서 `https://sffwiki.org/mcp`를 연결해 OAuth 로그인을 테스트합니다.
 
-플러그인 패키지 메타데이터는 `chatgpt-plugin/.codex-plugin/plugin.json`,
-원격 MCP 설정은 `chatgpt-plugin/.mcp.json`에 있습니다.
+Plugin Creator용 패키지 메타데이터는 `chatgpt-plugin/plugin.json`,
+원격 MCP 설정은 `chatgpt-plugin/mcp.json`에 있습니다.
+`.codex-plugin/plugin.json`과 `.mcp.json`은 기존 Codex 호환 설정입니다.
 
 ### 요청 로그
 

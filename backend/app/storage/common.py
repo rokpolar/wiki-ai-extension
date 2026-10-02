@@ -40,6 +40,11 @@ def fields_match(record: dict, filters: dict[str, Any]) -> bool:
     return all(record.get(field) == value for field, value in filters.items() if value)
 
 
+def clamp_pagination(limit: int, offset: int) -> tuple[int, int]:
+    """페이지 크기와 시작 위치를 저장소가 지원하는 범위로 보정한다."""
+    return max(1, min(limit, MAX_PAGE_SIZE)), max(0, offset)
+
+
 def paginate_recent(
     client: redis.Redis,
     index_key: str,
@@ -50,8 +55,7 @@ def paginate_recent(
     offset: int,
 ) -> tuple[list[dict], int]:
     """정렬 인덱스를 최신순으로 훑어 조건에 맞는 레코드 한 페이지와 전체 매칭 수를 반환한다."""
-    limit = max(1, min(limit, MAX_PAGE_SIZE))
-    offset = max(0, offset)
+    limit, offset = clamp_pagination(limit, offset)
     scan_count = min(MAX_SCAN, offset + limit + SCAN_MARGIN)
     ids: Iterable[str] = client.zrevrange(index_key, 0, scan_count - 1)
 

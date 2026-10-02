@@ -15,7 +15,7 @@ from app.schemas import (
 from app.services.auth import require_admin
 from app.services.jobs import retry_job
 from app.storage.admin_logs import list_admin_logs
-from app.storage.common import MAX_PAGE_SIZE
+from app.storage.common import clamp_pagination
 from app.storage.jobs import (
     admin_job_view,
     delete_job,
@@ -80,7 +80,7 @@ def dashboard_jobs(
     limit: int = 100,
     offset: int = 0,
 ):
-    limit, offset = max(1, min(limit, MAX_PAGE_SIZE)), max(0, offset)
+    limit, offset = clamp_pagination(limit, offset)
     items, total = list_jobs_for_admin(
         username=username or None,
         job_type=job_type or None,
@@ -104,7 +104,7 @@ def dashboard_logs(
     limit: int = 100,
     offset: int = 0,
 ):
-    limit, offset = max(1, min(limit, MAX_PAGE_SIZE)), max(0, offset)
+    limit, offset = clamp_pagination(limit, offset)
     items, total = list_admin_logs(
         username=username or None,
         level=level or None,

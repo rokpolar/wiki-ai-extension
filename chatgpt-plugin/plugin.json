@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "sffwiki",
+  "version": "0.1.0",
+  "description": "Create and edit SFFWiki pages from ChatGPT through an authenticated remote MCP server.",
+  "author": {
+    "name": "SFFWiki"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "SFFWiki",
+        "shortDescription": "Create and edit SFFWiki pages",
+        "longDescription": "Use the model running in ChatGPT for research and drafting, then read SFFWiki TemplateData, upload images, create pages, and revision-lock edits through the connected user's wiki account.",
+        "developerName": "SFFWiki",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://sffwiki.org",
+        "defaultPrompt": [
+          "이 텍스트와 사진으로 SFFWiki 문서를 만들어줘.",
+          "이 디시 글 링크로 SFFWiki 문서를 만들어줘.",
+          "이 디시 글의 내용을 기존 문서에서 맞는 섹션에 넣어줘."
+        ]
+      }
+    }
+  }
+}

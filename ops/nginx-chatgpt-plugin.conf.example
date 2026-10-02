@@ -1,4 +1,5 @@
-# SFFWiki ChatGPT MCP plugin reverse proxy example.
+# Optional dedicated-host reverse proxy example. Set PLUGIN_PUBLIC_URL to
+# https://plugin.sffwiki.org if this host is used instead of sffwiki.org.
 # TLS certificate directives are intentionally omitted; reuse the host's existing
 # certificate automation. The MCP service itself only listens on 127.0.0.1:49218.
 # 49216 is already the filter extension on the production host.

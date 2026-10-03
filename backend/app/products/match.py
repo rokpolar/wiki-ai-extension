@@ -117,7 +117,13 @@ def match_products(candidates: list[dict], **query) -> dict:
     for item in scored:
         if exact and item["page_title"] == exact["page_title"]:
             continue
-        probable.append({key: value for key, value in item.items() if key != "exact"})
+        probable.append(
+            {
+                **{key: value for key, value in item.items() if key != "exact"},
+                # probable은 사람이 확인하기 전까지 기존 문서를 고치는 근거로 쓰지 않는다
+                "auto_edit_allowed": False,
+            }
+        )
     exact_payload = (
         None if exact is None else {key: value for key, value in exact.items() if key != "exact"}
     )

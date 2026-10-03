@@ -77,6 +77,16 @@ CREATE TABLE IF NOT EXISTS publications (
     approval_source TEXT NOT NULL,
     published_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS product_records (
+    product_id TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    record_json TEXT NOT NULL,
+    wiki_title TEXT,
+    wiki_revision_id INTEGER,
+    infobox_hash TEXT,
+    updated_at REAL NOT NULL,
+    PRIMARY KEY (product_id, owner)
+);
 CREATE TABLE IF NOT EXISTS orphan_uploads (
     record_id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,
@@ -308,3 +318,44 @@ def record_publication(draft: dict, revision_id: int | None, approval_source: st
         )
     mark_draft(draft["draft_id"], status="published", published_revision_id=revision_id)
     return get_publication(draft["draft_id"]) or row
+
+
+# ─── 구조화 제품 기록 ───────────────────────────────────────────────────────
+
+
+def save_product_record(
+    owner: str,
+    record: dict,
+    *,
+    wiki_title: str | None,
+    wiki_revision_id: int | None,
+    infobox_hash: str | None,
+) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO product_records VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(product_id, owner) DO UPDATE SET record_json = excluded.record_json, "
+            "wiki_title = excluded.wiki_title, wiki_revision_id = excluded.wiki_revision_id, "
+            "infobox_hash = excluded.infobox_hash, updated_at = excluded.updated_at",
+            (
+                record["product_id"],
+                owner,
+                json.dumps(record, ensure_ascii=False),
+                wiki_title,
+                wiki_revision_id,
+                infobox_hash,
+                time.time(),
+            ),
+        )
+
+
+def get_product_record(product_id: str, owner: str) -> dict | None:
+    with connect() as conn:
+        found = conn.execute(
+            "SELECT * FROM product_records WHERE product_id = ? AND owner = ?", (product_id, owner)
+        ).fetchone()
+    if not found:
+        return None
+    row = dict(found)
+    row["record"] = json.loads(row.pop("record_json"))
+    return row

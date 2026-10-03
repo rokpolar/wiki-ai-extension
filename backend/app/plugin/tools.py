@@ -47,6 +47,10 @@ from app.policy.editorial import policy_document
 from app.policy.validate import validate_draft
 from app.products.batch import BULK_EXTRACT_MAX_ITEMS
 from app.products.batch import bulk_extract_products as run_bulk_extract
+from app.products.linking import current_infobox, stale_status
+from app.products.migration import dry_run, templatedata_proposal
+from app.products.record import infobox_hash, normalize_record
+from app.products.schema import schema_document
 from app.products.search import find_product_pages
 from app.products.template_map import map_product_to_template
 from app.services import rate_limit
@@ -872,6 +876,93 @@ def register_tools(mcp: MCPServer) -> None:
             "max_pages": pages,
             "expires_at": row["expires_at"],
         }
+
+    @mcp.tool(title="SFFWiki product schema", annotations=READ_ONLY)
+    def get_product_schema(category: str = "") -> dict:
+        """Return the structured product schema (fields, units, value states, infobox params).
+
+        Categories: case, motherboard, cpu_cooler, fan, psu, gpu. unknown, not_applicable,
+        false, and 0 are different values. Dates keep their precision (YYYY or YYYY-MM).
+        """
+        _session()
+        return schema_document(category.strip() or None)
+
+    @mcp.tool(title="Normalize a product record", annotations=READ_ONLY)
+    def normalize_product_record(record: dict) -> dict:
+        """Validate a structured product record and render its infobox fields deterministically.
+
+        Reports errors (missing sources, revision conflicts, bad values), unsupported_fields,
+        unmapped_facts (no infobox param), missing_fields, and normalization_changes.
+        Nothing is saved.
+        """
+        _session()
+        return normalize_record(record)
+
+    @mcp.tool(title="Save a product record", annotations=WRITE_NEW)
+    def save_product_record(record: dict, wiki_title: str = "") -> dict:
+        """Store a validated product record and optionally link it to a wiki page revision.
+
+        Linking records the current revision and infobox. A later manual edit on the wiki makes
+        the record stale; stale records must be reconciled before they are used to edit the page.
+        """
+        session = _session(WRITE_SCOPE)
+        normalized = normalize_record(record)
+        if not normalized["ok"]:
+            return {"saved": False, **normalized}
+        revision = None
+        live_hash = None
+        title = wiki_title.strip() or None
+        if title:
+            snapshot = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
+            if snapshot.exists:
+                revision = snapshot.revision_id
+                live_hash = infobox_hash(current_infobox(snapshot.wikitext, normalized["template"]))
+        store.save_product_record(
+            session.username,
+            record,
+            wiki_title=title,
+            wiki_revision_id=revision,
+            infobox_hash=live_hash,
+        )
+        return {"saved": True, "wiki_revision_id": revision, **normalized}
+
+    @mcp.tool(title="Check a product record", annotations=READ_ONLY)
+    def check_product_record(product_id: str) -> dict:
+        """Render a stored record and report whether the linked wiki page was edited since.
+
+        When stale is true, infobox_fields is withheld so old data does not overwrite a newer
+        manual edit.
+        """
+        session = _session()
+        stored = store.get_product_record(product_id.strip(), session.username)
+        if not stored:
+            raise ValueError("제품 기록을 찾을 수 없습니다.")
+        status = {"stale": False, "reason": None}
+        if stored.get("wiki_title"):
+            snapshot = get_page_snapshot(stored["wiki_title"], wiki_cookies=session.wiki_cookies)
+            status = stale_status(stored, snapshot)
+        normalized = normalize_record(stored["record"])
+        if status["stale"]:
+            normalized["infobox_fields"] = None
+        return {**normalized, **status, "wiki_title": stored.get("wiki_title")}
+
+    @mcp.tool(title="Dry-run infobox migration", annotations=READ_ONLY)
+    def dry_run_infobox_migration(page_title: str) -> dict:
+        """Classify each infobox field of an existing page against the schema. Writes nothing.
+
+        Statuses: parsed, composite, not_filename, unknown_param, text, empty.
+        """
+        session = _session()
+        snapshot = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
+        if not snapshot.exists:
+            raise ValueError(f"문서 '{page_title}'가 없습니다.")
+        return dry_run(snapshot.page_title, snapshot.wikitext, snapshot.revision_id)
+
+    @mcp.tool(title="TemplateData proposal", annotations=READ_ONLY)
+    def get_templatedata_proposal(category: str) -> dict:
+        """Proposed TemplateData descriptions, types, and examples. Not applied to the wiki."""
+        _session()
+        return templatedata_proposal(category.strip())
 
     @mcp.tool(title="Update SFFWiki page", annotations=WRITE_REPLACE)
     def update_wiki_page(

@@ -1,0 +1,34 @@
+"""구조화 기록과 위키 revision을 잇고, 수동 편집이 있으면 stale로 표시한다."""
+
+from __future__ import annotations
+
+import mwparserfromhell
+
+from app.products.record import infobox_hash, normalize_record
+
+
+def current_infobox(wikitext: str, template: str) -> dict[str, str]:
+    for node in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
+        name = str(node.name).strip().replace("_", " ")
+        if name.split(":", 1)[-1].strip().casefold() == template.casefold():
+            return {
+                str(p.name).strip(): str(p.value).strip()
+                for p in node.params
+                if str(p.value).strip()
+            }
+    return {}
+
+
+def stale_status(stored: dict, snapshot) -> dict:
+    """위키가 기록한 뒤 바뀌었는지. 바뀌었으면 구조화 데이터로 덮어쓰지 않는다."""
+    if not stored.get("wiki_title"):
+        return {"stale": False, "reason": None}
+    if not snapshot.exists:
+        return {"stale": True, "reason": "page_missing"}
+    if snapshot.revision_id == stored.get("wiki_revision_id"):
+        return {"stale": False, "reason": None}
+    normalized = normalize_record(stored["record"])
+    live = infobox_hash(current_infobox(snapshot.wikitext, normalized["template"]))
+    if live != stored.get("infobox_hash"):
+        return {"stale": True, "reason": "infobox_edited_on_wiki"}
+    return {"stale": False, "reason": "revision_changed_infobox_same"}

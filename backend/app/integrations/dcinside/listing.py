@@ -34,6 +34,8 @@ class GalleryPost:
     title: str
     url: str
     author_uid: str | None
+    posted_at: str | None = None
+    subject: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,12 +67,21 @@ def parse_gallery_list(html: str) -> list[GalleryPost]:
             continue
         writer = row.select_one(".gall_writer")
         uid = ((writer.get("data-uid") if writer else "") or "").strip() or None
+        date_cell = row.select_one(".gall_date")
+        subject_cell = row.select_one(".gall_subject")
         posts.append(
             GalleryPost(
                 post_no=int(raw_no),
                 title=title,
                 url=urljoin(GALLERY_BASE_URL, link.get("href") or ""),
                 author_uid=uid,
+                posted_at=(
+                    (date_cell.get("title") or date_cell.get_text(strip=True))
+                    if date_cell
+                    else None
+                )
+                or None,
+                subject=subject_cell.get_text(strip=True) if subject_cell else None,
             )
         )
     if not posts:

@@ -17,6 +17,7 @@ from mcp.server.mcpserver.context import Context
 from mcp.shared.exceptions import MCPError
 from pydantic import BaseModel, Field
 
+from app.core.config import settings
 from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.integrations.mediawiki.uploads import upload_representative_image
@@ -208,7 +209,8 @@ async def ask_publish_approval(ctx: Context | None, *, owner: str, draft: dict) 
             return decision(
                 "user_declined", error_code="user_declined", correlation_id=correlation_id
             )
-    if draft["mode"] == "new":
+    # 확인 창 없는 게시는 Work 게시 모드에서, 사용자가 만든 새 문서 사전 승인으로만 한다
+    if draft["mode"] == "new" and settings.WORK_MODE == "publish":
         approval = store.consume_preapproval(owner, source="publish:new", namespace=0, count=1)
         if approval:
             return decision(

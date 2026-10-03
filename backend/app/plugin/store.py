@@ -87,6 +87,51 @@ CREATE TABLE IF NOT EXISTS product_records (
     updated_at REAL NOT NULL,
     PRIMARY KEY (product_id, owner)
 );
+CREATE TABLE IF NOT EXISTS gallery_posts (
+    gallery_id TEXT NOT NULL,
+    post_no INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    posted_at TEXT,
+    subject TEXT,
+    body_hash TEXT,
+    body_revisions INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    error_code TEXT,
+    fetched_at REAL,
+    PRIMARY KEY (gallery_id, post_no)
+);
+CREATE TABLE IF NOT EXISTS collection_cursors (
+    gallery_id TEXT PRIMARY KEY,
+    next_page INTEGER NOT NULL,
+    newest_post_no INTEGER,
+    oldest_post_no INTEGER,
+    updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS product_mentions (
+    gallery_id TEXT NOT NULL,
+    post_no INTEGER NOT NULL,
+    candidate_key TEXT NOT NULL,
+    raw_text TEXT NOT NULL,
+    match_kind TEXT NOT NULL,
+    is_build INTEGER NOT NULL,
+    is_sale INTEGER NOT NULL,
+    PRIMARY KEY (gallery_id, post_no, candidate_key)
+);
+CREATE TABLE IF NOT EXISTS work_items (
+    item_id TEXT PRIMARY KEY,
+    product_key TEXT NOT NULL UNIQUE,
+    state TEXT NOT NULL,
+    lease_owner TEXT,
+    lease_expires_at REAL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    blocked_reason TEXT,
+    draft_id TEXT,
+    detail_json TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS orphan_uploads (
     record_id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,

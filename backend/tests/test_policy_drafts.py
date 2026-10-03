@@ -292,19 +292,20 @@ def test_other_users_cannot_read_a_draft(monkeypatch):
 
 
 def test_publish_preapproval_never_covers_edits(monkeypatch):
+    from app.core.config import settings
+
     store.create_preapproval(
         "alice", scope={"sources": ["publish:new"], "namespaces": [0]}, max_files=3, ttl_sec=3600
     )
-    edit = asyncio.run(
-        photo_flow.ask_publish_approval(
-            None, owner="alice", draft={"page_title": "x", "mode": "edit", "content_hash": "a" * 64}
-        )
+    draft_new = {"page_title": "x", "mode": "new", "content_hash": "a" * 64}
+    draft_edit = {**draft_new, "mode": "edit"}
+    in_draft_mode = asyncio.run(
+        photo_flow.ask_publish_approval(None, owner="alice", draft=draft_new)
     )
-    new = asyncio.run(
-        photo_flow.ask_publish_approval(
-            None, owner="alice", draft={"page_title": "x", "mode": "new", "content_hash": "a" * 64}
-        )
-    )
+    assert in_draft_mode["decision"] == "approval_unavailable"
+    monkeypatch.setattr(settings, "WORK_MODE", "publish")
+    edit = asyncio.run(photo_flow.ask_publish_approval(None, owner="alice", draft=draft_edit))
+    new = asyncio.run(photo_flow.ask_publish_approval(None, owner="alice", draft=draft_new))
     assert edit["decision"] == "approval_unavailable"
     assert new["decision"] == "preapproved"
 

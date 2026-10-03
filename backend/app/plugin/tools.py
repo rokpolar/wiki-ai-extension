@@ -10,6 +10,9 @@ from mcp.server.mcpserver.context import Context
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel
 
+from app.collection import queue as work_queue
+from app.collection.collector import mention_rows, post_status_counts
+from app.collection.mentions import score as score_mentions
 from app.content.template_fields import filter_ai_fields
 from app.content.wikitext import (
     build_gallery_section,
@@ -39,7 +42,12 @@ from app.integrations.mediawiki.uploads import upload_gallery_reports
 from app.plugin import drafts as draft_service
 from app.plugin import photo_flow, store
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
-from app.plugin.diagnostics import runtime_diagnostics
+from app.plugin.diagnostics import (
+    EDITORIAL_POLICY_VERSION,
+    PRODUCT_SCHEMA_VERSION,
+    runtime_diagnostics,
+    tool_schema_version,
+)
 from app.plugin.images import candidate_payload, register_external_candidate
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
 from app.plugin.sources import extract_dcinside_post, fetch_page_text
@@ -963,6 +971,69 @@ def register_tools(mcp: MCPServer) -> None:
         """Proposed TemplateData descriptions, types, and examples. Not applied to the wiki."""
         _session()
         return templatedata_proposal(category.strip())
+
+    @mcp.tool(title="List collected product candidates", annotations=READ_ONLY)
+    def list_product_candidates(limit: int = 20) -> dict:
+        """Product candidates scored only from collected gallery posts.
+
+        Sale posts are excluded and a product mentioned many times in one post counts once.
+        post_status counts deleted, blocked, and timed-out posts separately; they are not
+        "no mention". Ambiguous aliases are needs_review.
+        """
+        _session()
+        return {
+            "candidates": score_mentions(mention_rows())[: _clamp(limit, 1, 100)],
+            "post_status": post_status_counts(),
+        }
+
+    @mcp.tool(title="Start a Work run", annotations=WRITE_NEW)
+    def work_start_run(max_items: int = 3) -> dict:
+        """Lease a few queue items for this run (default and maximum: WORK_MAX_ITEMS_PER_RUN).
+
+        Returns the policy, schema, and tool versions the run must use. Stop if they differ
+        from what the run expected. In draft mode, save drafts only; do not publish.
+        """
+        session = _session(WRITE_SCOPE)
+        names = sorted(mcp._tool_manager._tools)
+        return {
+            "mode": settings.WORK_MODE,
+            "editorial_policy_version": EDITORIAL_POLICY_VERSION,
+            "product_schema_version": PRODUCT_SCHEMA_VERSION,
+            "tool_schema_version": tool_schema_version(names),
+            "items": work_queue.lease(session.username, max_items),
+        }
+
+    @mcp.tool(title="Update a Work item", annotations=WRITE_NEW)
+    def work_update_item(
+        item_id: str,
+        state: str,
+        draft_id: str = "",
+        blocked_reason: str = "",
+        error: str = "",
+    ) -> dict:
+        """Move a leased item to its next state. published needs a real publication record.
+
+        blocked_reason: oauth_expired, photo_approval_pending, tool_definition_mismatch,
+        source_blocked, edit_conflict, manual_edit_detected, ambiguous_product, max_attempts.
+        """
+        session = _session(WRITE_SCOPE)
+        try:
+            return work_queue.transition(
+                item_id.strip(),
+                session.username,
+                state.strip(),
+                draft_id=draft_id.strip() or None,
+                blocked_reason=blocked_reason.strip() or None,
+                error=error,
+            )
+        except work_queue.QueueError as exc:
+            return {"updated": False, "error": str(exc)}
+
+    @mcp.tool(title="List Work items", annotations=READ_ONLY)
+    def work_list_items(state: str = "", limit: int = 50) -> dict:
+        """List queue items, optionally by state."""
+        _session()
+        return {"items": work_queue.list_items(state.strip() or None, _clamp(limit, 1, 200))}
 
     @mcp.tool(title="Update SFFWiki page", annotations=WRITE_REPLACE)
     def update_wiki_page(

@@ -36,13 +36,17 @@ def bulk_extract_products(
             skipped.append({"index": index, "url": "", "reason": "url이 비어 있습니다."})
             continue
         if url in seen:
-            skipped.append({"index": index, "url": url, "reason": "같은 요청 안에서 URL이 중복입니다."})
+            skipped.append(
+                {"index": index, "url": url, "reason": "같은 요청 안에서 URL이 중복입니다."}
+            )
             continue
         seen.add(url)
         try:
             product = fetch_one(url)
         except Exception as exc:  # 한 URL의 버그가 배치를 중단시키지 않는다.
-            failed.append({"index": index, "url": url, "error_type": "unknown", "message": str(exc)})
+            failed.append(
+                {"index": index, "url": url, "error_type": "unknown", "message": str(exc)}
+            )
             continue
         if not product.get("success", False):
             failed.append(

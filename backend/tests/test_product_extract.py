@@ -37,7 +37,9 @@ def test_sku_finds_existing_page_without_editing_it():
 
 
 def test_danawa_fixture_extracts_labeled_specs_only():
-    product = extract_danawa(FIXTURE.read_text(encoding="utf-8"), "https://prod.danawa.com/info/?pcode=33992774")
+    product = extract_danawa(
+        FIXTURE.read_text(encoding="utf-8"), "https://prod.danawa.com/info/?pcode=33992774"
+    )
     assert product["success"] is True
     assert product["site"] == "danawa"
     assert product["product_name"] == LONG_NAME

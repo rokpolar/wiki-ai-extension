@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from mcp.server import MCPServer
-from mcp.server.mcpserver.context import Context
 from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.mcpserver.context import Context
 from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
@@ -41,7 +41,6 @@ from app.products.batch import BULK_EXTRACT_MAX_ITEMS
 from app.products.batch import bulk_extract_products as run_bulk_extract
 from app.products.search import find_product_pages
 from app.products.template_map import map_product_to_template
-from app.sources.product import fetch_product_source as load_product_source
 from app.services import rate_limit
 from app.services.auth import is_admin
 from app.services.templates import (
@@ -49,6 +48,7 @@ from app.services.templates import (
     list_templates_for_ui,
     normalize_template_name,
 )
+from app.sources.product import fetch_product_source as load_product_source
 
 # 업로드 파일 설명에 남는 작업 ID (Celery 작업 대신 플러그인에서 올렸다는 표시)
 UPLOAD_TASK_ID = "chatgpt-plugin"
@@ -144,9 +144,7 @@ def _download_images(files: list[ChatGPTFile] | None) -> list[dict]:
     # 웹 폼의 MAX_IMAGES(4)보다 넓게 받는다. 채팅에 붙인 사진을 4장에서 잘라 버리면
     # 모델이 사진을 뺀 것처럼 보인다.
     limit = max(settings.MAX_IMAGES, settings.DC_MAX_IMAGES)
-    return [
-        download_chatgpt_image(item.model_dump()) for item in (files or [])[:limit]
-    ]
+    return [download_chatgpt_image(item.model_dump()) for item in (files or [])[:limit]]
 
 
 async def _photos_allowed(ctx: Context, count: int, placement: str) -> str:
@@ -437,7 +435,9 @@ def register_tools(mcp: MCPServer) -> None:
         photo_decision = "skip"
         if images and ctx is not None:
             photo_decision = await _photos_allowed(
-                ctx, len(images), "정보 상자가 비어 있으면 첫 사진을 넣고, 나머지는 갤러리에 추가합니다."
+                ctx,
+                len(images),
+                "정보 상자가 비어 있으면 첫 사진을 넣고, 나머지는 갤러리에 추가합니다.",
             )
         filenames = (
             _upload_gallery(session, title, _download_images(images))

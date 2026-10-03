@@ -44,9 +44,7 @@ def fetch_failure(url: str, exc: BaseException) -> dict:
         error_type, retryable = "dns_error", False
     elif isinstance(cause, requests.exceptions.SSLError):
         error_type, retryable = "ssl_error", False
-    elif code == "RESPONSE_TOO_LARGE":
-        error_type, retryable = "invalid_content", False
-    elif code == "URL_NOT_ALLOWED":
+    elif code == "RESPONSE_TOO_LARGE" or code == "URL_NOT_ALLOWED":
         error_type, retryable = "invalid_content", False
     else:
         error_type, retryable = "unknown", False

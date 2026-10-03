@@ -323,16 +323,61 @@ def test_expired_clients_do_not_count_toward_the_cap(monkeypatch, fake_redis):
         assert _register_request(client).status_code == 201
 
 
+def _mcp_headers(token: str, session_id: str | None = None) -> dict:
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-06-18",
+    }
+    if session_id:
+        headers["Mcp-Session-Id"] = session_id
+    return headers
+
+
 def _mcp_tools_list(client, token: str):
+    """세션 스트림 모드라 initialize로 세션을 연 뒤에 tools/list를 보낸다."""
+    init = client.post(
+        "/mcp",
+        json={
+            "jsonrpc": "2.0",
+            "id": 0,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {"elicitation": {}},
+                "clientInfo": {"name": "test", "version": "0"},
+            },
+        },
+        headers=_mcp_headers(token),
+    )
+    assert init.status_code == 200, init.text
+    session_id = init.headers.get("mcp-session-id")
+    assert session_id
+    client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+        headers=_mcp_headers(token, session_id),
+    )
     return client.post(
         "/mcp",
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/json, text/event-stream",
-            "MCP-Protocol-Version": "2025-06-18",
-        },
+        headers=_mcp_headers(token, session_id),
     )
+
+
+def test_tools_list_without_a_session_is_rejected(monkeypatch):
+    """세션 스트림에서는 initialize 없는 호출을 받지 않는다 (확인 창 왕복 채널이 없으므로)."""
+    from app.plugin.main import create_app
+
+    _groups(monkeypatch)
+    token, _ = _mint_access(scopes=["wiki:read"])
+    with TestClient(create_app()) as client:
+        response = client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+            headers=_mcp_headers(token),
+        )
+    assert response.status_code == 400
 
 
 def test_read_only_token_can_reach_mcp_and_metadata_advertises_both_scopes(monkeypatch):

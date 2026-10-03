@@ -69,7 +69,8 @@ def score_candidate(
     recall = query_recall(product_name, candidate_name) if product_name else 0.0
     name_equal = recall == 1.0
     maker_hit = bool(manufacturer) and (
-        manufacturer.casefold() in title.casefold() or manufacturer.casefold() in page_maker.casefold()
+        manufacturer.casefold() in title.casefold()
+        or manufacturer.casefold() in page_maker.casefold()
     )
 
     if sku_hit:
@@ -106,7 +107,9 @@ def score_candidate(
 
 def match_products(candidates: list[dict], **query) -> dict:
     """exact 하나와 probable 목록. 점수가 같은 exact가 여럿이면 exact_match는 비운다."""
-    scored = [item for item in (score_candidate(candidate, **query) for candidate in candidates) if item]
+    scored = [
+        item for item in (score_candidate(candidate, **query) for candidate in candidates) if item
+    ]
     scored.sort(key=lambda item: item["confidence"], reverse=True)
     exacts = [item for item in scored if item["exact"]]
     exact = exacts[0] if len(exacts) == 1 else None
@@ -115,5 +118,7 @@ def match_products(candidates: list[dict], **query) -> dict:
         if exact and item["page_title"] == exact["page_title"]:
             continue
         probable.append({key: value for key, value in item.items() if key != "exact"})
-    exact_payload = None if exact is None else {key: value for key, value in exact.items() if key != "exact"}
+    exact_payload = (
+        None if exact is None else {key: value for key, value in exact.items() if key != "exact"}
+    )
     return {"exact_match": exact_payload, "probable_matches": probable}

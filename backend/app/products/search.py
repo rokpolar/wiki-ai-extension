@@ -15,7 +15,9 @@ def find_product_pages(
     model_number: str = "",
 ) -> dict:
     """제목 검색과 후보 문서의 인포박스 필드를 함께 본다."""
-    queries = [item.strip() for item in (model_number, product_name, manufacturer) if item and item.strip()]
+    queries = [
+        item.strip() for item in (model_number, product_name, manufacturer) if item and item.strip()
+    ]
     titles: list[str] = []
     for query in queries:
         for title in list_page_titles(query, _CANDIDATE_LIMIT):

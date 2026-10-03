@@ -26,34 +26,34 @@ def _label_key(label: str) -> str:
 _DANAWA_LABELS = {
     _label_key(label): key
     for label, key in {
-    "제조사": "manufacturer",
-    "칩셋": "chipset",
-    "인터페이스": "interface",
-    "버스 인터페이스": "interface",
-    "가로": "length",
-    "길이": "length",
-    "두께": "thickness",
-    "기본 클럭": "base_clock",
-    "베이스 클럭": "base_clock",
-    "부스트 클럭": "boost_clock",
-    "코어 수": "cores",
-    "쿠다 코어": "cores",
-    "메모리 종류": "memory_type",
-    "메모리 용량": "memory_size",
-    "메모리 버스": "memory_bus",
-    "메모리 속도": "memory_clock",
-    "최대 사용전력": "power",
-    "사용 전력": "power",
-    "tdp": "power",
-    "권장 파워": "recommended_psu",
-    "권장파워": "recommended_psu",
-    "모델명": "model_number",
-    "모델번호": "model_number",
-    "제품코드": "model_number",
-    "보조전원": "power_connector",
-    "출력 단자": "outputs",
-    "팬 수": "fans",
-    "슬롯 두께": "slot_width",
+        "제조사": "manufacturer",
+        "칩셋": "chipset",
+        "인터페이스": "interface",
+        "버스 인터페이스": "interface",
+        "가로": "length",
+        "길이": "length",
+        "두께": "thickness",
+        "기본 클럭": "base_clock",
+        "베이스 클럭": "base_clock",
+        "부스트 클럭": "boost_clock",
+        "코어 수": "cores",
+        "쿠다 코어": "cores",
+        "메모리 종류": "memory_type",
+        "메모리 용량": "memory_size",
+        "메모리 버스": "memory_bus",
+        "메모리 속도": "memory_clock",
+        "최대 사용전력": "power",
+        "사용 전력": "power",
+        "tdp": "power",
+        "권장 파워": "recommended_psu",
+        "권장파워": "recommended_psu",
+        "모델명": "model_number",
+        "모델번호": "model_number",
+        "제품코드": "model_number",
+        "보조전원": "power_connector",
+        "출력 단자": "outputs",
+        "팬 수": "fans",
+        "슬롯 두께": "slot_width",
     }.items()
 }
 
@@ -130,7 +130,10 @@ def _finish_memory(product: dict) -> None:
 def _category_from_text(*chunks: str) -> str | None:
     """스펙에 적힌 칩셋·분류 문구로만 GPU 여부를 정한다."""
     text = " ".join(chunks).casefold()
-    if any(word in text for word in ("그래픽카드", "vga", "gpu", "지포스", "geforce", "radeon", "라데온", "rtx")):
+    if any(
+        word in text
+        for word in ("그래픽카드", "vga", "gpu", "지포스", "geforce", "radeon", "라데온", "rtx")
+    ):
         return "GPU"
     return None
 
@@ -164,7 +167,11 @@ def extract_danawa(html: str, url: str) -> dict:
     """다나와 상품 정보 페이지. 스펙 표에 있는 라벨만 읽는다."""
     soup = BeautifulSoup(html, "html.parser")
     product = _blank_product(url, "danawa")
-    title = soup.select_one(".prod_tit .title") or soup.select_one("h2.prod_tit") or soup.select_one(".prod_tit")
+    title = (
+        soup.select_one(".prod_tit .title")
+        or soup.select_one("h2.prod_tit")
+        or soup.select_one(".prod_tit")
+    )
     product["product_name"] = _text(title) or None
     rows: list[tuple[str, str]] = []
     for row in soup.select("table.spec_tbl tr"):
@@ -222,7 +229,12 @@ def fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
     """URL에서 제품 정보를 뽑는다. 원격 오류는 예외 대신 success=false."""
     target = (url or "").strip()
     if not target:
-        return {**http_failure("", 0), "error_type": "invalid_content", "message": "URL이 비어 있습니다.", "status": None}
+        return {
+            **http_failure("", 0),
+            "error_type": "invalid_content",
+            "message": "URL이 비어 있습니다.",
+            "status": None,
+        }
     try:
         result = fetch(target)
     except FetchError as exc:

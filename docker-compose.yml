@@ -60,9 +60,13 @@ services:
     volumes:
       - ./backend:/app
       - plugin_log_data:/data/plugin_logs
+      - plugin_data:/data/plugin
     environment:
       <<: *backend-env
       PLUGIN_REQUEST_LOG_PATH: /data/plugin_logs/requests.jsonl
+      PLUGIN_DB_PATH: /data/plugin/plugin.sqlite3
+      # 배포할 때 PLUGIN_BUILD_COMMIT=$(git rev-parse HEAD) 를 넣어야 get_profile에 커밋이 보인다
+      PLUGIN_BUILD_COMMIT: ${PLUGIN_BUILD_COMMIT:-unknown}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/.well-known/oauth-authorization-server', timeout=3)"]
       interval: 30s
@@ -97,6 +101,7 @@ volumes:
   draft_data:
   approval_data:
   plugin_log_data:
+  plugin_data:
   redis_data:
 
 networks:

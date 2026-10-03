@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import secrets
 from typing import Any, Literal
 
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.context import Context
-from mcp.shared.exceptions import MCPError
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.content.template_fields import filter_ai_fields
 from app.content.wikitext import (
@@ -25,8 +23,11 @@ from app.integrations.mediawiki import (
     find_representative_image_param,
     get_template_data,
     list_page_titles,
-    upload_gallery_images,
-    upload_representative_image,
+)
+from app.integrations.mediawiki.fileinfo import (
+    infobox_references_file,
+    normalize_file_name,
+    verify_wiki_file,
 )
 from app.integrations.mediawiki.revisions import (
     PageSnapshot,
@@ -35,10 +36,10 @@ from app.integrations.mediawiki.revisions import (
     update_page,
 )
 from app.integrations.mediawiki.uploads import upload_gallery_reports
+from app.plugin import photo_flow, store
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
 from app.plugin.diagnostics import runtime_diagnostics
-from app.plugin.files import download_chatgpt_image
-from app.plugin.request_log import note
+from app.plugin.images import candidate_payload, register_external_candidate
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
 from app.plugin.sources import extract_dcinside_post, fetch_page_text
 from app.products.batch import BULK_EXTRACT_MAX_ITEMS
@@ -72,14 +73,6 @@ class ChatGPTFile(BaseModel):
     file_id: str
     mime_type: str | None = None
     file_name: str | None = None
-
-
-class PhotoConsent(BaseModel):
-    """확인 창에서 사진 업로드 여부를 고른다."""
-
-    decision: Literal["allow", "skip"] = Field(
-        description="allow는 사진을 위키에 올리고, skip은 글만 저장합니다."
-    )
 
 
 class WikiSession(BaseModel):
@@ -144,62 +137,19 @@ def _allowed_template(template_name: str) -> str:
     return name
 
 
-def _download_images(files: list[ChatGPTFile] | None) -> list[dict]:
+def _prepare_attachments(files: list[ChatGPTFile] | None) -> tuple[list[dict], list[dict]]:
+    """첨부파일을 받아 검사한다. 실패한 파일도 report로 남긴다."""
     # 웹 폼의 MAX_IMAGES(4)보다 넓게 받는다. 채팅에 붙인 사진을 4장에서 잘라 버리면
     # 모델이 사진을 뺀 것처럼 보인다.
     limit = max(settings.MAX_IMAGES, settings.DC_MAX_IMAGES)
-    return [download_chatgpt_image(item.model_dump()) for item in (files or [])[:limit]]
-
-
-def _photo_result(decision: str, *, error_code: str | None, correlation_id: str | None) -> dict:
-    return {
-        "decision": decision,
-        "error_code": error_code,
-        "correlation_id": correlation_id,
-    }
-
-
-async def _photos_allowed(ctx: Context, count: int, placement: str) -> dict:
-    """사진이 있으면 확인 창을 띄운다.
-
-    approval_unavailable은 사용자가 거절한 것이 아니다. allow로 바꾸지도 않는다.
-    """
-    if count <= 0:
-        return _photo_result("skip", error_code=None, correlation_id=None)
-    correlation_id = secrets.token_hex(8)
-    try:
-        result = await ctx.elicit(
-            f"위키에 사진 {count}장을 올릴까요? {placement} 거절하면 파일은 올리지 않습니다.",
-            PhotoConsent,
-        )
-    except MCPError as exc:
-        note(
-            "photo_elicit_failed",
-            correlation_id=correlation_id,
-            error_type=type(exc).__name__,
-        )
-        return _photo_result(
-            "approval_unavailable",
-            error_code="approval_unavailable",
-            correlation_id=correlation_id,
-        )
-    if result.action != "accept" or result.data.decision != "allow":
-        return _photo_result(
-            "user_declined", error_code="user_declined", correlation_id=correlation_id
-        )
-    return _photo_result("allow", error_code=None, correlation_id=correlation_id)
-
-
-def _upload_gallery(session: WikiSession, page_title: str, images: list[dict]) -> list[str]:
-    if not images:
-        return []
-    return upload_gallery_images(
-        images,
-        page_title=page_title,
-        task_id=UPLOAD_TASK_ID,
-        wiki_cookies=session.wiki_cookies,
-        wiki_username=session.username,
-    )
+    payloads: list[dict] = []
+    reports: list[dict] = []
+    for item in (files or [])[:limit]:
+        payload, report = photo_flow.prepare_attachment(item.model_dump())
+        reports.append(report)
+        if payload:
+            payloads.append(payload)
+    return payloads, reports
 
 
 def _snapshot_dict(snapshot: PageSnapshot) -> dict:
@@ -369,6 +319,8 @@ def register_tools(mcp: MCPServer) -> None:
         edit_summary: str = "ChatGPT 문서 생성",
         representative_image: ChatGPTFile | None = None,
         gallery_images: list[ChatGPTFile] | None = None,
+        existing_image_filename: str = "",
+        image_policy: Literal["optional", "required"] = "optional",
         ctx: Context | None = None,
     ) -> dict:
         """Create a new SFFWiki page from already-generated infobox fields and MediaWiki wikitext.
@@ -377,10 +329,16 @@ def register_tools(mcp: MCPServer) -> None:
         draft the content, and call this tool only when the user intends to save it.
         Existing pages are never overwritten by this tool.
 
-        When the user attached photos, pass them on this call. Put the clearest subject photo
-        in representative_image and the rest in gallery_images. The server asks the user in a
-        confirmation dialog before uploading. If they decline, or the dialog cannot be opened,
-        this tool does not save the new page. approval_unavailable is not a decline.
+        Photo sources are separate:
+        - representative_image / gallery_images: ChatGPT attachments. The server asks the user
+          in a confirmation dialog before uploading.
+        - existing_image_filename: a file already on the wiki (name only, no URL, no [[File:]]).
+        - External URLs are not accepted here. Use register_external_image and
+          upload_image_candidate, then pass the returned filename as existing_image_filename.
+
+        image_policy=required saves the page only when a representative image is verified on
+        the wiki. approval_unavailable is not a user decline; a page that asked for photos is
+        not saved in that case.
         """
         session = _write_session()
         title = _required_title(page_title)
@@ -388,85 +346,157 @@ def register_tools(mcp: MCPServer) -> None:
 
         templatedata = get_template_data(template)
         clean_fields = filter_ai_fields(fields or {}, templatedata)
+        image_param = find_representative_image_param(templatedata)
+        if image_param in clean_fields:
+            given = normalize_file_name(clean_fields[image_param])
+            if not given:
+                raise ValueError(
+                    f"'{image_param}' 칸에는 위키 파일명만 넣을 수 있습니다. URL이나 [[파일:]] 문법은 안 됩니다."
+                )
+            clean_fields[image_param] = given
 
-        # 업로드 전에 실패할 수 있는 검사를 먼저 끝낸다 — 문서가 이미 있거나 이미지가 잘못됐으면
-        # 위키에 파일을 하나도 올리지 않는다.
+        # 업로드 전에 실패할 수 있는 검사를 먼저 끝낸다 — 문서가 이미 있으면 파일을 하나도 올리지 않는다.
         if get_page_snapshot(title, wiki_cookies=session.wiki_cookies).exists:
             raise ValueError(
                 f"문서 '{title}'가 이미 있습니다. 기존 문서는 get_wiki_page와 "
                 "update_wiki_page로 수정하세요."
             )
-        photo_count = (1 if representative_image else 0) + len(gallery_images or [])
-        photo = _photo_result("skip", error_code=None, correlation_id=None)
-        if photo_count and ctx is not None:
-            photo = await _photos_allowed(
-                ctx,
-                photo_count,
-                "한 장은 정보 상자 사진으로, 나머지는 갤러리에 들어갑니다.",
-            )
-        # 확인 창을 열 수 없으면 사용자 거절이 아니다. 사진을 요청한 새 문서는 저장하지 않는다.
-        if photo["decision"] == "approval_unavailable":
-            return {
-                "saved": False,
-                "page_title": title,
-                "photos_included": False,
-                "photo_decision": photo["decision"],
-                "error_code": photo["error_code"],
-                "correlation_id": photo["correlation_id"],
-                "message": "사진 확인 창을 열 수 없어 문서를 저장하지 않았습니다.",
-            }
-        image_policy = "required" if photo_count else "allow_without_photo"
-        if photo_count and photo["decision"] != "allow" and image_policy == "required":
-            return {
-                "saved": False,
-                "page_title": title,
-                "photos_included": False,
-                "photo_decision": photo["decision"],
-                "error_code": photo["error_code"],
-                "correlation_id": photo["correlation_id"],
-                "message": "대표 사진을 확인하지 못해 문서를 저장하지 않았습니다.",
-            }
-        rep_payload = (
-            download_chatgpt_image(representative_image.model_dump())
-            if representative_image and photo["decision"] == "allow"
-            else None
-        )
-        gallery_payloads = _download_images(gallery_images) if photo["decision"] == "allow" else []
 
-        uploaded_rep = None
-        if rep_payload:
-            uploaded_rep = upload_representative_image(
-                rep_payload,
-                page_title=title,
-                task_id=UPLOAD_TASK_ID,
+        image_reports: list[dict] = []
+        existing = existing_image_filename.strip()
+        representative_name: str | None = None
+        if existing:
+            checked = verify_wiki_file(existing)
+            image_reports.append({"source": "wiki_file", **checked})
+            if checked["status"] == "verified":
+                representative_name = normalize_file_name(checked["filename"])
+
+        attachments = ([representative_image] if representative_image else []) + list(
+            gallery_images or []
+        )
+        photo = photo_flow.decision("skip", correlation_id=None)
+        if attachments:
+            photo = await photo_flow.ask_photo_approval(
+                ctx,
+                owner=session.username,
+                count=len(attachments),
+                placement="한 장은 정보 상자 사진으로, 나머지는 갤러리에 들어갑니다.",
+            )
+            if photo["decision"] not in photo_flow.ALLOWED:
+                status = (
+                    "awaiting_approval" if photo["decision"] == "approval_unavailable" else "failed"
+                )
+                image_reports.extend(
+                    {"source": "attachment", "status": status, "error_code": photo["error_code"]}
+                    for _ in attachments
+                )
+
+        def _not_saved(message: str) -> dict:
+            return {
+                "saved": False,
+                "page_title": title,
+                "photos_included": False,
+                "photo_decision": photo["decision"],
+                "error_code": photo["error_code"],
+                "correlation_id": photo.get("correlation_id"),
+                "images": image_reports,
+                "message": message,
+            }
+
+        if attachments and photo["decision"] == "approval_unavailable":
+            return _not_saved("사진 확인 창을 열 수 없어 문서를 저장하지 않았습니다.")
+        if (
+            image_policy == "required"
+            and not representative_name
+            and photo["decision"] not in photo_flow.ALLOWED
+        ):
+            return _not_saved("대표 사진을 확인하지 못해 문서를 저장하지 않았습니다.")
+
+        rep_payload = None
+        gallery_payloads: list[dict] = []
+        if photo["decision"] in photo_flow.ALLOWED:
+            if representative_image and not representative_name:
+                rep_payload, rep_report = photo_flow.prepare_attachment(
+                    representative_image.model_dump()
+                )
+                if rep_payload is None:
+                    image_reports.append(rep_report)
+            else:
+                rep_report = None
+            gallery_payloads, gallery_reports = _prepare_attachments(gallery_images)
+            image_reports.extend(item for item in gallery_reports if item["status"] == "failed")
+            if image_policy == "required" and not representative_name and rep_payload is None:
+                return _not_saved(
+                    "대표 사진이 이미지 검사를 통과하지 못해 문서를 저장하지 않았습니다."
+                )
+
+        upload_kwargs = {
+            "page_title": title,
+            "task_id": UPLOAD_TASK_ID,
+            "wiki_cookies": session.wiki_cookies,
+            "wiki_username": session.username,
+        }
+        uploaded_files: list[str] = []
+        if rep_payload is not None:
+            result = photo_flow.upload_and_verify(rep_payload, rep_report, **upload_kwargs)
+            image_reports.append(result)
+            if result.get("filename"):
+                uploaded_files.append(result["filename"])
+            if result["status"] == "verified":
+                representative_name = result["filename"]
+            elif image_policy == "required":
+                if uploaded_files:
+                    store.record_orphan_upload(
+                        session.username, title, uploaded_files, "대표 사진 확인 실패로 문서 미생성"
+                    )
+                return _not_saved("대표 사진이 위키에서 확인되지 않아 문서를 저장하지 않았습니다.")
+        gallery_results = photo_flow.verify_gallery_reports(
+            upload_gallery_reports(gallery_payloads, **upload_kwargs) if gallery_payloads else []
+        )
+        image_reports.extend(gallery_results)
+        gallery_names = [
+            item["filename"] for item in gallery_results if item["status"] == "verified"
+        ]
+        uploaded_files.extend(item["filename"] for item in gallery_results if item.get("filename"))
+
+        if representative_name:
+            clean_fields[image_param] = representative_name
+        body = body_wikitext.strip()
+        gallery = build_gallery_section(gallery_names)
+        if gallery:
+            body = f"{body}\n\n{gallery}".strip()
+        wikitext = generate_wikitext(template, clean_fields, body)
+        try:
+            snapshot = create_page(
+                title,
+                wikitext,
+                summary=edit_summary.strip() or "ChatGPT 문서 생성",
                 wiki_cookies=session.wiki_cookies,
                 wiki_username=session.username,
             )
-            if uploaded_rep:
-                clean_fields[find_representative_image_param(templatedata)] = uploaded_rep
-        uploaded_gallery = _upload_gallery(session, title, gallery_payloads)
-
-        body = body_wikitext.strip()
-        gallery = build_gallery_section(uploaded_gallery)
-        if gallery:
-            body = f"{body}\n\n{gallery}".strip()
-        snapshot = create_page(
-            title,
-            generate_wikitext(template, clean_fields, body),
-            summary=edit_summary.strip() or "ChatGPT 문서 생성",
-            wiki_cookies=session.wiki_cookies,
-            wiki_username=session.username,
+        except Exception as exc:
+            # 파일 업로드와 문서 저장은 한 트랜잭션이 아니다. 파일은 지우지 않고 기록만 남긴다.
+            if uploaded_files:
+                store.record_orphan_upload(session.username, title, uploaded_files, str(exc))
+            raise
+        reference_ok = (
+            infobox_references_file(
+                snapshot.wikitext or wikitext, template, image_param, representative_name
+            )
+            if representative_name
+            else None
         )
         return {
             **_snapshot_dict(snapshot),
             "saved": True,
-            "representative_image": uploaded_rep,
-            "gallery_images": uploaded_gallery,
-            "photos_included": photo["decision"] == "allow"
-            and bool(uploaded_rep or uploaded_gallery),
+            "representative_image": representative_name,
+            "gallery_images": gallery_names,
+            "images": image_reports,
+            "infobox_image_referenced": reference_ok,
+            "photos_included": bool(representative_name or gallery_names),
             "photo_decision": photo["decision"],
             "error_code": photo["error_code"],
-            "correlation_id": photo["correlation_id"],
+            "correlation_id": photo.get("correlation_id"),
         }
 
     @mcp.tool(
@@ -477,32 +507,48 @@ def register_tools(mcp: MCPServer) -> None:
     async def upload_wiki_images(
         page_title: str, images: list[ChatGPTFile], ctx: Context | None = None
     ) -> dict:
-        """Upload image files to SFFWiki and return their wiki filenames.
+        """Upload ChatGPT attachment images to SFFWiki and return their wiki filenames.
 
         If the user attached photos for an existing page, call this before update_wiki_page.
-        The server asks the user before uploading. Place returned filenames only when
+        The server asks the user before uploading. Use returned filenames only when
         photos_included is true: the first file fills an empty infobox photo parameter, and
-        the rest go in the gallery or in the section they illustrate.
+        the rest go in the gallery or in the section they illustrate. files lists each
+        image with its own status and error_code. External URLs use register_external_image.
         """
         session = _write_session()
         title = _required_title(page_title)
-        photo = _photo_result("skip", error_code=None, correlation_id=None)
-        if images and ctx is not None:
-            photo = await _photos_allowed(
+        photo = photo_flow.decision("skip", correlation_id=None)
+        if images:
+            photo = await photo_flow.ask_photo_approval(
                 ctx,
-                len(images),
-                "정보 상자가 비어 있으면 첫 사진을 넣고, 나머지는 갤러리에 추가합니다.",
+                owner=session.username,
+                count=len(images),
+                placement="정보 상자가 비어 있으면 첫 사진을 넣고, 나머지는 갤러리에 추가합니다.",
             )
         reports: list[dict] = []
-        if photo["decision"] == "allow":
-            reports = upload_gallery_reports(
-                _download_images(images),
-                page_title=title,
-                task_id=UPLOAD_TASK_ID,
-                wiki_cookies=session.wiki_cookies,
-                wiki_username=session.username,
+        if photo["decision"] in photo_flow.ALLOWED:
+            payloads, prepared = _prepare_attachments(images)
+            reports.extend(item for item in prepared if item["status"] == "failed")
+            reports.extend(
+                photo_flow.verify_gallery_reports(
+                    upload_gallery_reports(
+                        payloads,
+                        page_title=title,
+                        task_id=UPLOAD_TASK_ID,
+                        wiki_cookies=session.wiki_cookies,
+                        wiki_username=session.username,
+                    )
+                )
             )
-        filenames = [item["filename"] for item in reports if item.get("filename")]
+        elif images:
+            status = (
+                "awaiting_approval" if photo["decision"] == "approval_unavailable" else "failed"
+            )
+            reports = [
+                {"source": "attachment", "status": status, "error_code": photo["error_code"]}
+                for _ in images
+            ]
+        filenames = [item["filename"] for item in reports if item.get("status") == "verified"]
         return {
             "page_title": title,
             "filenames": filenames,
@@ -511,8 +557,140 @@ def register_tools(mcp: MCPServer) -> None:
             "photos_included": bool(filenames),
             "photo_decision": photo["decision"],
             "error_code": photo["error_code"],
-            "correlation_id": photo["correlation_id"],
+            "correlation_id": photo.get("correlation_id"),
         }
+
+    @mcp.tool(title="Check SFFWiki file", annotations=READ_ONLY)
+    def check_wiki_file(filename: str) -> dict:
+        """Check that a file already exists on SFFWiki with real image data.
+
+        Pass the file name only. Returns status verified with size, MIME, and URLs,
+        or failed with verification_failed or invalid_file_name.
+        """
+        _session()
+        return {"source": "wiki_file", **verify_wiki_file(filename)}
+
+    @mcp.tool(title="Register external image candidate", annotations=READ_EXTERNAL)
+    def register_external_image(
+        product_id: str,
+        source_page_url: str,
+        image_url: str,
+        match_evidence: str,
+        rights_holder: str,
+        reuse_basis: str,
+    ) -> dict:
+        """Record a public image URL as a candidate and validate its bytes. Does not upload.
+
+        All fields are required. match_evidence says why this image shows this exact product
+        and revision. reuse_basis is a stated license or permission, not just "official site".
+        review_status stays pending_review until the user confirms it in upload_image_candidate.
+        """
+        session = _session(WRITE_SCOPE)
+        return register_external_candidate(
+            session.username,
+            product_id=product_id,
+            source_page_url=source_page_url,
+            image_url=image_url,
+            match_evidence=match_evidence,
+            rights_holder=rights_holder,
+            reuse_basis=reuse_basis,
+        )
+
+    @mcp.tool(title="Upload external image candidate", annotations=WRITE_NEW)
+    async def upload_image_candidate(
+        candidate_id: str, page_title: str, ctx: Context | None = None
+    ) -> dict:
+        """Upload a validated external image candidate after the user confirms it.
+
+        The confirmation dialog shows the source, rights holder, and reuse basis. Pre-approvals
+        do not cover external images. The image is downloaded again and must match the hash
+        recorded at registration. Returns a verified wiki filename for the infobox.
+        """
+        session = _write_session()
+        title = _required_title(page_title)
+        candidate = store.get_image_candidate(candidate_id.strip(), session.username)
+        if not candidate:
+            raise ValueError("이미지 후보를 찾을 수 없습니다.")
+        if candidate["status"] != "validated":
+            return {
+                "candidate_id": candidate_id,
+                "status": "failed",
+                "error_code": candidate["error_code"] or "invalid_image",
+            }
+        approval = await photo_flow.ask_external_upload(ctx, candidate)
+        if approval["decision"] != "allow":
+            return {
+                "candidate_id": candidate_id,
+                "status": "awaiting_approval"
+                if approval["decision"] == "approval_unavailable"
+                else "failed",
+                **approval,
+            }
+        store.update_image_candidate(candidate_id, review_status="approved_by_user")
+        payload, check = candidate_payload(candidate)
+        if payload is None:
+            store.update_image_candidate(
+                candidate_id, status="failed", error_code=check["error_code"]
+            )
+            return {"candidate_id": candidate_id, **check}
+        result = photo_flow.upload_and_verify(
+            payload,
+            {"source": "external", "candidate_id": candidate_id},
+            page_title=title,
+            task_id=UPLOAD_TASK_ID,
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+        )
+        store.update_image_candidate(
+            candidate_id,
+            status=result["status"],
+            error_code=result.get("error_code"),
+            wiki_filename=result.get("filename"),
+        )
+        return {**result, **approval}
+
+    @mcp.tool(title="Create upload pre-approval", annotations=WRITE_NEW)
+    async def create_upload_preapproval(
+        max_files: int, ttl_hours: int, ctx: Context | None = None
+    ) -> dict:
+        """Let scheduled runs upload ChatGPT attachments without a live dialog, within limits.
+
+        The user must accept the confirmation dialog; model arguments alone never create one.
+        Covers attachments to main-namespace pages only, never external images.
+        """
+        session = _write_session()
+        files = _clamp(max_files, 1, settings.PLUGIN_PREAPPROVAL_MAX_FILES)
+        ttl = _clamp(ttl_hours * 3600, 3600, settings.PLUGIN_PREAPPROVAL_MAX_TTL_SEC)
+        summary = (
+            f"예약 작업이 확인 창 없이 첨부 사진을 최대 {files}장, {ttl // 3600}시간 동안 "
+            "본문 문서에 올리도록 허가할까요? 외부 이미지는 포함하지 않습니다."
+        )
+        if not await photo_flow.ask_preapproval(ctx, summary):
+            return {"created": False, "error_code": "approval_unavailable_or_declined"}
+        row = store.create_preapproval(
+            session.username,
+            scope={"sources": ["attachment"], "namespaces": [0]},
+            max_files=files,
+            ttl_sec=ttl,
+        )
+        return {
+            "created": True,
+            "approval_id": row["approval_id"],
+            "max_files": files,
+            "expires_at": row["expires_at"],
+        }
+
+    @mcp.tool(title="Revoke upload pre-approval", annotations=WRITE_NEW)
+    def revoke_upload_preapproval(approval_id: str) -> dict:
+        """Revoke a pre-approval you created. Already uploaded files are not deleted."""
+        session = _session(WRITE_SCOPE)
+        return {"revoked": store.revoke_preapproval(approval_id.strip(), session.username)}
+
+    @mcp.tool(title="List uploads without a page", annotations=READ_ONLY)
+    def list_orphan_uploads() -> dict:
+        """List files uploaded for a page that was not saved afterwards. Nothing is deleted."""
+        session = _session()
+        return {"orphans": store.list_orphan_uploads(session.username)}
 
     @mcp.tool(title="Update SFFWiki page", annotations=WRITE_REPLACE)
     def update_wiki_page(

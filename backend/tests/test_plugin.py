@@ -524,64 +524,26 @@ def test_chatgpt_image_is_validated_by_bytes_not_headers(monkeypatch, body, cont
         "fetch",
         lambda url, **kw: FetchResult(url, 200, {"content-type": content_type}, body),
     )
-    with pytest.raises(ValueError, match="지원하지 않는 이미지"):
+    with pytest.raises(files.ImageRejected) as exc_info:
         files.download_chatgpt_image(
             {"download_url": "https://files.example/x", "mime_type": "image/png"}
         )
+    assert exc_info.value.error_code == "invalid_image"
 
 
 def test_chatgpt_image_mime_comes_from_signature(monkeypatch):
     from app.integrations.http import FetchResult
     from app.plugin import files
+    from tests.image_samples import png
 
-    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
     monkeypatch.setattr(
         files,
         "fetch",
-        lambda url, **kw: FetchResult(url, 200, {"content-type": "image/jpeg"}, png),
+        lambda url, **kw: FetchResult(url, 200, {"content-type": "image/jpeg"}, png()),
     )
     image = files.download_chatgpt_image({"download_url": "https://files.example/x"})
     assert image["mime"] == "image/png"
-
-
-def test_photos_allowed_follows_the_confirmation_dialog():
-    from mcp.server.elicitation import AcceptedElicitation, DeclinedElicitation
-
-    from app.plugin.tools import PhotoConsent, _photos_allowed
-
-    class Ctx:
-        def __init__(self, result):
-            self.result = result
-
-        async def elicit(self, message, schema):
-            assert schema is PhotoConsent
-            assert "2장" in message
-            return self.result
-
-    allowed = asyncio.run(
-        _photos_allowed(Ctx(AcceptedElicitation(data=PhotoConsent(decision="allow"))), 2, "갤러리")
-    )
-    skipped = asyncio.run(_photos_allowed(Ctx(DeclinedElicitation()), 2, "갤러리"))
-    assert allowed["decision"] == "allow"
-    assert allowed["error_code"] is None
-    assert skipped["decision"] == "user_declined"
-    assert skipped["error_code"] == "user_declined"
-    assert skipped["decision"] != "approval_unavailable"
-
-
-def test_elicit_failure_is_not_a_user_decline():
-    from mcp.shared.exceptions import MCPError
-
-    from app.plugin.tools import _photos_allowed
-
-    class Ctx:
-        async def elicit(self, message, schema):
-            raise MCPError(-32603, "no back channel")
-
-    result = asyncio.run(_photos_allowed(Ctx(), 1, "정보 상자"))
-    assert result["decision"] == "approval_unavailable"
-    assert result["error_code"] == "approval_unavailable"
-    assert result["correlation_id"]
+    assert (image["width"], image["height"]) == (2, 2)
 
 
 def test_chatgpt_file_schema_matches_the_server_object():
@@ -614,11 +576,14 @@ def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):
         "get_page_snapshot",
         lambda title, **kw: PageSnapshot(title, True, 3, None, "기존", "https://wiki.test/x"),
     )
-    monkeypatch.setattr(tools, "download_chatgpt_image", lambda info: uploads.append(info))
     monkeypatch.setattr(
-        tools, "upload_representative_image", lambda *a, **kw: uploads.append("rep")
+        "app.plugin.photo_flow.download_chatgpt_image", lambda info: uploads.append(info)
     )
-    monkeypatch.setattr(tools, "upload_gallery_images", lambda *a, **kw: uploads.append("gal"))
+    monkeypatch.setattr(
+        "app.plugin.photo_flow.upload_representative_image",
+        lambda *a, **kw: uploads.append("rep"),
+    )
+    monkeypatch.setattr(tools, "upload_gallery_reports", lambda *a, **kw: uploads.append("gal"))
 
     with pytest.raises(Exception, match="이미 있습니다"):
         asyncio.run(

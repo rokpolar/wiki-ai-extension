@@ -83,6 +83,12 @@ class Settings(BaseSettings):
     PLUGIN_REQUEST_LOG_MAX_BODY_BYTES: int = 16 * 1024
     PLUGIN_REQUEST_LOG_MAX_FILE_BYTES: int = 20 * 1024 * 1024
     PLUGIN_REQUEST_LOG_BACKUP_COUNT: int = 5
+    # 이미지 후보·사전 승인·초안·작업 큐 원장 (SQLite). 컨테이너 볼륨에 둔다.
+    PLUGIN_DB_PATH: str = "/data/plugin/plugin.sqlite3"
+    # 사전 승인은 사용자가 확인 창에서 만든 것만 쓴다. 기본 만료와 최대 파일 수.
+    PLUGIN_PREAPPROVAL_MAX_TTL_SEC: int = 7 * 24 * 3600
+    PLUGIN_PREAPPROVAL_MAX_FILES: int = 30
+    PLUGIN_EXTERNAL_IMAGE_TIMEOUT_SEC: int = 20
 
     SESSION_TTL_SEC: int = 30 * 24 * 3600
     # 위키 사용자 그룹(pending·sysop 등) 조회 결과 캐시 시간

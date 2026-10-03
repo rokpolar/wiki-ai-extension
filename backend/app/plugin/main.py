@@ -40,11 +40,12 @@ When editing, place new information where it belongs in the current article:
 If a revision conflict occurs, read the page again and re-apply the same placement.
 
 Photos:
-- If the user attached photos of the subject, pass them to the tool. Do not ask again in chat first; the server opens a confirmation dialog and uploads only after the user allows it.
-- On a new page, pass the clearest subject photo as representative_image and the rest as gallery_images. If the user allows them, the server fills the template photo field and adds a gallery section. If they decline, or the confirmation dialog is unavailable, the new page is not saved. approval_unavailable is not a user decline.
-- On an existing page, call upload_wiki_images before update_wiki_page. Use returned filenames only when photos_included is true. If the infobox photo field is empty, set it to the first filename. Put the rest in == 갤러리 ==, before 각주, 같이 보기, or 외부 링크. A photo that illustrates one section may also be embedded there as [[파일:이름|thumb|설명]].
+- Three separate sources. ChatGPT attachments go in representative_image, gallery_images, or upload_wiki_images. Files already on the wiki go in existing_image_filename after check_wiki_file. Public image URLs go through register_external_image, then upload_image_candidate. Never put a URL or [[파일:...]] markup into an infobox photo field.
+- The server opens a confirmation dialog before uploading. Do not ask again in chat. approval_unavailable means the dialog could not open; it is not a decline, and the page is not saved.
+- register_external_image needs product_id, the source page, why the image shows this exact product and revision, the rights holder, and the reuse basis. "It is on the official site" is not a reuse basis.
+- For existing pages, use filenames only when photos_included is true and status is verified. Fill the infobox photo field only when it is empty. Put the rest in == 갤러리 ==, before 각주, 같이 보기, or 외부 링크.
 - Do not replace an infobox photo that already has a file unless the user asked to change it.
-- Omit a photo when the user already said to leave it out, or when it is clearly unrelated (a chat screenshot, a UI capture, or another article).
+- Omit a photo when the user said to leave it out, or when it is clearly unrelated (a chat screenshot, a UI capture, or another product).
 """
 
 auth = AuthSettings(

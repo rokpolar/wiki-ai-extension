@@ -36,12 +36,15 @@ from app.integrations.mediawiki.revisions import (
     update_page,
 )
 from app.integrations.mediawiki.uploads import upload_gallery_reports
+from app.plugin import drafts as draft_service
 from app.plugin import photo_flow, store
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
 from app.plugin.diagnostics import runtime_diagnostics
 from app.plugin.images import candidate_payload, register_external_candidate
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
 from app.plugin.sources import extract_dcinside_post, fetch_page_text
+from app.policy.editorial import policy_document
+from app.policy.validate import validate_draft
 from app.products.batch import BULK_EXTRACT_MAX_ITEMS
 from app.products.batch import bulk_extract_products as run_bulk_extract
 from app.products.search import find_product_pages
@@ -355,6 +358,16 @@ def register_tools(mcp: MCPServer) -> None:
                 )
             clean_fields[image_param] = given
 
+        pre_validation = validate_draft(
+            generate_wikitext(template, clean_fields, body_wikitext.strip()),
+            template_name=template,
+            image_param=image_param,
+            templatedata=templatedata,
+            fields=fields or {},
+        )
+        if not pre_validation["ok"]:
+            return {"saved": False, "page_title": title, "validation": pre_validation}
+
         # 업로드 전에 실패할 수 있는 검사를 먼저 끝낸다 — 문서가 이미 있으면 파일을 하나도 올리지 않는다.
         if get_page_snapshot(title, wiki_cookies=session.wiki_cookies).exists:
             raise ValueError(
@@ -466,6 +479,25 @@ def register_tools(mcp: MCPServer) -> None:
         if gallery:
             body = f"{body}\n\n{gallery}".strip()
         wikitext = generate_wikitext(template, clean_fields, body)
+        validation = validate_draft(
+            wikitext,
+            template_name=template,
+            image_param=image_param,
+            templatedata=templatedata,
+            fields=fields or {},
+            image_status={"representative": representative_name},
+        )
+        if not validation["ok"]:
+            if uploaded_files:
+                store.record_orphan_upload(
+                    session.username, title, uploaded_files, "최종 검증 실패로 문서 미생성"
+                )
+            return {
+                "saved": False,
+                "page_title": title,
+                "validation": validation,
+                "images": image_reports,
+            }
         try:
             snapshot = create_page(
                 title,
@@ -493,6 +525,7 @@ def register_tools(mcp: MCPServer) -> None:
             "gallery_images": gallery_names,
             "images": image_reports,
             "infobox_image_referenced": reference_ok,
+            "validation": validation,
             "photos_included": bool(representative_name or gallery_names),
             "photo_decision": photo["decision"],
             "error_code": photo["error_code"],
@@ -692,6 +725,154 @@ def register_tools(mcp: MCPServer) -> None:
         session = _session()
         return {"orphans": store.list_orphan_uploads(session.username)}
 
+    @mcp.tool(title="SFFWiki editorial policy", annotations=READ_ONLY)
+    def get_editorial_policy() -> dict:
+        """Return the single versioned writing policy that drafts are validated against.
+
+        Call this at the start of every Work run. Do not rely on conversation memory or
+        project attachments for the rules.
+        """
+        _session()
+        return policy_document()
+
+    @mcp.tool(title="Save and validate a draft", annotations=WRITE_NEW)
+    def save_wiki_draft(
+        page_title: str,
+        mode: Literal["new", "edit"],
+        template_name: str = "",
+        fields: dict[str, str] | None = None,
+        body_wikitext: str = "",
+        full_wikitext: str = "",
+        base_revision_id: int | None = None,
+        related: list[dict] | None = None,
+        sources: list[dict] | None = None,
+        image_filenames: list[str] | None = None,
+    ) -> dict:
+        """Store a draft on the server and validate it. Nothing is written to the wiki.
+
+        mode=new builds the page from template_name, fields, and body_wikitext.
+        mode=edit takes full_wikitext and base_revision_id from the latest get_wiki_page.
+        related lists {title, relation_type, evidence}; links without both are rejected.
+        Deterministic checks do not verify that claims match their sources; review_items
+        lists what still needs a human or model review.
+        """
+        session = _session(WRITE_SCOPE)
+        title = _required_title(page_title)
+        templatedata = None
+        image_param = None
+        template = None
+        if mode == "new":
+            template = _allowed_template(template_name)
+            templatedata = get_template_data(template)
+            image_param = find_representative_image_param(templatedata)
+            clean_fields = filter_ai_fields(fields or {}, templatedata)
+            wikitext = generate_wikitext(template, clean_fields, body_wikitext.strip())
+            base_text = ""
+            base_revision = None
+        else:
+            if base_revision_id is None or not full_wikitext.strip():
+                raise ValueError("mode=edit에는 full_wikitext와 base_revision_id가 필요합니다.")
+            current = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
+            if not current.exists:
+                raise ValueError(f"문서 '{title}'가 없습니다. mode=new를 쓰세요.")
+            if current.revision_id != base_revision_id:
+                raise ValueError("문서가 그 사이 바뀌었습니다. get_wiki_page로 다시 읽으세요.")
+            wikitext = full_wikitext.strip()
+            base_text = current.wikitext
+            base_revision = base_revision_id
+        draft = draft_service.build_and_validate(
+            owner=session.username,
+            page_title=title,
+            mode=mode,
+            wikitext=wikitext,
+            template_name=template,
+            image_param=image_param,
+            base_revision_id=base_revision,
+            base_wikitext=base_text,
+            templatedata=templatedata,
+            fields=fields if mode == "new" else None,
+            related=related,
+            sources=sources,
+            image_refs=image_filenames,
+        )
+        keys = ("draft_id", "page_title", "mode", "status", "content_hash", "base_revision_id")
+        return {**{key: draft[key] for key in keys}, "validation": draft["validation"]}
+
+    @mcp.tool(title="Preview a draft", annotations=READ_ONLY)
+    def preview_wiki_draft(draft_id: str) -> dict:
+        """Show the draft diff against the current wiki revision and whether it is stale."""
+        session = _session()
+        draft = store.get_draft(draft_id.strip(), session.username)
+        if not draft:
+            raise ValueError("초안을 찾을 수 없습니다.")
+        return draft_service.preview(draft, wiki_cookies=session.wiki_cookies)
+
+    @mcp.tool(title="Publish a validated draft", annotations=WRITE_REPLACE)
+    async def publish_wiki_draft(
+        draft_id: str,
+        content_hash: str,
+        edit_summary: str = "ChatGPT 문서 게시",
+        ctx: Context | None = None,
+    ) -> dict:
+        """Publish a draft that passed validation, after the user confirms in a dialog.
+
+        content_hash must match the draft. A stale draft (page changed, or policy or schema
+        version changed) is not published. Publishing the same draft again returns the
+        recorded publication instead of saving twice.
+        """
+        session = _write_session()
+        draft = store.get_draft(draft_id.strip(), session.username)
+        if not draft:
+            raise ValueError("초안을 찾을 수 없습니다.")
+        if reconciled := draft_service.reconcile(draft, wiki_cookies=session.wiki_cookies):
+            return reconciled
+        problem = draft_service.check_publishable(
+            draft, content_hash.strip(), wiki_cookies=session.wiki_cookies
+        )
+        if problem:
+            return {"published": False, "draft_id": draft["draft_id"], **problem}
+        approval = await photo_flow.ask_publish_approval(ctx, owner=session.username, draft=draft)
+        if approval["decision"] not in photo_flow.ALLOWED:
+            store.mark_draft(draft["draft_id"], status="awaiting_approval")
+            return {"published": False, "draft_id": draft["draft_id"], **approval}
+        return draft_service.publish(
+            draft,
+            approval_source=approval["decision"],
+            summary=edit_summary.strip() or "ChatGPT 문서 게시",
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+        )
+
+    @mcp.tool(title="Create publish pre-approval", annotations=WRITE_NEW)
+    async def create_publish_preapproval(
+        max_pages: int, ttl_hours: int, ctx: Context | None = None
+    ) -> dict:
+        """Let scheduled runs publish validated NEW pages without a live dialog, within limits.
+
+        Edits to existing pages are never pre-approved. The user must accept the dialog.
+        """
+        session = _write_session()
+        pages = _clamp(max_pages, 1, settings.PLUGIN_PREAPPROVAL_MAX_FILES)
+        ttl = _clamp(ttl_hours * 3600, 3600, settings.PLUGIN_PREAPPROVAL_MAX_TTL_SEC)
+        summary = (
+            f"예약 작업이 검증을 통과한 새 문서를 최대 {pages}개, {ttl // 3600}시간 동안 "
+            "확인 창 없이 본문 이름공간에 게시하도록 허가할까요? 기존 문서 수정은 포함하지 않습니다."
+        )
+        if not await photo_flow.ask_preapproval(ctx, summary):
+            return {"created": False, "error_code": "approval_unavailable_or_declined"}
+        row = store.create_preapproval(
+            session.username,
+            scope={"sources": ["publish:new"], "namespaces": [0]},
+            max_files=pages,
+            ttl_sec=ttl,
+        )
+        return {
+            "created": True,
+            "approval_id": row["approval_id"],
+            "max_pages": pages,
+            "expires_at": row["expires_at"],
+        }
+
     @mcp.tool(title="Update SFFWiki page", annotations=WRITE_REPLACE)
     def update_wiki_page(
         page_title: str,
@@ -709,6 +890,15 @@ def register_tools(mcp: MCPServer) -> None:
         the gallery. Do not drop File: links that upload_wiki_images just returned.
         """
         session = _write_session()
+        current = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
+        validation = validate_draft(
+            new_wikitext,
+            template_name=None,
+            mode="edit",
+            base_wikitext=current.wikitext,
+        )
+        if not validation["ok"]:
+            return {"saved": False, "page_title": page_title.strip(), "validation": validation}
         snapshot = update_page(
             page_title.strip(),
             new_wikitext,
@@ -717,4 +907,4 @@ def register_tools(mcp: MCPServer) -> None:
             wiki_cookies=session.wiki_cookies,
             wiki_username=session.username,
         )
-        return {**_snapshot_dict(snapshot), "saved": True}
+        return {**_snapshot_dict(snapshot), "saved": True, "validation": validation}

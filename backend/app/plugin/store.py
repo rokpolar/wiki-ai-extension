@@ -49,6 +49,34 @@ CREATE TABLE IF NOT EXISTS upload_preapprovals (
     revoked_at REAL,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS drafts (
+    draft_id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    page_title TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    template_name TEXT,
+    wikitext TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    base_revision_id INTEGER,
+    policy_version TEXT NOT NULL,
+    schema_version TEXT NOT NULL,
+    validation_json TEXT NOT NULL,
+    refs_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    published_revision_id INTEGER,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS publications (
+    publication_id TEXT PRIMARY KEY,
+    draft_id TEXT NOT NULL UNIQUE,
+    owner TEXT NOT NULL,
+    page_title TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    revision_id INTEGER,
+    approval_source TEXT NOT NULL,
+    published_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS orphan_uploads (
     record_id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,
@@ -206,3 +234,77 @@ def list_orphan_uploads(owner: str) -> list[dict]:
             "SELECT * FROM orphan_uploads WHERE owner = ? ORDER BY created_at DESC", (owner,)
         ).fetchall()
     return [{**dict(row), "filenames": json.loads(row["filenames_json"])} for row in rows]
+
+
+# ─── 초안과 게시 원장 ───────────────────────────────────────────────────────
+
+
+def save_draft(row: dict) -> dict:
+    now = time.time()
+    record = {
+        "draft_id": row.get("draft_id") or new_id("drf"),
+        "status": "validated" if row["validation"]["ok"] else "drafted",
+        "published_revision_id": None,
+        "created_at": now,
+        "updated_at": now,
+        **{key: value for key, value in row.items() if key not in {"validation", "refs"}},
+        "validation_json": json.dumps(row["validation"], ensure_ascii=False),
+        "refs_json": json.dumps(row.get("refs") or {}, ensure_ascii=False),
+    }
+    columns = ", ".join(record)
+    marks = ", ".join(f":{key}" for key in record)
+    with connect() as conn:
+        conn.execute(f"INSERT INTO drafts ({columns}) VALUES ({marks})", record)
+    return get_draft(record["draft_id"], row["owner"])
+
+
+def get_draft(draft_id: str, owner: str) -> dict | None:
+    with connect() as conn:
+        found = conn.execute(
+            "SELECT * FROM drafts WHERE draft_id = ? AND owner = ?", (draft_id, owner)
+        ).fetchone()
+    if not found:
+        return None
+    row = dict(found)
+    row["validation"] = json.loads(row.pop("validation_json"))
+    row["refs"] = json.loads(row.pop("refs_json"))
+    return row
+
+
+def mark_draft(draft_id: str, **fields) -> None:
+    fields["updated_at"] = time.time()
+    assignments = ", ".join(f"{key} = :{key}" for key in fields)
+    with connect() as conn:
+        conn.execute(
+            f"UPDATE drafts SET {assignments} WHERE draft_id = :draft_id",
+            {**fields, "draft_id": draft_id},
+        )
+
+
+def get_publication(draft_id: str) -> dict | None:
+    with connect() as conn:
+        found = conn.execute(
+            "SELECT * FROM publications WHERE draft_id = ?", (draft_id,)
+        ).fetchone()
+    return dict(found) if found else None
+
+
+def record_publication(draft: dict, revision_id: int | None, approval_source: str) -> dict:
+    row = {
+        "publication_id": new_id("pub"),
+        "draft_id": draft["draft_id"],
+        "owner": draft["owner"],
+        "page_title": draft["page_title"],
+        "content_hash": draft["content_hash"],
+        "revision_id": revision_id,
+        "approval_source": approval_source,
+        "published_at": time.time(),
+    }
+    with connect() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO publications VALUES (:publication_id, :draft_id, :owner, "
+            ":page_title, :content_hash, :revision_id, :approval_source, :published_at)",
+            row,
+        )
+    mark_draft(draft["draft_id"], status="published", published_revision_id=revision_id)
+    return get_publication(draft["draft_id"]) or row

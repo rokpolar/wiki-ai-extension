@@ -12,8 +12,9 @@ from app.plugin.client_registration import RegistrationLimitMiddleware
 from app.plugin.login import register_login_routes
 from app.plugin.request_log import RequestLogMiddleware
 from app.plugin.tools import register_tools
+from app.policy.editorial import instructions_text
 
-INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
+BASE_INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
 Never invent infobox facts or body sentences that are not supported by the user or a retrieved source.
 
 DCInside: if the user gives a gall.dcinside.com post URL, call read_dcinside_post and use its title and body_text.
@@ -47,6 +48,13 @@ Photos:
 - Do not replace an infobox photo that already has a file unless the user asked to change it.
 - Omit a photo when the user said to leave it out, or when it is clearly unrelated (a chat screenshot, a UI capture, or another product).
 """
+
+INSTRUCTIONS = (
+    BASE_INSTRUCTIONS
+    + "\nPrefer save_wiki_draft, preview_wiki_draft, then publish_wiki_draft. create_wiki_page and"
+    + " update_wiki_page run the same validation and refuse to save when it reports errors.\n\n"
+    + instructions_text()
+)
 
 auth = AuthSettings(
     # 문자열로 넘긴다. AnyHttpUrl(...)을 먼저 만들면 pydantic이 경로 없는 URL 끝에 "/"를 붙여

@@ -174,6 +174,51 @@ async def ask_external_upload(ctx: Context | None, candidate: dict) -> dict:
     return decision("user_declined", error_code="user_declined", correlation_id=correlation_id)
 
 
+class PublishConsent(BaseModel):
+    """검증된 초안을 위키에 게시할지 고른다."""
+
+    decision: Literal["publish", "cancel"] = Field(
+        description="publish는 이 초안을 위키에 저장합니다."
+    )
+
+
+async def ask_publish_approval(ctx: Context | None, *, owner: str, draft: dict) -> dict:
+    """게시 허가는 사람의 판단이다. 서버 검증 통과와 따로 받는다.
+
+    새 문서만 사용자가 만든 사전 승인으로 대신할 수 있다. 기존 문서 수정은 항상 확인 창이 필요하다.
+    """
+    correlation_id = secrets.token_hex(8)
+    if ctx is not None:
+        try:
+            result = await ctx.elicit(
+                f"'{draft['page_title']}' 초안을 위키에 게시할까요? "
+                f"({'새 문서' if draft['mode'] == 'new' else '기존 문서 수정'}, "
+                f"hash {draft['content_hash'][:12]})",
+                PublishConsent,
+            )
+        except _ELICIT_FAILURES as exc:
+            note(
+                "publish_elicit_failed",
+                correlation_id=correlation_id,
+                error_type=type(exc).__name__,
+            )
+        else:
+            if result.action == "accept" and result.data.decision == "publish":
+                return decision("allow", correlation_id=correlation_id)
+            return decision(
+                "user_declined", error_code="user_declined", correlation_id=correlation_id
+            )
+    if draft["mode"] == "new":
+        approval = store.consume_preapproval(owner, source="publish:new", namespace=0, count=1)
+        if approval:
+            return decision(
+                "preapproved", correlation_id=correlation_id, approval_id=approval["approval_id"]
+            )
+    return decision(
+        "approval_unavailable", error_code="approval_unavailable", correlation_id=correlation_id
+    )
+
+
 async def ask_preapproval(ctx: Context | None, summary: str) -> bool:
     """사전 승인은 사용자가 확인 창에서 직접 고를 때만 만든다."""
     if ctx is None:

@@ -213,20 +213,26 @@ def upload_representative_image(
         raise WikiPermissionError(f"대표 이미지 업로드 실패: {exc}") from exc
 
 
-def upload_gallery_images(
+def _gallery_error_code(exc: Exception) -> str:
+    """위키가 경고로 거절했으면 upload_warning, 권한·API 오류는 upload_denied."""
+    return "upload_warning" if isinstance(exc, UploadRejected) else "upload_denied"
+
+
+def upload_gallery_reports(
     images: list[dict],
     *,
     page_title: str,
     task_id: str,
     wiki_cookies: dict | None,
     wiki_username: str | None,
-) -> list[str]:
-    """추가 이미지를 올리고 성공한 파일명 목록을 반환한다. 한 장이 실패해도 나머지는 계속한다."""
+) -> list[dict]:
+    """갤러리 이미지를 한 장씩 올리고 파일별 상태를 반환한다. 한 장의 실패로 멈추지 않는다."""
     if not images or not wiki_cookies:
         return []
     site = user_site(wiki_cookies)
     comment = f"AI extension 추가 이미지 [{wiki_username or '?'}] (task={task_id})"
-    uploaded: list[str] = []
+    reports: list[dict] = []
+    seen: set[str] = set()
     for index, image in enumerate(images):
         content = _decode(image)
         filename = sanitize_upload_filename(
@@ -238,12 +244,44 @@ def upload_gallery_images(
         )
         try:
             name = _upload(site, content, filename, comment)
-        except mwclient.errors.APIError as exc:
-            logger.warning("갤러리 이미지 업로드 실패 (%s): %s", filename, _api_error_detail(exc))
-            continue
-        except UploadRejected as exc:
+        except (mwclient.errors.APIError, UploadRejected, WikiPermissionError) as exc:
             logger.warning("갤러리 이미지 업로드 실패 (%s): %s", filename, exc)
+            reports.append(
+                {
+                    "status": "failed",
+                    "error_code": _gallery_error_code(exc),
+                    "filename": None,
+                }
+            )
             continue
-        if name not in uploaded:
-            uploaded.append(name)
-    return uploaded
+        if not name:
+            reports.append({"status": "failed", "error_code": "upload_denied", "filename": None})
+            continue
+        if name in seen:
+            reports.append({"status": "reused", "error_code": None, "filename": name})
+            continue
+        seen.add(name)
+        reports.append({"status": "uploaded", "error_code": None, "filename": name})
+    return reports
+
+
+def upload_gallery_images(
+    images: list[dict],
+    *,
+    page_title: str,
+    task_id: str,
+    wiki_cookies: dict | None,
+    wiki_username: str | None,
+) -> list[str]:
+    """추가 이미지를 올리고 성공한 파일명 목록을 반환한다. 한 장이 실패해도 나머지는 계속한다."""
+    return [
+        item["filename"]
+        for item in upload_gallery_reports(
+            images,
+            page_title=page_title,
+            task_id=task_id,
+            wiki_cookies=wiki_cookies,
+            wiki_username=wiki_username,
+        )
+        if item.get("filename")
+    ]

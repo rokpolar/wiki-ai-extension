@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from typing import Any, Literal
 
 from mcp.server import MCPServer
@@ -33,8 +34,11 @@ from app.integrations.mediawiki.revisions import (
     get_page_snapshot,
     update_page,
 )
+from app.integrations.mediawiki.uploads import upload_gallery_reports
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
+from app.plugin.diagnostics import runtime_diagnostics
 from app.plugin.files import download_chatgpt_image
+from app.plugin.request_log import note
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
 from app.plugin.sources import extract_dcinside_post, fetch_page_text
 from app.products.batch import BULK_EXTRACT_MAX_ITEMS
@@ -147,20 +151,43 @@ def _download_images(files: list[ChatGPTFile] | None) -> list[dict]:
     return [download_chatgpt_image(item.model_dump()) for item in (files or [])[:limit]]
 
 
-async def _photos_allowed(ctx: Context, count: int, placement: str) -> str:
-    """사진이 있으면 확인 창을 띄운다. 반환은 allow, skip, unavailable 중 하나."""
+def _photo_result(decision: str, *, error_code: str | None, correlation_id: str | None) -> dict:
+    return {
+        "decision": decision,
+        "error_code": error_code,
+        "correlation_id": correlation_id,
+    }
+
+
+async def _photos_allowed(ctx: Context, count: int, placement: str) -> dict:
+    """사진이 있으면 확인 창을 띄운다.
+
+    approval_unavailable은 사용자가 거절한 것이 아니다. allow로 바꾸지도 않는다.
+    """
     if count <= 0:
-        return "skip"
+        return _photo_result("skip", error_code=None, correlation_id=None)
+    correlation_id = secrets.token_hex(8)
     try:
         result = await ctx.elicit(
             f"위키에 사진 {count}장을 올릴까요? {placement} 거절하면 파일은 올리지 않습니다.",
             PhotoConsent,
         )
-    except MCPError:
-        return "unavailable"
-    if result.action != "accept":
-        return "skip"
-    return "allow" if result.data.decision == "allow" else "skip"
+    except MCPError as exc:
+        note(
+            "photo_elicit_failed",
+            correlation_id=correlation_id,
+            error_type=type(exc).__name__,
+        )
+        return _photo_result(
+            "approval_unavailable",
+            error_code="approval_unavailable",
+            correlation_id=correlation_id,
+        )
+    if result.action != "accept" or result.data.decision != "allow":
+        return _photo_result(
+            "user_declined", error_code="user_declined", correlation_id=correlation_id
+        )
+    return _photo_result("allow", error_code=None, correlation_id=correlation_id)
 
 
 def _upload_gallery(session: WikiSession, page_title: str, images: list[dict]) -> list[str]:
@@ -194,6 +221,7 @@ def register_tools(mcp: MCPServer) -> None:
     def get_profile() -> dict:
         """Return the connected SFFWiki username and plugin capabilities."""
         session = _session()
+        names = sorted(mcp._tool_manager._tools)
         return {
             "username": session.username,
             "wiki": settings.MW_PUBLIC_URL or settings.MW_SITE_URL,
@@ -204,6 +232,7 @@ def register_tools(mcp: MCPServer) -> None:
                 "image upload",
                 "dcinside title and body",
             ],
+            **runtime_diagnostics(names),
         }
 
     @mcp.tool(title="List SFFWiki templates", annotations=READ_ONLY)
@@ -350,8 +379,8 @@ def register_tools(mcp: MCPServer) -> None:
 
         When the user attached photos, pass them on this call. Put the clearest subject photo
         in representative_image and the rest in gallery_images. The server asks the user in a
-        confirmation dialog before uploading. If they decline, the page is still created
-        without those files.
+        confirmation dialog before uploading. If they decline, or the dialog cannot be opened,
+        this tool does not save the new page. approval_unavailable is not a decline.
         """
         session = _write_session()
         title = _required_title(page_title)
@@ -368,19 +397,41 @@ def register_tools(mcp: MCPServer) -> None:
                 "update_wiki_page로 수정하세요."
             )
         photo_count = (1 if representative_image else 0) + len(gallery_images or [])
-        photo_decision = "skip"
+        photo = _photo_result("skip", error_code=None, correlation_id=None)
         if photo_count and ctx is not None:
-            photo_decision = await _photos_allowed(
+            photo = await _photos_allowed(
                 ctx,
                 photo_count,
                 "한 장은 정보 상자 사진으로, 나머지는 갤러리에 들어갑니다.",
             )
+        # 확인 창을 열 수 없으면 사용자 거절이 아니다. 사진을 요청한 새 문서는 저장하지 않는다.
+        if photo["decision"] == "approval_unavailable":
+            return {
+                "saved": False,
+                "page_title": title,
+                "photos_included": False,
+                "photo_decision": photo["decision"],
+                "error_code": photo["error_code"],
+                "correlation_id": photo["correlation_id"],
+                "message": "사진 확인 창을 열 수 없어 문서를 저장하지 않았습니다.",
+            }
+        image_policy = "required" if photo_count else "allow_without_photo"
+        if photo_count and photo["decision"] != "allow" and image_policy == "required":
+            return {
+                "saved": False,
+                "page_title": title,
+                "photos_included": False,
+                "photo_decision": photo["decision"],
+                "error_code": photo["error_code"],
+                "correlation_id": photo["correlation_id"],
+                "message": "대표 사진을 확인하지 못해 문서를 저장하지 않았습니다.",
+            }
         rep_payload = (
             download_chatgpt_image(representative_image.model_dump())
-            if representative_image and photo_decision == "allow"
+            if representative_image and photo["decision"] == "allow"
             else None
         )
-        gallery_payloads = _download_images(gallery_images) if photo_decision == "allow" else []
+        gallery_payloads = _download_images(gallery_images) if photo["decision"] == "allow" else []
 
         uploaded_rep = None
         if rep_payload:
@@ -411,8 +462,11 @@ def register_tools(mcp: MCPServer) -> None:
             "saved": True,
             "representative_image": uploaded_rep,
             "gallery_images": uploaded_gallery,
-            "photos_included": photo_decision == "allow" and bool(uploaded_rep or uploaded_gallery),
-            "photo_decision": photo_decision,
+            "photos_included": photo["decision"] == "allow"
+            and bool(uploaded_rep or uploaded_gallery),
+            "photo_decision": photo["decision"],
+            "error_code": photo["error_code"],
+            "correlation_id": photo["correlation_id"],
         }
 
     @mcp.tool(
@@ -432,24 +486,32 @@ def register_tools(mcp: MCPServer) -> None:
         """
         session = _write_session()
         title = _required_title(page_title)
-        photo_decision = "skip"
+        photo = _photo_result("skip", error_code=None, correlation_id=None)
         if images and ctx is not None:
-            photo_decision = await _photos_allowed(
+            photo = await _photos_allowed(
                 ctx,
                 len(images),
                 "정보 상자가 비어 있으면 첫 사진을 넣고, 나머지는 갤러리에 추가합니다.",
             )
-        filenames = (
-            _upload_gallery(session, title, _download_images(images))
-            if photo_decision == "allow"
-            else []
-        )
+        reports: list[dict] = []
+        if photo["decision"] == "allow":
+            reports = upload_gallery_reports(
+                _download_images(images),
+                page_title=title,
+                task_id=UPLOAD_TASK_ID,
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+            )
+        filenames = [item["filename"] for item in reports if item.get("filename")]
         return {
             "page_title": title,
             "filenames": filenames,
+            "files": reports,
             "uploaded": len(filenames),
             "photos_included": bool(filenames),
-            "photo_decision": photo_decision,
+            "photo_decision": photo["decision"],
+            "error_code": photo["error_code"],
+            "correlation_id": photo["correlation_id"],
         }
 
     @mcp.tool(title="Update SFFWiki page", annotations=WRITE_REPLACE)

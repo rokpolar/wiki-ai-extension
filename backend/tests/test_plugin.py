@@ -562,8 +562,43 @@ def test_photos_allowed_follows_the_confirmation_dialog():
         _photos_allowed(Ctx(AcceptedElicitation(data=PhotoConsent(decision="allow"))), 2, "갤러리")
     )
     skipped = asyncio.run(_photos_allowed(Ctx(DeclinedElicitation()), 2, "갤러리"))
-    assert allowed == "allow"
-    assert skipped == "skip"
+    assert allowed["decision"] == "allow"
+    assert allowed["error_code"] is None
+    assert skipped["decision"] == "user_declined"
+    assert skipped["error_code"] == "user_declined"
+    assert skipped["decision"] != "approval_unavailable"
+
+
+def test_elicit_failure_is_not_a_user_decline():
+    from mcp.shared.exceptions import MCPError
+
+    from app.plugin.tools import _photos_allowed
+
+    class Ctx:
+        async def elicit(self, message, schema):
+            raise MCPError(-32603, "no back channel")
+
+    result = asyncio.run(_photos_allowed(Ctx(), 1, "정보 상자"))
+    assert result["decision"] == "approval_unavailable"
+    assert result["error_code"] == "approval_unavailable"
+    assert result["correlation_id"]
+
+
+def test_chatgpt_file_schema_matches_the_server_object():
+    """모델 화면의 경로 문자열과 서버 스키마의 파일 객체는 다른 층이다.
+
+    서버 inputSchema는 download_url과 file_id를 가진 객체여야 한다.
+    """
+    from app.plugin.main import mcp
+
+    parameters = mcp._tool_manager._tools["upload_wiki_images"].parameters
+    file_schema = parameters["$defs"]["ChatGPTFile"]
+    assert file_schema["type"] == "object"
+    assert "download_url" in file_schema["properties"]
+    assert "file_id" in file_schema["properties"]
+    assert parameters["properties"]["images"]["items"]["$ref"].endswith("ChatGPTFile")
+    create = mcp._tool_manager._tools["create_wiki_page"].parameters
+    assert create["$defs"]["ChatGPTFile"]["type"] == "object"
 
 
 def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):

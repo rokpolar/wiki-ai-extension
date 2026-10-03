@@ -41,7 +41,7 @@ If a revision conflict occurs, read the page again and re-apply the same placeme
 
 Photos:
 - If the user attached photos of the subject, pass them to the tool. Do not ask again in chat first; the server opens a confirmation dialog and uploads only after the user allows it.
-- On a new page, pass the clearest subject photo as representative_image and the rest as gallery_images. If the user allows them, the server fills the template photo field and adds a gallery section. If they decline, the page is saved without those files.
+- On a new page, pass the clearest subject photo as representative_image and the rest as gallery_images. If the user allows them, the server fills the template photo field and adds a gallery section. If they decline, or the confirmation dialog is unavailable, the new page is not saved. approval_unavailable is not a user decline.
 - On an existing page, call upload_wiki_images before update_wiki_page. Use returned filenames only when photos_included is true. If the infobox photo field is empty, set it to the first filename. Put the rest in == 갤러리 ==, before 각주, 같이 보기, or 외부 링크. A photo that illustrates one section may also be embedded there as [[파일:이름|thumb|설명]].
 - Do not replace an infobox photo that already has a file unless the user asked to change it.
 - Omit a photo when the user already said to leave it out, or when it is clearly unrelated (a chat screenshot, a UI capture, or another article).

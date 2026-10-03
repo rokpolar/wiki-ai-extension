@@ -19,6 +19,12 @@ Never invent infobox facts or body sentences that are not supported by the user 
 DCInside: if the user gives a gall.dcinside.com post URL, call read_dcinside_post and use its title and body_text.
 Do not use fetch_source_url for those links. Other public pages may use fetch_source_url.
 
+Before creating a product page, call find_matching_product_page. Edit the exact or probable
+match instead of creating a duplicate. For a product URL, prefer fetch_product_source or
+extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
+bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
+candidates, not files to upload, unless the user allows an upload through the photo dialog.
+
 Follow the user's command. Create a page with create_wiki_page only when they want a new page and that title
 does not already exist. Edit with get_wiki_page then update_wiki_page when they want a change, or when the
 target page already exists. If they only share a source and do not say which, search for an existing page on
@@ -30,7 +36,15 @@ When editing, place new information where it belongs in the current article:
 - Do not paste the source as a new block at the bottom, and do not replace the page with only the new text.
 - If no heading fits, add one new section before trailing sections such as 갤러리, 각주, 같이 보기, 외부 링크.
 - Change an infobox field only when the source states that fact. Leave other fields, categories, and references as they are.
+- The infobox photo parameter is not one of those facts. Photos the user attached, or photos they asked to use, belong in the article.
 If a revision conflict occurs, read the page again and re-apply the same placement.
+
+Photos:
+- If the user attached photos of the subject, pass them to the tool. Do not ask again in chat first; the server opens a confirmation dialog and uploads only after the user allows it.
+- On a new page, pass the clearest subject photo as representative_image and the rest as gallery_images. If the user allows them, the server fills the template photo field and adds a gallery section. If they decline, the page is saved without those files.
+- On an existing page, call upload_wiki_images before update_wiki_page. Use returned filenames only when photos_included is true. If the infobox photo field is empty, set it to the first filename. Put the rest in == 갤러리 ==, before 각주, 같이 보기, or 외부 링크. A photo that illustrates one section may also be embedded there as [[파일:이름|thumb|설명]].
+- Do not replace an infobox photo that already has a file unless the user asked to change it.
+- Omit a photo when the user already said to leave it out, or when it is clearly unrelated (a chat screenshot, a UI capture, or another article).
 """
 
 auth = AuthSettings(
@@ -79,10 +93,12 @@ def _require_read_scope_only(starlette_app) -> None:
 
 def create_app():
     """ASGI 앱을 만든다. 호출할 때마다 새 MCP 세션 매니저(수명 주기)를 가진 앱이 생긴다."""
+    # 세션 스트림이어야 도구 실행 중에 elicitation 확인 창을 띄우고 답을 받을 수 있다.
+    # JSON 한 번으로 끝나는 stateless 모드에는 그 왕복 채널이 없다. 워커는 1개여야 세션이 유지된다.
     starlette_app = mcp.streamable_http_app(
         streamable_http_path="/mcp",
-        json_response=True,
-        stateless_http=True,
+        json_response=False,
+        stateless_http=False,
         host="0.0.0.0",
     )
     _require_read_scope_only(starlette_app)

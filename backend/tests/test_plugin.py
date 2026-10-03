@@ -499,6 +499,28 @@ def test_chatgpt_image_mime_comes_from_signature(monkeypatch):
     assert image["mime"] == "image/png"
 
 
+def test_photos_allowed_follows_the_confirmation_dialog():
+    from mcp.server.elicitation import AcceptedElicitation, DeclinedElicitation
+
+    from app.plugin.tools import PhotoConsent, _photos_allowed
+
+    class Ctx:
+        def __init__(self, result):
+            self.result = result
+
+        async def elicit(self, message, schema):
+            assert schema is PhotoConsent
+            assert "2장" in message
+            return self.result
+
+    allowed = asyncio.run(
+        _photos_allowed(Ctx(AcceptedElicitation(data=PhotoConsent(decision="allow"))), 2, "갤러리")
+    )
+    skipped = asyncio.run(_photos_allowed(Ctx(DeclinedElicitation()), 2, "갤러리"))
+    assert allowed == "allow"
+    assert skipped == "skip"
+
+
 def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):
     from app.integrations.mediawiki.revisions import PageSnapshot
     from app.plugin.main import mcp

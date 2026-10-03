@@ -6,6 +6,7 @@ from bs4 import BeautifulSoup
 
 from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
 from app.integrations.http import FetchError, fetch
+from app.sources.errors import fetch_failure, http_failure
 
 MIN_CHARS = 1000
 MAX_CHARS = 60000
@@ -36,10 +37,20 @@ def extract_dcinside_post(url: str, max_chars: int = 30000) -> dict:
 
 
 def fetch_page_text(url: str, max_chars: int = 30000) -> dict:
-    """공개 웹 페이지를 받아(SSRF 방어) 스크립트·스타일을 뺀 읽을 수 있는 텍스트를 반환한다."""
-    result = fetch(url.strip())
+    """공개 웹 페이지를 받아 읽을 수 있는 텍스트를 반환한다.
+
+    원격 차단·타임아웃·DNS 실패는 예외 대신 success=false 결과로 돌려 호출자가 배치를 계속하게 한다.
+    """
+    target = url.strip()
+    try:
+        result = fetch(target)
+    except FetchError as exc:
+        return fetch_failure(target, exc)
     if result.status < 200 or result.status >= 300:
-        raise FetchError("FETCH_HTTP_ERROR", f"원문 요청 실패: HTTP {result.status}")
+        failure = http_failure(result.url or target, result.status)
+        if result.status in {401, 403, 406, 468}:
+            failure["message"] = "Remote server blocked automated access."
+        return failure
     soup = BeautifulSoup(result.text, "html.parser")
     for node in soup(_NON_TEXT_TAGS):
         node.decompose()
@@ -47,6 +58,7 @@ def fetch_page_text(url: str, max_chars: int = 30000) -> dict:
     text = "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
     body, truncated = _clip(text, max_chars)
     return {
+        "success": True,
         "requested_url": url,
         "final_url": result.url,
         "title": title,

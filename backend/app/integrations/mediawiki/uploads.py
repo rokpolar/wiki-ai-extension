@@ -12,16 +12,19 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import io
 import logging
 import re
 import secrets
 import unicodedata
+from datetime import UTC, datetime
 
 import mwclient
 import mwclient.errors
 
 from app.integrations.mediawiki.errors import WikiPermissionError
+from app.integrations.mediawiki.revisions import get_page_snapshot, update_page
 from app.integrations.mediawiki.site import user_site
 
 logger = logging.getLogger(__name__)
@@ -144,26 +147,45 @@ def _duplicate_name(warnings: dict) -> str | None:
     return None
 
 
-def _upload(site: mwclient.Site, content: bytes, filename: str, comment: str) -> str:
+def _upload(
+    site: mwclient.Site,
+    content: bytes,
+    filename: str,
+    comment: str,
+    description: str | None = None,
+    upload_state: dict | None = None,
+) -> str:
     """덮어쓰지 않고 업로드한다 (ignorewarnings 없음). 실제로 쓰게 된 위키 파일명을 반환한다."""
     name = filename
     for _ in range(_MAX_NAME_ATTEMPTS):
         result = _upload_result(
-            site.upload(io.BytesIO(content), filename=name, comment=comment, ignore=False)
+            site.upload(
+                io.BytesIO(content),
+                filename=name,
+                comment=comment,
+                ignore=False,
+                **({"description": description} if description is not None else {}),
+            )
         )
         status = result.get("result")
         if status == "Success":
+            if upload_state is not None:
+                upload_state["status"] = "uploaded"
             return str(result.get("filename") or name)
         if status != "Warning":
             raise UploadRejected(f"알 수 없는 업로드 응답: {status or result}")
 
         warnings = set((result.get("warnings") or {}).keys())
-        if warnings & _IDENTICAL_WARNINGS:
+        if warnings and warnings <= _IDENTICAL_WARNINGS:
+            if upload_state is not None:
+                upload_state["status"] = "reused"
             # 같은 이름·같은 내용의 파일이 이미 있다 — 새 판을 만들지 않고 그대로 쓴다
             return name
         if warnings == {"duplicate"}:
             # 같은 내용의 파일이 다른 이름으로 이미 있다 — 그 파일을 쓴다
             if existing := _duplicate_name(result.get("warnings") or {}):
+                if upload_state is not None:
+                    upload_state["status"] = "reused"
                 return existing
         if warnings and warnings <= _RETRYABLE_WARNINGS | {"duplicate"}:
             # 이름만 문제다 — 기존 파일을 건드리지 않고 다른 이름으로 다시 시도한다
@@ -185,6 +207,59 @@ def _decode(image: dict) -> bytes:
     return base64.b64decode(image.get("base64") or "")
 
 
+def provenance_wikitext(page_title: str, provenance: dict, content: bytes) -> str:
+    """일반 wikitext 사용. 새 틀을 만들지 않고 외부 입력은 모두 literal로 escape한다."""
+
+    def literal(value):
+        return (
+            html.escape(str(value or ""), quote=True)
+            .replace("[", "&#91;")
+            .replace("]", "&#93;")
+            .replace("{", "&#123;")
+            .replace("}", "&#125;")
+            .replace("|", "&#124;")
+            .replace("\n", " ")
+            .replace("\r", " ")
+        )
+
+    values = {
+        "대상 제품": page_title,
+        "원본 출처": provenance["source_page_url"],
+        "원본 이미지": provenance["image_url"],
+        "저작자/권리자": provenance["rights_holder"],
+        "라이선스": provenance.get("license_name") or provenance["reuse_basis_type"],
+        "라이선스 URL": provenance.get("license_url"),
+        "이용 근거": provenance["reuse_basis"],
+        "저작자 표시": provenance.get("attribution_text"),
+        "변경 여부": provenance.get("changes", "none"),
+        "확인일": datetime.now(UTC).date().isoformat(),
+        "SHA256": hashlib.sha256(content).hexdigest(),
+    }
+    return "== 파일 정보 ==\n" + "\n".join(
+        f"* {key}: {literal(value)}" for key, value in values.items()
+    )
+
+
+def _ensure_provenance(
+    name: str, description: str, *, wiki_cookies: dict, wiki_username: str
+) -> bool:
+    """설명을 다시 읽고 확인한다. 중복 파일은 기존 설명을 보존하며 revision lock으로 추가한다."""
+    current = get_page_snapshot(f"File:{name}", wiki_cookies=wiki_cookies)
+    if description in current.wikitext:
+        return True
+    if not current.exists or current.revision_id is None:
+        return False
+    saved = update_page(
+        f"File:{name}",
+        current.wikitext.rstrip() + "\n\n" + description,
+        base_revision_id=current.revision_id,
+        summary="이미지 출처 및 재사용 근거 기록",
+        wiki_cookies=wiki_cookies,
+        wiki_username=wiki_username,
+    )
+    return description in saved.wikitext
+
+
 def upload_representative_image(
     image: dict,
     *,
@@ -192,24 +267,64 @@ def upload_representative_image(
     task_id: str,
     wiki_cookies: dict | None,
     wiki_username: str | None,
-) -> str | None:
-    """대표 이미지를 올리고 파일명을 반환한다. 위키 세션이 없으면 None."""
+    provenance: dict | None = None,
+) -> str | dict | None:
+    """기존 호출은 str/None, provenance 호출은 파일명 및 별도 설명 기록 상태를 반환한다.
+
+    외부 후보는 반드시 검증된 provenance를 전달한다. 첨부파일은 nullable을 유지한다.
+    """
     if not wiki_cookies:
         return None
     content = _decode(image)
+    original = image.get("filename")
+    if provenance is not None:
+        model = _safe_filename_part(page_title)
+        if not original or model.casefold() not in _safe_filename_part(original).casefold():
+            original = f"{model}_{original or 'image'}"
     filename = sanitize_upload_filename(
         page_title,
         image.get("mime", "image/jpeg"),
-        image.get("filename"),
+        original,
         content=content,
         task_id=task_id,
     )
     comment = f"AI extension 대표 이미지 [{wiki_username or '?'}] (task={task_id})"
+    description = None
+    if provenance is not None:
+        if provenance.get("rights_status") != "verified" or any(
+            not provenance.get(key)
+            for key in (
+                "source_page_url",
+                "image_url",
+                "rights_holder",
+                "reuse_basis",
+                "reuse_basis_type",
+            )
+        ):
+            raise WikiPermissionError("외부 이미지 재사용 권리가 확인되지 않았습니다.")
+        description = provenance_wikitext(page_title, provenance, content)
     try:
-        return _upload(user_site(wiki_cookies), content, filename, comment)
+        upload_state = {}
+        name = _upload(
+            user_site(wiki_cookies), content, filename, comment, description, upload_state
+        )
+        if description is None:
+            return name
+        try:
+            written = _ensure_provenance(
+                name, description, wiki_cookies=wiki_cookies, wiki_username=wiki_username
+            )
+        except Exception:
+            # File bytes may already exist; report partial failure without leaking cookies/URLs.
+            written = False
+        return {
+            "filename": name,
+            "upload_status": upload_state["status"],
+            "provenance_status": "written" if written else "failed",
+        }
     except mwclient.errors.APIError as exc:
         raise WikiPermissionError(f"대표 이미지 업로드 실패: {_api_error_detail(exc)}") from exc
-    except UploadRejected as exc:
+    except (UploadRejected, mwclient.errors.InsufficientPermission) as exc:
         raise WikiPermissionError(f"대표 이미지 업로드 실패: {exc}") from exc
 
 

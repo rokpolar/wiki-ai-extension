@@ -14,6 +14,10 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 REDACTED = "[redacted]"
+# Temporary file URLs must not leak when nested in a different field or truncated JSON.
+_TEMP_FILE_URL_RE = re.compile(
+    r"https?://(?:[\w.-]+\.)?(?:oaiusercontent\.com|files\.openai\.com)/[^\s\"<>]*", re.I
+)
 # 값을 전혀 남기지 않는 필드
 PASSWORD_FIELDS = frozenset({"password"})
 # 값 대신 지문(sha256 앞 12자리 + 길이)을 남기는 필드
@@ -50,6 +54,8 @@ def fingerprint(value: str) -> str:
 
 def mask(value: Any, key: str | None = None) -> Any:
     """키 이름을 보고 비밀값을 지운다. 숫자(JSON-RPC error code 등)는 그대로 둔다."""
+    if isinstance(value, str):
+        value = _TEMP_FILE_URL_RE.sub(REDACTED, value)
     name = key.lower() if isinstance(key, str) else None
     if name in PASSWORD_FIELDS:
         return REDACTED
@@ -70,6 +76,7 @@ def mask(value: Any, key: str | None = None) -> Any:
 
 def redact_text(text: str) -> str:
     """파싱할 수 없는(잘렸거나 형식이 다른) 본문에서 비밀 필드 값을 지운다."""
+    text = _TEMP_FILE_URL_RE.sub(REDACTED, text)
     text = _JSON_SECRET_RE.sub(rf'\1"{REDACTED}"', text)
     return _FORM_SECRET_RE.sub(rf"\1\2{REDACTED}", text)
 

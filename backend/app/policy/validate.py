@@ -131,7 +131,10 @@ def _violations(wikitext: str, *, template_name: str | None, image_param: str | 
             value = str(param.value).strip()
             if not value:
                 continue
-            if image_param and name == image_param and not normalize_file_name(value):
+            if (
+                name in {"사진", "대표사진", "대표 사진", "image", "photo", "썸네일"}
+                or (image_param and name == image_param)
+            ) and not normalize_file_name(value):
                 found.append(
                     _issue("infobox_image_not_filename", f"'{name}'에 파일명이 아닌 값", field=name)
                 )

@@ -200,3 +200,11 @@ cd backend
 
 - `audit_part_templatedata.py`, `create_tabletpc_wiki_pages.py`: `backend`에서 `.venv/bin/python ../tools/<스크립트>`로 실행하며 `backend/.env`의 위키 설정을 씁니다. `create_tabletpc_wiki_pages.py`는 Bot Password 계정(`MW_APPROVAL_*`)이 필요합니다.
 - `create_review_wiki_pages.py`, `setup_dev_journal_pages.py`: 서버에서 `sffwiki` 컨테이너에 직접 명령을 실행합니다.
+
+### 대표 이미지 업로드 정책과 검증
+
+사진 업로드는 ChatGPT의 write-action 보호를 사용하며, 검증된 외부 이미지 업로드는
+MCP elicitation에 의존하지 않습니다. 출처 표시는 재사용 허가를 대체하지 않습니다.
+[라이선스 정책](docs/image-license-policy.md),
+[변경 이유·migration·회귀 테스트 및 실제 ChatGPT 확인 절차](docs/image-upload-change.md),
+[배포 후 Plugin Refresh](docs/plugin-tool-refresh.md)를 참조하세요.

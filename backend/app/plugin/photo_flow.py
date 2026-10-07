@@ -1,12 +1,4 @@
-"""사진 허가, 내려받기·검사, 업로드, 업로드 후 확인을 파일별 상태로 처리한다.
-
-상태: candidate, awaiting_approval, downloaded, validated, uploaded, reused, verified, failed.
-오류: approval_unavailable, user_declined, source_blocked, download_timeout, invalid_image,
-file_too_large, upload_denied, upload_warning, verification_failed.
-
-허가는 확인 창의 답이나 사용자가 확인 창에서 만든 사전 승인으로만 정한다.
-모델이 넘긴 인자로는 허가하지 않는다.
-"""
+"""이미지 검사와 업로드 후 확인. 사진 write confirmation은 MCP host가 담당한다."""
 
 from __future__ import annotations
 
@@ -30,23 +22,6 @@ _ELICIT_FAILURES = (MCPError, ValueError, RuntimeError)
 ALLOWED = frozenset({"allow", "preapproved"})
 
 
-class PhotoConsent(BaseModel):
-    """확인 창에서 사진 업로드 여부를 고른다."""
-
-    decision: Literal["allow", "skip"] = Field(
-        description="allow는 사진을 위키에 올리고, skip은 올리지 않습니다."
-    )
-
-
-class ExternalImageConsent(BaseModel):
-    """외부 이미지는 업로드 허가와 재사용 근거 확인을 따로 받는다."""
-
-    decision: Literal["allow", "skip"] = Field(description="allow는 이 이미지를 위키에 올립니다.")
-    rights_reviewed: bool = Field(
-        description="권리자와 재사용 근거를 확인했으면 true입니다. 공식 사이트라는 사실만으로는 부족합니다."
-    )
-
-
 class PreapprovalConsent(BaseModel):
     """예약 작업용 사전 승인을 만들지 고른다."""
 
@@ -60,34 +35,12 @@ def decision(value: str, *, error_code: str | None = None, **extra) -> dict:
 async def ask_photo_approval(
     ctx: Context | None, *, owner: str, count: int, placement: str
 ) -> dict:
-    """확인 창으로 허가를 받는다. 창을 열 수 없으면 사용자가 만든 사전 승인만 본다."""
-    if count <= 0:
-        return decision("skip", correlation_id=None)
-    correlation_id = secrets.token_hex(8)
-    if ctx is not None:
-        try:
-            result = await ctx.elicit(
-                f"위키에 사진 {count}장을 올릴까요? {placement} 거절하면 파일은 올리지 않습니다.",
-                PhotoConsent,
-            )
-        except _ELICIT_FAILURES as exc:
-            note(
-                "photo_elicit_failed", correlation_id=correlation_id, error_type=type(exc).__name__
-            )
-        else:
-            if result.action == "accept" and result.data.decision == "allow":
-                return decision("allow", correlation_id=correlation_id)
-            return decision(
-                "user_declined", error_code="user_declined", correlation_id=correlation_id
-            )
-    approval = store.consume_preapproval(owner, source="attachment", namespace=0, count=count)
-    if approval:
-        return decision(
-            "preapproved", correlation_id=correlation_id, approval_id=approval["approval_id"]
-        )
-    return decision(
-        "approval_unavailable", error_code="approval_unavailable", correlation_id=correlation_id
-    )
+    """호환용: 명시적인 write tool 호출 확인은 host에 맡긴다.
+
+    This helper is called only after OAuth/group/rate-limit checks in write tools.
+    It does not attest ownership or grant any server permission.
+    """
+    return decision("allow" if count > 0 else "skip", correlation_id=None)
 
 
 def prepare_attachment(file_info: dict) -> tuple[dict | None, dict]:
@@ -119,15 +72,39 @@ def prepare_attachment(file_info: dict) -> tuple[dict | None, dict]:
 def upload_and_verify(payload: dict, report: dict, **upload_kwargs) -> dict:
     """대표 이미지 하나를 올리고 imageinfo로 확인한다."""
     try:
-        name = upload_representative_image(payload, **upload_kwargs)
+        uploaded = upload_representative_image(payload, **upload_kwargs)
+        if isinstance(uploaded, dict):
+            report = {**report, **uploaded}
+            name = uploaded.get("filename")
+        else:
+            name = uploaded
     except WikiPermissionError as exc:
         code = "upload_warning" if "경고" in str(exc) else "upload_denied"
         return {**report, "status": "failed", "error_code": code, "message": str(exc)}
     if not name:
         return {**report, "status": "failed", "error_code": "upload_denied"}
     checked = verify_wiki_file(name)
-    if checked["status"] != "verified":
-        return {**report, "status": "failed", "error_code": "verification_failed", "filename": name}
+    if checked["status"] != "verified" or any(
+        payload.get(key) is not None and checked.get(key) != payload[key]
+        for key in ("mime", "width", "height")
+    ):
+        return {
+            **report,
+            "status": "failed",
+            "file_status": "failed",
+            "error_code": "provenance_write_failed"
+            if isinstance(uploaded, dict) and uploaded.get("provenance_status") != "written"
+            else "verification_failed",
+            "filename": name,
+        }
+    if isinstance(uploaded, dict) and uploaded.get("provenance_status") != "written":
+        return {
+            **report,
+            **checked,
+            "status": "failed",
+            "file_status": "verified",
+            "error_code": "provenance_write_failed",
+        }
     return {**report, **checked, "status": "verified"}
 
 
@@ -143,36 +120,6 @@ def verify_gallery_reports(reports: list[dict]) -> list[dict]:
         else:
             out.append({**item, "status": "failed", "error_code": "verification_failed"})
     return out
-
-
-async def ask_external_upload(ctx: Context | None, candidate: dict) -> dict:
-    """외부 이미지는 사전 승인으로 대신하지 않는다. 확인 창에서 재사용 근거까지 확인한다."""
-    correlation_id = secrets.token_hex(8)
-    if ctx is None:
-        return decision(
-            "approval_unavailable", error_code="approval_unavailable", correlation_id=correlation_id
-        )
-    try:
-        result = await ctx.elicit(
-            "외부 이미지를 위키에 올릴까요?\n"
-            f"출처 페이지: {candidate['source_page_url']}\n"
-            f"권리자·제공자: {candidate['rights_holder']}\n"
-            f"재사용 근거: {candidate['reuse_basis']}\n"
-            f"제품 일치 근거: {candidate['match_evidence']}",
-            ExternalImageConsent,
-        )
-    except _ELICIT_FAILURES as exc:
-        note("external_elicit_failed", correlation_id=correlation_id, error_type=type(exc).__name__)
-        return decision(
-            "approval_unavailable", error_code="approval_unavailable", correlation_id=correlation_id
-        )
-    if (
-        result.action == "accept"
-        and result.data.decision == "allow"
-        and result.data.rights_reviewed
-    ):
-        return decision("allow", correlation_id=correlation_id)
-    return decision("user_declined", error_code="user_declined", correlation_id=correlation_id)
 
 
 class PublishConsent(BaseModel):

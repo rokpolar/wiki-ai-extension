@@ -143,6 +143,19 @@ CREATE TABLE IF NOT EXISTS orphan_uploads (
 """
 
 
+_IMAGE_COLUMNS = {
+    "reuse_basis_type": "TEXT NOT NULL DEFAULT 'unknown'",
+    "license_name": "TEXT NOT NULL DEFAULT ''",
+    "license_url": "TEXT NOT NULL DEFAULT ''",
+    "attribution_text": "TEXT NOT NULL DEFAULT ''",
+    "rights_status": "TEXT NOT NULL DEFAULT 'needs_review'",
+    "rights_evidence": "TEXT NOT NULL DEFAULT ''",
+    "changes": "TEXT NOT NULL DEFAULT 'none'",
+    "provenance_status": "TEXT",
+    "uploaded_at": "REAL",
+}
+
+
 def _path() -> str:
     return settings.PLUGIN_DB_PATH
 
@@ -157,6 +170,11 @@ def connect():
         conn.row_factory = sqlite3.Row
         try:
             conn.executescript(_SCHEMA)
+            # Additive migration: legacy approvals never become verified rights.
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(image_candidates)")}
+            for name, declaration in _IMAGE_COLUMNS.items():
+                if name not in columns:
+                    conn.execute(f"ALTER TABLE image_candidates ADD COLUMN {name} {declaration}")
             yield conn
             conn.commit()
         finally:
@@ -182,6 +200,8 @@ def save_image_candidate(record: dict) -> dict:
         "height": None,
         "sha256": None,
         "wiki_filename": None,
+        "uploaded_at": None,
+        "provenance_status": None,
         **record,
     }
     columns = ", ".join(row)

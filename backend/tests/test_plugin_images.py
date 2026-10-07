@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from mcp.server.elicitation import AcceptedElicitation, DeclinedElicitation
 from mcp.shared.exceptions import MCPError
 
 from app.content.image_check import inspect_image
@@ -36,7 +35,7 @@ class _Ctx:
 
 
 def _allow():
-    return AcceptedElicitation(data=photo_flow.PhotoConsent(decision="allow"))
+    return None  # Upload write confirmation is handled by the host.
 
 
 # ─── 이미지 바이트 검사 ──────────────────────────────────────────────────────
@@ -72,24 +71,11 @@ def test_oversized_bytes_and_pixels_are_rejected():
 # ─── 허가 ───────────────────────────────────────────────────────────────────
 
 
-def test_dialog_failure_is_not_a_decline_and_not_an_allow():
-    unavailable = asyncio.run(
-        photo_flow.ask_photo_approval(
-            _Ctx(error=MCPError(-32603, "no back channel")), owner="alice", count=1, placement="x"
-        )
-    )
-    declined = asyncio.run(
-        photo_flow.ask_photo_approval(
-            _Ctx(DeclinedElicitation()), owner="alice", count=1, placement="x"
-        )
-    )
-    allowed = asyncio.run(
-        photo_flow.ask_photo_approval(_Ctx(_allow()), owner="alice", count=1, placement="x")
-    )
-    assert unavailable["decision"] == "approval_unavailable"
-    assert unavailable["correlation_id"]
-    assert declined["decision"] == "user_declined"
-    assert allowed["decision"] == "allow"
+def test_attachment_write_does_not_require_elicitation():
+    ctx = _Ctx(error=MCPError(-32603, "no back channel"))
+    result = asyncio.run(photo_flow.ask_photo_approval(ctx, owner="alice", count=1, placement="x"))
+    assert result["decision"] == "allow"
+    assert ctx.calls == 0
 
 
 def test_preapproval_requires_the_dialog_and_respects_limits():
@@ -97,12 +83,9 @@ def test_preapproval_requires_the_dialog_and_respects_limits():
     store.create_preapproval(
         "alice", scope={"sources": ["attachment"], "namespaces": [0]}, max_files=2, ttl_sec=3600
     )
-    first = asyncio.run(photo_flow.ask_photo_approval(None, owner="alice", count=2, placement="x"))
-    second = asyncio.run(photo_flow.ask_photo_approval(None, owner="alice", count=1, placement="x"))
-    other = asyncio.run(photo_flow.ask_photo_approval(None, owner="bob", count=1, placement="x"))
-    assert first["decision"] == "preapproved"
-    assert second["decision"] == "approval_unavailable"
-    assert other["decision"] == "approval_unavailable"
+    assert store.consume_preapproval("alice", source="attachment", namespace=0, count=2)
+    assert store.consume_preapproval("alice", source="attachment", namespace=0, count=1) is None
+    assert store.consume_preapproval("bob", source="attachment", namespace=0, count=1) is None
 
 
 def test_revoked_preapproval_is_not_used():
@@ -111,8 +94,7 @@ def test_revoked_preapproval_is_not_used():
     )
     assert store.revoke_preapproval(row["approval_id"], "bob") is False
     assert store.revoke_preapproval(row["approval_id"], "alice") is True
-    result = asyncio.run(photo_flow.ask_photo_approval(None, owner="alice", count=1, placement="x"))
-    assert result["decision"] == "approval_unavailable"
+    assert store.consume_preapproval("alice", source="attachment", namespace=0, count=1) is None
 
 
 # ─── 외부 이미지 URL ─────────────────────────────────────────────────────────
@@ -132,8 +114,8 @@ def _candidate_kwargs(url: str = "https://maker.example/p.png") -> dict:
 def test_external_image_is_a_separate_pending_candidate(monkeypatch):
     monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png()))
     row = images.register_external_candidate("alice", **_candidate_kwargs())
-    assert row["status"] == "validated"
-    assert row["review_status"] == "pending_review"
+    assert row["status"] == "rights_review_required"
+    assert row["rights_status"] == "needs_review"
     assert "file_id" not in row
     assert store.get_image_candidate(row["candidate_id"], "bob") is None
 
@@ -183,19 +165,15 @@ def test_external_download_sends_no_cookies(monkeypatch):
     assert check["error_code"] == "source_blocked"
 
 
-def test_external_upload_needs_rights_review_in_the_dialog(monkeypatch):
-    candidate = {**_candidate_kwargs()}
-    declined_rights = AcceptedElicitation(
-        data=photo_flow.ExternalImageConsent(decision="allow", rights_reviewed=False)
-    )
-    result = asyncio.run(photo_flow.ask_external_upload(_Ctx(declined_rights), candidate))
-    assert result["decision"] == "user_declined"
-    store.create_preapproval(
-        "alice", scope={"sources": ["attachment"], "namespaces": [0]}, max_files=5, ttl_sec=3600
-    )
-    assert asyncio.run(photo_flow.ask_external_upload(None, candidate))["decision"] == (
-        "approval_unavailable"
-    )
+def test_external_upload_requires_rights_independently_of_host_confirmation(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png()))
+    row = images.register_external_candidate("alice", **_candidate_kwargs())
+    ctx = _Ctx(error=MCPError(-32603, "no back channel"))
+    fn = mcp._tool_manager._tools["upload_image_candidate"].fn
+    result = asyncio.run(fn(candidate_id=row["candidate_id"], page_title="T1", ctx=ctx))
+    assert result["error_code"] == "rights_review_required"
+    assert ctx.calls == 0
 
 
 # ─── 위키 파일 ─────────────────────────────────────────────────────────────
@@ -304,6 +282,8 @@ def _verified(monkeypatch, ok: bool = True):
                 "error_code": None,
                 "filename": normalize_file_name(name),
                 "mime": "image/png",
+                "width": 3,
+                "height": 5,
             }
         return {"status": "failed", "error_code": "verification_failed", "filename": name}
 
@@ -335,18 +315,19 @@ def test_required_policy_without_any_photo_does_not_create(monkeypatch):
     assert created == []
 
 
-def test_unavailable_dialog_does_not_publish_text_only(monkeypatch):
+def test_unavailable_dialog_does_not_block_attachment_upload(monkeypatch):
     created: list = []
     _create_env(monkeypatch, created=created)
+    _verified(monkeypatch)
     out = asyncio.run(
         tools_create(
             representative_image={"download_url": "https://f/x", "file_id": "1"},
             ctx=_Ctx(error=MCPError(-32603, "x")),
         )
     )
-    assert out["saved"] is False
-    assert out["photo_decision"] == "approval_unavailable"
-    assert created == []
+    assert out["saved"] is True
+    assert out["photo_decision"] == "allow"
+    assert "|사진=Rep_abc.png" in created[0]
 
 
 def test_verified_photo_is_written_and_referenced(monkeypatch):

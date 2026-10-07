@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import re
+import time
 from typing import Any, Literal
 
+import mwparserfromhell
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.context import Context
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.collection import queue as work_queue
 from app.collection.collector import mention_rows, post_status_counts
@@ -38,7 +41,10 @@ from app.integrations.mediawiki.revisions import (
     get_page_snapshot,
     update_page,
 )
-from app.integrations.mediawiki.uploads import upload_gallery_reports
+from app.integrations.mediawiki.uploads import (
+    REPRESENTATIVE_IMAGE_PARAM_CANDIDATES,
+    upload_gallery_reports,
+)
 from app.plugin import drafts as draft_service
 from app.plugin import photo_flow, store
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
@@ -48,6 +54,7 @@ from app.plugin.diagnostics import (
     runtime_diagnostics,
     tool_schema_version,
 )
+from app.plugin.image_rights import assess_rights
 from app.plugin.images import candidate_payload, register_external_candidate
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
 from app.plugin.sources import extract_dcinside_post, fetch_page_text
@@ -78,6 +85,9 @@ READ_EXTERNAL = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 WRITE_NEW = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
 )
+WRITE_EXTERNAL_IMAGE = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True
+)
 WRITE_REPLACE = ToolAnnotations(
     read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False
 )
@@ -88,6 +98,28 @@ class ChatGPTFile(BaseModel):
     file_id: str
     mime_type: str | None = None
     file_name: str | None = None
+
+
+class ImageRightsDetails(BaseModel):
+    """추가 권리 정보 입력. 일반 write confirmation과 독립된 schema."""
+
+    reuse_basis_type: Literal[
+        "creative_commons",
+        "public_domain",
+        "manufacturer_media_kit",
+        "explicit_permission",
+        "user_owned",
+        "unknown",
+    ]
+    rights_holder: str = Field(min_length=1)
+    reuse_basis: str = Field(min_length=1)
+    license_name: str = ""
+    license_url: str = ""
+    attribution_text: str = ""
+    ownership_statement: str = Field(
+        default="",
+        description="user_owned인 경우 본인이 이 이미지의 저작권자이며 SFFWiki 재사용을 허용한다는 선언을 직접 입력하세요.",
+    )
 
 
 class WikiSession(BaseModel):
@@ -345,15 +377,13 @@ def register_tools(mcp: MCPServer) -> None:
         Existing pages are never overwritten by this tool.
 
         Photo sources are separate:
-        - representative_image / gallery_images: ChatGPT attachments. The server asks the user
-          in a confirmation dialog before uploading.
+        - representative_image / gallery_images: ChatGPT attachments; host write-action protection applies.
         - existing_image_filename: a file already on the wiki (name only, no URL, no [[File:]]).
         - External URLs are not accepted here. Use register_external_image and
           upload_image_candidate, then pass the returned filename as existing_image_filename.
 
         image_policy=required saves the page only when a representative image is verified on
-        the wiki. approval_unavailable is not a user decline; a page that asked for photos is
-        not saved in that case.
+        the wiki. Image validation/upload failures remain separate from host confirmation.
         """
         session = _write_session()
         title = _required_title(page_title)
@@ -407,14 +437,6 @@ def register_tools(mcp: MCPServer) -> None:
                 count=len(attachments),
                 placement="한 장은 정보 상자 사진으로, 나머지는 갤러리에 들어갑니다.",
             )
-            if photo["decision"] not in photo_flow.ALLOWED:
-                status = (
-                    "awaiting_approval" if photo["decision"] == "approval_unavailable" else "failed"
-                )
-                image_reports.extend(
-                    {"source": "attachment", "status": status, "error_code": photo["error_code"]}
-                    for _ in attachments
-                )
 
         def _not_saved(message: str) -> dict:
             return {
@@ -428,8 +450,6 @@ def register_tools(mcp: MCPServer) -> None:
                 "message": message,
             }
 
-        if attachments and photo["decision"] == "approval_unavailable":
-            return _not_saved("사진 확인 창을 열 수 없어 문서를 저장하지 않았습니다.")
         if (
             image_policy == "required"
             and not representative_name
@@ -555,7 +575,7 @@ def register_tools(mcp: MCPServer) -> None:
         """Upload ChatGPT attachment images to SFFWiki and return their wiki filenames.
 
         If the user attached photos for an existing page, call this before update_wiki_page.
-        The server asks the user before uploading. Use returned filenames only when
+        ChatGPT applies write-action confirmation according to app permissions. Use returned filenames only when
         photos_included is true: the first file fills an empty infobox photo parameter, and
         the rest go in the gallery or in the section they illustrate. files lists each
         image with its own status and error_code. External URLs use register_external_image.
@@ -585,14 +605,6 @@ def register_tools(mcp: MCPServer) -> None:
                     )
                 )
             )
-        elif images:
-            status = (
-                "awaiting_approval" if photo["decision"] == "approval_unavailable" else "failed"
-            )
-            reports = [
-                {"source": "attachment", "status": status, "error_code": photo["error_code"]}
-                for _ in images
-            ]
         filenames = [item["filename"] for item in reports if item.get("status") == "verified"]
         return {
             "page_title": title,
@@ -615,7 +627,7 @@ def register_tools(mcp: MCPServer) -> None:
         _session()
         return {"source": "wiki_file", **verify_wiki_file(filename)}
 
-    @mcp.tool(title="Register external image candidate", annotations=READ_EXTERNAL)
+    @mcp.tool(title="Register external image candidate", annotations=WRITE_EXTERNAL_IMAGE)
     def register_external_image(
         product_id: str,
         source_page_url: str,
@@ -623,14 +635,27 @@ def register_tools(mcp: MCPServer) -> None:
         match_evidence: str,
         rights_holder: str,
         reuse_basis: str,
+        reuse_basis_type: Literal[
+            "creative_commons",
+            "public_domain",
+            "manufacturer_media_kit",
+            "explicit_permission",
+            "user_owned",
+            "unknown",
+        ] = "unknown",
+        license_name: str = "",
+        license_url: str = "",
+        attribution_text: str = "",
     ) -> dict:
         """Record a public image URL as a candidate and validate its bytes. Does not upload.
 
-        All fields are required. match_evidence says why this image shows this exact product
+        The first six fields are required. match_evidence says why this image shows this exact product
         and revision. reuse_basis is a stated license or permission, not just "official site".
-        review_status stays pending_review until the user confirms it in upload_image_candidate.
+        Source attribution is not permission. Supply image-specific license/permission evidence.
+        The server verifies it against the source page; unknown/NC rights remain needs_review.
+        A user_owned claim in model arguments alone cannot verify an external image.
         """
-        session = _session(WRITE_SCOPE)
+        session = _write_session()
         return register_external_candidate(
             session.username,
             product_id=product_id,
@@ -639,39 +664,137 @@ def register_tools(mcp: MCPServer) -> None:
             match_evidence=match_evidence,
             rights_holder=rights_holder,
             reuse_basis=reuse_basis,
+            reuse_basis_type=reuse_basis_type,
+            license_name=license_name,
+            license_url=license_url,
+            attribution_text=attribution_text,
         )
 
-    @mcp.tool(title="Upload external image candidate", annotations=WRITE_NEW)
+    @mcp.tool(title="Supply missing image rights information", annotations=WRITE_EXTERNAL_IMAGE)
+    async def review_image_candidate_rights(candidate_id: str, ctx: Context | None = None) -> dict:
+        """Collect missing license/permission information from the user via optional elicitation.
+
+        This is additional structured information, never upload confirmation. If the host
+        lacks elicitation, re-register with published evidence or attach a user-owned image.
+        A rights-verified candidate can upload without calling this tool.
+        """
+        session = _write_session()
+        candidate = store.get_image_candidate(candidate_id.strip(), session.username)
+        if not candidate:
+            raise ValueError("이미지 후보를 찾을 수 없습니다.")
+        if not candidate.get("sha256"):
+            return {
+                "candidate_id": candidate_id,
+                "status": "failed",
+                "error_code": candidate.get("error_code") or "invalid_image",
+            }
+        if candidate.get("rights_status") == "verified":
+            return {
+                "candidate_id": candidate_id,
+                "status": candidate["status"],
+                "rights_status": "verified",
+            }
+        if candidate.get("rights_status") == "rejected":
+            return {
+                "candidate_id": candidate_id,
+                "status": "rights_review_required",
+                "error_code": "rights_rejected",
+            }
+        if ctx is None:
+            return {
+                "candidate_id": candidate_id,
+                "status": "rights_review_required",
+                "error_code": "rights_information_unavailable",
+            }
+        try:
+            details = await ctx.elicit(
+                f"이미지의 라이선스/허가 근거를 입력하세요. 출처만으로는 허가되지 않습니다. {candidate['source_page_url']}",
+                ImageRightsDetails,
+            )
+        except photo_flow._ELICIT_FAILURES:
+            return {
+                "candidate_id": candidate_id,
+                "status": "rights_review_required",
+                "error_code": "rights_information_unavailable",
+            }
+        if details.action != "accept":
+            return {
+                "candidate_id": candidate_id,
+                "status": "rights_review_required",
+                "error_code": "rights_review_required",
+            }
+        fields = details.data.model_dump()
+        statement = fields.pop("ownership_statement")
+        merged = {**candidate, **fields}
+        if (
+            fields["reuse_basis_type"] == "user_owned"
+            and re.search(
+                r"I (?:own|hold) (?:the )?copyright|본인.{0,20}저작권자|제가.{0,20}저작권",
+                statement,
+                re.I,
+            )
+            and re.search(
+                r"(?:permit|allow).{0,30}SFFWiki|SFFWiki.{0,30}(?:허용|허가)", statement, re.I
+            )
+        ):
+            # This declaration arrives from the host's elicitation response, not model arguments.
+            rights = {
+                "rights_status": "verified",
+                "rights_evidence": f"User declaration by {session.username}: {statement}",
+            }
+        else:
+            rights = assess_rights(merged)
+        status = (
+            "validated"
+            if candidate.get("sha256") and rights["rights_status"] == "verified"
+            else "rights_review_required"
+        )
+        store.update_image_candidate(
+            candidate_id,
+            **fields,
+            **rights,
+            status=status,
+            error_code=None if status == "validated" else "rights_review_required",
+        )
+        return {"candidate_id": candidate_id, "status": status, **rights}
+
+    @mcp.tool(title="Upload external image candidate", annotations=WRITE_EXTERNAL_IMAGE)
     async def upload_image_candidate(
         candidate_id: str, page_title: str, ctx: Context | None = None
     ) -> dict:
-        """Upload a validated external image candidate after the user confirms it.
+        """Create a MediaWiki file and write its source/license description (write action).
 
-        The confirmation dialog shows the source, rights holder, and reuse basis. Pre-approvals
-        do not cover external images. The image is downloaded again and must match the hash
-        recorded at registration. Returns a verified wiki filename for the infobox.
+        ChatGPT applies its app permission/confirmation policy to this tool invocation.
+        No MCP elicitation is required. Server OAuth, account permissions, rate limit,
+        verified reuse rights, byte/hash inspection and imageinfo checks remain mandatory.
+        Use the verified filename with update_wiki_page only for an empty infobox photo.
         """
         session = _write_session()
         title = _required_title(page_title)
         candidate = store.get_image_candidate(candidate_id.strip(), session.username)
         if not candidate:
             raise ValueError("이미지 후보를 찾을 수 없습니다.")
-        if candidate["status"] != "validated":
+        if candidate["status"] == "failed" and not candidate.get("wiki_filename"):
+            return {
+                "candidate_id": candidate_id,
+                "status": "failed",
+                "error_code": candidate.get("error_code") or "invalid_image",
+            }
+        if candidate.get("rights_status") != "verified":
+            return {
+                "candidate_id": candidate_id,
+                "status": "rights_review_required",
+                "rights_status": candidate.get("rights_status", "needs_review"),
+                "error_code": "rights_review_required",
+            }
+        if candidate["status"] not in {"validated", "verified"} and not candidate.get(
+            "wiki_filename"
+        ):
             return {
                 "candidate_id": candidate_id,
                 "status": "failed",
                 "error_code": candidate["error_code"] or "invalid_image",
             }
-        approval = await photo_flow.ask_external_upload(ctx, candidate)
-        if approval["decision"] != "allow":
-            return {
-                "candidate_id": candidate_id,
-                "status": "awaiting_approval"
-                if approval["decision"] == "approval_unavailable"
-                else "failed",
-                **approval,
-            }
-        store.update_image_candidate(candidate_id, review_status="approved_by_user")
         payload, check = candidate_payload(candidate)
         if payload is None:
             store.update_image_candidate(
@@ -680,19 +803,28 @@ def register_tools(mcp: MCPServer) -> None:
             return {"candidate_id": candidate_id, **check}
         result = photo_flow.upload_and_verify(
             payload,
-            {"source": "external", "candidate_id": candidate_id},
+            {
+                "source": "external",
+                "candidate_id": candidate_id,
+                "source_page_url": candidate["source_page_url"],
+                "license": candidate["license_name"] or candidate["reuse_basis_type"],
+                "rights_status": candidate["rights_status"],
+            },
             page_title=title,
             task_id=UPLOAD_TASK_ID,
             wiki_cookies=session.wiki_cookies,
             wiki_username=session.username,
+            provenance=candidate,
         )
         store.update_image_candidate(
             candidate_id,
             status=result["status"],
             error_code=result.get("error_code"),
             wiki_filename=result.get("filename"),
+            provenance_status=result.get("provenance_status"),
+            uploaded_at=time.time() if result.get("filename") else None,
         )
-        return {**result, **approval}
+        return result
 
     @mcp.tool(title="Create upload pre-approval", annotations=WRITE_NEW)
     async def create_upload_preapproval(
@@ -1041,6 +1173,8 @@ def register_tools(mcp: MCPServer) -> None:
         base_revision_id: int,
         new_wikitext: str,
         edit_summary: str = "ChatGPT 문서 수정",
+        representative_image_filename: str = "",
+        template_name: str = "",
     ) -> dict:
         """Replace an existing page using optimistic revision locking.
 
@@ -1048,14 +1182,49 @@ def register_tools(mcp: MCPServer) -> None:
         saved first, this tool rejects the write instead of silently overwriting their work.
         new_wikitext is the full page. Insert new facts into the matching section and keep
         the rest of the article. This tool saves the text exactly as given, so write MediaWiki syntax.
+        To add a representative photo, pass representative_image_filename and template_name:
+        the server inserts only into an empty photo field, preserves existing photos, checks
+        the file before saving, and rereads and verifies the resulting infobox after saving.
         Include uploaded filenames in the infobox photo field when that field is empty, and in
         the gallery. Do not drop File: links that upload_wiki_images just returned.
         """
         session = _write_session()
         current = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
+        template_name = normalize_template_name(template_name).replace("_", " ")
+        image_name = None
+        image_param = None
+        if representative_image_filename:
+            image_name = normalize_file_name(representative_image_filename)
+            if not image_name or not template_name:
+                raise ValueError("검증된 위키 파일명과 template_name이 필요합니다.")
+            if current.revision_id != base_revision_id:
+                raise ValueError("편집 충돌: 최신 revision을 다시 읽으세요.")
+            checked = verify_wiki_file(image_name)
+            if checked["status"] != "verified":
+                return {"saved": False, "error_code": "verification_failed"}
+            image_param = find_representative_image_param(get_template_data(template_name))
+            old_fields = current_infobox(current.wikitext, template_name)
+            if any(
+                old_fields.get(key) for key in (*REPRESENTATIVE_IMAGE_PARAM_CANDIDATES, image_param)
+            ):
+                return {"saved": False, "error_code": "existing_image_preserved"}
+            code = mwparserfromhell.parse(new_wikitext)
+            matched = False
+            for template in code.filter_templates(recursive=False):
+                if (
+                    normalize_template_name(str(template.name)).replace("_", " ").casefold()
+                    == template_name.casefold()
+                ):
+                    template.add(image_param, image_name)
+                    matched = True
+                    break
+            if not matched:
+                raise ValueError("대표 이미지를 넣을 인포박스가 없습니다.")
+            new_wikitext = str(code)
         validation = validate_draft(
             new_wikitext,
-            template_name=None,
+            template_name=template_name or None,
+            image_param=image_param,
             mode="edit",
             base_wikitext=current.wikitext,
         )
@@ -1069,4 +1238,23 @@ def register_tools(mcp: MCPServer) -> None:
             wiki_cookies=session.wiki_cookies,
             wiki_username=session.username,
         )
+        if image_name:
+            checked = verify_wiki_file(image_name)
+            final = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
+            referenced = infobox_references_file(
+                final.wikitext, template_name, image_param, image_name
+            )
+            return {
+                **_snapshot_dict(final),
+                "saved": True,
+                "validation": validation,
+                "status": "verified"
+                if checked["status"] == "verified" and referenced
+                else "failed",
+                "image_verified": checked["status"] == "verified" and referenced,
+                "infobox_image_referenced": referenced,
+                "error_code": None
+                if checked["status"] == "verified" and referenced
+                else "verification_failed",
+            }
         return {**_snapshot_dict(snapshot), "saved": True, "validation": validation}

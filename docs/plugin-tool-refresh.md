@@ -25,8 +25,20 @@ GitHub `main`에 코드가 있어도 실행 중인 프로세스나 ChatGPT에 �
 `tools/list`와 ChatGPT 화면을 비교할 때는 새 대화의 `get_profile.tools`를 서버 기준으로
 쓴다. 모델이 설명하는 도구 목록은 기준이 아니다.
 
-## 3. 사진 확인 창
+## 3. 사진 write action과 권리 정보
 
-확인 창은 세션 스트림에서만 동작한다. `photo_decision=approval_unavailable`은
-사용자가 거절한 것이 아니다. 그 상태에서는 사진을 올리지 않고, 사진을 넘긴 새 문서도
-저장하지 않는다.
+`upload_image_candidate`, `upload_wiki_images`, 사진을 포함하는 `create_wiki_page`는
+write action이다. 업로드의 일반 확인은 ChatGPT 앱 권한 정책에 따른 host 확인을 쓴다.
+사진 업로드는 `ctx.elicit()` 왕복이나 `approval_unavailable`에 의존하지 않는다.
+
+외부 후보는 `rights_status=verified`여야 한다. 추가 라이선스/권리자 정보가 필요한
+경우에만 `review_image_candidate_rights`가 elicitation을 사용한다. 이 채널이 없으면
+`rights_information_unavailable`을 반환한다. 이미 verified인 후보의 업로드에는 영향이 없다.
+
+이번 배포는 도구 인자, annotation, 서버 안내문을 변경했다. 서버를 새 코드로 재시작한 뒤
+**Plugin Refresh / 앱 업데이트 후 새 대화**에서 검사한다. 캐시가 남으면 연결을 해제하고
+OAuth `wiki:write`를 포함하여 다시 연결한다. 확인 창은 앱/워크스페이스 정책에 따라
+생략될 수 있으므로 회귀 테스트에서는 “변경 전 확인” 또는 “항상 확인”을 선택한다.
+
+상세 정책과 테스트 절차는 [이미지 업로드 정책](image-license-policy.md)과
+[변경 및 회귀 검증 기록](image-upload-change.md)을 참조한다.

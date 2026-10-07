@@ -24,7 +24,7 @@ Before creating a product page, call find_matching_product_page. Edit the exact 
 match instead of creating a duplicate. For a product URL, prefer fetch_product_source or
 extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
 bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
-candidates, not files to upload, unless the user allows an upload through the photo dialog.
+candidates: validate image bytes and reuse rights before invoking an upload write tool.
 
 Follow the user's command. Create a page with create_wiki_page only when they want a new page and that title
 does not already exist. Edit with get_wiki_page then update_wiki_page when they want a change, or when the
@@ -42,7 +42,11 @@ If a revision conflict occurs, read the page again and re-apply the same placeme
 
 Photos:
 - Three separate sources. ChatGPT attachments go in representative_image, gallery_images, or upload_wiki_images. Files already on the wiki go in existing_image_filename after check_wiki_file. Public image URLs go through register_external_image, then upload_image_candidate. Never put a URL or [[파일:...]] markup into an infobox photo field.
-- The server opens a confirmation dialog before uploading. Do not ask again in chat. approval_unavailable means the dialog could not open; it is not a decline, and the page is not saved.
+- Upload tools are write actions. ChatGPT applies host confirmation according to app permissions. The server does not require a second generic elicitation confirmation. Never invent a confirmed/consent flag.
+- Only external candidates with rights_status=verified may upload. Supply reuse_basis_type, license_name, license_url, attribution_text, rights_holder and image-specific published evidence. Attribution/source links do not grant permission. Unknown/NC rights remain needs_review; review_image_candidate_rights optionally collects missing structured rights information. Verified uploads never depend on elicitation support.
+- A verified external upload must have provenance_status=written. Its canonical attribution lives on File:<filename>, not only in the product article. provenance_write_failed is partial failure; do not insert that file automatically.
+- For an existing page: check_wiki_file, get_wiki_page for latest revision, then update_wiki_page with representative_image_filename and template_name. This inserts only into an empty photo field and verifies the final file/reference. Reread with get_wiki_page to confirm.
+- source_blocked is distinct from rights_review_required. Never bypass 403/468, CAPTCHA or bot protection. Try a manufacturer press URL, publicly accessible identical original, licensed third-party photo, user attachment or verified existing wiki file.
 - register_external_image needs product_id, the source page, why the image shows this exact product and revision, the rights holder, and the reuse basis. "It is on the official site" is not a reuse basis.
 - For existing pages, use filenames only when photos_included is true and status is verified. Fill the infobox photo field only when it is empty. Put the rest in == 갤러리 ==, before 각주, 같이 보기, or 외부 링크.
 - Do not replace an infobox photo that already has a file unless the user asked to change it.
@@ -52,7 +56,9 @@ Photos:
 INSTRUCTIONS = (
     BASE_INSTRUCTIONS
     + "\nPrefer save_wiki_draft, preview_wiki_draft, then publish_wiki_draft. create_wiki_page and"
-    + " update_wiki_page run the same validation and refuse to save when it reports errors.\n\n"
+    + " update_wiki_page run the same validation and refuse to save when it reports errors.\n"
+    + "For representative-photo additions to existing pages, use update_wiki_page directly;"
+    + " do not route the already authorized image workflow through publish_wiki_draft.\n\n"
     + instructions_text()
 )
 
@@ -74,7 +80,7 @@ mcp = MCPServer(
     "SFFWiki",
     title="SFFWiki",
     description="Create and edit SFFWiki pages with the model already running in ChatGPT.",
-    version="0.1.0",
+    version="0.3.0",
     instructions=INSTRUCTIONS,
     auth=auth,
     auth_server_provider=provider,

@@ -73,7 +73,24 @@ def enqueue(product_key: str, detail: dict | None = None, state: str = "discover
 
 def _row(row) -> dict:
     data = dict(row)
-    data["detail"] = json.loads(data.pop("detail_json"))
+    detail = json.loads(data.pop("detail_json"))
+    data["detail"] = {
+        key: value
+        for key, value in detail.items()
+        if key
+        not in {
+            "distinct_posts",
+            "build_posts",
+            "wiki_gap",
+            "score",
+            "match_kind",
+            "gallery_id",
+            "gallery_name",
+            "posts",
+            "mentions",
+            "raw_text",
+        }
+    }
     return data
 
 

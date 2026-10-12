@@ -29,7 +29,6 @@ def extract_dcinside_post(url: str, max_chars: int = 30000) -> dict:
         "title": post.title,
         "body_text": body,
         "truncated": truncated,
-        "gallery_name": post.gallery_name,
         "posted_at": post.posted_at,
         "image_count": len(post.images),
     }

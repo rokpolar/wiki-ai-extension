@@ -24,7 +24,7 @@ def enqueue_candidates(limit: int = 20) -> list[dict]:
     out = []
     for row in score(mention_rows())[:limit]:
         state = "unresolved" if row["needs_review"] else "discovered"
-        out.append(enqueue(row["candidate_key"], detail=row, state=state))
+        out.append(enqueue(row["candidate_key"], state=state))
     return out
 
 

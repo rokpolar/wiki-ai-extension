@@ -9,7 +9,7 @@ def test_dc_prompt_uses_analysis_only_images_and_allows_stub():
     assert "[[파일:" in prompt and "넣지 않는다" in prompt
     assert "제목이 가장 중요한 단서" in prompt
     assert "짧은 개요 한 단락" in prompt
-    assert "== 출처 ==" in prompt
+    assert "원문 URL은 각주로 연결" in prompt
     assert "[IMAGE:n]" not in prompt
 
 
@@ -18,7 +18,7 @@ def test_dc_prompt_subject_mode_writes_about_subject():
     subject = "ASUS PROART 지포스 RTX5090 OC D7 32GB"
     prompt = build_dc_wiki_prompt(template_name="GPU", subject_title=subject)
     assert subject in prompt
-    assert "게시글을 요약하지 마라" in prompt
+    assert f"'{subject}' 자체를 설명하는" in prompt
     assert f'"title": "{subject}"' in prompt
     assert "[[파일:" in prompt and "넣지 않는다" in prompt
 

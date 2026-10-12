@@ -49,7 +49,7 @@ def component_eligibility(category: str, *, sff_build_posts: int, official_sff_u
     """부품은 SFF 용도이거나 실제 SFF 빌드 근거가 있어야 한다. GPU를 슬롯 수만으로 빼지 않는다."""
     if official_sff_use or sff_build_posts > 0:
         return {"status": "eligible", "reason": "SFF 용도 표기 또는 실제 빌드 근거"}
-    return {"status": "review", "reason": f"{category}: 갤러리 언급만 있고 SFF 사용 근거 없음"}
+    return {"status": "review", "reason": f"{category}: SFF 사용 근거 없음"}
 
 
 def eligibility_document():

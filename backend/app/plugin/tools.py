@@ -16,7 +16,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from app.collection import queue as work_queue
-from app.collection.collector import mention_rows, post_status_counts
+from app.collection.collector import mention_rows
 from app.collection.mentions import score as score_mentions
 from app.content.patches import apply_section_patches, section_spans
 from app.content.template_fields import filter_ai_fields
@@ -387,11 +387,9 @@ def register_tools(mcp: MCPServer) -> None:
 
     @mcp.tool(title="Read DCInside post", annotations=READ_EXTERNAL)
     def read_dcinside_post(url: str, max_chars: int = 30000) -> dict:
-        """Extract the title and body of a DCInside gallery post.
+        """Read the title and body of a supported post URL.
 
-        Use this for gall.dcinside.com view URLs. Then create or edit a wiki page
-        according to the user's command. Do not treat the raw HTML from fetch_source_url
-        as the article text.
+        Returns readable text and its source URL.
         """
         _session()
         return extract_dcinside_post(url, max_chars)
@@ -1423,16 +1421,13 @@ def register_tools(mcp: MCPServer) -> None:
 
     @mcp.tool(title="List collected product candidates", annotations=READ_ONLY)
     def list_product_candidates(limit: int = 20) -> dict:
-        """Product candidates scored only from collected gallery posts.
-
-        Sale posts are excluded and a product mentioned many times in one post counts once.
-        post_status counts deleted, blocked, and timed-out posts separately; they are not
-        "no mention". Ambiguous aliases are needs_review.
-        """
+        """Return product identifiers awaiting research; ambiguous identifiers need review."""
         _session()
         return {
-            "candidates": score_mentions(mention_rows())[: _clamp(limit, 1, 100)],
-            "post_status": post_status_counts(),
+            "candidates": [
+                {"candidate_key": row["candidate_key"], "needs_review": row["needs_review"]}
+                for row in score_mentions(mention_rows())[: _clamp(limit, 1, 100)]
+            ],
         }
 
     @mcp.tool(title="Start a Work run", annotations=WRITE_NEW)

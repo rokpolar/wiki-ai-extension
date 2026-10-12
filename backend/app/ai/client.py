@@ -121,13 +121,11 @@ def _dc_user_sections(
     sections: list[str] = []
     if subject:
         sections.append(f"[문서 주제 — 이 제목의 대상을 설명할 것]\n{subject}")
-        sections.append(f"[참고: 커뮤니티 글 제목 — 자료일 뿐, 문서에 쓰지 말 것]\n{post.title}")
     else:
         sections.append(f"[글 제목]\n{post.title}")
 
     sections.append(
         "[원문 정보]\n"
-        f"갤러리: {post.gallery_name} ({post.gallery_id})\n"
         f"작성자: {post.author or '알 수 없음'}\n"
         f"작성일: {post.posted_at or '알 수 없음'}\n"
         f"원문 URL: {post.source_url}"

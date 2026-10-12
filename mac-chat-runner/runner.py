@@ -28,8 +28,21 @@ def make_prompt(job: dict) -> str:
                 f"이번 실행에는 SFFWiki 연결 계정 이름 {json.dumps(job['connection_name'], ensure_ascii=False)}을 사용한다. 다른 연결로 바꾸지 않는다.\n"
                 + guide
             )
+        product = {
+            key: job["seed"][key]
+            for key in (
+                "seed_id",
+                "category",
+                "manufacturer",
+                "product_name",
+                "model",
+                "official_source_url",
+                "wiki_match_title",
+            )
+            if key in job["seed"]
+        }
         return (
-            guide.replace("{{SEED_JSON}}", json.dumps(job["seed"], ensure_ascii=False))
+            guide.replace("{{SEED_JSON}}", json.dumps(product, ensure_ascii=False))
             .replace("{{SEED_ID}}", job["seed"]["seed_id"])
             .replace("{{NONCE}}", job["nonce"])
         )

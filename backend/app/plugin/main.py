@@ -18,9 +18,6 @@ from app.policy.editorial import instructions_text
 BASE_INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
 Never invent infobox facts or body sentences that are not supported by the user or a retrieved source.
 
-DCInside: if the user gives a gall.dcinside.com post URL, call read_dcinside_post and use its title and body_text.
-Do not use fetch_source_url for those links. Other public pages may use fetch_source_url.
-
 Before creating a product page, call find_matching_product_page. Candidates, including exact_match, are unverified. Read their current bodies and compare the official model/version before editing. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
 extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
 bulk_extract_products only extracts; it never saves pages. Image URLs in those results are

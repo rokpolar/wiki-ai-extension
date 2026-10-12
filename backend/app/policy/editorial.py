@@ -10,7 +10,7 @@ from app.plugin.diagnostics import EDITORIAL_POLICY_VERSION
 from app.policy.eligibility import eligibility_document
 
 STRUCTURE = ("인포박스", "개요", "상세", "각주")
-OPTIONAL_SECTIONS = ("파생형", "변경 사항", "문제점", "갤러리", "같이 보기", "외부 링크")
+OPTIONAL_SECTIONS = ("파생형", "변경 사항", "문제점", "같이 보기", "외부 링크")
 RELATION_TYPES = ("same_series", "predecessor", "successor", "variant", "rebrand")
 
 RULES: tuple[dict, ...] = (
@@ -25,10 +25,6 @@ RULES: tuple[dict, ...] = (
     {
         "id": "no_author_notes",
         "text": "'확인하지 못했으므로 기재하지 않는다' 같은 작성자 메모를 본문이나 인포박스 값에 넣지 않는다. 모르는 값은 비워 둔다.",
-    },
-    {
-        "id": "no_platform_sections",
-        "text": "출처 플랫폼 이름만을 주제로 한 문단(예: 'SFF 갤러리에서의 언급')을 만들지 않는다. 각주·출처에 SFF 갤러리를 표기하는 것은 허용한다.",
     },
     {
         "id": "product_specific_only",

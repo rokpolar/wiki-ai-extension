@@ -1,6 +1,6 @@
 # 단일 제품 draft-only 계약과 변경 기록
 
-MCP 서버 **0.4.0**, Product Schema / Editorial Policy **2026-10-12.1**.
+MCP 서버 **0.4.0**, Product Schema **2026-10-12.1**, Editorial Policy **2026-10-12.2**.
 로컬 코드는 이전 0.3.0 기준이다. 보고된 운영 0.2.0과 일치한다고 가정하지 않는다.
 배포 후 `get_profile.server_version`, `build_commit`, `tool_contract_hash`로 실제 프로세스를 확인한다.
 이 변경은 운영 서버 배포, 위키 게시·편집, 이미지 작업, 전체 seed 재개를 수행하지 않는다.
@@ -30,7 +30,7 @@ MCP 서버 **0.4.0**, Product Schema / Editorial Policy **2026-10-12.1**.
 | `backend/app/policy/validate.py`, `eligibility.py`, `editorial.py` | 경고/구체적 검토 분리, 중앙 SFF 정책 |
 | `mac-chat-runner/SEED_PROMPT.md`, `runner.py`, `extension/content.js`, `extension/background.js` | 단일 제품 계약 지시문과 사용자 개입 시 URL 보존·정지 |
 
-## 검사 결과 (2026-10-12)
+## 최초 파이프라인 구현 검사 결과 (Editorial Policy 2026-10-12.1)
 
 Python 3.11.16 격리 환경에서 실행했다. 재현 가능한 기존 정규화 결함은 테스트를 먼저 추가하여 **18개 실패**를 확인한 뒤 수정했다. 마지막 검색 제한·잘못된 HTML 링크 보강도 실패 테스트를 먼저 확인했다.
 
@@ -136,3 +136,14 @@ python -m app.plugin.migrate_pipeline /path/to/backup.sqlite /path/to/upgraded-c
 원본은 읽기 전용으로 열고 SQLite backup API로 복사한다. 출력 경로가 이미 있으면 거절한다. Record/Draft 행 수, 이력, PRAGMA integrity_check를 보고한다. 출력 DB를 운영에 적용하는 단계는 별도 운영 검토 사항이다. 배포 후 프로필의 버전/커밋/계약 hash와 새 도구를 확인하고 클라이언트 계약을 새로 읽는다.
 
 AXP90-X53의 중단된 기존 실행은 원장이 needs_review로 보존되어 있다. 이 변경 작업에는 운영 연결의 Record 직접 조회 도구가 제공되지 않아 saved:true 보고를 서버 조회로 재확인하지 못했다. 배포 후 `get_product_draft_status(product_id="cpu_cooler:thermalright:axp90-x53")` 및 `check_product_record`로 확인한 뒤 미완료 단계만 실행한다. 전체 seed는 자동 재개하지 않는다.
+
+## 작성 입력에서 발견 경로 제거 (Editorial Policy 2026-10-12.2)
+
+본문 작성 프롬프트에서 플랫폼 역할 지정, 갤러리명 출처 표기 요구, 커뮤니티 조사 우선순위와 게시글 mentions 기록 지시를 삭제했다. 모델에게 특정 문단을 금지하는 지시를 추가하지 않았다. 해당 문단의 예시를 포함하던 no_platform_sections 규칙도 삭제했다.
+
+- AI 작성 입력의 갤러리명/ID와 주제와 무관한 게시글 제목을 제거했다. 원문 URL은 사실의 각주 근거로 유지한다.
+- `read_dcinside_post`는 gallery_name을 반환하지 않는다. `list_product_candidates`는 candidate_key와 needs_review만 반환하며 언급/빌드 횟수·점수·post_status는 작성 클라이언트에 제공하지 않는다. 도구 이름과 입력 인자는 유지한다.
+- 후보를 작업 큐에 넣을 때 수집 점수를 detail에 복사하지 않는다. 기존 큐 행도 읽을 때 발견 경로 메타데이터를 작성 입력에서 분리한다. 내부 후보 수집 원장은 변경하지 않는다.
+- seed 프롬프트는 제품 ID·범주·제조사·제품명·모델·공식 URL·기존 제목만 전달한다. note, 우선순위, 조사/큐 상태 등의 운영 메모는 로컬 원장에 남으며 작성 입력에 포함하지 않는다.
+
+기존 공개 문서나 비공개 Draft 본문은 이 코드 변경으로 자동 수정하지 않는다. 배포 후 서버 안내문·정책/도구 정의를 다시 읽고, 로컬 runner를 재시작해야 새 작성 입력이 적용된다. 이 후속 변경에서는 Ruff와 diff 검사를 수행했으며 테스트 스위트는 재실행하지 않았다.

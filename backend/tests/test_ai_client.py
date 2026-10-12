@@ -64,7 +64,7 @@ def test_transform_dc_subject_mode_foregrounds_title(monkeypatch):
     system_text = captured["messages"][0]["content"]
     user_text = captured["messages"][1]["content"][0]["text"]
     assert subject in system_text
-    assert "게시글을 요약하지 마라" in system_text
+    assert f"'{subject}' 자체를 설명하는" in system_text
     assert "[문서 주제" in user_text
     assert subject in user_text
 

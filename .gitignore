@@ -29,4 +29,8 @@ frontend/node_modules/
 sffwiki/images/
 sffwiki/extensions/
 
+# 로컬 seed 원본과 실행 기록은 저장소에 올리지 않는다
+/sffwiki_initial_seed.xlsx
+/mac-chat-runner/var/
+
 # UI 빌드 결과(backend/static/ui)는 커밋한다 — frontend에서 npm run build

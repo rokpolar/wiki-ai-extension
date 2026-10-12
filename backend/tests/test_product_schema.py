@@ -40,6 +40,17 @@ def test_schema_covers_the_six_categories_and_lists_planned_ones():
     assert doc["value_states"] == ["unknown", "not_applicable"]
 
 
+def test_exported_list_schema_preserves_nested_values_and_cannot_mutate_live_schema():
+    doc = schema_document("case")
+    board = doc["categories"]["case"]["fields"]["motherboard_support"]
+    assert board["item"]["kind"] == "enum"
+    assert "mini_itx" in board["item"]["choices"]
+    board["item"]["kind"] = "broken"
+    assert CATEGORIES["case"]["fields"]["motherboard_support"]["item"]["kind"] == "enum"
+    fan = schema_document("fan")["categories"]["fan"]["fields"]["speed_modes"]
+    assert fan["item"]["unit"] == "RPM"
+
+
 def test_fan_speed_modes_keep_mode_and_tolerance():
     record = _fan(
         speed_modes={
@@ -69,6 +80,16 @@ def test_fan_speed_modes_keep_mode_and_tolerance():
     assert out["unmapped_facts"] == [
         {"field": "thickness", "rendered": "30 mm", "reason": "틀에 해당 칸이 없음"}
     ]
+
+
+@pytest.mark.parametrize("explicit_null", [False, True])
+def test_product_without_revision_is_valid_and_keeps_model_only_name(explicit_null):
+    record = _fan(thickness={"value": 30, "unit": "mm", "source_ids": ["s1"]})
+    if explicit_null:
+        record["hardware_revision"] = None
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    assert result["infobox_fields"]["이름"] == "Phanteks T30-120"
 
 
 def test_unknown_not_applicable_false_and_zero_are_distinct():

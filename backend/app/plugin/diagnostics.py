@@ -7,11 +7,12 @@ build_commit은 배포할 때 PLUGIN_BUILD_COMMIT을 넣지 않으면 unknown이
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 
-EDITORIAL_POLICY_VERSION = "2026-10-03.1"
-PRODUCT_SCHEMA_VERSION = "2026-10-03.1"
-SERVER_VERSION = "0.3.0"
+EDITORIAL_POLICY_VERSION = "2026-10-12.1"
+PRODUCT_SCHEMA_VERSION = "2026-10-12.1"
+SERVER_VERSION = "0.4.0"
 
 
 def build_commit() -> str:
@@ -25,11 +26,19 @@ def tool_schema_version(tool_names: list[str]) -> str:
     return hashlib.sha256(payload).hexdigest()[:16]
 
 
-def runtime_diagnostics(tool_names: list[str]) -> dict:
+def runtime_diagnostics(tool_names: list[str], contracts: list[dict] | None = None) -> dict:
     return {
         "server_version": SERVER_VERSION,
         "build_commit": build_commit(),
         "tool_schema_version": tool_schema_version(tool_names),
+        "tool_contract_hash": hashlib.sha256(
+            json.dumps(
+                sorted(contracts or [], key=lambda item: item["name"]),
+                ensure_ascii=False,
+                sort_keys=True,
+                default=str,
+            ).encode()
+        ).hexdigest(),
         "editorial_policy_version": EDITORIAL_POLICY_VERSION,
         "product_schema_version": PRODUCT_SCHEMA_VERSION,
         "tools": sorted(tool_names),

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
+import sqlite3
 import time
 from typing import Any, Literal
 
@@ -16,12 +18,12 @@ from pydantic import BaseModel, Field
 from app.collection import queue as work_queue
 from app.collection.collector import mention_rows, post_status_counts
 from app.collection.mentions import score as score_mentions
+from app.content.patches import apply_section_patches, section_spans
 from app.content.template_fields import filter_ai_fields
 from app.content.wikitext import (
     build_gallery_section,
     generate_wikitext,
     list_templates,
-    outline_sections,
 )
 from app.core.config import settings
 from app.core.errors import ApiError
@@ -30,6 +32,8 @@ from app.integrations.mediawiki import (
     get_template_data,
     list_page_titles,
 )
+from app.integrations.mediawiki.api import WikiApi, is_logged_in
+from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.fileinfo import (
     infobox_references_file,
     normalize_file_name,
@@ -46,7 +50,7 @@ from app.integrations.mediawiki.uploads import (
     upload_gallery_reports,
 )
 from app.plugin import drafts as draft_service
-from app.plugin import photo_flow, store
+from app.plugin import photo_flow, store, workflow
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
 from app.plugin.diagnostics import (
     EDITORIAL_POLICY_VERSION,
@@ -64,8 +68,9 @@ from app.products.batch import BULK_EXTRACT_MAX_ITEMS
 from app.products.batch import bulk_extract_products as run_bulk_extract
 from app.products.linking import current_infobox, stale_status
 from app.products.migration import dry_run, templatedata_proposal
+from app.products.normalize import identity_key
 from app.products.record import infobox_hash, normalize_record
-from app.products.schema import schema_document
+from app.products.schema import CATEGORIES, schema_document
 from app.products.search import find_product_pages
 from app.products.template_map import map_product_to_template
 from app.services import rate_limit
@@ -210,6 +215,40 @@ def _snapshot_dict(snapshot: PageSnapshot) -> dict:
     }
 
 
+def _runtime_diagnostics(mcp):
+    return runtime_diagnostics(
+        sorted(mcp._tool_manager._tools),
+        [
+            {
+                "name": tool.name,
+                "description": tool.description,
+                "parameters": tool.parameters,
+                "annotations": tool.annotations.model_dump() if tool.annotations else None,
+            }
+            for tool in mcp._tool_manager._tools.values()
+        ],
+    )
+
+
+def _profile_identity(session):
+    try:
+        info = WikiApi(cookies=session.wiki_cookies, timeout=10).userinfo()
+    except WikiApiError as exc:
+        raise ApiError(503, "WIKI_UNAVAILABLE", "위키 계정 정체를 조회하지 못했습니다.") from exc
+    if not is_logged_in(info) or info["name"] != session.username:
+        raise PermissionError("위키 계정 정체가 OAuth 세션과 다릅니다.")
+    wiki = (settings.MW_PUBLIC_URL or settings.MW_SITE_URL).rstrip("/")
+    wiki_id = hashlib.sha256(wiki.encode()).hexdigest()[:24]
+    user_id = int(info["id"])
+    return {
+        "user_id": user_id,
+        "wiki_id": wiki_id,
+        "account_id": hashlib.sha256(f"{wiki_id}:{user_id}".encode()).hexdigest(),
+        "connection_alias": None,
+        "connection_alias_source": "not_provided_by_host",
+    }
+
+
 # ─── 도구 ─────────────────────────────────────────────────────────────────
 
 
@@ -218,7 +257,6 @@ def register_tools(mcp: MCPServer) -> None:
     def get_profile() -> dict:
         """Return the connected SFFWiki username and plugin capabilities."""
         session = _session()
-        names = sorted(mcp._tool_manager._tools)
         return {
             "username": session.username,
             "wiki": settings.MW_PUBLIC_URL or settings.MW_SITE_URL,
@@ -229,7 +267,8 @@ def register_tools(mcp: MCPServer) -> None:
                 "image upload",
                 "dcinside title and body",
             ],
-            **runtime_diagnostics(names),
+            **_profile_identity(session),
+            **_runtime_diagnostics(mcp),
         }
 
     @mcp.tool(title="List SFFWiki templates", annotations=READ_ONLY)
@@ -269,7 +308,9 @@ def register_tools(mcp: MCPServer) -> None:
         result["top_level_templates"] = (
             list_templates(snapshot.wikitext)[:10] if snapshot.exists else []
         )
-        result["sections"] = outline_sections(snapshot.wikitext) if snapshot.exists else []
+        result["sections"] = (
+            section_spans(snapshot.wikitext, snapshot.revision_id) if snapshot.exists else []
+        )
         return result
 
     @mcp.tool(title="Fetch source URL", annotations=READ_EXTERNAL)
@@ -288,6 +329,7 @@ def register_tools(mcp: MCPServer) -> None:
         product_name: str = "",
         manufacturer: str = "",
         model_number: str = "",
+        aliases: list[str] | None = None,
     ) -> dict:
         """Find an existing SFFWiki page for a product without editing anything.
 
@@ -302,6 +344,7 @@ def register_tools(mcp: MCPServer) -> None:
             product_name=product_name,
             manufacturer=manufacturer,
             model_number=model_number,
+            aliases=aliases,
         )
 
     @mcp.tool(title="Fetch product source", annotations=READ_EXTERNAL)
@@ -891,6 +934,10 @@ def register_tools(mcp: MCPServer) -> None:
         related: list[dict] | None = None,
         sources: list[dict] | None = None,
         image_filenames: list[str] | None = None,
+        product_id: str = "",
+        record_hash: str = "",
+        idempotency_key: str = "",
+        patches: list[dict] | None = None,
     ) -> dict:
         """Store a draft on the server and validate it. Nothing is written to the wiki.
 
@@ -905,6 +952,8 @@ def register_tools(mcp: MCPServer) -> None:
         templatedata = None
         image_param = None
         template = None
+        if patches is not None and (mode != "edit" or full_wikitext.strip()):
+            raise ValueError("patches requires mode=edit and cannot be combined with full_wikitext")
         if mode == "new":
             template = _allowed_template(template_name)
             templatedata = get_template_data(template)
@@ -914,33 +963,98 @@ def register_tools(mcp: MCPServer) -> None:
             base_text = ""
             base_revision = None
         else:
-            if base_revision_id is None or not full_wikitext.strip():
+            if base_revision_id is None or (not full_wikitext.strip() and patches is None):
                 raise ValueError("mode=edit에는 full_wikitext와 base_revision_id가 필요합니다.")
             current = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
             if not current.exists:
                 raise ValueError(f"문서 '{title}'가 없습니다. mode=new를 쓰세요.")
             if current.revision_id != base_revision_id:
                 raise ValueError("문서가 그 사이 바뀌었습니다. get_wiki_page로 다시 읽으세요.")
-            wikitext = full_wikitext.strip()
+            wikitext = (
+                apply_section_patches(current.wikitext, base_revision_id, patches)
+                if patches is not None
+                else full_wikitext.strip()
+            )
             base_text = current.wikitext
             base_revision = base_revision_id
-        draft = draft_service.build_and_validate(
-            owner=session.username,
-            page_title=title,
-            mode=mode,
-            wikitext=wikitext,
-            template_name=template,
-            image_param=image_param,
-            base_revision_id=base_revision,
-            base_wikitext=base_text,
-            templatedata=templatedata,
-            fields=fields if mode == "new" else None,
-            related=related,
-            sources=sources,
-            image_refs=image_filenames,
-        )
+        if product_id:
+            linked = store.get_product_record(product_id, session.username)
+            if not linked or linked["record_hash"] != record_hash:
+                return {
+                    "saved": False,
+                    "error_code": "record_version_conflict",
+                    "outcome": "review",
+                    "next_actions": ["get_product_draft_status"],
+                }
+            record_validation = normalize_record(linked["record"])
+            if not record_validation["ok"]:
+                return {
+                    "saved": False,
+                    "error_code": "record_needs_review",
+                    "outcome": "review",
+                    "validation": record_validation,
+                }
+            expected_template = record_validation["template"]
+            if template and template.casefold() != expected_template.casefold():
+                return {
+                    "saved": False,
+                    "error_code": "product_template_conflict",
+                    "outcome": "review",
+                }
+            box = current_infobox(wikitext, expected_template)
+            expected = {
+                identity_key(record_validation["infobox_fields"]["이름"]),
+                *(identity_key(alias) for alias in linked["record"].get("aliases", [])),
+            }
+            if identity_key(box.get("이름", "")) not in expected:
+                return {
+                    "saved": False,
+                    "error_code": "product_draft_identity_conflict",
+                    "outcome": "review",
+                }
+        try:
+            draft = draft_service.build_and_validate(
+                owner=session.username,
+                page_title=title,
+                mode=mode,
+                wikitext=wikitext,
+                template_name=template,
+                image_param=image_param,
+                base_revision_id=base_revision,
+                base_wikitext=base_text,
+                templatedata=templatedata,
+                fields=fields if mode == "new" else None,
+                related=related,
+                sources=sources,
+                image_refs=image_filenames,
+                product_id=product_id,
+                record_hash=record_hash,
+                idempotency_key=idempotency_key,
+                patches=patches,
+            )
+        except ValueError as exc:
+            return {
+                "saved": False,
+                "outcome": "review",
+                "error_code": str(exc),
+                "next_actions": ["get_product_draft_status"],
+            }
+        except sqlite3.Error:
+            return {
+                "saved": False,
+                "outcome": "blocked",
+                "error_code": "storage_error",
+                "retryable": True,
+            }
         keys = ("draft_id", "page_title", "mode", "status", "content_hash", "base_revision_id")
-        return {**{key: draft[key] for key in keys}, "validation": draft["validation"]}
+        return {
+            **{key: draft[key] for key in keys},
+            "validation": draft["validation"],
+            "saved": True,
+            "already": draft.get("already", False),
+            "product_id": product_id or None,
+            "record_hash": record_hash or None,
+        }
 
     @mcp.tool(title="Preview a draft", annotations=READ_ONLY)
     def preview_wiki_draft(draft_id: str) -> dict:
@@ -1021,6 +1135,12 @@ def register_tools(mcp: MCPServer) -> None:
     def get_product_schema(category: str = "") -> dict:
         """Return the structured product schema (fields, units, value states, infobox params).
 
+        The product identity fields are top-level fields in a Product Record; there is no
+        nested ``identity`` object and no ``sku`` field. Record variant and hardware_revision
+        explicitly at the top level when known. Option-specific SKUs belong in the sourced skus list and draft option table.
+        hardware_revision is optional: use null when official sources do not specify a revision.
+        Missing revision labels alone are not a reason to reject or hold a product.
+
         Categories: case, motherboard, cpu_cooler, fan, psu, gpu. unknown, not_applicable,
         false, and 0 are different values. Dates keep their precision (YYYY or YYYY-MM).
         """
@@ -1031,6 +1151,10 @@ def register_tools(mcp: MCPServer) -> None:
     def normalize_product_record(record: dict) -> dict:
         """Validate a structured product record and render its infobox fields deterministically.
 
+        Use top-level keys product_id, category, manufacturer, model, variant,
+        hardware_revision, model_number, aliases, fields, configurations, and sources.
+        Do not wrap identity fields in an ``identity`` object; ``sku`` is not a supported field.
+
         Reports errors (missing sources, revision conflicts, bad values), unsupported_fields,
         unmapped_facts (no infobox param), missing_fields, and normalization_changes.
         Nothing is saved.
@@ -1039,52 +1163,245 @@ def register_tools(mcp: MCPServer) -> None:
         return normalize_record(record)
 
     @mcp.tool(title="Save a product record", annotations=WRITE_NEW)
-    def save_product_record(record: dict, wiki_title: str = "") -> dict:
-        """Store a validated product record and optionally link it to a wiki page revision.
+    def save_product_record(
+        record: dict,
+        wiki_title: str = "",
+        expected_record_hash: str = "",
+        idempotency_key: str = "",
+        expected_wiki_revision_id: int | None = None,
+    ) -> dict:
+        """Validate/save one product. Changed existing records require check_product_record's hash.
 
-        Linking records the current revision and infobox. A later manual edit on the wiki makes
-        the record stale; stale records must be reconciled before they are used to edit the page.
+        Unsupported optional facts are retained. Retries return the same stored checkpoint;
+        a reused idempotency_key with different content is an explicit conflict.
         """
         session = _session(WRITE_SCOPE)
         normalized = normalize_record(record)
         if not normalized["ok"]:
-            return {"saved": False, **normalized}
-        revision = None
-        live_hash = None
+            return {"saved": False, **normalized, "outcome": "review"}
+        existing = store.get_product_record(record["product_id"], session.username)
+        revision = live_hash = None
         title = wiki_title.strip() or None
+        if existing and existing.get("wiki_title"):
+            current = get_page_snapshot(existing["wiki_title"], wiki_cookies=session.wiki_cookies)
+            stale = stale_status(existing, current)
+            if stale["stale"] and (
+                expected_wiki_revision_id != current.revision_id
+                or expected_record_hash != existing["record_hash"]
+            ):
+                return {
+                    "saved": False,
+                    "outcome": "review",
+                    "error_code": "record_stale",
+                    "reason": stale["reason"],
+                    "next_action": "read current wiki and reconcile record before updating linkage",
+                }
+        if (
+            existing
+            and existing.get("wiki_title")
+            and expected_wiki_revision_id is not None
+            and not title
+        ):
+            title = existing["wiki_title"]
         if title:
             snapshot = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
+            if (
+                expected_wiki_revision_id is not None
+                and snapshot.revision_id != expected_wiki_revision_id
+            ):
+                return {"saved": False, "outcome": "review", "error_code": "wiki_revision_conflict"}
             if snapshot.exists:
                 revision = snapshot.revision_id
                 live_hash = infobox_hash(current_infobox(snapshot.wikitext, normalized["template"]))
-        store.save_product_record(
-            session.username,
-            record,
-            wiki_title=title,
-            wiki_revision_id=revision,
-            infobox_hash=live_hash,
-        )
-        return {"saved": True, "wiki_revision_id": revision, **normalized}
+        try:
+            saved = store.save_product_record(
+                session.username,
+                normalized["normalized_record"],
+                wiki_title=title,
+                wiki_revision_id=revision,
+                infobox_hash=live_hash,
+                expected_record_hash=expected_record_hash,
+                idempotency_key=idempotency_key,
+            )
+            return {**normalized, **saved}
+        except ValueError as exc:
+            return {
+                "saved": False,
+                "outcome": "review",
+                "error_code": str(exc),
+                "next_action": "get_product_draft_status",
+            }
+        except sqlite3.Error:
+            return {
+                "saved": False,
+                "outcome": "blocked",
+                "error_code": "storage_error",
+                "retryable": True,
+            }
 
     @mcp.tool(title="Check a product record", annotations=READ_ONLY)
-    def check_product_record(product_id: str) -> dict:
-        """Render a stored record and report whether the linked wiki page was edited since.
-
-        When stale is true, infobox_fields is withheld so old data does not overwrite a newer
-        manual edit.
-        """
+    def check_product_record(product_id: str, proposed_record: dict | None = None) -> dict:
+        """Read original record/hash and optionally compare a proposed update. Nothing is saved."""
         session = _session()
         stored = store.get_product_record(product_id.strip(), session.username)
         if not stored:
             raise ValueError("제품 기록을 찾을 수 없습니다.")
-        status = {"stale": False, "reason": None}
+        stale = {"stale": False, "reason": None}
+        current = None
         if stored.get("wiki_title"):
-            snapshot = get_page_snapshot(stored["wiki_title"], wiki_cookies=session.wiki_cookies)
-            status = stale_status(stored, snapshot)
+            current = get_page_snapshot(stored["wiki_title"], wiki_cookies=session.wiki_cookies)
+            stale = stale_status(stored, current)
         normalized = normalize_record(stored["record"])
-        if status["stale"]:
+        if stale["stale"]:
             normalized["infobox_fields"] = None
-        return {**normalized, **status, "wiki_title": stored.get("wiki_title")}
+        result = {
+            **normalized,
+            **stale,
+            "record": stored["record"],
+            "record_hash": stored["record_hash"],
+            "wiki_title": stored["wiki_title"],
+            "history": store.record_history(product_id, session.username),
+            "legacy_needs_review": not normalized["ok"],
+            "current_wiki_revision_id": current.revision_id if current else None,
+        }
+        if proposed_record is not None:
+            proposal = normalize_record(proposed_record)
+            if proposed_record.get("product_id") != product_id:
+                raise ValueError("product_id cannot change during comparison")
+            result.update(
+                proposed_validation=proposal,
+                diff=workflow.record_diff(stored["record"], proposal["normalized_record"]),
+            )
+        return result
+
+    @mcp.tool(title="Single-product draft status", annotations=READ_ONLY)
+    def get_product_draft_status(product_id: str = "", wiki_title: str = "") -> dict:
+        """Read one owner's saved Record/Draft/Preview checkpoints; never consume a Work item."""
+        session = _session()
+        try:
+            return workflow.status(
+                session.username, product_id.strip(), wiki_title.strip(), session.wiki_cookies
+            )
+        except WikiApiError:
+            return {"outcome": "blocked", "error_code": "wiki_unavailable", "retryable": True}
+        except sqlite3.Error:
+            return {"outcome": "blocked", "error_code": "storage_error", "retryable": True}
+
+    @mcp.tool(title="Single-product draft-only workflow", annotations=READ_ONLY)
+    def get_single_product_workflow(
+        category: str, product_id: str = "", wiki_title: str = ""
+    ) -> dict:
+        """Read account, current policy/schema and recovery contract for exactly one product.
+
+        Seed IDs are client references, never Work IDs. Do not publish, upload images,
+        enqueue work, expand to other products, or infer hardware versions.
+        """
+        session = _session()
+        if category not in CATEGORIES:
+            return {
+                "outcome": "review",
+                "error_code": "unsupported_category",
+                "supported": list(CATEGORIES),
+            }
+        checkpoint = (
+            workflow.status(session.username, product_id, wiki_title, session.wiki_cookies)
+            if product_id or wiki_title
+            else {"state": "not_started"}
+        )
+        return {
+            "mode": "draft_only",
+            "profile": {
+                "username": session.username,
+                **_profile_identity(session),
+                **_runtime_diagnostics(mcp),
+            },
+            "policy": policy_document(),
+            "schema": schema_document(category),
+            "checkpoint": checkpoint,
+            "allowed_write_tools": [
+                "save_product_record",
+                "save_wiki_draft",
+                "complete_product_draft",
+            ],
+            "steps": [
+                "verify duplicate candidates and official identity",
+                "read model-specific sources",
+                "repeat matching after identity verification",
+                "save_product_record (validation included)",
+                "save_wiki_draft linked to returned record_hash",
+                "complete_product_draft (preview plus evidence recording)",
+            ],
+            "completion_evidence": {
+                "source_review": [
+                    {
+                        "source_ids": ["source_id from Record"],
+                        "evidence": "specific comparison performed",
+                        "scope": "claims or sff_fit",
+                    }
+                ],
+                "reviews": "concrete issue_id with sourced evidence; broad_rewrite must be revised",
+            },
+            "outcomes": {
+                "draft_reported": "Record/Draft saved, Preview current, client evidence recorded; not server claim verification",
+                "done": "existing article has no new facts, report comparison evidence without writing a draft",
+                "review": "identity/source/revision/validation gap",
+                "blocked": "authentication, transport, permission or storage failure",
+            },
+        }
+
+    @mcp.tool(title="Complete a single-product draft", annotations=WRITE_NEW)
+    def complete_product_draft(
+        product_id: str,
+        draft_id: str = "",
+        record_hash: str = "",
+        content_hash: str = "",
+        source_review: list[dict] | None = None,
+        reviews: list[dict] | None = None,
+        no_changes: bool = False,
+        wiki_revision_id: int | None = None,
+    ) -> dict:
+        """Run Preview and persist one bound draft checkpoint, never publish it.
+
+        no_changes=true records a current wiki comparison without creating a Draft;
+        supply wiki_revision_id, record_hash, and client source_review evidence.
+
+        Evidence is client_reviewed, not server-verified facts. Current Record/Draft hashes
+        are required. Generic info/warnings do not block; concrete unresolved review does.
+        """
+        session = _session(WRITE_SCOPE)
+        try:
+            if no_changes:
+                if draft_id or content_hash:
+                    raise ValueError("no_changes cannot be combined with a draft")
+                return workflow.complete_unchanged(
+                    session.username,
+                    product_id,
+                    record_hash,
+                    wiki_revision_id,
+                    source_review,
+                    wiki_cookies=session.wiki_cookies,
+                )
+            return workflow.complete(
+                session.username,
+                product_id,
+                draft_id,
+                record_hash,
+                content_hash,
+                source_review=source_review,
+                reviews=reviews,
+                wiki_cookies=session.wiki_cookies,
+            )
+        except ValueError as exc:
+            return {
+                "outcome": "review",
+                "error_code": str(exc),
+                "retryable": False,
+                "next_actions": ["get_product_draft_status"],
+            }
+        except WikiApiError:
+            return {"outcome": "blocked", "error_code": "wiki_unavailable", "retryable": True}
+        except sqlite3.Error:
+            return {"outcome": "blocked", "error_code": "storage_error", "retryable": True}
 
     @mcp.tool(title="Dry-run infobox migration", annotations=READ_ONLY)
     def dry_run_infobox_migration(page_title: str) -> dict:

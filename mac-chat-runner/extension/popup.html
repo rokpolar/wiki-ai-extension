@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>SFFWiki Chat</title>
+<style>
+body {font: 14px system-ui; width: 340px; padding: 12px;}
+input {width: 100%; box-sizing: border-box; margin: 8px 0;}
+button {margin: 5px 4px 5px 0;} pre {white-space: pre-wrap; overflow-wrap: anywhere;}
+</style>
+<p>로그인된 일반 Chat 탭에서 시작하세요. 제품마다 작업 탭 하나를 열고 결과 저장 후 닫습니다. 다음 작업은 15초 뒤 시작하며, 승인·오류가 발생한 탭은 확인을 위해 남깁니다.</p>
+<label>Mac 실행기에 표시된 연결 토큰 <input id="token" type="password" autocomplete="off"></label>
+<button id="start">작업 시작</button><button id="stop">일시 정지</button>
+<button id="status">상태 확인</button>
+<pre id="message" role="status"></pre>
+<script src="popup.js"></script>
+</html>

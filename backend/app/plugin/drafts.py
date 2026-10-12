@@ -37,6 +37,10 @@ def build_and_validate(
     related: list[dict] | None,
     sources: list[dict] | None,
     image_refs: list[str] | None,
+    product_id: str = "",
+    record_hash: str = "",
+    idempotency_key: str = "",
+    patches: list[dict] | None = None,
 ) -> dict:
     validation = validate_draft(
         wikitext,
@@ -64,8 +68,12 @@ def build_and_validate(
                 "sources": sources or [],
                 "images": image_refs or [],
                 "related": related or [],
+                "patches": patches or [],
             },
-        }
+        },
+        product_id=product_id,
+        record_hash=record_hash,
+        idempotency_key=idempotency_key,
     )
 
 
@@ -80,7 +88,28 @@ def preview(draft: dict, *, wiki_cookies: dict | None) -> dict:
             lineterm="",
         )
     )
+    changes = []
+    before = (current.wikitext or "").splitlines()
+    after = draft["wikitext"].splitlines()
+    for op, i, j, k, end_new in difflib.SequenceMatcher(None, before, after).get_opcodes():
+        if op != "equal":
+            changes.append(
+                {
+                    "operation": op,
+                    "old_start": i + 1,
+                    "old_end": j,
+                    "new_start": k + 1,
+                    "new_end": end_new,
+                    "old_lines": before[i:j][:100],
+                    "new_lines": after[k:end_new][:100],
+                    "truncated": j - i > 100 or end_new - k > 100,
+                }
+            )
     return {
+        "diff_changes": changes[:100],
+        "diff_truncated": len(diff) > 20000
+        or len(changes) > 100
+        or any(c["truncated"] for c in changes),
         "draft_id": draft["draft_id"],
         "page_title": draft["page_title"],
         "mode": draft["mode"],

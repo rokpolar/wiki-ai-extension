@@ -13,6 +13,7 @@ unknown은 렌더링하지 않는다(칸을 비운다). not_applicable은 "해�
 from __future__ import annotations
 
 import re
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 UNKNOWN = "unknown"
@@ -30,6 +31,8 @@ def number_text(value) -> str:
         number = Decimal(str(value))
     except InvalidOperation as exc:
         raise ValueProblem(f"숫자가 아닙니다: {value!r}") from exc
+    if isinstance(value, bool) or not number.is_finite():
+        raise ValueProblem("유한한 숫자가 필요합니다 (boolean 제외).")
     text = format(number.normalize(), "f")
     return text.rstrip("0").rstrip(".") if "." in text else text
 
@@ -55,6 +58,10 @@ def render_date(value: str) -> str:
     if not match:
         raise ValueProblem(f"날짜는 YYYY, YYYY-MM, YYYY-MM-DD 중 하나여야 합니다: {value!r}")
     year, month, day = match.groups()
+    try:
+        date(int(year), int(month or 1), int(day or 1))
+    except ValueError as exc:
+        raise ValueProblem("유효한 달력 날짜가 필요합니다.") from exc
     out = f"{year}년"
     if month:
         out += f" {int(month)}월"
@@ -67,6 +74,8 @@ def render(spec: dict, value) -> str | None:
     """스키마 필드 정의와 값으로 인포박스 문자열을 만든다. unknown이면 None."""
     if value is None:
         return None
+    if not isinstance(value, dict):
+        raise ValueProblem("필드 값은 객체여야 합니다.")
     if isinstance(value, dict) and value.get("state") == UNKNOWN:
         return None
     if isinstance(value, dict) and value.get("state") == NOT_APPLICABLE:
@@ -78,7 +87,7 @@ def render(spec: dict, value) -> str | None:
             raise ValueProblem(f"단위가 {spec['unit']}이어야 합니다: {unit}")
         return f"{number_text(value['value'])} {unit}".strip() + _suffix(value)
     if kind == "integer":
-        if not isinstance(value.get("value"), int):
+        if type(value.get("value")) is not int:
             raise ValueProblem("정수가 필요합니다.")
         unit = spec.get("unit") or ""
         return f"{value['value']} {unit}".strip() + _suffix(value)
@@ -89,6 +98,8 @@ def render(spec: dict, value) -> str | None:
         if missing:
             raise ValueProblem(f"치수 축이 빠졌습니다: {', '.join(missing)}")
         unit = value.get("unit") or spec.get("unit")
+        if unit != spec.get("unit"):
+            raise ValueProblem("치수 단위가 스키마와 다릅니다.")
         body = " × ".join(number_text(axes[axis]) for axis in order)
         return f"{body} {unit} ({'×'.join(order)})" + _suffix(value)
     if kind == "bool":
@@ -108,12 +119,13 @@ def render(spec: dict, value) -> str | None:
         return text + _suffix(value)
     if kind == "price":
         for key in ("amount", "currency", "region", "as_of"):
-            if not value.get(key):
+            if value.get(key) in (None, ""):
                 raise ValueProblem(f"가격에는 {key}가 필요합니다 (지역·시점을 지우지 않는다).")
         context = f"{value['region']}, {render_date(value['as_of'])}"
         if value.get("condition"):
             context += f", {value['condition']}"
-        return f"{int(value['amount']):,} {value['currency']} ({context})"
+        amount = Decimal(number_text(value["amount"]))
+        return f"{amount:,f} {value['currency']} ({context})"
     if kind == "warranty":
         for key in ("years", "region"):
             if value.get(key) in (None, ""):
@@ -122,6 +134,16 @@ def render(spec: dict, value) -> str | None:
         if value.get("condition"):
             context += f", {value['condition']}"
         return f"{number_text(value['years'])}년 ({context})"
+    if kind == "mount":
+        return (
+            f"{value['position']}: {number_text(value['size'])} mm × {value['count']}"
+            + (
+                f", 최대 두께 {number_text(value['max_thickness'])} mm"
+                if "max_thickness" in value
+                else ""
+            )
+            + _suffix(value)
+        )
     if kind == "list":
         items = value.get("items") or []
         return ", ".join(render(spec["item"], item) or "" for item in items if item is not None)

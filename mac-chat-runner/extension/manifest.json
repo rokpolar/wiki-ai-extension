@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "SFFWiki Local Chat Runner",
+  "version": "0.2.0",
+  "description": "현재 Mac의 일반 Chat에서 SFFWiki 초안 큐를 한 제품씩 처리합니다.",
+  "permissions": ["storage", "http://127.0.0.1:8765/*"],
+  "background": {"scripts": ["protocol.js", "background.js"]},
+  "content_scripts": [{
+    "matches": ["https://chatgpt.com/*"],
+    "js": ["protocol.js", "content.js"],
+    "run_at": "document_idle"
+  }],
+  "browser_action": {"default_title": "SFFWiki Chat", "default_popup": "popup.html"},
+  "browser_specific_settings": {"gecko": {"id": "sffwiki-local-chat@local.invalid"}}
+}

@@ -1,0 +1,30 @@
+import pytest
+
+from app.plugin import tools
+from tests.test_plugin import _stub_tool_auth
+from tests.test_policy_drafts import _fn
+
+
+def test_connection_aliases_do_not_change_authoritative_account_id(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    info = {"id": 123, "name": "alice"}
+
+    class Api:
+        def __init__(self, **kwargs):
+            pass
+
+        def userinfo(self):
+            return info
+
+    monkeypatch.setattr(tools, "WikiApi", Api)
+    a = _fn("get_profile")()
+    b = _fn("get_profile")()
+    assert a["account_id"] == b["account_id"]
+    assert a["user_id"] == 123 and a["connection_alias"] is None
+    assert a["server_version"] == "0.4.0" and a["tool_contract_hash"]
+    assert not any(key in a for key in ("token", "wiki_cookies", "password"))
+    info["id"] = 456
+    assert _fn("get_profile")()["account_id"] != a["account_id"]
+    info["name"] = "bob"
+    with pytest.raises(PermissionError):
+        _fn("get_profile")()

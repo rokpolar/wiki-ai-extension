@@ -9,6 +9,7 @@ from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
 from app.core.config import settings
 from app.plugin.auth_provider import READ_SCOPE, SCOPES, provider
 from app.plugin.client_registration import RegistrationLimitMiddleware
+from app.plugin.diagnostics import SERVER_VERSION
 from app.plugin.login import register_login_routes
 from app.plugin.request_log import RequestLogMiddleware
 from app.plugin.tools import register_tools
@@ -20,8 +21,7 @@ Never invent infobox facts or body sentences that are not supported by the user 
 DCInside: if the user gives a gall.dcinside.com post URL, call read_dcinside_post and use its title and body_text.
 Do not use fetch_source_url for those links. Other public pages may use fetch_source_url.
 
-Before creating a product page, call find_matching_product_page. Edit the exact or probable
-match instead of creating a duplicate. For a product URL, prefer fetch_product_source or
+Before creating a product page, call find_matching_product_page. Candidates, including exact_match, are unverified. Read their current bodies and compare the official model/version before editing. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
 extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
 bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
 candidates: validate image bytes and reuse rights before invoking an upload write tool.
@@ -80,7 +80,7 @@ mcp = MCPServer(
     "SFFWiki",
     title="SFFWiki",
     description="Create and edit SFFWiki pages with the model already running in ChatGPT.",
-    version="0.3.0",
+    version=SERVER_VERSION,
     instructions=INSTRUCTIONS,
     auth=auth,
     auth_server_provider=provider,

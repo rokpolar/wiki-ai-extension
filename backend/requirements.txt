@@ -10,3 +10,5 @@ pydantic-settings==2.1.0
 mcp==2.0.1
 pydantic>=2.12,<3
 beautifulsoup4==4.12.3
+
+jsonschema>=4,<5

@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import difflib
+import hashlib
+import json
 import re
 
 import mwparserfromhell
@@ -234,11 +236,9 @@ def validate_draft(
     """정책·형식 검증 결과. errors가 비어 있어야 게시할 수 있다."""
     errors: list[dict] = []
     warnings: list[dict] = []
-    review: list[dict] = [
-        _issue(
-            "claims_need_source_review",
-            "결정적 검증은 주장이 출처와 맞는지 판정하지 않습니다. 수치와 서술을 출처와 대조하세요.",
-        )
+    review: list[dict] = []
+    info = [
+        _issue("claims_need_source_review", "형식 검증은 출처와 사실의 일치를 검증하지 않습니다.")
     ]
     current = _violations(wikitext, template_name=template_name, image_param=image_param)
     legacy = (
@@ -296,7 +296,28 @@ def validate_draft(
             )
         for name in unsupported_fields:
             warnings.append(_issue("unsupported_field", f"틀에 없는 칸 '{name}'", field=name))
+    for severity, bucket in (
+        ("error", errors),
+        ("warning", warnings),
+        ("review_item", review),
+        ("info", info),
+    ):
+        for item in bucket:
+            item.update(
+                severity=severity,
+                status="unresolved" if severity in {"error", "review_item"} else "non_blocking",
+                source_ids=item.get("source_ids", []),
+                issue_id=hashlib.sha256(
+                    json.dumps(item, sort_keys=True, ensure_ascii=False).encode()
+                ).hexdigest()[:24],
+                target={key: item[key] for key in ("heading", "field", "line") if key in item},
+            )
     return {
+        "info": info,
+        "verification": {
+            "format": "server_verified" if not errors else "failed",
+            "claims": "unverified",
+        },
         "ok": not errors,
         "errors": errors,
         "warnings": warnings,

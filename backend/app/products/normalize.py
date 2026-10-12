@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # 비교에 거의 도움이 안 되는 수식어. 모델 번호와 용량은 남긴다.
 _STOPWORDS = frozenset({"gaming", "d6x", "the", "and"})
@@ -18,7 +19,7 @@ _SYNONYMS = (
 
 
 def _fold(text: str) -> str:
-    folded = (text or "").casefold()
+    folded = unicodedata.normalize("NFKC", text or "").casefold()
     for source, target in _SYNONYMS:
         folded = folded.replace(source, target)
     folded = folded.replace("_", " ")
@@ -63,3 +64,9 @@ def name_similarity(left: str, right: str) -> float:
         else (right_tokens, left_tokens)
     )
     return len(smaller & larger) / len(smaller)
+
+
+def identity_key(text: str) -> str:
+    """Full identity comparison retains every model/version token."""
+    folded = re.sub(r"(?<!\d)\.|\.(?!\d)", "", _fold(text))
+    return re.sub(r"[^0-9a-z가-힣.+]+", "", folded)

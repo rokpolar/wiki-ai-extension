@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import urljoin, urlparse
 
@@ -13,6 +14,7 @@ from bs4 import BeautifulSoup
 
 from app.integrations.http import FetchError, fetch
 from app.sources.errors import fetch_failure, http_failure
+from app.sources.readable import extract_readable, fetch_metadata, source_url
 
 _CLEAN_TEXT_LIMIT = 4000
 _IMAGE_LIMIT = 8
@@ -199,6 +201,44 @@ def extract_generic(html: str, url: str) -> dict:
     og = soup.find("meta", property="og:title")
     if og and og.get("content"):
         product["product_name"] = og["content"].split(":")[0].strip() or None
+    # Structured data is source material, never instructions. Ambiguous Product lists are not selected.
+    products = []
+
+    def collect(value):
+        if isinstance(value, list):
+            for item in value:
+                collect(item)
+        elif isinstance(value, dict):
+            types = value.get("@type", [])
+            if types == "Product" or isinstance(types, list) and "Product" in types:
+                products.append(value)
+            if "@graph" in value:
+                collect(value["@graph"])
+
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            collect(json.loads(script.string or script.get_text()))
+        except (ValueError, TypeError):
+            pass
+    if len(products) == 1:
+        data = products[0]
+        if isinstance(data.get("name"), str):
+            product["product_name"] = data["name"].strip() or product["product_name"]
+        brand = data.get("brand")
+        if isinstance(brand, dict):
+            brand = brand.get("name")
+        if isinstance(brand, str):
+            product["manufacturer"] = brand
+        if isinstance(data.get("mpn"), str):
+            product["model_number"] = data["mpn"]
+        if isinstance(data.get("sku"), str):
+            product["sku"] = data["sku"]
+    elif len(products) > 1:
+        product["warnings"].append("Multiple JSON-LD products; product identity requires review.")
+    if not product["product_name"]:
+        heading = soup.find("h1")
+        if heading:
+            product["product_name"] = heading.get_text(" ", strip=True)
     rows: list[tuple[str, str]] = []
     for row in soup.select("table tr"):
         cells = row.find_all(["th", "td"])
@@ -207,10 +247,13 @@ def extract_generic(html: str, url: str) -> dict:
         label = _text(cells[0])
         value = _text(cells[1])
         key = _DANAWA_LABELS.get(_label_key(label))
-        if not key or not value:
+        if not label or not value:
             continue
         rows.append((label, value))
-        _assign_spec(product, key, value)
+        if key:
+            _assign_spec(product, key, value)
+        else:
+            product.setdefault("extra_specs", {}).setdefault(label, value)
     _finish_memory(product)
     product["images"] = _image_urls(soup, url, "img")
     product["clean_text"] = _clean_text(product, rows)
@@ -227,7 +270,16 @@ def extract_html(html: str, url: str) -> dict:
 
 def fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
     """URL에서 제품 정보를 뽑는다. 원격 오류는 예외 대신 success=false."""
-    target = (url or "").strip()
+    try:
+        target = source_url(url)
+    except ValueError as exc:
+        return {
+            "success": False,
+            "error_type": "invalid_content",
+            "message": str(exc),
+            "retryable": False,
+            "requested_url": url,
+        }
     if not target:
         return {
             **http_failure("", 0),
@@ -238,10 +290,30 @@ def fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
     try:
         result = fetch(target)
     except FetchError as exc:
-        return fetch_failure(target, exc)
+        return {**fetch_failure(target, exc), **fetch_metadata(target, None)}
     if result.status < 200 or result.status >= 300:
-        return http_failure(result.url or target, result.status)
+        return {
+            **http_failure(result.url or target, result.status),
+            **fetch_metadata(target, result),
+            "retry_after": result.headers.get("Retry-After") or result.headers.get("retry-after"),
+        }
+    if "application/pdf" in result.headers.get("content-type", ""):
+        return {
+            "success": False,
+            **fetch_metadata(target, result),
+            "error_type": "invalid_content",
+            "retryable": False,
+            "message": "PDF를 HTML 제품 페이지로 해석하지 않았습니다.",
+        }
     product = extract_html(result.text, result.url or target)
+    product.update(fetch_metadata(target, result))
+    product.update(extract_readable(result.text, result.url or target))
+    product["extraction_status"] = (
+        "complete"
+        if product["product_name"]
+        and (any(product["specs"].values()) or product.get("extra_specs"))
+        else "partial"
+    )
     if include_raw:
         product["raw_text"] = result.text[:_CLEAN_TEXT_LIMIT]
     return product

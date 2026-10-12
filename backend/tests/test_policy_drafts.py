@@ -150,7 +150,8 @@ def test_edit_that_drops_categories_refs_or_files_is_rejected():
 
 def test_validation_says_claims_still_need_review():
     result = validate_draft(INFOBOX + "== 개요 ==\n본문이다. 두 문장이다.", template_name="Case")
-    assert "claims_need_source_review" in _codes(result, "review_items")
+    assert "claims_need_source_review" in _codes(result, "info")
+    assert not result["review_items"]
     assert result["policy_version"] and result["schema_version"]
 
 

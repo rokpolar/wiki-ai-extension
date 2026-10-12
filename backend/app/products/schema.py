@@ -6,6 +6,8 @@ unmapped_facts로 돌려주고 버리지 않는다. 범주를 늘릴 때는 CATE
 
 from __future__ import annotations
 
+from copy import deepcopy
+
 from app.plugin.diagnostics import PRODUCT_SCHEMA_VERSION
 
 
@@ -91,6 +93,18 @@ CATEGORIES: dict[str, dict] = {
             "cpu_cooler_max_height": q("mm", "CPU 높이"),
             "gpu_max_length": q("mm", "GPU 크기"),
             "gpu_max_thickness": q("mm", "GPU 크기"),
+            "gpu_max_height": q("mm"),
+            "psu_max_length": q("mm"),
+            "dimensions": {
+                "kind": "dimensions",
+                "axes": ("W", "D", "H"),
+                "unit": "mm",
+                "param": None,
+                "major": True,
+            },
+            "volume": q("L"),
+            "radiator_mounts": lst({"kind": "mount", "unit": "mm", "param": None, "major": True}),
+            "fan_mounts": lst({"kind": "mount", "unit": "mm", "param": None, "major": True}),
         },
     },
     "motherboard": {
@@ -137,6 +151,10 @@ CATEGORIES: dict[str, dict] = {
             "total_height": q("mm", "높이"),
             "heatsink_height": q("mm", None),
             "fan_thickness": q("mm", None),
+            "fan_size": q("mm"),
+            "fan_count": i(),
+            "heatpipe_count": i(),
+            "heatpipe_diameter": q("mm"),
             "radiator_size": q("mm", "라디에이터크기"),
             "fans": t("팬 크기/개수", major=True),
             "max_fan_speed": q("RPM", "최대 팬속"),
@@ -235,15 +253,16 @@ PLANNED = ("ram", "ssd", "cpu", "accessory")
 
 
 def schema_document(category: str | None = None) -> dict:
+    from app.products.contract import example_record, record_schema
+
     def describe(name: str) -> dict:
         spec = CATEGORIES[name]
         return {
             "template": spec["template"],
-            "fields": {
-                key: {k: v for k, v in field.items() if k != "item"}
-                for key, field in spec["fields"].items()
-            },
-            "configurations": spec.get("configurations", {}),
+            "fields": deepcopy(spec["fields"]),
+            "configurations": deepcopy(spec.get("configurations", {})),
+            "json_schema": record_schema(name),
+            "example": example_record(name),
         }
 
     names = [category] if category else list(CATEGORIES)
@@ -255,6 +274,13 @@ def schema_document(category: str | None = None) -> dict:
         "identity": list(IDENTITY),
         "source_kinds": list(SOURCE_KINDS),
         "value_states": ["unknown", "not_applicable"],
+        "record_shape": {
+            "identity_location": "top_level",
+            "hardware_revision": "선택 값. 공식 자료에 별도 revision 표기가 없으면 null로 두며, 미기재만으로 보류하지 않음",
+            "fields": "각 필드 값은 객체. 수치/문자열/enum은 value, 목록은 items 키 사용",
+            "sources": "sources의 source_id를 주요 필드 객체의 source_ids 배열에서 참조",
+            "unsupported_fields": "지원되지 않는 사실은 초안 본문에 출처와 함께 기록",
+        },
         "categories": {name: describe(name) for name in names},
         "planned": list(PLANNED),
     }

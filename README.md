@@ -44,6 +44,15 @@ MCP 도구 서버 ── Redis(OAuth 세션)
 파일 업로드·문서 저장 같은 위키 I/O만 수행합니다. 기존 `/ai-extension/` 웹 UI와
 OpenRouter 기반 작업 큐는 그대로 유지됩니다.
 
+### 단일 제품 draft-only 처리 (MCP 0.4.0)
+
+Excel seed의 한 제품은 `get_single_product_workflow`로 최신 계약을 읽고,
+Product Record 저장 → 연결된 비공개 Draft 저장 → `complete_product_draft`의 Preview 검증으로 처리합니다.
+`get_product_draft_status`로 중단 단계를 확인하고, Record 갱신은 비교 hash를 사용합니다.
+문단 patch, 오류·검토 상태, API 예제와 DB 복사본 마이그레이션은
+[단일 제품 파이프라인 문서](docs/single-product-pipeline.md)를 참고하세요.
+실행 기록의 누락 유형은 [seed 분석 보고서](docs/seed-pipeline-findings.md)에 정리했습니다.
+
 ### 문서 생성 흐름
 
 1. GPT가 `list_wiki_templates` / `get_wiki_template`로 사용할 틀과 TemplateData를 확인합니다.

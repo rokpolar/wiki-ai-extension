@@ -52,9 +52,10 @@ def _collect(client, **kwargs):
 # ─── 대상 판정 ─────────────────────────────────────────────────────────────
 
 
-def test_case_volume_boundary_and_method_mismatch():
+def test_case_volume_size_is_not_disqualifying_but_method_mismatch_requires_review():
     assert case_eligibility(15.0, "external_box")["status"] == "eligible"
-    assert case_eligibility(15.01, "external_box")["status"] == "ineligible"
+    assert case_eligibility(15.01, "external_box")["status"] == "eligible"
+    assert case_eligibility(26.3, "manufacturer_stated")["status"] == "eligible"
     assert case_eligibility(None, "external_box")["status"] == "review"
     mismatch = case_eligibility(9.95, "external_box", (200, 300, 400))
     assert mismatch["status"] == "review"

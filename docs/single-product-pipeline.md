@@ -1,0 +1,138 @@
+# 단일 제품 draft-only 계약과 변경 기록
+
+MCP 서버 **0.4.0**, Product Schema / Editorial Policy **2026-10-12.1**.
+로컬 코드는 이전 0.3.0 기준이다. 보고된 운영 0.2.0과 일치한다고 가정하지 않는다.
+배포 후 `get_profile.server_version`, `build_commit`, `tool_contract_hash`로 실제 프로세스를 확인한다.
+이 변경은 운영 서버 배포, 위키 게시·편집, 이미지 작업, 전체 seed 재개를 수행하지 않는다.
+
+## 확인된 원인과 수정
+
+- 검색: 최대 8개의 후보에서 조기 중단했고, 토큰 포함률 1을 이름 동등성으로 사용했다. 직접 제목 조회, 본문 네임스페이스 제목 색인(페이지네이션, 5분 캐시, 최대 10,000개), 검색 API 페이지네이션(질의당 최대 200개)을 결합했다. 본문 조회 후보는 최대 100개이며 제한/실패를 숨기지 않는다. 정확한 전체 이름 후보가 부분 이름 후보보다 먼저 선택된다. 인포박스는 첫 제품 틀의 AST를 읽는다.
+- Record: category 누락은 예외였고 숫자/출처/목록 객체 및 configuration의 형식 검사에 누락이 있었다. 공통 정의에서 JSON Schema와 예제를 만들고 같은 스키마로 실행 검증한다. 유한 숫자, boolean/integer, 달력 날짜, 단위, 출처의 모델/revision, 중복 source_id, 순환 계산을 검사한다.
+- 저장: 무조건 upsert와 매번 새 Draft ID 생성이 원인이었다. 원문 이력, 비교 hash, SQLite 트랜잭션, 재시도 키 및 동일 전체 입력의 Draft 지문을 추가했다. 다른 알려진 모델/revision으로 같은 Record ID를 바꾸는 요청도 거절한다.
+- 검토: 모든 초안에 붙던 일반 출처 안내는 `info`로 옮겼다. warning은 비차단이며 구체적인 review_item은 근거와 해결 상태를 기록한다. 모델의 검토는 `client_reviewed`이고 서버가 사실을 확인한 것이 아니다.
+- 출처: 메뉴 전체 텍스트, 미지원 표 라벨 및 다운로드 URL이 누락됐다. 공통 본문/표/링크 추출과 응답 메타데이터를 추가했다. SSRF/TLS 방어와 403/429 등의 실패 상태를 유지한다.
+- runner: 작업 중 추가 사용자 메시지를 인식하지 못했다. 이제 즉시 보류하고 대화 URL을 보존한다. 자동 재전송이나 새 작업 탭 생성으로 복구하지 않는다.
+
+관찰된 A4-H2O/Terra의 **운영 검색 누락 원인**, SG13의 **실제 category 입력 payload**는 확보하지 못했다. 해당 모델과 표기 차이/후보 제한을 재현하는 회귀 테스트는 추가했지만 운영 원인을 확정했다고 주장하지 않는다.
+
+## 변경 위치
+
+| 구현 위치 | 주요 변경 |
+|---|---|
+| `backend/app/products/search.py`, `match.py`, `normalize.py` | 제목 색인·검색 페이지네이션, 부분 실패 후보 보존, 식별 토큰과 전체 이름 대조 |
+| `backend/app/products/contract.py`, `schema.py`, `record.py`, `values.py` | 공통 JSON Schema·예제, 경로별 오류, 목록/configuration/SKU 검증, 조건 보존 |
+| `backend/app/products/derivation.py` | 출처 연결 계산과 산술 검증 |
+| `backend/app/plugin/store.py`, `migrate_pipeline.py` | 추가 테이블·이력, CAS, 재시도 멱등성, DB 복사본 마이그레이션 |
+| `backend/app/plugin/tools.py`, `workflow.py`, `diagnostics.py`, `main.py` | 계정 정체, 복구/완료 도구, 서버·계약 버전 |
+| `backend/app/sources/readable.py`, `product.py`, `backend/app/plugin/sources.py` | 본문·표·다운로드 링크·오류 메타데이터, 잘못된 링크 분리 |
+| `backend/app/content/patches.py`, `backend/app/plugin/drafts.py` | revision/hash 기반 본문 patch, 구조화 diff |
+| `backend/app/policy/validate.py`, `eligibility.py`, `editorial.py` | 경고/구체적 검토 분리, 중앙 SFF 정책 |
+| `mac-chat-runner/SEED_PROMPT.md`, `runner.py`, `extension/content.js`, `extension/background.js` | 단일 제품 계약 지시문과 사용자 개입 시 URL 보존·정지 |
+
+## 검사 결과 (2026-10-12)
+
+Python 3.11.16 격리 환경에서 실행했다. 재현 가능한 기존 정규화 결함은 테스트를 먼저 추가하여 **18개 실패**를 확인한 뒤 수정했다. 마지막 검색 제한·잘못된 HTML 링크 보강도 실패 테스트를 먼저 확인했다.
+
+| 검사 | 결과 |
+|---|---|
+| 전체 backend `pytest -q` | **503 passed** |
+| runner Python `pytest -q tests/test_runner.py` | **22 passed** |
+| runner JavaScript `node --test mac-chat-runner/tests/*.test.cjs` | **25 passed** |
+| `ruff check backend`, `ruff format --check backend` | 통과 |
+| `git diff --check` | 통과 |
+| 기존 36개 MCP 도구의 이름·인자·타입·필수 여부 비교 | 기존 계약 유지, 새 도구 3개 추가 |
+| 범주별 JSON 예제 | JSON Schema와 실제 normalizer 모두 통과 |
+| 복사본 마이그레이션 | 원본 파일·Record 원문·Draft ID/본문 보존, 중복 Draft 병합 없음, 다른 소유자/모호한 제목 자동 연결 없음 |
+| seed 원장/Excel | 원장 정지 상태, Excel SHA-256 일치 |
+
+backend에는 Starlette/AnyIO의 기존 deprecation 경고 1건이 있다. runner의 로컬 HTTP 인증 테스트는 샌드박스가 loopback 바인딩을 차단하여, 승인된 실행 환경에서 127.0.0.1 임시 포트로 실행했다.
+
+새 회귀 파일은 `backend/tests/test_record_contract.py`, `test_product_search_contract.py`, `test_pipeline_storage.py`, `test_profile_identity.py`, `test_source_readable.py`, `test_patch_workflow.py`다. 기존 정책/스키마 테스트와 runner의 중단·탭 생명주기 테스트도 함께 검사했다. 운영 MediaWiki나 제조사 서버를 수정하는 테스트는 실행하지 않았다.
+
+## API 변경과 기본 순서
+
+기존 도구 이름·기본 입력 및 응답 키를 유지한다. 아래 인자는 추가 사항이다.
+
+| 도구 | 계약 |
+|---|---|
+| `get_profile` | 실제 `user_id`, `wiki_id`, `account_id`, `tool_contract_hash` 추가. 연결 별칭이 서버에 전달되지 않으면 `connection_alias=null`. 토큰/쿠키를 반환하지 않음 |
+| `find_matching_product_page` | 선택적 `aliases`. `search_complete`, `match_status`, `match_reason`, `search_errors`, `limited`, `candidate_count`. exact도 `identity_confirmed=false`, `auto_edit_allowed=false` |
+| `get_product_schema` | 기존 categories/fields 유지. 각 범주에 유효한 `json_schema`, 실행 validator와 일치하는 `example` 추가 |
+| `normalize_product_record` | `normalized_record` 추가. errors에 `path`, `expected`, 필요시 `actual`. unsupported 사실은 원래 구조로 보존 |
+| `check_product_record` | 원문 `record`, `record_hash`, 이력, `current_wiki_revision_id`. `proposed_record`를 주면 검증과 diff 반환 |
+| `save_product_record` | `expected_record_hash`, `idempotency_key`, `expected_wiki_revision_id`. 새 Record는 hash 불필요. 동일 내용은 no-op. 변경은 비교한 hash가 필요 |
+| `save_wiki_draft` | `product_id`, `record_hash`, `idempotency_key`, `patches`. linked Draft의 틀/제품 이름도 Record와 대조. 성공에 `saved=true`, 재사용에 `already=true` |
+| `get_product_draft_status` | `product_id` 또는 `wiki_title`로 소유자 범위에서 Record/Draft/완료 상태와 다음 단계 조회 |
+| `get_single_product_workflow` | 범주별 계정·정책·스키마·복구 단계·허용 쓰기 도구 계약을 한 번에 조회 |
+| `complete_product_draft` | 현재 Record/Draft hash를 확인하고 Preview 실행·완료 결과 기록. 위키/Work 큐는 수정하지 않음 |
+
+1. `get_single_product_workflow(category)`를 읽는다. 서버 Work ID와 seed ID를 구분한다.
+2. 검색 후보 본문과 공식 모델 자료를 읽고 정체를 확인한 뒤 다시 검색한다. incomplete는 no-match가 아니다.
+3. `get_product_draft_status(product_id)`로 저장된 단계를 확인한다. Record가 이미 있으면 비교하고 재사용한다.
+4. 스키마의 최상위 identity, fields/items/axes, sources를 사용해 `save_product_record`한다. saved/record_hash를 확인한다.
+5. `save_wiki_draft`에 실제 product_id/record_hash를 연결한다. 기존 문서에는 최신 base_revision_id와 문단 patch를 우선 사용한다.
+6. `complete_product_draft`에 실제 draft/content hash와 source_review를 전달한다. 이 응답의 outcome이 실제 완료 보고 기준이다.
+
+```json
+{
+  "product_id": "cpu_cooler:thermalright:axp90-x53",
+  "category": "cpu_cooler",
+  "manufacturer": "Thermalright",
+  "model": "AXP90-X53",
+  "variant": null,
+  "hardware_revision": null,
+  "model_number": null,
+  "aliases": [],
+  "fields": {
+    "heatsink_height": {"value": 38, "unit": "mm", "source_ids": ["s1"]},
+    "fan_thickness": {"value": 15, "unit": "mm", "source_ids": ["s1"]},
+    "total_height": {
+      "value": 53, "unit": "mm", "source_ids": ["s1"], "value_origin": "calculated",
+      "derivation": {"operation": "sum", "inputs": ["/fields/heatsink_height", "/fields/fan_thickness"]}
+    }
+  },
+  "configurations": [],
+  "skus": [],
+  "sources": [{"source_id": "s1", "url": "https://www.thermalright.com/product/axp90-x53/", "checked_at": "2026-10-12", "locator": "Specifications: heatsink height and fan thickness", "applies_to": {"model": "AXP90-X53", "hardware_revision": null}, "kind": "official", "read_method": "browser", "read_status": "client_reported"}]
+}
+```
+
+위 예제는 구조와 계산을 설명한다. 이번 코드 수정에서 해당 URL을 다시 읽어 사양을 확인한 것은 아니므로 실제 실행에서 원문과 조건을 대조해야 한다. 53 mm는 계산값이며 제조사 명시값과 구분한다.
+
+목록 필드는 `{"items":[{"value":"AM4"},{"value":"AM5"}],"source_ids":["s1"]}`를 사용한다. SKU는 출처가 있는 `skus:[{sku,color 또는 option,source_ids}]` 목록이며 model_number와 다르다. 치수는 `axes:{W,D,H}`와 mm 단위다. 각 범주의 실제 enum/타입은 반환된 스키마가 기준이다.
+
+## 오류·검토·안전한 재시도
+
+- Record 변경을 hash 없이 보내면 `saved=false`, `record_comparison_required`. 이전 hash이면 `record_version_conflict`. 같은 재시도 키의 다른 입력은 `idempotency_conflict`다. 새 키는 단계별로 사용하고, 응답 유실 시 기존 키/입력을 유지한다.
+- 위키 인포박스가 바뀐 Record는 `record_stale`로 거절한다. `get_wiki_page`와 `check_product_record(proposed_record)`로 현재 원문·diff를 대조한 뒤 **Record hash와 실제 expected_wiki_revision_id 둘 다** 지정해야 연결을 갱신할 수 있다. 새 revision에 자동으로 묶지 않는다.
+- `saved=true`인 오류 Draft도 비공개로 존재할 수 있다. `validation.ok`, errors와 stale을 따로 확인한다. 저장 성공은 게시 가능성이나 출처 사실 검증을 의미하지 않는다.
+- source_review는 `{source_ids:["s1"],evidence:"실제로 대조한 항목과 근거",scope:"claims"}` 형태다. 케이스가 아닌 부품은 `scope:"sff_fit"` 근거도 기록한다. 구체적 review_item에는 issue_id와 출처 근거를 연결한다. broad_rewrite는 단순 출처 선언으로 해소하지 않고 수정 범위를 줄인다.
+- 근거는 현재 Record/Draft hash와 정책/스키마 버전에 묶인다. 오류·stale·구체적인 미해결 검토가 남으면 review다. 환경/저장소 문제는 blocked이며 성공을 추정하지 않는다.
+- 기존 문서에 새 사실이 없는 경우 `complete_product_draft(no_changes=true, product_id, record_hash, wiki_revision_id, source_review)`를 사용할 수 있다. Draft 인자는 비운다. 연결된 현재 위키 revision과 구조화 사실을 대조하고, 본문 비교는 client_reviewed로 기록한다. 이 경로는 Draft나 위키 수정을 생성하지 않는다.
+- `fetch_product_source`를 제품 사양/표/다운로드에 우선 사용하고 `fetch_source_url`은 일반 본문 읽기에 사용한다. 실패한 MCP 읽기는 다른 정상 읽기 경로의 성공으로 덮어쓰지 않는다. read_method/read_status로 구분한다. 매뉴얼 링크를 반환하지만 PDF 본문 parser는 포함하지 않는다.
+
+## 문단 patch와 보존
+
+`get_wiki_page.sections`의 section_id와 body_hash는 읽은 revision에 종속된다.
+
+```json
+{"page_title":"정확한 기존 제목","mode":"edit","base_revision_id":42,"patches":[{"section_id":"조회 결과의 ID","expected_body_hash":"조회 결과의 hash","new_body_wikitext":"출처를 보존한 수정 본문"}]}
+```
+
+patches와 full_wikitext를 함께 보내지 않는다. patch는 문단 제목/하위 문단을 만들지 않고 선택한 본문만 교체한다. 대상 밖 원문은 그대로 유지한다. 중복 제목·중복 patch·hash/revision 충돌은 거절한다. 대상 안의 기존 인용·분류·파일을 제거하면 validation 오류가 남는다. Preview는 기존 문자열 diff와 구조화된 diff_changes, 잘림 여부를 반환한다.
+
+## 마이그레이션과 배포 확인
+
+SQLite에는 별도의 Record 이력, 재시도 지문, Draft 제품 연결, 완료 결과 테이블을 추가한다. 기존 Record 원문과 Draft ID는 수정하지 않는다. 제목/소유자가 유일하게 대응하는 오래된 Draft에 제품 연결만 추가하며 record_hash는 null로 두어 검증되지 않은 연결을 승인하지 않는다. 중복 Draft를 병합하지 않는다. 오래된 오류 Record도 원문을 읽을 수 있고 legacy_needs_review로 표시한다.
+
+배포 전에 Python 3.11 환경에서 **운영 DB의 복사본**을 검증한다.
+
+```sh
+cd backend
+python -m app.plugin.migrate_pipeline /path/to/backup.sqlite /path/to/upgraded-copy.sqlite
+```
+
+원본은 읽기 전용으로 열고 SQLite backup API로 복사한다. 출력 경로가 이미 있으면 거절한다. Record/Draft 행 수, 이력, PRAGMA integrity_check를 보고한다. 출력 DB를 운영에 적용하는 단계는 별도 운영 검토 사항이다. 배포 후 프로필의 버전/커밋/계약 hash와 새 도구를 확인하고 클라이언트 계약을 새로 읽는다.
+
+AXP90-X53의 중단된 기존 실행은 원장이 needs_review로 보존되어 있다. 이 변경 작업에는 운영 연결의 Record 직접 조회 도구가 제공되지 않아 saved:true 보고를 서버 조회로 재확인하지 못했다. 배포 후 `get_product_draft_status(product_id="cpu_cooler:thermalright:axp90-x53")` 및 `check_product_record`로 확인한 뒤 미완료 단계만 실행한다. 전체 seed는 자동 재개하지 않는다.

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from bs4 import BeautifulSoup
-
 from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
 from app.integrations.http import FetchError, fetch
 from app.sources.errors import fetch_failure, http_failure
+from app.sources.readable import extract_readable, fetch_metadata, source_url
 
 MIN_CHARS = 1000
 MAX_CHARS = 60000
@@ -41,27 +40,37 @@ def fetch_page_text(url: str, max_chars: int = 30000) -> dict:
 
     원격 차단·타임아웃·DNS 실패는 예외 대신 success=false 결과로 돌려 호출자가 배치를 계속하게 한다.
     """
-    target = url.strip()
+    try:
+        target = source_url(url)
+    except ValueError as exc:
+        return {
+            "success": False,
+            "error_type": "invalid_content",
+            "message": str(exc),
+            "retryable": False,
+            "requested_url": url,
+        }
     try:
         result = fetch(target)
     except FetchError as exc:
-        return fetch_failure(target, exc)
-    if result.status < 200 or result.status >= 300:
-        failure = http_failure(result.url or target, result.status)
-        if result.status in {401, 403, 406, 468}:
-            failure["message"] = "Remote server blocked automated access."
-        return failure
-    soup = BeautifulSoup(result.text, "html.parser")
-    for node in soup(_NON_TEXT_TAGS):
-        node.decompose()
-    title = soup.title.get_text(" ", strip=True) if soup.title else ""
-    text = "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
-    body, truncated = _clip(text, max_chars)
+        return {**fetch_failure(target, exc), **fetch_metadata(target, None)}
+    metadata = fetch_metadata(target, result)
+    if not 200 <= result.status < 300:
+        return {
+            **http_failure(result.url or target, result.status),
+            **metadata,
+            "retry_after": result.headers.get("Retry-After") or result.headers.get("retry-after"),
+        }
+    if "application/pdf" in result.headers.get("content-type", ""):
+        return {
+            **http_failure(result.url or target, result.status),
+            **metadata,
+            "error_type": "invalid_content",
+            "message": "PDF 링크입니다. HTML 본문으로 해석하지 않았습니다.",
+            "retryable": False,
+        }
     return {
         "success": True,
-        "requested_url": url,
-        "final_url": result.url,
-        "title": title,
-        "text": body,
-        "truncated": truncated,
+        **metadata,
+        **extract_readable(result.text, result.url or target, max_chars),
     }

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from app.plugin.diagnostics import EDITORIAL_POLICY_VERSION
+from app.policy.eligibility import eligibility_document
 
 STRUCTURE = ("인포박스", "개요", "상세", "각주")
 OPTIONAL_SECTIONS = ("파생형", "변경 사항", "문제점", "갤러리", "같이 보기", "외부 링크")
@@ -57,6 +58,14 @@ RULES: tuple[dict, ...] = (
         "id": "no_guessing",
         "text": "출처 없는 수치를 채우지 않는다. 서로 다른 리비전·파생형의 사양을 합치지 않는다. 단위와 조건을 지운 숫자로 바꾸지 않는다.",
     },
+    {
+        "id": "product_identity",
+        "text": "버전 미기재나 색상 SKU만으로 보류하지 않는다. 실제로 확인된 서로 다른 모델·하드웨어 revision의 사양을 섞지 않는다.",
+    },
+    {
+        "id": "sff_eligibility",
+        "text": "케이스 부피 15 L 이상만으로 제외하거나 보류하지 않는다. 부피의 산정 기준과 구성 조건을 보존하며, 같은 기준의 실제 충돌만 구분한다.",
+    },
 )
 
 
@@ -67,6 +76,7 @@ def policy_document() -> dict:
         "optional_sections": list(OPTIONAL_SECTIONS),
         "relation_types": list(RELATION_TYPES),
         "rules": [dict(rule) for rule in RULES],
+        "eligibility": eligibility_document(),
         "style_reference": (
             "개요·사양·상세 설명의 역할 분리만 참고한다. 다른 사이트의 문장이나 문서를 복사하지 않는다."
         ),

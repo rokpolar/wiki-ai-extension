@@ -1,6 +1,8 @@
 # 단일 제품 draft-only 계약과 변경 기록
 
-MCP 서버 **0.4.0**, Product Schema **2026-10-12.1**, Editorial Policy **2026-10-12.2**.
+MCP 서버 0.5.0, Product Schema 2026-10-12.1, Editorial Policy 2026-10-12.2.
+
+비공개 초안 조회·승인·게시 복구 계약은 [draft-publication.md](draft-publication.md)를 참고한다. `draft_reported`는 게시 성공이 아니다.
 로컬 코드는 이전 0.3.0 기준이다. 보고된 운영 0.2.0과 일치한다고 가정하지 않는다.
 배포 후 `get_profile.server_version`, `build_commit`, `tool_contract_hash`로 실제 프로세스를 확인한다.
 이 변경은 운영 서버 배포, 위키 게시·편집, 이미지 작업, 전체 seed 재개를 수행하지 않는다.

@@ -98,7 +98,7 @@ def readiness(
             if reason == "policy_or_schema_changed"
             else "read current wiki and prepare a new version",
         }
-    if not draft["validation"]["ok"]:
+    if not draft["validation"].get("ok", False):
         return {**base, "error_code": "validation_failed", "next_action": "get_wiki_draft"}
     link = store.draft_product(draft["draft_id"], draft["owner"])
     if link:
@@ -158,11 +158,26 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         nodes = mwparserfromhell.parse(draft["wikitext"]).filter_templates(recursive=False)
         template = str(nodes[0].name).strip() if nodes else ""
     infobox = current_infobox(draft["wikitext"], template) if template else {}
+    infobox_text = (
+        next(
+            (
+                str(node)
+                for node in mwparserfromhell.parse(draft["wikitext"]).filter_templates(
+                    recursive=False
+                )
+                if str(node.name).strip().split(":")[-1].casefold() == template.casefold()
+            ),
+            "",
+        )
+        if template
+        else ""
+    )
     fingerprint = store.digest(publication_store.binding(draft, principal))
     with store.connect() as conn:
         versions = conn.execute(
-            "SELECT v.draft_id,v.parent_draft_id,d.updated_at,d.policy_version,d.status FROM draft_versions v JOIN drafts d ON d.draft_id=v.draft_id WHERE v.draft_id=? OR v.parent_draft_id=? ORDER BY d.updated_at DESC,d.draft_id DESC",
-            (draft_id, draft_id),
+            """WITH RECURSIVE ancestors(id) AS (SELECT ? UNION SELECT v.parent_draft_id FROM draft_versions v JOIN ancestors x ON v.draft_id=x.id), family(id) AS (SELECT id FROM ancestors WHERE id NOT IN (SELECT draft_id FROM draft_versions) UNION SELECT v.draft_id FROM draft_versions v JOIN family f ON v.parent_draft_id=f.id)
+            SELECT d.draft_id,v.parent_draft_id,d.updated_at,d.policy_version,d.status FROM family f JOIN drafts d ON d.draft_id=f.id LEFT JOIN draft_versions v ON v.draft_id=d.draft_id WHERE d.owner=? ORDER BY d.updated_at DESC,d.draft_id DESC""",
+            (draft_id, draft["owner"]),
         ).fetchall()
         pending = conn.execute(
             "SELECT approval_id FROM draft_approvals WHERE draft_id=? AND account_id=? AND binding_hash=? AND channel='web' AND status='pending' AND expires_at>strftime('%s','now') ORDER BY created_at DESC LIMIT 1",
@@ -174,10 +189,13 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         "record_hash": link["record_hash"] if link else None,
         "product_record": record,
         "infobox_original": infobox,
+        "infobox_wikitext": infobox_text,
         "normalized_fields": normalize_record(record["record"]).get("infobox_fields")
         if record
         else infobox,
         "sources": draft["refs"].get("sources", []),
+        "record_sources": record["record"].get("sources", []) if record else [],
+        "record_candidates": [] if record else [candidate for product in store.product_ids_for_title(draft["page_title"], draft["owner"]) if (candidate := store.get_product_record(product, draft["owner"]))],
         "publish_readiness": ready,
         "stale": ready["stale"],
         "stale_reason": ready["stale_reason"],
@@ -235,6 +253,8 @@ def revalidate(
     ):
         raise ValueError("stale_draft")
     link = store.draft_product(draft_id, parent["owner"])
+    if link and product_id and product_id != link["product_id"]:
+        raise ValueError("product_draft_identity_conflict")
     product = product_id or (link["product_id"] if link else "")
     expected_record = record_hash or (link["record_hash"] or "" if link else "")
     if product:
@@ -242,6 +262,8 @@ def revalidate(
         if not expected_record or not record or record["record_hash"] != expected_record:
             raise ValueError("record_comparison_required")
         normalized = normalize_record(record["record"])
+        if not normalized["ok"]:
+            raise ValueError("record_needs_review")
         box = current_infobox(parent["wikitext"], normalized["template"])
         from app.products.normalize import identity_key
 

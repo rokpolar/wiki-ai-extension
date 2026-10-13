@@ -162,7 +162,17 @@ async def obtain_approval(
                 error_type=type(exc).__name__,
                 error_code=failure,
             )
-        except (MCPError, ValueError, RuntimeError, AttributeError) as exc:
+        except MCPError as exc:
+            failure = "elicitation_unsupported" if exc.code == -32601 else "approval_protocol_error"
+            note(
+                "publish_elicit_failed",
+                correlation_id=correlation_id,
+                error_type=type(exc).__name__,
+                error_code=failure,
+                error_location="elicitation/create",
+                approval_channel="mcp_elicitation",
+            )
+        except (ValueError, RuntimeError, AttributeError) as exc:
             failure = "approval_protocol_error"
             note(
                 "publish_elicit_failed",
@@ -249,7 +259,10 @@ async def publish(
                 correlation_id=attempt["correlation_id"],
                 published_revision_id=recovered["revision_id"],
             )
-        if attempt["status"] == "publishing" and attempt["submitted_at"] < time.time() - settings.PLUGIN_PUBLISH_LEASE_SEC:
+        if (
+            attempt["status"] == "publishing"
+            and attempt["submitted_at"] < time.time() - settings.PLUGIN_PUBLISH_LEASE_SEC
+        ):
             publication_store.expire_claim(attempt)
             attempt = publication_store.active_attempt(draft_id, principal)
         if attempt["status"] != "uncertain":

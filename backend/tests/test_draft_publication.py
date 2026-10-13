@@ -28,6 +28,194 @@ def approved(draft):
     return publication_store.decide(request["approval_id"], draft, PRINCIPAL, True)
 
 
+def test_actual_concurrent_publish_calls_edit_once(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+    approved(draft)
+
+    def run(_):
+        return asyncio.run(
+            publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+        )
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(run, range(4)))
+    assert any(result["published"] for result in results)
+    assert len(wiki.saved) == 1
+    assert store.get_publication(draft["draft_id"])["revision_id"] == 11
+
+
+def test_uncertain_expired_attempt_requires_new_web_consent(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+    attempt, _ = publication_store.claim(draft, PRINCIPAL, approved(draft))
+    publication_store.fail(attempt, "network_timeout", True)
+    with store.connect() as conn:
+        conn.execute("UPDATE draft_publish_attempts SET submitted_at=0")
+        conn.execute("UPDATE draft_approvals SET expires_at=0")
+    response = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+    )
+    assert response["outcome"] == "approval_required" and wiki.saved == []
+    publication.web_decision(
+        PRINCIPAL,
+        draft["draft_id"],
+        draft["content_hash"],
+        {},
+        "approve",
+        response["approval_request_id"],
+    )
+    retried = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+    )
+    assert retried["published"] and len(wiki.saved) == 1
+    assert (
+        publication_store.active_attempt(draft["draft_id"], PRINCIPAL)["attempt_id"]
+        == attempt["attempt_id"]
+    )
+
+
+def test_interrupted_claim_recovers_after_lease_without_duplicate_attempt(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+    attempt, _ = publication_store.claim(draft, PRINCIPAL, approved(draft))
+    with store.connect() as conn:
+        conn.execute("UPDATE draft_publish_attempts SET submitted_at=0")
+    response = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+    )
+    assert response["published"] and len(wiki.saved) == 1
+    assert (
+        publication_store.active_attempt(draft["draft_id"], PRINCIPAL)["attempt_id"]
+        == attempt["attempt_id"]
+    )
+
+
+def test_unavailable_all_channels_returns_manual_text_not_waiting(monkeypatch):
+    from app.core.config import settings
+
+    wiki, draft = prepared(monkeypatch)
+    monkeypatch.setattr(settings, "PLUGIN_WEB_APPROVAL_ENABLED", False)
+    response = asyncio.run(
+        publication.publish(
+            PRINCIPAL,
+            draft["draft_id"],
+            draft["content_hash"],
+            {},
+            ctx=_Ctx(error=NoBackChannelError("elicitation/create")),
+        )
+    )
+    assert (
+        response["outcome"] == "approval_unavailable" and response["wikitext"] == draft["wikitext"]
+    )
+    assert "action=edit" in response["edit_url"]
+    assert (
+        store.get_draft(draft["draft_id"], "alice")["status"] == "approval_unavailable"
+        and wiki.saved == []
+    )
+
+
+def test_native_timeout_is_not_user_rejection(monkeypatch):
+    _, draft = prepared(monkeypatch)
+    response = asyncio.run(
+        publication.publish(
+            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=_Ctx(error=TimeoutError())
+        )
+    )
+    assert (
+        response["approval_fallback_reason"] == "approval_timeout"
+        and response["outcome"] == "approval_required"
+    )
+
+
+def test_permission_error_does_not_become_approval_failure(monkeypatch):
+    from app.integrations.mediawiki.errors import WikiPermissionError
+
+    _, draft = prepared(monkeypatch)
+
+    def denied(*args, **kwargs):
+        raise WikiPermissionError("denied")
+
+    monkeypatch.setattr(drafts, "create_page", denied)
+    response = asyncio.run(
+        publication.publish(
+            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=_Ctx(_allow_publish())
+        )
+    )
+    assert response["outcome"] == "permission_denied" and not response["published"]
+
+
+def test_record_hash_change_during_approval_is_blocked(monkeypatch):
+    from copy import deepcopy
+
+    from tests.test_record_contract import case_record
+
+    wiki, draft = prepared(monkeypatch)
+    record = case_record()
+    saved = store.save_product_record(
+        "alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None
+    )
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO draft_products VALUES (?,?,?,?)",
+            (draft["draft_id"], "alice", record["product_id"], saved["record_hash"]),
+        )
+    store.save_completion(
+        draft["draft_id"],
+        "alice",
+        {
+            "product_id": record["product_id"],
+            "record_hash": saved["record_hash"],
+            "content_hash": draft["content_hash"],
+            "policy_version": draft["policy_version"],
+            "schema_version": draft["schema_version"],
+            "outcome": "draft_reported",
+            "review_items": [],
+        },
+    )
+
+    class ChangedRecord:
+        async def elicit(self, *args):
+            changed = deepcopy(record)
+            changed["fields"]["volume"]["value"] = 12
+            assert store.save_product_record(
+                "alice",
+                changed,
+                wiki_title=None,
+                wiki_revision_id=None,
+                infobox_hash=None,
+                expected_record_hash=saved["record_hash"],
+            )["saved"]
+            return _allow_publish()
+
+    response = asyncio.run(
+        publication.publish(
+            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=ChangedRecord()
+        )
+    )
+    assert response["error_code"] == "record_version_conflict" and wiki.saved == []
+
+
+def test_revalidation_keeps_refs_files_categories_and_idempotency(monkeypatch):
+    from tests.test_draft_listing import copy_draft
+
+    _, parent = prepared(monkeypatch)
+    text = (
+        parent["wikitext"]
+        + "\n출처가 있다.<ref>[https://maker.example/spec 사양]</ref>\n[[파일:case.png]]\n[[분류:케이스]]"
+    )
+    draft = copy_draft(parent, title=parent["page_title"], parent=parent["draft_id"], text=text)
+    with store.connect() as conn:
+        conn.execute(
+            "UPDATE drafts SET policy_version='old' WHERE draft_id=?", (draft["draft_id"],)
+        )
+    monkeypatch.setattr(
+        draft_management, "get_template_data", lambda _: {"params": {"이름": {}, "사진": {}}}
+    )
+    result = draft_management.revalidate(
+        PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, "preserve-key"
+    )
+    assert store.get_draft(result["draft_id"], "alice")["wikitext"] == text
+    assert store.get_draft(draft["draft_id"], "alice")["wikitext"] == text
+
+
 def test_web_approval_is_not_publication_and_retries_edit_once(monkeypatch):
     wiki, draft = prepared(monkeypatch)
     decision = publication.web_decision(

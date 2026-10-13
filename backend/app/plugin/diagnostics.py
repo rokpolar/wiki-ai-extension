@@ -12,7 +12,7 @@ import os
 
 EDITORIAL_POLICY_VERSION = "2026-10-12.2"
 PRODUCT_SCHEMA_VERSION = "2026-10-12.1"
-SERVER_VERSION = "0.4.1"
+SERVER_VERSION = "0.5.0"
 
 
 def build_commit() -> str:

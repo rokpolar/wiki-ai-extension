@@ -46,9 +46,17 @@ def initialize(conn):
 
 def allowed_owner(conn, owner: str, principal: DraftPrincipal) -> bool:
     bound = conn.execute(
-        "SELECT account_id FROM draft_owner_accounts WHERE owner=?", (owner,)
+        "SELECT account_id,wiki_id,user_id FROM draft_owner_accounts WHERE owner=?", (owner,)
     ).fetchone()
-    return bound["account_id"] == principal.account_id if bound else owner == principal.username
+    return (
+        (
+            bound["account_id"] == principal.account_id
+            and bound["wiki_id"] == principal.wiki_id
+            and bound["user_id"] == principal.user_id
+        )
+        if bound
+        else owner == principal.username
+    )
 
 
 def bind_owner(principal: DraftPrincipal, owner: str | None = None):
@@ -329,8 +337,10 @@ def retry_uncertain(attempt: dict, approval: dict | None = None) -> bool:
 def expire_claim(attempt: dict):
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        conn.execute("UPDATE draft_publish_attempts SET status='uncertain',error_code='publication_interrupted' WHERE attempt_id=? AND status='publishing' AND submitted_at<=?",
-                     (attempt["attempt_id"], time.time()-settings.PLUGIN_PUBLISH_LEASE_SEC))
+        conn.execute(
+            "UPDATE draft_publish_attempts SET status='uncertain',error_code='publication_interrupted' WHERE attempt_id=? AND status='publishing' AND submitted_at<=?",
+            (attempt["attempt_id"], time.time() - settings.PLUGIN_PUBLISH_LEASE_SEC),
+        )
 
 
 def fail(attempt: dict, error_code: str, uncertain: bool):

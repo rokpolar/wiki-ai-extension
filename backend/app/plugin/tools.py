@@ -49,7 +49,15 @@ from app.integrations.mediawiki.uploads import (
     REPRESENTATIVE_IMAGE_PARAM_CANDIDATES,
     upload_gallery_reports,
 )
-from app.plugin import draft_management, photo_flow, publication, publication_store, store, workflow
+from app.plugin import (
+    draft_listing,
+    draft_management,
+    photo_flow,
+    publication,
+    publication_store,
+    store,
+    workflow,
+)
 from app.plugin import drafts as draft_service
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
 from app.plugin.diagnostics import (
@@ -258,6 +266,16 @@ def _draft_principal(session) -> DraftPrincipal:
     return DraftPrincipal(
         session.username, identity["wiki_id"], identity["user_id"], identity["account_id"]
     )
+
+
+def _account_owner(session, *, write=False):
+    principal = _draft_principal(session)
+    with store.connect() as conn:
+        if not publication_store.allowed_owner(conn, session.username, principal):
+            raise PermissionError("연결 계정과 저장된 계정 정체가 다릅니다.")
+    if write:
+        publication_store.bind_owner(principal)
+    return session.username
 
 
 # ─── 도구 ─────────────────────────────────────────────────────────────────
@@ -978,6 +996,12 @@ def register_tools(mcp: MCPServer) -> None:
                     }
                 product_id = product_id or old_link["product_id"]
                 record_hash = record_hash or old_link["record_hash"] or ""
+            related = related if related is not None else parent["refs"].get("related")
+            sources = sources if sources is not None else parent["refs"].get("sources")
+            image_filenames = (
+                image_filenames if image_filenames is not None else parent["refs"].get("images")
+            )
+        owner = parent["owner"] if parent else session.username
         templatedata = None
         image_param = None
         template = None
@@ -1015,7 +1039,7 @@ def register_tools(mcp: MCPServer) -> None:
             base_text = current.wikitext
             base_revision = base_revision_id
         if product_id:
-            linked = store.get_product_record(product_id, session.username)
+            linked = store.get_product_record(product_id, owner)
             if not linked or linked["record_hash"] != record_hash:
                 return {
                     "saved": False,
@@ -1051,7 +1075,7 @@ def register_tools(mcp: MCPServer) -> None:
                 }
         try:
             draft = draft_service.build_and_validate(
-                owner=session.username,
+                owner=owner,
                 page_title=title,
                 mode=mode,
                 wikitext=wikitext,
@@ -1095,6 +1119,46 @@ def register_tools(mcp: MCPServer) -> None:
             "record_hash": record_hash or None,
             "source_draft_id": source_draft_id or None,
         }
+
+    @mcp.tool(title="List private wiki drafts", annotations=READ_ONLY)
+    def list_wiki_drafts(
+        status: str = "",
+        category: str = "",
+        title: str = "",
+        mode: str = "",
+        created_after: str = "",
+        created_before: str = "",
+        updated_after: str = "",
+        updated_before: str = "",
+        completed: bool | None = None,
+        sort: str = "updated_desc",
+        limit: int = 20,
+        cursor: str = "",
+    ) -> dict:
+        """List this verified OAuth account's private drafts without full text.
+
+        Default: all statuses, updated_desc, 20 rows; maximum 100. Dates are ISO 8601 (UTC
+        when no offset). Sorts: updated_desc/asc, created_desc/asc, title_desc/asc. Continue
+        next_cursor with unchanged filters. completed means actual confirmed publication;
+        review_completed only means private draft review. Unknown wiki state yields stale=null.
+        """
+        session = _session()
+        return draft_listing.list_drafts(
+            _draft_principal(session),
+            session.wiki_cookies,
+            status=status,
+            category=category,
+            title=title,
+            mode=mode,
+            created_after=created_after,
+            created_before=created_before,
+            updated_after=updated_after,
+            updated_before=updated_before,
+            completed=completed,
+            sort=sort,
+            limit=limit,
+            cursor=cursor,
+        )
 
     @mcp.tool(title="Read a private wiki draft", annotations=READ_ONLY)
     def get_wiki_draft(draft_id: str) -> dict:
@@ -1188,6 +1252,8 @@ def register_tools(mcp: MCPServer) -> None:
                 "published": False,
                 "draft_id": draft_id,
                 "outcome": "permission_denied" if exc.status_code in {401, 403} else "failed",
+                "decision": "permission_denied" if exc.status_code in {401, 403} else "failed",
+                "approval_channel": None,
                 "error_code": exc.code.lower(),
                 "recoverable": True,
                 "next_action": "get_profile",
@@ -1198,6 +1264,8 @@ def register_tools(mcp: MCPServer) -> None:
                 "draft_id": draft_id,
                 "outcome": "failed",
                 "error_code": str(exc),
+                "decision": "failed",
+                "approval_channel": None,
                 "recoverable": True,
                 "next_action": "get_wiki_draft",
             }
@@ -1207,6 +1275,8 @@ def register_tools(mcp: MCPServer) -> None:
                 "draft_id": draft_id,
                 "outcome": "failed",
                 "error_code": "storage_error",
+                "decision": "failed",
+                "approval_channel": None,
                 "recoverable": True,
                 "next_action": "get_wiki_draft",
             }
@@ -1286,6 +1356,7 @@ def register_tools(mcp: MCPServer) -> None:
         a reused idempotency_key with different content is an explicit conflict.
         """
         session = _session(WRITE_SCOPE)
+        _account_owner(session, write=True)
         normalized = normalize_record(record)
         if not normalized["ok"]:
             return {"saved": False, **normalized, "outcome": "review"}
@@ -1353,6 +1424,7 @@ def register_tools(mcp: MCPServer) -> None:
     def check_product_record(product_id: str, proposed_record: dict | None = None) -> dict:
         """Read original record/hash and optionally compare a proposed update. Nothing is saved."""
         session = _session()
+        _account_owner(session)
         stored = store.get_product_record(product_id.strip(), session.username)
         if not stored:
             raise ValueError("제품 기록을 찾을 수 없습니다.")
@@ -1388,6 +1460,7 @@ def register_tools(mcp: MCPServer) -> None:
     def get_product_draft_status(product_id: str = "", wiki_title: str = "") -> dict:
         """Read one owner's saved Record/Draft/Preview checkpoints; never consume a Work item."""
         session = _session()
+        _account_owner(session)
         try:
             return workflow.status(
                 session.username, product_id.strip(), wiki_title.strip(), session.wiki_cookies
@@ -1407,6 +1480,7 @@ def register_tools(mcp: MCPServer) -> None:
         enqueue work, expand to other products, or infer hardware versions.
         """
         session = _session()
+        _account_owner(session)
         if category not in CATEGORIES:
             return {
                 "outcome": "review",
@@ -1479,6 +1553,7 @@ def register_tools(mcp: MCPServer) -> None:
         are required. Generic info/warnings do not block; concrete unresolved review does.
         """
         session = _session(WRITE_SCOPE)
+        _account_owner(session, write=True)
         try:
             if no_changes:
                 if draft_id or content_hash:

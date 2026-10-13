@@ -452,9 +452,11 @@ def save_draft(
             ).fetchone()
             if not parent or parent["content_hash"] != expected_content_hash:
                 raise ValueError("draft_version_conflict")
-            if parent["page_title"] != row["page_title"] or parent["mode"] != row["mode"]:
+            if parent["page_title"] != row["page_title"] or (
+                parent["mode"] != row["mode"] and parent["status"] != "published"
+            ):
                 raise ValueError("draft_target_conflict")
-            if parent["status"] == "published":
+            if parent["status"] == "published" and row["mode"] != "edit":
                 raise ValueError("published_draft_immutable")
         retried = _retry(conn, owner, "draft", idempotency_key, fingerprint)
         if retried:
@@ -472,6 +474,34 @@ def save_draft(
                 "SELECT draft_id FROM draft_fingerprints WHERE owner=? AND fingerprint=?",
                 (owner, fingerprint),
             ).fetchone()
+            if source_draft_id and parent["status"] != "published":
+                previous_link = conn.execute(
+                    "SELECT product_id,record_hash FROM draft_products WHERE draft_id=?",
+                    (source_draft_id,),
+                ).fetchone()
+                matching_link = (
+                    (not product_id and not previous_link)
+                    or previous_link
+                    and previous_link["product_id"] == product_id
+                    and previous_link["record_hash"] == record_hash
+                )
+                unchanged = (
+                    matching_link
+                    and all(
+                        parent[key] == row[key]
+                        for key in (
+                            "content_hash",
+                            "base_revision_id",
+                            "policy_version",
+                            "schema_version",
+                            "template_name",
+                        )
+                    )
+                    and json.loads(parent["refs_json"]) == (row.get("refs") or {})
+                    and json.loads(parent["validation_json"]) == row["validation"]
+                )
+                if unchanged:
+                    old = {"draft_id": source_draft_id}
             already = bool(old)
             draft_id = old["draft_id"] if old else new_id("drf")
             if not old:
@@ -697,7 +727,7 @@ def product_ids_for_title(title, owner):
     title = title.replace("_", " ").strip()
     with connect() as conn:
         rows = conn.execute(
-            "SELECT product_id FROM product_records WHERE wiki_title=? AND owner=? UNION SELECT p.product_id FROM draft_products p JOIN drafts d ON p.draft_id=d.draft_id WHERE d.page_title=? AND p.owner=?",
+            "SELECT product_id FROM product_records WHERE replace(wiki_title,'_',' ')=? COLLATE NOCASE AND owner=? UNION SELECT p.product_id FROM draft_products p JOIN drafts d ON p.draft_id=d.draft_id WHERE replace(d.page_title,'_',' ')=? COLLATE NOCASE AND p.owner=?",
             (title, owner, title, owner),
         ).fetchall()
     return [r["product_id"] for r in rows]

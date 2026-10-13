@@ -8,13 +8,13 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.redis import get_redis
-from app.plugin import draft_management, drafts, principal, publication
+from app.plugin import draft_listing, draft_management, drafts, principal, publication
 from app.plugin.principal import DraftPrincipal
 from app.services import rate_limit
 from app.services.auth import COOKIE_NAME, require_approved_session
@@ -101,6 +101,45 @@ def csrf(request: Request, response: Response, _session: dict = Depends(require_
     response.headers["Cache-Control"] = "no-store"
     known = client.get(key)
     return {"csrf_token": known.decode() if isinstance(known, bytes) else known}
+
+
+@router.get("")
+def list_drafts(
+    response: Response,
+    status: str = "",
+    category: str = "",
+    title: str = "",
+    mode: str = "",
+    created_after: str = "",
+    created_before: str = "",
+    updated_after: str = "",
+    updated_before: str = "",
+    completed: bool | None = None,
+    sort: str = "updated_desc",
+    limit: int = Query(default=20, ge=1, le=100),
+    cursor: str = "",
+    caller: Caller = Depends(_caller),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return draft_listing.list_drafts(
+            caller.principal,
+            caller.cookies,
+            status=status,
+            category=category,
+            title=title,
+            mode=mode,
+            created_after=created_after,
+            created_before=created_before,
+            updated_after=updated_after,
+            updated_before=updated_before,
+            completed=completed,
+            sort=sort,
+            limit=limit,
+            cursor=cursor,
+        )
+    except ValueError as exc:
+        raise _value_error(exc) from exc
 
 
 @router.get("/{draft_id}")

@@ -4,7 +4,7 @@
 검증 결과(서버의 판단)와 게시 허가(사람의 판단)는 따로 기록한다.
 
 같은 초안을 다시 게시하면 원장을 먼저 본다. 저장은 됐는데 응답을 못 받은 경우에는
-위키의 현재 내용 hash가 초안과 같은지로 판단하고, 다시 저장하지 않는다.
+승인된 시도의 표식·작성자·부모 revision·내용 hash가 같은 revision만 복구한다.
 """
 
 from __future__ import annotations
@@ -135,8 +135,13 @@ def _stale_reason(draft: dict, current) -> str | None:
         return "policy_or_schema_changed"
     if draft["mode"] == "new" and current.exists:
         return "page_now_exists"
-    if draft["mode"] == "edit" and current.revision_id != draft["base_revision_id"]:
-        return "page_changed_since_draft"
+    if draft["mode"] == "edit":
+        if not current.exists:
+            return "page_missing"
+        if not draft["base_revision_id"]:
+            return "base_revision_required"
+        if current.revision_id != draft["base_revision_id"]:
+            return "page_changed_since_draft"
     return None
 
 
@@ -147,7 +152,7 @@ def check_publishable(draft: dict, expected_hash: str, *, wiki_cookies: dict | N
             "error_code": "hash_mismatch",
             "message": "초안 내용이 확인한 hash와 다릅니다. 다시 검증하세요.",
         }
-    if not draft["validation"]["ok"]:
+    if not draft["validation"].get("ok", False):
         return {"error_code": "validation_failed", "message": "검증 오류가 남아 있는 초안입니다."}
     current = get_page_snapshot(draft["page_title"], wiki_cookies=wiki_cookies)
     if reason := _stale_reason(draft, current):

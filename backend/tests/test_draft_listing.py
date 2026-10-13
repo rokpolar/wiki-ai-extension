@@ -1,0 +1,177 @@
+from copy import deepcopy
+
+import pytest
+
+from app.integrations.mediawiki.revisions import PageSnapshot
+from app.plugin import draft_listing, draft_management, publication_store, store, workflow
+from app.plugin.principal import DraftPrincipal
+from tests.test_draft_publication import PRINCIPAL, approved, prepared
+from tests.test_record_contract import case_record
+
+
+def copy_draft(draft, *, title, owner="alice", parent="", text=None):
+    row = {
+        key: deepcopy(draft[key])
+        for key in (
+            "page_title",
+            "mode",
+            "template_name",
+            "wikitext",
+            "content_hash",
+            "base_revision_id",
+            "policy_version",
+            "schema_version",
+            "validation",
+            "refs",
+        )
+    }
+    row.update(page_title=title, owner=owner)
+    if text is not None:
+        from app.plugin.drafts import content_hash
+
+        row.update(wikitext=text, content_hash=content_hash(text))
+    return store.save_draft(
+        row, source_draft_id=parent, expected_content_hash=draft["content_hash"] if parent else ""
+    )
+
+
+def test_list_keyset_filters_summary_and_account_isolation(monkeypatch):
+    _, base = prepared(monkeypatch)
+    rows = [copy_draft(base, title=f"Case {number:02}") for number in range(23)]
+    copy_draft(base, title="Other user", owner="bob")
+    monkeypatch.setattr(
+        draft_listing,
+        "_live",
+        lambda rows, cookies: {
+            row["page_title"]: PageSnapshot(row["page_title"], False, None, None, "", "u")
+            for row in rows
+        },
+    )
+    first = draft_listing.list_drafts(PRINCIPAL, {}, title="Case", limit=20)
+    second = draft_listing.list_drafts(
+        PRINCIPAL, {}, title="Case", cursor=first["next_cursor"], limit=20
+    )
+    assert len(first["drafts"]) == 20 and len(second["drafts"]) == 3
+    assert len({row["draft_id"] for row in first["drafts"] + second["drafts"]}) == 23
+    assert all("wikitext" not in row and row["completed"] is False for row in first["drafts"])
+    assert all(row["stale"] is False for row in first["drafts"])
+    with pytest.raises(ValueError, match="invalid_cursor"):
+        draft_listing.list_drafts(PRINCIPAL, {}, title="different", cursor=first["next_cursor"])
+    stranger = DraftPrincipal("bob", "test-wiki", 2, "other-account")
+    with pytest.raises(ValueError, match="invalid_cursor"):
+        draft_listing.list_drafts(stranger, {}, title="Case", cursor=first["next_cursor"])
+    assert len(draft_listing.list_drafts(stranger, {})["drafts"]) == 1
+    store.record_publication(rows[0], 101, "fixture")
+    published = draft_listing.list_drafts(PRINCIPAL, {}, completed=True)
+    assert [row["draft_id"] for row in published["drafts"]] == [rows[0]["draft_id"]]
+    assert published["drafts"][0]["published_revision_id"] == 101
+    assert (
+        len(
+            draft_listing.list_drafts(PRINCIPAL, {}, title="Case", sort="title_asc", limit=100)[
+                "drafts"
+            ]
+        )
+        == 23
+    )
+    assert draft_listing.list_drafts(PRINCIPAL, {}, created_before="2000-01-01")["drafts"] == []
+    assert draft_listing.list_drafts(PRINCIPAL, {}, status="failed")["drafts"] == []
+    assert draft_listing.list_drafts(PRINCIPAL, {}, mode="edit")["drafts"] == []
+    with pytest.raises(ValueError, match="invalid_list_filter"):
+        draft_listing.list_drafts(PRINCIPAL, {}, limit=101)
+
+
+def test_list_wiki_failure_is_unknown_not_falsely_fresh(monkeypatch):
+    _, base = prepared(monkeypatch)
+    monkeypatch.setattr(draft_listing, "_live", lambda rows, cookies: {})
+    item = draft_listing.list_drafts(PRINCIPAL, {})["drafts"][0]
+    assert item["draft_id"] == base["draft_id"] and item["stale"] is None
+
+
+def test_version_reuses_identical_parent_and_preserves_full_family(monkeypatch):
+    _, base = prepared(monkeypatch)
+    same = copy_draft(base, title=base["page_title"], parent=base["draft_id"])
+    assert same["already"] and same["draft_id"] == base["draft_id"]
+    child = copy_draft(
+        base,
+        title=base["page_title"],
+        parent=base["draft_id"],
+        text=base["wikitext"] + "\n새 문장이다.",
+    )
+    grandchild = copy_draft(
+        child,
+        title=base["page_title"],
+        parent=child["draft_id"],
+        text=child["wikitext"] + "\n추가 문장이다.",
+    )
+    family = draft_management.detail(PRINCIPAL, grandchild["draft_id"], {})["versions"]
+    assert {row["draft_id"] for row in family} == {
+        base["draft_id"],
+        child["draft_id"],
+        grandchild["draft_id"],
+    }
+    assert store.get_draft(base["draft_id"], "alice")["wikitext"] == base["wikitext"]
+
+
+def test_published_record_metadata_changes_keep_publication_checkpoint(monkeypatch):
+    _, draft = prepared(monkeypatch)
+    record = case_record()
+    saved = store.save_product_record(
+        "alice", record, wiki_title=draft["page_title"], wiki_revision_id=None, infobox_hash=None
+    )
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO draft_products VALUES (?,?,?,?)",
+            (draft["draft_id"], "alice", record["product_id"], saved["record_hash"]),
+        )
+    attempt, _ = publication_store.claim(draft, PRINCIPAL, approved(draft))
+    altered = deepcopy(record)
+    altered["fields"]["volume"]["value"] = 12
+    blocked = store.save_product_record(
+        "alice",
+        altered,
+        wiki_title=None,
+        wiki_revision_id=None,
+        infobox_hash=None,
+        expected_record_hash=saved["record_hash"],
+    )
+    assert blocked["error_code"] == "publication_in_progress"
+    publication_store.confirm(draft, attempt, 101, "web")
+    current = store.get_product_record(record["product_id"], "alice")
+    assert current["record_hash"] != saved["record_hash"] and current["wiki_revision_id"] == 101
+    status = workflow.status("alice", record["product_id"], wiki_cookies={})
+    assert status["outcome"] == "published" and status["publication"]["revision_id"] == 101
+    assert len(store.record_history(record["product_id"], "alice")) == 2
+    assert (
+        draft_management.detail(PRINCIPAL, draft["draft_id"], {})["publication"]["revision_id"]
+        == 101
+    )
+
+
+def test_list_batches_wiki_titles_and_filters_category(monkeypatch):
+    from app.plugin import drafts
+
+    _, base = prepared(monkeypatch)
+    record = case_record()
+    saved = store.save_product_record(
+        "alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None
+    )
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO draft_products VALUES (?,?,?,?)",
+            (base["draft_id"], "alice", record["product_id"], saved["record_hash"]),
+        )
+    calls = []
+
+    class Api:
+        def __init__(self, **kw):
+            pass
+
+        def get(self, **kw):
+            calls.append(kw)
+            return {"query": {"pages": [{"title": base["page_title"], "missing": True}]}}
+
+    monkeypatch.setattr(draft_listing, "WikiApi", Api)
+    listing = draft_listing.list_drafts(PRINCIPAL, {}, category="case")
+    assert len(listing["drafts"]) == 1 and listing["drafts"][0]["stale"] is False
+    assert len(calls) == 1 and calls[0]["rvprop"] == "ids"
+    assert drafts.content_hash(base["wikitext"]) == base["content_hash"]

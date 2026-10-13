@@ -44,7 +44,9 @@ MCP 도구 서버 ── Redis(OAuth 세션)
 파일 업로드·문서 저장 같은 위키 I/O만 수행합니다. 기존 `/ai-extension/` 웹 UI와
 OpenRouter 기반 작업 큐는 그대로 유지됩니다.
 
-### 단일 제품 draft-only 처리 (MCP 0.4.0)
+### 단일 제품 draft-only 처리 (MCP 0.5.0)
+
+전체 MCP 초안은 `/ai-extension/mcp-drafts`에서 관리한다. 승인과 게시 버튼은 별개이며, MCP 승인 채널이 없으면 같은 계정의 웹 승인으로 이어진다. 자세한 계약은 [초안 승인·게시 문서](docs/draft-publication.md)를 참고한다.
 
 Excel seed의 한 제품은 `get_single_product_workflow`로 최신 계약을 읽고,
 Product Record 저장 → 연결된 비공개 Draft 저장 → `complete_product_draft`의 Preview 검증으로 처리합니다.

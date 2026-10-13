@@ -48,7 +48,21 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
     if wiki_title and record["wiki_title"] and wiki_title != record["wiki_title"]:
         raise ValueError("product_title_conflict")
     drafts = store.product_drafts(product_id, owner)
-    candidates = [d for d in drafts if d["record_hash"] == record["record_hash"]]
+    with store.connect() as conn:
+        parents = {
+            row["parent_draft_id"]
+            for row in conn.execute(
+                "SELECT v.parent_draft_id FROM draft_versions v JOIN drafts d ON d.draft_id=v.draft_id WHERE d.owner=?",
+                (owner,),
+            )
+        }
+    candidates = [
+        d
+        for d in drafts
+        if d["record_hash"] == record["record_hash"]
+        and d["status"] != "published"
+        and d["draft_id"] not in parents
+    ]
     result = {
         "product_id": product_id,
         "record": record["record"],
@@ -75,6 +89,32 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
         ],
         "next_actions": ["complete_product_draft"] if candidates else ["save_wiki_draft"],
     }
+    published = [d for d in drafts if d["status"] == "published" and d["published_revision_id"]]
+    result["publications"] = [
+        {
+            "draft_id": d["draft_id"],
+            "content_hash": d["content_hash"],
+            "record_hash": d["record_hash"],
+            "published_revision_id": d["published_revision_id"],
+        }
+        for d in published
+    ]
+    if len(candidates) > 1:
+        result.update(
+            state="ambiguous",
+            next_actions=["select draft_id from drafts; get_wiki_draft"],
+            candidate_draft_ids=[d["draft_id"] for d in candidates],
+        )
+        return result
+    if not candidates and published:
+        result.update(
+            state="published",
+            last_successful_step="published",
+            outcome="published",
+            publication=store.get_publication(published[0]["draft_id"]),
+            next_actions=["get_wiki_page before preparing another edit"],
+        )
+        return result
     unchanged = store.get_product_completion(owner, product_id)
     if unchanged and unchanged["record_hash"] == record["record_hash"]:
         current = draft_service.get_page_snapshot(
@@ -110,7 +150,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
                     last_successful_step=previous["last_successful_step"],
                     outcome=previous["outcome"],
                     completion=previous,
-                    next_actions=[]
+                    next_actions=["publish_wiki_draft"]
                     if previous["outcome"] == "draft_reported"
                     else ["resolve review items"],
                 )

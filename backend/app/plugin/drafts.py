@@ -41,6 +41,8 @@ def build_and_validate(
     record_hash: str = "",
     idempotency_key: str = "",
     patches: list[dict] | None = None,
+    source_draft_id: str = "",
+    expected_content_hash: str = "",
 ) -> dict:
     validation = validate_draft(
         wikitext,
@@ -74,6 +76,8 @@ def build_and_validate(
         product_id=product_id,
         record_hash=record_hash,
         idempotency_key=idempotency_key,
+        source_draft_id=source_draft_id,
+        expected_content_hash=expected_content_hash,
     )
 
 
@@ -138,8 +142,6 @@ def _stale_reason(draft: dict, current) -> str | None:
 
 def check_publishable(draft: dict, expected_hash: str, *, wiki_cookies: dict | None) -> dict | None:
     """게시하면 안 되는 이유. 게시해도 되면 None."""
-    if draft["status"] == "published":
-        return None
     if expected_hash != draft["content_hash"]:
         return {
             "error_code": "hash_mismatch",
@@ -149,12 +151,6 @@ def check_publishable(draft: dict, expected_hash: str, *, wiki_cookies: dict | N
         return {"error_code": "validation_failed", "message": "검증 오류가 남아 있는 초안입니다."}
     current = get_page_snapshot(draft["page_title"], wiki_cookies=wiki_cookies)
     if reason := _stale_reason(draft, current):
-        if (
-            draft["mode"] == "new"
-            and reason == "page_now_exists"
-            and content_hash(current.wikitext) == draft["content_hash"]
-        ):
-            return None
         return {
             "error_code": "stale",
             "reason": reason,
@@ -163,22 +159,53 @@ def check_publishable(draft: dict, expected_hash: str, *, wiki_cookies: dict | N
     return None
 
 
-def reconcile(draft: dict, *, wiki_cookies: dict | None) -> dict | None:
+def reconcile(
+    draft: dict, *, wiki_cookies: dict | None, attempt: dict | None = None
+) -> dict | None:
     """원장이나 위키에 이미 게시된 흔적이 있으면 그 결과를 돌려준다."""
-    if publication := store.get_publication(draft["draft_id"]):
-        return {"published": True, "already": True, **publication}
-    current = get_page_snapshot(draft["page_title"], wiki_cookies=wiki_cookies)
-    if current.exists and content_hash(current.wikitext) == draft["content_hash"]:
-        publication = store.record_publication(
-            draft, current.revision_id, "reconciled_after_lost_response"
-        )
-        return {"published": True, "already": True, **publication}
+    from app.integrations.mediawiki.revisions import find_published_revision
+    from app.integrations.mediawiki.urls import page_url
+    from app.plugin import publication_store
+
+    publication = store.get_publication(draft["draft_id"])
+    if (
+        publication
+        and publication["revision_id"]
+        and publication["content_hash"] == draft["content_hash"]
+    ):
+        return {
+            "published": True,
+            "already": True,
+            **publication,
+            "url": page_url(draft["page_title"]),
+        }
+    if attempt:
+        current = find_published_revision(draft, attempt, wiki_cookies=wiki_cookies)
+        if current:
+            publication = publication_store.confirm(
+                draft, attempt, current.revision_id, "reconciled_after_lost_response"
+            )
+            return {"published": True, "already": True, **publication, "url": current.url}
     return None
 
 
 def publish(
-    draft: dict, *, approval_source: str, summary: str, wiki_cookies: dict, wiki_username: str
+    draft: dict,
+    *,
+    approval_source: str,
+    summary: str,
+    wiki_cookies: dict,
+    wiki_username: str,
+    attempt: dict | None = None,
 ) -> dict:
+    from app.integrations.mediawiki.errors import WikiApiError
+    from app.plugin import publication_store
+
+    if not attempt:
+        raise ValueError("publication_attempt_required")
+    marker = f"[SFFWiki {attempt['attempt_id']}]"
+    prefix = summary.encode()[: 240 - len(marker.encode()) - 1].decode(errors="ignore")
+    summary = f"{prefix} {marker}"
     try:
         if draft["mode"] == "new":
             snapshot = create_page(
@@ -198,9 +225,17 @@ def publish(
                 wiki_username=wiki_username,
             )
     except Exception:
-        # 저장은 됐는데 응답이 끊긴 경우를 위키 내용으로 확인한다. 아니면 그대로 실패를 올린다.
-        if reconciled := reconcile(draft, wiki_cookies=wiki_cookies):
+        # Only an approved attempt's exact revision can recover a lost response.
+        try:
+            reconciled = reconcile(draft, wiki_cookies=wiki_cookies, attempt=attempt)
+        except WikiApiError:
+            reconciled = None
+        if reconciled:
             return reconciled
         raise
-    publication = store.record_publication(draft, snapshot.revision_id, approval_source)
+    if not snapshot.revision_id or content_hash(snapshot.wikitext) != draft["content_hash"]:
+        raise WikiApiError(
+            "게시 revision을 확인하지 못했습니다.", code="publication_unconfirmed", transient=True
+        )
+    publication = publication_store.confirm(draft, attempt, snapshot.revision_id, approval_source)
     return {"published": True, "already": False, **publication, "url": snapshot.url}

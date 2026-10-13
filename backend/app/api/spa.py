@@ -19,6 +19,7 @@ SPA_ROUTES = (
     "/",
     "/login",
     "/append",
+    "/mcp-drafts",
     "/dcimport",
     "/admin/queue",
     "/admin/dashboard",

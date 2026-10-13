@@ -25,11 +25,13 @@
     ROUTE_DCIMPORT,
     ROUTE_HOME,
     ROUTE_LOGIN,
+    ROUTE_MCP_DRAFTS,
     documentTitleFor,
     isAdminOnlyRoute,
     navItemsFor,
     pageHeadingFor,
     routeFromPathname,
+    safeReturnPath,
     swipeableRoutesFor
   } from "./lib/routes.js";
   import { checkSession, logout, session } from "./lib/session.svelte.js";
@@ -42,6 +44,7 @@
 
   // 운영자 전용 화면 — 별도 청크로 나눠 필요할 때만 받는다
   const LAZY_PAGES = {
+    [ROUTE_MCP_DRAFTS]: () => import("./pages/McpDraftsPage.svelte"),
     [ROUTE_DCIMPORT]: () => import("./pages/DcImportPage.svelte"),
     [ROUTE_ADMIN_QUEUE]: () => import("./pages/AdminQueuePage.svelte"),
     [ROUTE_ADMIN_DASHBOARD]: () => import("./pages/AdminDashboardPage.svelte")
@@ -74,8 +77,7 @@
   function routeAfterLogin() {
     const next = queryParam("next");
     if (!next) return ROUTE_HOME;
-    const route = routeFromPathname(next.split("?")[0], base);
-    return route === ROUTE_LOGIN ? ROUTE_HOME : route;
+    return safeReturnPath(next, base);
   }
 
   function prefetchAdminPages() {

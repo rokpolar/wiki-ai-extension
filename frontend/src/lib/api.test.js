@@ -26,12 +26,13 @@ describe("api", () => {
     const fetch = vi.fn().mockResolvedValue(jsonResponse(200, { ok: true }));
     vi.stubGlobal("fetch", fetch);
 
-    await expect(api.post("/dcimport", { json: { url: "u" }, query: { a: 1 } })).resolves.toEqual({ ok: true });
+    await expect(api.post("/dcimport", { json: { url: "u" }, query: { a: 1 }, headers: {"X-CSRF-Token":"browser-only"} })).resolves.toEqual({ ok: true });
 
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe("/api/dcimport?a=1");
     expect(init.method).toBe("POST");
     expect(init.headers["Content-Type"]).toBe("application/json");
+    expect(init.headers["X-CSRF-Token"]).toBe("browser-only");
     expect(init.body).toBe('{"url":"u"}');
   });
 

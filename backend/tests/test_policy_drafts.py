@@ -176,6 +176,8 @@ class _Wiki:
 
 
 def _draft_env(monkeypatch, wiki: _Wiki):
+    from app.integrations.mediawiki import revisions
+
     _stub_tool_auth(monkeypatch)
     monkeypatch.setattr(tools, "is_template_allowed", lambda name: True)
     monkeypatch.setattr(
@@ -184,6 +186,13 @@ def _draft_env(monkeypatch, wiki: _Wiki):
     for module in (tools, drafts):
         monkeypatch.setattr(module, "get_page_snapshot", wiki.snapshot)
     monkeypatch.setattr(drafts, "create_page", wiki.create)
+    monkeypatch.setattr(
+        revisions,
+        "find_published_revision",
+        lambda draft, attempt, **kw: wiki.page
+        if wiki.saved and wiki.page.wikitext == draft["wikitext"]
+        else None,
+    )
 
 
 def _fn(name):
@@ -215,6 +224,9 @@ def _new_draft():
 
 
 def test_publish_requires_matching_hash_and_human_approval(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "PLUGIN_WEB_APPROVAL_ENABLED", False)
     wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
     _draft_env(monkeypatch, wiki)
     draft = _new_draft()

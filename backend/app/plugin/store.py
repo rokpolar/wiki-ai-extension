@@ -202,6 +202,9 @@ def connect():
                 if name not in columns:
                     conn.execute(f"ALTER TABLE image_candidates ADD COLUMN {name} {declaration}")
             _migrate_pipeline(conn)
+            from app.plugin.publication_store import initialize
+
+            initialize(conn)
             conn.commit()
             yield conn
             conn.commit()
@@ -427,13 +430,32 @@ def _remember_request(conn, owner, action, key, fingerprint, result):
 
 
 def save_draft(
-    row: dict, *, product_id: str = "", record_hash: str = "", idempotency_key: str = ""
+    row: dict,
+    *,
+    product_id: str = "",
+    record_hash: str = "",
+    idempotency_key: str = "",
+    source_draft_id: str = "",
+    expected_content_hash: str = "",
 ) -> dict:
     now = time.time()
     owner = row["owner"]
-    fingerprint = digest({**row, "product_id": product_id, "record_hash": record_hash})
+    fingerprint_input = {**row, "product_id": product_id, "record_hash": record_hash}
+    if source_draft_id:
+        fingerprint_input["source_draft_id"] = source_draft_id
+    fingerprint = digest(fingerprint_input)
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        if source_draft_id:
+            parent = conn.execute(
+                "SELECT * FROM drafts WHERE draft_id=? AND owner=?", (source_draft_id, owner)
+            ).fetchone()
+            if not parent or parent["content_hash"] != expected_content_hash:
+                raise ValueError("draft_version_conflict")
+            if parent["page_title"] != row["page_title"] or parent["mode"] != row["mode"]:
+                raise ValueError("draft_target_conflict")
+            if parent["status"] == "published":
+                raise ValueError("published_draft_immutable")
         retried = _retry(conn, owner, "draft", idempotency_key, fingerprint)
         if retried:
             draft_id = retried["draft_id"]
@@ -470,6 +492,10 @@ def save_draft(
                 columns = ", ".join(record)
                 marks = ", ".join(f":{key}" for key in record)
                 conn.execute(f"INSERT INTO drafts ({columns}) VALUES ({marks})", record)
+                if source_draft_id:
+                    conn.execute(
+                        "INSERT INTO draft_versions VALUES (?,?)", (draft_id, source_draft_id)
+                    )
                 conn.execute(
                     "INSERT INTO draft_fingerprints VALUES (?,?,?)", (owner, fingerprint, draft_id)
                 )
@@ -516,6 +542,8 @@ def get_publication(draft_id: str) -> dict | None:
 
 
 def record_publication(draft: dict, revision_id: int | None, approval_source: str) -> dict:
+    if not isinstance(revision_id, int) or revision_id <= 0:
+        raise ValueError("publication_unconfirmed")
     row = {
         "publication_id": new_id("pub"),
         "draft_id": draft["draft_id"],
@@ -569,6 +597,19 @@ def save_product_record(
                 "superseded": bool(current and _stored_hash(current) != retried["record_hash"]),
             }
         existing = _stored_hash(current) if current else None
+        if (
+            existing != wanted
+            and conn.execute(
+                "SELECT 1 FROM draft_publish_attempts a JOIN draft_products p ON p.draft_id=a.draft_id WHERE p.product_id=? AND p.owner=? AND a.status IN ('publishing','uncertain')",
+                (record["product_id"], owner),
+            ).fetchone()
+        ):
+            return {
+                "saved": False,
+                "error_code": "publication_in_progress",
+                "record_hash": existing,
+                "next_action": "recover the current publication attempt first",
+            }
         if current:
             from app.products.normalize import identity_key
 
@@ -653,6 +694,7 @@ def record_history(product_id, owner):
 
 
 def product_ids_for_title(title, owner):
+    title = title.replace("_", " ").strip()
     with connect() as conn:
         rows = conn.execute(
             "SELECT product_id FROM product_records WHERE wiki_title=? AND owner=? UNION SELECT p.product_id FROM draft_products p JOIN drafts d ON p.draft_id=d.draft_id WHERE d.page_title=? AND p.owner=?",
@@ -701,6 +743,11 @@ def save_completion(draft_id, owner, result):
             "INSERT INTO draft_completions VALUES (?,?,?,?) ON CONFLICT(draft_id) DO UPDATE SET result_json=excluded.result_json,updated_at=excluded.updated_at",
             (draft_id, owner, json.dumps(result, ensure_ascii=False), time.time()),
         )
+        if result.get("outcome") == "draft_reported":
+            conn.execute(
+                "UPDATE drafts SET status='preview_verified',updated_at=? WHERE draft_id=? AND status NOT IN ('published','publishing')",
+                (time.time(), draft_id),
+            )
 
 
 def get_completion(draft_id, owner):

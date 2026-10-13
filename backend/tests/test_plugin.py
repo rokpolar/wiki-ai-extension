@@ -78,6 +78,9 @@ def _stub_tool_auth(
         return list(groups or ["*", "user"])
 
     monkeypatch.setattr(tools, "live_wiki_groups", live)
+    from app.plugin.principal import DraftPrincipal
+
+    monkeypatch.setattr(tools, "_draft_principal", lambda session: DraftPrincipal(session.username, "test-wiki", 1, "test-account"))
 
 
 def test_mcp_descriptor_uses_streamable_http():
@@ -434,7 +437,7 @@ class _FakeWikiApi:
                         "title": "문서",
                         "revisions": [
                             {
-                                "revid": type(self).revision,
+                                "revid": _params.get("revids", type(self).revision),
                                 "slots": {"main": {"content": "기존"}},
                             }
                         ],
@@ -447,7 +450,7 @@ class _FakeWikiApi:
         if type(self).error:
             raise type(self).error
         type(self).edits.append(params)
-        return {"edit": {"result": "Success", "title": "문서"}}
+        return {"edit": {"result": "Success", "title": "문서", "newrevid": 11}}
 
 
 @pytest.fixture

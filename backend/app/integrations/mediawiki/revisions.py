@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
@@ -27,12 +30,15 @@ class PageSnapshot:
     url: str
 
 
-def get_page_snapshot(page_title: str, *, wiki_cookies: dict | None = None) -> PageSnapshot:
+def get_page_snapshot(
+    page_title: str, *, wiki_cookies: dict | None = None, revision_id: int | None = None
+) -> PageSnapshot:
     api = WikiApi(cookies=wiki_cookies, timeout=15)
+    target = {"revids": revision_id} if revision_id is not None else {"titles": page_title}
     payload = api.get(
         action="query",
         prop="revisions",
-        titles=page_title,
+        **target,
         rvprop="ids|timestamp|content",
         rvslots="main",
     )
@@ -42,6 +48,12 @@ def get_page_snapshot(page_title: str, *, wiki_cookies: dict | None = None) -> P
         return PageSnapshot(page_title, False, None, None, "", page_url(page_title))
 
     revision = (page.get("revisions") or [{}])[0]
+    if revision_id is not None and revision.get("revid") != revision_id:
+        raise WikiApiError(
+            "요청한 게시 revision을 조회하지 못했습니다.",
+            code="publication_unconfirmed",
+            transient=True,
+        )
     slot = (revision.get("slots") or {}).get("main") or {}
     content = slot.get("content") or revision.get("content") or ""
     title = page.get("title") or page_title
@@ -77,14 +89,82 @@ def _edit(
             **params,
         ).get("edit", {})
     except WikiApiError as exc:
-        if exc.code in _ASSERT_FAILURES:
+        if exc.code in _ASSERT_FAILURES | {
+            "permissiondenied",
+            "protectedpage",
+            "blocked",
+            "autoblocked",
+            "noedit",
+        }:
             raise WikiPermissionError(
                 "위키 로그인이 만료되었거나 연결한 계정과 다릅니다. SFFWiki를 다시 연결하세요."
             ) from exc
         raise
     if result.get("result") != "Success":
         raise WikiApiError(f"{failure}: {result}")
-    return get_page_snapshot(result.get("title") or page_title, wiki_cookies=wiki_cookies)
+    revision_id = result.get("newrevid") or (
+        result.get("oldrevid") if "nochange" in result else None
+    )
+    if not isinstance(revision_id, int) or revision_id <= 0:
+        raise WikiApiError(
+            "편집 응답에 확정 revision이 없습니다.", code="publication_unconfirmed", transient=True
+        )
+    return get_page_snapshot(
+        result.get("title") or page_title, wiki_cookies=wiki_cookies, revision_id=revision_id
+    )
+
+
+def find_published_revision(
+    draft: dict, attempt: dict, *, wiki_cookies: dict | None
+) -> PageSnapshot | None:
+    """Recover only a revision carrying our approved attempt marker and verified author/content."""
+    bound = json.loads(attempt["binding_json"])
+    if bound["draft_id"] != draft["draft_id"] or bound["content_hash"] != draft["content_hash"]:
+        return None
+    api = WikiApi(cookies=wiki_cookies, timeout=15)
+    start = datetime.fromtimestamp(attempt["created_at"] - 2, UTC).isoformat()
+    marker = f"[SFFWiki {attempt['attempt_id']}]"
+    continuation = {}
+    for _ in range(10):
+        payload = api.get(
+            action="query",
+            prop="revisions",
+            titles=draft["page_title"],
+            rvprop="ids|timestamp|user|userid|comment|content",
+            rvslots="main",
+            rvdir="newer",
+            rvstart=start,
+            rvlimit=100,
+            **continuation,
+        )
+        for page in payload.get("query", {}).get("pages", []):
+            for revision in page.get("revisions", []):
+                text = (
+                    revision.get("slots", {}).get("main", {}).get("content")
+                    or revision.get("content")
+                    or ""
+                )
+                parent = bound["base_revision_id"] if bound["mode"] == "edit" else 0
+                if (
+                    revision.get("userid") == bound["user_id"]
+                    and revision.get("parentid") == parent
+                    and str(revision.get("comment", "")).endswith(marker)
+                    and hashlib.sha256(text.strip().encode()).hexdigest() == bound["content_hash"]
+                    and isinstance(revision.get("revid"), int)
+                    and revision["revid"] > 0
+                ):
+                    return PageSnapshot(
+                        page.get("title") or draft["page_title"],
+                        True,
+                        revision["revid"],
+                        revision.get("timestamp"),
+                        text,
+                        page_url(page.get("title") or draft["page_title"]),
+                    )
+        continuation = payload.get("continue") or {}
+        if not continuation:
+            break
+    return None
 
 
 def create_page(

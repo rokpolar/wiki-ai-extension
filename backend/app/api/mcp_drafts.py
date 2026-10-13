@@ -1,0 +1,163 @@
+"""Own-account MCP drafts in the existing web app. Browser decisions require session CSRF."""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+from dataclasses import dataclass
+from typing import Literal
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.config import settings
+from app.core.errors import ApiError
+from app.core.redis import get_redis
+from app.plugin import draft_management, drafts, principal, publication
+from app.plugin.principal import DraftPrincipal
+from app.services import rate_limit
+from app.services.auth import COOKIE_NAME, require_approved_session
+
+router = APIRouter(prefix="/api/mcp-drafts", tags=["mcp-drafts"])
+
+
+@dataclass(frozen=True)
+class Caller:
+    principal: DraftPrincipal
+    cookies: dict
+
+
+def _caller(session: dict = Depends(require_approved_session)) -> Caller:
+    return Caller(
+        principal.resolve(session["username"], session["wiki_cookies"]), session["wiki_cookies"]
+    )
+
+
+def _csrf_key(request: Request) -> str:
+    sid = request.cookies.get(COOKIE_NAME)
+    if not sid:
+        raise ApiError(401, "LOGIN_REQUIRED", "로그인이 필요합니다.")
+    return f"mcp:draft:csrf:{hashlib.sha256(sid.encode()).hexdigest()}"
+
+
+def _write_caller(request: Request, session: dict = Depends(require_approved_session)) -> Caller:
+    url = urlsplit(settings.MW_PUBLIC_URL or settings.PLUGIN_PUBLIC_URL)
+    expected = f"{url.scheme}://{url.netloc}"
+    if (
+        request.headers.get("origin") != expected
+        or request.headers.get("sec-fetch-site") == "cross-site"
+    ):
+        raise ApiError(403, "CSRF_ORIGIN_DENIED", "같은 SFFWiki 화면에서 작업을 다시 실행하세요.")
+    token = request.headers.get("x-csrf-token", "")
+    known = get_redis().get(_csrf_key(request))
+    if isinstance(known, bytes):
+        known = known.decode()
+    if not known or not token or not secrets.compare_digest(token, known):
+        raise ApiError(403, "CSRF_INVALID", "화면을 새로고침한 뒤 다시 실행하세요.")
+    rate_limit.check_job(session)
+    return _caller(session)
+
+
+class _Command(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ApprovalCommand(_Command):
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    decision: Literal["approve", "reject"]
+    approval_request_id: str = Field(default="", max_length=100)
+
+
+class PublishCommand(_Command):
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    edit_summary: str = Field(default="SFFWiki 초안 게시", max_length=2000)
+
+
+class RevalidateCommand(_Command):
+    expected_content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    idempotency_key: str = Field(default="", max_length=200)
+    product_id: str = Field(default="", max_length=300)
+    record_hash: str = ""
+
+
+def _value_error(exc: ValueError) -> ApiError:
+    code = str(exc)
+    return ApiError(
+        404 if code == "draft_not_found" else 409,
+        code,
+        "초안을 찾을 수 없습니다."
+        if code == "draft_not_found"
+        else f"작업을 완료하지 못했습니다: {code}",
+    )
+
+
+@router.get("/csrf")
+def csrf(request: Request, response: Response, _session: dict = Depends(require_approved_session)):
+    key = _csrf_key(request)
+    client = get_redis()
+    token = secrets.token_urlsafe(32)
+    client.set(key, token, nx=True, ex=min(settings.SESSION_TTL_SEC, 3600))
+    response.headers["Cache-Control"] = "no-store"
+    known = client.get(key)
+    return {"csrf_token": known.decode() if isinstance(known, bytes) else known}
+
+
+@router.get("/{draft_id}")
+def get_draft(draft_id: str, response: Response, caller: Caller = Depends(_caller)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return draft_management.detail(caller.principal, draft_id, caller.cookies)
+    except ValueError as exc:
+        raise _value_error(exc) from exc
+
+
+@router.get("/{draft_id}/preview")
+def preview(draft_id: str, response: Response, caller: Caller = Depends(_caller)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        draft = draft_management.require_draft(caller.principal, draft_id)
+        return drafts.preview(draft, wiki_cookies=caller.cookies)
+    except ValueError as exc:
+        raise _value_error(exc) from exc
+
+
+@router.post("/{draft_id}/revalidate")
+def revalidate(draft_id: str, command: RevalidateCommand, caller: Caller = Depends(_write_caller)):
+    try:
+        return draft_management.revalidate(
+            caller.principal,
+            draft_id,
+            command.expected_content_hash,
+            caller.cookies,
+            command.idempotency_key,
+            product_id=command.product_id,
+            record_hash=command.record_hash,
+        )
+    except ValueError as exc:
+        raise _value_error(exc) from exc
+
+
+@router.post("/{draft_id}/approval")
+def approve(draft_id: str, command: ApprovalCommand, caller: Caller = Depends(_write_caller)):
+    try:
+        return publication.web_decision(
+            caller.principal,
+            draft_id,
+            command.content_hash,
+            caller.cookies,
+            command.decision,
+            command.approval_request_id,
+        )
+    except ValueError as exc:
+        raise _value_error(exc) from exc
+
+
+@router.post("/{draft_id}/publish")
+async def publish(draft_id: str, command: PublishCommand, caller: Caller = Depends(_write_caller)):
+    try:
+        return await publication.publish(
+            caller.principal, draft_id, command.content_hash, caller.cookies, command.edit_summary
+        )
+    except ValueError as exc:
+        raise _value_error(exc) from exc

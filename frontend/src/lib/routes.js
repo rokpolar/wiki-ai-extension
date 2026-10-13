@@ -6,6 +6,7 @@
 
 export const ROUTE_HOME = "/";
 export const ROUTE_APPEND = "/append";
+export const ROUTE_MCP_DRAFTS = "/mcp-drafts";
 export const ROUTE_DCIMPORT = "/dcimport";
 export const ROUTE_LOGIN = "/login";
 export const ROUTE_ADMIN_QUEUE = "/admin/queue";
@@ -15,6 +16,7 @@ export const ALL_ROUTES = [
   ROUTE_HOME,
   ROUTE_LOGIN,
   ROUTE_APPEND,
+  ROUTE_MCP_DRAFTS,
   ROUTE_DCIMPORT,
   ROUTE_ADMIN_QUEUE,
   ROUTE_ADMIN_DASHBOARD
@@ -22,13 +24,15 @@ export const ALL_ROUTES = [
 
 const USER_NAV = [
   { path: ROUTE_HOME, label: "새 문서 생성", shortLabel: "새 문서", icon: "document" },
-  { path: ROUTE_APPEND, label: "기존 문서 수정", shortLabel: "문서 수정", icon: "edit" }
+  { path: ROUTE_APPEND, label: "기존 문서 수정", shortLabel: "문서 수정", icon: "edit" },
+  { path: ROUTE_MCP_DRAFTS, label: "MCP 문서 초안", shortLabel: "MCP 초안", icon: "document" }
 ];
 
 const ADMIN_NAV = [
   USER_NAV[0],
   { path: ROUTE_DCIMPORT, label: "디시에서 불러오기", shortLabel: "DC 불러오기", icon: "download" },
   USER_NAV[1],
+  USER_NAV[2],
   { path: ROUTE_ADMIN_DASHBOARD, label: "대시보드", shortLabel: "대시보드", icon: "chart" },
   { path: ROUTE_ADMIN_QUEUE, label: "실패 대기열", shortLabel: "대기열", icon: "chart" }
 ];
@@ -38,6 +42,7 @@ const ROUTE_ORDER = {
   [ROUTE_HOME]: 0,
   [ROUTE_DCIMPORT]: 1,
   [ROUTE_APPEND]: 2,
+  [ROUTE_MCP_DRAFTS]: 3,
   [ROUTE_ADMIN_QUEUE]: 3,
   [ROUTE_ADMIN_DASHBOARD]: 4
 };
@@ -46,6 +51,7 @@ const DOCUMENT_TITLES = {
   [ROUTE_LOGIN]: "AI Extension - 로그인",
   [ROUTE_DCIMPORT]: "AI Extension - 디시 import",
   [ROUTE_APPEND]: "AI Extension - 문서 수정",
+  [ROUTE_MCP_DRAFTS]: "AI Extension - MCP 문서 초안",
   [ROUTE_ADMIN_QUEUE]: "AI Extension - 실패 대기열",
   [ROUTE_ADMIN_DASHBOARD]: "AI Extension - 운영자 대시보드"
 };
@@ -53,6 +59,7 @@ const DOCUMENT_TITLES = {
 const PAGE_HEADINGS = {
   [ROUTE_DCIMPORT]: "디시인사이드 import",
   [ROUTE_APPEND]: "기존 문서 수정",
+  [ROUTE_MCP_DRAFTS]: "MCP 문서 초안",
   [ROUTE_ADMIN_QUEUE]: "실패 대기열",
   [ROUTE_ADMIN_DASHBOARD]: "운영자 대시보드"
 };
@@ -67,6 +74,16 @@ export function normalizeRoute(path) {
 export function routeFromPathname(pathname, base = "") {
   const path = base && pathname.startsWith(base) ? pathname.slice(base.length) : pathname;
   return normalizeRoute(path);
+}
+
+/** Keep an authenticated draft link and its query, restricted to known app routes. */
+export function safeReturnPath(next, base = "") {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return ROUTE_HOME;
+  const parsed = new URL(next, "https://local.invalid");
+  if (parsed.origin !== "https://local.invalid") return ROUTE_HOME;
+  const path = base && parsed.pathname.startsWith(`${base}/`) ? parsed.pathname.slice(base.length) : parsed.pathname;
+  if (!ALL_ROUTES.includes(path) || path === ROUTE_LOGIN) return ROUTE_HOME;
+  return path + parsed.search;
 }
 
 export function navItemsFor(isAdmin) {

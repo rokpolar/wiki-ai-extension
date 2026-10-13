@@ -1,0 +1,314 @@
+"""Regressions for real unsupported approval transport and unsafe publication recovery."""
+
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
+
+import pytest
+from mcp.shared.exceptions import NoBackChannelError
+
+from app.integrations.mediawiki.revisions import PageSnapshot
+from app.plugin import draft_management, drafts, publication, publication_store, store
+from app.plugin.principal import DraftPrincipal
+from app.products.linking import stale_status
+from tests.test_policy_drafts import _allow_publish, _Ctx, _draft_env, _fn, _new_draft, _Wiki
+
+PRINCIPAL = DraftPrincipal("alice", "test-wiki", 1, "test-account")
+
+
+def prepared(monkeypatch):
+    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
+    _draft_env(monkeypatch, wiki)
+    created = _new_draft()
+    return wiki, store.get_draft(created["draft_id"], "alice")
+
+
+def approved(draft):
+    request = publication_store.issue_request(draft, PRINCIPAL, "web", "test-correlation")
+    return publication_store.decide(request["approval_id"], draft, PRINCIPAL, True)
+
+
+def test_web_approval_is_not_publication_and_retries_edit_once(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+    decision = publication.web_decision(
+        PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, "approve"
+    )
+    assert decision["published"] is False and wiki.saved == []
+    first = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+    )
+    second = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+    )
+    assert first["published"] and second["already"]
+    assert first["revision_id"] == second["revision_id"] == 11
+    assert len(wiki.saved) == 1
+
+
+def test_expired_and_account_mismatched_approvals_are_rejected(monkeypatch):
+    _, draft = prepared(monkeypatch)
+    request = approved(draft)
+    stranger = DraftPrincipal("bob", "test-wiki", 2, "other-account")
+    with pytest.raises(ValueError, match="approval_binding_conflict"):
+        publication_store.decide(request["approval_id"], draft, stranger, True)
+    with store.connect() as conn:
+        conn.execute("UPDATE draft_approvals SET expires_at=0")
+    with pytest.raises(ValueError, match="approval_expired"):
+        publication_store.claim(draft, PRINCIPAL, request)
+    assert publication_store.active_attempt(draft["draft_id"], PRINCIPAL) is None
+
+
+def test_rejection_revokes_other_approved_channels(monkeypatch):
+    _, draft = prepared(monkeypatch)
+    approved(draft)
+    reject = publication_store.issue_request(draft, PRINCIPAL, "mcp_elicitation", "reject")
+    publication_store.decide(reject["approval_id"], draft, PRINCIPAL, False)
+    assert publication_store.approved_request(draft, PRINCIPAL) is None
+    assert store.get_draft(draft["draft_id"], "alice")["status"] == "approval_rejected"
+
+
+def test_concurrent_claims_consume_one_approval(monkeypatch):
+    _, draft = prepared(monkeypatch)
+    approval = approved(draft)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(
+            pool.map(lambda _: publication_store.claim(draft, PRINCIPAL, approval), range(4))
+        )
+    assert sum(created for _, created in results) == 1
+    assert len({attempt["attempt_id"] for attempt, _ in results}) == 1
+    with pytest.raises(ValueError, match="publication_in_progress"):
+        publication_store.decide(approval["approval_id"], draft, PRINCIPAL, False)
+
+
+def test_native_rejection_does_not_request_web_approval(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+    response = SimpleNamespace(action="decline", data=None)
+    result = asyncio.run(
+        publication.publish(
+            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=_Ctx(response)
+        )
+    )
+    assert result["outcome"] == "user_rejected" and "approval_url" not in result
+    assert wiki.saved == []
+
+
+def test_explicit_unsupported_capability_skips_elicitation(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+    ctx = _Ctx(error=AssertionError("must not invoke elicitation"))
+    ctx.request_context = SimpleNamespace(
+        session=SimpleNamespace(can_send_request=False, client_capabilities=None)
+    )
+    result = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=ctx)
+    )
+    assert (
+        result["outcome"] == "approval_required"
+        and result["approval_fallback_reason"] == "no_backchannel"
+    )
+    assert wiki.saved == []
+
+
+def test_missing_publication_revision_never_succeeds(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+    monkeypatch.setattr(
+        drafts,
+        "create_page",
+        lambda *a, **kw: PageSnapshot(draft["page_title"], True, None, "t", draft["wikitext"], "u"),
+    )
+    result = asyncio.run(
+        publication.publish(
+            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=_Ctx(_allow_publish())
+        )
+    )
+    assert result["published"] is False
+    assert store.get_publication(draft["draft_id"]) is None
+    assert wiki.saved == []
+
+
+def test_revision_changes_while_waiting_for_consent_block_write(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+
+    class ChangedCtx:
+        async def elicit(self, *args):
+            wiki.page = PageSnapshot(draft["page_title"], True, 99, "t", "other", "u")
+            return _allow_publish()
+
+    result = asyncio.run(
+        publication.publish(
+            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=ChangedCtx()
+        )
+    )
+    assert result["outcome"] == "stale_draft" and wiki.saved == []
+
+
+def test_history_recovery_identifies_original_revision_after_later_edit(monkeypatch):
+    from app.integrations.mediawiki import revisions
+
+    _, draft = prepared(monkeypatch)
+    attempt, _ = publication_store.claim(draft, PRINCIPAL, approved(draft))
+    original = {
+        "revid": 11,
+        "parentid": 0,
+        "userid": 1,
+        "comment": f"posted [SFFWiki {attempt['attempt_id']}]",
+        "slots": {"main": {"content": draft["wikitext"]}},
+    }
+    later = {
+        **original,
+        "revid": 12,
+        "parentid": 11,
+        "comment": "other edit",
+        "slots": {"main": {"content": "newer text"}},
+    }
+
+    class HistoryApi:
+        def __init__(self, **kw):
+            pass
+
+        def get(self, **kw):
+            return {
+                "query": {
+                    "pages": [
+                        {"pageid": 1, "title": draft["page_title"], "revisions": [original, later]}
+                    ]
+                }
+            }
+
+    monkeypatch.setattr(revisions, "WikiApi", HistoryApi)
+    # Restore the real implementation replaced by the shared older fixture.
+    import importlib
+
+    original_finder = importlib.reload(revisions).find_published_revision
+    monkeypatch.setattr(revisions, "WikiApi", HistoryApi)
+    recovered = original_finder(draft, attempt, wiki_cookies={})
+    assert recovered.revision_id == 11
+    original["comment"] = "unrelated identical text"
+    assert original_finder(draft, attempt, wiki_cookies={}) is None
+    original["comment"] = f"posted [SFFWiki {attempt['attempt_id']}]"
+    original["userid"] = 2
+    assert original_finder(draft, attempt, wiki_cookies={}) is None
+
+
+def test_revalidate_keeps_original_text_and_parent_version(monkeypatch):
+    _, draft = prepared(monkeypatch)
+    with store.connect() as conn:
+        conn.execute(
+            "UPDATE drafts SET policy_version='old' WHERE draft_id=?", (draft["draft_id"],)
+        )
+    monkeypatch.setattr(
+        draft_management, "get_template_data", lambda _: {"params": {"이름": {}, "사진": {}}}
+    )
+    child = draft_management.revalidate(
+        PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, "retry-key"
+    )
+    retry = draft_management.revalidate(
+        PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, "retry-key"
+    )
+    assert child["draft_id"] != draft["draft_id"] and child["draft_id"] == retry["draft_id"]
+    assert store.get_draft(child["draft_id"], "alice")["wikitext"] == draft["wikitext"]
+    assert store.get_draft(draft["draft_id"], "alice")["policy_version"] == "old"
+    assert (
+        draft_management.detail(PRINCIPAL, child["draft_id"], {})["versions"][0]["parent_draft_id"]
+        == draft["draft_id"]
+    )
+
+
+def test_web_csrf_and_own_only_reads(monkeypatch, user_client, admin_client):
+    from app.api import mcp_drafts
+    from app.services.auth import COOKIE_NAME
+
+    _, draft = prepared(monkeypatch)
+    monkeypatch.setattr(
+        mcp_drafts.principal,
+        "resolve",
+        lambda username, cookies: PRINCIPAL
+        if username == "TestUser"
+        else DraftPrincipal("AdminUser", "test-wiki", 2, "admin-account"),
+    )
+    user_client.cookies.set(COOKIE_NAME, "test-session")
+    token = user_client.get("/api/mcp-drafts/csrf").json()["csrf_token"]
+    url = f"/api/mcp-drafts/{draft['draft_id']}/approval"
+    body = {"content_hash": draft["content_hash"], "decision": "approve"}
+    assert user_client.post(url, json=body).status_code == 403
+    assert (
+        user_client.post(
+            url, json=body, headers={"Origin": "https://evil.test", "X-CSRF-Token": token}
+        ).status_code
+        == 403
+    )
+    # The admin fixture installs global overrides, so explicitly choose the caller here.
+    from app.main import app
+    from app.services.auth import require_approved_session
+    from tests.conftest import USER_SESSION
+
+    app.dependency_overrides[require_approved_session] = lambda: dict(USER_SESSION)
+    assert (
+        user_client.post(
+            url,
+            json={**body, "approved": True},
+            headers={"Origin": "https://wiki.test", "X-CSRF-Token": token},
+        ).status_code
+        == 422
+    )
+    response = user_client.post(
+        url, json=body, headers={"Origin": "https://wiki.test", "X-CSRF-Token": token}
+    )
+    assert response.status_code == 200 and response.json()["published"] is False
+    from tests.conftest import ADMIN_SESSION
+
+    app.dependency_overrides[require_approved_session] = lambda: dict(ADMIN_SESSION)
+    assert admin_client.get(f"/api/mcp-drafts/{draft['draft_id']}").status_code == 404
+
+
+def test_no_backchannel_keeps_draft_retryable_and_offers_web_approval(monkeypatch):
+    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
+    _draft_env(monkeypatch, wiki)
+    draft = _new_draft()
+    result = asyncio.run(
+        _fn("publish_wiki_draft")(
+            draft_id=draft["draft_id"],
+            content_hash=draft["content_hash"],
+            ctx=_Ctx(error=NoBackChannelError("elicitation/create")),
+        )
+    )
+    assert result["outcome"] == "approval_required"
+    assert result["approval_channel"] == "web"
+    assert result["recoverable"] is True
+    assert "approval_request_id=" in result["approval_url"]
+    assert store.get_draft(draft["draft_id"], "alice")["status"] == "approval_required"
+    assert wiki.saved == []
+
+
+def test_equal_wiki_text_does_not_bypass_requested_hash(monkeypatch):
+    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
+    _draft_env(monkeypatch, wiki)
+    draft = _new_draft()
+    text = store.get_draft(draft["draft_id"], "alice")["wikitext"]
+    wiki.page = PageSnapshot("FormD T1 V2.1", True, 9, "t", text, "u")
+    result = asyncio.run(
+        _fn("publish_wiki_draft")(draft_id=draft["draft_id"], content_hash="0" * 64)
+    )
+    assert result["published"] is False
+    assert result["error_code"] == "hash_mismatch"
+    assert store.get_publication(draft["draft_id"]) is None
+
+
+def test_equal_wiki_text_without_authorized_attempt_is_not_our_publication(monkeypatch):
+    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
+    _draft_env(monkeypatch, wiki)
+    draft = _new_draft()
+    text = store.get_draft(draft["draft_id"], "alice")["wikitext"]
+    wiki.page = PageSnapshot("FormD T1 V2.1", True, 9, "t", text, "u")
+    result = asyncio.run(
+        _fn("publish_wiki_draft")(draft_id=draft["draft_id"], content_hash=draft["content_hash"])
+    )
+    assert result["published"] is False
+    assert result["error_code"] == "stale"
+    assert store.get_publication(draft["draft_id"]) is None
+
+
+def test_missing_new_record_target_is_not_stale():
+    assert stale_status(
+        {"wiki_title": "SSUPD Meshlicious", "wiki_revision_id": None},
+        PageSnapshot("SSUPD Meshlicious", False, None, None, "", "u"),
+    ) == {"stale": False, "reason": None}

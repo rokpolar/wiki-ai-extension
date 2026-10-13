@@ -51,8 +51,8 @@ async function readBody(response) {
  * @param {string} path /api 뒤의 경로 (예: "/templates")
  * @param {{json?: unknown, form?: FormData, query?: object, signal?: AbortSignal, allow401?: boolean, raw?: boolean}} [options]
  */
-async function request(method, path, { json, form, query, signal, allow401 = false, raw = false } = {}) {
-  const init = { method, credentials: "same-origin", signal, headers: {} };
+async function request(method, path, { json, form, query, signal, allow401 = false, raw = false, headers = {} } = {}) {
+  const init = { method, credentials: "same-origin", signal, headers: { ...headers } };
   if (json !== undefined) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(json);

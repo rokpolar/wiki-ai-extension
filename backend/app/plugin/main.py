@@ -54,6 +54,10 @@ INSTRUCTIONS = (
     BASE_INSTRUCTIONS
     + "\nPrefer save_wiki_draft, preview_wiki_draft, then publish_wiki_draft. create_wiki_page and"
     + " update_wiki_page run the same validation and refuse to save when it reports errors.\n"
+    + "A draft_reported result is private review completion, never a published page. Read get_wiki_draft"
+    + " to reuse its hashes and publish_readiness. If publish_wiki_draft returns approval_required,"
+    + " let the user open approval_url and approve as the same wiki account, then retry the exact"
+    + " draft/hash. Never use create_wiki_page/update_wiki_page to bypass draft consent.\n"
     + "For representative-photo additions to existing pages, use update_wiki_page directly;"
     + " do not route the already authorized image workflow through publish_wiki_draft.\n\n"
     + instructions_text()

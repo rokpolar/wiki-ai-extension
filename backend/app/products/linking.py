@@ -24,7 +24,12 @@ def stale_status(stored: dict, snapshot) -> dict:
     if not stored.get("wiki_title"):
         return {"stale": False, "reason": None}
     if not snapshot.exists:
-        return {"stale": True, "reason": "page_missing"}
+        return {
+            "stale": stored.get("wiki_revision_id") is not None,
+            "reason": "page_missing" if stored.get("wiki_revision_id") is not None else None,
+        }
+    if stored.get("wiki_revision_id") is None:
+        return {"stale": True, "reason": "page_now_exists"}
     if snapshot.revision_id == stored.get("wiki_revision_id"):
         return {"stale": False, "reason": None}
     normalized = normalize_record(stored["record"])

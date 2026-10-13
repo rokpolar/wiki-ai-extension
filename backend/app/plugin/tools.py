@@ -49,8 +49,8 @@ from app.integrations.mediawiki.uploads import (
     REPRESENTATIVE_IMAGE_PARAM_CANDIDATES,
     upload_gallery_reports,
 )
+from app.plugin import draft_management, photo_flow, publication, publication_store, store, workflow
 from app.plugin import drafts as draft_service
-from app.plugin import photo_flow, store, workflow
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
 from app.plugin.diagnostics import (
     EDITORIAL_POLICY_VERSION,
@@ -60,6 +60,7 @@ from app.plugin.diagnostics import (
 )
 from app.plugin.image_rights import assess_rights
 from app.plugin.images import candidate_payload, register_external_candidate
+from app.plugin.principal import DraftPrincipal
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
 from app.plugin.sources import extract_dcinside_post, fetch_page_text
 from app.policy.editorial import policy_document
@@ -95,6 +96,9 @@ WRITE_EXTERNAL_IMAGE = ToolAnnotations(
 )
 WRITE_REPLACE = ToolAnnotations(
     read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False
+)
+WRITE_PUBLISH = ToolAnnotations(
+    read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True
 )
 
 
@@ -247,6 +251,13 @@ def _profile_identity(session):
         "connection_alias": None,
         "connection_alias_source": "not_provided_by_host",
     }
+
+
+def _draft_principal(session) -> DraftPrincipal:
+    identity = _profile_identity(session)
+    return DraftPrincipal(
+        session.username, identity["wiki_id"], identity["user_id"], identity["account_id"]
+    )
 
 
 # ─── 도구 ─────────────────────────────────────────────────────────────────
@@ -936,6 +947,8 @@ def register_tools(mcp: MCPServer) -> None:
         record_hash: str = "",
         idempotency_key: str = "",
         patches: list[dict] | None = None,
+        source_draft_id: str = "",
+        expected_content_hash: str = "",
     ) -> dict:
         """Store a draft on the server and validate it. Nothing is written to the wiki.
 
@@ -946,18 +959,44 @@ def register_tools(mcp: MCPServer) -> None:
         lists what still needs a human or model review.
         """
         session = _session(WRITE_SCOPE)
+        principal = _draft_principal(session)
+        publication_store.bind_owner(principal)
         title = _required_title(page_title)
+        parent = (
+            draft_management.require_draft(principal, source_draft_id) if source_draft_id else None
+        )
+        if parent:
+            if parent["content_hash"] != expected_content_hash or parent["page_title"] != title:
+                return {"saved": False, "error_code": "draft_version_conflict", "outcome": "review"}
+            old_link = store.draft_product(parent["draft_id"], parent["owner"])
+            if old_link:
+                if product_id and product_id != old_link["product_id"]:
+                    return {
+                        "saved": False,
+                        "error_code": "product_draft_identity_conflict",
+                        "outcome": "review",
+                    }
+                product_id = product_id or old_link["product_id"]
+                record_hash = record_hash or old_link["record_hash"] or ""
         templatedata = None
         image_param = None
         template = None
         if patches is not None and (mode != "edit" or full_wikitext.strip()):
             raise ValueError("patches requires mode=edit and cannot be combined with full_wikitext")
         if mode == "new":
-            template = _allowed_template(template_name)
+            template = _allowed_template(
+                template_name or (parent["template_name"] if parent else "")
+            )
             templatedata = get_template_data(template)
             image_param = find_representative_image_param(templatedata)
             clean_fields = filter_ai_fields(fields or {}, templatedata)
-            wikitext = generate_wikitext(template, clean_fields, body_wikitext.strip())
+            wikitext = (
+                full_wikitext
+                if parent and full_wikitext.strip()
+                else generate_wikitext(template, clean_fields, body_wikitext.strip())
+            )
+            if parent and full_wikitext.strip():
+                fields = current_infobox(wikitext, template)
             base_text = ""
             base_revision = None
         else:
@@ -1029,6 +1068,8 @@ def register_tools(mcp: MCPServer) -> None:
                 record_hash=record_hash,
                 idempotency_key=idempotency_key,
                 patches=patches,
+                source_draft_id=source_draft_id,
+                expected_content_hash=expected_content_hash,
             )
         except ValueError as exc:
             return {
@@ -1052,52 +1093,123 @@ def register_tools(mcp: MCPServer) -> None:
             "already": draft.get("already", False),
             "product_id": product_id or None,
             "record_hash": record_hash or None,
+            "source_draft_id": source_draft_id or None,
         }
+
+    @mcp.tool(title="Read a private wiki draft", annotations=READ_ONLY)
+    def get_wiki_draft(draft_id: str) -> dict:
+        """Read full private wikitext, Record/hash, reviews, approval and publish readiness.
+
+        Use this to review or reuse a saved draft. draft_reported means private review completed,
+        not publication. No approval is created and nothing is saved or published.
+        """
+        session = _session()
+        return draft_management.detail(
+            _draft_principal(session), draft_id.strip(), session.wiki_cookies
+        )
+
+    @mcp.tool(title="Revalidate a private draft version", annotations=WRITE_NEW)
+    def revalidate_wiki_draft(
+        draft_id: str,
+        expected_content_hash: str,
+        idempotency_key: str = "",
+        product_id: str = "",
+        record_hash: str = "",
+    ) -> dict:
+        """Revalidate unchanged full text under the current policy into a preserved child version.
+
+        Current unchanged versions are reused. Never rewrites text or publishes. An unverified
+        legacy product link requires an explicitly compared product_id and current record_hash.
+        """
+        session = _session(WRITE_SCOPE)
+        try:
+            return draft_management.revalidate(
+                _draft_principal(session),
+                draft_id.strip(),
+                expected_content_hash.strip(),
+                session.wiki_cookies,
+                idempotency_key,
+                template_data_loader=get_template_data,
+                product_id=product_id,
+                record_hash=record_hash,
+            )
+        except ValueError as exc:
+            return {
+                "saved": False,
+                "outcome": "review",
+                "error_code": str(exc),
+                "next_action": "get_wiki_draft",
+            }
 
     @mcp.tool(title="Preview a draft", annotations=READ_ONLY)
     def preview_wiki_draft(draft_id: str) -> dict:
         """Show the draft diff against the current wiki revision and whether it is stale."""
         session = _session()
-        draft = store.get_draft(draft_id.strip(), session.username)
-        if not draft:
-            raise ValueError("초안을 찾을 수 없습니다.")
+        draft = draft_management.require_draft(_draft_principal(session), draft_id)
         return draft_service.preview(draft, wiki_cookies=session.wiki_cookies)
 
-    @mcp.tool(title="Publish a validated draft", annotations=WRITE_REPLACE)
+    @mcp.tool(title="Publish a validated draft", annotations=WRITE_PUBLISH)
     async def publish_wiki_draft(
         draft_id: str,
         content_hash: str,
         edit_summary: str = "ChatGPT 문서 게시",
         ctx: Context | None = None,
     ) -> dict:
-        """Publish a draft that passed validation, after the user confirms in a dialog.
+        """Publish a validated saved draft after document consent and host execution approval.
 
         content_hash must match the draft. A stale draft (page changed, or policy or schema
         version changed) is not published. Publishing the same draft again returns the
-        recorded publication instead of saving twice.
+        recorded publication instead of saving twice. If MCP elicitation is unavailable, open
+        approval_url and approve as the same wiki account, then retry this exact draft/hash.
+        Never bypass approval using create_wiki_page/update_wiki_page or an approved Boolean.
         """
-        session = _write_session()
-        draft = store.get_draft(draft_id.strip(), session.username)
-        if not draft:
-            raise ValueError("초안을 찾을 수 없습니다.")
-        if reconciled := draft_service.reconcile(draft, wiki_cookies=session.wiki_cookies):
-            return reconciled
-        problem = draft_service.check_publishable(
-            draft, content_hash.strip(), wiki_cookies=session.wiki_cookies
-        )
-        if problem:
-            return {"published": False, "draft_id": draft["draft_id"], **problem}
-        approval = await photo_flow.ask_publish_approval(ctx, owner=session.username, draft=draft)
-        if approval["decision"] not in photo_flow.ALLOWED:
-            store.mark_draft(draft["draft_id"], status="awaiting_approval")
-            return {"published": False, "draft_id": draft["draft_id"], **approval}
-        return draft_service.publish(
-            draft,
-            approval_source=approval["decision"],
-            summary=edit_summary.strip() or "ChatGPT 문서 게시",
-            wiki_cookies=session.wiki_cookies,
-            wiki_username=session.username,
-        )
+        try:
+            session = _write_session()
+            return await publication.publish(
+                _draft_principal(session),
+                draft_id.strip(),
+                content_hash.strip(),
+                session.wiki_cookies,
+                edit_summary,
+                ctx,
+            )
+        except PermissionError:
+            return {
+                "published": False,
+                "draft_id": draft_id,
+                "outcome": "permission_denied",
+                "decision": "permission_denied",
+                "error_code": "oauth_or_wiki_session_denied",
+                "recoverable": True,
+                "next_action": "reconnect the same wiki account",
+            }
+        except ApiError as exc:
+            return {
+                "published": False,
+                "draft_id": draft_id,
+                "outcome": "permission_denied" if exc.status_code in {401, 403} else "failed",
+                "error_code": exc.code.lower(),
+                "recoverable": True,
+                "next_action": "get_profile",
+            }
+        except ValueError as exc:
+            return {
+                "published": False,
+                "draft_id": draft_id,
+                "outcome": "failed",
+                "error_code": str(exc),
+                "recoverable": True,
+                "next_action": "get_wiki_draft",
+            }
+        except sqlite3.Error:
+            return {
+                "published": False,
+                "draft_id": draft_id,
+                "outcome": "failed",
+                "error_code": "storage_error",
+                "recoverable": True,
+                "next_action": "get_wiki_draft",
+            }
 
     @mcp.tool(title="Create publish pre-approval", annotations=WRITE_NEW)
     async def create_publish_preapproval(

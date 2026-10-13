@@ -21,7 +21,9 @@ def test_connection_aliases_do_not_change_authoritative_account_id(monkeypatch):
     b = _fn("get_profile")()
     assert a["account_id"] == b["account_id"]
     assert a["user_id"] == 123 and a["connection_alias"] is None
-    assert a["server_version"] == "0.4.0" and a["tool_contract_hash"]
+    from app.plugin.diagnostics import SERVER_VERSION
+
+    assert a["server_version"] == SERVER_VERSION and a["tool_contract_hash"]
     assert not any(key in a for key in ("token", "wiki_cookies", "password"))
     info["id"] = 456
     assert _fn("get_profile")()["account_id"] != a["account_id"]

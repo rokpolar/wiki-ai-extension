@@ -6,6 +6,8 @@ import {
   ROUTE_APPEND,
   ROUTE_DCIMPORT,
   ROUTE_HOME,
+  ROUTE_MCP_DRAFTS,
+  safeReturnPath,
   isAdminOnlyRoute,
   navItemsFor,
   normalizeRoute,
@@ -33,7 +35,7 @@ describe("routes", () => {
   });
 
   it("only offers admin screens to admins", () => {
-    expect(navItemsFor(false).map((item) => item.path)).toEqual([ROUTE_HOME, ROUTE_APPEND]);
+    expect(navItemsFor(false).map((item) => item.path)).toEqual([ROUTE_HOME, ROUTE_APPEND, ROUTE_MCP_DRAFTS]);
     expect(navItemsFor(true).map((item) => item.path)).toContain(ROUTE_DCIMPORT);
     expect(isAdminOnlyRoute(ROUTE_DCIMPORT)).toBe(true);
     expect(isAdminOnlyRoute(ROUTE_APPEND)).toBe(false);
@@ -42,6 +44,14 @@ describe("routes", () => {
   it("computes slide direction", () => {
     expect(slideDirection(ROUTE_HOME, ROUTE_APPEND)).toBe(1);
     expect(slideDirection(ROUTE_APPEND, ROUTE_HOME)).toBe(-1);
+  });
+
+  it("preserves a private draft link after login and rejects external redirects", () => {
+    const target = "/ai-extension/mcp-drafts?draft_id=drf_1&approval_request_id=apr_1";
+    expect(safeReturnPath(target, "/ai-extension")).toBe("/mcp-drafts?draft_id=drf_1&approval_request_id=apr_1");
+    expect(safeReturnPath("https://evil.test", "/ai-extension")).toBe(ROUTE_HOME);
+    expect(safeReturnPath("//evil.test", "/ai-extension")).toBe(ROUTE_HOME);
+    expect(safeReturnPath("/ai-extension/login", "/ai-extension")).toBe(ROUTE_HOME);
   });
 });
 

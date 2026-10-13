@@ -85,6 +85,11 @@ class Settings(BaseSettings):
     PLUGIN_REQUEST_LOG_BACKUP_COUNT: int = 5
     # 이미지 후보·사전 승인·초안·작업 큐 원장 (SQLite). 컨테이너 볼륨에 둔다.
     PLUGIN_DB_PATH: str = "/data/plugin/plugin.sqlite3"
+    PLUGIN_WEB_APPROVAL_ENABLED: bool = True
+    PLUGIN_APPROVAL_TTL_SEC: int = 15 * 60
+    PLUGIN_APPROVAL_TIMEOUT_SEC: int = 60
+    PLUGIN_PUBLISH_RETRY_GRACE_SEC: int = 60
+    PLUGIN_PUBLISH_LEASE_SEC: int = 300
     # 사전 승인은 사용자가 확인 창에서 만든 것만 쓴다. 기본 만료와 최대 파일 수.
     PLUGIN_PREAPPROVAL_MAX_TTL_SEC: int = 7 * 24 * 3600
     PLUGIN_PREAPPROVAL_MAX_FILES: int = 30

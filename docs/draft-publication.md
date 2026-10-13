@@ -1,0 +1,42 @@
+# MCP 초안 승인과 게시
+
+P0 서버 버전은 0.4.1이다. 편집 정책 2026-10-12.2와 제품 스키마 2026-10-12.1을 사용한다.
+
+`draft_reported`는 비공개 초안 검토 완료이며 위키 게시가 아니다. 게시 성공은 실제 MediaWiki revision을 확인한 뒤에만 반환한다.
+
+## 사용자 흐름
+
+1. `get_wiki_draft`로 원문, Diff 대상, 저장된 검증과 `publish_readiness`를 조회한다.
+2. 구형 정책이면 `revalidate_wiki_draft(draft_id, expected_content_hash, idempotency_key)`로 원문을 보존한 새 버전을 만든다. 검토 증거는 같은 원문과 Record에만 이어진다.
+3. `publish_wiki_draft`는 지원되는 MCP elicitation 응답을 사용한다. 모델이 입력하는 승인 Boolean이나 토큰은 받지 않는다.
+4. 승인 채널이 없으면 `approval_required`, `approval_url`, `approval_fallback_reason`을 반환한다. SFFWiki의 `/ai-extension/mcp-drafts`에서 같은 계정으로 로그인하고 원문과 Diff를 확인한다.
+5. 웹의 ‘문서 승인’은 15분 동안 유효한 서버 승인만 기록한다. 별도 게시 버튼 또는 같은 Draft/hash의 MCP 재시도로 게시한다.
+6. 모든 승인 경로가 비활성화되면 `approval_unavailable`과 전체 위키텍스트 및 MediaWiki 편집 URL을 제공한다. 기존 직접 생성·수정 도구를 승인 우회 경로로 사용하지 않는다.
+
+웹 POST는 세션, 동일 Origin, 세션별 CSRF를 요구한다. 관리자는 다른 계정의 MCP 초안을 읽을 수 없다. 승인 URL의 요청 ID는 식별자이며 게시 권한을 가진 증명이 아니다.
+
+## 상태와 실패
+
+실제 MCP 응답을 기다리는 동안만 `awaiting_approval`을 사용한다. 기능 미지원과 사용자 거절을 구분한다. 과거 대기 상태에 승인 근거가 없으면 `legacy_unknown`으로 표시한다.
+
+게시 전에는 권한, 내용 hash, 현재 Record hash, 정책, 검토 결과와 기준 revision을 다시 검사한다. 신규 페이지 미존재는 정상이다. 새 페이지가 생기거나 기존 revision이 달라지면 충돌이다.
+
+SQLite가 Draft별 게시 시도를 원자적으로 확보한다. MediaWiki에는 신규 `createonly`, 수정 `baserevid`/`nocreate`, 두 경우 모두 계정 assertion을 보낸다. 응답 유실은 서버 시도 표식, 작성자 ID, 부모 revision, 내용 hash가 모두 같은 실제 revision으로만 복구한다. 같은 본문이 있다는 사실만으로 성공 처리하지 않는다. 불명확한 실패는 기본 60초 뒤 같은 시도를 재시도하며 승인 만료 시 다시 승인한다.
+
+## 운영
+
+설정: `PLUGIN_WEB_APPROVAL_ENABLED=true`, `PLUGIN_APPROVAL_TTL_SEC=900`, `PLUGIN_APPROVAL_TIMEOUT_SEC=60`, `PLUGIN_PUBLISH_RETRY_GRACE_SEC=60`.
+
+API와 MCP 컨테이너는 기존 `plugin_data` 볼륨을 공유한다. API 컨테이너의 DB 경로도 `/data/plugin/plugin.sqlite3`이다. 기존 작성 폼 임시저장은 별도 저장소이다.
+
+배포 전 SQLite backup API로 운영 DB를 복사한다. 새 코드로 다음을 실행한다.
+
+```sh
+python -m app.plugin.migrate_pipeline backup.sqlite3 migration-preview.sqlite3 --evidence-log requests.jsonl
+```
+
+사본의 행 수, Draft ID/본문/hash, Record 원문, 게시 원장과 무결성을 확인한다. 운영 DB에는 같은 추가 테이블만 만든다. `repair_approval_failures`는 로그의 정확한 실패 호출/hash에 대응하는 `awaiting_approval`만 복구하며 승인을 생성하지 않는다. 나머지 과거 대기 상태는 재확인 대상으로 둔다.
+
+Compose 프로젝트 `wiki_ai_extension`과 기존 볼륨을 재사용하고 `PLUGIN_BUILD_COMMIT`을 주입한다. `frontend`에서 `npm run build`를 실행한 추적된 `backend/static/ui`를 포함한다. 헬스체크와 OAuth `get_profile`의 버전, commit, tool contract hash를 확인한다.
+
+실제 ChatGPT 연결에서는 metadata Refresh 후 새 대화에서 상세·재검증 도구와 승인 경로를 확인해야 한다. mock/Inspector 성공은 실제 호스트 승인 성공의 증거가 아니다. 사람의 실제 웹 승인 없이 Meshlicious를 게시하지 않는다.

@@ -540,6 +540,19 @@ def save_draft(
     return {**get_draft(draft_id, owner), "already": already}
 
 
+def request_checkpoint(owner, action, key, fingerprint, response=None):
+    if not key:
+        return None
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        previous = _retry(conn, owner, action, key, fingerprint)
+        if previous:
+            return previous
+        if response is not None:
+            _remember_request(conn, owner, action, key, fingerprint, response)
+    return None
+
+
 def get_draft(draft_id: str, owner: str) -> dict | None:
     with connect() as conn:
         found = conn.execute(

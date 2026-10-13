@@ -175,7 +175,8 @@ def reconcile(
     publication = store.get_publication(draft["draft_id"])
     if (
         publication
-        and publication["revision_id"]
+        and isinstance(publication["revision_id"], int)
+        and publication["revision_id"] > 0
         and publication["content_hash"] == draft["content_hash"]
     ):
         return {

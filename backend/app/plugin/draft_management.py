@@ -66,7 +66,8 @@ def readiness(
     publication = store.get_publication(draft["draft_id"])
     if (
         publication
-        and publication["revision_id"]
+        and isinstance(publication["revision_id"], int)
+        and publication["revision_id"] > 0
         and publication["content_hash"] == draft["content_hash"]
     ):
         return {
@@ -195,7 +196,13 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         else infobox,
         "sources": draft["refs"].get("sources", []),
         "record_sources": record["record"].get("sources", []) if record else [],
-        "record_candidates": [] if record else [candidate for product in store.product_ids_for_title(draft["page_title"], draft["owner"]) if (candidate := store.get_product_record(product, draft["owner"]))],
+        "record_candidates": []
+        if record
+        else [
+            candidate
+            for product in store.product_ids_for_title(draft["page_title"], draft["owner"])
+            if (candidate := store.get_product_record(product, draft["owner"]))
+        ],
         "publish_readiness": ready,
         "stale": ready["stale"],
         "stale_reason": ready["stale_reason"],
@@ -242,6 +249,26 @@ def revalidate(
     parent = require_draft(principal, draft_id)
     if expected_content_hash != parent["content_hash"]:
         raise ValueError("draft_version_conflict")
+    fingerprint = store.digest(
+        {
+            "draft_id": draft_id,
+            "content_hash": expected_content_hash,
+            "policy_version": EDITORIAL_POLICY_VERSION,
+            "schema_version": PRODUCT_SCHEMA_VERSION,
+            "product_id": product_id,
+            "record_hash": record_hash,
+        }
+    )
+    if checkpoint := store.request_checkpoint(
+        parent["owner"], "revalidate", idempotency_key, fingerprint
+    ):
+        child = require_draft(principal, checkpoint["draft_id"])
+        return {
+            **checkpoint,
+            "content_hash": child["content_hash"],
+            "validation": child["validation"],
+            "already": True,
+        }
     if parent["status"] == "published":
         raise ValueError("published_draft_immutable")
     current = drafts.get_page_snapshot(parent["page_title"], wiki_cookies=wiki_cookies)
@@ -285,7 +312,7 @@ def revalidate(
             and link["record_hash"] == expected_record
         )
     ):
-        return {
+        response = {
             "draft_id": draft_id,
             "source_draft_id": draft_id,
             "already": True,
@@ -293,6 +320,10 @@ def revalidate(
             "content_hash": parent["content_hash"],
             "validation": parent["validation"],
         }
+        store.request_checkpoint(
+            parent["owner"], "revalidate", idempotency_key, fingerprint, response
+        )
+        return response
     template = parent["template_name"]
     nodes = mwparserfromhell.parse(parent["wikitext"]).filter_templates(recursive=False)
     if not template and nodes:
@@ -319,6 +350,16 @@ def revalidate(
         source_draft_id=draft_id,
         expected_content_hash=expected_content_hash,
     )
+    response = {
+        "saved": True,
+        "draft_id": child["draft_id"],
+        "source_draft_id": draft_id,
+        "content_hash": child["content_hash"],
+        "validation": child["validation"],
+        "already": child.get("already", False),
+        "record_hash": expected_record or None,
+    }
+    store.request_checkpoint(parent["owner"], "revalidate", idempotency_key, fingerprint, response)
     previous = store.get_completion(draft_id, parent["owner"])
     if (
         previous

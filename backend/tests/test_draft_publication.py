@@ -401,6 +401,34 @@ def test_revalidate_keeps_original_text_and_parent_version(monkeypatch):
     )
 
 
+def test_revalidate_retry_recovers_checkpoint_after_wiki_changes(monkeypatch):
+    wiki, draft = prepared(monkeypatch)
+    with store.connect() as conn:
+        conn.execute(
+            "UPDATE drafts SET policy_version='old' WHERE draft_id=?", (draft["draft_id"],)
+        )
+    monkeypatch.setattr(
+        draft_management, "get_template_data", lambda _: {"params": {"이름": {}, "사진": {}}}
+    )
+    saved = draft_management.revalidate(
+        PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, "lost-response"
+    )
+    wiki.page = PageSnapshot(draft["page_title"], True, 101, "t", "later edit", "u")
+    recovered = draft_management.revalidate(
+        PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, "lost-response"
+    )
+    assert recovered["already"] and recovered["draft_id"] == saved["draft_id"]
+    with pytest.raises(ValueError, match="idempotency_conflict"):
+        draft_management.revalidate(
+            PRINCIPAL,
+            draft["draft_id"],
+            draft["content_hash"],
+            {},
+            "lost-response",
+            product_id="other",
+        )
+
+
 def test_web_csrf_and_own_only_reads(monkeypatch, user_client, admin_client):
     from app.api import mcp_drafts
     from app.services.auth import COOKIE_NAME

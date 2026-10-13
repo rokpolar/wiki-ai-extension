@@ -44,7 +44,7 @@ def _live(rows, cookies):
         group = titles[offset : offset + 50]
         try:
             data = api.get(
-                action="query", prop="revisions", titles="|".join(group), rvprop="ids", rvlimit=1
+                action="query", prop="revisions", titles="|".join(group), rvprop="ids"
             )
         except WikiApiError:
             result.update(dict.fromkeys(group))

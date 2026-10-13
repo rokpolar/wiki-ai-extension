@@ -25,7 +25,7 @@ SQLite가 Draft별 게시 시도를 원자적으로 확보한다. MediaWiki에�
 
 ## 목록과 버전
 
-`list_wiki_drafts`와 `GET /api/mcp-drafts`는 현재 계정의 전체 상태를 대상으로 최근 수정 순 20건을 반환한다. 최대 100건이며 상태, category, title, mode, ISO 8601 생성·수정일 범위와 실제 게시 완료 여부로 필터한다. `next_cursor`에는 같은 필터를 사용한다. cursor의 기준 시각 뒤에 바뀐 행은 새로고침에서 다시 조회한다. 위키 조회 실패는 `stale=null`이다. 제목/revision은 최대 50개씩 묶어서 조회한다.
+`list_wiki_drafts`와 `GET /api/mcp-drafts`는 현재 계정의 전체 상태를 대상으로 최근 수정 순 20건을 반환한다. 최대 100건이며 상태, category, title, mode, ISO 8601 생성·수정일 범위와 실제 게시 완료 여부로 필터한다. `next_cursor`에는 같은 필터를 사용한다. cursor의 기준 시각 뒤에 바뀐 행은 새로고침에서 다시 조회한다. 위키 조회 실패는 `stale=null`이다. 제목/revision은 최대 50개씩 묶어서 조회하며, [MediaWiki 다중 페이지 조회 계약](https://www.mediawiki.org/wiki/API:Revisions)에 따라 단일 페이지 전용 `rvlimit`를 보내지 않는다.
 
 `get_wiki_draft`는 본문, 원본 인포박스, Record와 출처, 검증, 승인·게시 이력과 연결된 전체 버전 계열을 반환한다. 게시 후 Record 연결 revision이 바뀌어 해시가 달라져도 이전 게시 기록은 유지된다.
 

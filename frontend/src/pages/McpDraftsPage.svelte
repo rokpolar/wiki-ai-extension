@@ -193,21 +193,24 @@
 </div>
 
 <style>
-  .mcp-drafts { display: grid; gap: 1rem; width: 100%; }
+  .mcp-drafts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: 100%; min-width: 0; color: var(--ws-fg, var(--text)); }
+  .mcp-drafts p { overflow-wrap: anywhere; }
   .lookup { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
   .lookup input { flex: 1; min-width: 14rem; }
-  section { padding: 1rem; border: 1px solid #8885; border-radius: .7rem; }
-  h2 { margin-top: 0; }
+  section { min-width: 0; padding: 1rem; border: 1px solid var(--ws-line, var(--line)); border-radius: .7rem; }
+  h2 { margin-top: 0; color: inherit; }
   .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
   .hash { overflow-wrap: anywhere; font: .85rem monospace; }
   .filters { display: flex; gap: .7rem; flex-wrap: wrap; align-items: end; }
-  .filters label { display: grid; gap: .3rem; }
-  .table-wrap { overflow: auto; }
+  .filters label { display: grid; gap: .3rem; flex: 1 1 12rem; min-width: 0; max-width: 100%; }
+  .filters input, .filters select { min-width: 0; box-sizing: border-box; }
+  .table-wrap { overflow: auto; width: 100%; min-width: 0; }
   table { width: 100%; border-collapse: collapse; text-align: left; }
   th, td { padding: .65rem; border-bottom: 1px solid #8885; }
   td small { display: block; overflow-wrap: anywhere; margin-top: .4rem; }
   ul { padding-left: 1.4rem; }
   li { margin: .5rem 0; overflow-wrap: anywhere; }
+  input[type="checkbox"] { width: auto; min-height: 0; }
   textarea { width: 100%; box-sizing: border-box; margin-top: .7rem; font: .85rem monospace; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40rem; overflow: auto; font-size: .85rem; }
 </style>

@@ -167,6 +167,7 @@ def test_list_batches_wiki_titles_and_filters_category(monkeypatch):
             pass
 
         def get(self, **kw):
+            assert "rvlimit" not in kw, "MediaWiki forbids rvlimit on multi-title queries"
             calls.append(kw)
             return {"query": {"pages": [{"title": base["page_title"], "missing": True}]}}
 

@@ -21,7 +21,7 @@ from app.integrations.dcinside.errors import DcFetchError, DcParseError
 from app.integrations.dcinside.listing import parse_gallery_list
 from app.integrations.dcinside.parser import parse_dc_post
 from app.integrations.dcinside.url_validator import parse_dc_url
-from app.plugin import store
+from app.storage.pipeline import connect
 
 _FAILURE_STATUS = {
     "BLOCKED": "blocked",
@@ -58,7 +58,7 @@ def _save_cursor(conn, gallery_id: str, next_page: int) -> None:
 def _record_body(gallery_id: str, post, html: str, known: dict[str, str]) -> str:
     parsed = parse_dc_post(html, parse_dc_url(post.url))
     digest = hashlib.sha256(parsed.body_text.encode()).hexdigest()
-    with store.connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             "SELECT body_hash FROM gallery_posts WHERE gallery_id = ? AND post_no = ?",
             (gallery_id, post.post_no),
@@ -102,7 +102,7 @@ def collect(
     gallery = gallery_id or settings.SFF_COLLECTION_GALLERY_ID
     cutoff = (now or datetime.now()) - timedelta(days=settings.SFF_COLLECTION_DAYS)
     summary = {"pages": 0, "new_posts": 0, "fetched": 0, "edited": 0, "failed": {}, "stopped": None}
-    with store.connect() as conn:
+    with connect() as conn:
         page = _cursor(conn, gallery)["next_page"]
     budget = settings.SFF_COLLECTION_MAX_POSTS_PER_RUN
     for _ in range(settings.SFF_COLLECTION_MAX_PAGES_PER_RUN):
@@ -121,7 +121,7 @@ def collect(
             if posted and posted < cutoff:
                 reached_cutoff = True
                 continue
-            with store.connect() as conn:
+            with connect() as conn:
                 existing = conn.execute(
                     "SELECT status, fetched_at FROM gallery_posts WHERE gallery_id = ? AND post_no = ?",
                     (gallery, post.post_no),
@@ -151,7 +151,7 @@ def collect(
                 status = _FAILURE_STATUS.get(exc.code, "fetch_failed")
                 if "404" in str(exc):
                     status = "deleted"
-                with store.connect() as conn:
+                with connect() as conn:
                     conn.execute(
                         "UPDATE gallery_posts SET status = ?, error_code = ? WHERE gallery_id = ? AND post_no = ?",
                         (status, exc.code, gallery, post.post_no),
@@ -162,7 +162,7 @@ def collect(
                     break
                 continue
             except DcParseError as exc:
-                with store.connect() as conn:
+                with connect() as conn:
                     conn.execute(
                         "UPDATE gallery_posts SET status = 'parse_failed', error_code = ? WHERE gallery_id = ? AND post_no = ?",
                         (exc.code, gallery, post.post_no),
@@ -173,7 +173,7 @@ def collect(
         if summary["stopped"]:
             break
         page = 1 if reached_cutoff else page + 1
-        with store.connect() as conn:
+        with connect() as conn:
             _save_cursor(conn, gallery, page)
         if reached_cutoff:
             summary["stopped"] = "reached_cutoff"
@@ -183,7 +183,7 @@ def collect(
 
 def mention_rows(gallery_id: str | None = None) -> list[dict]:
     gallery = gallery_id or settings.SFF_COLLECTION_GALLERY_ID
-    with store.connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             "SELECT * FROM product_mentions WHERE gallery_id = ?", (gallery,)
         ).fetchall()
@@ -192,7 +192,7 @@ def mention_rows(gallery_id: str | None = None) -> list[dict]:
 
 def post_status_counts(gallery_id: str | None = None) -> dict:
     gallery = gallery_id or settings.SFF_COLLECTION_GALLERY_ID
-    with store.connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             "SELECT status, COUNT(*) AS n FROM gallery_posts WHERE gallery_id = ? GROUP BY status",
             (gallery,),

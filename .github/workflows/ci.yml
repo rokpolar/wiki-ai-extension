@@ -34,7 +34,8 @@ jobs:
         with:
           node-version: "22"
       - run: pip install pytest
-      - run: python -m pytest -q mac-chat-runner/tests/test_runner.py
+      - run: python -m pytest -q mac-chat-runner/tests
+      - run: bash -n backup/scripts/ai-extension-backup.sh ops/health-check.sh
       - run: node --test mac-chat-runner/tests/*.test.cjs
 
   frontend:

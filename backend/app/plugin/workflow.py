@@ -3,9 +3,9 @@
 import difflib
 import json
 
+from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.plugin import drafts as draft_service
 from app.plugin import store
-from app.plugin.diagnostics import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.policy.eligibility import case_eligibility
 from app.products.record import normalize_record
 

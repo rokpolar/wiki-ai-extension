@@ -7,24 +7,12 @@
   import { tick } from "svelte";
 
   import Link from "./Link.svelte";
-  import StatusPanel from "./StatusPanel.svelte";
 
-  let {
-    navItems,
-    route,
-    pageHeading,
-    showActions = true,
-    draftCount = 0,
-    draftSaving = false,
-    blinkDraftSave = 0,
-    onOpenDrafts,
-    onSaveDraft
-  } = $props();
+  let { navItems, route, pageHeading } = $props();
 
   let navEl = $state();
   let indicatorStyle = $state("");
   let indicatorReady = $state(false);
-  let blinking = $state(false);
 
   async function updateIndicator() {
     await tick();
@@ -55,36 +43,9 @@
     return () => observer.disconnect();
   });
 
-  // 작업 실패 등으로 blinkDraftSave가 늘면 임시저장 버튼을 한 번 깜빡인다
-  $effect(() => {
-    if (!blinkDraftSave || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    blinking = false;
-    requestAnimationFrame(() => (blinking = true));
-  });
 </script>
 
 <aside class="wiki-rail" aria-label="도구 내비게이션">
-  {#if showActions}
-    <div class="user-card">
-      <div class="user-card-actions">
-        <button type="button" class="draft-list-btn" onclick={onOpenDrafts}>
-          보관함{draftCount ? ` (${draftCount})` : ""}
-        </button>
-        <button
-          type="button"
-          class="draft-save-btn"
-          class:draft-save-btn-blink={blinking}
-          onanimationend={() => (blinking = false)}
-          onclick={onSaveDraft}
-          disabled={draftSaving}
-        >
-          {draftSaving ? "저장 중" : "임시저장"}
-        </button>
-      </div>
-    </div>
-
-    <StatusPanel />
-  {/if}
 
   <p class="rail-menu-heading">도구</p>
   <nav class="side-nav" bind:this={navEl}>

@@ -1,6 +1,6 @@
 """Celery 앱 정의 — 큐 라우팅과 Beat 스케줄.
 
-태스크 본문은 app.tasks.documents(문서 작업), app.registration.tasks(가입 자동 승인)에 있고,
+태스크 본문은 app.registration.tasks(가입 자동 승인)에 있고,
 `include`로 워커가 불러온다.
 """
 
@@ -17,7 +17,7 @@ celery_app = Celery(
     "wiki_ai_extension",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=["app.tasks.documents", "app.registration.tasks"],
+    include=["app.registration.tasks"],
 )
 
 celery_app.conf.update(

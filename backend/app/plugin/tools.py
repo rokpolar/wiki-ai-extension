@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 import sqlite3
 import time
@@ -18,7 +17,7 @@ from pydantic import BaseModel, Field
 from app.collection import queue as work_queue
 from app.collection.collector import mention_rows
 from app.collection.mentions import score as score_mentions
-from app.content.patches import apply_section_patches, section_spans
+from app.content.patches import section_spans
 from app.content.template_fields import filter_ai_fields
 from app.content.wikitext import (
     build_gallery_section,
@@ -32,7 +31,7 @@ from app.integrations.mediawiki import (
     get_template_data,
     list_page_titles,
 )
-from app.integrations.mediawiki.api import WikiApi, is_logged_in
+from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.fileinfo import (
     infobox_references_file,
@@ -55,6 +54,7 @@ from app.plugin import (
     photo_flow,
     publication,
     publication_store,
+    saving,
     store,
     workflow,
 )
@@ -77,18 +77,18 @@ from app.products.batch import BULK_EXTRACT_MAX_ITEMS
 from app.products.batch import bulk_extract_products as run_bulk_extract
 from app.products.linking import current_infobox, stale_status
 from app.products.migration import dry_run, templatedata_proposal
-from app.products.normalize import identity_key
-from app.products.record import infobox_hash, normalize_record
+from app.products.record import normalize_record
 from app.products.schema import CATEGORIES, schema_document
 from app.products.search import find_product_pages
 from app.products.template_map import map_product_to_template
 from app.services import rate_limit
 from app.services.auth import is_admin
 from app.services.templates import (
-    is_template_allowed,
     list_templates_for_ui,
     normalize_template_name,
 )
+from app.services.wiki_inputs import allowed_template as _allowed_template
+from app.services.wiki_inputs import required_title as _required_title
 from app.sources.product import fetch_product_source as load_product_source
 
 # 업로드 파일 설명에 남는 작업 ID (Celery 작업 대신 플러그인에서 올렸다는 표시)
@@ -187,20 +187,6 @@ def _clamp(value: int, low: int, high: int) -> int:
     return max(low, min(value, high))
 
 
-def _required_title(page_title: str) -> str:
-    title = page_title.strip()
-    if not title:
-        raise ValueError("문서 제목이 비어 있습니다.")
-    return title
-
-
-def _allowed_template(template_name: str) -> str:
-    name = normalize_template_name(template_name)
-    if not name or not is_template_allowed(name):
-        raise ValueError(f"허용되지 않은 틀입니다: {template_name}")
-    return name
-
-
 def _prepare_attachments(files: list[ChatGPTFile] | None) -> tuple[list[dict], list[dict]]:
     """첨부파일을 받아 검사한다. 실패한 파일도 report로 남긴다."""
     # 웹 폼의 MAX_IMAGES(4)보다 넓게 받는다. 채팅에 붙인 사진을 4장에서 잘라 버리면
@@ -243,22 +229,16 @@ def _runtime_diagnostics(mcp):
 
 
 def _profile_identity(session):
+    from app.plugin.principal import from_userinfo
+
     try:
         info = WikiApi(cookies=session.wiki_cookies, timeout=10).userinfo()
     except WikiApiError as exc:
         raise ApiError(503, "WIKI_UNAVAILABLE", "위키 계정 정체를 조회하지 못했습니다.") from exc
-    if not is_logged_in(info) or info["name"] != session.username:
-        raise PermissionError("위키 계정 정체가 OAuth 세션과 다릅니다.")
-    wiki = (settings.MW_PUBLIC_URL or settings.MW_SITE_URL).rstrip("/")
-    wiki_id = hashlib.sha256(wiki.encode()).hexdigest()[:24]
-    user_id = int(info["id"])
-    return {
-        "user_id": user_id,
-        "wiki_id": wiki_id,
-        "account_id": hashlib.sha256(f"{wiki_id}:{user_id}".encode()).hexdigest(),
-        "connection_alias": None,
-        "connection_alias_source": "not_provided_by_host",
-    }
+    try:
+        return from_userinfo(session.username, info).profile()
+    except ApiError as exc:
+        raise PermissionError("위키 계정 정체가 OAuth 세션과 다릅니다.") from exc
 
 
 def _draft_principal(session) -> DraftPrincipal:
@@ -391,6 +371,10 @@ def register_tools(mcp: MCPServer) -> None:
     def extract_product_for_template(url: str, template_name: str) -> dict:
         """Map a product page onto an existing wiki template without calling an LLM.
 
+        Suggestions use the central product-schema parameter mapping. They are partial,
+        unverified source extracts, not a Product Record or proof of source/identity review.
+        save_product_record still requires the structured sourced Record contract.
+
         Only values present in the source are filled. Unmapped facts are returned
         separately so they are not written into infobox fields that do not exist.
         Review fields before create_wiki_page. This tool does not save the page.
@@ -440,7 +424,11 @@ def register_tools(mcp: MCPServer) -> None:
         image_policy: Literal["optional", "required"] = "optional",
         ctx: Context | None = None,
     ) -> dict:
-        """Create a new SFFWiki page from already-generated infobox fields and MediaWiki wikitext.
+        """Compatibility direct creation from infobox fields and MediaWiki wikitext.
+
+        Prefer save_wiki_draft and publish_wiki_draft for document work. Use this only
+        for an explicitly requested direct write, never to publish a saved Draft or
+        bypass its consent. This path does not complete any Draft or Work checkpoint.
 
         This tool does not call any external LLM. ChatGPT should first inspect TemplateData,
         draft the content, and call this tool only when the user intends to save it.
@@ -900,36 +888,25 @@ def register_tools(mcp: MCPServer) -> None:
     async def create_upload_preapproval(
         max_files: int, ttl_hours: int, ctx: Context | None = None
     ) -> dict:
-        """Let scheduled runs upload ChatGPT attachments without a live dialog, within limits.
+        """Retired compatibility tool. Upload approval belongs to the MCP host.
 
-        The user must accept the confirmation dialog; model arguments alone never create one.
-        Covers attachments to main-namespace pages only, never external images.
+        Creates no grant and opens no dialog. Existing grant records are preserved
+        and can be revoked by ID. Use upload_wiki_images with host write approval;
+        an old upload grant cannot bypass it. Publish preapproval is separate.
         """
-        session = _write_session()
-        files = _clamp(max_files, 1, settings.PLUGIN_PREAPPROVAL_MAX_FILES)
-        ttl = _clamp(ttl_hours * 3600, 3600, settings.PLUGIN_PREAPPROVAL_MAX_TTL_SEC)
-        summary = (
-            f"예약 작업이 확인 창 없이 첨부 사진을 최대 {files}장, {ttl // 3600}시간 동안 "
-            "본문 문서에 올리도록 허가할까요? 외부 이미지는 포함하지 않습니다."
-        )
-        if not await photo_flow.ask_preapproval(ctx, summary):
-            return {"created": False, "error_code": "approval_unavailable_or_declined"}
-        row = store.create_preapproval(
-            session.username,
-            scope={"sources": ["attachment"], "namespaces": [0]},
-            max_files=files,
-            ttl_sec=ttl,
-        )
+        _session(WRITE_SCOPE)
         return {
-            "created": True,
-            "approval_id": row["approval_id"],
-            "max_files": files,
-            "expires_at": row["expires_at"],
+            "created": False,
+            "deprecated": True,
+            "error_code": "upload_preapproval_retired",
+            "approval_channel": "host",
+            "next_action": "upload_wiki_images",
+            "message": "업로드 사전 승인은 종료되었습니다. 호스트의 업로드 도구 실행 승인을 사용하세요.",
         }
 
     @mcp.tool(title="Revoke upload pre-approval", annotations=WRITE_NEW)
     def revoke_upload_preapproval(approval_id: str) -> dict:
-        """Revoke a pre-approval you created. Already uploaded files are not deleted."""
+        """Revoke your upload or publication preapproval by ID. No files or pages are deleted."""
         session = _session(WRITE_SCOPE)
         return {"revoked": store.revoke_preapproval(approval_id.strip(), session.username)}
 
@@ -977,148 +954,26 @@ def register_tools(mcp: MCPServer) -> None:
         lists what still needs a human or model review.
         """
         session = _session(WRITE_SCOPE)
-        principal = _draft_principal(session)
-        publication_store.bind_owner(principal)
-        title = _required_title(page_title)
-        parent = (
-            draft_management.require_draft(principal, source_draft_id) if source_draft_id else None
+        return saving.save_draft(
+            _draft_principal(session),
+            session.wiki_cookies,
+            page_title=page_title,
+            mode=mode,
+            template_name=template_name,
+            fields=fields,
+            body_wikitext=body_wikitext,
+            full_wikitext=full_wikitext,
+            base_revision_id=base_revision_id,
+            related=related,
+            sources=sources,
+            image_filenames=image_filenames,
+            product_id=product_id,
+            record_hash=record_hash,
+            idempotency_key=idempotency_key,
+            patches=patches,
+            source_draft_id=source_draft_id,
+            expected_content_hash=expected_content_hash,
         )
-        if parent:
-            if parent["content_hash"] != expected_content_hash or parent["page_title"] != title:
-                return {"saved": False, "error_code": "draft_version_conflict", "outcome": "review"}
-            old_link = store.draft_product(parent["draft_id"], parent["owner"])
-            if old_link:
-                if product_id and product_id != old_link["product_id"]:
-                    return {
-                        "saved": False,
-                        "error_code": "product_draft_identity_conflict",
-                        "outcome": "review",
-                    }
-                product_id = product_id or old_link["product_id"]
-                record_hash = record_hash or old_link["record_hash"] or ""
-            related = related if related is not None else parent["refs"].get("related")
-            sources = sources if sources is not None else parent["refs"].get("sources")
-            image_filenames = (
-                image_filenames if image_filenames is not None else parent["refs"].get("images")
-            )
-        owner = parent["owner"] if parent else session.username
-        templatedata = None
-        image_param = None
-        template = None
-        if patches is not None and (mode != "edit" or full_wikitext.strip()):
-            raise ValueError("patches requires mode=edit and cannot be combined with full_wikitext")
-        if mode == "new":
-            template = _allowed_template(
-                template_name or (parent["template_name"] if parent else "")
-            )
-            templatedata = get_template_data(template)
-            image_param = find_representative_image_param(templatedata)
-            clean_fields = filter_ai_fields(fields or {}, templatedata)
-            wikitext = (
-                full_wikitext
-                if parent and full_wikitext.strip()
-                else generate_wikitext(template, clean_fields, body_wikitext.strip())
-            )
-            if parent and full_wikitext.strip():
-                fields = current_infobox(wikitext, template)
-            base_text = ""
-            base_revision = None
-        else:
-            if base_revision_id is None or (not full_wikitext.strip() and patches is None):
-                raise ValueError("mode=edit에는 full_wikitext와 base_revision_id가 필요합니다.")
-            current = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
-            if not current.exists:
-                raise ValueError(f"문서 '{title}'가 없습니다. mode=new를 쓰세요.")
-            if current.revision_id != base_revision_id:
-                raise ValueError("문서가 그 사이 바뀌었습니다. get_wiki_page로 다시 읽으세요.")
-            wikitext = (
-                apply_section_patches(current.wikitext, base_revision_id, patches)
-                if patches is not None
-                else full_wikitext.strip()
-            )
-            base_text = current.wikitext
-            base_revision = base_revision_id
-        if product_id:
-            linked = store.get_product_record(product_id, owner)
-            if not linked or linked["record_hash"] != record_hash:
-                return {
-                    "saved": False,
-                    "error_code": "record_version_conflict",
-                    "outcome": "review",
-                    "next_actions": ["get_product_draft_status"],
-                }
-            record_validation = normalize_record(linked["record"])
-            if not record_validation["ok"]:
-                return {
-                    "saved": False,
-                    "error_code": "record_needs_review",
-                    "outcome": "review",
-                    "validation": record_validation,
-                }
-            expected_template = record_validation["template"]
-            if template and template.casefold() != expected_template.casefold():
-                return {
-                    "saved": False,
-                    "error_code": "product_template_conflict",
-                    "outcome": "review",
-                }
-            box = current_infobox(wikitext, expected_template)
-            expected = {
-                identity_key(record_validation["infobox_fields"]["이름"]),
-                *(identity_key(alias) for alias in linked["record"].get("aliases", [])),
-            }
-            if identity_key(box.get("이름", "")) not in expected:
-                return {
-                    "saved": False,
-                    "error_code": "product_draft_identity_conflict",
-                    "outcome": "review",
-                }
-        try:
-            draft = draft_service.build_and_validate(
-                owner=owner,
-                page_title=title,
-                mode=mode,
-                wikitext=wikitext,
-                template_name=template,
-                image_param=image_param,
-                base_revision_id=base_revision,
-                base_wikitext=base_text,
-                templatedata=templatedata,
-                fields=fields if mode == "new" else None,
-                related=related,
-                sources=sources,
-                image_refs=image_filenames,
-                product_id=product_id,
-                record_hash=record_hash,
-                idempotency_key=idempotency_key,
-                patches=patches,
-                source_draft_id=source_draft_id,
-                expected_content_hash=expected_content_hash,
-            )
-        except ValueError as exc:
-            return {
-                "saved": False,
-                "outcome": "review",
-                "error_code": str(exc),
-                "next_actions": ["get_product_draft_status"],
-            }
-        except sqlite3.Error:
-            return {
-                "saved": False,
-                "outcome": "blocked",
-                "error_code": "storage_error",
-                "retryable": True,
-            }
-        keys = ("draft_id", "page_title", "mode", "status", "content_hash", "base_revision_id")
-        return {
-            **{key: draft[key] for key in keys},
-            "validation": draft["validation"],
-            "saved": True,
-            "already": draft.get("already", False),
-            "product_id": product_id or None,
-            "record_hash": record_hash or None,
-            "source_draft_id": source_draft_id or None,
-        }
 
     @mcp.tool(title="List private wiki drafts", annotations=READ_ONLY)
     def list_wiki_drafts(
@@ -1356,69 +1211,15 @@ def register_tools(mcp: MCPServer) -> None:
         a reused idempotency_key with different content is an explicit conflict.
         """
         session = _session(WRITE_SCOPE)
-        _account_owner(session, write=True)
-        normalized = normalize_record(record)
-        if not normalized["ok"]:
-            return {"saved": False, **normalized, "outcome": "review"}
-        existing = store.get_product_record(record["product_id"], session.username)
-        revision = live_hash = None
-        title = wiki_title.strip() or None
-        if existing and existing.get("wiki_title"):
-            current = get_page_snapshot(existing["wiki_title"], wiki_cookies=session.wiki_cookies)
-            stale = stale_status(existing, current)
-            if stale["stale"] and (
-                expected_wiki_revision_id != current.revision_id
-                or expected_record_hash != existing["record_hash"]
-            ):
-                return {
-                    "saved": False,
-                    "outcome": "review",
-                    "error_code": "record_stale",
-                    "reason": stale["reason"],
-                    "next_action": "read current wiki and reconcile record before updating linkage",
-                }
-        if (
-            existing
-            and existing.get("wiki_title")
-            and expected_wiki_revision_id is not None
-            and not title
-        ):
-            title = existing["wiki_title"]
-        if title:
-            snapshot = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
-            if (
-                expected_wiki_revision_id is not None
-                and snapshot.revision_id != expected_wiki_revision_id
-            ):
-                return {"saved": False, "outcome": "review", "error_code": "wiki_revision_conflict"}
-            if snapshot.exists:
-                revision = snapshot.revision_id
-                live_hash = infobox_hash(current_infobox(snapshot.wikitext, normalized["template"]))
-        try:
-            saved = store.save_product_record(
-                session.username,
-                normalized["normalized_record"],
-                wiki_title=title,
-                wiki_revision_id=revision,
-                infobox_hash=live_hash,
-                expected_record_hash=expected_record_hash,
-                idempotency_key=idempotency_key,
-            )
-            return {**normalized, **saved}
-        except ValueError as exc:
-            return {
-                "saved": False,
-                "outcome": "review",
-                "error_code": str(exc),
-                "next_action": "get_product_draft_status",
-            }
-        except sqlite3.Error:
-            return {
-                "saved": False,
-                "outcome": "blocked",
-                "error_code": "storage_error",
-                "retryable": True,
-            }
+        return saving.save_record(
+            _account_owner(session, write=True),
+            session.wiki_cookies,
+            record=record,
+            wiki_title=wiki_title,
+            expected_record_hash=expected_record_hash,
+            idempotency_key=idempotency_key,
+            expected_wiki_revision_id=expected_wiki_revision_id,
+        )
 
     @mcp.tool(title="Check a product record", annotations=READ_ONLY)
     def check_product_record(product_id: str, proposed_record: dict | None = None) -> dict:
@@ -1644,10 +1445,16 @@ def register_tools(mcp: MCPServer) -> None:
     ) -> dict:
         """Move a leased item to its next state. published needs a real publication record.
 
+        Drafts must belong to this account and match the Work product key. Published
+        requires the same title/content hash and a confirmed positive revision ID.
+        wiki: keys match the exact title, SKU keys require a bound Record snapshot,
+        and ambiguous aliases must first be resolved to a concrete product key.
+
         blocked_reason: oauth_expired, photo_approval_pending, tool_definition_mismatch,
         source_blocked, edit_conflict, manual_edit_detected, ambiguous_product, max_attempts.
         """
         session = _session(WRITE_SCOPE)
+        _account_owner(session)
         try:
             return work_queue.transition(
                 item_id.strip(),
@@ -1675,7 +1482,12 @@ def register_tools(mcp: MCPServer) -> None:
         representative_image_filename: str = "",
         template_name: str = "",
     ) -> dict:
-        """Replace an existing page using optimistic revision locking.
+        """Compatibility direct edit using optimistic revision locking.
+
+        Prefer save_wiki_draft and publish_wiki_draft for article changes. Use this
+        only for an explicitly requested direct edit or the authorized image-only
+        workflow. It does not publish a saved Draft or complete Work checkpoints;
+        any pending Draft based on the old revision becomes stale.
 
         base_revision_id must come from the latest get_wiki_page call. If another editor
         saved first, this tool rejects the write instead of silently overwriting their work.

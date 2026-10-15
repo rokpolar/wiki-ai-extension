@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
 from mcp.server.elicitation import AcceptedElicitation
 from mcp.shared.exceptions import MCPError
 
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.plugin import drafts, photo_flow, store, tools
+from app.plugin import drafts, publication, store, tools
 from app.plugin.main import INSTRUCTIONS, mcp
 from app.policy.editorial import RULES, policy_markdown
 from app.policy.validate import validate_draft
@@ -179,11 +180,15 @@ def _draft_env(monkeypatch, wiki: _Wiki):
     from app.integrations.mediawiki import revisions
 
     _stub_tool_auth(monkeypatch)
-    monkeypatch.setattr(tools, "is_template_allowed", lambda name: True)
     monkeypatch.setattr(
         tools, "get_template_data", lambda name: {"params": {"이름": {}, "사진": {}}}
     )
-    for module in (tools, drafts):
+    from app.plugin import saving
+    from app.services import wiki_inputs
+
+    monkeypatch.setattr(wiki_inputs, "is_template_allowed", lambda name: True)
+    monkeypatch.setattr(saving, "get_template_data", tools.get_template_data)
+    for module in (tools, drafts, saving):
         monkeypatch.setattr(module, "get_page_snapshot", wiki.snapshot)
     monkeypatch.setattr(drafts, "create_page", wiki.create)
     monkeypatch.setattr(
@@ -200,7 +205,7 @@ def _fn(name):
 
 
 def _allow_publish():
-    return AcceptedElicitation(data=photo_flow.PublishConsent(decision="publish"))
+    return AcceptedElicitation(data=publication.PublishConsent(decision="publish"))
 
 
 class _Ctx:
@@ -304,23 +309,41 @@ def test_other_users_cannot_read_a_draft(monkeypatch):
     assert store.get_draft(draft["draft_id"], "mallory") is None
 
 
-def test_publish_preapproval_never_covers_edits(monkeypatch):
+@pytest.mark.parametrize("mode", ["new", "edit"])
+@pytest.mark.parametrize("work_mode", ["draft", "publish"])
+def test_live_publish_preapproval_never_covers_edits(monkeypatch, mode, work_mode):
     from app.core.config import settings
 
+    monkeypatch.setattr(settings, "WORK_MODE", work_mode)
+    monkeypatch.setattr(settings, "PLUGIN_WEB_APPROVAL_ENABLED", False)
+    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
+    _draft_env(monkeypatch, wiki)
+    draft = _new_draft()
+    if mode == "edit":
+        stored = store.get_draft(draft["draft_id"], "alice")
+        wiki.page = PageSnapshot(stored["page_title"], True, 10, "t", stored["wikitext"], "u")
+        with store.connect() as conn:
+            conn.execute(
+                "UPDATE drafts SET mode='edit',base_revision_id=10 WHERE draft_id=?",
+                (draft["draft_id"],),
+            )
     store.create_preapproval(
         "alice", scope={"sources": ["publish:new"], "namespaces": [0]}, max_files=3, ttl_sec=3600
     )
-    draft_new = {"page_title": "x", "mode": "new", "content_hash": "a" * 64}
-    draft_edit = {**draft_new, "mode": "edit"}
-    in_draft_mode = asyncio.run(
-        photo_flow.ask_publish_approval(None, owner="alice", draft=draft_new)
+    response = asyncio.run(
+        _fn("publish_wiki_draft")(draft["draft_id"], draft["content_hash"], ctx=None)
     )
-    assert in_draft_mode["decision"] == "approval_unavailable"
-    monkeypatch.setattr(settings, "WORK_MODE", "publish")
-    edit = asyncio.run(photo_flow.ask_publish_approval(None, owner="alice", draft=draft_edit))
-    new = asyncio.run(photo_flow.ask_publish_approval(None, owner="alice", draft=draft_new))
-    assert edit["decision"] == "approval_unavailable"
-    assert new["decision"] == "preapproved"
+    expected = mode == "new" and work_mode == "publish"
+    assert response["published"] is expected
+    assert len(wiki.saved) == int(expected)
+    with store.connect() as conn:
+        assert conn.execute("SELECT used_files FROM upload_preapprovals").fetchone()[0] == int(
+            expected
+        )
+    if expected:
+        assert response["revision_id"] == 11
+    else:
+        assert response["outcome"] == "approval_unavailable"
 
 
 # ─── 기존 쓰기 경로 ────────────────────────────────────────────────────────

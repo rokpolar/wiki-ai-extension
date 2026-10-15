@@ -84,13 +84,3 @@ def test_login_is_limited_per_real_ip(client, limits, monkeypatch):
         headers={"X-Real-IP": "198.51.100.1"},
     )
     assert other_ip.status_code == 200
-
-
-def test_generate_is_rate_limited(user_client, limits):
-    task = MagicMock()
-    task.delay.return_value.id = "t"
-    data = {"text": "내용", "template_name": "인물정보", "page_title": "문서"}
-    with patch.dict("app.services.jobs.TASK_BY_TYPE", {"generate": task}):
-        codes = [user_client.post("/api/generate", data=data).status_code for _ in range(3)]
-    assert codes == [200, 200, 429]
-    assert task.delay.call_count == 2

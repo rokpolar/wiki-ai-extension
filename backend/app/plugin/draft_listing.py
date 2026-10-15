@@ -13,6 +13,7 @@ from app.integrations.mediawiki import WikiApi, WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import drafts, publication_store, store
 from app.plugin.principal import DraftPrincipal
+from app.storage import catalog
 
 SORTS = {
     "updated_desc": ("d.updated_at", "DESC"),
@@ -43,9 +44,7 @@ def _live(rows, cookies):
     for offset in range(0, len(titles), 50):
         group = titles[offset : offset + 50]
         try:
-            data = api.get(
-                action="query", prop="revisions", titles="|".join(group), rvprop="ids"
-            )
+            data = api.get(action="query", prop="revisions", titles="|".join(group), rvprop="ids")
         except WikiApiError:
             result.update(dict.fromkeys(group))
             continue
@@ -163,22 +162,9 @@ def list_drafts(
         op = "<" if direction == "DESC" else ">"
         where.append(f"({field}{op}? OR ({field}=? AND d.draft_id{op}?))")
         values.extend((boundary[0], boundary[0], boundary[1]))
-    with store.connect() as conn:
-        rows = [
-            dict(row)
-            for row in conn.execute(
-                f"""
-            SELECT d.*, {field} AS sort_key,l.product_id,l.record_hash,p.publication_id,p.revision_id AS confirmed_revision_id,
-                   json_extract(r.record_json,'$.category') AS category
-            FROM drafts d LEFT JOIN draft_owner_accounts a ON a.owner=d.owner
-            LEFT JOIN draft_products l ON l.draft_id=d.draft_id
-            LEFT JOIN product_records r ON r.owner=d.owner AND r.product_id=l.product_id
-            LEFT JOIN publications p ON p.draft_id=d.draft_id
-            WHERE {' AND '.join(where)} ORDER BY {field} {direction},d.draft_id {direction} LIMIT ?
-        """,
-                (*values, limit + 1),
-            )
-        ]
+    rows, completions, approvals = catalog.read_page(
+        where, values, field, direction, limit, principal.account_id
+    )
     page = rows[:limit]
     live = _live(page, wiki_cookies) if page else {}
     items = []
@@ -188,18 +174,35 @@ def list_drafts(
         current = live.get(row["page_title"])
         reason = drafts._stale_reason(draft, current) if current and not publication else None
         stale = bool(reason) if current or publication else None
-        record = (
-            store.get_product_record(row["product_id"], row["owner"]) if row["product_id"] else None
+        current_record_hash = (
+            store.product_record_hash(
+                json.loads(row["current_record_json"]),
+                row["record_wiki_title"],
+                row["record_wiki_revision_id"],
+                row["record_infobox_hash"],
+            )
+            if row["current_record_json"]
+            else None
         )
         if (
             not publication
-            and record
+            and current_record_hash
             and row["record_hash"]
-            and record["record_hash"] != row["record_hash"]
+            and current_record_hash != row["record_hash"]
         ):
             stale, reason = True, "record_changed"
-        completion = store.get_completion(row["draft_id"], row["owner"])
-        approval = publication_store.approval_status(draft, principal)
+        completion = completions.get(row["draft_id"])
+        link = (
+            {"product_id": row["product_id"], "record_hash": row["record_hash"]}
+            if row["product_id"] is not None
+            else None
+        )
+        approval_fingerprint = store.digest(
+            publication_store.binding_for_link(draft, principal, link)
+        )
+        approval = publication_store.approval_view(
+            draft, approvals.get((row["draft_id"], approval_fingerprint))
+        )
         items.append(
             {
                 key: row[key]
@@ -223,9 +226,7 @@ def list_drafts(
             | {
                 "published_revision_id": row["confirmed_revision_id"],
                 "completed": publication,
-                "review_completed": bool(
-                    completion and completion.get("outcome") == "draft_reported"
-                ),
+                "review_completed": bool(completion == "draft_reported"),
                 "stale": stale,
                 "stale_reason": reason,
                 "approval_status": approval["status"],

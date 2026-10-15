@@ -7,13 +7,13 @@ from urllib.parse import urlencode
 import mwparserfromhell
 
 from app.core.config import settings
+from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.urls import edit_url, page_url
 from app.plugin import drafts, publication_store, store, workflow
-from app.plugin.diagnostics import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.plugin.principal import DraftPrincipal
-from app.products.linking import current_infobox
+from app.products.linking import current_infobox, matches_record_identity
 from app.products.record import normalize_record
 
 
@@ -291,16 +291,7 @@ def revalidate(
         normalized = normalize_record(record["record"])
         if not normalized["ok"]:
             raise ValueError("record_needs_review")
-        box = current_infobox(parent["wikitext"], normalized["template"])
-        from app.products.normalize import identity_key
-
-        names = [
-            (normalized.get("infobox_fields") or {}).get("이름", ""),
-            *record["record"].get("aliases", []),
-        ]
-        if not normalized["ok"] or identity_key(box.get("이름", "")) not in {
-            identity_key(name) for name in names if name
-        }:
+        if not matches_record_identity(parent["wikitext"], record["record"], normalized):
             raise ValueError("product_draft_identity_conflict")
     if (
         parent["policy_version"] == EDITORIAL_POLICY_VERSION

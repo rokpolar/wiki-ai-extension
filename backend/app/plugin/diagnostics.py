@@ -10,9 +10,7 @@ import hashlib
 import json
 import os
 
-EDITORIAL_POLICY_VERSION = "2026-10-12.2"
-PRODUCT_SCHEMA_VERSION = "2026-10-12.1"
-SERVER_VERSION = "0.5.0"
+from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION, SERVER_VERSION
 
 
 def build_commit() -> str:

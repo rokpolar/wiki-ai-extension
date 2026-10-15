@@ -1,4 +1,4 @@
-# 공통 설정 — 파이썬 서비스 4개가 같은 이미지·코드·환경을 쓴다
+# 공통 설정 — MCP/API와 가입 승인 worker·beat가 같은 코드·환경을 쓴다
 x-backend: &backend
   build: ./backend
   volumes:
@@ -39,11 +39,9 @@ services:
       - "127.0.0.1:49215:8000"
     volumes:
       - ./backend:/app
-      - draft_data:/data/drafts
       - plugin_data:/data/plugin
     environment:
       <<: *backend-env
-      DRAFT_STORAGE_ROOT: /data/drafts
       PLUGIN_DB_PATH: /data/plugin/plugin.sqlite3
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
@@ -74,12 +72,6 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-
-  worker:
-    <<: *backend
-    container_name: ai_extension_worker
-    # concurrency=1 — 한 번에 한 작업만 처리 (OOM 방지)
-    command: celery -A app.celery_app worker -Q celery --loglevel=info --concurrency=1
 
   registration_worker:
     <<: *backend

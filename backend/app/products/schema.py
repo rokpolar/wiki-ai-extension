@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-from app.plugin.diagnostics import PRODUCT_SCHEMA_VERSION
+from app.core.versions import PRODUCT_SCHEMA_VERSION
 
 
 def q(unit: str, param: str | None = None, *, major: bool = True) -> dict:

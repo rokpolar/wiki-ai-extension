@@ -37,3 +37,14 @@ def stale_status(stored: dict, snapshot) -> dict:
     if live != stored.get("infobox_hash"):
         return {"stale": True, "reason": "infobox_edited_on_wiki"}
     return {"stale": False, "reason": "revision_changed_infobox_same"}
+
+
+def matches_record_identity(wikitext: str, record: dict, normalized: dict) -> bool:
+    """Compare explicit names/aliases, never fuzzy search candidates."""
+    from app.products.normalize import identity_key
+
+    if not normalized["ok"]:
+        return False
+    box = current_infobox(wikitext, normalized["template"])
+    names = [(normalized.get("infobox_fields") or {}).get("이름", ""), *record.get("aliases", [])]
+    return identity_key(box.get("이름", "")) in {identity_key(name) for name in names if name}

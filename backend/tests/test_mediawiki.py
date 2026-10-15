@@ -6,10 +6,8 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 
-from app.core.config import Settings
 from app.integrations.mediawiki import (
     MediaWikiNotConfigured,
-    PageConflictError,
     WikiApi,
     WikiApiError,
     WikiPermissionError,
@@ -20,8 +18,6 @@ from app.integrations.mediawiki import (
     is_logged_in,
     list_page_titles,
     pages,
-    publish_new_page,
-    publish_page_edit,
     sanitize_upload_filename,
     site,
     strip_template_namespace,
@@ -47,11 +43,6 @@ def _site(pages_by_title: dict) -> MagicMock:
 
 
 # ─── 설정·URL ──────────────────────────────────────────────────────────────
-
-
-def test_conflict_policy_is_validated():
-    with pytest.raises(ValueError):
-        Settings(PAGE_CONFLICT_POLICY="invalid")
 
 
 def test_api_url_prefers_public_https_over_internal_http(monkeypatch):
@@ -80,96 +71,6 @@ def test_is_logged_in():
 
 
 # ─── 저장 흐름 ─────────────────────────────────────────────────────────────
-
-
-def test_publish_new_page_without_session_returns_draft():
-    result = publish_new_page(
-        "초안문서",
-        "본문",
-        summary_action="AI 자동 생성",
-        task_id="t",
-        wiki_cookies=None,
-        wiki_username=None,
-    )
-    assert result["draft"] is True
-    assert result["saved"] is False
-    assert result["url"].endswith("title=%EC%B4%88%EC%95%88%EB%AC%B8%EC%84%9C&action=edit")
-
-
-def test_publish_new_page_keeps_source_url_in_draft():
-    result = publish_new_page(
-        "문서",
-        "본문",
-        summary_action="디시 import",
-        task_id="t",
-        wiki_cookies=None,
-        wiki_username=None,
-        source_url="https://dc.example/1",
-    )
-    assert result["source_url"] == "https://dc.example/1"
-
-
-def test_publish_new_page_saves_with_user_site(monkeypatch):
-    target = _page(False)
-    fake = _site({"문서": target})
-    monkeypatch.setattr(pages, "user_site", lambda cookies: fake)
-    monkeypatch.setattr("app.core.config.settings.AI_MODEL", "test/model")
-
-    result = publish_new_page(
-        "문서",
-        "본문",
-        summary_action="AI 자동 생성",
-        task_id="t1",
-        wiki_cookies={"s": "1"},
-        wiki_username="Kim",
-    )
-
-    assert result["saved"] is True
-    target.save.assert_called_once_with(
-        "본문", summary="AI 자동 생성 [Kim] (task=t1, model=test/model)"
-    )
-
-
-@pytest.mark.parametrize(
-    ("policy", "expected_title", "expected_text"),
-    [
-        ("suffix", "문서 (2)", "새 본문"),
-        ("append", "문서", "기존\n\n새 본문"),
-        ("overwrite", "문서", "새 본문"),
-    ],
-)
-def test_resolve_title_policies(monkeypatch, policy, expected_title, expected_text):
-    monkeypatch.setattr("app.core.config.settings.PAGE_CONFLICT_POLICY", policy)
-    fake = _site({"문서": _page(True, "기존"), "문서 (2)": _page(False)})
-    assert pages.resolve_title(fake, "문서", "새 본문") == (expected_title, expected_text)
-
-
-def test_resolve_title_reject(monkeypatch):
-    monkeypatch.setattr("app.core.config.settings.PAGE_CONFLICT_POLICY", "reject")
-    with pytest.raises(PageConflictError):
-        pages.resolve_title(_site({"문서": _page(True)}), "문서", "x")
-
-
-def test_publish_page_edit_requires_existing_page(monkeypatch):
-    monkeypatch.setattr(pages, "readonly_site", lambda: _site({"없는문서": _page(False)}))
-    with pytest.raises(PageConflictError):
-        publish_page_edit("없는문서", "본문", task_id="t", wiki_cookies=None, wiki_username=None)
-
-
-def test_publish_page_edit_without_session_returns_draft(monkeypatch):
-    monkeypatch.setattr(pages, "readonly_site", lambda: _site({"문서": _page(True)}))
-    result = publish_page_edit("문서", "본문", task_id="t", wiki_cookies=None, wiki_username=None)
-    assert result["draft"] is True
-
-
-def test_protected_page_becomes_permission_error(monkeypatch):
-    import mwclient.errors
-
-    target = _page(True)
-    target.save.side_effect = mwclient.errors.ProtectedPageError(target)
-    monkeypatch.setattr(pages, "user_site", lambda cookies: _site({"문서": target}))
-    with pytest.raises(WikiPermissionError):
-        publish_page_edit("문서", "본문", task_id="t", wiki_cookies={"s": "1"}, wiki_username="u")
 
 
 def test_list_page_titles_merges_search_and_prefix(monkeypatch):

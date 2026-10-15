@@ -226,6 +226,32 @@ async def publish(
     edit_summary: str = "ChatGPT 문서 게시",
     ctx=None,
 ) -> dict:
+    try:
+        return await _publish(principal, draft_id, expected_hash, wiki_cookies, edit_summary, ctx)
+    except publication_store.PublicationAdvanced:
+        # Another request may consume approval after our first lookup. Read the durable
+        # result; never request a second approval or downgrade that publisher's state.
+        draft = draft_management.require_draft(principal, draft_id)
+        if (
+            expected_hash.strip() != draft["content_hash"]
+            or drafts.content_hash(draft["wikitext"]) != draft["content_hash"]
+        ):
+            return result(draft, "failed", error_code="hash_mismatch", next_action="get_wiki_draft")
+        if previous := drafts.reconcile(draft, wiki_cookies=wiki_cookies):
+            return result(
+                draft, "published", **previous, published_revision_id=previous["revision_id"]
+            )
+        return result(draft, "publishing", next_action="get_wiki_draft")
+
+
+async def _publish(
+    principal: DraftPrincipal,
+    draft_id: str,
+    expected_hash: str,
+    wiki_cookies: dict,
+    edit_summary: str = "ChatGPT 문서 게시",
+    ctx=None,
+) -> dict:
     draft = draft_management.require_draft(principal, draft_id)
     # Hash validation must precede even ledger recovery; an arbitrary hash is never accepted.
     if (

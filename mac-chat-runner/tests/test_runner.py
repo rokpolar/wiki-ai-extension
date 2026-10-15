@@ -21,14 +21,14 @@ def report(job, outcome="draft_reported"):
     return {
         "nonce": job["nonce"],
         "outcome": outcome,
-        "item_id": "item-1",
+        "item_id": job.get("seed", {}).get("seed_id", "item-1"),
         "draft_id": "draft-1",
         "reason": "",
     }
 
 
 def test_single_claim_under_concurrent_tabs(tmp_path):
-    ledger = runner.Ledger(tmp_path / "state.json", 3)
+    ledger = seed_ledger(tmp_path / "state.json", 3)
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(
             pool.map(
@@ -38,13 +38,13 @@ def test_single_claim_under_concurrent_tabs(tmp_path):
         )
     assert sum(bool(value["job"]) for value in results) == 1
     job = next(value["job"] for value in results if value["job"])
-    assert "work_start_run(max_items=1)" in job["prompt"]
+    assert "get_single_product_workflow" in job["prompt"]
     assert job["nonce"] in job["prompt"]
     assert "draft-only" in job["prompt"]
 
 
 def test_report_ack_is_idempotent_but_prompt_not_reclaimed(tmp_path):
-    ledger = runner.Ledger(tmp_path / "state.json", 1)
+    ledger = seed_ledger(tmp_path / "state.json", 1)
     job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
     packet = {
         "action": "result",
@@ -62,7 +62,7 @@ def test_report_ack_is_idempotent_but_prompt_not_reclaimed(tmp_path):
 
 
 def test_status_summary_is_small_and_reads_do_not_rewrite_ledger(tmp_path, monkeypatch):
-    ledger = runner.Ledger(tmp_path / "state.json", 3)
+    ledger = seed_ledger(tmp_path / "state.json", 3)
     writes = []
     original_save = ledger.save
 
@@ -73,8 +73,11 @@ def test_status_summary_is_small_and_reads_do_not_rewrite_ledger(tmp_path, monke
     monkeypatch.setattr(ledger, "save", tracked_save)
     status = ledger.rpc({"action": "status", "summary": True})
     assert status == {
-        "paused": False, "active": False, "pending_count": 3,
-        "needs_review_count": 0, "total_count": 3,
+        "paused": False,
+        "active": False,
+        "pending_count": 3,
+        "needs_review_count": 0,
+        "total_count": 3,
     }
     assert len(ledger.rpc({"action": "status"})["jobs"]) == 3
     assert writes == []
@@ -88,8 +91,8 @@ def test_status_summary_is_small_and_reads_do_not_rewrite_ledger(tmp_path, monke
 
 
 def test_resume_pending_preserves_only_approval_required_holds(tmp_path):
-    ledger = runner.Ledger(tmp_path / "state.json", 2)
-    held, = ledger.data["jobs"][:1]
+    ledger = seed_ledger(tmp_path / "state.json", 2)
+    (held,) = ledger.data["jobs"][:1]
     held.update(state="needs_review", reason="approval_required")
     ledger.data["paused"] = True
     ledger.save()
@@ -99,12 +102,15 @@ def test_resume_pending_preserves_only_approval_required_holds(tmp_path):
     assert resumed == {"resumed": True, "held_for_review": 1, "pending_count": 1}
     assert ledger.data["paused"] is False
     assert held["state"] == "needs_review"
-    assert ledger.rpc({"action": "claim", "client": "client-one"})["job"]["nonce"] == ledger.data["jobs"][1]["nonce"]
+    assert (
+        ledger.rpc({"action": "claim", "client": "client-one"})["job"]["nonce"]
+        == ledger.data["jobs"][1]["nonce"]
+    )
 
 
 @pytest.mark.parametrize("reason", ["response_timeout", "worker_tab_closed", "browser_stopped"])
 def test_resume_pending_rejects_uncertain_delivery_holds(tmp_path, reason):
-    ledger = runner.Ledger(tmp_path / "state.json", 2)
+    ledger = seed_ledger(tmp_path / "state.json", 2)
     ledger.data["jobs"][0].update(state="needs_review", reason=reason)
     ledger.data["paused"] = True
     with pytest.raises(ValueError, match="approval_only"):
@@ -112,10 +118,8 @@ def test_resume_pending_rejects_uncertain_delivery_holds(tmp_path, reason):
 
 
 def test_resume_pending_rejects_new_blocked_result(tmp_path):
-    ledger = runner.Ledger(tmp_path / "state.json", 2)
-    ledger.data["jobs"][0].update(
-        state="needs_review", reason="approval_required"
-    )
+    ledger = seed_ledger(tmp_path / "state.json", 2)
+    ledger.data["jobs"][0].update(state="needs_review", reason="approval_required")
     ledger.data["jobs"][1].update(
         state="reported",
         result={"outcome": "blocked"},
@@ -128,11 +132,11 @@ def test_resume_pending_rejects_new_blocked_result(tmp_path):
 @pytest.mark.parametrize("cause", ["restart", "timeout", "abort"])
 def test_uncertain_delivery_pauses_without_resend(tmp_path, cause):
     path = tmp_path / "state.json"
-    ledger = runner.Ledger(path, 2)
+    ledger = seed_ledger(path, 2)
     job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
     ledger.rpc({"action": "submitted", "nonce": job["nonce"], "client": "client-one"})
     if cause == "restart":
-        ledger = runner.Ledger(path, 2)
+        ledger = seed_ledger(path, 2)
     elif cause == "timeout":
         ledger.data["jobs"][0]["deadline"] = 0
     else:
@@ -152,7 +156,7 @@ def test_uncertain_delivery_pauses_without_resend(tmp_path, cause):
 
 
 def test_worker_intervention_keeps_conversation_and_stops_next_seed(tmp_path):
-    ledger = runner.Ledger(tmp_path / "state.json", 2)
+    ledger = seed_ledger(tmp_path / "state.json", 2)
     job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
     url = "https://chatgpt.com/c/interrupted-worker"
     ledger.rpc(
@@ -183,7 +187,7 @@ def test_worker_intervention_keeps_conversation_and_stops_next_seed(tmp_path):
     ],
 )
 def test_bad_result_rejected(tmp_path, change):
-    ledger = runner.Ledger(tmp_path / "state.json", 1)
+    ledger = seed_ledger(tmp_path / "state.json", 1)
     job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
     value = {**report(job), **change}
     with pytest.raises(ValueError):
@@ -191,7 +195,7 @@ def test_bad_result_rejected(tmp_path, change):
 
 
 def test_wrong_client_cannot_finish_job(tmp_path):
-    ledger = runner.Ledger(tmp_path / "state.json", 1)
+    ledger = seed_ledger(tmp_path / "state.json", 1)
     job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
     with pytest.raises(ValueError, match="wrong_job"):
         ledger.rpc({"action": "abort", "nonce": job["nonce"], "client": "client-two"})
@@ -222,6 +226,7 @@ def test_seed_allowlist_never_uses_gallery_queue_and_binds_result(tmp_path):
         "result": report(job),
         "conversation_url": "https://chatgpt.com/c/example",
     }
+    packet["result"]["item_id"] = "wrong-product"
     with pytest.raises(ValueError, match="seed_result_mismatch"):
         ledger.rpc(packet)
     packet["result"]["item_id"] = products[0]["seed_id"]
@@ -232,9 +237,9 @@ def test_seed_allowlist_never_uses_gallery_queue_and_binds_result(tmp_path):
         runner.Ledger(tmp_path / "seed.json", 1, seed={**seed, "sha256": "changed"})
 
 
-@pytest.mark.parametrize("outcome", ["blocked", "empty"])
+@pytest.mark.parametrize("outcome", ["blocked"])
 def test_terminal_environment_failure_stops_batch(tmp_path, outcome):
-    ledger = runner.Ledger(tmp_path / "state.json", 3)
+    ledger = seed_ledger(tmp_path / "state.json", 3)
     job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
     assert ledger.rpc(
         {
@@ -248,10 +253,8 @@ def test_terminal_environment_failure_stops_batch(tmp_path, outcome):
 
 
 def test_http_loopback_auth_origin_and_body(tmp_path):
-    ledger = runner.Ledger(tmp_path / "state.json", 1)
-    server = ThreadingHTTPServer(
-        ("127.0.0.1", 0), runner.handler_for(ledger, "test-secret")
-    )
+    ledger = seed_ledger(tmp_path / "state.json", 1)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), runner.handler_for(ledger, "test-secret"))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -276,3 +279,23 @@ def test_http_loopback_auth_origin_and_body(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+def seed_ledger(path, count):
+    seed = {
+        "path": "fixture.xlsx",
+        "sha256": "test-hash",
+        "sheet": "Seed products",
+        "products": [
+            {
+                "seed_id": f"seed-{number}",
+                "category": "case",
+                "manufacturer": "Maker",
+                "product_name": "Case",
+                "model": "Case",
+                "official_source_url": "https://example.test/case",
+            }
+            for number in range(count)
+        ],
+    }
+    return runner.Ledger(path, count, seed=seed)

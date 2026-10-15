@@ -39,8 +39,6 @@ async def lifespan(_app: FastAPI):
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    if not settings.has_valid_openrouter_key:
-        logger.warning("OPENROUTER_API_KEY가 설정되지 않았습니다. 문서 작업 요청이 거부됩니다.")
     if not settings.MW_SITE_URL.strip():
         logger.warning("MW_SITE_URL이 설정되지 않았습니다. 위키 연동 API가 503을 반환합니다.")
     yield

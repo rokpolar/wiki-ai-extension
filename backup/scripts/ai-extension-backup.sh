@@ -3,6 +3,7 @@
 # See backup/README.md
 
 set -euo pipefail
+umask 077
 
 PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
@@ -22,6 +23,27 @@ fi
 : "${WITH_REDIS:=1}"
 : "${RETENTION_DAYS:=14}"
 : "${BACKUP_GROUP:=backup-sync}"
+: "${COMPOSE_PROJECT_NAME:=wiki_ai_extension}"
+: "${PLUGIN_CONTAINER:=ai_extension_plugin}"
+
+backup_volumes() {
+  local dest="$1" image volume name
+  image="$(docker inspect -f '{{.Config.Image}}' "${PLUGIN_CONTAINER}")"
+  for name in plugin_data approval_data draft_data; do
+    volume="$(docker volume ls --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}" \
+      --filter "label=com.docker.compose.volume=${name}" --format '{{.Name}}')"
+    if [[ -z "${volume}" && "${name}" == "draft_data" ]]; then
+      log "No legacy draft_data volume exists; skipping"
+      continue
+    fi
+    [[ -n "${volume}" && "${volume}" != *$'\n'* ]] || die "Expected exactly one ${name} volume"
+    log "Snapshotting ${name} (read-only source)..."
+    docker run --rm --network none --read-only --tmpfs /tmp \
+      --mount "type=volume,source=${volume},target=/source,readonly" \
+      --mount "type=bind,source=${SCRIPT_DIR}/snapshot-data.py,target=/snapshot.py,readonly" \
+      --entrypoint python "${image}" /snapshot.py /source | gzip -9 > "${dest}/${name}.tar.gz"
+  done
+}
 
 log() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
@@ -99,14 +121,10 @@ main() {
   require_file "${AI_EXTENSION_DIR}/docker-compose.yml"
   require_file "${AI_EXTENSION_DIR}/.env"
 
-  local stamp dest
+  local stamp dest sync_group=0
   stamp="$(date '+%Y-%m-%d_%H%M')"
   dest="${BACKUP_ROOT}/${stamp}"
   mkdir -p "${dest}"
-  if getent group "${BACKUP_GROUP}" >/dev/null; then
-    chgrp "${BACKUP_GROUP}" "${dest}" "${BACKUP_ROOT}" 2>/dev/null || true
-    chmod 750 "${dest}" "${BACKUP_ROOT}" 2>/dev/null || true
-  fi
   log "Backup destination: ${dest}"
 
   log "Archiving configuration (.env, docker-compose.yml)..."
@@ -124,9 +142,26 @@ main() {
   fi
 
   backup_redis "${dest}"
+  backup_volumes "${dest}"
   write_manifest "${dest}"
 
+  # Keep files private while writing, then allow only the configured sync group.
+  # Permission failures must stop the backup before updating the latest link.
+  if getent group "${BACKUP_GROUP}" >/dev/null; then
+    chgrp "${BACKUP_GROUP}" "${dest}" "${BACKUP_ROOT}"
+    chmod 750 "${dest}" "${BACKUP_ROOT}"
+    find "${dest}" -maxdepth 1 -type f -exec chgrp "${BACKUP_GROUP}" {} +
+    find "${dest}" -maxdepth 1 -type f -exec chmod 640 {} +
+    sync_group=1
+  else
+    log "WARN: Sync group '${BACKUP_GROUP}' not found — keeping the backup owner-only"
+  fi
+
   printf '%s\n' "${stamp}" > "${BACKUP_ROOT}/latest.txt"
+  if [[ "${sync_group}" == "1" ]]; then
+    chgrp "${BACKUP_GROUP}" "${BACKUP_ROOT}/latest.txt"
+    chmod 640 "${BACKUP_ROOT}/latest.txt"
+  fi
   ln -sfn "${dest}" "${BACKUP_ROOT}/latest"
 
   if [[ "${RETENTION_DAYS}" =~ ^[0-9]+$ ]] && [[ "${RETENTION_DAYS}" -gt 0 ]]; then

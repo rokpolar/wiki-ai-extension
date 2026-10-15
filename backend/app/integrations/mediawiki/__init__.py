@@ -12,8 +12,6 @@ from app.integrations.mediawiki.errors import (
 from app.integrations.mediawiki.pages import (
     get_page_wikitext,
     list_page_titles,
-    publish_new_page,
-    publish_page_edit,
 )
 from app.integrations.mediawiki.templatedata import (
     get_template_data,
@@ -47,8 +45,6 @@ __all__ = [
     "list_page_titles",
     "list_template_names",
     "page_url",
-    "publish_new_page",
-    "publish_page_edit",
     "sanitize_upload_filename",
     "strip_template_namespace",
     "upload_gallery_images",

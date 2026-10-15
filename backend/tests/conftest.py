@@ -35,7 +35,6 @@ def test_settings(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "PLUGIN_DB_PATH", str(tmp_path / "plugin.sqlite3"))
     monkeypatch.setattr(settings, "MW_SITE_URL", "https://wiki.test/w/")
     monkeypatch.setattr(settings, "MW_PUBLIC_URL", "https://wiki.test/w/")
-    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "sk-or-v1-test-key")
     monkeypatch.setattr(settings, "ADMIN_USERNAMES", "")
     reset_readonly_site()
 

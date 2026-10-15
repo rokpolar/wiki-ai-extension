@@ -1,312 +1,46 @@
 <script>
-  // 운영자 대시보드 — OpenRouter 호출량, 모델별 사용량, 작업 기록, 작업 로그
+  import { onMount } from "svelte";
   import { api, errorText } from "../lib/api.js";
   import { formatTime } from "../lib/format.js";
-
-  const periodOptions = [
-    { days: 1, label: "오늘" },
-    { days: 7, label: "7일" },
-    { days: 30, label: "30일" },
-    { days: 90, label: "90일" }
-  ];
-  const PAGE_SIZE = 100;
-
-  let days = $state(30);
-  let loading = $state(false);
-  let error = $state("");
-
-  let stats = $state(null);
-  let jobs = $state({ items: [], total: 0 });
   let logs = $state({ items: [], total: 0 });
-  let modelDate = $state("");
-
-  const jobFilters = $state({ username: "", job_type: "", status: "" });
-  const logFilters = $state({ username: "", level: "", step: "", source: "" });
-
-  const chartMax = $derived(Math.max(1, ...(stats?.daily || []).map((d) => d.calls || 0)));
-  const modelRows = $derived.by(() => {
-    const day = stats?.daily?.find((d) => d.date === (modelDate || stats?.today?.date));
-    return Object.entries(day?.by_model || {}).sort((a, b) => b[1] - a[1]);
-  });
-  const modelMax = $derived(Math.max(1, ...modelRows.map(([, n]) => n)));
-
-  function fromTs() {
-    return Date.now() / 1000 - days * 24 * 3600;
-  }
-
-  function barHeight(value) {
-    return `${Math.max(4, (value / chartMax) * 100)}%`;
-  }
-
-  function jobPageTitle(job) {
-    return job.result_page_title || job.page_title || "-";
-  }
-
-  async function guarded(fn) {
-    loading = true;
-    error = "";
+  let filters = $state({ username: "", level: "", step: "" });
+  let offset = $state(0);
+  let busy = $state(false);
+  let error = $state("");
+  let generation = 0;
+  let disposed = false;
+  async function load(next = 0) {
+    const ticket = ++generation;
+    busy = true; error = "";
     try {
-      await fn();
-    } catch (err) {
-      error = errorText(err);
-    } finally {
-      loading = false;
-    }
+      const result = await api.get("/admin/dashboard/logs", { query: { ...filters, source: "auto_approval", offset: next, limit: 100 } });
+      if (!disposed && ticket === generation) { logs = result; offset = next; }
+    } catch (e) { if (!disposed && ticket === generation) error = errorText(e); }
+    finally { if (!disposed && ticket === generation) busy = false; }
   }
-
-  const fetchJobs = () =>
-    api.get("/admin/dashboard/jobs", { query: { ...jobFilters, from_ts: fromTs(), limit: PAGE_SIZE } });
-  const fetchLogs = () =>
-    api.get("/admin/dashboard/logs", { query: { ...logFilters, from_ts: fromTs(), limit: PAGE_SIZE } });
-
-  function loadAll() {
-    return guarded(async () => {
-      [stats, jobs, logs] = await Promise.all([
-        api.get("/admin/dashboard/stats", { query: { days } }),
-        fetchJobs(),
-        fetchLogs()
-      ]);
-      if (!modelDate) modelDate = stats.today.date;
-    });
-  }
-
-  function selectPeriod(value) {
-    days = value;
-    loadAll();
-  }
-
-  $effect(() => {
-    loadAll();
-  });
+  onMount(() => { load(); return () => { disposed = true; generation++; }; });
 </script>
-
-<section class="tool-panel admin-dashboard">
-  <div class="admin-dashboard-head">
-    <p class="lede">OpenRouter 호출량, 문서 생성 기록, 작업 로그를 조회합니다. (최근 90일 보관)</p>
-    <div class="admin-dashboard-controls">
-      <div class="period-tabs" role="group" aria-label="기간">
-        {#each periodOptions as opt}
-          <button
-            type="button"
-            class:active={days === opt.days}
-            aria-pressed={days === opt.days}
-            onclick={() => selectPeriod(opt.days)}
-          >
-            {opt.label}
-          </button>
-        {/each}
-      </div>
-      <button class="secondary-action" type="button" onclick={loadAll} disabled={loading}>
-        {loading ? "불러오는 중..." : "새로고침"}
-      </button>
-    </div>
-  </div>
-
-  {#if error}
-    <div class="notice error" role="alert">{error}</div>
-  {/if}
-
-  <div class="dashboard-grid">
-    <section class="dashboard-card">
-      <h2>OpenRouter 호출량</h2>
-      {#if stats}
-        <div class="stat-cards">
-          <div class="stat-card">
-            <span class="stat-label">오늘 호출</span>
-            <strong class="stat-value">{stats.today.calls}</strong>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">성공</span>
-            <strong class="stat-value">{stats.today.success}</strong>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">오류</span>
-            <strong class="stat-value">{stats.today.error}</strong>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">429</span>
-            <strong class="stat-value">{stats.today.rate_limit}</strong>
-          </div>
-        </div>
-
-        <div class="bar-chart" aria-label="일별 OpenRouter 호출량">
-          {#each stats.daily as day}
-            <div class="bar-col" title="{day.date}: {day.calls}회">
-              <div class="bar-fill" style:height={barHeight(day.calls)}></div>
-              <span class="bar-label">{day.date.slice(5)}</span>
-              <span class="bar-count">{day.calls}</span>
-            </div>
-          {/each}
-        </div>
-      {:else if loading}
-        <p>통계를 불러오는 중...</p>
-      {:else}
-        <p>표시할 통계가 없습니다.</p>
-      {/if}
-    </section>
-
-    <section class="dashboard-card">
-      <h2>모델별 생성 수</h2>
-      {#if stats}
-        <label class="dashboard-filter">
-          <span>날짜</span>
-          <select bind:value={modelDate}>
-            {#each stats.daily as day}
-              <option value={day.date}>{day.date}</option>
-            {/each}
-          </select>
-        </label>
-
-        {#if modelRows.length}
-          <div class="model-bars">
-            {#each modelRows as [model, count]}
-              <div class="model-row">
-                <span class="model-name" title={model}>{model}</span>
-                <div class="model-bar-track">
-                  <div class="model-bar-fill" style:width={`${(count / modelMax) * 100}%`}></div>
-                </div>
-                <span class="model-count">{count}</span>
-              </div>
-            {/each}
-          </div>
-        {:else}
-          <p>선택한 날짜에 기록된 모델 사용이 없습니다.</p>
-        {/if}
-      {:else if loading}
-        <p>모델 통계를 불러오는 중...</p>
-      {/if}
-    </section>
-
-    <section class="dashboard-card dashboard-card-wide">
-      <h2>문서 생성 기록</h2>
-      <form class="dashboard-filters" onsubmit={(event) => { event.preventDefault(); guarded(async () => (jobs = await fetchJobs())); }}>
-        <label>
-          <span>사용자</span>
-          <input bind:value={jobFilters.username} placeholder="전체" />
-        </label>
-        <label>
-          <span>유형</span>
-          <select bind:value={jobFilters.job_type}>
-            <option value="">전체</option>
-            <option value="generate">generate</option>
-            <option value="append">append</option>
-            <option value="dcimport">dcimport</option>
-          </select>
-        </label>
-        <label>
-          <span>상태</span>
-          <select bind:value={jobFilters.status}>
-            <option value="">전체</option>
-            <option value="completed">completed</option>
-            <option value="failed">failed</option>
-            <option value="processing">processing</option>
-            <option value="queued">queued</option>
-          </select>
-        </label>
-        <button class="secondary-action" type="submit" disabled={loading}>필터</button>
-      </form>
-      <p class="dashboard-meta">총 {jobs.total}건 (최대 100건 표시)</p>
-      <div class="dashboard-table-wrap">
-        <table class="dashboard-table">
-          <thead>
-            <tr>
-              <th>날짜</th>
-              <th>사용자</th>
-              <th>유형</th>
-              <th>상태</th>
-              <th>제목</th>
-              <th>모델</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#if jobs.items.length}
-              {#each jobs.items as job (job.queue_id)}
-                <tr>
-                  <td data-label="날짜">{formatTime(job.created_at)}</td>
-                  <td data-label="사용자">{job.username || "-"}</td>
-                  <td data-label="유형">{job.job_type}</td>
-                  <td data-label="상태"><span class="status-pill status-{job.status}">{job.status}</span></td>
-                  <td data-label="제목">
-                    {#if job.result_url}
-                      <a href={job.result_url} target="_blank" rel="noopener noreferrer">{jobPageTitle(job)}</a>
-                    {:else}
-                      {jobPageTitle(job)}
-                    {/if}
-                  </td>
-                  <td data-label="모델" class="model-cell">{(job.models_used || []).join(", ") || "-"}</td>
-                </tr>
-              {/each}
-            {:else}
-              <tr><td colspan="6">기록이 없습니다.</td></tr>
-            {/if}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="dashboard-card dashboard-card-wide">
-      <h2>작업 로그</h2>
-      <form class="dashboard-filters" onsubmit={(event) => { event.preventDefault(); guarded(async () => (logs = await fetchLogs())); }}>
-        <label>
-          <span>사용자</span>
-          <input bind:value={logFilters.username} placeholder="전체" />
-        </label>
-        <label>
-          <span>level</span>
-          <select bind:value={logFilters.level}>
-            <option value="">전체</option>
-            <option value="info">info</option>
-            <option value="warn">warn</option>
-            <option value="error">error</option>
-            <option value="success">success</option>
-          </select>
-        </label>
-        <label>
-          <span>step</span>
-          <input bind:value={logFilters.step} placeholder="예: ai_extract" />
-        </label>
-        <label>
-          <span>source</span>
-          <select bind:value={logFilters.source}>
-            <option value="">전체</option>
-            <option value="task">task</option>
-            <option value="openrouter">openrouter</option>
-            <option value="auto_approval">auto_approval</option>
-          </select>
-        </label>
-        <button class="secondary-action" type="submit" disabled={loading}>필터</button>
-      </form>
-      <p class="dashboard-meta">총 {logs.total}건 (최대 100건 표시)</p>
-      <div class="dashboard-table-wrap">
-        <table class="dashboard-table">
-          <thead>
-            <tr>
-              <th>시각</th>
-              <th>level</th>
-              <th>step</th>
-              <th>source</th>
-              <th>사용자</th>
-              <th>메시지</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#if logs.items.length}
-              {#each logs.items as entry (entry.id)}
-                <tr>
-                  <td data-label="시각">{entry.ts || "-"}</td>
-                  <td data-label="level"><span class="level-pill level-{entry.level}">{entry.level}</span></td>
-                  <td data-label="step">{entry.step || "-"}</td>
-                  <td data-label="source">{entry.source || "-"}</td>
-                  <td data-label="사용자">{entry.username || "-"}</td>
-                  <td data-label="메시지" class="log-message">{entry.message}</td>
-                </tr>
-              {/each}
-            {:else}
-              <tr><td colspan="6">로그가 없습니다.</td></tr>
-            {/if}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </div>
+<section>
+  <h1>신규 가입 자동 승인 로그</h1>
+  <p>기존 승인 처리의 읽기 전용 기록입니다. 이 화면에서 승인하거나 재시도하지 않습니다.</p>
+  <form onsubmit={(e) => { e.preventDefault(); load(); }}>
+    <label>계정<input bind:value={filters.username} /></label>
+    <label>단계<input bind:value={filters.step} /></label>
+    <label>수준<select bind:value={filters.level}><option value="">전체</option><option>info</option><option>warning</option><option>error</option></select></label>
+    <button disabled={busy}>조회</button>
+  </form>
+  {#if error}<p role="alert" class="notice error">{error}</p>{/if}
+  {#if busy}<p role="status">조회 중...</p>{/if}
+  <div class="log-table"><table><thead><tr><th>시각</th><th>계정</th><th>단계</th><th>기록</th></tr></thead><tbody>
+    {#each logs.items as item (item.id)}<tr><td>{formatTime(item.ts_unix)}</td><td>{item.username || "-"}</td><td>{item.level} · {item.step}</td><td>{item.message}</td></tr>{/each}
+  </tbody></table></div>
+  <button disabled={busy || !offset} onclick={() => load(Math.max(0, offset - 100))}>이전</button>
+  <button disabled={busy || offset + 100 >= logs.total} onclick={() => load(offset + 100)}>다음</button>
 </section>
+<style>
+  form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+  label { display: grid; gap: .3rem; }
+  .log-table { overflow: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+</style>

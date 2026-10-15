@@ -80,7 +80,11 @@ def _stub_tool_auth(
     monkeypatch.setattr(tools, "live_wiki_groups", live)
     from app.plugin.principal import DraftPrincipal
 
-    monkeypatch.setattr(tools, "_draft_principal", lambda session: DraftPrincipal(session.username, "test-wiki", 1, "test-account"))
+    monkeypatch.setattr(
+        tools,
+        "_draft_principal",
+        lambda session: DraftPrincipal(session.username, "test-wiki", 1, "test-account"),
+    )
 
 
 def test_mcp_descriptor_uses_streamable_http():
@@ -569,10 +573,11 @@ def test_chatgpt_file_schema_matches_the_server_object():
 def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):
     from app.integrations.mediawiki.revisions import PageSnapshot
     from app.plugin.main import mcp
+    from app.services import wiki_inputs
 
     _stub_tool_auth(monkeypatch)
     uploads: list = []
-    monkeypatch.setattr(tools, "is_template_allowed", lambda name: True)
+    monkeypatch.setattr(wiki_inputs, "is_template_allowed", lambda name: True)
     monkeypatch.setattr(tools, "get_template_data", lambda name: {"params": {"사진": {}}})
     monkeypatch.setattr(
         tools,

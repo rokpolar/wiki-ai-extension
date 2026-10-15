@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from app.plugin.diagnostics import EDITORIAL_POLICY_VERSION
+from app.core.versions import EDITORIAL_POLICY_VERSION
 from app.policy.eligibility import eligibility_document
 
 STRUCTURE = ("인포박스", "개요", "상세", "각주")

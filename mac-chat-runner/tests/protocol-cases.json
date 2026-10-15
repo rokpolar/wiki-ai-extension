@@ -1,0 +1,13 @@
+[
+  {"name":"valid draft","changes":{},"valid":true},
+  {"name":"review","changes":{"outcome":"review","draft_id":""},"valid":true},
+  {"name":"wrong nonce","changes":{"nonce":"other"},"valid":false},
+  {"name":"missing draft","changes":{"draft_id":""},"valid":false},
+  {"name":"invalid outcome","changes":{"outcome":"published"},"valid":false},
+  {"name":"wrong field type","changes":{"item_id":5},"valid":false},
+  {"name":"extra field","changes":{"approved":true},"valid":false},
+  {"name":"ASCII limit","changes":{},"repeat":"x","count":2000,"valid":true},
+  {"name":"ASCII over limit","changes":{},"repeat":"x","count":2001,"valid":false},
+  {"name":"unicode limit","changes":{},"repeat":"😀","count":1000,"valid":true},
+  {"name":"unicode over limit","changes":{},"repeat":"😀","count":1001,"valid":false}
+]

@@ -190,6 +190,10 @@ def extract_danawa(html: str, url: str) -> dict:
     product["images"] = _image_urls(soup, url, ".thumb_w img, .photo_w img")
     product["clean_text"] = _clean_text(product, rows)
     if not product["product_name"] and not rows:
+        product["success"] = False
+        product["error_type"] = "invalid_content"
+        product["retryable"] = False
+        product["message"] = "다나와 상품명과 스펙 표를 찾지 못했습니다."
         product["warnings"].append("다나와 상품명과 스펙 표를 찾지 못했습니다.")
     return product
 

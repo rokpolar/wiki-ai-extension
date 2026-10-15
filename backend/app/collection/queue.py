@@ -6,11 +6,14 @@ published로는 게시 원장(publications)에 실제 기록이 있을 때만 �
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
+import uuid
 
 from app.core.config import settings
-from app.plugin import store
+from app.products.normalize import normalize_sku
+from app.storage.pipeline import connect
 
 STATES = (
     "discovered",
@@ -50,14 +53,68 @@ class QueueError(ValueError):
     pass
 
 
+def _matches_product(conn, key, draft):
+    if key.startswith("wiki:"):
+        return key[5:].replace("_", " ").strip() == draft["page_title"].replace("_", " ").strip()
+    if key.startswith("ambiguous:") or not draft["record_hash"]:
+        return False
+    if key == draft["product_id"]:
+        return True
+    if not key.startswith("sku:") or not key[4:].strip():
+        return False
+    # Match the published Record version, not a later edit of the same product.
+    history = conn.execute(
+        "SELECT snapshot_json FROM product_record_history WHERE owner=? AND product_id=? AND record_hash=?",
+        (draft["owner"], draft["product_id"], draft["record_hash"]),
+    ).fetchone()
+    if not history:
+        return False
+    try:
+        record = json.loads(json.loads(history["snapshot_json"])["record_json"])
+        numbers = [record.get("model_number"), *[sku.get("sku") for sku in record.get("skus", [])]]
+        return normalize_sku(key[4:]) in {
+            normalize_sku(value) for value in numbers if isinstance(value, str) and value.strip()
+        }
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _require_matching_draft(conn, draft_id, owner, product_key, *, published=False):
+    draft = conn.execute(
+        "SELECT d.*,l.product_id,l.record_hash FROM drafts d LEFT JOIN draft_products l "
+        "ON l.draft_id=d.draft_id AND l.owner=d.owner WHERE d.draft_id=? AND d.owner=?",
+        (draft_id, owner),
+    ).fetchone()
+    if not draft or not _matches_product(conn, product_key, draft):
+        raise QueueError("작업과 연결할 수 없는 Draft입니다. 게시 원장의 계정·제품을 확인하세요.")
+    if not published:
+        return
+    publication = conn.execute(
+        "SELECT * FROM publications WHERE draft_id=? AND owner=?", (draft_id, owner)
+    ).fetchone()
+    if (
+        not publication
+        or not isinstance(publication["revision_id"], int)
+        or publication["revision_id"] <= 0
+        or publication["content_hash"] != draft["content_hash"]
+        or hashlib.sha256(draft["wikitext"].encode()).hexdigest() != draft["content_hash"]
+        or publication["page_title"] != draft["page_title"]
+        or draft["status"] != "published"
+        or draft["published_revision_id"] != publication["revision_id"]
+    ):
+        raise QueueError(
+            "게시 원장에 일치하는 실제 revision이 없습니다. 먼저 게시 결과를 확인하세요."
+        )
+
+
 def enqueue(product_key: str, detail: dict | None = None, state: str = "discovered") -> dict:
     now = time.time()
-    with store.connect() as conn:
+    with connect() as conn:
         conn.execute(
             "INSERT OR IGNORE INTO work_items (item_id, product_key, state, detail_json, created_at, updated_at) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             (
-                store.new_id("work"),
+                f"work_{uuid.uuid4().hex[:16]}",
                 product_key,
                 state,
                 json.dumps(detail or {}, ensure_ascii=False),
@@ -99,7 +156,7 @@ def lease(owner: str, limit: int | None = None, *, now: float | None = None) -> 
     count = max(1, min(limit or settings.WORK_MAX_ITEMS_PER_RUN, settings.WORK_MAX_ITEMS_PER_RUN))
     current = now or time.time()
     picked = []
-    with store.connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             "SELECT * FROM work_items WHERE state NOT IN ('published', 'blocked') "
             "AND (lease_owner IS NULL OR lease_expires_at < ? OR lease_owner = ?) "
@@ -139,7 +196,8 @@ def transition(
     now: float | None = None,
 ) -> dict:
     current = now or time.time()
-    with store.connect() as conn:
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT * FROM work_items WHERE item_id = ?", (item_id,)).fetchone()
         if row is None:
             raise QueueError("작업이 없습니다.")
@@ -150,18 +208,12 @@ def transition(
         if to_state == "blocked" and blocked_reason not in BLOCK_REASONS:
             raise QueueError(f"blocked_reason은 {', '.join(BLOCK_REASONS)} 중 하나여야 합니다.")
         target_draft = draft_id or row["draft_id"]
-        if to_state == "published":
-            published = (
-                conn.execute(
-                    "SELECT 1 FROM publications WHERE draft_id = ?", (target_draft,)
-                ).fetchone()
-                if target_draft
-                else None
+        if to_state == "published" and not target_draft:
+            raise QueueError("게시 원장에 연결된 Draft가 없습니다. 먼저 게시 결과를 확인하세요.")
+        if target_draft and (draft_id or to_state != "blocked"):
+            _require_matching_draft(
+                conn, target_draft, owner, row["product_key"], published=to_state == "published"
             )
-            if published is None:
-                raise QueueError(
-                    "게시 원장에 기록이 없습니다. publish_wiki_draft로 게시한 뒤 옮기세요."
-                )
         conn.execute(
             "UPDATE work_items SET state = ?, draft_id = ?, blocked_reason = ?, last_error = ?, updated_at = ?, "
             "lease_owner = CASE WHEN ? IN ('published', 'blocked') THEN NULL ELSE lease_owner END "
@@ -181,7 +233,7 @@ def transition(
 
 
 def list_items(state: str | None = None, limit: int = 50) -> list[dict]:
-    with store.connect() as conn:
+    with connect() as conn:
         if state:
             rows = conn.execute(
                 "SELECT * FROM work_items WHERE state = ? ORDER BY updated_at DESC LIMIT ?",

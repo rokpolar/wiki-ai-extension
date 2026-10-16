@@ -139,6 +139,8 @@ docker compose -p wiki_ai_extension up -d redis api plugin registration_worker b
 
 `backend/tests/test_backup_snapshot.py`는 임시 WAL DB·원문·파일로 분리 경로 복원을 검사합니다. 운영 Docker 백업·복원을 실행한 증거는 아닙니다.
 
+WAL 모드 DB라도 마지막 연결이 닫히면 WAL/SHM 파일이 없을 수 있습니다. 이 경우 읽기 전용 볼륨에 SQLite 보조 파일을 만들지 않도록, 변경이 없는 DB를 임시 쓰기 가능 경로에 복사한 뒤 backup API를 사용합니다. 복사 중 DB 변경이나 WAL/journal 생성이 감지되면 백업을 실패 처리합니다. 기존 WAL/journal이 있는 DB는 원본의 SQLite 잠금·backup API 경로를 유지합니다.
+
 ### 설정 경로
 
 | 파일 | 용도 |

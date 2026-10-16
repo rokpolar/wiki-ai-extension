@@ -16,8 +16,8 @@ import re
 
 import mwparserfromhell
 
+from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.fileinfo import normalize_file_name
-from app.plugin.diagnostics import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 
 # 출처 플랫폼만을 주제로 한 문단 제목
 _PLATFORM_HEADING = re.compile(

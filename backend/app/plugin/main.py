@@ -7,9 +7,9 @@ from mcp.server.auth.middleware.bearer_auth import RequireAuthMiddleware
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
 
 from app.core.config import settings
+from app.core.versions import SERVER_VERSION
 from app.plugin.auth_provider import READ_SCOPE, SCOPES, provider
 from app.plugin.client_registration import RegistrationLimitMiddleware
-from app.plugin.diagnostics import SERVER_VERSION
 from app.plugin.login import register_login_routes
 from app.plugin.request_log import RequestLogMiddleware
 from app.plugin.tools import register_tools
@@ -23,10 +23,17 @@ extract_product_for_template over fetch_source_url. Do not fill infobox fields f
 bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
 candidates: validate image bytes and reuse rights before invoking an upload write tool.
 
-Follow the user's command. Create a page with create_wiki_page only when they want a new page and that title
-does not already exist. Edit with get_wiki_page then update_wiki_page when they want a change, or when the
-target page already exists. If they only share a source and do not say which, search for an existing page on
-that subject and edit it; create one only when none exists.
+Default document path:
+- Use save_wiki_draft for both new articles and edits. Read get_wiki_draft to reuse saved hashes and publish_readiness.
+- Complete a product's review with complete_product_draft (Preview is included). Use publish_wiki_draft only when the user requests publication and the available consent step succeeds.
+- If approval_required is returned, let the user open approval_url as the same wiki account, then retry the exact Draft/hash. Never bypass consent with direct writes or a Boolean.
+- A draft_reported result means private review completion, not publication. Only a confirmed wiki revision proves publication.
+- Sharing a source alone does not authorize publication: find the target and prepare a private draft.
+- get_single_product_workflow already returns account, policy, schema and an optional checkpoint; do not repeat those reads without a reason. save_product_record includes normalization and validation.
+
+Compatibility direct writes:
+- create_wiki_page/update_wiki_page remain for explicitly requested direct writes and the authorized image-only workflow below. They are not alternative Draft publication tools.
+- They do not update Draft/Work publication checkpoints. A direct edit changes the wiki revision and makes any pending Draft based on the old revision stale; do not report that Draft as published.
 
 When editing, place new information where it belongs in the current article:
 - Read get_wiki_page sections. Put each new fact in the section whose heading matches the topic.
@@ -40,6 +47,7 @@ If a revision conflict occurs, read the page again and re-apply the same placeme
 Photos:
 - Three separate sources. ChatGPT attachments go in representative_image, gallery_images, or upload_wiki_images. Files already on the wiki go in existing_image_filename after check_wiki_file. Public image URLs go through register_external_image, then upload_image_candidate. Never put a URL or [[파일:...]] markup into an infobox photo field.
 - Upload tools are write actions. ChatGPT applies host confirmation according to app permissions. The server does not require a second generic elicitation confirmation. Never invent a confirmed/consent flag.
+- create_upload_preapproval is retired and creates no grant. Existing upload grants never bypass host confirmation. Publication preapproval is a separate bounded feature for new pages.
 - Only external candidates with rights_status=verified may upload. Supply reuse_basis_type, license_name, license_url, attribution_text, rights_holder and image-specific published evidence. Attribution/source links do not grant permission. Unknown/NC rights remain needs_review; review_image_candidate_rights optionally collects missing structured rights information. Verified uploads never depend on elicitation support.
 - A verified external upload must have provenance_status=written. Its canonical attribution lives on File:<filename>, not only in the product article. provenance_write_failed is partial failure; do not insert that file automatically.
 - For an existing page: check_wiki_file, get_wiki_page for latest revision, then update_wiki_page with representative_image_filename and template_name. This inserts only into an empty photo field and verifies the final file/reference. Reread with get_wiki_page to confirm.
@@ -50,18 +58,7 @@ Photos:
 - Omit a photo when the user said to leave it out, or when it is clearly unrelated (a chat screenshot, a UI capture, or another product).
 """
 
-INSTRUCTIONS = (
-    BASE_INSTRUCTIONS
-    + "\nPrefer save_wiki_draft, preview_wiki_draft, then publish_wiki_draft. create_wiki_page and"
-    + " update_wiki_page run the same validation and refuse to save when it reports errors.\n"
-    + "A draft_reported result is private review completion, never a published page. Read get_wiki_draft"
-    + " to reuse its hashes and publish_readiness. If publish_wiki_draft returns approval_required,"
-    + " let the user open approval_url and approve as the same wiki account, then retry the exact"
-    + " draft/hash. Never use create_wiki_page/update_wiki_page to bypass draft consent.\n"
-    + "For representative-photo additions to existing pages, use update_wiki_page directly;"
-    + " do not route the already authorized image workflow through publish_wiki_draft.\n\n"
-    + instructions_text()
-)
+INSTRUCTIONS = BASE_INSTRUCTIONS + "\n" + instructions_text()
 
 auth = AuthSettings(
     # 문자열로 넘긴다. AnyHttpUrl(...)을 먼저 만들면 pydantic이 경로 없는 URL 끝에 "/"를 붙여

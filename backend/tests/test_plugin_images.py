@@ -242,8 +242,10 @@ def test_infobox_reference_is_checked_in_the_final_wikitext():
 
 
 def _create_env(monkeypatch, *, created: list | None = None, fail_create: bool = False):
+    from app.services import wiki_inputs
+
     _stub_tool_auth(monkeypatch)
-    monkeypatch.setattr(tools, "is_template_allowed", lambda name: True)
+    monkeypatch.setattr(wiki_inputs, "is_template_allowed", lambda name: True)
     monkeypatch.setattr(
         tools, "get_template_data", lambda name: {"params": {"사진": {}, "이름": {}}}
     )

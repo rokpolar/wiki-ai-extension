@@ -56,6 +56,9 @@ def test_legacy_raw_record_survives_additive_migration():
     with store.connect() as conn:
         conn.execute("DELETE FROM pipeline_migrations")
         conn.execute("DELETE FROM product_record_history")
+        from app.storage.pipeline import initialize
+
+        initialize(conn)
     stored = store.get_product_record("legacy", "alice")
     assert stored["record"] == malformed
     assert stored["record_hash"] == saved["record_hash"]
@@ -96,7 +99,9 @@ def test_migration_preserves_duplicate_drafts_and_links_only_unique_owner_title(
 
     source, output = tmp_path / "legacy.sqlite", tmp_path / "upgraded.sqlite"
     with sqlite3.connect(source) as conn:
-        conn.executescript(store._SCHEMA)
+        from app.storage.pipeline import _SCHEMA
+
+        conn.executescript(_SCHEMA)
         for product_id, title in [("sg13", "SG13"), ("t1-2.1", "T1"), ("t1-2.5", "T1")]:
             conn.execute(
                 "INSERT INTO product_records VALUES (?,?,?, ?,NULL,NULL,1)",

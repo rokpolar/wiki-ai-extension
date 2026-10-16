@@ -5,64 +5,17 @@
  */
 
 export const ROUTE_HOME = "/";
-export const ROUTE_APPEND = "/append";
 export const ROUTE_MCP_DRAFTS = "/mcp-drafts";
-export const ROUTE_DCIMPORT = "/dcimport";
 export const ROUTE_LOGIN = "/login";
-export const ROUTE_ADMIN_QUEUE = "/admin/queue";
 export const ROUTE_ADMIN_DASHBOARD = "/admin/dashboard";
 
-export const ALL_ROUTES = [
-  ROUTE_HOME,
-  ROUTE_LOGIN,
-  ROUTE_APPEND,
-  ROUTE_MCP_DRAFTS,
-  ROUTE_DCIMPORT,
-  ROUTE_ADMIN_QUEUE,
-  ROUTE_ADMIN_DASHBOARD
-];
+export const ALL_ROUTES = [ROUTE_HOME, ROUTE_LOGIN, ROUTE_MCP_DRAFTS, ROUTE_ADMIN_DASHBOARD];
 
-const USER_NAV = [
-  { path: ROUTE_HOME, label: "새 문서 생성", shortLabel: "새 문서", icon: "document" },
-  { path: ROUTE_APPEND, label: "기존 문서 수정", shortLabel: "문서 수정", icon: "edit" },
-  { path: ROUTE_MCP_DRAFTS, label: "MCP 문서 초안", shortLabel: "MCP 초안", icon: "document" }
-];
-
-const ADMIN_NAV = [
-  USER_NAV[0],
-  { path: ROUTE_DCIMPORT, label: "디시에서 불러오기", shortLabel: "DC 불러오기", icon: "download" },
-  USER_NAV[1],
-  USER_NAV[2],
-  { path: ROUTE_ADMIN_DASHBOARD, label: "대시보드", shortLabel: "대시보드", icon: "chart" },
-  { path: ROUTE_ADMIN_QUEUE, label: "실패 대기열", shortLabel: "대기열", icon: "chart" }
-];
-
-// 좌우 스와이프·화면 전환 방향 계산용 순서 (좌→우로 갈수록 큰 값)
-const ROUTE_ORDER = {
-  [ROUTE_HOME]: 0,
-  [ROUTE_DCIMPORT]: 1,
-  [ROUTE_APPEND]: 2,
-  [ROUTE_MCP_DRAFTS]: 3,
-  [ROUTE_ADMIN_QUEUE]: 3,
-  [ROUTE_ADMIN_DASHBOARD]: 4
-};
-
-const DOCUMENT_TITLES = {
-  [ROUTE_LOGIN]: "AI Extension - 로그인",
-  [ROUTE_DCIMPORT]: "AI Extension - 디시 import",
-  [ROUTE_APPEND]: "AI Extension - 문서 수정",
-  [ROUTE_MCP_DRAFTS]: "AI Extension - MCP 문서 초안",
-  [ROUTE_ADMIN_QUEUE]: "AI Extension - 실패 대기열",
-  [ROUTE_ADMIN_DASHBOARD]: "AI Extension - 운영자 대시보드"
-};
-
-const PAGE_HEADINGS = {
-  [ROUTE_DCIMPORT]: "디시인사이드 import",
-  [ROUTE_APPEND]: "기존 문서 수정",
-  [ROUTE_MCP_DRAFTS]: "MCP 문서 초안",
-  [ROUTE_ADMIN_QUEUE]: "실패 대기열",
-  [ROUTE_ADMIN_DASHBOARD]: "운영자 대시보드"
-};
+const USER_NAV = [{ path: ROUTE_MCP_DRAFTS, label: "MCP 문서 초안", shortLabel: "MCP 초안", icon: "document" }];
+const ADMIN_NAV = [...USER_NAV, { path: ROUTE_ADMIN_DASHBOARD, label: "가입 승인 로그", shortLabel: "승인 로그", icon: "chart" }];
+const ROUTE_ORDER = { [ROUTE_HOME]: 0, [ROUTE_MCP_DRAFTS]: 0, [ROUTE_ADMIN_DASHBOARD]: 1 };
+const DOCUMENT_TITLES = { [ROUTE_LOGIN]: "SFFWiki - 로그인", [ROUTE_ADMIN_DASHBOARD]: "SFFWiki - 가입 승인 로그" };
+const PAGE_HEADINGS = { [ROUTE_ADMIN_DASHBOARD]: "가입 승인 로그" };
 
 /** 경로 끝 슬래시를 없애고, 모르는 경로는 홈으로 본다. */
 export function normalizeRoute(path) {
@@ -92,11 +45,11 @@ export function navItemsFor(isAdmin) {
 
 /** 좌우 스와이프로 오갈 수 있는 메인 화면들. */
 export function swipeableRoutesFor(isAdmin) {
-  return isAdmin ? [ROUTE_HOME, ROUTE_DCIMPORT, ROUTE_APPEND] : [ROUTE_HOME, ROUTE_APPEND];
+  return navItemsFor(isAdmin).map((item) => item.path);
 }
 
 export function isAdminOnlyRoute(path) {
-  return path === ROUTE_DCIMPORT || path.startsWith("/admin/");
+  return path.startsWith("/admin/");
 }
 
 /** 화면 전환 방향 (1: 오른쪽 화면으로, -1: 왼쪽 화면으로). */
@@ -105,9 +58,9 @@ export function slideDirection(fromRoute, toRoute) {
 }
 
 export function documentTitleFor(route) {
-  return DOCUMENT_TITLES[route] || "AI Extension - 문서 생성";
+  return DOCUMENT_TITLES[route] || "SFFWiki - MCP 문서 초안";
 }
 
 export function pageHeadingFor(route) {
-  return PAGE_HEADINGS[route] || "새 위키 문서 생성";
+  return PAGE_HEADINGS[route] || "MCP 문서 초안";
 }

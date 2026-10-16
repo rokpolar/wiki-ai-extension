@@ -30,8 +30,10 @@ backup/
 | 스택 | 저장 위치 | 내용 |
 |------|-----------|------|
 | MediaWiki (`sffwiki_docker`) | `/var/backups/sffwiki/` | `database.sql.gz`, `filesystem.tar.gz` |
-| AI Extension | `/var/backups/ai-extension/` | `config.tar.gz` (.env, docker-compose), `static.tar.gz`, `redis.rdb.gz` |
+| AI Extension | `/var/backups/ai-extension/` | `config.tar.gz`, `static.tar.gz`, `redis.rdb.gz`, `plugin_data.tar.gz`, `approval_data.tar.gz`, 기존 `draft_data.tar.gz` |
 | 로컬 동기화용 export | `/var/backups/export/` | `mediawiki` → 최신 위키 백업, `ai-extension` → 최신 AI 백업, `manifest.json` |
+
+AI Extension 백업은 작성 중 소유자에게만 접근을 허용하고, 완료 후 `BACKUP_GROUP`(기본 `backup-sync`)에 읽기 권한을 부여합니다. 디렉터리는 `750`, 압축 파일·manifest·`latest.txt`는 `640`입니다. 그룹이 없으면 소유자 전용으로 유지하며 경고합니다. 권한 설정에 실패하면 `latest` 링크를 갱신하지 않습니다. 원본 `.env` 권한은 변경하지 않습니다.
 
 ## 1. 최초 설정
 
@@ -122,12 +124,22 @@ tar -xzf /var/backups/ai-extension/latest/static.tar.gz -C backend/
 
 # Redis (선택)
 gunzip -c /var/backups/ai-extension/latest/redis.rdb.gz > /tmp/dump.rdb
-docker compose stop worker api
+docker compose -p wiki_ai_extension stop api plugin registration_worker beat redis
 docker cp /tmp/dump.rdb ai_extension_redis:/data/dump.rdb
-docker compose restart redis worker api
+docker compose -p wiki_ai_extension up -d redis api plugin registration_worker beat
 ```
 
 ## 6. 설정 파일
+
+### SQLite와 기존 Draft 파일 복원
+
+`plugin_data`(Record·Draft·승인·게시), `approval_data`(가입 승인), 존재하는 기존 `draft_data`를 함께 백업합니다. Compose 프로젝트 이름은 `COMPOSE_PROJECT_NAME`(기본 `wiki_ai_extension`)으로 지정합니다. 볼륨 이름은 Compose label로 조회하고, SQLite는 backup API로 일관된 사본을 만든 뒤 무결성을 확인합니다. 중간 생성물이나 실패한 실행은 완전한 백업으로 취급하지 않습니다.
+
+복원은 승인된 별도 작업입니다. 먼저 새 임시 폴더/볼륨에 각 tar를 풀고 SQLite `PRAGMA integrity_check`, Draft ID·원문·행 수·파일을 확인하세요. 검증된 실제 대상 볼륨과 백업을 지정하고 모든 소비자(api/plugin/registration_worker/beat)를 중지한 뒤 적용합니다. 기존 볼륨을 삭제하거나 임의 경로에 덮어쓰지 않습니다. DB, WAL, SHM을 서로 다른 백업에서 섞지 않습니다. 복원한 스냅샷에는 별도 WAL/SHM이 필요하지 않습니다.
+
+`backend/tests/test_backup_snapshot.py`는 임시 WAL DB·원문·파일로 분리 경로 복원을 검사합니다. 운영 Docker 백업·복원을 실행한 증거는 아닙니다.
+
+### 설정 경로
 
 | 파일 | 용도 |
 |------|------|

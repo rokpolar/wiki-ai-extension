@@ -1,70 +1,56 @@
 """추출된 제품 값을 위키 틀 필드로 옮긴다. LLM을 쓰지 않고, 없는 값은 비운다.
 
-GPU 틀에 이미 있는 필드만 fields에 넣는다. SKU처럼 틀에 없는 값은 facts로만 돌려
-인포박스에 없는 칸을 만들어 저장하지 않게 한다.
+중앙 스키마의 칸 매핑을 재사용한다. 원문 값은 검증된 Product Record가 아니며,
+사양의 단위·출처·제품 동일성 검증은 Record 저장 단계에서 별도로 수행한다.
 """
 
 from __future__ import annotations
 
-# 현재 GPU 인포박스에 있는 칸. 위키 틀은 여기서 바꾸지 않는다.
-GPU_FIELDS = (
-    "이름",
-    "사진",
-    "제조사",
-    "칩셋제조사",
-    "칩셋명",
-    "클럭",
-    "코어 수",
-    "메모리",
-    "메모리 버스",
-    "인터페이스",
-    "크기",
-    "TDP",
-    "권장 파워",
-    "출시일",
-    "출시가격",
-)
-
-_CHIPSET_VENDORS = ("NVIDIA", "AMD", "Intel")
+from app.products.infobox import category_for_template, rendered_infobox, template_params
+from app.products.schema import CATEGORIES
+from app.products.values import wiki_safe
 
 
 def _vendor(chipset: str | None) -> str | None:
-    if not chipset:
+    if not isinstance(chipset, str) or not chipset:
         return None
-    for vendor in _CHIPSET_VENDORS:
+    for vendor in CATEGORIES["gpu"]["fields"]["chipset_vendor"]["choices"]:
         if chipset.startswith(vendor):
             return vendor
     return None
 
 
-def map_gpu(product: dict) -> dict[str, str]:
+def _map_fields(product: dict, category: str) -> dict[str, str]:
     specs = product.get("specs") or {}
-    fields: dict[str, str] = {}
+    rendered = {
+        key: value
+        for key, value in specs.items()
+        if key in CATEGORIES[category]["fields"] and isinstance(value, str) and value.strip()
+    }
+    for key, value in (product.get("extra_specs") or {}).items():
+        if key in CATEGORIES[category]["fields"] and isinstance(value, str) and value.strip():
+            rendered.setdefault(key, value)
+    if category == "gpu":
+        if not rendered.get("memory_type") and isinstance(specs.get("memory"), str):
+            rendered["memory_type"] = specs["memory"]
+        if not rendered.get("boost_clock") and isinstance(specs.get("base_clock"), str):
+            rendered["boost_clock"] = specs["base_clock"]
+        if vendor := _vendor(specs.get("chipset")):
+            rendered.setdefault("chipset_vendor", vendor)
+    fields = rendered_infobox(category, rendered)
+    if (
+        category == "gpu"
+        and isinstance(specs.get("power"), str)
+        and specs["power"].strip()
+        and not (rendered.get("board_power") or rendered.get("chip_tdp"))
+    ):
+        # A retailer's unlabeled "power" is not proof of board-power vs chip-TDP basis.
+        fields[CATEGORIES[category]["fields"]["board_power"]["param"]] = specs["power"]
     if product.get("product_name"):
         fields["이름"] = product["product_name"]
-    if product.get("manufacturer"):
+    if product.get("manufacturer") and "제조사" in template_params(category):
         fields["제조사"] = product["manufacturer"]
-    if vendor := _vendor(specs.get("chipset")):
-        fields["칩셋제조사"] = vendor
-    if specs.get("chipset"):
-        fields["칩셋명"] = specs["chipset"]
-    if specs.get("boost_clock") or specs.get("base_clock"):
-        fields["클럭"] = specs.get("boost_clock") or specs.get("base_clock")
-    if specs.get("cores"):
-        fields["코어 수"] = specs["cores"]
-    if specs.get("memory"):
-        fields["메모리"] = specs["memory"]
-    if specs.get("memory_bus"):
-        fields["메모리 버스"] = specs["memory_bus"]
-    if specs.get("interface"):
-        fields["인터페이스"] = specs["interface"]
-    if specs.get("length"):
-        fields["크기"] = specs["length"]
-    if specs.get("power"):
-        fields["TDP"] = specs["power"]
-    if specs.get("recommended_psu"):
-        fields["권장 파워"] = specs["recommended_psu"]
-    return fields
+    return {key: wiki_safe(value) for key, value in fields.items()}
 
 
 def extra_facts(product: dict) -> list[dict[str, str]]:
@@ -79,9 +65,6 @@ def extra_facts(product: dict) -> list[dict[str, str]]:
     return facts
 
 
-_MAPPERS = {"gpu": map_gpu}
-
-
 def map_product_to_template(product: dict, template_name: str) -> dict:
     if not product.get("success", True):
         return {
@@ -94,14 +77,16 @@ def map_product_to_template(product: dict, template_name: str) -> dict:
             "source_urls": [product.get("url") or product.get("source_url") or ""],
             "image_candidates": [],
         }
-    mapper = _MAPPERS.get((template_name or "").casefold())
-    fields = mapper(product) if mapper else {}
+    category = category_for_template(template_name or "")
+    fields = _map_fields(product, category) if category else {}
     warnings = list(product.get("warnings") or [])
-    if mapper is None:
+    if category is None:
         warnings.append(f"'{template_name}' 틀은 자동 매핑이 없습니다. fields는 비워 둡니다.")
         missing: list[str] = []
     else:
-        missing = [name for name in GPU_FIELDS if name != "사진" and name not in fields]
+        missing = [
+            name for name in template_params(category) if name != "사진" and name not in fields
+        ]
     return {
         "title": product.get("product_name"),
         "template_name": template_name,

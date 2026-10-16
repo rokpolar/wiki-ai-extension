@@ -12,9 +12,9 @@ from __future__ import annotations
 import difflib
 import hashlib
 
+from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.revisions import create_page, get_page_snapshot, update_page
 from app.plugin import store
-from app.plugin.diagnostics import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.policy.validate import validate_draft
 
 
@@ -142,25 +142,6 @@ def _stale_reason(draft: dict, current) -> str | None:
             return "base_revision_required"
         if current.revision_id != draft["base_revision_id"]:
             return "page_changed_since_draft"
-    return None
-
-
-def check_publishable(draft: dict, expected_hash: str, *, wiki_cookies: dict | None) -> dict | None:
-    """게시하면 안 되는 이유. 게시해도 되면 None."""
-    if expected_hash != draft["content_hash"]:
-        return {
-            "error_code": "hash_mismatch",
-            "message": "초안 내용이 확인한 hash와 다릅니다. 다시 검증하세요.",
-        }
-    if not draft["validation"].get("ok", False):
-        return {"error_code": "validation_failed", "message": "검증 오류가 남아 있는 초안입니다."}
-    current = get_page_snapshot(draft["page_title"], wiki_cookies=wiki_cookies)
-    if reason := _stale_reason(draft, current):
-        return {
-            "error_code": "stale",
-            "reason": reason,
-            "message": "초안을 만든 뒤 상황이 바뀌었습니다. 다시 읽고 검증하세요.",
-        }
     return None
 
 

@@ -20,9 +20,11 @@ import hashlib
 import json
 from copy import deepcopy
 
-from app.plugin.diagnostics import PRODUCT_SCHEMA_VERSION
+from app.core.versions import PRODUCT_SCHEMA_VERSION
 from app.products.contract import shape_errors, source_errors
 from app.products.derivation import check_derivation
+from app.products.infobox import rendered_infobox
+from app.products.infobox import template_params as _template_params
 from app.products.schema import CATEGORIES, IDENTITY
 from app.products.values import UNKNOWN, ValueProblem, number_text, render, wiki_safe
 
@@ -149,18 +151,6 @@ def _check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> li
     return problems
 
 
-def _gpu_size(fields: dict) -> str | None:
-    parts = []
-    for key, label in (("length", "길이"), ("height", "높이"), ("thickness", "두께")):
-        value = fields.get(key)
-        if isinstance(value, dict) and "value" in value:
-            parts.append(f"{label} {render({'kind':'quantity','unit':'mm'},value)}")
-    slot = fields.get("slot_width")
-    if isinstance(slot, dict) and "value" in slot:
-        parts.append(render({"kind": "quantity", "unit": "슬롯"}, slot).replace(" 슬롯", "슬롯", 1))
-    return ", ".join(parts) or None
-
-
 def _configuration_text(configs: list[dict], keys: tuple[str, ...], labels: dict) -> str | None:
     rows = []
     for config in configs:
@@ -193,31 +183,6 @@ def _special_params(category: str, fields: dict, configs: list[dict]) -> dict[st
         )
         if gpu:
             out["GPU 크기"] = gpu
-    if category == "gpu":
-        if size := _gpu_size(fields):
-            out["크기"] = size
-        memory = [
-            f"{number_text(fields['memory_size']['value'])} GB"
-            if isinstance(fields.get("memory_size"), dict) and "value" in fields["memory_size"]
-            else "",
-            fields["memory_type"]["value"]
-            if isinstance(fields.get("memory_type"), dict) and "value" in fields["memory_type"]
-            else "",
-        ]
-        if any(memory):
-            out["메모리"] = " ".join(part for part in memory if part)
-        if isinstance(fields.get("board_power"), dict) and "value" in fields["board_power"]:
-            out["TDP"] = "보드 전력 " + render(
-                {"kind": "quantity", "unit": "W"}, fields["board_power"]
-            )
-        elif isinstance(fields.get("chip_tdp"), dict) and "value" in fields["chip_tdp"]:
-            out["TDP"] = "칩 TDP " + render({"kind": "quantity", "unit": "W"}, fields["chip_tdp"])
-    if (
-        category == "cpu_cooler"
-        and isinstance(fields.get("total_height"), dict)
-        and "value" in fields["total_height"]
-    ):
-        out["높이"] = "전체 " + render({"kind": "quantity", "unit": "mm"}, fields["total_height"])
     return out
 
 
@@ -332,7 +297,7 @@ def normalize_record(record: dict) -> dict:
     )
     if "제조사" in _template_params(category):
         infobox["제조사"] = wiki_safe(record["manufacturer"])
-    valid_fields, valid_configs = {}, []
+    valid_fields, valid_configs, rendered_fields = {}, [], {}
 
     def render_fact(name, spec, value):
         if value is None:
@@ -367,11 +332,11 @@ def normalize_record(record: dict) -> dict:
         if text is None:
             continue
         valid_fields[name] = value
+        rendered_fields[name] = text
         if not spec.get("param"):
             unmapped.append({"field": name, "rendered": text, "reason": "틀에 해당 칸이 없음"})
         else:
             safe = wiki_safe(text)
-            infobox[spec["param"]] = safe
             if safe != text:
                 changes.append(
                     {
@@ -381,6 +346,12 @@ def normalize_record(record: dict) -> dict:
                         "after": safe,
                     }
                 )
+    infobox.update(
+        {
+            param: wiki_safe(text)
+            for param, text in rendered_infobox(category, rendered_fields).items()
+        }
+    )
     for index, config in enumerate(configs):
         valid = {"name": config["name"], "condition": config.get("condition", "")}
         for key, spec in schema.get("configurations", {}).items():
@@ -414,20 +385,6 @@ def normalize_record(record: dict) -> dict:
         infobox_hash=infobox_hash(infobox),
     )
     return result
-
-
-def _template_params(category: str) -> list[str]:
-    schema = CATEGORIES[category]
-    params = ["이름", "사진"]
-    for spec in schema["fields"].values():
-        if spec.get("param") and spec["param"] not in params:
-            params.append(spec["param"])
-    for spec in schema.get("configurations", {}).values():
-        if spec.get("param") and spec["param"] not in params:
-            params.append(spec["param"])
-    if category in {"case", "gpu", "cpu_cooler", "fan", "psu"}:
-        params.insert(2, "제조사")
-    return params
 
 
 def infobox_hash(fields: dict[str, str]) -> str:

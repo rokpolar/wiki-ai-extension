@@ -44,6 +44,34 @@ def test_actual_concurrent_publish_calls_edit_once(monkeypatch):
     assert store.get_publication(draft["draft_id"])["revision_id"] == 11
 
 
+@pytest.mark.parametrize("confirmed", [False, True])
+def test_concurrent_claim_between_approval_lookup_and_fallback(monkeypatch, confirmed):
+    wiki, draft = prepared(monkeypatch)
+    consent = approved(draft)
+
+    def claimed_during_lookup(*args):
+        attempt, taken = publication_store.claim(draft, PRINCIPAL, consent)
+        assert taken
+        if confirmed:
+            publication_store.confirm(draft, attempt, 11, "web")
+        return None
+
+    monkeypatch.setattr(publication_store, "approved_request", claimed_during_lookup)
+    response = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+    )
+    assert response["outcome"] == ("published" if confirmed else "publishing")
+    assert response["published"] is confirmed
+    if confirmed:
+        assert response["revision_id"] == 11
+    assert wiki.saved == []
+    assert store.get_draft(draft["draft_id"], "alice")["status"] == (
+        "published" if confirmed else "publishing"
+    )
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM draft_approvals").fetchone()[0] == 1
+
+
 def test_uncertain_expired_attempt_requires_new_web_consent(monkeypatch):
     wiki, draft = prepared(monkeypatch)
     attempt, _ = publication_store.claim(draft, PRINCIPAL, approved(draft))

@@ -60,13 +60,9 @@ def load_seed(path: Path) -> dict:
         if sheet is None:
             raise ValueError("Seed products 시트가 없습니다.")
         relations = ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
-        target = next(
-            r.attrib["Target"] for r in relations if r.attrib["Id"] == sheet.attrib[REL]
-        )
+        target = next(r.attrib["Target"] for r in relations if r.attrib["Id"] == sheet.attrib[REL])
         member = (
-            target.lstrip("/")
-            if target.startswith("/")
-            else posixpath.normpath("xl/" + target)
+            target.lstrip("/") if target.startswith("/") else posixpath.normpath("xl/" + target)
         )
         root = ET.fromstring(archive.read(member))
         rows = []
@@ -74,9 +70,7 @@ def load_seed(path: Path) -> dict:
             values = {}
             for cell in row.findall("m:c", NS):
                 if cell.find("m:f", NS) is not None:
-                    raise ValueError(
-                        f"수식이 있는 셀은 자동 실행하지 않습니다: {cell.attrib['r']}"
-                    )
+                    raise ValueError(f"수식이 있는 셀은 자동 실행하지 않습니다: {cell.attrib['r']}")
                 col = "".join(c for c in cell.attrib["r"] if c.isalpha())
                 value = cell.findtext("m:v", default="", namespaces=NS)
                 if cell.attrib.get("t") == "s":
@@ -98,15 +92,11 @@ def load_seed(path: Path) -> dict:
         product = dict(zip(HEADERS, values, strict=True))
         if product["category"] not in CATEGORIES:
             raise ValueError(f"지원하지 않는 category: 행 {number}")
-        if not all(
-            product[k].strip() for k in ("manufacturer", "product_name", "model")
-        ):
+        if not all(product[k].strip() for k in ("manufacturer", "product_name", "model")):
             raise ValueError(f"제품 식별 값이 비었습니다: 행 {number}")
         if product["queue_action"] not in {"new_draft_candidate", "update_review"}:
             raise ValueError(f"지원하지 않는 queue_action: 행 {number}")
-        key = tuple(
-            product[k].strip().casefold() for k in ("category", "manufacturer", "model")
-        )
+        key = tuple(product[k].strip().casefold() for k in ("category", "manufacturer", "model"))
         if key in seen:
             raise ValueError(f"중복 모델이 있습니다: 행 {number}")
         seen.add(key)

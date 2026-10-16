@@ -185,9 +185,9 @@ for _ in $(seq 1 45); do
   sleep 2
 done
 
-log "Recreating extension stacks (Redis + API + worker)"
+log "Recreating extension stacks (Redis + API; retired AI document worker excluded)"
 cd "${AI_EXTENSION_DIR}"
-docker compose up -d --force-recreate redis api worker
+docker compose up -d --force-recreate redis api
 cd "${FILTER_EXTENSION_DIR}"
 docker compose up -d --force-recreate redis filter_api
 cd "${REFURB_EXTENSION_DIR}"

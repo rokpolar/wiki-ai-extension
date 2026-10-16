@@ -82,6 +82,11 @@ def draft_for(principal: DraftPrincipal, draft_id: str) -> dict | None:
 
 def binding(draft: dict, principal: DraftPrincipal) -> dict:
     link = store.draft_product(draft["draft_id"], draft["owner"])
+    return binding_for_link(draft, principal, link)
+
+
+def binding_for_link(draft: dict, principal: DraftPrincipal, link: dict | None) -> dict:
+    """Format an owned link already read by the caller; publication uses binding()."""
     return {
         "account_id": principal.account_id,
         "wiki_id": principal.wiki_id,
@@ -117,9 +122,24 @@ def transition(conn, draft_id: str, state: str, *, correlation_id=None, error_co
     )
 
 
+class PublicationAdvanced(ValueError):
+    """A concurrent publisher owns the state; approval fallback must not overwrite it."""
+
+
+def _require_no_active_publication(conn, draft_id):
+    row = conn.execute("SELECT status FROM drafts WHERE draft_id=?", (draft_id,)).fetchone()
+    active = conn.execute(
+        "SELECT 1 FROM draft_publish_attempts WHERE draft_id=? AND status IN ('publishing','confirmed')",
+        (draft_id,),
+    ).fetchone()
+    if active or row and row["status"] == "published":
+        raise PublicationAdvanced("publication_in_progress")
+
+
 def set_state(draft_id: str, state: str, **fields):
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        _require_no_active_publication(conn, draft_id)
         transition(conn, draft_id, state, **fields)
 
 
@@ -132,6 +152,7 @@ def issue_request(
     now = time.time()
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        _require_no_active_publication(conn, draft["draft_id"])
         old = conn.execute(
             "SELECT * FROM draft_approvals WHERE draft_id=? AND account_id=? AND binding_hash=? AND channel=? AND status='pending' AND expires_at>? ORDER BY created_at DESC LIMIT 1",
             (draft["draft_id"], principal.account_id, fingerprint, channel, now),
@@ -222,6 +243,11 @@ def approval_status(draft: dict, principal: DraftPrincipal) -> dict:
             "SELECT * FROM draft_approvals WHERE draft_id=? AND account_id=? AND binding_hash=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
             (draft["draft_id"], principal.account_id, fingerprint),
         ).fetchone()
+    return approval_view(draft, row)
+
+
+def approval_view(draft: dict, row) -> dict:
+    """Pure formatting shared by individual and batched approval reads."""
     if not row:
         return {
             "status": "legacy_unknown" if draft["status"] == "awaiting_approval" else "required",

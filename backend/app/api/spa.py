@@ -18,10 +18,7 @@ BASE_PLACEHOLDER = "{{AI_EXTENSION_BASE}}"
 SPA_ROUTES = (
     "/",
     "/login",
-    "/append",
     "/mcp-drafts",
-    "/dcimport",
-    "/admin/queue",
     "/admin/dashboard",
 )
 
@@ -41,3 +38,16 @@ def index_response() -> HTMLResponse:
 
 for _path in SPA_ROUTES:
     router.add_api_route(_path, index_response, methods=["GET"], response_class=HTMLResponse)
+
+
+def archived_screen():
+    return HTMLResponse(
+        '<h1>이 기능은 보관되었습니다.</h1><p>웹 AI 작성 기능은 더 이상 실행되지 않습니다.</p><a href="'
+        + settings.ai_extension_base_path
+        + '/mcp-drafts">MCP 초안 관리</a>',
+        status_code=410,
+    )
+
+
+for _path in ("/append", "/dcimport", "/admin/queue"):
+    router.add_api_route(_path, archived_screen, methods=["GET"], response_class=HTMLResponse)

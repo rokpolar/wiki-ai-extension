@@ -132,3 +132,69 @@ def test_consistent_wal_snapshot_restores_sqlite_and_draft_files(tmp_path):
                 == original.execute("SELECT * FROM drafts").fetchall()
             )
         assert (restored / "image.bin").read_bytes() == b"preserved-image"
+
+
+def test_clean_wal_snapshot_never_opens_readonly_source(tmp_path, monkeypatch):
+    script = Path(__file__).parents[2] / "backup/scripts/snapshot-data.py"
+    spec = importlib.util.spec_from_file_location("snapshot_data", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    source = tmp_path / "volume"
+    source.mkdir()
+    database = source / "approvals.sqlite3"
+    original = sqlite3.connect(database)
+    original.execute("PRAGMA journal_mode=WAL")
+    original.execute("CREATE TABLE approvals (id TEXT, status TEXT)")
+    original.execute("INSERT INTO approvals VALUES ('preserved', 'approved')")
+    original.commit()
+    original.close()
+    assert not Path(str(database) + "-wal").exists()
+    before = {path.name: path.read_bytes() for path in source.iterdir()}
+    connect = sqlite3.connect
+
+    def readonly_mount(value, *args, **kwargs):
+        if str(value).startswith(database.as_uri()):
+            raise sqlite3.OperationalError("unable to open database file")
+        return connect(value, *args, **kwargs)
+
+    monkeypatch.setattr(module.sqlite3, "connect", readonly_mount)
+    payload = io.BytesIO()
+    module.snapshot(source, payload)
+    assert {path.name: path.read_bytes() for path in source.iterdir()} == before
+    payload.seek(0)
+    restored = tmp_path / "restored"
+    restored.mkdir()
+    with tarfile.open(fileobj=payload) as archive:
+        archive.extractall(restored, filter="data")
+    with connect(restored / "approvals.sqlite3") as copied:
+        assert copied.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert copied.execute("SELECT * FROM approvals").fetchall() == [("preserved", "approved")]
+
+
+def test_snapshot_rejects_clean_database_changed_during_copy(tmp_path, monkeypatch):
+    script = Path(__file__).parents[2] / "backup/scripts/snapshot-data.py"
+    spec = importlib.util.spec_from_file_location("snapshot_data", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    source = tmp_path / "volume"
+    source.mkdir()
+    database = source / "approvals.sqlite3"
+    original = sqlite3.connect(database)
+    original.execute("CREATE TABLE approvals (id TEXT)")
+    original.commit()
+    original.close()
+    copy = module.shutil.copyfile
+
+    def changing_source(src, dest):
+        result = copy(src, dest)
+        writer = sqlite3.connect(src)
+        writer.execute("INSERT INTO approvals VALUES ('concurrent')")
+        writer.commit()
+        writer.close()
+        return result
+
+    monkeypatch.setattr(module.shutil, "copyfile", changing_source)
+    payload = io.BytesIO()
+    with pytest.raises(RuntimeError, match="source changed"):
+        module.snapshot(source, payload)
+    assert payload.getvalue() == b""

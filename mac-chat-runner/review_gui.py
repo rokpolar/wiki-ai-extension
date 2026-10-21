@@ -49,11 +49,15 @@ def public_state(path: Path) -> dict:
                 "outcome": result.get("outcome", ""),
                 "item_id": result.get("item_id", ""),
                 "draft_id": result.get("draft_id", ""),
+                "revision_id": result.get("revision_id"),
                 "result_reason": result.get("reason", ""),
                 "conversation_url": job.get("conversation_url", ""),
                 "completed_at": job.get("completed_at"),
                 "history": [
-                    {"state": attempt.get("state", ""), "reason": attempt.get("reason", "")}
+                    {
+                        "state": attempt.get("state", ""),
+                        "reason": attempt.get("reason", ""),
+                    }
                     for attempt in job.get("history", [])
                 ],
             }
@@ -98,14 +102,24 @@ def handler_for(state_path: Path):
             route = urlsplit(self.path).path
             assets = {
                 "/": (ROOT / "review_gui" / "index.html", "text/html; charset=utf-8"),
-                "/app.js": (ROOT / "review_gui" / "app.js", "text/javascript; charset=utf-8"),
-                "/style.css": (ROOT / "review_gui" / "style.css", "text/css; charset=utf-8"),
+                "/app.js": (
+                    ROOT / "review_gui" / "app.js",
+                    "text/javascript; charset=utf-8",
+                ),
+                "/style.css": (
+                    ROOT / "review_gui" / "style.css",
+                    "text/css; charset=utf-8",
+                ),
             }
             if route == "/api/state":
                 try:
-                    body = json.dumps(public_state(state_path), ensure_ascii=False).encode("utf-8")
+                    body = json.dumps(
+                        public_state(state_path), ensure_ascii=False
+                    ).encode("utf-8")
                 except (OSError, json.JSONDecodeError) as exc:
-                    self.reply(503, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+                    self.reply(
+                        503, str(exc).encode("utf-8"), "text/plain; charset=utf-8"
+                    )
                     return
                 self.reply(200, body, "application/json; charset=utf-8")
                 return
@@ -134,7 +148,9 @@ def handler_for(state_path: Path):
 
 def main():
     parser = argparse.ArgumentParser(description="mac-chat-runner 읽기 전용 검토 GUI")
-    parser.add_argument("--state", type=Path, help="열 실행 기록 JSON (기본: var의 최신 기록)")
+    parser.add_argument(
+        "--state", type=Path, help="열 실행 기록 JSON (기본: var의 최신 기록)"
+    )
     args = parser.parse_args()
     state_path = (args.state or latest_state()).expanduser().resolve()
     if not state_path.is_file():

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,11 +30,14 @@ def latest_state() -> Path:
 def public_state(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     jobs = []
-    for job in data.get("jobs", []):
+    for index, job in enumerate(data.get("jobs", [])):
         seed = job.get("seed") or {}
         result = job.get("result") or {}
         jobs.append(
             {
+                # Keep nonces/client identifiers private, including on legacy
+                # seedless rows. Index disambiguates absent/duplicate nonces.
+                "job_id": hashlib.sha256(f"{index}:{job.get('nonce', '')}".encode()).hexdigest(),
                 "row": seed.get("source_row"),
                 "seed_id": seed.get("seed_id", ""),
                 "category": seed.get("category", ""),

@@ -133,3 +133,20 @@ def test_review_http_rejects_other_origins_and_writes(tmp_path):
         server.server_close()
         thread.join(timeout=2)
     assert target.read_text() == '{"jobs": []}'
+
+
+def test_review_rows_have_unique_stable_ids_even_without_seeds_or_nonces(tmp_path):
+    spec = importlib.util.spec_from_file_location("review_ids", ROOT / "review_gui.py")
+    gui = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gui)
+    target = tmp_path / "legacy.json"
+    target.write_text(json.dumps({"jobs": [
+        {"nonce": "nonce-one", "state": "reported", "seed": {"seed_id": "same"}},
+        {"nonce": "nonce-two", "state": "reported", "seed": {"seed_id": "same"}},
+        {"state": "needs_review"}, {"state": "pending"},
+    ]}))
+    first = gui.public_state(target)["jobs"]
+    second = gui.public_state(target)["jobs"]
+    assert len({row["job_id"] for row in first}) == 4
+    assert [row["job_id"] for row in first] == [row["job_id"] for row in second]
+    assert "nonce-one" not in json.dumps(first) and "nonce-two" not in json.dumps(first)

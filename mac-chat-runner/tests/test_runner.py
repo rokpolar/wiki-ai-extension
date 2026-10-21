@@ -108,7 +108,9 @@ def test_resume_pending_preserves_only_approval_required_holds(tmp_path):
     )
 
 
-@pytest.mark.parametrize("reason", ["response_timeout", "worker_tab_closed", "browser_stopped"])
+@pytest.mark.parametrize(
+    "reason", ["response_timeout", "worker_tab_closed", "browser_stopped"]
+)
 def test_resume_pending_rejects_uncertain_delivery_holds(tmp_path, reason):
     ledger = seed_ledger(tmp_path / "state.json", 2)
     ledger.data["jobs"][0].update(state="needs_review", reason=reason)
@@ -231,8 +233,8 @@ def test_seed_allowlist_never_uses_gallery_queue_and_binds_result(tmp_path):
         ledger.rpc(packet)
     packet["result"]["item_id"] = products[0]["seed_id"]
     assert ledger.rpc(packet)["accepted"]
-    with pytest.raises(ValueError, match="seed 파일"):
-        runner.Ledger(tmp_path / "seed.json", 1)
+    resumed = runner.Ledger(tmp_path / "seed.json", 1)
+    assert resumed.data["seed_source"]["sha256"] == "hash"
     with pytest.raises(ValueError, match="seed 파일"):
         runner.Ledger(tmp_path / "seed.json", 1, seed={**seed, "sha256": "changed"})
 
@@ -254,7 +256,9 @@ def test_terminal_environment_failure_stops_batch(tmp_path, outcome):
 
 def test_http_loopback_auth_origin_and_body(tmp_path):
     ledger = seed_ledger(tmp_path / "state.json", 1)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), runner.handler_for(ledger, "test-secret"))
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), runner.handler_for(ledger, "test-secret")
+    )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

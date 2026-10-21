@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from typing import Any
 
 import redis
 
-# 필터용 복합 인덱스가 없어 최근 항목을 넉넉히 훑어 메모리에서 거른다
-MAX_SCAN = 5000
-SCAN_MARGIN = 500
+READ_BATCH_SIZE = 500
 MAX_PAGE_SIZE = 500
 
 
@@ -53,11 +51,34 @@ def paginate_recent(
     matches: Callable[[dict], bool],
     limit: int,
     offset: int,
+    key_for: Callable[[str], str] | None = None,
+    min_score: float = float("-inf"),
+    max_score: float = float("inf"),
 ) -> tuple[list[dict], int]:
     """정렬 인덱스를 최신순으로 훑어 조건에 맞는 레코드 한 페이지와 전체 매칭 수를 반환한다."""
     limit, offset = clamp_pagination(limit, offset)
-    scan_count = min(MAX_SCAN, offset + limit + SCAN_MARGIN)
-    ids: Iterable[str] = client.zrevrange(index_key, 0, scan_count - 1)
-
-    matched = [record for record in map(load, ids) if record and matches(record)]
-    return matched[offset : offset + limit], len(matched)
+    ids = client.zrevrangebyscore(index_key, max_score, min_score)
+    page, total = [], 0
+    for start in range(0, len(ids), READ_BATCH_SIZE):
+        group = ids[start : start + READ_BATCH_SIZE]
+        if key_for:
+            records = []
+            for raw in client.mget([key_for(item) for item in group]):
+                try:
+                    record = json.loads(raw) if raw else None
+                except (ValueError, TypeError):
+                    record = None
+                records.append(record if isinstance(record, dict) else None)
+        else:
+            records = [load(item) for item in group]
+        missing = []
+        for item, record in zip(group, records, strict=True):
+            if record is None:
+                missing.append(item)
+            elif matches(record):
+                if offset <= total < offset + limit:
+                    page.append(record)
+                total += 1
+        if missing:
+            client.zrem(index_key, *missing)
+    return page, total

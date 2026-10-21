@@ -49,6 +49,7 @@ def append_admin_log(
     client = get_redis()
     ttl = _retention_sec()
     pipe = client.pipeline()
+    pipe.zremrangebyscore(keys.ADMIN_LOGS_INDEX, "-inf", now - ttl)
     pipe.setex(keys.admin_log(log_id), ttl, dump_json(record))
     pipe.zadd(keys.ADMIN_LOGS_INDEX, {log_id: now})
     pipe.expire(keys.ADMIN_LOGS_INDEX, ttl)
@@ -69,6 +70,9 @@ def list_admin_logs(
 ) -> tuple[list[dict], int]:
     """필터에 맞는 로그 한 페이지와 전체 매칭 건수를 반환한다."""
     client = get_redis()
+    now = time.time()
+    cutoff = now - _retention_sec()
+    client.zremrangebyscore(keys.ADMIN_LOGS_INDEX, "-inf", cutoff)
     filters = {"username": username, "level": level, "step": step, "source": source}
 
     def matches(record: dict) -> bool:
@@ -82,4 +86,7 @@ def list_admin_logs(
         matches=matches,
         limit=limit,
         offset=offset,
+        key_for=keys.admin_log,
+        min_score=max(cutoff, from_ts) if from_ts is not None else cutoff,
+        max_score=min(now, to_ts) if to_ts is not None else now,
     )

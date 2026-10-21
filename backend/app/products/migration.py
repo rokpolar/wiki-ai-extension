@@ -16,6 +16,7 @@ import re
 import mwparserfromhell
 
 from app.integrations.mediawiki.fileinfo import normalize_file_name
+from app.products.infobox import template_params
 from app.products.schema import CATEGORIES
 
 _NUMBER_UNIT = re.compile(
@@ -32,14 +33,7 @@ _NOTE = re.compile(r"(확인|미상|불명|추정|TODO|\?)")
 def _params_by_template(template: str) -> tuple[str | None, set[str]]:
     for category, schema in CATEGORIES.items():
         if schema["template"].casefold() == template.casefold():
-            params = {"이름", "사진", "제조사"}
-            params.update(spec["param"] for spec in schema["fields"].values() if spec.get("param"))
-            params.update(
-                spec["param"]
-                for spec in schema.get("configurations", {}).values()
-                if spec.get("param")
-            )
-            return category, params
+            return category, set(template_params(category))
     return None, set()
 
 
@@ -146,7 +140,7 @@ def templatedata_proposal(category: str) -> dict:
         "이름": {
             "label": "이름",
             "type": "string",
-            "description": "제조사, 모델, 리비전을 포함한 제품명",
+            "description": "제조사와 전체 모델명. 하드웨어 버전은 같은 문서의 버전별 문단에 기록한다.",
         },
         "사진": {
             "label": "사진",
@@ -154,6 +148,8 @@ def templatedata_proposal(category: str) -> dict:
             "description": "위키에 올린 파일명만. URL이나 [[파일:]] 문법은 넣지 않는다.",
         },
     }
+    if not schema.get("photo", True):
+        params.pop("사진")
     for name, spec in schema["fields"].items():
         param = spec.get("param")
         if not param or param in params:

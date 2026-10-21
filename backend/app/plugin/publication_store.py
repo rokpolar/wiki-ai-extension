@@ -37,6 +37,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS draft_single_active_publication
     ON draft_publish_attempts(draft_id)
     WHERE status IN ('publishing','uncertain','confirmed');
 CREATE INDEX IF NOT EXISTS draft_owner_updated ON drafts(owner,updated_at,draft_id);
+CREATE INDEX IF NOT EXISTS draft_owner_created ON drafts(owner,created_at,draft_id);
+CREATE INDEX IF NOT EXISTS draft_owner_title ON drafts(owner,lower(page_title),draft_id);
+CREATE INDEX IF NOT EXISTS draft_account_owners
+    ON draft_owner_accounts(account_id,wiki_id,user_id,owner);
 """
 
 

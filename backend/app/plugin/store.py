@@ -102,6 +102,7 @@ def consume_preapproval(owner: str, *, source: str, namespace: int, count: int) 
     """범위·만료·수량이 맞는 사전 승인 하나를 count만큼 사용한다. 없으면 None."""
     now = time.time()
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         rows = conn.execute(
             "SELECT * FROM upload_preapprovals WHERE owner = ? AND revoked_at IS NULL "
             "AND expires_at > ? ORDER BY created_at",
@@ -459,18 +460,32 @@ def save_product_record(
             from app.products.normalize import identity_key
 
             previous = json.loads(current["record_json"])
+            expands_version = (
+                not record.get("hardware_revision")
+                and not record.get("variant")
+                and any(previous.get(key) for key in ("hardware_revision", "variant"))
+                and any(
+                    all(
+                        not previous.get(key)
+                        or identity_key(previous[key]) == identity_key(revision.get(key) or "")
+                        for key in ("hardware_revision", "variant")
+                    )
+                    for revision in record.get("revisions", [])
+                )
+            )
             for key in ("category", "manufacturer", "model", "hardware_revision", "variant"):
                 if (
                     isinstance(previous.get(key), str)
                     and previous[key]
                     and identity_key(previous[key]) != identity_key(record.get(key) or "")
+                    and not (expands_version and key in {"hardware_revision", "variant"})
                 ):
                     return {
                         "saved": False,
                         "error_code": "product_identity_conflict",
                         "outcome": "review",
                         "record_hash": existing,
-                        "next_action": "use the correct product ID; never merge known identities/versions",
+                        "next_action": "use the same overall model; when expanding to a family, preserve the previous version in revisions",
                     }
         if existing and existing != wanted and expected_record_hash != existing:
             return {

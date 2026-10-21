@@ -36,9 +36,9 @@
           <span class="summary-caption">실제 위키 revision 확인</span>
         </article>
         <article class="summary-card card-blue">
-          <span class="summary-label">초안 ID 기록</span>
+          <span class="summary-label">초안 보고</span>
           <strong id="count-drafts">—</strong>
-          <span class="summary-caption">Draft가 보고된 항목</span>
+          <span class="summary-caption">검토를 마친 비공개 초안</span>
         </article>
         <article class="summary-card card-amber">
           <span class="summary-label">검토 보류</span>
@@ -51,6 +51,11 @@
           <span class="summary-caption">아직 실행하지 않은 항목</span>
         </article>
         <article class="summary-card card-red">
+          <span class="summary-label">차단됨</span>
+          <strong id="count-blocked">—</strong>
+          <span class="summary-caption">실행 환경·권한 확인 필요</span>
+        </article>
+        <article class="summary-card card-red">
           <span class="summary-label">추가 확인</span>
           <strong id="count-needs">—</strong>
           <span class="summary-caption">안전한 재개 전 확인 필요</span>
@@ -61,7 +66,7 @@
           <span class="summary-caption">추가 작업 없음</span>
         </article>
       </section>
-      <p class="overlap-note">초안 ID가 있는 검토 항목은 ‘초안 ID 기록’과 ‘검토 보류’ 양쪽 개수에 포함될 수 있습니다.</p>
+      <p class="overlap-note">검토를 마친 비공개 초안과 게시 완료는 따로 집계합니다. ‘Draft ID 있음’ 필터에는 게시 완료도 포함됩니다.</p>
 
       <section class="workspace">
         <div class="list-panel">
@@ -73,7 +78,9 @@
             <label class="filter-label" for="filter">상태</label>
             <select id="filter">
               <option value="all">전체</option>
-              <option value="has-draft">초안 ID 있음</option>
+              <option value="has-draft">Draft ID 있음</option>
+              <option value="draft_reported">초안 보고</option>
+              <option value="blocked">차단됨</option>
               <option value="review">검토 보류</option>
               <option value="published">게시 완료</option>
               <option value="pending">미처리</option>

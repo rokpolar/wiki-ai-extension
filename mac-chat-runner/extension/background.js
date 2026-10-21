@@ -24,15 +24,24 @@ async function halt(reason, conversation_url = "") {
   enabled = false; notice = reason; controlRevision++;
   const interrupted = active;
   if (interrupted) {
-    let abortConfirmed = false;
+    let settled = false;
     try {
       const ack = await rpc({action: "abort", nonce: interrupted.nonce, client, reason, conversation_url});
-      abortConfirmed = ack.paused === true;
-    } catch (_) { /* Keep uncertain delivery in the authoritative ledger for review. */ }
-    // A confirmed abort is now represented by needs_review in the durable
-    // ledger. Drop the in-memory lock so an operator can recover after making
-    // the selected tab safe; an unconfirmed abort keeps the lock in place.
-    if (abortConfirmed && active?.nonce === interrupted.nonce) {
+      settled = ack.paused === true;
+    } catch (_) {
+      // expire()/runner restart may have settled the delivery before abort.
+      // Reconcile the exact job and client; a transport failure alone says
+      // nothing about whether the browser submitted the prompt.
+      try {
+        const ledger = await rpc({action: "status"});
+        settled = Array.isArray(ledger.jobs) && ledger.jobs.some(job =>
+          job.nonce === interrupted.nonce && job.client === client &&
+          ["needs_review", "reported"].includes(job.state));
+      } catch (_) { /* Unknown delivery keeps the in-memory lock for review. */ }
+    }
+    // Settled jobs stay in the ledger. Only the browser's local delivery lock
+    // is released; existing pause/review requirements still govern recovery.
+    if (settled && active?.nonce === interrupted.nonce) {
       try { await browser.tabs.sendMessage(tabId, {action: "release", nonce: interrupted.nonce}); }
       catch (_) { /* A later extension reload resets the isolated content-script task. */ }
       active = null;

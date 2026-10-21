@@ -1,41 +1,89 @@
-# Mac Excel 초안 실행기
+# Mac Firefox seed draft runner
 
-지정한 Excel의 `Seed products` 행만 일반 Chat에서 순서대로 처리합니다. Mac의 로그인된 Firefox와 SFFWiki MCP 연결을 사용하며 별도 LLM API를 호출하지 않습니다.
+Firefox의 로그인된 ChatGPT와 연결된 SFFWiki MCP를 사용해 Excel seed를 한 제품씩 조사한다. 신규 문서는 비공개 초안으로 저장하고, 서버가 허용한 계정은 기존 제품 문서를 자동 수정·게시한다. 현재 seed 목록에는 105개 제품이 있다.
 
-제품 하나의 요청 → ChatGPT의 실제 MCP 저장·Preview 결과 보고 → 로컬 장부 기록 순서입니다. 게시·이미지 업로드·승인 버튼 자동 클릭은 하지 않습니다. `draft_reported`는 비공개 검토 완료 보고이며 위키 게시 성공이 아닙니다.
+```text
+Python 실행기 (127.0.0.1:8765)
+  → Firefox 확장 기능
+  → 사용자가 선택한 ChatGPT 탭 하나를 계속 사용
+  → 제품 조사 및 SFFWiki Record/Draft/Preview
+  → 결과와 대화 URL을 실행 기록에 저장
+  → 15초 대기 후 같은 탭에서 다음 제품
+```
+
+새 탭을 만들거나 자동으로 탭을 닫지 않는다. 메시지는 한 번에 하나만 전송한다. 전송 여부가 불확실하거나 승인·로그인·사용 한도·도구 오류가 나타나면 멈추고 현재 대화를 보존한다. 파일 업로드와 Work 큐 변경은 수행하지 않는다.
+
+`draft_reported`는 실제 MCP 응답에서 Record/Draft 저장과 Preview 완료를 확인했다는 뜻이다. 위키에 게시됐다는 뜻은 아니다. 서버 형식 검증과 출처 사실의 독립 검증도 구분한다.
+
+`published`는 기존 문서 수정이 실제 위키 revision으로 확인됐다는 뜻이며, 결과에 `revision_id`가 있어야 한다. 검토 GUI에서 초안과 게시 완료를 구분한다.
+
+## 준비
+
+1. 로그인된 Firefox에서 SFFWiki MCP를 사용할 수 있어야 한다.
+2. 로컬 MCP 연결은 `0.6.0` 서버와 `2026-10-20.1` 스키마·정책을 제공해야 한다.
+3. Excel 파일의 `Seed products` 시트를 사용한다. 실행기는 원본 파일을 변경하지 않고 파일 해시와 행별 ID를 기록한다.
+4. 기존 문서 자동 수정을 사용할 계정의 `get_profile.account_id`를 서버 `PLUGIN_AUTOMATION_EDIT_ACCOUNTS`에 설정한다. 신규 문서는 비공개 초안으로 남는다.
+
+제품 제목과 정체는 제조사·전체 모델을 기본으로 한다. 여러 버전은 같은 문서의 V1·V2 문단과 비교표로 구분하며, Record의 revisions에 버전별 출처·사양을 저장한다. 색상별 SKU나 버전 미기재만으로 문서를 나누거나 보류하지 않는다. 기존 위키의 잘못된 모델 설명은 공식 자료로 고친다. 같은 버전·조건의 공식 사양끼리 충돌하면 검토를 유지한다. 케이스 용적만으로 적격성을 제외하지 않는다.
+
+비필수 사양이 없거나 문체 경고만 있다는 이유로 보류하지 않는다. 구체적인 미해결 제품 정체·출처·revision 충돌은 검토 상태로 남긴다. 각 숫자는 해당 제품 모델에 적용되는 공식 출처와 연결한다.
 
 ## 실행
 
+먼저 실행 목록을 고정해 파일 경로, 행 수와 seed 파일 해시를 확인한다.
+
 ```sh
-python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/run.json --prepare-only
-python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/run.json
-python3 mac-chat-runner/runner.py --status --state mac-chat-runner/var/run.json
-python3 mac-chat-runner/review_gui.py --state mac-chat-runner/var/run.json
+python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/seed-run.json --prepare-only
 ```
 
-`--seed`는 상태 조회 외에는 필수입니다. 원본 Excel은 수정하지 않습니다. 처음에는 한 행만 든 파일로 실제 저장·검증을 확인하세요. 재개할 때 같은 Excel·같은 장부 경로를 사용합니다.
+목록을 확인한 뒤 같은 state 경로로 실행한다. 이어서 실행할 때는 새 state 파일을 만들지 않는다.
 
-Firefox의 `about:debugging#/runtime/this-firefox`에서 `extension/manifest.json`을 임시 로드하고, 로그인된 일반 Chat 탭을 선택한 뒤 확장 기능에 실행기의 연결 토큰을 입력합니다. 실행기가 생성한 제품별 탭만 다루며, 완료 후 15초 뒤 다음 작업을 시작합니다. 로그인·도구 승인·한도·CAPTCHA는 사용자가 직접 처리해야 합니다.
+```sh
+python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/seed-run.json
+python3 mac-chat-runner/runner.py --status --state mac-chat-runner/var/seed-run.json
+```
 
-검토 GUI는 `127.0.0.1:8766`에서 로컬 장부를 읽기만 합니다. 서버 저장 여부를 별도로 검증하거나 작업을 재개하는 화면은 아닙니다.
+실행기가 출력한 연결 토큰을 Firefox 확장 기능에 입력한다. Firefox에서 임시 확장 기능을 처음 불러오는 경우 다음을 따른다.
 
-## 복구와 보안
+1. 주소창에서 `about:debugging#/runtime/this-firefox`를 연다.
+2. `임시 부가 기능 로드`를 선택한다.
+3. `<repo-root>/mac-chat-runner/extension/manifest.json`을 선택한다.
+4. 사용할 ChatGPT 탭으로 돌아가고 일반 Chat 모드인지 확인한다. 이 탭이 전체 실행의 유일한 작업 탭이다.
+5. 확장 메뉴에서 `SFFWiki Local Chat Runner`를 열고 연결 토큰을 입력한 뒤 `작업 시작`을 누른다.
 
-- 불확실한 전송·재시작·응답 유실은 `needs_review`로 남기고 자동 재전송하지 않습니다.
-- 초안 ID와 Chat 대화를 확인한 뒤 명시적으로 복구합니다. 기존 장부를 삭제·자동 변환하지 않습니다.
-- 새 장부 경로로 시작하면 이미 처리한 행도 다시 요청될 수 있습니다.
-- 연결 토큰은 로컬 실행기 전용이며 ChatGPT 쿠키가 아닙니다. 서버는 loopback·Host·Origin·토큰을 검사합니다.
-- 장부는 사용자 전용 권한으로 저장합니다. 검토 GUI는 토큰·nonce·클라이언트 식별자를 노출하지 않습니다.
-- Python과 확장 기능은 `tests/protocol-cases.json`의 동일 사례로 결과 계약을 검사합니다.
-- ChatGPT UI 변경 시 DOM 선택자가 깨질 수 있습니다. 검사 성공은 실제 모델 품질이나 운영 연결 검증을 뜻하지 않습니다.
+실행 중에는 선택한 탭을 닫거나 다른 탭으로 바꾸지 않는다. 이미 완료된 대화와 메시지는 같은 대화에 남는다. 확장 기능은 `chatgpt.com` 페이지 조작과 `127.0.0.1` 연결 권한만 사용하며 쿠키를 읽지 않는다. 승인 카드를 자동으로 누르지 않는다.
 
-서버 후보 수집·Work 큐는 계속 유지하지만, 별도의 갤러리 자동 실행 경로는 현재 서버에 없는 도구를 요구하므로 [archive](../archive/mac-gallery-runner/README.md)에 보관했습니다.
+실행기를 재시작해도 같은 연결 토큰을 쓰려면 `--token`에 같은 값을 지정한다. 기본 동작은 매 실행마다 새 토큰을 생성한다. 토큰은 로컬 실행기 전용이며 ChatGPT 쿠키가 아니므로 안전하게 보관한다.
 
-## 검사
+## 일시 정지와 복구
+
+- 확장 기능의 `일시 정지` 또는 실행기의 `Ctrl+C`를 사용한다. Chat에 이미 보낸 메시지는 취소되지 않는다.
+- 실행 기록을 다시 읽을 때 전송 중이던 작업은 `needs_review`가 되고 실행기가 일시 정지된다. 저장 성공 여부를 MCP 상태와 대화에서 확인하기 전에는 같은 프롬프트를 다시 보내지 않는다.
+- 전송 전 오류가 확실하고 Chat 대화에 해당 사용자 메시지가 없을 때만 행을 다시 대기시킨다. 응답 시간 초과, 브라우저 재시작, 확장 기능 재로드, 승인 카드, CAPTCHA, UI 변경 또는 계정 문제는 검토 후 재개한다.
+- 실행 기록이 없거나 Excel 파일 해시가 다른 경우 자동으로 새 실행을 시작하지 않는다. 새 state 파일은 모든 제품을 다시 대기 상태로 만들 수 있다.
+- 저장 단계가 확인되면 `get_product_draft_status`로 서버 체크포인트를 대조하고 다음 단계부터 재개한다. 이미 저장된 Record/Draft를 중복 생성하지 않는다.
+- 확장 기능을 다시 로드한 뒤에는 이전에 선택한 탭과 실행 기록의 상태를 확인한다. 불확실한 전송 상태가 있으면 자동으로 재개하지 않는다.
+
+## 검토 GUI
+
+로컬 실행 기록을 읽기 전용으로 보려면 다음을 실행하고 `http://127.0.0.1:8766/`을 연다.
+
+```sh
+python3 mac-chat-runner/review_gui.py --state mac-chat-runner/var/seed-run.json
+```
+
+GUI는 요약, 초안 ID, 대기·검토·추가 확인 상태, 제품별 사유와 Chat 대화 링크를 표시한다. 장부나 SFFWiki 내용을 변경하지 않고 실행도 재개하지 않는다. 서버는 `127.0.0.1:8766`에서만 수신하며 `Ctrl+C`로 종료한다.
+
+## 보안 및 검사
+
+- 장부는 사용자 전용 권한으로 저장한다. 검토 GUI는 토큰·nonce·클라이언트 식별자를 노출하지 않는다.
+- Python과 확장 기능은 `tests/protocol-cases.json`의 동일 사례로 결과 계약을 검사한다.
+- ChatGPT UI 변경 시 DOM 선택자가 깨질 수 있다. 검사 성공은 실제 모델 품질이나 운영 연결 검증을 뜻하지 않는다.
+- 서버 후보 수집·Work 큐는 유지한다. 현재 서버에 없는 도구가 필요한 갤러리 자동 실행 경로는 [archive](../archive/mac-gallery-runner/README.md)에 보관했다.
 
 ```sh
 backend/.venv/bin/python -m pytest -q mac-chat-runner/tests
 node --test mac-chat-runner/tests/*.test.cjs
 ```
 
-HTTP 테스트는 loopback 임시 포트 권한이 필요합니다. 자동화 로직은 `ledger.py`, 프롬프트는 `prompts.py`, 통신은 `transport.py`, 실행 옵션은 `runner.py`로 나뉩니다.
+HTTP 테스트는 loopback 임시 포트 권한이 필요하다. 자동화 로직은 `ledger.py`, 프롬프트는 `prompts.py`, 통신은 `transport.py`, 실행 옵션은 `runner.py`에 있다.

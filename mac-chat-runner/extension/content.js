@@ -14,7 +14,7 @@
   }
   function composer() {
     return [...document.querySelectorAll('textarea,[contenteditable="true"][role="textbox"],[contenteditable="true"]')]
-      .find(node => visible(node) && /ChatGPT|메시지|Message/.test(node.getAttribute("aria-label") ||
+      .find(node => visible(node) && /ChatGPT|메시지|Message|의 새 채팅|new chat/i.test(node.getAttribute("aria-label") ||
         node.getAttribute("data-placeholder") || node.getAttribute("placeholder") || ""));
   }
   function composerText(input) {
@@ -80,19 +80,23 @@
     if (blocked) return {ready: false, reason: blocked};
     if (!chatModeConfirmed())
       return {ready: false, reason: "chat_mode_not_confirmed"};
+    if (generating()) return {ready: false, reason: "response_still_generating"};
     if (requireFresh && (generating() || assistantMessages().length || /\/c\//.test(location.pathname)))
       return {ready: false, reason: "fresh_chat_required"};
     const input = composer();
-    if (requireFresh && composerText(input).trim()) return {ready: false, reason: "composer_not_empty"};
+    if (composerText(input).trim()) return {ready: false, reason: "composer_not_empty"};
     return {ready: true};
   }
   async function start(job) {
     if (task) throw Error("task_already_present");
-    const check = inspect();
+    // Each seed gets a distinct user message in the selected conversation.
+    // The prior assistant messages stay in place; polling starts after their count.
+    const check = inspect(false);
     if (!check.ready) throw Error(check.reason);
     const input = composer();
     // Reserve in memory before touching the composer. Never retry a send.
     initialUserCount = userMessages().length;
+    observation = null;
     task = job;
     input.focus();
     if (input.tagName === "TEXTAREA") {
@@ -138,7 +142,18 @@
     if (selected(work) === true || /\/work(?:\/|$)/.test(location.pathname))
       return {blocked: "work_mode_detected"};
     const messages = assistantMessages();
-    const text = messages.at(-1)?.innerText || "";
+    // ChatGPT may append an empty assistant shell after the completed message,
+    // or virtualize earlier turns. Locate this job's unique result marker across
+    // visible assistant messages instead of assuming the last node is the reply.
+    let text = "";
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const candidate = messages[i]?.innerText || "";
+      if (candidate.includes("SFFCHAT_RESULT_BEGIN") && candidate.includes(nonce)) {
+        text = candidate;
+        break;
+      }
+    }
+    if (!text) return {result: null, conversation_url: location.href};
     const next = SFFChatProtocol.completion(observation, text, generating(), Date.now(), nonce);
     observation = next.state;
     return {result: next.result, conversation_url: location.href};
@@ -147,6 +162,11 @@
     if (message.action === "inspect") return Promise.resolve(inspect());
     if (message.action === "inspect_session") return Promise.resolve(inspect(false));
     if (message.action === "submit") return start(message.job);
+    if (message.action === "release") {
+      if (!task || task.nonce !== message.nonce) return Promise.resolve({released: false});
+      task = null; observation = null; initialUserCount = 0;
+      return Promise.resolve({released: true});
+    }
     if (message.action === "poll") {
       try { return Promise.resolve(poll(message.nonce)); }
       catch (error) { return Promise.resolve({blocked: `invalid_response: ${error.message}`}); }

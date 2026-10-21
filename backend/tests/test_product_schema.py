@@ -33,10 +33,21 @@ def _fan(**fields) -> dict:
     }
 
 
-def test_schema_covers_the_six_categories_and_lists_planned_ones():
+def test_schema_covers_all_ten_categories():
     doc = schema_document()
-    assert set(doc["categories"]) == {"case", "motherboard", "cpu_cooler", "fan", "psu", "gpu"}
-    assert {"ram", "ssd", "cpu", "accessory"} <= set(doc["planned"])
+    assert set(doc["categories"]) == {
+        "case",
+        "motherboard",
+        "cpu_cooler",
+        "fan",
+        "psu",
+        "gpu",
+        "cpu",
+        "ram",
+        "ssd",
+        "accessory",
+    }
+    assert not doc["planned"]
     assert doc["value_states"] == ["unknown", "not_applicable"]
 
 

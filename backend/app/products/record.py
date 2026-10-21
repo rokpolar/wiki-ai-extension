@@ -35,6 +35,8 @@ _TOP_LEVEL = set(IDENTITY) | {
     "notes",
     "skus",
     "schema_version",
+    "revisions",
+    "source_conflicts",
 }
 _SOURCE_KEYS = ("source_id", "url", "checked_at", "locator", "applies_to", "kind")
 _VOLUME_METHOD = {
@@ -186,7 +188,7 @@ def _special_params(category: str, fields: dict, configs: list[dict]) -> dict[st
     return out
 
 
-def normalize_record(record: dict) -> dict:
+def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") -> dict:
     """Shape errors are data, never unhandled exceptions. Unknown facts are retained."""
     original = deepcopy(record)
     category = record.get("category") if isinstance(record, dict) else None
@@ -202,6 +204,7 @@ def normalize_record(record: dict) -> dict:
         "unsupported_fields": [],
         "unmapped_facts": [],
         "normalization_changes": [],
+        "revision_sections": [],
         "normalized_record": original,
     }
     if not isinstance(category, str) or category not in CATEGORIES:
@@ -237,6 +240,8 @@ def normalize_record(record: dict) -> dict:
         "variant": None,
         "hardware_revision": None,
         "model_number": None,
+        "revisions": [],
+        "source_conflicts": [],
     }.items():
         record.setdefault(key, default)
     record.setdefault("schema_version", PRODUCT_SCHEMA_VERSION)
@@ -315,7 +320,9 @@ def normalize_record(record: dict) -> dict:
                 if number_key in value:
                     number_text(value[number_key])
             issue = check_derivation(
-                record, value, "/" + name.replace(".", "/").replace("[", "/").replace("]", "")
+                _derivation_record if _derivation_record is not None else record,
+                value,
+                _path_prefix + "/" + name.replace(".", "/").replace("[", "/").replace("]", ""),
             )
             if issue:
                 errors.append(issue)
@@ -368,11 +375,90 @@ def normalize_record(record: dict) -> dict:
                     )
         valid_configs.append(valid)
     for index, sku in enumerate(record["skus"]):
+        sku_scope = {
+            **record,
+            "hardware_revision": sku.get("hardware_revision", record["hardware_revision"]),
+            "variant": sku.get("variant")
+            or sku.get("color")
+            or sku.get("option")
+            or record["variant"],
+        }
         errors.extend(
-            _check_fact(f"skus[{index}]", {"major": True, "kind": "text"}, sku, sources, record)
+            _check_fact(f"skus[{index}]", {"major": True, "kind": "text"}, sku, sources, sku_scope)
         )
     for param, text in _special_params(category, valid_fields, valid_configs).items():
         infobox[param] = wiki_safe(text)
+    revision_sections = []
+    names, scopes = set(), set()
+    from app.products.normalize import identity_key
+
+    if record["revisions"] and (record["hardware_revision"] or record["variant"]):
+        errors.append(
+            _issue(
+                "revision_container_identity",
+                "여러 버전의 문서는 루트 revision/variant를 비우고 버전별로 기록합니다.",
+                path="$.hardware_revision",
+            )
+        )
+    for index, revision in enumerate(record["revisions"]):
+        name = revision["name"].strip()
+        revision_id = revision.get("hardware_revision") or (
+            None if revision.get("variant") else name
+        )
+        scope = (identity_key(revision_id or ""), identity_key(revision.get("variant") or ""))
+        if identity_key(name) in names or scope in scopes:
+            errors.append(
+                _issue(
+                    "duplicate_revision",
+                    "버전 이름과 적용 범위는 각각 고유해야 합니다.",
+                    path=f"$.revisions[{index}]",
+                )
+            )
+        names.add(identity_key(name))
+        scopes.add(scope)
+        child = {
+            **record,
+            "hardware_revision": revision_id,
+            "variant": revision.get("variant"),
+            "fields": revision.get("fields", {}),
+            "configurations": revision.get("configurations", []),
+            "revisions": [],
+            "source_conflicts": [],
+            "skus": [],
+        }
+        section = normalize_record(
+            child, _derivation_record=record, _path_prefix=f"/revisions/{index}"
+        )
+        for issue in section["errors"]:
+            errors.append({**issue, "path": f"$.revisions[{index}]" + issue.get("path", "$")[1:]})
+        revision_sections.append(
+            {
+                "heading": name,
+                "hardware_revision": revision_id,
+                "variant": revision.get("variant"),
+                "infobox_fields": section["infobox_fields"],
+                "unmapped_facts": section["unmapped_facts"],
+            }
+        )
+    for conflict in record["source_conflicts"]:
+        errors.append(
+            _issue(
+                "official_spec_conflict",
+                conflict["details"],
+                field=conflict["field"],
+                source_ids=conflict["source_ids"],
+                path="$.source_conflicts",
+            )
+        )
+        for source_id in conflict["source_ids"]:
+            if source_id not in sources:
+                errors.append(
+                    _issue(
+                        "unknown_source",
+                        f"출처 {source_id}가 sources에 없음",
+                        path="$.source_conflicts",
+                    )
+                )
     result.update(
         ok=not errors,
         infobox_fields=infobox,
@@ -383,6 +469,7 @@ def normalize_record(record: dict) -> dict:
         normalization_changes=changes,
         missing_fields=[p for p in _template_params(category) if p not in infobox and p != "사진"],
         infobox_hash=infobox_hash(infobox),
+        revision_sections=revision_sections,
     )
     return result
 

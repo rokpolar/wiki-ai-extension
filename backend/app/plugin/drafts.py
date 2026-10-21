@@ -43,6 +43,7 @@ def build_and_validate(
     patches: list[dict] | None = None,
     source_draft_id: str = "",
     expected_content_hash: str = "",
+    edit_policy: str = "preserve",
 ) -> dict:
     validation = validate_draft(
         wikitext,
@@ -53,6 +54,7 @@ def build_and_validate(
         related=related,
         templatedata=templatedata,
         fields=fields,
+        edit_policy=edit_policy,
     )
     return store.save_draft(
         {
@@ -71,6 +73,7 @@ def build_and_validate(
                 "images": image_refs or [],
                 "related": related or [],
                 "patches": patches or [],
+                "edit_policy": edit_policy,
             },
         },
         product_id=product_id,

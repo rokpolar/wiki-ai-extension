@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "SFFWiki Local Chat Runner",
-  "version": "0.2.0",
-  "description": "현재 Mac의 일반 Chat에서 SFFWiki 초안 큐를 한 제품씩 처리합니다.",
+  "version": "0.3.0",
+  "description": "일반 Chat에서 제품별 초안을 작성하고 허용된 기존 SFFWiki 문서를 자동 수정·게시합니다.",
   "permissions": ["storage", "http://127.0.0.1:8765/*"],
   "background": {"scripts": ["protocol.js", "background.js"]},
   "content_scripts": [{

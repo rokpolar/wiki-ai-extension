@@ -7,7 +7,7 @@ import binascii
 import json
 import math
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.integrations.mediawiki import WikiApi, WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
@@ -124,17 +124,8 @@ def list_drafts(
         except (ValueError, KeyError, TypeError, binascii.Error) as exc:
             raise ValueError("invalid_cursor") from exc
     field, direction = SORTS[sort]
-    where = [
-        "((a.account_id=? AND a.wiki_id=? AND a.user_id=?) OR (a.owner IS NULL AND d.owner=?))",
-        "d.updated_at<=?",
-    ]
-    values = [
-        principal.account_id,
-        principal.wiki_id,
-        principal.user_id,
-        principal.username,
-        snapshot,
-    ]
+    where = ["d.updated_at<=?"]
+    values = [snapshot]
     for column, value in (
         ("d.status", status),
         ("json_extract(r.record_json,'$.category')", category),
@@ -154,6 +145,11 @@ def list_drafts(
     ):
         stamp = _date(value)
         if stamp is not None:
+            if operator == "<=" and len(value) == 10:
+                # The date picker includes the entire UTC end date. Explicit
+                # timestamps keep their existing inclusive instant semantics.
+                stamp = (datetime.fromtimestamp(stamp, UTC) + timedelta(days=1)).timestamp()
+                operator = "<"
             where.append(f"{column}{operator}?")
             values.append(stamp)
     if completed is not None:
@@ -163,7 +159,7 @@ def list_drafts(
         where.append(f"({field}{op}? OR ({field}=? AND d.draft_id{op}?))")
         values.extend((boundary[0], boundary[0], boundary[1]))
     rows, completions, approvals = catalog.read_page(
-        where, values, field, direction, limit, principal.account_id
+        where, values, field, direction, limit, principal
     )
     page = rows[:limit]
     live = _live(page, wiki_cookies) if page else {}

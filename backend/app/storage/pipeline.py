@@ -160,6 +160,16 @@ CREATE TABLE IF NOT EXISTS orphan_uploads (
     reason TEXT NOT NULL,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS work_item_recoveries (
+    recovery_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id TEXT NOT NULL,
+    operator TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    previous_json TEXT NOT NULL,
+    to_state TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS work_recovery_item ON work_item_recoveries(item_id,recovery_id);
 """
 
 
@@ -180,6 +190,7 @@ def initialize(conn):
     from app.plugin.publication_store import initialize as initialize_publication
     from app.plugin.store import _migrate_pipeline
 
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(_SCHEMA)
     columns = {row[1] for row in conn.execute("PRAGMA table_info(image_candidates)")}
     for name, declaration in _IMAGE_COLUMNS.items():
@@ -197,10 +208,10 @@ def connect():
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     # Serialize first initialization across processes using a separate transaction lock.
     # The file lock is never held while calling MediaWiki or awaiting approval.
-    with _LOCK:
-        conn = sqlite3.connect(path, timeout=10)
-        conn.row_factory = sqlite3.Row
-        try:
+    conn = sqlite3.connect(path, timeout=10)
+    conn.row_factory = sqlite3.Row
+    try:
+        with _LOCK:
             stat = Path(path).stat() if path != ":memory:" else None
             key = (
                 (os.getpid(), str(Path(path).resolve()), stat.st_dev, stat.st_ino) if stat else None
@@ -219,10 +230,10 @@ def connect():
                 finally:
                     if lock_file:
                         lock_file.close()
-            yield conn
-            conn.commit()
-        except BaseException:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+        yield conn
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

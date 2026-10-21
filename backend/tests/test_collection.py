@@ -219,8 +219,96 @@ def test_block_records_a_reason_and_stops_the_item():
     assert queue.lease("bob") == []
 
 
+def test_explicit_operator_recovery_preserves_attempts_and_errors():
+    item = queue.enqueue("wiki:B650I", {"research": "preserved"})
+    leased = queue.lease("alice")[0]
+    blocked = queue.transition(
+        item["item_id"], "alice", "blocked", blocked_reason="source_blocked", error="HTTP 403"
+    )
+    assert queue.lease("alice") == []
+    with pytest.raises(queue.QueueError, match="lease"):
+        queue.transition(item["item_id"], "alice", "discovered")
+    resumed = queue.requeue_blocked(
+        item["item_id"], operator="operator", reason="source reachable again"
+    )
+    assert resumed["state"] == "discovered" and resumed["attempts"] == 0
+    assert resumed["detail"] == {"research": "preserved"}
+    assert resumed["blocked_reason"] is None and resumed["last_error"] is None
+    history = queue.recovery_history(item["item_id"])
+    assert len(history) == 1
+    assert history[0]["operator"] == "operator"
+    assert history[0]["previous"]["attempts"] == leased["attempts"]
+    assert history[0]["previous"]["blocked_reason"] == blocked["blocked_reason"]
+    assert history[0]["previous"]["last_error"] == "HTTP 403"
+    assert queue.lease("alice")[0]["item_id"] == item["item_id"]
+    with pytest.raises(queue.QueueError, match="blocked"):
+        queue.requeue_blocked(item["item_id"], operator="operator", reason="duplicate recovery")
+
+
+def test_operator_recovery_requires_reason_and_valid_state():
+    item = queue.enqueue("wiki:Needs review")
+    queue.lease("alice")
+    queue.transition(item["item_id"], "alice", "blocked", blocked_reason="max_attempts")
+    for kwargs in [
+        {"operator": "", "reason": "reviewed"},
+        {"operator": "ops", "reason": ""},
+        {"operator": "ops", "reason": "reviewed", "to_state": "published"},
+    ]:
+        with pytest.raises(queue.QueueError):
+            queue.requeue_blocked(item["item_id"], **kwargs)
+    assert queue.recovery_history(item["item_id"]) == []
+
+
 def test_work_run_returns_at_most_the_configured_count(monkeypatch):
     monkeypatch.setattr(settings, "WORK_MAX_ITEMS_PER_RUN", 3)
     for index in range(5):
         queue.enqueue(f"product:{index}")
     assert len(queue.lease("alice", 100)) == 3
+
+
+def test_operator_recovery_keeps_draft_link_and_refuses_uncertain_publication(monkeypatch):
+    from app.plugin import publication_store
+    from tests.test_draft_publication import PRINCIPAL, approved, prepared
+
+    _, draft = prepared(monkeypatch)
+    item = queue.enqueue("wiki:" + draft["page_title"])
+    queue.lease("alice")
+    for state in ("eligible", "sourced", "drafted"):
+        queue.transition(item["item_id"], "alice", state, draft_id=draft["draft_id"])
+    queue.transition(item["item_id"], "alice", "blocked", blocked_reason="edit_conflict")
+    attempt, _ = publication_store.claim(draft, PRINCIPAL, approved(draft))
+    for uncertain in (False, True):
+        if uncertain:
+            publication_store.fail(attempt, "network_timeout", True)
+        with pytest.raises(queue.QueueError, match="불확실"):
+            queue.requeue_blocked(item["item_id"], operator="ops", reason="reviewed")
+    assert queue.recovery_history(item["item_id"]) == []
+    publication_store.fail(attempt, "editconflict", False)
+    resumed = queue.requeue_blocked(item["item_id"], operator="ops", reason="failure confirmed")
+    assert resumed["draft_id"] == draft["draft_id"]
+    assert queue.recovery_history(item["item_id"])[0]["previous"]["draft_id"] == draft["draft_id"]
+
+
+def test_operator_recovery_cli_records_and_reads_history():
+    import json
+    import os
+    import subprocess
+    import sys
+
+    item = queue.enqueue("wiki:CLI recovery")
+    queue.lease("alice")
+    queue.transition(item["item_id"], "alice", "blocked", blocked_reason="source_blocked")
+    env = {**os.environ, "PLUGIN_DB_PATH": settings.PLUGIN_DB_PATH}
+    prefix = [sys.executable, "-m", "app.cli.work_queue"]
+    result = subprocess.run(
+        prefix + ["requeue", item["item_id"], "--operator", "ops", "--reason", "source checked"],
+        env=env,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert json.loads(result.stdout)["state"] == "discovered"
+    history = subprocess.run(
+        prefix + ["history", item["item_id"]], env=env, text=True, capture_output=True, check=True
+    )
+    assert json.loads(history.stdout)[0]["reason"] == "source checked"

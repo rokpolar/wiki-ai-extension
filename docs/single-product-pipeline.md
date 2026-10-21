@@ -1,11 +1,18 @@
-# 단일 제품 draft-only 계약과 변경 기록
+# 단일 제품 자동 작성·수정 계약과 변경 기록
 
-MCP 서버 0.5.0, Product Schema 2026-10-12.1, Editorial Policy 2026-10-12.2.
+MCP 서버 0.6.0, Product Schema / Editorial Policy 2026-10-20.1.
 
 비공개 초안 조회·승인·게시 복구 계약은 [draft-publication.md](draft-publication.md)를 참고한다. `draft_reported`는 게시 성공이 아니다.
-로컬 코드는 이전 0.3.0 기준이다. 보고된 운영 0.2.0과 일치한다고 가정하지 않는다.
 배포 후 `get_profile.server_version`, `build_commit`, `tool_contract_hash`로 실제 프로세스를 확인한다.
-이 변경은 운영 서버 배포, 위키 게시·편집, 이미지 작업, 전체 seed 재개를 수행하지 않는다.
+
+## 현재 자동화 계약
+
+- 지원 범주는 case, motherboard, cpu_cooler, fan, psu, gpu, cpu, ram, ssd, accessory이다. 새 범주는 기존 위키의 CPU, DRAM, SSD, 잡템 틀에 매핑한다. 별도 웹 입력 폼을 만들 필요는 없다.
+- 같은 모델의 여러 하드웨어 버전은 제조사·전체 모델명의 한 문서에 작성한다. 공통 사실만 루트 fields에 쓰며, `revisions:[{name, hardware_revision, variant, fields, configurations}]`에 버전별 사실을 넣는다. sources는 공용 목록이지만 applies_to와 참조 source_ids는 각 버전에 맞아야 한다. 본문은 각 name을 버전 문단 제목으로 사용한다.
+- 같은 버전·조건의 공식 수치가 충돌하면 `source_conflicts:[{field,source_ids,details}]`에 기록한다. 정규화·저장·게시 검증에서 차단한다. 여러 버전의 서로 다른 수치는 충돌이 아니라 버전별 사실이다.
+- `PLUGIN_AUTOMATION_EDIT_ACCOUNTS`에 운영자가 허용한 실제 account_id만 기존 제품 문서를 전체 재작성·자동 게시한다. 제목으로 대응되는 제품의 기존 본문에 모델·사양 오류가 있으면 공식 자료로 교체한다. 신규 페이지에는 적용하지 않는다.
+- `get_single_product_workflow.automation_policy`가 실제 계정의 모드를 반환한다. 허용된 기존 문서는 Record → edit Draft → Preview/complete → publish 순으로 실행한다. 게시 직전에 내용·Record hash, 현재 revision, 공식 사양 충돌과 권한을 다시 확인하며 실제 revision이 있어야 published이다.
+- Mac 장부는 published 결과에 실제 양수 `revision_id`를 요구한다. 과거 장부는 그대로 읽고, 기존 검토 항목을 자동으로 다시 대기시키지는 않는다.
 
 ## 확인된 원인과 수정
 
@@ -59,7 +66,7 @@ backend에는 Starlette/AnyIO의 기존 deprecation 경고 1건이 있다. runne
 | 도구 | 계약 |
 |---|---|
 | `get_profile` | 실제 `user_id`, `wiki_id`, `account_id`, `tool_contract_hash` 추가. 연결 별칭이 서버에 전달되지 않으면 `connection_alias=null`. 토큰/쿠키를 반환하지 않음 |
-| `find_matching_product_page` | 선택적 `aliases`. `search_complete`, `match_status`, `match_reason`, `search_errors`, `limited`, `candidate_count`. exact도 `identity_confirmed=false`, `auto_edit_allowed=false` |
+| `find_matching_product_page` | 선택적 `aliases`. `search_complete`, `match_status`, `match_reason`, `search_errors`, `limited`, `candidate_count`. 제목이 대응되고 계정에 자동 수정 권한이 있으면 `auto_edit_allowed=true`; 기존 본문 오류는 `body_identity_conflict`로 알림 |
 | `get_product_schema` | 기존 categories/fields 유지. 각 범주에 유효한 `json_schema`, 실행 validator와 일치하는 `example` 추가 |
 | `normalize_product_record` | `normalized_record` 추가. errors에 `path`, `expected`, 필요시 `actual`. unsupported 사실은 원래 구조로 보존 |
 | `check_product_record` | 원문 `record`, `record_hash`, 이력, `current_wiki_revision_id`. `proposed_record`를 주면 검증과 diff 반환 |
@@ -73,8 +80,9 @@ backend에는 Starlette/AnyIO의 기존 deprecation 경고 1건이 있다. runne
 2. 검색 후보 본문과 공식 모델 자료를 읽고 정체를 확인한 뒤 다시 검색한다. incomplete는 no-match가 아니다.
 3. `get_product_draft_status(product_id)`로 저장된 단계를 확인한다. Record가 이미 있으면 비교하고 재사용한다.
 4. 스키마의 최상위 identity, fields/items/axes, sources를 사용해 `save_product_record`한다. saved/record_hash를 확인한다.
-5. `save_wiki_draft`에 실제 product_id/record_hash를 연결한다. 기존 문서에는 최신 base_revision_id와 문단 patch를 우선 사용한다.
+5. `save_wiki_draft`에 실제 product_id/record_hash를 연결한다. 자동 수정이 허용된 기존 문서는 최신 base_revision_id와 전체 수정본을 사용한다. 일반 편집은 문단 patch로 기존 내용을 보존한다.
 6. `complete_product_draft`에 실제 draft/content hash와 source_review를 전달한다. 이 응답의 outcome이 실제 완료 보고 기준이다.
+7. 허용된 계정의 기존 문서 edit는 `publish_wiki_draft`를 호출하고 실제 revision을 확인한다. 신규 문서는 비공개 초안으로 남긴다.
 
 ```json
 {

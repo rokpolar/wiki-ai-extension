@@ -21,6 +21,7 @@ def _run_backup(
     redis_mode="",
     with_previous=False,
     fixed_stamp=False,
+    failure_stage="",
 ):
     project = tmp_path / "project"
     scripts = project / "backup/scripts"
@@ -86,14 +87,33 @@ else
   }
 fi
 backup_volumes() {
+  if [[ "$TEST_FAILURE_STAGE" == "volumes" ]]; then
+    printf 'partial volume' > "$1/plugin_data.tar.gz"
+    return 1
+  fi
+  if [[ "$TEST_FAILURE_STAGE" == "interrupt" ]]; then kill -TERM "$$"; fi
   local name
   for name in plugin_data approval_data draft_data; do
     printf 'test volume' | gzip > "$1/$name.tar.gz"
   done
 }
-write_manifest() { printf 'test manifest\n' > "$1/manifest.txt"; }
+write_manifest() {
+  if [[ "$TEST_FAILURE_STAGE" == "manifest" ]]; then return 1; fi
+  printf 'test manifest\n' > "$1/manifest.txt"
+}
 if [[ "$TEST_FAIL_CHGRP" == "1" ]]; then
   chgrp() { return 1; }
+elif [[ "$TEST_FAILURE_STAGE" == "metadata" ]]; then
+  chgrp() {
+    if [[ "$2" == "$BACKUP_ROOT"/.latest.* ]]; then return 1; fi
+    command chgrp "$@"
+  }
+fi
+if [[ "$TEST_FAILURE_STAGE" == "after_publish" ]]; then
+  find() {
+    if [[ " $* " == *' -mtime '* ]]; then return 1; fi
+    command find "$@"
+  }
 fi
 main
 """,
@@ -104,16 +124,18 @@ main
             **os.environ,
             "BACKUP_ROOT": str(backups),
             "BACKUP_GROUP": grp.getgrgid(os.getgid()).gr_name,
-            "RETENTION_DAYS": "0",
+            "RETENTION_DAYS": "1" if failure_stage == "after_publish" else "0",
             "TEST_GROUP_EXISTS": "1" if group_exists else "0",
             "TEST_FAIL_CHGRP": "1" if fail_chgrp else "0",
             "TEST_REDIS_MODE": redis_mode,
             "TEST_FIXED_STAMP": "1" if fixed_stamp else "0",
+            "TEST_FAILURE_STAGE": failure_stage,
             "REDIS_BACKUP_TIMEOUT_SEC": "2",
             "REDIS_TEST_COUNTER": str(tmp_path / "redis-counter"),
         },
         text=True,
         capture_output=True,
+        timeout=15,
     )
     return result, project, backups
 
@@ -146,6 +168,7 @@ def test_backup_group_permission_failure_does_not_publish_latest(tmp_path):
     result, _, backups = _run_backup(tmp_path, fail_chgrp=True)
     assert result.returncode != 0
     assert not (backups / "latest").exists()
+    assert list(backups.iterdir()) == []
 
 
 @pytest.mark.parametrize("mode", ["timeout", "failure", "stale", "rejected", "missing", "stopped"])
@@ -156,6 +179,7 @@ def test_redis_backup_failure_preserves_previous_latest(tmp_path, mode):
     assert (backups / "latest").resolve() == backups / "previous"
     assert (backups / "latest.txt").read_text() == "previous\n"
     assert (backups / "latest/preserved.txt").read_text() == "previous verified backup"
+    assert {p.name for p in backups.iterdir()} == {"previous", "latest", "latest.txt"}
 
 
 def test_redis_backup_accepts_a_new_successful_snapshot(tmp_path):
@@ -279,3 +303,26 @@ def test_failed_backup_retry_cannot_overwrite_same_timestamp_destination(tmp_pat
     assert (backups / "latest").resolve() == backups / "fixed-stamp"
     assert (backups / "latest.txt").read_text() == "fixed-stamp\n"
     assert {p.name for p in (backups / "fixed-stamp").iterdir()} == {"preserved.txt"}
+    assert {p.name for p in backups.iterdir()} == {"fixed-stamp", "latest", "latest.txt"}
+
+
+@pytest.mark.parametrize("stage", ["volumes", "manifest", "metadata", "interrupt"])
+def test_failed_or_interrupted_attempt_removes_its_archives_and_temporary_metadata(tmp_path, stage):
+    result, _, backups = _run_backup(tmp_path, failure_stage=stage, with_previous=True)
+    assert result.returncode != 0
+    if stage == "interrupt":
+        assert result.returncode == 143
+    assert {p.name for p in backups.iterdir()} == {"previous", "latest", "latest.txt"}
+    assert (backups / "latest").resolve() == backups / "previous"
+    assert (backups / "latest.txt").read_text() == "previous\n"
+    assert (backups / "latest/preserved.txt").read_text() == "previous verified backup"
+
+
+def test_cleanup_never_removes_a_published_backup_when_later_retention_fails(tmp_path):
+    result, _, backups = _run_backup(tmp_path, failure_stage="after_publish", with_previous=True)
+    assert result.returncode != 0
+    destination = (backups / "latest").resolve(strict=True)
+    assert destination != backups / "previous"
+    assert (destination / "config.tar.gz").is_file()
+    assert (backups / "latest.txt").read_text() == destination.name + "\n"
+    assert not list(backups.glob(".latest.*"))

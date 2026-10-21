@@ -10,10 +10,11 @@ import anyio
 from mcp.shared.exceptions import MCPError, NoBackChannelError
 from pydantic import BaseModel
 
+from app.core.async_io import run_sync
 from app.core.config import settings
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.urls import edit_url
-from app.plugin import draft_management, drafts, publication_store, store
+from app.plugin import automation, draft_management, drafts, publication_store, store
 from app.plugin.principal import DraftPrincipal
 from app.plugin.request_log import note
 
@@ -104,9 +105,26 @@ def fallback(draft: dict, principal: DraftPrincipal, correlation_id: str, reason
 async def obtain_approval(
     draft: dict, principal: DraftPrincipal, ctx
 ) -> tuple[dict | None, dict | None]:
-    if existing := publication_store.approved_request(draft, principal):
-        return existing, None
+    if existing := await run_sync(publication_store.approved_request, draft, principal):
+        if existing["channel"] != "automation_policy" or await run_sync(
+            automation.authorized_draft, draft, principal
+        ):
+            return existing, None
     correlation_id = secrets.token_hex(8)
+    if await run_sync(automation.authorized_draft, draft, principal):
+        request = await run_sync(
+            publication_store.issue_request, draft, principal, "automation_policy", correlation_id
+        )
+        note(
+            "automation_edit_authorized",
+            draft_id=draft["draft_id"],
+            account_id=principal.account_id,
+            page_title=draft["page_title"],
+            correlation_id=correlation_id,
+        )
+        return await run_sync(
+            publication_store.decide, request["approval_id"], draft, principal, True
+        ), None
     capability = capabilities(ctx)
     note("publish_approval_capabilities", correlation_id=correlation_id, **capability)
     failure = "approval_context_unavailable"
@@ -115,12 +133,15 @@ async def obtain_approval(
         and capability["elicitation_form"] is not False
         and capability["backchannel"] is not False
     ):
-        request = publication_store.issue_request(
-            draft, principal, "mcp_elicitation", correlation_id
+        request = await run_sync(
+            publication_store.issue_request, draft, principal, "mcp_elicitation", correlation_id
         )
         if capability["backchannel"] is True and capability["elicitation_form"] is True:
-            publication_store.set_state(
-                draft["draft_id"], "awaiting_approval", correlation_id=correlation_id
+            await run_sync(
+                publication_store.set_state,
+                draft["draft_id"],
+                "awaiting_approval",
+                correlation_id=correlation_id,
             )
         try:
             with anyio.fail_after(settings.PLUGIN_APPROVAL_TIMEOUT_SEC):
@@ -134,7 +155,9 @@ async def obtain_approval(
                 or response.action == "accept"
                 and response.data.decision == "cancel"
             ):
-                publication_store.decide(request["approval_id"], draft, principal, False)
+                await run_sync(
+                    publication_store.decide, request["approval_id"], draft, principal, False
+                )
                 return None, result(
                     draft,
                     "user_rejected",
@@ -145,7 +168,9 @@ async def obtain_approval(
                 )
             if response.action != "accept" or response.data.decision != "publish":
                 raise ValueError("invalid approval response")
-            return publication_store.decide(request["approval_id"], draft, principal, True), None
+            return await run_sync(
+                publication_store.decide, request["approval_id"], draft, principal, True
+            ), None
         except NoBackChannelError as exc:
             failure = "no_backchannel"
             note(
@@ -180,22 +205,24 @@ async def obtain_approval(
                 error_type=type(exc).__name__,
                 error_code=failure,
             )
-        publication_store.unavailable(request["approval_id"], failure)
+        await run_sync(publication_store.unavailable, request["approval_id"], failure)
     elif capability["backchannel"] is False:
         failure = "no_backchannel"
     elif capability["elicitation_form"] is False:
         failure = "elicitation_unsupported"
     # Preserve bounded, user-created scheduled NEW-page preapproval. Never covers edits.
     if draft["mode"] == "new" and settings.WORK_MODE == "publish":
-        preapproval = store.consume_preapproval(
-            draft["owner"], source="publish:new", namespace=0, count=1
+        preapproval = await run_sync(
+            store.consume_preapproval, draft["owner"], source="publish:new", namespace=0, count=1
         )
         if preapproval:
-            request = publication_store.issue_request(
-                draft, principal, "preapproval", correlation_id
+            request = await run_sync(
+                publication_store.issue_request, draft, principal, "preapproval", correlation_id
             )
-            return publication_store.decide(request["approval_id"], draft, principal, True), None
-    return None, fallback(draft, principal, correlation_id, failure)
+            return await run_sync(
+                publication_store.decide, request["approval_id"], draft, principal, True
+            ), None
+    return None, await run_sync(fallback, draft, principal, correlation_id, failure)
 
 
 def blocked(draft: dict, ready: dict, correlation_id: str | None = None) -> dict:
@@ -231,13 +258,13 @@ async def publish(
     except publication_store.PublicationAdvanced:
         # Another request may consume approval after our first lookup. Read the durable
         # result; never request a second approval or downgrade that publisher's state.
-        draft = draft_management.require_draft(principal, draft_id)
+        draft = await run_sync(draft_management.require_draft, principal, draft_id)
         if (
             expected_hash.strip() != draft["content_hash"]
             or drafts.content_hash(draft["wikitext"]) != draft["content_hash"]
         ):
             return result(draft, "failed", error_code="hash_mismatch", next_action="get_wiki_draft")
-        if previous := drafts.reconcile(draft, wiki_cookies=wiki_cookies):
+        if previous := await run_sync(drafts.reconcile, draft, wiki_cookies=wiki_cookies):
             return result(
                 draft, "published", **previous, published_revision_id=previous["revision_id"]
             )
@@ -252,15 +279,15 @@ async def _publish(
     edit_summary: str = "ChatGPT 문서 게시",
     ctx=None,
 ) -> dict:
-    draft = draft_management.require_draft(principal, draft_id)
+    draft = await run_sync(draft_management.require_draft, principal, draft_id)
     # Hash validation must precede even ledger recovery; an arbitrary hash is never accepted.
     if (
         expected_hash.strip() != draft["content_hash"]
         or drafts.content_hash(draft["wikitext"]) != draft["content_hash"]
     ):
         return result(draft, "failed", error_code="hash_mismatch", next_action="get_wiki_draft")
-    publication_store.bind_owner(principal, draft["owner"])
-    if previous := drafts.reconcile(draft, wiki_cookies=wiki_cookies):
+    await run_sync(publication_store.bind_owner, principal, draft["owner"])
+    if previous := await run_sync(drafts.reconcile, draft, wiki_cookies=wiki_cookies):
         return result(
             draft,
             "published",
@@ -268,10 +295,12 @@ async def _publish(
             published_revision_id=previous["revision_id"],
             next_action=None,
         )
-    attempt = publication_store.active_attempt(draft_id, principal)
+    attempt = await run_sync(publication_store.active_attempt, draft_id, principal)
     if attempt:
         try:
-            recovered = drafts.reconcile(draft, wiki_cookies=wiki_cookies, attempt=attempt)
+            recovered = await run_sync(
+                drafts.reconcile, draft, wiki_cookies=wiki_cookies, attempt=attempt
+            )
         except WikiApiError:
             return result(
                 draft, "failed", error_code="wiki_unavailable", next_action="get_wiki_draft"
@@ -289,8 +318,8 @@ async def _publish(
             attempt["status"] == "publishing"
             and attempt["submitted_at"] < time.time() - settings.PLUGIN_PUBLISH_LEASE_SEC
         ):
-            publication_store.expire_claim(attempt)
-            attempt = publication_store.active_attempt(draft_id, principal)
+            await run_sync(publication_store.expire_claim, attempt)
+            attempt = await run_sync(publication_store.active_attempt, draft_id, principal)
         if attempt["status"] != "uncertain":
             return result(
                 draft,
@@ -299,14 +328,16 @@ async def _publish(
                 correlation_id=attempt["correlation_id"],
                 next_action="get_wiki_draft",
             )
-        ready = draft_management.readiness(draft, principal, wiki_cookies, expected_hash)
+        ready = await run_sync(
+            draft_management.readiness, draft, principal, wiki_cookies, expected_hash
+        )
         if not ready["ready"]:
-            return blocked(draft, ready, attempt["correlation_id"])
-        if not publication_store.retry_uncertain(attempt):
+            return await run_sync(blocked, draft, ready, attempt["correlation_id"])
+        if not await run_sync(publication_store.retry_uncertain, attempt):
             approval, response = await obtain_approval(draft, principal, ctx)
             if response:
                 return response
-            if not publication_store.retry_uncertain(attempt, approval):
+            if not await run_sync(publication_store.retry_uncertain, attempt, approval):
                 return result(
                     draft,
                     "publishing",
@@ -315,20 +346,24 @@ async def _publish(
                     next_action="get_wiki_draft",
                     management_url=draft_management.management_url(draft_id),
                 )
-        attempt = publication_store.active_attempt(draft_id, principal)
+        attempt = await run_sync(publication_store.active_attempt, draft_id, principal)
     else:
-        ready = draft_management.readiness(draft, principal, wiki_cookies, expected_hash)
+        ready = await run_sync(
+            draft_management.readiness, draft, principal, wiki_cookies, expected_hash
+        )
         if not ready["ready"]:
-            return blocked(draft, ready)
+            return await run_sync(blocked, draft, ready)
         approval, response = await obtain_approval(draft, principal, ctx)
         if response:
             return response
         # Consent can wait for a human; repeat revision, Record and validation checks afterward.
-        ready = draft_management.readiness(draft, principal, wiki_cookies, expected_hash)
+        ready = await run_sync(
+            draft_management.readiness, draft, principal, wiki_cookies, expected_hash
+        )
         if not ready["ready"]:
-            return blocked(draft, ready, approval["correlation_id"])
+            return await run_sync(blocked, draft, ready, approval["correlation_id"])
         try:
-            attempt, created = publication_store.claim(draft, principal, approval)
+            attempt, created = await run_sync(publication_store.claim, draft, principal, approval)
         except ValueError as exc:
             return result(
                 draft, "approval_required", error_code=str(exc), next_action="publish_wiki_draft"
@@ -341,10 +376,24 @@ async def _publish(
                 correlation_id=attempt["correlation_id"],
                 next_action="get_wiki_draft",
             )
-    ready = draft_management.readiness(draft, principal, wiki_cookies, expected_hash)
+    ready = await run_sync(
+        draft_management.readiness, draft, principal, wiki_cookies, expected_hash
+    )
+    if attempt["approval_channel"] == "automation_policy" and not await run_sync(
+        automation.authorized_draft, draft, principal
+    ):
+        await run_sync(publication_store.fail, attempt, "automation_authorization_revoked", False)
+        return result(
+            draft,
+            "approval_required",
+            error_code="automation_authorization_revoked",
+            next_action="publish_wiki_draft",
+        )
     if not ready["ready"]:
-        publication_store.fail(attempt, ready["error_code"] or "validation_failed", False)
-        return blocked(draft, ready, attempt["correlation_id"])
+        await run_sync(
+            publication_store.fail, attempt, ready["error_code"] or "validation_failed", False
+        )
+        return await run_sync(blocked, draft, ready, attempt["correlation_id"])
     note(
         "publish_api_started",
         draft_id=draft_id,
@@ -353,7 +402,8 @@ async def _publish(
         api_called=True,
     )
     try:
-        published = drafts.publish(
+        published = await run_sync(
+            drafts.publish,
             draft,
             approval_source=attempt["approval_channel"],
             summary=edit_summary.strip() or "ChatGPT 문서 게시",
@@ -362,7 +412,7 @@ async def _publish(
             attempt=attempt,
         )
     except WikiPermissionError:
-        publication_store.fail(attempt, "permission_denied", False)
+        await run_sync(publication_store.fail, attempt, "permission_denied", False)
         return result(
             draft,
             "permission_denied",
@@ -376,7 +426,7 @@ async def _publish(
         uncertain = (
             not isinstance(exc, WikiApiError) or exc.transient or code == "publication_unconfirmed"
         )
-        publication_store.fail(attempt, code, uncertain)
+        await run_sync(publication_store.fail, attempt, code, uncertain)
         note(
             "publish_api_failed",
             draft_id=draft_id,
@@ -387,8 +437,12 @@ async def _publish(
             revision_obtained=False,
         )
         if stale:
-            publication_store.set_state(
-                draft_id, "stale", correlation_id=attempt["correlation_id"], error_code=code
+            await run_sync(
+                publication_store.set_state,
+                draft_id,
+                "stale",
+                correlation_id=attempt["correlation_id"],
+                error_code=code,
             )
         return result(
             draft,

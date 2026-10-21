@@ -113,6 +113,22 @@ def test_separate_processes_claim_one_publication(monkeypatch):
     assert sum(row[1] for row in results) == 1
 
 
+def _consume_in_process(path):
+    settings.PLUGIN_DB_PATH = path
+    return store.consume_preapproval("alice", source="publish:new", namespace=0, count=1)
+
+
+def test_separate_processes_cannot_exceed_preapproval_budget():
+    store.create_preapproval(
+        "alice", scope={"sources": ["publish:new"], "namespaces": [0]}, max_files=1, ttl_sec=60
+    )
+    with ProcessPoolExecutor(
+        max_workers=3, mp_context=multiprocessing.get_context("spawn")
+    ) as pool:
+        results = list(pool.map(_consume_in_process, [settings.PLUGIN_DB_PATH] * 3))
+    assert sum(result is not None for result in results) == 1
+
+
 def test_initialized_database_is_not_migrated_on_each_read(monkeypatch):
     calls = []
     original = pipeline.initialize

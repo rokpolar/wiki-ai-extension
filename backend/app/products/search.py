@@ -4,7 +4,7 @@ from threading import Lock
 from time import monotonic
 
 from app.core.config import settings
-from app.integrations.mediawiki.pages import get_page_wikitext
+from app.integrations.mediawiki.pages import PageBatchError, get_pages_wikitext
 from app.integrations.mediawiki.site import readonly_site
 from app.products.match import score_candidate
 from app.products.normalize import identity_key
@@ -13,6 +13,8 @@ _CANDIDATE_LIMIT = 100
 _INDEX_LIMIT = 10000
 _CACHE = {}
 _LOCK = Lock()
+_COMPLETE_TTL = 300
+_PARTIAL_TTL = 30
 
 
 class _SearchPageError(Exception):
@@ -27,8 +29,17 @@ def product_title_index():
     key = (settings.MW_SITE_URL, id(site))
     with _LOCK:
         cached = _CACHE.get(key)
-        if cached and monotonic() - cached[0] < 300:
+        if cached and monotonic() - cached[0] < (_COMPLETE_TTL if cached[1][1] else _PARTIAL_TTL):
             return cached[1]
+        # Hold the refresh lock until a complete or partial value is cached.
+        # Concurrent callers share one refresh, including when the index is capped.
+        value = _read_title_index(site)
+        _CACHE.clear()
+        _CACHE[key] = (monotonic(), value)
+        return value
+
+
+def _read_title_index(site):
     titles = []
     continuation = {}
     seen = set()
@@ -38,17 +49,33 @@ def product_title_index():
             titles.extend(p["title"] for p in payload["query"].get("allpages", []))
             continuation = payload.get("continue", {})
             if not continuation:
-                value = (titles, True, None)
-                with _LOCK:
-                    _CACHE.clear()
-                    _CACHE[key] = (monotonic(), value)
-                return value
+                return titles, True, None
             marker = repr(continuation)
             if len(titles) >= _INDEX_LIMIT or marker in seen:
                 return titles, False, "title_index_limit"
             seen.add(marker)
     except Exception as exc:
         return titles, False, type(exc).__name__
+
+
+def _read_bodies(titles, errors, stage):
+    bodies = {}
+    complete = True
+    for offset in range(0, len(titles), 50):
+        group = titles[offset : offset + 50]
+        try:
+            bodies.update(get_pages_wikitext(group))
+        except Exception as exc:
+            if isinstance(exc, PageBatchError):
+                bodies.update(exc.partial)
+            complete = False
+            target_key = "query" if stage == "direct_title" else "title"
+            errors.extend(
+                {"stage": stage, target_key: title, "code": type(exc).__name__}
+                for title in group
+                if title not in bodies
+            )
+    return bodies, complete
 
 
 def search_product_titles(query):
@@ -91,7 +118,6 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
         queries = [manufacturer.strip()]
     errors = []
     titles = []
-    bodies = {}
     limited = len(all_names) > len(names)
     complete = not limited
     if limited:
@@ -100,15 +126,11 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
     complete &= index_complete
     if index_error:
         errors.append({"stage": "title_index", "code": index_error})
+    direct, direct_complete = _read_bodies(queries, errors, "direct_title")
+    complete &= direct_complete
+    bodies = {title: text for title, text in direct.items() if text is not None}
+    titles.extend(bodies)
     for query in queries:
-        try:
-            text = get_page_wikitext(query)
-            if text is not None:
-                titles.append(query)
-                bodies[query] = text
-        except Exception as exc:
-            complete = False
-            errors.append({"stage": "direct_title", "query": query, "code": type(exc).__name__})
         try:
             found, done = search_product_titles(query)
             titles.extend(found)
@@ -154,17 +176,23 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
         complete = False
         limited = True
     candidates = []
+    fetched, bodies_complete = _read_bodies(
+        [title for title in titles[:_CANDIDATE_LIMIT] if title not in bodies], errors, "body"
+    )
+    bodies.update(fetched)
+    complete &= bodies_complete
     for title in titles[:_CANDIDATE_LIMIT]:
-        try:
-            text = bodies[title] if title in bodies else get_page_wikitext(title)
-            if text is None:
-                complete = False
-                errors.append({"stage": "body", "title": title, "code": "page_missing"})
-            candidates.append({"page_title": title, "wikitext": text or ""})
-        except Exception as exc:
+        text = bodies.get(title)
+        if text is None:
             complete = False
-            errors.append({"stage": "body", "title": title, "code": type(exc).__name__})
-            candidates.append({"page_title": title, "wikitext": ""})
+            errors.append(
+                {
+                    "stage": "body",
+                    "title": title,
+                    "code": "page_missing" if title in bodies else "page_unavailable",
+                }
+            )
+        candidates.append({"page_title": title, "wikitext": text or ""})
     scored = {}
     for n in names or [""]:
         for candidate in candidates:
@@ -175,7 +203,9 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
                 "confidence", 0
             ):
                 scored[candidate["page_title"]] = item
-    exacts = [s for s in scored.values() if s["exact"]]
+    exacts = [s for s in scored.values() if s["title_identity_match"]] or [
+        s for s in scored.values() if s["exact"]
+    ]
     exact = exacts[0] if len(exacts) == 1 else None
     probable = [
         {k: v for k, v in s.items() if k != "exact"}

@@ -18,18 +18,22 @@ from app.policy.editorial import instructions_text
 BASE_INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
 Never invent infobox facts or body sentences that are not supported by the user or a retrieved source.
 
-Before creating a product page, call find_matching_product_page. Read the current page and official sources. A matching overall product title is the edit target even when its old infobox/body describes the wrong model: correct it under automation_policy rather than stopping for that mismatch. Probable fuzzy matches still need a concrete target. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
+For a product, prefer prepare_product: it includes matching, current page, account, policy/schema and saved checkpoints. Do not repeat those reads without a concrete reason. Read official sources. A matching overall product title is the edit target even when its old infobox/body describes the wrong model: correct it under automation_policy rather than stopping for that mismatch. Probable fuzzy matches still need a concrete target. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
 extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
 bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
 candidates: validate image bytes and reuse rights before invoking an upload write tool.
 
 Default document path:
-- Use save_wiki_draft for both new articles and edits. Read get_wiki_draft to reuse saved hashes and publish_readiness.
-- Complete a product's review with complete_product_draft (Preview is included). When automation_policy.automatic_edit_publication is true, automatically publish an existing page edit using publish_wiki_draft; the server records authorization from the configured account policy. New pages remain private drafts in this automation. Other publication requests use document consent.
-- If approval_required is returned, let the user open approval_url as the same wiki account, then retry the exact Draft/hash. Never bypass consent with direct writes or a Boolean.
+- Call prepare_product once for the explicitly requested product, research and write, then submit_product. Retain its preparation_id and an idempotency_key for exact retries.
+- If the user asks to write and publish, use submit_product(mode="publish"). A draft-only request uses mode="draft". The host applies write permissions/confirmation; this path does not add server preapproval or document consent. Actual wiki permissions, evidence, validation and revision checks still apply to both modes.
+- submit_product saves Record and Draft, previews, validates, publishes when requested and settles Work. Queue states and lease renewal are internal; do not call manual state/renewal/completion tools between these two calls.
+- Policy and category schema are included once per run_key. include_contract=true only recovers a missing contract response. SFF eligibility is not evaluated. source_review/reviews are optional audit notes; no per-issue explanation is required. Supported browser/MCP reads remain usable if server fetch fails; preserve the failed fetch separately and never claim independent server source verification.
+- Style, section headings/length/order, related-link evidence and author-note heuristics are nonblocking warnings. No SFF-fit evidence is required. Do not perform extra rewrite cycles merely to remove them. Auth/permissions, unresolved identity, unsourced core claims, official same-model/version/condition conflicts and revision conflicts block publishing.
+- Legacy save_wiki_draft/complete_product_draft/publish_wiki_draft remain available for existing clients. Their server account policy/document consent behavior is unchanged; use approval_url if that legacy path returns approval_required. Do not bypass it with direct writes or a Boolean.
 - A draft_reported result means private review completion, not publication. Only a confirmed wiki revision proves publication.
 - Sharing a source alone does not authorize publication: find the target and prepare a private draft.
-- get_single_product_workflow already returns account, automation_policy, editorial policy, schema and an optional checkpoint; do not repeat those reads without a reason. save_product_record includes normalization and validation. Keep hardware versions in one overall-model page, with separate version sections and sourced revisions records. Conflicting official specifications for the same version/conditions always require review.
+- For a supplied product, prepare_product claims only that product. For an existing queue, claim one with work_start_run then pass its item_id/run_id to prepare_product. The unified submission mode follows the user's instruction; WORK_MODE supplies the legacy/default batch mode only. Never re-enqueue awaiting_approval, published, done or blocked items automatically. Recover publishing/uncertain attempts using the same submission/Draft.
+- Keep sourced revisions records for hardware differences in one overall-model page; headings are advisory. Conflicting official specifications for the same version/conditions always require review.
 
 Compatibility direct writes:
 - create_wiki_page/update_wiki_page remain for explicitly requested direct writes and the authorized image-only workflow below. They are not alternative Draft publication tools.

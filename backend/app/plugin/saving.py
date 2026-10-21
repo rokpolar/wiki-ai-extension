@@ -147,9 +147,7 @@ def save_draft(
                 "outcome": "review",
                 "error_code": revision_errors[0]["code"],
                 "errors": revision_errors,
-                "next_actions": [
-                    "write the missing version sections and keep only common facts in the infobox"
-                ],
+                "next_actions": ["keep only common facts in the infobox"],
             }
     try:
         draft = draft_service.build_and_validate(
@@ -189,6 +187,10 @@ def save_draft(
             "retryable": True,
         }
     keys = ("draft_id", "page_title", "mode", "status", "content_hash", "base_revision_id")
+    if product_id:
+        from app.collection.work import saved
+
+        saved(owner, product_id, draft["draft_id"])
     return {
         **{key: draft[key] for key in keys},
         "validation": draft["validation"],
@@ -261,6 +263,10 @@ def save_record(
             expected_record_hash=expected_record_hash,
             idempotency_key=idempotency_key,
         )
+        from app.collection.work import saved as work_saved
+
+        if saved.get("saved"):
+            work_saved(owner, record["product_id"])
         return {**normalized, **saved}
     except ValueError as exc:
         return {

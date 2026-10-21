@@ -127,6 +127,12 @@ def readiness(
                 "error_code": "record_needs_review",
                 "next_action": "check_product_record",
             }
+        if not matches_record_identity(draft["wikitext"], record["record"], normalized):
+            return {
+                **base,
+                "error_code": "product_draft_identity_conflict",
+                "next_action": "save_wiki_draft",
+            }
         revision_errors = revision_document_errors(draft["wikitext"], record["record"], normalized)
         if revision_errors:
             return {
@@ -135,27 +141,9 @@ def readiness(
                 "validation_errors": revision_errors,
                 "next_action": "save_wiki_draft",
             }
-        completion = store.get_completion(draft["draft_id"], draft["owner"])
-        if not completion or any(
-            completion.get(key) != value
-            for key, value in {
-                "record_hash": link["record_hash"],
-                "content_hash": draft["content_hash"],
-                "policy_version": EDITORIAL_POLICY_VERSION,
-                "schema_version": PRODUCT_SCHEMA_VERSION,
-                "outcome": "draft_reported",
-            }.items()
-        ):
-            return {
-                **base,
-                "error_code": "review_required",
-                "next_action": "complete_product_draft",
-            }
-        base["review_items"] = [
-            item for item in completion.get("review_items", []) if item.get("status") != "resolved"
-        ]
-    if base["review_items"]:
-        return {**base, "error_code": "review_required", "next_action": "resolve review items"}
+    # Current revision, Record and structural validation above are the publication
+    # checks. A separate client-written review/completion is optional audit metadata.
+    base["review_items"] = []
     return {**base, "ready": True}
 
 

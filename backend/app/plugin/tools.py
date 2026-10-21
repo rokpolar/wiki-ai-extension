@@ -15,6 +15,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from app.collection import queue as work_queue
+from app.collection import work as work_service
 from app.collection.collector import mention_rows
 from app.collection.mentions import score as score_mentions
 from app.content.patches import section_spans
@@ -53,6 +54,7 @@ from app.plugin import (
     draft_listing,
     draft_management,
     photo_flow,
+    product_pipeline,
     publication,
     publication_store,
     saving,
@@ -109,6 +111,9 @@ WRITE_REPLACE = ToolAnnotations(
 WRITE_PUBLISH = ToolAnnotations(
     read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True
 )
+PREPARE_PRODUCT = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True
+)
 
 
 class ChatGPTFile(BaseModel):
@@ -116,6 +121,27 @@ class ChatGPTFile(BaseModel):
     file_id: str
     mime_type: str | None = None
     file_name: str | None = None
+
+
+class WorkProduct(BaseModel):
+    category: str
+    manufacturer: str = Field(min_length=1, max_length=200)
+    model: str = Field(min_length=1, max_length=300)
+    official_source_url: str = Field(default="", max_length=2000)
+
+
+WorkState = Literal[
+    "discovered",
+    "unresolved",
+    "eligible",
+    "sourced",
+    "drafted",
+    "validated",
+    "awaiting_approval",
+    "published",
+    "done",
+    "blocked",
+]
 
 
 class ImageRightsDetails(BaseModel):
@@ -914,8 +940,8 @@ def register_tools(mcp: MCPServer) -> None:
     def get_editorial_policy() -> dict:
         """Return the single versioned writing policy that drafts are validated against.
 
-        Call this at the start of every Work run. Do not rely on conversation memory or
-        project attachments for the rules.
+        prepare_product already includes this once per run. Use this separate read only
+        outside that workflow or to recover a missing contract.
         """
         _session()
         return policy_document()
@@ -944,8 +970,8 @@ def register_tools(mcp: MCPServer) -> None:
         mode=new builds the page from template_name, fields, and body_wikitext.
         mode=edit takes full_wikitext and base_revision_id from the latest get_wiki_page.
         related lists {title, relation_type, evidence}; links without both are rejected.
-        Deterministic checks do not verify that claims match their sources; review_items
-        lists what still needs a human or model review.
+        Deterministic checks do not verify claims. Style findings are advisory warnings;
+        source_review/reviews are optional audit notes, never publication prerequisites.
         """
         session = _session(WRITE_SCOPE)
         return saving.save_draft(
@@ -1271,6 +1297,130 @@ def register_tools(mcp: MCPServer) -> None:
         except sqlite3.Error:
             return {"outcome": "blocked", "error_code": "storage_error", "retryable": True}
 
+    @mcp.tool(title="Prepare one product", annotations=PREPARE_PRODUCT)
+    def prepare_product(
+        category: str,
+        manufacturer: str,
+        model: str,
+        run_key: str,
+        wiki_title: str = "",
+        item_id: str = "",
+        run_id: str = "",
+        include_contract: bool = False,
+    ) -> dict:
+        """Prepare one explicit product: account, contract, duplicate search, current page and checkpoints.
+
+        Prefer this over separate profile/policy/schema/matching/queue calls. Reuse run_key
+        across this invocation; the policy and category schema are returned once per run.
+        include_contract=true recovers a lost contract response. Existing queue workers may
+        pass item_id/run_id together. The server claims only this product and renews its lease.
+        Read official sources and write the body, then use submit_product. No wiki write here.
+        """
+        try:
+            session = _session(WRITE_SCOPE)
+            principal = _draft_principal(session)
+            return product_pipeline.prepare(
+                principal,
+                session.wiki_cookies,
+                category,
+                manufacturer,
+                model,
+                run_key,
+                wiki_title=wiki_title,
+                item_id=item_id,
+                run_id=run_id,
+                include_contract=include_contract,
+            )
+        except (ValueError, work_queue.QueueError) as exc:
+            return {"prepared": False, "outcome": "review", "error_code": str(exc)}
+        except PermissionError:
+            return {
+                "prepared": False,
+                "outcome": "permission_denied",
+                "error_code": "oauth_or_wiki_session_denied",
+            }
+        except (WikiApiError, ApiError, sqlite3.Error) as exc:
+            return {
+                "prepared": False,
+                "outcome": "blocked",
+                "error_code": exc.code.lower()
+                if isinstance(exc, ApiError)
+                else "wiki_unavailable"
+                if isinstance(exc, WikiApiError)
+                else "storage_error",
+            }
+
+    @mcp.tool(title="Submit a product draft or publication", annotations=WRITE_PUBLISH)
+    async def submit_product(
+        preparation_id: str,
+        mode: Literal["draft", "publish"],
+        idempotency_key: str,
+        record: dict | None = None,
+        body_wikitext: str = "",
+        full_wikitext: str = "",
+        draft_id: str = "",
+        source_review: list[dict] | None = None,
+        reviews: list[dict] | None = None,
+        related: list[dict] | None = None,
+    ) -> dict:
+        """Save Record/Draft, Preview, validate, optionally publish, and complete Work in one call.
+
+        Use mode=publish only for an explicit user request to write AND publish; mode=draft
+        for draft-only requests. Host write confirmation applies; no extra server consent or
+        preapproval. Each retry must retain preparation_id/idempotency_key and identical inputs.
+        For new pages provide record and body_wikitext; edits may supply full_wikitext preserving
+        untouched content. To publish a saved checkpoint provide only draft_id and review evidence.
+        source_review/reviews are optional audit notes; omission never blocks completion.
+        SFF eligibility is not evaluated. Legacy sff_fit metadata is ignored.
+        An official source read by a supported browser/MCP tool is client-reviewed evidence even
+        if server fetch failed; do not mark that successful alternate read as read_status=failed.
+        Nonblocking warnings pass. Auth, identity, missing core sources, official conflicts and
+        revision conflicts block publication. Only published=true with a positive revision proves
+        publication; in_progress/uncertain must recover the same submission, never a new draft.
+        """
+        try:
+            session = await run_sync(_write_session)
+            principal = await run_sync(_draft_principal, session)
+            return await product_pipeline.submit(
+                principal,
+                session.wiki_cookies,
+                preparation_id,
+                mode,
+                idempotency_key=idempotency_key,
+                record=record,
+                body_wikitext=body_wikitext,
+                full_wikitext=full_wikitext,
+                draft_id=draft_id,
+                source_review=source_review,
+                reviews=reviews,
+                related=related,
+            )
+        except (ValueError, work_queue.QueueError) as exc:
+            return {
+                "outcome": "review",
+                "error_code": str(exc),
+                "preparation_id": preparation_id,
+                "next_action": "prepare_product with the same run_key to inspect checkpoints",
+            }
+        except PermissionError:
+            return {
+                "published": False,
+                "outcome": "permission_denied",
+                "error_code": "oauth_or_wiki_session_denied",
+                "preparation_id": preparation_id,
+            }
+        except (WikiApiError, ApiError, sqlite3.Error) as exc:
+            return {
+                "published": False,
+                "outcome": "blocked",
+                "error_code": exc.code.lower()
+                if isinstance(exc, ApiError)
+                else "wiki_unavailable"
+                if isinstance(exc, WikiApiError)
+                else "storage_error",
+                "preparation_id": preparation_id,
+            }
+
     @mcp.tool(title="Single-product document workflow", annotations=READ_ONLY)
     def get_single_product_workflow(
         category: str, product_id: str = "", wiki_title: str = ""
@@ -1317,11 +1467,11 @@ def register_tools(mcp: MCPServer) -> None:
             "steps": [
                 "match the overall manufacturer/model title; correct wrong existing body facts from official sources",
                 "read model-specific sources",
-                "group hardware versions in revisions and write version sections within one model page",
+                "record hardware differences in sourced revisions within one model page; headings are advisory",
                 "repeat matching after identity verification",
                 "save_product_record (validation included)",
                 "save_wiki_draft linked to returned record_hash",
-                "complete_product_draft (preview plus evidence recording)",
+                "complete_product_draft (Preview; audit notes optional)",
             ]
             + (
                 [
@@ -1331,18 +1481,19 @@ def register_tools(mcp: MCPServer) -> None:
                 else []
             ),
             "completion_evidence": {
+                "required": False,
                 "source_review": [
                     {
                         "source_ids": ["source_id from Record"],
                         "evidence": "specific comparison performed",
-                        "scope": "claims or sff_fit",
+                        "scope": "claims",
                     }
                 ],
-                "reviews": "concrete issue_id with sourced evidence; broad_rewrite must be revised",
+                "reviews": "optional audit notes; no per-issue explanations required",
             },
             "outcomes": {
-                "draft_reported": "Record/Draft saved, Preview current, client evidence recorded; not server claim verification",
-                "done": "existing article has no new facts, report comparison evidence without writing a draft",
+                "draft_reported": "Record/Draft saved, Preview current; claims remain unverified without optional client notes",
+                "done": "current wiki structured facts match the Record; no Draft or wiki write",
                 "review": "identity/source/revision/validation gap",
                 "blocked": "authentication, transport, permission or storage failure",
                 "published": "existing page edit confirmed by an actual MediaWiki revision; only under authorized account policy",
@@ -1363,10 +1514,12 @@ def register_tools(mcp: MCPServer) -> None:
         """Run Preview and persist one bound draft checkpoint, never publish it.
 
         no_changes=true records a current wiki comparison without creating a Draft;
-        supply wiki_revision_id, record_hash, and client source_review evidence.
+        supply wiki_revision_id and record_hash. source_review/reviews are optional audit notes;
+        SFF eligibility and stylistic review explanations are not required.
 
-        Evidence is client_reviewed, not server-verified facts. Current Record/Draft hashes
-        are required. Generic info/warnings do not block; concrete unresolved review does.
+        Valid optional notes are client_reviewed, not server-verified facts; without them
+        claims remain unverified. Current Record/Draft hashes are required. Style warnings
+        never require per-issue explanations. Only actual validation/revision errors block.
         """
         session = _session(WRITE_SCOPE)
         _account_owner(session, write=True)
@@ -1443,29 +1596,141 @@ def register_tools(mcp: MCPServer) -> None:
         }
 
     @mcp.tool(title="Start a Work run", annotations=WRITE_NEW)
-    def work_start_run(max_items: int = 3) -> dict:
+    def work_start_run(
+        max_items: int = 3, run_key: str = "", product_keys: list[str] | None = None
+    ) -> dict:
         """Lease a few queue items for this run (default and maximum: WORK_MAX_ITEMS_PER_RUN).
 
-        Returns the policy, schema, and tool versions the run must use. Stop if they differ
-        from what the run expected. In draft mode, save drafts only; do not publish.
+        Work clients must supply a unique run_key and normally max_items=1. Retrying that
+        key returns the same run and never claims more products. Keep returned run_id for
+        context, lease renewal, updates and completion. Read get_work_run_workflow first.
+        For a specified product list, pass its returned product_keys to restrict the claim.
+        Omitting run_key preserves the legacy queue client. WORK_MODE=draft forbids publishing.
         """
         session = _session(WRITE_SCOPE)
+        _account_owner(session, write=True)
         names = sorted(mcp._tool_manager._tools)
+        try:
+            if product_keys is not None and not run_key:
+                raise work_queue.QueueError("제품 범위 지정에는 run_key가 필요합니다.")
+            result = (
+                work_service.start(session.username, run_key, max_items, product_keys)
+                if run_key
+                else {"items": work_queue.lease(session.username, max_items)}
+            )
+        except work_queue.QueueError as exc:
+            return {"started": False, "error": str(exc)}
         return {
             "mode": settings.WORK_MODE,
             "editorial_policy_version": EDITORIAL_POLICY_VERSION,
             "product_schema_version": PRODUCT_SCHEMA_VERSION,
             "tool_schema_version": tool_schema_version(names),
-            "items": work_queue.lease(session.username, max_items),
+            "work_contract_version": work_service.CONTRACT_VERSION,
+            **result,
         }
+
+    @mcp.tool(title="ChatGPT Work document workflow", annotations=READ_ONLY)
+    def get_work_run_workflow() -> dict:
+        """Read the optional Work batch contract. prepare_product already includes its contract.
+
+        Use remote MCP tools directly in ChatGPT Work; no Firefox runner or local computer
+        is required. Explicit publication uses submit_product with host write permission.
+        """
+        session = _session()
+        principal = _draft_principal(session)
+        return {
+            **_runtime_diagnostics(mcp),
+            "work_contract_version": work_service.CONTRACT_VERSION,
+            "mode": settings.WORK_MODE,
+            "automation_policy": automation.policy(principal),
+            "profile": {"username": session.username, **principal.profile()},
+            "max_items_per_run": settings.WORK_MAX_ITEMS_PER_RUN,
+            "lease_seconds": settings.WORK_LEASE_SEC,
+            "required_tools": ["prepare_product", "submit_product"],
+            "steps": [
+                "prepare_product for the explicit product; reuse run_key after a lost response",
+                "research official sources and write; reuse returned checkpoints",
+                "submit_product(mode=publish) for an explicit publish request, otherwise mode=draft",
+                "server saves, renews leases, advances states, verifies Preview, publishes and completes Work",
+            ],
+            "settled_states": sorted(work_service.SETTLED),
+            "state_transitions": {
+                state: sorted(targets) for state, targets in work_queue.TRANSITIONS.items()
+            },
+            "blocked_reasons": list(work_queue.BLOCK_REASONS),
+        }
+
+    @mcp.tool(title="Enqueue specified products for Work", annotations=WRITE_NEW)
+    def work_enqueue_products(products: list[WorkProduct]) -> dict:
+        """Enqueue only the user's explicit product list for this account; repeat imports keep progress.
+
+        Use for a supplied seed list, never to expand the task to products discovered on the web.
+        Returned product_key is the Product Record product_id to retain across checkpoints.
+        """
+        session = _session(WRITE_SCOPE)
+        _account_owner(session)
+        try:
+            return work_service.import_products(
+                session.username, [p.model_dump() for p in products]
+            )
+        except work_queue.QueueError as exc:
+            return {"enqueued": False, "error": str(exc)}
+
+    @mcp.tool(title="Read Work item checkpoints", annotations=READ_ONLY)
+    def work_get_item(item_id: str, run_id: str) -> dict:
+        """Read this account/run's item, linked draft, completion and publication attempt.
+
+        Inspect this after interrupted/lost responses. An expired lease permits reading only;
+        claim a new run before continuing. Never replay an uncertain publication as a new draft.
+        """
+        session = _session()
+        _account_owner(session)
+        try:
+            return work_service.context(session.username, item_id, run_id)
+        except work_queue.QueueError as exc:
+            return {"error": str(exc)}
+
+    @mcp.tool(title="Renew a Work item lease", annotations=WRITE_NEW)
+    def work_renew_lease(item_id: str, run_id: str) -> dict:
+        """Extend an unexpired lease held by this exact account and Work run. Never revives expired work."""
+        session = _session(WRITE_SCOPE)
+        _account_owner(session)
+        try:
+            return work_service.renew(session.username, item_id, run_id)
+        except work_queue.QueueError as exc:
+            return {"renewed": False, "error": str(exc)}
+
+    @mcp.tool(title="Complete a Work item from stored evidence", annotations=WRITE_NEW)
+    def work_complete_item(
+        item_id: str,
+        run_id: str,
+        outcome: Literal["draft_reported", "published", "done"],
+        draft_id: str = "",
+        product_id: str = "",
+    ) -> dict:
+        """Settle draft_reported, published, or done using actual saved server records.
+
+        draft_reported requires a current Record/Draft Preview completion and becomes
+        awaiting_approval. published requires a matching confirmed wiki revision. done requires
+        complete_product_draft(no_changes=true). Retrying the same completion is idempotent.
+        """
+        session = _session(WRITE_SCOPE)
+        _account_owner(session)
+        try:
+            return work_service.finish(
+                session.username, item_id, run_id, outcome, draft_id, product_id
+            )
+        except work_queue.QueueError as exc:
+            return {"completed": False, "error": str(exc)}
 
     @mcp.tool(title="Update a Work item", annotations=WRITE_NEW)
     def work_update_item(
         item_id: str,
-        state: str,
+        state: WorkState,
         draft_id: str = "",
         blocked_reason: str = "",
         error: str = "",
+        run_id: str = "",
     ) -> dict:
         """Move a leased item to its next state. published needs a real publication record.
 
@@ -1474,6 +1739,8 @@ def register_tools(mcp: MCPServer) -> None:
         wiki: keys match the exact title, SKU keys require a bound Record snapshot,
         and ambiguous aliases must first be resolved to a concrete product key.
 
+        Pass run_id for Work runs. Attach draft_id immediately after saving. Successful Work
+        completion uses work_complete_item, not this state tool.
         blocked_reason: oauth_expired, photo_approval_pending, tool_definition_mismatch,
         source_blocked, edit_conflict, manual_edit_detected, ambiguous_product, max_attempts.
         """
@@ -1487,15 +1754,21 @@ def register_tools(mcp: MCPServer) -> None:
                 draft_id=draft_id.strip() or None,
                 blocked_reason=blocked_reason.strip() or None,
                 error=error,
+                run_id=run_id,
             )
         except work_queue.QueueError as exc:
-            return {"updated": False, "error": str(exc)}
+            allowed = work_service.allowed_next_states(session.username, item_id, run_id)
+            return {"updated": False, "error": str(exc), "allowed_next_states": allowed}
 
     @mcp.tool(title="List Work items", annotations=READ_ONLY)
     def work_list_items(state: str = "", limit: int = 50) -> dict:
         """List queue items, optionally by state."""
-        _session()
-        return {"items": work_queue.list_items(state.strip() or None, _clamp(limit, 1, 200))}
+        session = _session()
+        return {
+            "items": work_queue.list_items(
+                state.strip() or None, _clamp(limit, 1, 200), owner=session.username
+            )
+        }
 
     @mcp.tool(title="Update SFFWiki page", annotations=WRITE_REPLACE)
     def update_wiki_page(

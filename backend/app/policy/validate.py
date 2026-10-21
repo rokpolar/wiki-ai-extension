@@ -1,15 +1,11 @@
 """초안 wikitext의 결정적 검증.
 
-형식·필수값·금지 문단·잘못된 파일 링크처럼 규칙으로 판정할 수 있는 것만 errors/warnings로 낸다.
-주장이 출처에 맞는지는 판정하지 않는다. 그런 항목은 review_items로 넘긴다.
-
-새 문서(mode=new)는 위반을 오류로 본다. 기존 문서 수정(mode=edit)은 이번 편집으로 새로
-생긴 위반만 오류로 보고, 원래 있던 위반은 경고로 남긴다 (레거시 문서를 막지 않기 위해).
+문체·구성은 참고 경고이며 게시를 막지 않는다. 파일 값·필수값·실제 내용 손실은 오류다.
+형식 검증은 주장의 사실 여부를 검증하지 않으며 별도 검토 설명을 요구하지 않는다.
 """
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import json
 import re
@@ -175,9 +171,9 @@ def _structure_warnings(wikitext: str) -> list[dict]:
     return warnings
 
 
-def _preservation(base: str, new: str) -> tuple[list[dict], list[dict]]:
-    """사람이 쓴 출처·분류·파일이 사라졌는지와 재작성 비율."""
-    errors, review = [], []
+def _preservation(base: str, new: str) -> list[dict]:
+    """사람이 쓴 출처·분류·파일의 실제 삭제만 검사한다."""
+    errors = []
     base_code, new_code = mwparserfromhell.parse(base), mwparserfromhell.parse(new)
 
     def refs(code):
@@ -209,16 +205,7 @@ def _preservation(base: str, new: str) -> tuple[list[dict], list[dict]]:
                     items=missing[:10],
                 )
             )
-    ratio = difflib.SequenceMatcher(None, base, new).ratio()
-    if ratio < 0.5:
-        review.append(
-            _issue(
-                "broad_rewrite",
-                f"기존 문서와 유사도 {ratio:.2f}. 범위를 확인하세요.",
-                similarity=round(ratio, 2),
-            )
-        )
-    return errors, review
+    return errors
 
 
 def validate_draft(
@@ -233,14 +220,12 @@ def validate_draft(
     fields: dict | None = None,
     image_status: dict | None = None,
     edit_policy: str = "preserve",
+    extra_warnings: list[dict] | None = None,
 ) -> dict:
     """정책·형식 검증 결과. errors가 비어 있어야 게시할 수 있다."""
     errors: list[dict] = []
     warnings: list[dict] = []
-    review: list[dict] = []
-    info = [
-        _issue("claims_need_source_review", "형식 검증은 출처와 사실의 일치를 검증하지 않습니다.")
-    ]
+    info = [_issue("claims_unverified", "형식 검증은 출처와 사실의 일치를 검증하지 않습니다.")]
     current = _violations(wikitext, template_name=template_name, image_param=image_param)
     legacy = (
         {
@@ -268,18 +253,18 @@ def validate_draft(
                 "links": unsupported,
                 "message": "관계 유형과 근거가 없는 관련 문서 링크",
             }
-        if issue["code"] == "generic_advice":
-            review.append(issue)
-            continue
-        (warnings if _key(issue) in legacy else errors).append(issue)
+        if issue["code"] == "infobox_image_not_filename" and _key(issue) not in legacy:
+            errors.append(issue)
+        else:
+            warnings.append(issue)
     warnings.extend(_structure_warnings(wikitext))
+    warnings.extend(extra_warnings or [])
     if mode == "edit" and base_wikitext:
-        removed, rewrite = _preservation(base_wikitext, wikitext)
+        removed = _preservation(base_wikitext, wikitext)
         if edit_policy == "replace_product":
-            info.extend(removed + rewrite)
+            info.extend(removed)
         else:
             errors.extend(removed)
-            review.extend(rewrite)
 
     missing_fields: list[str] = []
     unsupported_fields: list[str] = []
@@ -303,7 +288,6 @@ def validate_draft(
     for severity, bucket in (
         ("error", errors),
         ("warning", warnings),
-        ("review_item", review),
         ("info", info),
     ):
         for item in bucket:
@@ -328,7 +312,7 @@ def validate_draft(
         "missing_fields": missing_fields,
         "unsupported_fields": unsupported_fields,
         "normalization_changes": [],
-        "review_items": review,
+        "review_items": [],
         "image_status": image_status or {},
         "policy_version": EDITORIAL_POLICY_VERSION,
         "schema_version": PRODUCT_SCHEMA_VERSION,

@@ -45,6 +45,9 @@ def build_and_validate(
     expected_content_hash: str = "",
     edit_policy: str = "preserve",
 ) -> dict:
+    from app.products.linking import revision_document_warnings
+
+    record = store.get_product_record(product_id, owner) if product_id else None
     validation = validate_draft(
         wikitext,
         template_name=template_name,
@@ -55,6 +58,7 @@ def build_and_validate(
         templatedata=templatedata,
         fields=fields,
         edit_policy=edit_policy,
+        extra_warnings=revision_document_warnings(wikitext, record["record"]) if record else None,
     )
     return store.save_draft(
         {

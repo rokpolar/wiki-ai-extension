@@ -24,6 +24,7 @@ STATES = (
     "validated",
     "awaiting_approval",
     "published",
+    "done",
     "blocked",
 )
 TRANSITIONS = {
@@ -36,6 +37,7 @@ TRANSITIONS = {
     "awaiting_approval": {"published", "validated", "blocked"},
     "blocked": {"discovered", "unresolved", "eligible"},
     "published": set(),
+    "done": set(),
 }
 BLOCK_REASONS = (
     "oauth_expired",
@@ -107,12 +109,14 @@ def _require_matching_draft(conn, draft_id, owner, product_key, *, published=Fal
         )
 
 
-def enqueue(product_key: str, detail: dict | None = None, state: str = "discovered") -> dict:
+def enqueue(
+    product_key: str, detail: dict | None = None, state: str = "discovered", *, owner=None
+) -> dict:
     now = time.time()
     with connect() as conn:
         conn.execute(
-            "INSERT OR IGNORE INTO work_items (item_id, product_key, state, detail_json, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO work_items (item_id, product_key, state, detail_json, created_at, updated_at, owner) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
                 f"work_{uuid.uuid4().hex[:16]}",
                 product_key,
@@ -120,6 +124,7 @@ def enqueue(product_key: str, detail: dict | None = None, state: str = "discover
                 json.dumps(detail or {}, ensure_ascii=False),
                 now,
                 now,
+                owner,
             ),
         )
         row = conn.execute(
@@ -159,16 +164,25 @@ def lease(owner: str, limit: int | None = None, *, now: float | None = None) -> 
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         rows = conn.execute(
-            "SELECT * FROM work_items WHERE state NOT IN ('published', 'blocked') "
+            "SELECT * FROM work_items WHERE state NOT IN ('published', 'blocked', 'done', 'awaiting_approval') "
+            "AND (owner IS NULL OR owner = ?) AND run_id IS NULL "
             "AND (lease_owner IS NULL OR lease_expires_at < ? OR lease_owner = ?) "
             "ORDER BY updated_at LIMIT ?",
-            (current, owner, count),
+            (owner, current, owner, count),
         ).fetchall()
         for row in rows:
             cursor = conn.execute(
-                "UPDATE work_items SET lease_owner = ?, lease_expires_at = ?, attempts = attempts + 1, "
+                "UPDATE work_items SET lease_owner = ?, owner = ?, lease_expires_at = ?, attempts = attempts + 1, "
                 "updated_at = ? WHERE item_id = ? AND (lease_owner IS NULL OR lease_expires_at < ? OR lease_owner = ?)",
-                (owner, current + settings.WORK_LEASE_SEC, current, row["item_id"], current, owner),
+                (
+                    owner,
+                    owner,
+                    current + settings.WORK_LEASE_SEC,
+                    current,
+                    row["item_id"],
+                    current,
+                    owner,
+                ),
             )
             if cursor.rowcount:
                 picked.append(row["item_id"])
@@ -195,6 +209,7 @@ def transition(
     blocked_reason: str | None = None,
     error: str | None = None,
     now: float | None = None,
+    run_id: str = "",
 ) -> dict:
     current = now or time.time()
     with connect() as conn:
@@ -202,6 +217,10 @@ def transition(
         row = conn.execute("SELECT * FROM work_items WHERE item_id = ?", (item_id,)).fetchone()
         if row is None:
             raise QueueError("작업이 없습니다.")
+        if row["run_id"] and row["run_id"] != run_id:
+            raise QueueError("다른 Work 실행의 작업입니다.")
+        if row["run_id"] and to_state in {"published", "awaiting_approval", "done"}:
+            raise QueueError("Work 완료는 work_complete_item으로 실제 완료 기록을 확인해야 합니다.")
         if row["lease_owner"] != owner or (row["lease_expires_at"] or 0) < current:
             raise QueueError("이 작업의 lease가 없습니다. 다시 work_start_run으로 잡으세요.")
         if to_state not in TRANSITIONS[row["state"]]:
@@ -233,17 +252,20 @@ def transition(
     return _row(updated)
 
 
-def list_items(state: str | None = None, limit: int = 50) -> list[dict]:
+def list_items(state: str | None = None, limit: int = 50, *, owner=None) -> list[dict]:
     with connect() as conn:
+        clauses, params = [], []
         if state:
-            rows = conn.execute(
-                "SELECT * FROM work_items WHERE state = ? ORDER BY updated_at DESC LIMIT ?",
-                (state, limit),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT * FROM work_items ORDER BY updated_at DESC LIMIT ?", (limit,)
-            ).fetchall()
+            clauses.append("state = ?")
+            params.append(state)
+        if owner is not None:
+            clauses.append("owner = ?")
+            params.append(owner)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        rows = conn.execute(
+            "SELECT * FROM work_items" + where + " ORDER BY updated_at DESC LIMIT ?",
+            (*params, limit),
+        ).fetchall()
     return [_row(row) for row in rows]
 
 
@@ -283,7 +305,7 @@ def requeue_blocked(item_id: str, *, operator: str, reason: str, to_state="disco
             ),
         )
         conn.execute(
-            "UPDATE work_items SET state=?,attempts=0,lease_owner=NULL,lease_expires_at=NULL,"
+            "UPDATE work_items SET state=?,attempts=0,lease_owner=NULL,lease_expires_at=NULL,run_id=NULL,"
             "blocked_reason=NULL,last_error=NULL,updated_at=? WHERE item_id=?",
             (to_state, now, item_id),
         )

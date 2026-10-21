@@ -1,0 +1,4 @@
+interface:
+  display_name: "SFFWiki 문서 자동화"
+  short_description: "Work에서 제품 조사와 문서 검증·저장·허용된 게시를 수행"
+  default_prompt: "SFFWiki Work 큐에서 최대 3개 제품을 처리하고, 서버 정책이 허용하는 초안 또는 게시 결과를 확인해 줘."

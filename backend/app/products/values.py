@@ -114,8 +114,6 @@ def render(spec: dict, value) -> str | None:
         return render_date(str(value.get("value") or "")) + _suffix(value)
     if kind == "text":
         text = str(value.get("value") or "").strip()
-        if "\n" in text or len(text) > 80:
-            raise ValueProblem("인포박스 값은 한 줄, 80자 이하여야 합니다.")
         return text + _suffix(value)
     if kind == "price":
         for key in ("amount", "currency", "region", "as_of"):
@@ -127,13 +125,10 @@ def render(spec: dict, value) -> str | None:
         amount = Decimal(number_text(value["amount"]))
         return f"{amount:,f} {value['currency']} ({context})"
     if kind == "warranty":
-        for key in ("years", "region"):
-            if value.get(key) in (None, ""):
-                raise ValueProblem(f"보증에는 {key}가 필요합니다.")
-        context = str(value["region"])
-        if value.get("condition"):
-            context += f", {value['condition']}"
-        return f"{number_text(value['years'])}년 ({context})"
+        if value.get("years") in (None, ""):
+            raise ValueProblem("보증에는 years가 필요합니다.")
+        context = ", ".join(str(value[k]) for k in ("region", "condition") if value.get(k))
+        return f"{number_text(value['years'])}년" + (f" ({context})" if context else "")
     if kind == "mount":
         return (
             f"{value['position']}: {number_text(value['size'])} mm × {value['count']}"

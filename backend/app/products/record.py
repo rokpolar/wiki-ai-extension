@@ -231,6 +231,33 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
     if result["errors"]:
         return result
     record = deepcopy(record)
+    for source in record.get("sources", []):
+        alternate = source.get("alternate_read")
+        if source.get("read_status") == "failed" and alternate and alternate["evidence"].strip():
+            source["failed_read_status"] = "failed"
+            source["read_status"] = "client_reported"
+            source["read_method"] = alternate["method"]
+    # Compact text lists share the enclosing fact's explicit source_ids. Do not
+    # infer provenance from unrelated sources or weaken major-fact validation.
+    for values, specs in [
+        (record.get("fields", {}), CATEGORIES[category]["fields"]),
+        *[
+            (c, CATEGORIES[category].get("configurations", {}))
+            for c in record.get("configurations", [])
+        ],
+    ]:
+        for name, spec in specs.items():
+            fact = values.get(name)
+            if (
+                spec["kind"] == "list"
+                and spec["item"]["kind"] == "text"
+                and isinstance(fact, dict)
+                and "items" in fact
+            ):
+                fact["items"] = [
+                    {"value": item} if isinstance(item, str) else item
+                    for item in fact.get("items", [])
+                ]
     for key, default in {
         "fields": {},
         "configurations": [],

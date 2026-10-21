@@ -1,0 +1,536 @@
+"""Two-call product workflow. Durable checkpoints, short transactions, host-owned consent."""
+
+import json
+import time
+import uuid
+
+from app.collection import queue, work
+from app.content.wikitext import generate_wikitext
+from app.core.async_io import run_sync
+from app.core.config import settings
+from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
+from app.integrations.mediawiki.revisions import get_page_snapshot
+from app.plugin import (
+    automation,
+    draft_management,
+    publication,
+    publication_store,
+    saving,
+    store,
+    workflow,
+)
+from app.policy.editorial import policy_document
+from app.products.normalize import identity_key
+from app.products.schema import CATEGORIES, schema_document
+from app.products.search import find_product_pages, is_example_title
+from app.storage.pipeline import connect
+
+
+def contract_key(category):
+    return f"{work.CONTRACT_VERSION}:{EDITORIAL_POLICY_VERSION}:{PRODUCT_SCHEMA_VERSION}:{category}"
+
+
+def prepare(
+    principal,
+    cookies,
+    category,
+    manufacturer,
+    model,
+    run_key,
+    *,
+    wiki_title="",
+    item_id="",
+    run_id="",
+    include_contract=False,
+):
+    if category not in CATEGORIES or not identity_key(manufacturer) or not identity_key(model):
+        raise ValueError("concrete_product_identity_required")
+    if not run_key.strip() or len(run_key) > 160:
+        raise ValueError("run_key_required")
+    owner = principal.username
+    publication_store.bind_owner(principal)
+    target = {"category": category, "manufacturer": manufacturer.strip(), "model": model.strip()}
+    target_key = store.digest(
+        {**target, "wiki_title": wiki_title, "item_id": item_id, "run_id": run_id}
+    )
+    with connect() as conn:
+        previous = conn.execute(
+            "SELECT * FROM product_preparations WHERE owner=? AND run_key=? AND target_key=?",
+            (owner, run_key, target_key),
+        ).fetchone()
+    if previous:
+        payload = json.loads(previous["payload_json"])
+        if payload["account_id"] != principal.account_id:
+            raise PermissionError("account_binding_changed")
+    else:
+        matches = find_product_pages(product_name=model, manufacturer=manufacturer)
+        exact = matches["exact_match"]
+        if not matches["search_complete"] or matches["match_status"] == "ambiguous":
+            return {
+                "prepared": False,
+                "outcome": "review",
+                "error_code": "product_match_unresolved",
+                "matches": matches,
+            }
+        title = wiki_title.strip() or (
+            exact["page_title"] if exact else f"{manufacturer} {model}".strip()
+        )
+        if is_example_title(title) or (
+            exact and identity_key(title) != identity_key(exact["page_title"])
+        ):
+            return {
+                "prepared": False,
+                "outcome": "review",
+                "error_code": "product_target_conflict",
+                "matches": matches,
+            }
+        if not exact and matches["probable_matches"]:
+            return {
+                "prepared": False,
+                "outcome": "review",
+                "error_code": "product_match_unresolved",
+                "matches": matches,
+            }
+        if not exact and identity_key(title) not in {
+            identity_key(model),
+            identity_key(f"{manufacturer} {model}"),
+        }:
+            raise ValueError("concrete_product_target_required")
+        snapshot = get_page_snapshot(title, wiki_cookies=cookies)
+        imported = work.import_products(owner, [target])["items"][0]
+        product_id = imported["product_key"]
+        if item_id or run_id:
+            current = work.context(owner, item_id, run_id)
+            if current["item"]["product_key"] != product_id:
+                raise ValueError("work_product_mismatch")
+        elif imported["state"] in {"awaiting_approval", "published", "done"}:
+            with connect() as conn:
+                row = conn.execute(
+                    "SELECT run_id FROM work_items WHERE item_id=?", (imported["item_id"],)
+                ).fetchone()
+            item_id, run_id = imported["item_id"], row["run_id"]
+            if not run_id:
+                raise ValueError("legacy_settled_item_requires_reconciliation")
+            current = work.context(owner, item_id, run_id)
+        else:
+            claimed = work.start(
+                owner, "prepare:" + store.digest([run_key, target_key]), 1, [product_id]
+            )
+            if not claimed["items"]:
+                return {
+                    "prepared": False,
+                    "outcome": "blocked",
+                    "error_code": "work_unavailable",
+                    "item": imported,
+                }
+            item_id, run_id = imported["item_id"], claimed["run_id"]
+            current = work.context(owner, item_id, run_id)
+        if current["item"]["state"] not in work.SETTLED:
+            work.prepared(owner, item_id, run_id)
+        record = store.get_product_record(product_id, owner)
+        payload = {
+            "prepared": True,
+            "preparation_id": "prep_" + uuid.uuid4().hex,
+            "account_id": principal.account_id,
+            "product": {**target, "product_id": product_id},
+            "page_title": title,
+            "page_mode": "edit" if snapshot.exists else "new",
+            "base_revision_id": snapshot.revision_id,
+            "existing_wikitext": snapshot.wikitext,
+            "record_hash": record["record_hash"] if record else "",
+            "existing_record": record["record"] if record else None,
+            "matches": matches,
+            "item_id": item_id,
+            "run_id": run_id,
+            "checkpoint": current,
+            "contract_key": contract_key(category),
+        }
+        with connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                "INSERT OR IGNORE INTO product_preparations VALUES (?,?,?,?,?,?)",
+                (
+                    payload["preparation_id"],
+                    owner,
+                    run_key,
+                    target_key,
+                    json.dumps(payload, ensure_ascii=False),
+                    time.time(),
+                ),
+            )
+            payload = json.loads(
+                conn.execute(
+                    "SELECT payload_json FROM product_preparations WHERE owner=? AND run_key=? AND target_key=?",
+                    (owner, run_key, target_key),
+                ).fetchone()[0]
+            )
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        policy_fresh = (
+            conn.execute(
+                "INSERT OR IGNORE INTO product_contract_receipts VALUES (?,?,?)",
+                (owner, run_key, "policy:" + EDITORIAL_POLICY_VERSION),
+            ).rowcount
+            == 1
+        )
+        schema_fresh = (
+            conn.execute(
+                "INSERT OR IGNORE INTO product_contract_receipts VALUES (?,?,?)",
+                (owner, run_key, "schema:" + PRODUCT_SCHEMA_VERSION + ":" + category),
+            ).rowcount
+            == 1
+        )
+    payload["checkpoint"] = work.context(owner, payload["item_id"], payload["run_id"])
+    return {
+        **payload,
+        "profile": {"username": owner, **principal.profile()},
+        "submission_modes": ["draft", "publish"],
+        "publication_policy": "Explicit user publication request uses submit_product(mode=publish) with host write permission; no additional server consent.",
+        "legacy_automation_policy": automation.policy(principal),
+        "contract_included": policy_fresh or schema_fresh or include_contract,
+        **({"policy": policy_document()} if policy_fresh or include_contract else {}),
+        **({"schema": schema_document(category)} if schema_fresh or include_contract else {}),
+        "workflow": {
+            "work_contract_version": work.CONTRACT_VERSION,
+            "required_tools": ["prepare_product", "submit_product"],
+            "lease_seconds": settings.WORK_LEASE_SEC,
+            "steps": [
+                "research official sources and write",
+                "submit_product(mode=publish for an explicit publish request, otherwise draft)",
+            ],
+            "review_notes": "optional audit metadata; no SFF eligibility or per-issue explanation required",
+        }
+        if policy_fresh or include_contract
+        else {"work_contract_version": work.CONTRACT_VERSION},
+    }
+
+
+def _load(principal, preparation_id):
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM product_preparations WHERE preparation_id=? AND owner=?",
+            (preparation_id, principal.username),
+        ).fetchone()
+    if not row:
+        raise ValueError("preparation_not_found")
+    prepared = json.loads(row["payload_json"])
+    if prepared["account_id"] != principal.account_id:
+        raise PermissionError("account_binding_changed")
+    if prepared["contract_key"] != contract_key(prepared["product"]["category"]):
+        raise ValueError("preparation_contract_changed")
+    return prepared
+
+
+def _claim(preparation_id, key, fingerprint):
+    token, now = uuid.uuid4().hex, time.time()
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT * FROM product_submissions WHERE preparation_id=? AND request_key=?",
+            (preparation_id, key),
+        ).fetchone()
+        if row and row["fingerprint"] != fingerprint:
+            raise ValueError("idempotency_conflict")
+        if row and row["result_json"]:
+            return None, {**json.loads(row["result_json"]), "already": True}
+        if conn.execute(
+            "SELECT 1 FROM product_submissions WHERE preparation_id=? AND claim_token IS NOT NULL AND claim_expires_at>?",
+            (preparation_id, now),
+        ).fetchone():
+            return None, {
+                "outcome": "in_progress",
+                "error_code": "submission_in_progress",
+                "retry_same_submission": True,
+            }
+        conn.execute(
+            "INSERT INTO product_submissions VALUES (?,?,?,?,?,NULL) ON CONFLICT(preparation_id,request_key) DO UPDATE SET claim_token=excluded.claim_token,claim_expires_at=excluded.claim_expires_at",
+            (preparation_id, key, fingerprint, token, now + settings.WORK_LEASE_SEC),
+        )
+    return token, None
+
+
+def _pulse(owner, prepared, key, token, *, parked=False):
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        now = time.time()
+        count = conn.execute(
+            "UPDATE product_submissions SET claim_expires_at=? WHERE preparation_id=? AND request_key=? AND claim_token=? AND claim_expires_at>?",
+            (now + settings.WORK_LEASE_SEC, prepared["preparation_id"], key, token, now),
+        ).rowcount
+        if not count:
+            raise queue.QueueError("submission_lease_lost")
+        row = work.require_item(conn, owner, prepared["item_id"], prepared["run_id"], active=False)
+        if row["state"] == "awaiting_approval" and parked:
+            return
+        work.require_item(conn, owner, prepared["item_id"], prepared["run_id"])
+        conn.execute(
+            "UPDATE work_items SET lease_expires_at=? WHERE item_id=?",
+            (now + settings.WORK_LEASE_SEC, prepared["item_id"]),
+        )
+
+
+def _release(preparation_id, key, token, result):
+    with connect() as conn:
+        conn.execute(
+            "UPDATE product_submissions SET claim_token=NULL,claim_expires_at=NULL,result_json=? WHERE preparation_id=? AND request_key=? AND claim_token=?",
+            (
+                json.dumps(result, ensure_ascii=False)
+                if result and result.get("outcome") in {"published", "draft_reported"}
+                else None,
+                preparation_id,
+                key,
+                token,
+            ),
+        )
+
+
+def _active_product_attempt(owner, product_id):
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT a.draft_id FROM draft_publish_attempts a JOIN draft_products p ON p.draft_id=a.draft_id "
+            "WHERE p.owner=? AND p.product_id=? AND a.status IN ('publishing','uncertain') LIMIT 1",
+            (owner, product_id),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+async def submit(
+    principal,
+    cookies,
+    preparation_id,
+    mode,
+    *,
+    record=None,
+    body_wikitext="",
+    full_wikitext="",
+    draft_id="",
+    source_review=None,
+    reviews=None,
+    related=None,
+    idempotency_key,
+):
+    if mode not in {"draft", "publish"}:
+        raise ValueError("invalid_submission_mode")
+    if not idempotency_key.strip() or len(idempotency_key) > 160:
+        raise ValueError("idempotency_key_required")
+    prepared = await run_sync(_load, principal, preparation_id)
+    args = {
+        "mode": mode,
+        "record": record,
+        "body": body_wikitext,
+        "full": full_wikitext,
+        "draft": draft_id,
+        "sources": source_review,
+        "reviews": reviews,
+        "related": related,
+    }
+    fingerprint = store.digest(args)
+    token, previous = await run_sync(_claim, preparation_id, idempotency_key, fingerprint)
+    if previous:
+        return previous
+    key = preparation_id + ":" + idempotency_key
+    result = None
+    try:
+        result = await _submit(
+            principal, cookies, prepared, mode, args, key, idempotency_key, token
+        )
+        return result
+    finally:
+        # Partial failures remain resumable with the exact same arguments. Successful
+        # historical results are immutable, even if another preparation later edits.
+        await run_sync(_release, preparation_id, idempotency_key, token, result)
+
+
+async def _submit(principal, cookies, p, mode, args, step_key, key, token):
+    owner, product = principal.username, p["product"]
+    product_id = product["product_id"]
+    parked = bool(args["draft"] and not args["record"] and not args["body"] and not args["full"])
+    if args["draft"] and not parked:
+        raise ValueError("saved_draft_cannot_be_combined_with_new_content")
+
+    async def pulse():
+        await run_sync(_pulse, owner, p, key, token, parked=parked)
+
+    def checkpoint(action, response=None):
+        return store.request_checkpoint(owner, action, step_key, store.digest(args), response)
+
+    cached_draft = await run_sync(checkpoint, "submit_draft")
+    if cached_draft and mode == "draft":
+        current = await run_sync(work.context, owner, p["item_id"], p["run_id"])
+        completion = current["completion"]
+        current_record = await run_sync(store.get_product_record, product_id, owner)
+        if (
+            current["item"]["state"] == "awaiting_approval"
+            and current["item"]["draft_id"] == cached_draft["draft_id"]
+            and completion
+            and current_record
+            and completion.get("outcome") == "draft_reported"
+            and completion.get("record_hash") == current_record["record_hash"]
+            and completion.get("content_hash") == cached_draft["content_hash"]
+            and completion.get("policy_version") == EDITORIAL_POLICY_VERSION
+            and completion.get("schema_version") == PRODUCT_SCHEMA_VERSION
+        ):
+            return {**completion, "item": current["item"], "already": True}
+    revalidated = await run_sync(checkpoint, "submit_revalidated")
+    recovery_id = (
+        (revalidated or {}).get("draft_id") or args["draft"] or (cached_draft or {}).get("draft_id")
+    )
+    active = await run_sync(_active_product_attempt, owner, product_id)
+    if active and active["draft_id"] != recovery_id:
+        return {
+            "outcome": "blocked",
+            "error_code": "publication_in_progress",
+            "draft_id": active["draft_id"],
+            "next_action": "recover the existing submission; do not create another draft",
+        }
+    previous = await run_sync(store.get_publication, recovery_id) if recovery_id else None
+    if recovery_id and mode == "publish" and (active or previous):
+        recovery = await run_sync(publication_store.draft_for, principal, recovery_id)
+        link = await run_sync(store.draft_product, recovery_id, owner)
+        if (
+            not recovery
+            or not link
+            or link["product_id"] != product_id
+            or recovery["page_title"] != p["page_title"]
+        ):
+            raise ValueError("product_draft_identity_conflict")
+        if not previous:
+            await pulse()
+        published = await publication.publish(
+            principal, recovery_id, recovery["content_hash"], cookies, host_action=True
+        )
+        if published.get("published"):
+            item = await run_sync(
+                work.finish, owner, p["item_id"], p["run_id"], "published", recovery_id
+            )
+            return {**published, "item": item, "product_id": product_id}
+        return {**published, "product_id": product_id}
+
+    if args["draft"]:
+        if not parked:
+            raise ValueError("saved_draft_cannot_be_combined_with_new_content")
+        draft = await run_sync(publication_store.draft_for, principal, args["draft"])
+        link = await run_sync(store.draft_product, args["draft"], owner)
+        if (
+            not draft
+            or not link
+            or link["product_id"] != product_id
+            or draft["page_title"] != p["page_title"]
+        ):
+            raise ValueError("product_draft_identity_conflict")
+        saved = await run_sync(store.get_product_record, product_id, owner)
+        if (
+            not saved
+            or saved["record_hash"] != link["record_hash"]
+            or saved["record_hash"] != p["record_hash"]
+        ):
+            raise ValueError("record_version_conflict")
+    else:
+        await pulse()
+        record = args["record"]
+        if (
+            not isinstance(record, dict)
+            or record.get("product_id") != product_id
+            or any(
+                identity_key(record.get(k) or "") != identity_key(product[k])
+                for k in ("category", "manufacturer", "model", "product_id")
+            )
+        ):
+            raise ValueError("product_identity_conflict")
+        if p["page_mode"] == "new" and args["full"]:
+            raise ValueError("new_product_requires_body_wikitext")
+        saved = await run_sync(checkpoint, "submit_record")
+        if not saved:
+            snapshot = await run_sync(get_page_snapshot, p["page_title"], wiki_cookies=cookies)
+            if (
+                snapshot.exists != (p["page_mode"] == "edit")
+                or snapshot.revision_id != p["base_revision_id"]
+            ):
+                return {"outcome": "review", "error_code": "wiki_revision_conflict"}
+            saved = await run_sync(
+                saving.save_record,
+                owner,
+                cookies,
+                record,
+                wiki_title=p["page_title"],
+                expected_record_hash=p["record_hash"],
+                idempotency_key=step_key,
+                expected_wiki_revision_id=p["base_revision_id"],
+            )
+            if not saved.get("saved"):
+                return saved
+            await run_sync(checkpoint, "submit_record", saved)
+        await pulse()
+        draft = cached_draft
+        if not draft:
+            full = args["full"]
+            if p["page_mode"] == "edit" and not full:
+                full = generate_wikitext(
+                    saved["template"], saved["infobox_fields"], args["body"].strip()
+                )
+            draft = await run_sync(
+                saving.save_draft,
+                principal,
+                cookies,
+                page_title=p["page_title"],
+                mode=p["page_mode"],
+                template_name=saved["template"],
+                fields=saved["infobox_fields"],
+                body_wikitext=args["body"],
+                full_wikitext=full,
+                base_revision_id=p["base_revision_id"],
+                product_id=product_id,
+                record_hash=saved["record_hash"],
+                idempotency_key=step_key,
+                sources=record.get("sources", []),
+                related=args["related"],
+            )
+            if not draft.get("saved"):
+                return {**draft, "product_id": product_id, "record_hash": saved["record_hash"]}
+            await run_sync(checkpoint, "submit_draft", draft)
+    await pulse()
+    stored_draft = await run_sync(store.get_draft, draft["draft_id"], owner)
+    if (
+        stored_draft["policy_version"] != EDITORIAL_POLICY_VERSION
+        or stored_draft["schema_version"] != PRODUCT_SCHEMA_VERSION
+    ):
+        draft = await run_sync(
+            draft_management.revalidate,
+            principal,
+            draft["draft_id"],
+            draft["content_hash"],
+            cookies,
+            idempotency_key=step_key + ":revalidate",
+            product_id=product_id,
+            record_hash=saved["record_hash"],
+        )
+        await run_sync(checkpoint, "submit_revalidated", draft)
+        await pulse()
+    completion = await run_sync(
+        workflow.complete,
+        owner,
+        product_id,
+        draft["draft_id"],
+        saved["record_hash"],
+        draft["content_hash"],
+        source_review=args["sources"],
+        reviews=args["reviews"],
+        wiki_cookies=cookies,
+    )
+    if completion["outcome"] != "draft_reported":
+        return completion
+    if mode == "draft":
+        item = await run_sync(
+            work.finish, owner, p["item_id"], p["run_id"], "draft_reported", draft["draft_id"]
+        )
+        return {**completion, "item": item}
+    await pulse()
+    published = await publication.publish(
+        principal, draft["draft_id"], draft["content_hash"], cookies, host_action=True
+    )
+    if not published.get("published"):
+        return {**published, "product_id": product_id, "record_hash": saved["record_hash"]}
+    item = await run_sync(
+        work.finish, owner, p["item_id"], p["run_id"], "published", draft["draft_id"]
+    )
+    return {**published, "item": item, "product_id": product_id}

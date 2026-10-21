@@ -73,7 +73,7 @@
           <label>비교할 Record<select bind:value={workspace.selectedRecordId} onchange={() => { workspace.recordCompared = false; }}><option value="">선택하지 않음</option>{#each workspace.recordChoices as candidate}<option value={candidate.product_id}>{candidate.product_id}</option>{/each}</select></label>
           <pre>{JSON.stringify({ infobox: workspace.draft.infobox_original, record: workspace.selectedRecord }, null, 2)}</pre>
           <label><input type="checkbox" bind:checked={workspace.recordCompared} disabled={!workspace.selectedRecord} /> 이 Record의 제품 동일성과 내용을 비교했습니다. 선택한 hash로 새 검증 버전에 연결합니다.</label>
-          <p>확인 후 ‘최신 정책으로 재검증’을 누르세요. 내용·Record가 바뀌면 새 검토 증거가 필요할 수 있습니다.</p>
+          <p>확인 후 ‘최신 정책으로 재검증’을 누르세요. 내용·Record가 바뀌면 최신 버전과 다시 비교합니다. 별도 검토 설명은 필요하지 않습니다.</p>
         </details>
       {/if}
       {#if workspace.draft.publication_attempt?.error_code}<p>게시 시도: {workspace.draft.publication_attempt.status} · {workspace.draft.publication_attempt.error_code}. ‘게시 확인·재시도’는 먼저 실제 게시 이력을 확인합니다.</p>{/if}

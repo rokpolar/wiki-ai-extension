@@ -93,6 +93,20 @@ CREATE TABLE IF NOT EXISTS pipeline_requests (
     fingerprint TEXT NOT NULL, response_json TEXT NOT NULL,
     PRIMARY KEY(owner, action, request_key)
 );
+CREATE TABLE IF NOT EXISTS product_preparations (
+    preparation_id TEXT PRIMARY KEY, owner TEXT NOT NULL, run_key TEXT NOT NULL,
+    target_key TEXT NOT NULL, payload_json TEXT NOT NULL, created_at REAL NOT NULL,
+    UNIQUE(owner, run_key, target_key)
+);
+CREATE TABLE IF NOT EXISTS product_contract_receipts (
+    owner TEXT NOT NULL, run_key TEXT NOT NULL, contract_key TEXT NOT NULL,
+    PRIMARY KEY(owner, run_key, contract_key)
+);
+CREATE TABLE IF NOT EXISTS product_submissions (
+    preparation_id TEXT NOT NULL, request_key TEXT NOT NULL, fingerprint TEXT NOT NULL,
+    claim_token TEXT, claim_expires_at REAL, result_json TEXT,
+    PRIMARY KEY(preparation_id, request_key)
+);
 CREATE TABLE IF NOT EXISTS draft_fingerprints (
     owner TEXT NOT NULL, fingerprint TEXT NOT NULL, draft_id TEXT NOT NULL,
     PRIMARY KEY(owner, fingerprint)
@@ -152,6 +166,15 @@ CREATE TABLE IF NOT EXISTS work_items (
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS work_runs (
+    run_id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    item_ids_json TEXT NOT NULL,
+    parameters_json TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    UNIQUE(owner, request_key)
+);
 CREATE TABLE IF NOT EXISTS orphan_uploads (
     record_id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,
@@ -196,6 +219,18 @@ def initialize(conn):
     for name, declaration in _IMAGE_COLUMNS.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE image_candidates ADD COLUMN {name} {declaration}")
+    work_columns = {row[1] for row in conn.execute("PRAGMA table_info(work_items)")}
+    for name in ("owner", "run_id"):
+        if name not in work_columns:
+            conn.execute(f"ALTER TABLE work_items ADD COLUMN {name} TEXT")
+    # Preserve prior account ownership when upgrading a previously leased queue.
+    conn.execute(
+        "UPDATE work_items SET owner=lease_owner WHERE owner IS NULL AND lease_owner IS NOT NULL"
+    )
+    conn.execute(
+        "UPDATE work_items SET owner=(SELECT owner FROM drafts WHERE drafts.draft_id=work_items.draft_id) "
+        "WHERE owner IS NULL AND draft_id IS NOT NULL"
+    )
     _migrate_pipeline(conn)
     initialize_publication(conn)
     conn.commit()

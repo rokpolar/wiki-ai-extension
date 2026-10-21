@@ -43,6 +43,16 @@ SOURCE = {
         "kind": {"enum": list(SOURCE_KINDS)},
         "read_method": {"enum": ["mcp", "browser", "other"]},
         "read_status": {"enum": ["observed", "client_reported", "failed"]},
+        "alternate_read": {
+            "type": "object",
+            "required": ["method", "tool", "evidence"],
+            "properties": {
+                "method": {"enum": ["mcp", "browser"]},
+                "tool": TEXT,
+                "evidence": TEXT,
+            },
+            "additionalProperties": False,
+        },
         "applies_to": {
             "type": "object",
             "required": ["model"],
@@ -80,20 +90,24 @@ def fact_schema(spec, require_sources=True):
         required = ["items"]
         props["items"] = {
             "type": "array",
-            "items": fact_schema(spec["item"], require_sources=False),
+            "items": (
+                {"anyOf": [TEXT, fact_schema(spec["item"], require_sources=False)]}
+                if spec["item"]["kind"] == "text"
+                else fact_schema(spec["item"], require_sources=False)
+            ),
         }
     elif kind == "enum":
         props["value"] = {"enum": list(spec["choices"])}
     elif kind == "bool":
         props["value"] = {"type": "boolean"}
     elif kind in {"text", "date"}:
-        props["value"] = {"type": "string", "maxLength": 80, "pattern": r"^[^\n\r]*$"}
+        props["value"] = {"type": "string"}
     elif kind == "price":
         required = ["amount", "currency", "region", "as_of"]
         props.update(amount=deepcopy(NUMBER), currency=TEXT, region=TEXT, as_of=TEXT)
     elif kind == "warranty":
-        required = ["years", "region"]
-        props.update(years=deepcopy(NUMBER), region=TEXT)
+        required = ["years"]
+        props.update(years=deepcopy(NUMBER), region={"type": ["string", "null"]})
     elif kind == "mount":
         required = ["position", "size", "count"]
         props.update(

@@ -9,7 +9,6 @@ import pytest
 
 from app.collection import queue
 from app.collection.collector import collect, mention_rows, post_status_counts
-from app.collection.eligibility import case_eligibility, component_eligibility
 from app.collection.mentions import extract_mentions, score
 from app.core.config import settings
 from app.integrations.dcinside.errors import DcFetchError
@@ -46,30 +45,6 @@ def _collect(client, **kwargs):
         now=NOW,
         sleep=lambda _seconds: None,
         **kwargs,
-    )
-
-
-# ─── 대상 판정 ─────────────────────────────────────────────────────────────
-
-
-def test_case_volume_size_is_not_disqualifying_but_method_mismatch_requires_review():
-    assert case_eligibility(15.0, "external_box")["status"] == "eligible"
-    assert case_eligibility(15.01, "external_box")["status"] == "eligible"
-    assert case_eligibility(26.3, "manufacturer_stated")["status"] == "eligible"
-    assert case_eligibility(None, "external_box")["status"] == "review"
-    mismatch = case_eligibility(9.95, "external_box", (200, 300, 400))
-    assert mismatch["status"] == "review"
-    assert "L" in mismatch["reason"]
-
-
-def test_gpu_is_not_excluded_by_slot_count_alone():
-    assert (
-        component_eligibility("gpu", sff_build_posts=1, official_sff_use=False)["status"]
-        == "eligible"
-    )
-    assert (
-        component_eligibility("gpu", sff_build_posts=0, official_sff_use=False)["status"]
-        == "review"
     )
 
 

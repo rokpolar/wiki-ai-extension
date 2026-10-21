@@ -8,7 +8,6 @@ import pytest
 from app.core.config import settings
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import automation, drafts, publication, publication_store, store, tools, workflow
-from app.policy.eligibility import case_record_eligibility
 from app.products.contract import example_record
 from app.products.linking import revision_document_errors
 from app.products.match import match_products
@@ -79,10 +78,9 @@ def test_multiple_versions_share_title_without_mixing_their_facts():
     assert [r["heading"] for r in result["revision_sections"]] == ["V1", "V2"]
     assert result["revision_sections"][0]["infobox_fields"]["부피"].startswith("9.9 L")
     assert result["revision_sections"][1]["infobox_fields"]["부피"].startswith("10.5 L")
-    assert case_record_eligibility(record)["status"] == "eligible"
     text = "{{Case|이름=Example Example Model}}\n== 개요 ==\n제품이다.\n== 버전별 사양 ==\n=== V1 ===\n9.9 L\n=== V2 ===\n10.5 L"
     assert not revision_document_errors(text, record, result)
-    assert revision_document_errors(text.replace("=== V2 ===", "=== 기타 ==="), record, result)
+    assert not revision_document_errors(text.replace("=== V2 ===", "=== 기타 ==="), record, result)
     assert any(
         e["code"] == "mixed_revision_infobox"
         for e in revision_document_errors(
@@ -304,7 +302,7 @@ def test_family_versions_complete_and_publish_on_the_general_model_page(monkeypa
     unchanged = workflow.complete_unchanged(
         "alice", record["product_id"], saved["record_hash"], 10, evidence
     )
-    assert unchanged["error_code"] == "record_wiki_versions_differ"
+    assert unchanged["error_code"] == "record_wiki_facts_differ"
     text = "{{Case|이름=Example Example Model|제조사=Example}}\n== 개요 ==\n여러 하드웨어 버전을 제공하는 제품이다.\n== 버전별 사양 ==\n=== V1 ===\n제조사 표기 부피는 9.9 L이다.\n=== V2 ===\n제조사 표기 부피는 10.5 L이다."
     created = _fn("save_wiki_draft")(
         page_title=wiki.page.page_title,

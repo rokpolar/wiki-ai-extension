@@ -1,0 +1,469 @@
+"""Integrated Work submissions: real storage/validation/publication, fake wiki transport."""
+
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
+import pytest
+
+from app.collection import queue, work
+from app.integrations.mediawiki.revisions import PageSnapshot
+from app.plugin import product_pipeline as pipeline
+from app.plugin import publication, store
+from app.products.contract import example_record, record_schema
+from app.products.record import normalize_record
+from tests.test_policy_drafts import _draft_env, _fn, _Wiki
+from tests.test_record_contract import case_record
+
+BODY = "== 개요 ==\n소형 케이스이다.\n== 상세 ==\n공식 부피는 11.5 L이다.<ref>https://maker.example/sg13</ref>\n== 각주 ==\n<references />"
+EVIDENCE = [
+    {
+        "source_ids": ["s1"],
+        "evidence": "Compared the model and 11.5 L volume with the official specifications.",
+    }
+]
+
+
+def configure(monkeypatch, *, exists=False):
+    wiki = _Wiki(
+        PageSnapshot(
+            "SilverStone SG13",
+            exists,
+            5 if exists else None,
+            "t",
+            "{{Case|이름=SilverStone SG13}}\n" + BODY if exists else "",
+            "u",
+        )
+    )
+    _draft_env(monkeypatch, wiki)
+    monkeypatch.setattr(pipeline, "get_page_snapshot", wiki.snapshot)
+    monkeypatch.setattr(
+        pipeline,
+        "find_product_pages",
+        lambda **kw: {
+            "exact_match": {"page_title": wiki.page.page_title} if exists else None,
+            "probable_matches": [],
+            "search_complete": True,
+            "match_status": "candidate_found" if exists else "no_match",
+        },
+    )
+    return wiki
+
+
+def prepare():
+    return _fn("prepare_product")("case", "SilverStone", "SG13", "test-run")
+
+
+def submit(p, mode="draft", **overrides):
+    record = case_record()
+    record["fields"]["volume_method"] = {"value": "manufacturer_stated"}
+    args = dict(
+        preparation_id=p["preparation_id"],
+        mode=mode,
+        idempotency_key="submission",
+        record=record,
+        body_wikitext=BODY,
+        source_review=EVIDENCE,
+    )
+    return asyncio.run(_fn("submit_product")(**{**args, **overrides}))
+
+
+def test_two_calls_finish_private_draft_and_retry_without_more_saves(monkeypatch):
+    wiki = configure(monkeypatch)
+    p = prepare()
+    assert p["prepared"] and p["contract_included"] and p["profile"]["username"] == "alice"
+    assert prepare()["preparation_id"] == p["preparation_id"]
+    assert "schema" not in prepare() and "policy" not in prepare()
+    result = submit(p)
+    assert result["outcome"] == "draft_reported", result
+    assert result["item"]["state"] == "awaiting_approval"
+    assert result["item"]["lease_owner"] is None
+    assert result["preview"]["validation"]["warnings"]
+    assert wiki.saved == []
+    assert submit(p)["already"]
+    with store.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM drafts").fetchone()[0] == 1
+        assert conn.execute("SELECT count(*) FROM product_records").fetchone()[0] == 1
+    changed = submit(p, body_wikitext=BODY + "changed")
+    assert changed["error_code"] == "idempotency_conflict"
+
+
+def test_publish_uses_host_action_without_additional_elicitation(monkeypatch):
+    wiki = configure(monkeypatch)
+
+    async def forbidden(*args, **kwargs):
+        raise AssertionError("legacy approval path was invoked")
+
+    monkeypatch.setattr(publication, "fallback", forbidden)
+    p = prepare()
+    result = submit(p, "publish")
+    assert result["published"] and result["outcome"] == "published", result
+    assert result["published_revision_id"] == 11
+    assert result["approval_channel"] == "host_action"
+    assert result["item"]["state"] == "published"
+    assert len(wiki.saved) == 1
+    assert submit(p, "publish")["published"]
+    assert len(wiki.saved) == 1
+
+
+def test_draft_can_be_published_later_without_recreating_it(monkeypatch):
+    wiki = configure(monkeypatch)
+    p = prepare()
+    first = submit(p)
+    # A later publication prepares the current saved Record/Draft first.
+    p = _fn("prepare_product")("case", "SilverStone", "SG13", "later-publish-run")
+    result = submit(
+        p,
+        "publish",
+        record=None,
+        body_wikitext="",
+        draft_id=first["draft_id"],
+        idempotency_key="publish-saved",
+    )
+    assert result["published"], result
+    assert result["draft_id"] == first["draft_id"]
+    assert len(wiki.saved) == 1
+
+
+def test_successful_alternate_official_read_preserves_failed_fetch_metadata():
+    record = case_record()
+    record["sources"][0].update(
+        read_status="failed",
+        alternate_read={
+            "method": "browser",
+            "tool": "web.run",
+            "evidence": "The model-specific official specifications state 11.5 L.",
+        },
+    )
+    result = normalize_record(record)
+    assert result["ok"], result
+    source = result["normalized_record"]["sources"][0]
+    assert source["read_status"] == "client_reported" and source["failed_read_status"] == "failed"
+    record["sources"][0].pop("alternate_read")
+    assert not normalize_record(record)["ok"]
+
+
+def test_changed_revision_blocks_before_record_or_draft_save(monkeypatch):
+    wiki = configure(monkeypatch)
+    p = prepare()
+    wiki.page = PageSnapshot("SilverStone SG13", True, 8, "t", "human edit", "u")
+    result = submit(p, "publish")
+    assert result["error_code"] == "wiki_revision_conflict"
+    assert store.product_drafts(p["product"]["product_id"], "alice") == []
+    assert store.get_product_record(p["product"]["product_id"], "alice") is None
+    assert not wiki.saved
+
+
+def test_expired_or_reassigned_lease_cannot_save(monkeypatch):
+    configure(monkeypatch)
+    p = prepare()
+    with store.connect() as conn:
+        conn.execute("UPDATE work_items SET lease_expires_at=0")
+    work.start("alice", "other-run")
+    result = submit(p)
+    assert result["outcome"] == "review"
+    assert store.get_product_record(p["product"]["product_id"], "alice") is None
+
+
+def test_wrong_identity_and_unsourced_core_facts_block(monkeypatch):
+    wiki = configure(monkeypatch)
+    p = prepare()
+    assert (
+        submit(p, record={**case_record(), "model": "Different"})["error_code"]
+        == "product_identity_conflict"
+    )
+    record = case_record()
+    record["fields"]["volume"].pop("source_ids")
+    result = submit(p, record=record, idempotency_key="bad-source")
+    assert not result["saved"] and result["errors"]
+    assert not wiki.saved
+
+
+def test_failed_record_save_does_not_advance_the_work_item(monkeypatch):
+    configure(monkeypatch)
+    p = prepare()
+    record = case_record()
+    store.save_product_record(
+        "alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None
+    )
+    record["fields"]["volume"]["value"] = 12
+    failed = _fn("save_product_record")(record, expected_record_hash="outdated")
+    assert not failed["saved"] and failed["error_code"] == "record_version_conflict"
+    assert work.context("alice", p["item_id"], p["run_id"])["item"]["state"] == "eligible"
+
+
+def test_combined_official_review_accepts_sff_fit_without_separate_submission(monkeypatch):
+    from app.plugin import workflow
+
+    configure(monkeypatch)
+    record = example_record("cpu_cooler")
+    saved = _fn("save_product_record")(record)
+    draft = _fn("save_wiki_draft")(
+        page_title="Example Example Model",
+        mode="new",
+        template_name="CPU쿨러",
+        fields=saved["infobox_fields"],
+        body_wikitext=BODY,
+        product_id=record["product_id"],
+        record_hash=saved["record_hash"],
+    )
+    result = workflow.complete(
+        "alice",
+        record["product_id"],
+        draft["draft_id"],
+        saved["record_hash"],
+        draft["content_hash"],
+        source_review=[
+            {
+                "source_ids": ["s1"],
+                "evidence": "Read the official specs using the browser after server fetch 429.",
+                "sff_fit_evidence": "Official product description explicitly identifies it as a low-profile SFF cooler.",
+            }
+        ],
+        wiki_cookies={},
+    )
+    assert result["outcome"] == "draft_reported", result
+    assert result["server_source_verified"] is False
+
+
+def test_compact_socket_lists_and_nullable_optional_warranty_region():
+    from jsonschema import Draft202012Validator
+
+    record = example_record("cpu_cooler")
+    record["fields"]["sockets"] = {"items": ["AM4", "AM5"], "source_ids": ["s1"]}
+    record["fields"]["warranty"] = {"years": 6, "region": None, "source_ids": ["s1"]}
+    Draft202012Validator(record_schema("cpu_cooler")).validate(record)
+    result = normalize_record(record)
+    assert result["ok"], result
+    assert result["normalized_record"]["fields"]["sockets"]["items"] == [
+        {"value": "AM4"},
+        {"value": "AM5"},
+    ]
+    assert result["infobox_fields"]["보증기간"] == "6년"
+    record["fields"]["sockets"] = {"state": "unknown"}
+    normalized = normalize_record(record)["normalized_record"]
+    assert normalized["fields"]["sockets"] == {"state": "unknown"}
+    assert normalize_record(normalized)["ok"]
+
+
+def test_legacy_invalid_state_returns_allowed_next_states(monkeypatch):
+    configure(monkeypatch)
+    p = prepare()
+    result = _fn("work_update_item")(p["item_id"], "record_saved", run_id=p["run_id"])
+    assert not result["updated"]
+    assert "sourced" in result["allowed_next_states"]
+
+
+def test_submission_claim_is_serialized_and_bound_to_arguments(monkeypatch):
+    configure(monkeypatch)
+    p = prepare()
+    token, _ = pipeline._claim(p["preparation_id"], "a", "one")
+    assert token
+    assert pipeline._claim(p["preparation_id"], "b", "two")[1]["outcome"] == "in_progress"
+    with pytest.raises(ValueError, match="idempotency_conflict"):
+        pipeline._claim(p["preparation_id"], "a", "different")
+
+
+def test_prepare_unresolved_search_does_not_claim_queue(monkeypatch):
+    configure(monkeypatch)
+    monkeypatch.setattr(
+        pipeline,
+        "find_product_pages",
+        lambda **kw: {"search_complete": False, "exact_match": None, "match_status": "incomplete"},
+    )
+    assert not prepare()["prepared"]
+    assert queue.list_items() == []
+
+
+def test_record_draft_and_preview_advance_state_without_manual_updates(monkeypatch):
+    configure(monkeypatch)
+    p = prepare()
+    record = case_record()
+    record["fields"]["volume_method"] = {"value": "manufacturer_stated"}
+    saved = _fn("save_product_record")(record)
+    assert work.context("alice", p["item_id"], p["run_id"])["item"]["state"] == "sourced"
+    draft = _fn("save_wiki_draft")(
+        page_title=p["page_title"],
+        mode="new",
+        template_name="Case",
+        fields=saved["infobox_fields"],
+        body_wikitext=BODY,
+        product_id=record["product_id"],
+        record_hash=saved["record_hash"],
+    )
+    item = work.context("alice", p["item_id"], p["run_id"])["item"]
+    assert item["state"] == "drafted" and item["draft_id"] == draft["draft_id"]
+    _fn("complete_product_draft")(
+        record["product_id"],
+        draft["draft_id"],
+        saved["record_hash"],
+        draft["content_hash"],
+        EVIDENCE,
+    )
+    assert work.context("alice", p["item_id"], p["run_id"])["item"]["state"] == "validated"
+
+
+@pytest.mark.parametrize("mode", ["draft", "publish"])
+def test_lost_final_response_recovers_completed_evidence_without_more_writes(monkeypatch, mode):
+    wiki = configure(monkeypatch)
+    p = prepare()
+    first = submit(p, mode)
+    with store.connect() as conn:
+        conn.execute("UPDATE product_submissions SET result_json=NULL")
+        if mode == "publish":
+            conn.execute("UPDATE work_items SET state='validated',lease_expires_at=0")
+    resumed = submit(p, mode)
+    assert resumed["outcome"] == first["outcome"], resumed
+    assert resumed["draft_id"] == first["draft_id"]
+    assert len(wiki.saved) == (1 if mode == "publish" else 0)
+
+
+def test_uncertain_publication_recovers_exact_submission_and_blocks_new_draft(monkeypatch):
+    from app.plugin import drafts
+
+    wiki = configure(monkeypatch)
+    calls = []
+
+    def unavailable(*args, **kwargs):
+        calls.append(1)
+        raise ConnectionError("response lost before confirmation")
+
+    monkeypatch.setattr(drafts, "create_page", unavailable)
+    p = prepare()
+    first = submit(p, "publish")
+    assert not first["published"]
+    second = submit(p, "publish")
+    assert not second["published"] and second["draft_id"] == first["draft_id"]
+    replacement = submit(p, "publish", idempotency_key="replacement", body_wikitext=BODY + "\nnew")
+    assert replacement["error_code"] == "publication_in_progress"
+    with store.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM drafts").fetchone()[0] == 1
+    assert len(calls) == 1 and not wiki.saved
+
+
+def test_real_permission_denial_never_completes_as_published(monkeypatch):
+    from app.integrations.mediawiki.errors import WikiPermissionError
+    from app.plugin import drafts
+
+    configure(monkeypatch)
+
+    def denied(*args, **kwargs):
+        raise WikiPermissionError("protected page")
+
+    monkeypatch.setattr(drafts, "create_page", denied)
+    p = prepare()
+    result = submit(p, "publish")
+    assert not result["published"] and result["outcome"] == "permission_denied"
+    assert work.context("alice", p["item_id"], p["run_id"])["item"]["state"] == "validated"
+    assert store.get_publication(result["draft_id"]) is None
+
+
+def test_revision_changes_after_preview_block_the_actual_publish(monkeypatch):
+    from app.plugin import workflow
+
+    wiki = configure(monkeypatch)
+    original = workflow.complete
+
+    def changed_after_preview(*args, **kwargs):
+        result = original(*args, **kwargs)
+        wiki.page = PageSnapshot("SilverStone SG13", True, 9, "t", "human edit", "u")
+        return result
+
+    monkeypatch.setattr(workflow, "complete", changed_after_preview)
+    result = submit(prepare(), "publish")
+    assert not result["published"] and result["error_code"] == "stale"
+    assert not wiki.saved
+
+
+def test_example_pages_do_not_become_exact_product_matches(monkeypatch):
+    from app.products import search
+
+    monkeypatch.setattr(search, "product_title_index", lambda: (["TestCPU쿨러"], True, None))
+    monkeypatch.setattr(search, "search_product_titles", lambda q: (["TestCPU쿨러"], True))
+    monkeypatch.setattr(
+        search,
+        "get_pages_wikitext",
+        lambda names: {
+            title: "{{CPU쿨러|이름=Noctua NH-L12S|제조사=Noctua}}"
+            if title == "TestCPU쿨러"
+            else None
+            for title in names
+        },
+    )
+    result = search.find_product_pages(product_name="NH-L12S", manufacturer="Noctua")
+    assert result["exact_match"] is None and not result["probable_matches"]
+    assert result["excluded_example_titles"] == ["TestCPU쿨러"]
+    assert result["match_status"] == "no_match" and result["search_complete"]
+    assert not search.is_example_title("TestLab Pro")
+
+
+def test_concurrent_integrated_submissions_write_only_once(monkeypatch):
+    from app.plugin import saving
+
+    wiki = configure(monkeypatch)
+    p = prepare()
+    entered, release = Event(), Event()
+    original = saving.save_record
+
+    def slow_save(*args, **kwargs):
+        entered.set()
+        assert release.wait(3)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(saving, "save_record", slow_save)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(submit, p, "publish")
+        try:
+            assert entered.wait(2)
+            second = submit(p, "publish")
+            assert second["outcome"] == "in_progress"
+        finally:
+            release.set()
+        assert first.result(timeout=4)["published"]
+    assert len(wiki.saved) == 1
+
+
+def test_auth_failure_and_account_switch_cannot_submit(monkeypatch):
+    from app.plugin import tools
+    from app.plugin.principal import DraftPrincipal
+
+    configure(monkeypatch)
+    p = prepare()
+    monkeypatch.setattr(
+        tools,
+        "_draft_principal",
+        lambda session: DraftPrincipal("alice", "other-wiki", 2, "other-account"),
+    )
+    assert submit(p)["outcome"] == "permission_denied"
+    assert store.get_product_record(p["product"]["product_id"], "alice") is None
+    monkeypatch.setattr(tools, "get_access_token", lambda: None)
+    assert not prepare()["prepared"]
+    assert submit(p)["outcome"] == "permission_denied"
+
+
+def test_existing_page_can_publish_under_normal_wiki_permission(monkeypatch):
+    from app.plugin import drafts
+
+    wiki = configure(monkeypatch, exists=True)
+    monkeypatch.setattr(drafts, "update_page", wiki.create)
+    p = prepare()
+    result = submit(p, "publish", full_wikitext="{{Case|이름=SilverStone SG13}}\n" + BODY)
+    assert result["published"], result
+    assert result["approval_channel"] == "host_action" and len(wiki.saved) == 1
+
+
+def test_same_condition_official_spec_conflict_blocks_integrated_publication(monkeypatch):
+    wiki = configure(monkeypatch)
+    p = prepare()
+    record = case_record()
+    record["source_conflicts"] = [
+        {
+            "field": "volume",
+            "source_ids": ["s1"],
+            "details": "Official specs disagree for the same model and condition.",
+        }
+    ]
+    result = submit(p, "publish", record=record)
+    assert not result["saved"]
+    assert any(e["code"] == "official_spec_conflict" for e in result["errors"]), result
+    assert not wiki.saved

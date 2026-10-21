@@ -1,5 +1,6 @@
 """Bounded, paginated title recall; incomplete searches never become definite no-match."""
 
+import re
 from threading import Lock
 from time import monotonic
 
@@ -15,6 +16,18 @@ _CACHE = {}
 _LOCK = Lock()
 _COMPLETE_TTL = 300
 _PARTIAL_TTL = 30
+
+
+def is_example_title(title):
+    """Explicit fixture/sandbox titles only; do not reject brands such as TestLab."""
+    return bool(
+        re.match(
+            r"^(?:(?:test|테스트|예제|샌드박스)(?:\s*[:/_-]\s*|\s+|$)|"
+            r"Test(?:CPU쿨러|Case|케이스|GPU|메인보드|파워|RAM)(?:\d*|\s.*)$)",
+            title,
+            re.I,
+        )
+    )
 
 
 class _SearchPageError(Exception):
@@ -157,7 +170,8 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
             for n in names or [""]
         ):
             titles.append(title)
-    titles = list(dict.fromkeys(titles))
+    excluded = [title for title in dict.fromkeys(titles) if is_example_title(title)]
+    titles = [title for title in dict.fromkeys(titles) if not is_example_title(title)]
 
     def rank(title):
         scores = [
@@ -234,4 +248,5 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
         "search_errors": errors,
         "limited": limited or not index_complete,
         "candidate_count": len(candidates),
+        "excluded_example_titles": excluded,
     }

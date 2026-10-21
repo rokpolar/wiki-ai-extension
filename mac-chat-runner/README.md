@@ -1,5 +1,9 @@
 # Mac Firefox seed draft runner
 
+ChatGPT Work에서 실행하려면 [Work 자동화 안내](../docs/work-automation.md)를 따른다.
+`export_work.py --state ... --output ...`으로 기존 장부의 pending 제품만 옮길 수 있다.
+아래 Firefox 실행기는 일반 Chat용이며 Work 실행과 동시에 같은 제품을 처리하지 않는다.
+
 Firefox의 로그인된 ChatGPT와 연결된 SFFWiki MCP를 사용해 Excel seed를 한 제품씩 조사한다. 신규 문서는 비공개 초안으로 저장하고, 서버가 허용한 계정은 기존 제품 문서를 자동 수정·게시한다. 현재 seed 목록에는 105개 제품이 있다.
 
 ```text

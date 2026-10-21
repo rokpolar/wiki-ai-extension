@@ -1,6 +1,11 @@
 # 단일 제품 자동 작성·수정 계약과 변경 기록
 
-MCP 서버 0.6.0, Product Schema / Editorial Policy 2026-10-20.1.
+MCP 서버 0.9.0, Product Schema 2026-10-21.2 / Editorial Policy 2026-10-21.1.
+
+현재 권장 흐름은 `prepare_product` → 공식 자료 조사·작성 → `submit_product(mode="publish"|"draft")`다.
+계정·계약·중복 문서·기존 상태를 묶어 조회하고, 서버가 저장·Preview·검증·요청한 게시·Work 완료와
+상태/임대 갱신을 처리한다. 통합 게시에서는 호스트의 실행 확인을 사용하며 추가 서버 승인을 요구하지
+않는다. 아래 분리 도구 계약은 기존 클라이언트용이다. [Work 계약](work-automation.md)을 참고한다.
 
 비공개 초안 조회·승인·게시 복구 계약은 [draft-publication.md](draft-publication.md)를 참고한다. `draft_reported`는 게시 성공이 아니다.
 배포 후 `get_profile.server_version`, `build_commit`, `tool_contract_hash`로 실제 프로세스를 확인한다.
@@ -19,7 +24,7 @@ MCP 서버 0.6.0, Product Schema / Editorial Policy 2026-10-20.1.
 - 검색: 최대 8개의 후보에서 조기 중단했고, 토큰 포함률 1을 이름 동등성으로 사용했다. 직접 제목 조회, 본문 네임스페이스 제목 색인(페이지네이션, 5분 캐시, 최대 10,000개), 검색 API 페이지네이션(질의당 최대 200개)을 결합했다. 본문 조회 후보는 최대 100개이며 제한/실패를 숨기지 않는다. 정확한 전체 이름 후보가 부분 이름 후보보다 먼저 선택된다. 인포박스는 첫 제품 틀의 AST를 읽는다.
 - Record: category 누락은 예외였고 숫자/출처/목록 객체 및 configuration의 형식 검사에 누락이 있었다. 공통 정의에서 JSON Schema와 예제를 만들고 같은 스키마로 실행 검증한다. 유한 숫자, boolean/integer, 달력 날짜, 단위, 출처의 모델/revision, 중복 source_id, 순환 계산을 검사한다.
 - 저장: 무조건 upsert와 매번 새 Draft ID 생성이 원인이었다. 원문 이력, 비교 hash, SQLite 트랜잭션, 재시도 키 및 동일 전체 입력의 Draft 지문을 추가했다. 다른 알려진 모델/revision으로 같은 Record ID를 바꾸는 요청도 거절한다.
-- 검토: 모든 초안에 붙던 일반 출처 안내는 `info`로 옮겼다. warning은 비차단이며 구체적인 review_item은 근거와 해결 상태를 기록한다. 모델의 검토는 `client_reviewed`이고 서버가 사실을 확인한 것이 아니다.
+- 검토: 모든 초안에 붙던 일반 출처 안내는 `info`로 옮겼다. 문체 warning은 비차단이며 항목별 해명을 요구하지 않는다. 선택적 검토 기록만 `client_reviewed`로 남기고, 없으면 `unverified`다. 서버가 사실을 확인한 것은 아니다.
 - 출처: 메뉴 전체 텍스트, 미지원 표 라벨 및 다운로드 URL이 누락됐다. 공통 본문/표/링크 추출과 응답 메타데이터를 추가했다. SSRF/TLS 방어와 403/429 등의 실패 상태를 유지한다.
 - runner: 작업 중 추가 사용자 메시지를 인식하지 못했다. 이제 즉시 보류하고 대화 URL을 보존한다. 자동 재전송이나 새 작업 탭 생성으로 복구하지 않는다.
 
@@ -36,7 +41,7 @@ MCP 서버 0.6.0, Product Schema / Editorial Policy 2026-10-20.1.
 | `backend/app/plugin/tools.py`, `workflow.py`, `diagnostics.py`, `main.py` | 계정 정체, 복구/완료 도구, 서버·계약 버전 |
 | `backend/app/sources/readable.py`, `product.py`, `backend/app/plugin/sources.py` | 본문·표·다운로드 링크·오류 메타데이터, 잘못된 링크 분리 |
 | `backend/app/content/patches.py`, `backend/app/plugin/drafts.py` | revision/hash 기반 본문 patch, 구조화 diff |
-| `backend/app/policy/validate.py`, `eligibility.py`, `editorial.py` | 경고/구체적 검토 분리, 중앙 SFF 정책 |
+| `backend/app/policy/validate.py`, `editorial.py` | 공통 내용 손실 검사와 비차단 문체 경고; SFF 판정 제거 |
 | `mac-chat-runner/SEED_PROMPT.md`, `runner.py`, `extension/content.js`, `extension/background.js` | 단일 제품 계약 지시문과 사용자 개입 시 URL 보존·정지 |
 
 ## 최초 파이프라인 구현 검사 결과 (Editorial Policy 2026-10-12.1)
@@ -74,14 +79,14 @@ backend에는 Starlette/AnyIO의 기존 deprecation 경고 1건이 있다. runne
 | `save_wiki_draft` | `product_id`, `record_hash`, `idempotency_key`, `patches`. linked Draft의 틀/제품 이름도 Record와 대조. 성공에 `saved=true`, 재사용에 `already=true` |
 | `get_product_draft_status` | `product_id` 또는 `wiki_title`로 소유자 범위에서 Record/Draft/완료 상태와 다음 단계 조회 |
 | `get_single_product_workflow` | 범주별 계정·정책·스키마·복구 단계·허용 쓰기 도구 계약을 한 번에 조회 |
-| `complete_product_draft` | 현재 Record/Draft hash를 확인하고 Preview 실행·완료 결과 기록. 위키/Work 큐는 수정하지 않음 |
+| `complete_product_draft` | 현재 Record/Draft hash를 확인하고 Preview 실행·완료 결과 기록과 활성 Work 상태 갱신. 위키는 수정하지 않음 |
 
 1. `get_single_product_workflow(category)`를 읽는다. 서버 Work ID와 seed ID를 구분한다.
 2. 검색 후보 본문과 공식 모델 자료를 읽고 정체를 확인한 뒤 다시 검색한다. incomplete는 no-match가 아니다.
 3. `get_product_draft_status(product_id)`로 저장된 단계를 확인한다. Record가 이미 있으면 비교하고 재사용한다.
 4. 스키마의 최상위 identity, fields/items/axes, sources를 사용해 `save_product_record`한다. saved/record_hash를 확인한다.
 5. `save_wiki_draft`에 실제 product_id/record_hash를 연결한다. 자동 수정이 허용된 기존 문서는 최신 base_revision_id와 전체 수정본을 사용한다. 일반 편집은 문단 patch로 기존 내용을 보존한다.
-6. `complete_product_draft`에 실제 draft/content hash와 source_review를 전달한다. 이 응답의 outcome이 실제 완료 보고 기준이다.
+6. `complete_product_draft`에 실제 draft/content hash를 전달한다. source_review는 선택이다. 이 응답의 outcome이 실제 완료 보고 기준이다.
 7. 허용된 계정의 기존 문서 edit는 `publish_wiki_draft`를 호출하고 실제 revision을 확인한다. 신규 문서는 비공개 초안으로 남긴다.
 
 ```json
@@ -117,9 +122,9 @@ backend에는 Starlette/AnyIO의 기존 deprecation 경고 1건이 있다. runne
 - Record 변경을 hash 없이 보내면 `saved=false`, `record_comparison_required`. 이전 hash이면 `record_version_conflict`. 같은 재시도 키의 다른 입력은 `idempotency_conflict`다. 새 키는 단계별로 사용하고, 응답 유실 시 기존 키/입력을 유지한다.
 - 위키 인포박스가 바뀐 Record는 `record_stale`로 거절한다. `get_wiki_page`와 `check_product_record(proposed_record)`로 현재 원문·diff를 대조한 뒤 **Record hash와 실제 expected_wiki_revision_id 둘 다** 지정해야 연결을 갱신할 수 있다. 새 revision에 자동으로 묶지 않는다.
 - `saved=true`인 오류 Draft도 비공개로 존재할 수 있다. `validation.ok`, errors와 stale을 따로 확인한다. 저장 성공은 게시 가능성이나 출처 사실 검증을 의미하지 않는다.
-- source_review는 `{source_ids:["s1"],evidence:"실제로 대조한 항목과 근거",scope:"claims"}` 형태다. 케이스가 아닌 부품은 `scope:"sff_fit"` 근거도 기록한다. 구체적 review_item에는 issue_id와 출처 근거를 연결한다. broad_rewrite는 단순 출처 선언으로 해소하지 않고 수정 범위를 줄인다.
-- 근거는 현재 Record/Draft hash와 정책/스키마 버전에 묶인다. 오류·stale·구체적인 미해결 검토가 남으면 review다. 환경/저장소 문제는 blocked이며 성공을 추정하지 않는다.
-- 기존 문서에 새 사실이 없는 경우 `complete_product_draft(no_changes=true, product_id, record_hash, wiki_revision_id, source_review)`를 사용할 수 있다. Draft 인자는 비운다. 연결된 현재 위키 revision과 구조화 사실을 대조하고, 본문 비교는 client_reviewed로 기록한다. 이 경로는 Draft나 위키 수정을 생성하지 않는다.
+- source_review와 reviews는 선택적인 감사 기록이다. SFF 적합성 판정과 필수 검토 설명, 검토 항목별 해명, 재작성 비율 검사를 제거했다. 설명이 없으면 claim_verification=unverified이고 server_source_verified=False다. 핵심 사양의 출처 연결·모델/버전 충돌은 계속 검사한다.
+- 근거는 현재 Record/Draft hash와 정책/스키마 버전에 묶인다. 실제 검증 오류나 stale 충돌이 남으면 review다. 환경/저장소 문제는 blocked이며 성공을 추정하지 않는다.
+- 기존 문서에 새 사실이 없는 경우 `complete_product_draft(no_changes=true, product_id, record_hash, wiki_revision_id)`를 사용할 수 있다. Draft 인자는 비운다. 연결된 현재 위키 revision과 구조화 사실을 대조하고, 검토 설명 없이도 완료하며 사실 검증 상태는 unverified로 남긴다. 이 경로는 Draft나 위키 수정을 생성하지 않는다.
 - `fetch_product_source`를 제품 사양/표/다운로드에 우선 사용하고 `fetch_source_url`은 일반 본문 읽기에 사용한다. 실패한 MCP 읽기는 다른 정상 읽기 경로의 성공으로 덮어쓰지 않는다. read_method/read_status로 구분한다. 매뉴얼 링크를 반환하지만 PDF 본문 parser는 포함하지 않는다.
 
 ## 문단 patch와 보존

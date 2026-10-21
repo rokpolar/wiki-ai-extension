@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 from app.core.versions import EDITORIAL_POLICY_VERSION
-from app.policy.eligibility import eligibility_document
 
 STRUCTURE = ("인포박스", "개요", "상세", "각주")
 OPTIONAL_SECTIONS = ("버전별 사양", "파생형", "변경 사항", "문제점", "같이 보기", "외부 링크")
@@ -20,19 +19,19 @@ RULES: tuple[dict, ...] = (
     },
     {
         "id": "no_task_text",
-        "text": "사용자 프롬프트, 조사 지시, 같은 대화에서 다룬 다른 제품 목록, 검색·수집·생성 과정을 본문에 넣지 않는다.",
+        "text": "사용자 프롬프트나 작업 과정은 공개 본문에서 생략하는 것을 권장한다. 문구 탐지는 참고 경고이며 게시를 차단하지 않는다.",
     },
     {
         "id": "no_author_notes",
-        "text": "'확인하지 못했으므로 기재하지 않는다' 같은 작성자 메모를 본문이나 인포박스 값에 넣지 않는다. 모르는 값은 비워 둔다.",
+        "text": "모르는 값은 비워 두고 작성자 메모는 생략하는 것을 권장한다. 메모처럼 보이는 문구나 인포박스 길이만으로 게시를 막지 않는다.",
     },
     {
         "id": "product_specific_only",
-        "text": "어떤 제품에나 붙일 수 있는 조립·구매 조언을 넣지 않는다. 제품별 사용 사례는 조건과 출처를 함께 적으면 허용한다.",
+        "text": "제품별 조건과 출처를 중심으로 작성하는 것을 권장한다. 조립·구매 조언이라는 제목만으로 별도 검토나 해명을 요구하지 않는다.",
     },
     {
         "id": "structure",
-        "text": "기본 구성은 인포박스 → 개요 → 상세 → 각주이다. 파생형·변경 사항·문제점은 실질적인 내용이 있을 때만 둔다. 한두 문장짜리 문단은 관련 문단에 합친다.",
+        "text": "인포박스 → 개요 → 상세 → 각주 구성을 권장한다. 문단 길이·순서·제목은 작성자가 정하며 경고를 없애기 위한 추가 작업을 요구하지 않는다.",
     },
     {
         "id": "no_padding",
@@ -40,11 +39,11 @@ RULES: tuple[dict, ...] = (
     },
     {
         "id": "related_pages",
-        "text": "관련 문서는 동일 시리즈·전후속·파생형 같은 관계 유형과 근거가 있을 때만 넣는다. 같은 프롬프트, 배치, 검색 결과, 게시글, 조립 사례라는 사실만으로는 넣지 않는다. 관계가 없으면 관련 문서 문단을 만들지 않는다.",
+        "text": "관련 문서는 제품과의 실제 관계를 고려해 넣는 것을 권장한다. 관계 유형·근거의 별도 제출은 선택이며 누락은 게시를 차단하지 않는다.",
     },
     {
         "id": "photos",
-        "text": "사진은 위키 파일로만 넣는다. 외부 이미지 링크를 본문 문단으로 넣지 않는다. 인포박스 사진 칸에는 파일명만 넣는다.",
+        "text": "인포박스 사진 칸에는 유효한 위키 파일명을 넣는다. 본문의 외부 이미지 링크는 참고 경고이며 이미지 업로드의 권리·파일 검사는 별도로 유지한다.",
     },
     {
         "id": "preserve_on_edit",
@@ -56,15 +55,11 @@ RULES: tuple[dict, ...] = (
     },
     {
         "id": "product_identity",
-        "text": "문서 제목과 Record의 모델은 제조사·전체 모델명으로 정한다. 같은 이름의 V1·V2·하드웨어 revision은 하나의 문서 안에 버전별 문단과 비교표로 작성한다. 공통 사양은 루트 fields, 다른 사양은 revisions의 버전별 fields/configurations에 출처와 함께 기록한다. 입력 목록에 버전이 없거나 여러 버전이 있다는 이유만으로 보류하지 않는다. 서로 다른 모델을 임의로 합치거나 버전별 수치를 공통 사양으로 섞지 않는다.",
+        "text": "문서 제목과 Record의 모델은 제조사·전체 모델명으로 정한다. 공통 사양은 루트 fields, 다른 사양은 revisions의 버전별 fields/configurations에 출처와 함께 기록한다. 버전별 본문 제목과 구성은 권장 사항이다. 서로 다른 모델을 임의로 합치거나 버전별 수치를 공통 사양으로 섞지 않는다.",
     },
     {
         "id": "official_spec_conflicts",
         "text": "서로 다른 버전의 사양 차이는 버전별 문단으로 구분한다. 같은 모델·버전·조건에 적용되는 공식 사양끼리 실제 충돌하면 source_conflicts에 근거와 차이를 기록하고 검토로 보류한다. 자동 수정·게시 허용으로 이 검증을 건너뛰지 않는다.",
-    },
-    {
-        "id": "sff_eligibility",
-        "text": "케이스 부피 15 L 이상만으로 제외하거나 보류하지 않는다. 부피의 산정 기준과 구성 조건을 보존하며, 같은 기준의 실제 충돌만 구분한다.",
     },
 )
 
@@ -76,7 +71,6 @@ def policy_document() -> dict:
         "optional_sections": list(OPTIONAL_SECTIONS),
         "relation_types": list(RELATION_TYPES),
         "rules": [dict(rule) for rule in RULES],
-        "eligibility": eligibility_document(),
         "style_reference": (
             "개요·사양·상세 설명의 역할 분리만 참고한다. 다른 사이트의 문장이나 문서를 복사하지 않는다."
         ),
@@ -84,9 +78,7 @@ def policy_document() -> dict:
 
 
 def instructions_text() -> str:
-    lines = [
-        f"Editorial policy {EDITORIAL_POLICY_VERSION} (call get_editorial_policy for details):"
-    ]
+    lines = [f"Editorial policy {EDITORIAL_POLICY_VERSION} (included by prepare_product):"]
     lines.extend(f"- [{rule['id']}] {rule['text']}" for rule in RULES)
     return "\n".join(lines)
 

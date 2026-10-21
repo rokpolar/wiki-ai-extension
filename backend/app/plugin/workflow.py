@@ -1,4 +1,4 @@
-"""Single-product checkpoints with no model, collection, Work queue, or publication calls."""
+"""Single-product checkpoints, Preview and derived Work progress. No model or wiki writes."""
 
 import difflib
 import json
@@ -6,8 +6,8 @@ import json
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.plugin import drafts as draft_service
 from app.plugin import store
-from app.policy.eligibility import case_record_eligibility
 from app.products.linking import revision_document_errors
+from app.products.normalize import identity_key
 from app.products.record import normalize_record
 
 
@@ -164,6 +164,51 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
     return result
 
 
+def optional_reviews(record, source_review=None, reviews=None):
+    """Optional audit notes never gate publication or claim independent verification."""
+    known = {s["source_id"]: s for s in record.get("sources", [])}
+    warnings = []
+
+    def accepted(entries):
+        if entries is None:
+            return []
+        if not isinstance(entries, list):
+            warnings.append(
+                {"code": "optional_review_ignored", "severity": "warning", "status": "non_blocking"}
+            )
+            return []
+        valid = []
+        for entry in entries:
+            if isinstance(entry, dict) and entry.get("scope") == "sff_fit":
+                continue  # Retired compatibility input, never an eligibility check.
+            if (
+                isinstance(entry, dict)
+                and isinstance(entry.get("evidence"), str)
+                and entry["evidence"].strip()
+                and isinstance(entry.get("source_ids"), list)
+                and entry["source_ids"]
+                and all(isinstance(i, str) and i in known for i in entry["source_ids"])
+                and all(
+                    known[i].get("read_status") != "failed"
+                    and identity_key(known[i]["applies_to"]["model"])
+                    == identity_key(record["model"])
+                    for i in entry["source_ids"]
+                )
+            ):
+                valid.append(entry)
+            else:
+                warnings.append(
+                    {
+                        "code": "optional_review_ignored",
+                        "severity": "warning",
+                        "status": "non_blocking",
+                    }
+                )
+        return valid
+
+    return accepted(source_review), accepted(reviews), warnings
+
+
 def complete(
     owner,
     product_id,
@@ -190,6 +235,7 @@ def complete(
         or stored["record_hash"] != record_hash
         or link["record_hash"] != record_hash
         or draft["content_hash"] != content_hash
+        or draft_service.content_hash(draft["wikitext"]) != content_hash
     ):
         return {
             "outcome": "review",
@@ -208,67 +254,14 @@ def complete(
         }
     preview = draft_service.preview(draft, wiki_cookies=wiki_cookies)
     revision_errors = revision_document_errors(draft["wikitext"], stored["record"], normalized)
-    known = {
-        s["source_id"]
-        for s in stored["record"].get("sources", [])
-        if isinstance(s, dict) and "source_id" in s
-    }
-
-    def evidence_valid(e):
-        return (
-            isinstance(e, dict)
-            and isinstance(e.get("evidence"), str)
-            and bool(e["evidence"].strip())
-            and isinstance(e.get("source_ids"), list)
-            and bool(e["source_ids"])
-            and all(isinstance(i, str) and i in known for i in e["source_ids"])
-            and e.get("scope", "claims") in {"claims", "sff_fit"}
-        )
-
-    source_review = source_review or []
-    reviews = reviews or []
-    if (
-        not isinstance(source_review, list)
-        or not isinstance(reviews, list)
-        or any(not evidence_valid(e) for e in [*source_review, *reviews])
-    ):
-        return {
-            "outcome": "review",
-            "error_code": "invalid_review_evidence",
-            "next_actions": ["supply evidence and existing source_ids"],
-            "last_successful_step": "draft_saved",
-        }
-    issues = {i["issue_id"]: i for i in preview["validation"]["review_items"]}
-    resolutions = {}
-    for entry in reviews:
-        issue = issues.get(entry.get("issue_id"))
-        if not issue:
-            return {
-                "outcome": "review",
-                "error_code": "unknown_review_item",
-                "last_successful_step": "draft_saved",
-            }
-        # Source evidence cannot authorize an out-of-scope rewrite.
-        if issue["code"] != "broad_rewrite":
-            resolutions[entry["issue_id"]] = entry
-    unresolved = [i for key, i in issues.items() if key not in resolutions]
-    record = stored["record"]
-    eligibility = {"status": "eligible", "reason": "Client reviewed sourced component fit"}
-    if record["category"] == "case":
-        eligibility = case_record_eligibility(record)
-    elif not any(e.get("scope") == "sff_fit" for e in source_review):
-        eligibility = {
-            "status": "review",
-            "reason": "Sourced component SFF-fit evidence not recorded",
-        }
+    source_review, reviews, review_warnings = optional_reviews(
+        stored["record"], source_review, reviews
+    )
     success = (
         normalized["ok"]
         and preview["validation"]["ok"]
         and not preview["stale"]
-        and not unresolved
         and not revision_errors
-        and any(e.get("scope", "claims") == "claims" for e in source_review)
-        and eligibility["status"] == "eligible"
     )
     result = {
         "product_id": product_id,
@@ -282,30 +275,25 @@ def complete(
         "policy_version": EDITORIAL_POLICY_VERSION,
         "schema_version": PRODUCT_SCHEMA_VERSION,
         "preview": preview,
-        "eligibility": eligibility,
         "revision_errors": revision_errors,
-        "review_items": [
-            {
-                **i,
-                "status": "resolved" if k in resolutions else "unresolved",
-                "verification": "client_reviewed" if k in resolutions else "unverified",
-            }
-            for k, i in issues.items()
-        ],
+        "review_items": [],
+        "warnings": review_warnings,
         "source_review": source_review,
         "review_evidence": reviews,
         "claim_verification": "client_reviewed" if source_review else "unverified",
         "server_source_verified": False,
-        "next_actions": []
-        if success
-        else ["resolve errors, stale revision, or concrete review/evidence gaps"],
+        "next_actions": [] if success else ["resolve validation errors or revision conflicts"],
     }
     store.save_completion(draft_id, owner, result)
+    if success:
+        from app.collection.work import saved
+
+        saved(owner, product_id, draft_id, validated=True)
     return result
 
 
 def complete_unchanged(
-    owner, product_id, record_hash, wiki_revision_id, source_review, *, wiki_cookies=None
+    owner, product_id, record_hash, wiki_revision_id, source_review=None, *, wiki_cookies=None
 ):
     """Record a current-page comparison with client evidence; create no Draft or wiki edit."""
     from app.products.linking import current_infobox
@@ -320,20 +308,7 @@ def complete_unchanged(
     normalized = normalize_record(stored["record"])
     if not normalized["ok"]:
         return {"outcome": "review", "error_code": "record_needs_review", "validation": normalized}
-    known = {s["source_id"] for s in stored["record"].get("sources", [])}
-    if (
-        not isinstance(source_review, list)
-        or not source_review
-        or any(
-            not isinstance(e, dict)
-            or not e.get("evidence")
-            or not isinstance(e.get("source_ids"), list)
-            or not e["source_ids"]
-            or any(s not in known for s in e["source_ids"])
-            for e in source_review
-        )
-    ):
-        return {"outcome": "review", "error_code": "invalid_review_evidence"}
+    source_review, _, review_warnings = optional_reviews(stored["record"], source_review)
     current = draft_service.get_page_snapshot(stored["wiki_title"], wiki_cookies=wiki_cookies)
     if (
         not current.exists
@@ -372,7 +347,8 @@ def complete_unchanged(
         "policy_version": EDITORIAL_POLICY_VERSION,
         "schema_version": PRODUCT_SCHEMA_VERSION,
         "source_review": source_review,
-        "claim_verification": "client_reviewed",
+        "claim_verification": "client_reviewed" if source_review else "unverified",
+        "warnings": review_warnings,
         "server_source_verified": False,
         "next_actions": [],
     }

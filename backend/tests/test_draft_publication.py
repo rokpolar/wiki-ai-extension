@@ -211,6 +211,9 @@ def test_record_hash_change_during_approval_is_blocked(monkeypatch):
 
     wiki, draft = prepared(monkeypatch)
     record = case_record()
+    # Bind the actual draft before exercising a later Record-hash race.
+    record.update(product_id="case:formd:t1v21", manufacturer="FormD", model="T1 V2.1")
+    record["sources"][0]["applies_to"]["model"] = record["model"]
     saved = store.save_product_record(
         "alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None
     )

@@ -1,7 +1,7 @@
 # 기존 문서·틀 마이그레이션 dry-run
 
 읽기 전용으로 만든 보고서이다. 위키 문서와 틀은 고치지 않았다.
-기존 문서를 수정할 때는 이 문서들의 원래 위반은 경고로만 다루고, 편집으로 새로 생긴 위반만 막는다.
+현재 정책에서는 문체·구성 탐지는 신규/기존 문서 모두 참고 경고이다. 아래 읽은 revision은 보존하며, 표시된 문체 항목의 심각도는 현재 기준에 맞췄다. 실제 출처·분류·파일 삭제와 파일 값 오류는 계속 검사한다.
 
 ## FormD T1 V2.1
 
@@ -26,9 +26,9 @@
 
 새 문서 기준 정책 검증 (이 문서를 지금 새로 만든다면):
 
-- 오류 `platform_section`: 출처 플랫폼만 다루는 문단: 'SFF 갤러리에서의 언급'
-- 오류 `unsupported_related`: 관계 유형과 근거가 없는 관련 문서 링크
-- 오류 `external_image_link`: 외부 이미지 링크가 본문에 있음
+- 경고 `platform_section`: 출처 플랫폼만 다루는 문단: 'SFF 갤러리에서의 언급'
+- 경고 `unsupported_related`: 관계 유형과 근거가 없는 관련 문서 링크
+- 경고 `external_image_link`: 외부 이미지 링크가 본문에 있음
 
 ## MSI MPG B650I EDGE WIFI
 
@@ -49,9 +49,9 @@
 
 새 문서 기준 정책 검증 (이 문서를 지금 새로 만든다면):
 
-- 오류 `platform_section`: 출처 플랫폼만 다루는 문단: 'SFF 갤러리에서의 언급'
-- 오류 `unsupported_related`: 관계 유형과 근거가 없는 관련 문서 링크
-- 오류 `external_image_link`: 외부 이미지 링크가 본문에 있음
+- 경고 `platform_section`: 출처 플랫폼만 다루는 문단: 'SFF 갤러리에서의 언급'
+- 경고 `unsupported_related`: 관계 유형과 근거가 없는 관련 문서 링크
+- 경고 `external_image_link`: 외부 이미지 링크가 본문에 있음
 
 ## Thermalright AXP90-X47 FULL
 
@@ -72,9 +72,9 @@
 
 새 문서 기준 정책 검증 (이 문서를 지금 새로 만든다면):
 
-- 오류 `platform_section`: 출처 플랫폼만 다루는 문단: 'SFF 갤러리에서의 언급'
-- 오류 `author_note`: 작성자 메모나 작업 과정이 본문에 있음
-- 오류 `external_image_link`: 외부 이미지 링크가 본문에 있음
+- 경고 `platform_section`: 출처 플랫폼만 다루는 문단: 'SFF 갤러리에서의 언급'
+- 경고 `author_note`: 작성자 메모나 작업 과정이 본문에 있음
+- 경고 `external_image_link`: 외부 이미지 링크가 본문에 있음
 
 ## Phanteks T30-120
 
@@ -100,8 +100,8 @@
 
 새 문서 기준 정책 검증 (이 문서를 지금 새로 만든다면):
 
-- 오류 `platform_section`: 출처 플랫폼만 다루는 문단: 'SFF 갤러리에서의 언급'
-- 오류 `external_image_link`: 외부 이미지 링크가 본문에 있음
+- 경고 `platform_section`: 출처 플랫폼만 다루는 문단: 'SFF 갤러리에서의 언급'
+- 경고 `external_image_link`: 외부 이미지 링크가 본문에 있음
 
 # TemplateData 개선안
 

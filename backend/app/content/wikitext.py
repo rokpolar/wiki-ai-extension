@@ -157,17 +157,6 @@ def fill_empty_infobox_params(
     return set_infobox_params(existing_wikitext, template_name, new_fields, overwrite=False)
 
 
-def build_gallery_section(filenames: list[str]) -> str:
-    """업로드된 파일명 목록으로 == 갤러리 == 섹션 wikitext를 만든다. 비면 빈 문자열."""
-    names = [n for n in (filenames or []) if n and str(n).strip()]
-    if not names:
-        return ""
-    lines = ["== 갤러리 ==", "<gallery>"]
-    lines.extend(f"파일:{n}" for n in names)
-    lines.append("</gallery>")
-    return "\n".join(lines)
-
-
 def generate_wikitext(template_name: str, fields: dict, body_wikitext: str | None = None) -> str:
     """JSON 데이터를 미디어위키 템플릿 문법으로 변환합니다."""
     lines = [f"{{{{{template_name}"]

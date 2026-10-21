@@ -48,11 +48,6 @@ def wiki(monkeypatch):
         lambda names: {n: {"params": {"이름": {}, "사진": {}}} for n in names},
     )
     monkeypatch.setattr(
-        documents,
-        "upload_gallery_images",
-        lambda images, **kw: [f"g{i}.png" for i, _ in enumerate(images)],
-    )
-    monkeypatch.setattr(
         "app.tasks.support.upload_representative_image",
         lambda image, **kw: calls["uploads"].append(kw) or "rep.jpg",
     )
@@ -117,7 +112,7 @@ def test_generate_failure_marks_job_failed(wiki, monkeypatch):
     assert "AI 응답이 비어 있습니다" in job["error"]
 
 
-def test_append_edits_page_with_infobox_image_and_gallery(wiki, monkeypatch):
+def test_append_edits_page_with_infobox_image_without_extra_uploads(wiki, monkeypatch):
     existing = "{{인물정보\n|이름=홍길동\n}}\n== 개요 ==\n기존"
     monkeypatch.setattr(documents, "get_page_wikitext", lambda title: existing)
     monkeypatch.setattr(
@@ -139,7 +134,7 @@ def test_append_edits_page_with_infobox_image_and_gallery(wiki, monkeypatch):
     assert result["summary"] == "추가함"
     _, merged = wiki["edits"][0]
     assert "|사진=rep.jpg" in merged
-    assert "g0.png" in merged
+    assert "g0.png" not in merged
 
 
 def test_append_missing_page_fails(wiki, monkeypatch):

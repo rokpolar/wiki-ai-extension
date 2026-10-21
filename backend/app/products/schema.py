@@ -247,9 +247,84 @@ CATEGORIES: dict[str, dict] = {
             "price": PRICE,
         },
     },
+    "cpu": {
+        "template": "CPU",
+        "fields": {
+            "socket": t("소켓 규격", major=True),
+            "cores": i("코어"),
+            "threads": i("스레드"),
+            "base_clock": q("GHz", "기본클럭"),
+            "boost_clock": q("GHz", "최대클럭"),
+            "l3_cache": q("MB", "L3캐시"),
+            "rated_tdp": q("W", "TDP"),
+            "process": t("공정", major=True),
+            "integrated_graphics": t("내장그래픽", major=True),
+            "memory_support": lst(t(), "메모리 호환"),
+            "release_date": DATE,
+            "price": PRICE,
+        },
+    },
+    "ram": {
+        "template": "DRAM",
+        "fields": {
+            "memory_type": e(
+                ("DDR3", "DDR4", "DDR5", "LPDDR4X", "LPDDR5", "LPDDR5X"), "메모리 규격"
+            ),
+            "form_factor": t("폼팩터", major=True),
+            "capacity": q("GB", "용량"),
+            "module_count": i("개"),
+            "capacity_per_module": q("GB"),
+            "speed": q("MT/s", "동작 클럭"),
+            "timings": t("램 타이밍", major=True),
+            "voltage": q("V", "동작 전압"),
+            "overclock_profiles": lst(t(), "오버클럭 지원"),
+            "heatsink": {"kind": "bool", "param": "방열판", "major": True},
+            "release_date": DATE,
+            "price": PRICE,
+        },
+    },
+    "ssd": {
+        "template": "SSD",
+        "fields": {
+            "capacity": q("GB", "용량"),
+            "form_factor": t("폼팩터", major=True),
+            "interface": t("인터페이스", major=True),
+            "protocol": t("프로토콜", major=True),
+            "controller": t("컨트롤러", major=True),
+            "dram": {"kind": "bool", "param": "DRAM 여부", "major": True},
+            "read_speed": q("MB/s"),
+            "write_speed": q("MB/s"),
+            "heatsink": {"kind": "bool", "param": "방열판 여부", "major": True},
+            "endurance": q("TBW", "내구성"),
+            "nand": t(None, major=True),
+            "warranty": WARRANTY,
+            "release_date": DATE,
+            "price": PRICE,
+        },
+    },
+    "accessory": {
+        "template": "잡템",
+        "photo": False,
+        "fields": {
+            "accessory_type": t("종류", major=True),
+            "interface": t("설명1", major=True),
+            "compatibility": lst(t(), "설명2"),
+            "length": q("mm"),
+            "dimensions": {
+                "kind": "dimensions",
+                "axes": ("W", "D", "H"),
+                "unit": "mm",
+                "major": True,
+            },
+            "connector_orientation": t(None, major=True),
+            "contents": lst(t()),
+            "material": lst(t()),
+            "release_date": {**DATE, "param": None},
+            "price": {**PRICE, "param": None},
+        },
+    },
 }
-# 아직 스키마가 없는 범주. 정의를 추가하면 같은 흐름에 들어온다.
-PLANNED = ("ram", "ssd", "cpu", "accessory")
+PLANNED = ()
 
 
 def schema_document(category: str | None = None) -> dict:
@@ -277,6 +352,9 @@ def schema_document(category: str | None = None) -> dict:
         "record_shape": {
             "identity_location": "top_level",
             "hardware_revision": "선택 값. 공식 자료에 별도 revision 표기가 없으면 null로 두며, 미기재만으로 보류하지 않음",
+            "revisions": "같은 모델의 버전은 하나의 Record/문서에서 관리. 루트 fields는 공통 사양만, revisions에는 name, hardware_revision/variant, 버전별 fields/configurations를 기록하고 본문에 버전별 문단을 작성",
+            "source_conflicts": "같은 버전·조건의 공식 사양 충돌은 field, source_ids, details로 기록. 충돌은 자동 게시를 차단",
+            "source_applies_to": "model은 Record의 전체 모델명으로 유지하고, hardware_revision/variant는 해당 버전·SKU의 적용 범위로 기록. SKU의 variant 또는 color/option과 해당 출처의 범위를 맞춘다.",
             "fields": "각 필드 값은 객체. 수치/문자열/enum은 value, 목록은 items 키 사용",
             "sources": "sources의 source_id를 주요 필드 객체의 source_ids 배열에서 참조",
             "unsupported_fields": "지원되지 않는 사실은 초안 본문에 출처와 함께 기록",

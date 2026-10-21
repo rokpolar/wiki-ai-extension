@@ -35,6 +35,8 @@ backup/
 
 AI Extension 백업은 작성 중 소유자에게만 접근을 허용하고, 완료 후 `BACKUP_GROUP`(기본 `backup-sync`)에 읽기 권한을 부여합니다. 디렉터리는 `750`, 압축 파일·manifest·`latest.txt`는 `640`입니다. 그룹이 없으면 소유자 전용으로 유지하며 경고합니다. 권한 설정에 실패하면 `latest` 링크를 갱신하지 않습니다. 원본 `.env` 권한은 변경하지 않습니다.
 
+Redis 8의 `rdb_saves` 증가, `rdb_bgsave_in_progress=0`, `rdb_last_bgsave_status=ok`를 확인한 뒤 새 RDB를 복사합니다. `REDIS_BACKUP_TIMEOUT_SEC`는 기본 30초이며 필요하면 `backup.env`에서 늘립니다. 저장 거절·실패·시간 초과·컨테이너 중지·RDB 누락은 백업 실패로 처리하고 이전 `latest`를 유지합니다. Redis를 의도적으로 제외할 때만 `WITH_REDIS=0`을 사용합니다. 매 실행은 고유 디렉터리에 저장하므로 같은 시각의 재실행도 이전 백업을 덮어쓰지 않습니다.
+
 ## 1. 최초 설정
 
 ### MediaWiki

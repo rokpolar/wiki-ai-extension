@@ -64,14 +64,22 @@ test("only a fresh confirmed Chat sends once", async () => {
   await assert.rejects(page.call({action: "submit", job}), /already/);
   assert.equal(page.sends(), 1);
 });
-test("the user's existing Chat can confirm a session but its draft is never submitted", async () => {
+test("an existing Chat with an unsent user draft cannot start", async () => {
   const page = fixture({pathname: "/c/existing", input: "사용자가 입력한 초안"});
-  assert.equal((await page.call({action: "inspect_session"})).ready, true);
+  assert.equal((await page.call({action: "inspect_session"})).ready, false);
   assert.equal((await page.call({action: "inspect"})).ready, false);
-  await assert.rejects(page.call({action: "submit", job}), /fresh_chat/);
+  await assert.rejects(page.call({action: "submit", job}), /composer_not_empty/);
   assert.equal(page.sends(), 0);
 });
-for (const options of [{chat: false, work: true}, {missingMode: true}, {pathname: "/c/existing"},
+test("an idle existing conversation can release its completed task", async () => {
+  const page = fixture({pathname: "/c/existing"});
+  assert.equal((await page.call({action: "inspect_session"})).ready, true);
+  await page.call({action: "submit", job});
+  assert.equal((await page.call({action: "release", nonce: "wrong"})).released, false);
+  assert.equal((await page.call({action: "release", nonce: job.nonce})).released, true);
+  assert.equal(page.sends(), 1);
+});
+for (const options of [{chat: false, work: true}, {missingMode: true},
   {input: "사용자가 입력한 초안"}, {noComposer: true}]) {
   if (options.missingMode) {
     test("ordinary Chat page without mode toggles is accepted", async () => {

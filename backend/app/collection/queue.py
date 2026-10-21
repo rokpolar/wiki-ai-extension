@@ -157,6 +157,7 @@ def lease(owner: str, limit: int | None = None, *, now: float | None = None) -> 
     current = now or time.time()
     picked = []
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         rows = conn.execute(
             "SELECT * FROM work_items WHERE state NOT IN ('published', 'blocked') "
             "AND (lease_owner IS NULL OR lease_expires_at < ? OR lease_owner = ?) "
@@ -244,3 +245,55 @@ def list_items(state: str | None = None, limit: int = 50) -> list[dict]:
                 "SELECT * FROM work_items ORDER BY updated_at DESC LIMIT ?", (limit,)
             ).fetchall()
     return [_row(row) for row in rows]
+
+
+def requeue_blocked(item_id: str, *, operator: str, reason: str, to_state="discovered") -> dict:
+    """Explicit local operator recovery; never called by a lease or MCP retry.
+
+    A fresh attempt budget starts only after preserving the complete old row.
+    The operator must resolve the cause and review any attached draft first.
+    """
+    if not operator.strip() or not reason.strip():
+        raise QueueError("운영자와 재개 사유가 필요합니다.")
+    if to_state not in TRANSITIONS["blocked"]:
+        raise QueueError("재개 상태는 discovered, unresolved, eligible 중 하나여야 합니다.")
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT * FROM work_items WHERE item_id=?", (item_id,)).fetchone()
+        if not row or row["state"] != "blocked":
+            raise QueueError("blocked 작업만 명시적으로 재개할 수 있습니다.")
+        if (
+            row["draft_id"]
+            and conn.execute(
+                "SELECT 1 FROM draft_publish_attempts WHERE draft_id=? AND status IN ('publishing','uncertain')",
+                (row["draft_id"],),
+            ).fetchone()
+        ):
+            raise QueueError("게시 결과가 불확실합니다. 먼저 Draft 게시 시도를 확인하세요.")
+        now = time.time()
+        conn.execute(
+            "INSERT INTO work_item_recoveries(item_id,operator,reason,previous_json,to_state,created_at) VALUES (?,?,?,?,?,?)",
+            (
+                item_id,
+                operator.strip(),
+                reason.strip(),
+                json.dumps(dict(row), ensure_ascii=False),
+                to_state,
+                now,
+            ),
+        )
+        conn.execute(
+            "UPDATE work_items SET state=?,attempts=0,lease_owner=NULL,lease_expires_at=NULL,"
+            "blocked_reason=NULL,last_error=NULL,updated_at=? WHERE item_id=?",
+            (to_state, now, item_id),
+        )
+        updated = conn.execute("SELECT * FROM work_items WHERE item_id=?", (item_id,)).fetchone()
+    return _row(updated)
+
+
+def recovery_history(item_id: str) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM work_item_recoveries WHERE item_id=? ORDER BY recovery_id", (item_id,)
+        ).fetchall()
+    return [{**dict(row), "previous": json.loads(row["previous_json"])} for row in rows]

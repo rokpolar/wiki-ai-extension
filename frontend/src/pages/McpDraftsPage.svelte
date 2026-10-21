@@ -19,7 +19,7 @@
     <form class="filters" onsubmit={(event) => { event.preventDefault(); loadList("", true); }}>
       <label>제목 검색<input bind:value={workspace.filters.title} placeholder="Meshlicious" /></label>
       <label>상태<select bind:value={workspace.filters.status}><option value="">전체</option>{#each ["drafted", "validated", "preview_verified", "approval_required", "awaiting_approval", "approval_unavailable", "approval_rejected", "publishing", "published", "stale", "failed"] as value}<option value={value}>{value}</option>{/each}</select></label>
-      <label>카테고리<select bind:value={workspace.filters.category}><option value="">전체</option>{#each ["case", "motherboard", "cpu_cooler", "gpu", "fan", "psu"] as value}<option value={value}>{value}</option>{/each}</select></label>
+      <label>카테고리<select bind:value={workspace.filters.category}><option value="">전체</option>{#each ["case", "motherboard", "cpu_cooler", "gpu", "fan", "psu", "cpu", "ram", "ssd", "accessory"] as value}<option value={value}>{value}</option>{/each}</select></label>
       <label>문서 유형<select bind:value={workspace.filters.mode}><option value="">전체</option><option value="new">신규</option><option value="edit">수정</option></select></label>
       <label>공개 게시<select bind:value={workspace.filters.completed}><option value="">전체</option><option value="true">게시 완료</option><option value="false">미게시</option></select></label>
       <label>정렬<select bind:value={workspace.filters.sort}><option value="updated_desc">최근 수정</option><option value="updated_asc">오래된 수정</option><option value="created_desc">최근 생성</option><option value="created_asc">오래된 생성</option><option value="title_asc">제목 오름차순</option><option value="title_desc">제목 내림차순</option></select></label>
@@ -66,7 +66,7 @@
         <button class="secondary-action" disabled={workspace.busy || !workspace.readiness.ready || workspace.draft.status === "published"} onclick={() => decide("reject")}>승인 거절</button>
         <button disabled={workspace.busy || !workspace.readiness.ready || (workspace.readiness.approval_required && !workspace.draft.publication_attempt) || workspace.draft.status === "published"} onclick={() => command("publish", { content_hash: workspace.draft.content_hash })}>{workspace.draft.publication_attempt ? "게시 확인·재시도" : "승인된 초안 게시"}</button>
       </div>
-      <p>‘문서 승인’은 승인 기록만 저장합니다. ‘승인된 초안 게시’를 눌러야 위키에 저장합니다.</p>
+      {#if workspace.readiness.automatic_edit_publication}<p>자동 수정이 허용된 계정의 기존 제품 문서입니다. 검증을 통과하면 개별 승인 없이 게시할 수 있습니다.</p>{:else}<p>‘문서 승인’은 승인 기록만 저장합니다. ‘승인된 초안 게시’를 눌러야 위키에 저장합니다.</p>{/if}
       {#if workspace.recordChoices.length && (!workspace.draft.record_hash || workspace.selectedRecord?.record_hash !== workspace.draft.record_hash)}
         <details><summary>기존 Record 비교·명시적 연결</summary>
           <p>제목 후보만으로 같은 제품이라고 판단하지 않습니다. 원문 인포박스와 제조사·모델·리비전·출처를 직접 비교한 뒤 선택하세요. 승인과는 별개입니다.</p>

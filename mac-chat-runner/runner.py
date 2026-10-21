@@ -29,6 +29,10 @@ def main():
         action="store_true",
         help="실행 목록만 고정하고 서버는 시작하지 않음",
     )
+    parser.add_argument(
+        "--token",
+        help="서버 재시작 때 확장 기능 연결 토큰을 유지 (기본값: 매번 새로 생성)",
+    )
     parser.add_argument("--status", action="store_true", help="로컬 실행 기록만 확인")
     args = parser.parse_args()
     if args.status:
@@ -50,14 +54,14 @@ def main():
             )
         )
         return
-    token = secrets.token_urlsafe(32)
+    token = args.token or secrets.token_urlsafe(32)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), handler_for(ledger, token))
     server.daemon_threads = True
     print(f"Mac 실행기: http://127.0.0.1:{PORT} (Ctrl+C로 종료)", flush=True)
     print(f"확장 기능 연결 토큰: {token}", flush=True)
     print(f"실행 기록: {args.state.resolve()}", flush=True)
     print(
-        "Firefox에서 로그인된 일반 Chat 탭을 선택하고 확장 기능의 '작업 시작'을 누르세요. 제품별 작업 탭은 완료 후 닫힙니다.",
+        "Firefox에서 로그인된 Chat 탭 하나를 선택하고 확장 기능의 '작업 시작'을 누르세요. 모든 제품은 선택한 같은 탭에서 순서대로 처리됩니다.",
         flush=True,
     )
     try:

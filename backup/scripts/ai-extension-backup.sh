@@ -127,15 +127,39 @@ write_manifest() {
   } > "${dest}/manifest.txt"
 }
 
+cleanup_attempt() {
+  local status=$?
+  trap - EXIT HUP INT TERM
+  if [[ -n "${_backup_latest_tmp:-}" ]]; then
+    rm -f -- "${_backup_latest_tmp}" || status=1
+  fi
+  # This path comes only from this invocation's mktemp. Never remove a
+  # published backup, even if interrupted just after the latest link changes.
+  if [[ "${_backup_published:-0}" != "1" && -n "${_backup_attempt_dir:-}" ]]; then
+    if [[ ! "${_backup_attempt_dir}" -ef "${BACKUP_ROOT}/latest" ]]; then
+      rm -rf -- "${_backup_attempt_dir}" || status=1
+    fi
+  fi
+  exit "${status}"
+}
+
 main() {
   require_file "${AI_EXTENSION_DIR}/docker-compose.yml"
   require_file "${AI_EXTENSION_DIR}/.env"
 
+  _backup_attempt_dir=""
+  _backup_latest_tmp=""
+  _backup_published=0
+  trap cleanup_attempt EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   local stamp dest latest_tmp sync_group=0
   stamp="$(date '+%Y-%m-%d_%H%M%S')"
   mkdir -p "${BACKUP_ROOT}"
   # A failed retry must never overwrite a successful backup from the same time.
-  dest="$(mktemp -d "${BACKUP_ROOT}/${stamp}.XXXXXX")"
+  _backup_attempt_dir="$(mktemp -d "${BACKUP_ROOT}/${stamp}.XXXXXX")"
+  dest="${_backup_attempt_dir}"
   stamp="${dest##*/}"
   log "Backup destination: ${dest}"
 
@@ -169,13 +193,15 @@ main() {
     log "WARN: Sync group '${BACKUP_GROUP}' not found — keeping the backup owner-only"
   fi
 
-  latest_tmp="$(mktemp "${BACKUP_ROOT}/.latest.XXXXXX")"
+  _backup_latest_tmp="$(mktemp "${BACKUP_ROOT}/.latest.XXXXXX")"
+  latest_tmp="${_backup_latest_tmp}"
   printf '%s\n' "${stamp}" > "${latest_tmp}"
   if [[ "${sync_group}" == "1" ]]; then
     chgrp "${BACKUP_GROUP}" "${latest_tmp}"
     chmod 640 "${latest_tmp}"
   fi
   ln -sfn "${dest}" "${BACKUP_ROOT}/latest"
+  _backup_published=1
   mv -f "${latest_tmp}" "${BACKUP_ROOT}/latest.txt"
 
   if [[ "${RETENTION_DAYS}" =~ ^[0-9]+$ ]] && [[ "${RETENTION_DAYS}" -gt 0 ]]; then

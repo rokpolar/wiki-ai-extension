@@ -10,6 +10,7 @@ from __future__ import annotations
 import mwparserfromhell
 
 from app.products.normalize import identity_key, normalize_sku, query_recall
+from app.products.schema import CATEGORIES
 
 EXACT_TOKEN_RECALL = 0.85
 PROBABLE_MIN = 0.55
@@ -21,7 +22,7 @@ _SKU_FIELDS = ("모델번호", "모델명", "모델", "SKU", "제품코드", "�
 
 def infobox_fields(wikitext: str) -> dict[str, str]:
     """Read the first product infobox, including inline and multiline parameters."""
-    allowed = {"case", "motherboard", "cpu쿨러", "fan", "psu", "gpu"}
+    allowed = {spec["template"].casefold() for spec in CATEGORIES.values()}
     for template in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
         name = str(template.name).strip().split(":")[-1].casefold()
         if name in allowed:
@@ -71,6 +72,7 @@ def score_candidate(
     name_equal = bool(product_name) and any(
         model_key(product_name) == model_key(name) for name in (title, page_name)
     )
+    title_equal = bool(product_name) and model_key(product_name) == model_key(title)
     maker_hit = bool(manufacturer) and (
         manufacturer.casefold() in title.casefold()
         or manufacturer.casefold() in page_maker.casefold()
@@ -80,7 +82,7 @@ def score_candidate(
         confidence = 0.96
         matched_by.append("model_number")
         exact = True
-    elif name_equal and not _sku_conflict(requested_sku, page_sku):
+    elif title_equal or name_equal and not _sku_conflict(requested_sku, page_sku):
         confidence = 0.93
         matched_by.append("normalized_product_name")
         exact = True
@@ -88,7 +90,10 @@ def score_candidate(
         confidence = (0.15 if maker_hit else 0.0) + 0.85 * recall
         exact = False
 
-    if manufacturer and page_maker and identity_key(manufacturer) != identity_key(page_maker):
+    body_conflict = bool(
+        manufacturer and page_maker and identity_key(manufacturer) != identity_key(page_maker)
+    )
+    if body_conflict and not title_equal:
         exact = False
     if not exact:
         confidence = min(confidence, 0.89)
@@ -105,6 +110,9 @@ def score_candidate(
         "exact": exact,
         "auto_edit_allowed": False,
         "identity_confirmed": False,
+        "title_identity_match": title_equal,
+        "body_identity_conflict": body_conflict
+        or (title_equal and bool(page_name) and model_key(product_name) != model_key(page_name)),
         "match_reason": "Full-title/infobox candidate; compare body and official sources before editing.",
     }
 
@@ -115,7 +123,9 @@ def match_products(candidates: list[dict], **query) -> dict:
         item for item in (score_candidate(candidate, **query) for candidate in candidates) if item
     ]
     scored.sort(key=lambda item: item["confidence"], reverse=True)
-    exacts = [item for item in scored if item["exact"]]
+    exacts = [item for item in scored if item["title_identity_match"]] or [
+        item for item in scored if item["exact"]
+    ]
     exact = exacts[0] if len(exacts) == 1 else None
     probable = []
     for item in scored:

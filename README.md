@@ -33,7 +33,18 @@ ChatGPT 웹의 모델로 SFFWiki 문서를 작성하고, 비공개 초안 검토
 
 `plugin/tools.py`는 MCP 어댑터이며 저장 유스케이스는 `plugin/saving.py`, 검토는 `draft_management`, 게시·복구는 `publication`이 담당합니다. 웹도 같은 서비스를 사용합니다.
 
-SQLite 연결·초기화는 `storage/pipeline.py`, 목록 배치 조회는 `storage/catalog.py`에 있습니다. 기존 테이블·ID·해시·승인·게시 이력은 보존합니다. 초기화는 DB 파일과 프로세스별 최초 연결에서 수행하며 프로세스 간 잠금을 사용합니다. 일반 조회마다 마이그레이션을 반복하지 않습니다.
+SQLite 연결·초기화는 `storage/pipeline.py`, 목록 배치 조회는 `storage/catalog.py`에 있습니다. 기존 테이블·ID·해시·승인·게시 이력은 보존합니다. 초기화는 DB 파일과 프로세스별 최초 연결에서 수행하며 프로세스 간 잠금을 사용합니다. 일반 조회마다 마이그레이션을 반복하지 않습니다. WAL을 사용하고 초기화 잠금은 초기화 구간에만 유지합니다. 목록은 접근 가능한 소유자를 먼저 확정하고 소유자별 정렬 인덱스로 조회합니다.
+
+게시의 동기 HTTP·DB 작업은 AnyIO 스레드에서 처리하며 사람의 승인은 비동기로 기다립니다. 승인 후 revision·권한·Record 재검증과 게시 선점 트랜잭션은 유지합니다. 제품 제목 목록은 완전한 결과를 300초, 불완전한 결과를 30초 캐시하고 동시 갱신은 하나로 합칩니다. 후보 본문은 최대 50개씩 읽으며 불완전한 조회를 no-match로 처리하지 않습니다.
+
+차단된 Work 항목은 자동 재개하지 않습니다. 서버 운영자가 원인과 연결 Draft의 게시 결과를 확인한 뒤, 같은 `PLUGIN_DB_PATH`를 사용하는 backend 환경에서 명시적으로 재개합니다. 진행 중이거나 결과가 불확실한 게시 시도가 있으면 먼저 그 시도를 확인해야 합니다.
+
+```sh
+python -m app.cli.work_queue requeue work_ID --operator 운영자명 --reason '원인 확인 및 조치 내용'
+python -m app.cli.work_queue history work_ID
+```
+
+재개 상태는 기본 `discovered`이며 `--state unresolved` 또는 `--state eligible`도 가능합니다. 이전 차단 사유·오류·시도 횟수·Draft 연결은 복구 이력에 보존하고, 재개한 항목의 시도 횟수만 0부터 시작합니다. 이 CLI는 서버 접근 권한이 있는 운영자용이며 MCP 도구로 노출하지 않습니다.
 
 ## 로컬 개발과 검사
 

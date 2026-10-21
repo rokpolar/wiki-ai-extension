@@ -20,10 +20,10 @@ from app.collection.mentions import score as score_mentions
 from app.content.patches import section_spans
 from app.content.template_fields import filter_ai_fields
 from app.content.wikitext import (
-    build_gallery_section,
     generate_wikitext,
     list_templates,
 )
+from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.integrations.mediawiki import (
@@ -49,6 +49,7 @@ from app.integrations.mediawiki.uploads import (
     upload_gallery_reports,
 )
 from app.plugin import (
+    automation,
     draft_listing,
     draft_management,
     photo_flow,
@@ -266,6 +267,10 @@ def register_tools(mcp: MCPServer) -> None:
     def get_profile() -> dict:
         """Return the connected SFFWiki username and plugin capabilities."""
         session = _session()
+        identity = _profile_identity(session)
+        principal = DraftPrincipal(
+            session.username, identity["wiki_id"], identity["user_id"], identity["account_id"]
+        )
         return {
             "username": session.username,
             "wiki": settings.MW_PUBLIC_URL or settings.MW_SITE_URL,
@@ -276,7 +281,8 @@ def register_tools(mcp: MCPServer) -> None:
                 "image upload",
                 "dcinside title and body",
             ],
-            **_profile_identity(session),
+            **identity,
+            "automation_policy": automation.policy(principal),
             **_runtime_diagnostics(mcp),
         }
 
@@ -346,15 +352,24 @@ def register_tools(mcp: MCPServer) -> None:
         against page titles and infobox fields. exact_match is set only for one
         unambiguous hit. Other candidates are probable_matches with confidence.
         """
-        _session()
+        session = _session()
         if not any(value.strip() for value in (product_name, manufacturer, model_number)):
             raise ValueError("product_name, manufacturer, model_number 중 하나 이상이 필요합니다.")
-        return find_product_pages(
+        result = find_product_pages(
             product_name=product_name,
             manufacturer=manufacturer,
             model_number=model_number,
             aliases=aliases,
         )
+        principal = _draft_principal(session)
+        result["automation_policy"] = automation.policy(principal)
+        exact = result.get("exact_match")
+        if exact and exact.get("title_identity_match") and automation.enabled(principal):
+            exact["auto_edit_allowed"] = True
+            exact["edit_action"] = (
+                "replace existing content with officially sourced facts, then publish after validation"
+            )
+        return result
 
     @mcp.tool(title="Fetch product source", annotations=READ_EXTERNAL)
     def fetch_product_source(url: str, include_raw: bool = False) -> dict:
@@ -410,7 +425,7 @@ def register_tools(mcp: MCPServer) -> None:
     @mcp.tool(
         title="Create SFFWiki page",
         annotations=WRITE_NEW,
-        meta={"openai/fileParams": ["representative_image", "gallery_images"]},
+        meta={"openai/fileParams": ["representative_image"]},
     )
     async def create_wiki_page(
         page_title: str,
@@ -419,7 +434,6 @@ def register_tools(mcp: MCPServer) -> None:
         body_wikitext: str,
         edit_summary: str = "ChatGPT 문서 생성",
         representative_image: ChatGPTFile | None = None,
-        gallery_images: list[ChatGPTFile] | None = None,
         existing_image_filename: str = "",
         image_policy: Literal["optional", "required"] = "optional",
         ctx: Context | None = None,
@@ -434,8 +448,8 @@ def register_tools(mcp: MCPServer) -> None:
         draft the content, and call this tool only when the user intends to save it.
         Existing pages are never overwritten by this tool.
 
-        Photo sources are separate:
-        - representative_image / gallery_images: ChatGPT attachments; host write-action protection applies.
+        Image sources are separate:
+        - representative_image: a ChatGPT attachment; host write-action protection applies.
         - existing_image_filename: a file already on the wiki (name only, no URL, no [[File:]]).
         - External URLs are not accepted here. Use register_external_image and
           upload_image_candidate, then pass the returned filename as existing_image_filename.
@@ -484,16 +498,14 @@ def register_tools(mcp: MCPServer) -> None:
             if checked["status"] == "verified":
                 representative_name = normalize_file_name(checked["filename"])
 
-        attachments = ([representative_image] if representative_image else []) + list(
-            gallery_images or []
-        )
+        attachments = [representative_image] if representative_image else []
         photo = photo_flow.decision("skip", correlation_id=None)
         if attachments:
             photo = await photo_flow.ask_photo_approval(
                 ctx,
                 owner=session.username,
                 count=len(attachments),
-                placement="한 장은 정보 상자 사진으로, 나머지는 갤러리에 들어갑니다.",
+                placement="대표 이미지로 사용합니다.",
             )
 
         def _not_saved(message: str) -> dict:
@@ -516,7 +528,6 @@ def register_tools(mcp: MCPServer) -> None:
             return _not_saved("대표 사진을 확인하지 못해 문서를 저장하지 않았습니다.")
 
         rep_payload = None
-        gallery_payloads: list[dict] = []
         if photo["decision"] in photo_flow.ALLOWED:
             if representative_image and not representative_name:
                 rep_payload, rep_report = photo_flow.prepare_attachment(
@@ -526,8 +537,6 @@ def register_tools(mcp: MCPServer) -> None:
                     image_reports.append(rep_report)
             else:
                 rep_report = None
-            gallery_payloads, gallery_reports = _prepare_attachments(gallery_images)
-            image_reports.extend(item for item in gallery_reports if item["status"] == "failed")
             if image_policy == "required" and not representative_name and rep_payload is None:
                 return _not_saved(
                     "대표 사진이 이미지 검사를 통과하지 못해 문서를 저장하지 않았습니다."
@@ -553,21 +562,9 @@ def register_tools(mcp: MCPServer) -> None:
                         session.username, title, uploaded_files, "대표 사진 확인 실패로 문서 미생성"
                     )
                 return _not_saved("대표 사진이 위키에서 확인되지 않아 문서를 저장하지 않았습니다.")
-        gallery_results = photo_flow.verify_gallery_reports(
-            upload_gallery_reports(gallery_payloads, **upload_kwargs) if gallery_payloads else []
-        )
-        image_reports.extend(gallery_results)
-        gallery_names = [
-            item["filename"] for item in gallery_results if item["status"] == "verified"
-        ]
-        uploaded_files.extend(item["filename"] for item in gallery_results if item.get("filename"))
-
         if representative_name:
             clean_fields[image_param] = representative_name
         body = body_wikitext.strip()
-        gallery = build_gallery_section(gallery_names)
-        if gallery:
-            body = f"{body}\n\n{gallery}".strip()
         wikitext = generate_wikitext(template, clean_fields, body)
         validation = validate_draft(
             wikitext,
@@ -612,11 +609,10 @@ def register_tools(mcp: MCPServer) -> None:
             **_snapshot_dict(snapshot),
             "saved": True,
             "representative_image": representative_name,
-            "gallery_images": gallery_names,
             "images": image_reports,
             "infobox_image_referenced": reference_ok,
             "validation": validation,
-            "photos_included": bool(representative_name or gallery_names),
+            "photos_included": bool(representative_name),
             "photo_decision": photo["decision"],
             "error_code": photo["error_code"],
             "correlation_id": photo.get("correlation_id"),
@@ -630,13 +626,11 @@ def register_tools(mcp: MCPServer) -> None:
     async def upload_wiki_images(
         page_title: str, images: list[ChatGPTFile], ctx: Context | None = None
     ) -> dict:
-        """Upload ChatGPT attachment images to SFFWiki and return their wiki filenames.
+        """Upload user-requested ChatGPT attachments and return each file's status.
 
-        If the user attached photos for an existing page, call this before update_wiki_page.
-        ChatGPT applies write-action confirmation according to app permissions. Use returned filenames only when
-        photos_included is true: the first file fills an empty infobox photo parameter, and
-        the rest go in the gallery or in the section they illustrate. files lists each
-        image with its own status and error_code. External URLs use register_external_image.
+        This tool uploads files only and does not edit article text. ChatGPT applies
+        write-action confirmation according to app permissions. External URLs use
+        register_external_image. The files list includes each image's status and error_code.
         """
         session = _write_session()
         title = _required_title(page_title)
@@ -646,7 +640,7 @@ def register_tools(mcp: MCPServer) -> None:
                 ctx,
                 owner=session.username,
                 count=len(images),
-                placement="정보 상자가 비어 있으면 첫 사진을 넣고, 나머지는 갤러리에 추가합니다.",
+                placement="요청한 이미지 파일을 위키에 업로드합니다.",
             )
         reports: list[dict] = []
         if photo["decision"] in photo_flow.ALLOWED:
@@ -1074,18 +1068,21 @@ def register_tools(mcp: MCPServer) -> None:
         edit_summary: str = "ChatGPT 문서 게시",
         ctx: Context | None = None,
     ) -> dict:
-        """Publish a validated saved draft after document consent and host execution approval.
+        """Publish a validated draft with server-authorized automatic edits or document consent.
 
         content_hash must match the draft. A stale draft (page changed, or policy or schema
         version changed) is not published. Publishing the same draft again returns the
-        recorded publication instead of saving twice. If MCP elicitation is unavailable, open
+        recorded publication instead of saving twice. An account explicitly configured by the
+        operator may automatically replace and publish a linked existing product page; the
+        same validation and revision checks still apply. This permission never covers new pages.
+        Otherwise, if MCP elicitation is unavailable, open
         approval_url and approve as the same wiki account, then retry this exact draft/hash.
         Never bypass approval using create_wiki_page/update_wiki_page or an approved Boolean.
         """
         try:
-            session = _write_session()
+            session = await run_sync(_write_session)
             return await publication.publish(
-                _draft_principal(session),
+                await run_sync(_draft_principal, session),
                 draft_id.strip(),
                 content_hash.strip(),
                 session.wiki_cookies,
@@ -1172,11 +1169,14 @@ def register_tools(mcp: MCPServer) -> None:
 
         The product identity fields are top-level fields in a Product Record; there is no
         nested ``identity`` object and no ``sku`` field. Record variant and hardware_revision
-        explicitly at the top level when known. Option-specific SKUs belong in the sourced skus list and draft option table.
+        explicitly at the top level for a single version. For a model with multiple versions,
+        leave root revision/variant null, store scoped facts in revisions, and write version sections
+        within one model page. Option-specific SKUs belong in the sourced skus list and draft option table.
         hardware_revision is optional: use null when official sources do not specify a revision.
         Missing revision labels alone are not a reason to reject or hold a product.
 
-        Categories: case, motherboard, cpu_cooler, fan, psu, gpu. unknown, not_applicable,
+        Categories: case, motherboard, cpu_cooler, fan, psu, gpu, cpu, ram, ssd, accessory.
+        Official specification conflicts go in source_conflicts and block publication. unknown, not_applicable,
         false, and 0 are different values. Dates keep their precision (YYYY or YYYY-MM).
         """
         _session()
@@ -1271,14 +1271,16 @@ def register_tools(mcp: MCPServer) -> None:
         except sqlite3.Error:
             return {"outcome": "blocked", "error_code": "storage_error", "retryable": True}
 
-    @mcp.tool(title="Single-product draft-only workflow", annotations=READ_ONLY)
+    @mcp.tool(title="Single-product document workflow", annotations=READ_ONLY)
     def get_single_product_workflow(
         category: str, product_id: str = "", wiki_title: str = ""
     ) -> dict:
         """Read account, current policy/schema and recovery contract for exactly one product.
 
-        Seed IDs are client references, never Work IDs. Do not publish, upload images,
-        enqueue work, expand to other products, or infer hardware versions.
+        Seed IDs are client references, never Work IDs. Follow automation_policy: authorized
+        accounts replace and publish existing product pages; new pages remain private drafts.
+        Keep hardware versions in one model page with version sections. Official spec conflicts
+        remain review. Do not upload images, enqueue work, or expand to other products.
         """
         session = _session()
         _account_owner(session)
@@ -1293,11 +1295,14 @@ def register_tools(mcp: MCPServer) -> None:
             if product_id or wiki_title
             else {"state": "not_started"}
         )
+        principal = _draft_principal(session)
+        automatic = automation.enabled(principal)
         return {
-            "mode": "draft_only",
+            "mode": "draft_new_publish_edits" if automatic else "draft_only",
+            "automation_policy": automation.policy(principal),
             "profile": {
                 "username": session.username,
-                **_profile_identity(session),
+                **principal.profile(),
                 **_runtime_diagnostics(mcp),
             },
             "policy": policy_document(),
@@ -1307,15 +1312,24 @@ def register_tools(mcp: MCPServer) -> None:
                 "save_product_record",
                 "save_wiki_draft",
                 "complete_product_draft",
-            ],
+            ]
+            + (["publish_wiki_draft"] if automatic else []),
             "steps": [
-                "verify duplicate candidates and official identity",
+                "match the overall manufacturer/model title; correct wrong existing body facts from official sources",
                 "read model-specific sources",
+                "group hardware versions in revisions and write version sections within one model page",
                 "repeat matching after identity verification",
                 "save_product_record (validation included)",
                 "save_wiki_draft linked to returned record_hash",
                 "complete_product_draft (preview plus evidence recording)",
-            ],
+            ]
+            + (
+                [
+                    "for an existing page edit, call publish_wiki_draft; require a confirmed positive revision_id"
+                ]
+                if automatic
+                else []
+            ),
             "completion_evidence": {
                 "source_review": [
                     {
@@ -1331,6 +1345,7 @@ def register_tools(mcp: MCPServer) -> None:
                 "done": "existing article has no new facts, report comparison evidence without writing a draft",
                 "review": "identity/source/revision/validation gap",
                 "blocked": "authentication, transport, permission or storage failure",
+                "published": "existing page edit confirmed by an actual MediaWiki revision; only under authorized account policy",
             },
         }
 
@@ -1367,7 +1382,7 @@ def register_tools(mcp: MCPServer) -> None:
                     source_review,
                     wiki_cookies=session.wiki_cookies,
                 )
-            return workflow.complete(
+            result = workflow.complete(
                 session.username,
                 product_id,
                 draft_id,
@@ -1377,6 +1392,15 @@ def register_tools(mcp: MCPServer) -> None:
                 reviews=reviews,
                 wiki_cookies=session.wiki_cookies,
             )
+            draft = store.get_draft(draft_id, session.username)
+            if (
+                result["outcome"] == "draft_reported"
+                and draft
+                and automation.authorized_draft(draft, _draft_principal(session))
+            ):
+                result["next_actions"] = ["publish_wiki_draft"]
+                result["automatic_edit_publication"] = True
+            return result
         except ValueError as exc:
             return {
                 "outcome": "review",
@@ -1496,8 +1520,8 @@ def register_tools(mcp: MCPServer) -> None:
         To add a representative photo, pass representative_image_filename and template_name:
         the server inserts only into an empty photo field, preserves existing photos, checks
         the file before saving, and rereads and verifies the resulting infobox after saving.
-        Include uploaded filenames in the infobox photo field when that field is empty, and in
-        the gallery. Do not drop File: links that upload_wiki_images just returned.
+        Include an uploaded filename in the infobox photo field only when that field is empty.
+        Preserve all other article text as supplied.
         """
         session = _write_session()
         current = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)

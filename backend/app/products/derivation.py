@@ -4,8 +4,8 @@ from decimal import Decimal
 
 
 def pointer(record, path):
-    if not path.startswith("/fields/") and not path.startswith("/configurations/"):
-        raise ValueError("입력은 fields/configurations JSON pointer여야 합니다.")
+    if not path.startswith(("/fields/", "/configurations/", "/revisions/")):
+        raise ValueError("입력은 fields/configurations/revisions JSON pointer여야 합니다.")
     value = record
     for part in path.split("/")[1:]:
         part = part.replace("~1", "/").replace("~0", "~")
@@ -26,6 +26,10 @@ def check_derivation(record, value, path, stack=()):
             raise ValueError("순환 계산 근거입니다.")
         inputs = [pointer(record, p) for p in rule["inputs"]]
         for p, item in zip(rule["inputs"], inputs, strict=True):
+            if p.startswith("/revisions/") and p.split("/")[2] != (
+                path.split("/")[2] if path.startswith("/revisions/") else None
+            ):
+                raise ValueError("다른 버전의 사양을 계산에 섞을 수 없습니다.")
             issue = check_derivation(record, item, p, (*stack, path))
             if issue:
                 raise ValueError(issue["message"])
@@ -46,14 +50,24 @@ def check_derivation(record, value, path, stack=()):
                 expected *= Decimal(str(axes[axis]))
             expected /= Decimal(1000000)
         else:
-            factors = {"mm": Decimal(1), "cm": Decimal(10), "m": Decimal(1000)}
+            units = {
+                "mm": ("length", "1"),
+                "cm": ("length", "10"),
+                "m": ("length", "1000"),
+                "in": ("length", "25.4"),
+                "inch": ("length", "25.4"),
+                "MHz": ("frequency", "1"),
+                "GHz": ("frequency", "1000"),
+                "MB": ("capacity", "1"),
+                "GB": ("capacity", "1000"),
+                "TB": ("capacity", "1000000"),
+            }
             if len(inputs) != 1:
                 raise ValueError("단위 변환 입력은 하나여야 합니다.")
-            expected = (
-                Decimal(str(inputs[0]["value"]))
-                * factors[inputs[0]["unit"]]
-                / factors[value["unit"]]
-            )
+            before, after = units[inputs[0]["unit"]], units[value["unit"]]
+            if before[0] != after[0]:
+                raise ValueError("서로 다른 물리량은 단위 변환할 수 없습니다.")
+            expected = Decimal(str(inputs[0]["value"])) * Decimal(before[1]) / Decimal(after[1])
         actual = Decimal(str(value["value"]))
         if not expected.is_finite() or abs(expected - actual) > max(
             abs(expected), Decimal(1)

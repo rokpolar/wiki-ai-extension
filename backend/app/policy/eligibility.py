@@ -52,6 +52,26 @@ def component_eligibility(category: str, *, sff_build_posts: int, official_sff_u
     return {"status": "review", "reason": f"{category}: SFF 사용 근거 없음"}
 
 
+def case_record_eligibility(record: dict) -> dict:
+    shared = record.get("fields", {})
+    versions = record.get("revisions") or [{"name": record["model"], "fields": {}}]
+    checks = []
+    for version in versions:
+        fields = {**shared, **version.get("fields", {})}
+        volume = fields.get("volume") or {}
+        method = (fields.get("volume_method") or {}).get("value")
+        checks.append(
+            {
+                "version": version["name"],
+                **case_eligibility(float(volume["value"]) if "value" in volume else None, method),
+            }
+        )
+    return {
+        "status": "eligible" if all(c["status"] == "eligible" for c in checks) else "review",
+        "versions": checks,
+    }
+
+
 def eligibility_document():
     return {
         "case_volume_limit_l": None,
@@ -60,5 +80,6 @@ def eligibility_document():
         "color_sku_requires_separate_document": False,
         "case_evidence": "Record sourced volume and measurement method; distinguish feet/configuration conditions.",
         "component_evidence": "Sourced official form factor/fit, or an actual SFF build; record client review evidence.",
-        "identity_conflict": "Do not choose among distinct confirmed versions when the target remains ambiguous.",
+        "identity_conflict": "Keep one page for the overall model and describe confirmed hardware versions in separate sections. Only a conflict between distinct product models remains ambiguous.",
+        "official_spec_conflicts": "Conflicting official values for the same version and measurement conditions require review.",
     }

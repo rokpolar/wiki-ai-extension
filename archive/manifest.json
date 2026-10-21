@@ -5,8 +5,10 @@
       "archive_path": "archive/mac-gallery-runner/CHAT_PROMPT.md",
       "original_path": "mac-chat-runner/CHAT_PROMPT.md",
       "baseline_sha256": "c4aa17b04a781e8ce5b1143c3f8b09d770a5bd921f76b41c439b3f4098da1ea8",
-      "archive_sha256": "c4aa17b04a781e8ce5b1143c3f8b09d770a5bd921f76b41c439b3f4098da1ea8",
-      "same_source": true
+      "archive_sha256": "613b7fa7340f97538e8c8cd0cd9811b1200b179f5f691de86da96611f9066c9e",
+      "same_source": false,
+      "baseline_copy_path": "archive/baseline/mac-gallery-runner/CHAT_PROMPT.md",
+      "change_note": "비공개 단일 제품 초안과 현재 체크포인트 프로토콜을 설명하도록 수정된 프롬프트를 보존한다."
     },
     {
       "archive_path": "archive/mac-gallery-runner/README.original.md",
@@ -215,8 +217,10 @@
       "archive_path": "archive/web-ai/backend/app/tasks/documents.py",
       "original_path": "backend/app/tasks/documents.py",
       "baseline_sha256": "45fabad414d9a1b6e0f1c859a131aecc6c163aa705ad36e468eb11811d407078",
-      "archive_sha256": "45fabad414d9a1b6e0f1c859a131aecc6c163aa705ad36e468eb11811d407078",
-      "same_source": true
+      "archive_sha256": "3e2d19e3857381b17160df5c48a454ef492a9b75c198e78ccab00134e1d57368",
+      "same_source": false,
+      "baseline_copy_path": "archive/baseline/web-ai/backend/app/tasks/documents.py",
+      "change_note": "보관된 기존 문서 수정 경로에서 추가 갤러리 이미지 업로드를 제거한 변경을 보존한다."
     },
     {
       "archive_path": "archive/web-ai/backend/app/tasks/progress.py",
@@ -292,8 +296,10 @@
       "archive_path": "archive/web-ai/backend/tests/test_document_tasks.py",
       "original_path": "backend/tests/test_document_tasks.py",
       "baseline_sha256": "c5b661e97f48db095bff7b5e81558eb0250eff2706c980524bef22185f8d58b1",
-      "archive_sha256": "c5b661e97f48db095bff7b5e81558eb0250eff2706c980524bef22185f8d58b1",
-      "same_source": true
+      "archive_sha256": "2fde40f534308956742c3aa63225236dbc154acd14110ba3d6fe42ee7770da2c",
+      "same_source": false,
+      "baseline_copy_path": "archive/baseline/web-ai/backend/tests/test_document_tasks.py",
+      "change_note": "추가 갤러리 이미지 업로드 제거에 맞춘 회귀 검사 변경을 보존한다."
     },
     {
       "archive_path": "archive/web-ai/backend/tests/test_drafts.py",
@@ -589,5 +595,6 @@
       "archive_sha256": "76ebae4674aadf95775e5f9793a6e07509879fa351b3ffecfedc33efe0599dea",
       "same_source": true
     }
-  ]
+  ],
+  "format_version": 2
 }

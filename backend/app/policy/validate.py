@@ -232,6 +232,7 @@ def validate_draft(
     templatedata: dict | None = None,
     fields: dict | None = None,
     image_status: dict | None = None,
+    edit_policy: str = "preserve",
 ) -> dict:
     """정책·형식 검증 결과. errors가 비어 있어야 게시할 수 있다."""
     errors: list[dict] = []
@@ -274,8 +275,11 @@ def validate_draft(
     warnings.extend(_structure_warnings(wikitext))
     if mode == "edit" and base_wikitext:
         removed, rewrite = _preservation(base_wikitext, wikitext)
-        errors.extend(removed)
-        review.extend(rewrite)
+        if edit_policy == "replace_product":
+            info.extend(removed + rewrite)
+        else:
+            errors.extend(removed)
+            review.extend(rewrite)
 
     missing_fields: list[str] = []
     unsupported_fields: list[str] = []

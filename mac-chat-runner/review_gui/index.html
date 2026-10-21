@@ -30,6 +30,11 @@
       </section>
 
       <section class="summary-grid" aria-label="상태별 개수">
+        <article class="summary-card card-green">
+          <span class="summary-label">게시 완료</span>
+          <strong id="count-published">—</strong>
+          <span class="summary-caption">실제 위키 revision 확인</span>
+        </article>
         <article class="summary-card card-blue">
           <span class="summary-label">초안 ID 기록</span>
           <strong id="count-drafts">—</strong>
@@ -70,6 +75,7 @@
               <option value="all">전체</option>
               <option value="has-draft">초안 ID 있음</option>
               <option value="review">검토 보류</option>
+              <option value="published">게시 완료</option>
               <option value="pending">미처리</option>
               <option value="needs_review">추가 확인</option>
               <option value="done">완료</option>

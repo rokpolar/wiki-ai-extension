@@ -1,7 +1,7 @@
 "use strict";
-let active = null, tabId = null, windowId = null, enabled = false, ticking = false;
+let active = null, tabId = null, enabled = false, ticking = false;
 let client = crypto.randomUUID(), notice = "stopped", finishedAt = 0;
-let readinessWaitStarted = 0, closingTab = false, controlRevision = 0;
+let readinessWaitStarted = 0, controlRevision = 0;
 const COOLDOWN_MS = 15000;
 const rpc = async payload => {
   const {token} = await browser.storage.local.get("token");
@@ -22,20 +22,23 @@ const summary = async () => {
 };
 async function halt(reason, conversation_url = "") {
   enabled = false; notice = reason; controlRevision++;
-  if (active) {
-    try { await rpc({action: "abort", nonce: active.nonce, client, reason, conversation_url}); }
-    catch (_) { /* Keep uncertain delivery in the authoritative ledger for review. */ }
+  const interrupted = active;
+  if (interrupted) {
+    let abortConfirmed = false;
+    try {
+      const ack = await rpc({action: "abort", nonce: interrupted.nonce, client, reason, conversation_url});
+      abortConfirmed = ack.paused === true;
+    } catch (_) { /* Keep uncertain delivery in the authoritative ledger for review. */ }
+    // A confirmed abort is now represented by needs_review in the durable
+    // ledger. Drop the in-memory lock so an operator can recover after making
+    // the selected tab safe; an unconfirmed abort keeps the lock in place.
+    if (abortConfirmed && active?.nonce === interrupted.nonce) {
+      try { await browser.tabs.sendMessage(tabId, {action: "release", nonce: interrupted.nonce}); }
+      catch (_) { /* A later extension reload resets the isolated content-script task. */ }
+      active = null;
+    }
   }
-  await browser.storage.local.set({interrupted: !!active});
-}
-async function closeWorkerTab() {
-  if (tabId === null) return;
-  closingTab = true;
-  try {
-    await browser.tabs.remove(tabId);
-    tabId = null;
-    await browser.storage.local.set({workerTabId: null, workerCompleted: false});
-  } finally { closingTab = false; }
+  await browser.storage.local.set({interrupted: !!interrupted, workerCompleted: !interrupted});
 }
 async function recoverWorkerTab() {
   const saved = await browser.storage.local.get(["workerTabId", "workerCompleted", "interrupted"]);
@@ -47,11 +50,21 @@ async function recoverWorkerTab() {
     await browser.storage.local.set({workerTabId: null, workerCompleted: false});
     return;
   }
-  // Never accumulate another worker after extension reload, or close an uncertain request.
-  if (saved.interrupted && !saved.workerCompleted)
-    throw Error("previous_worker_tab_requires_review; inspect and close it before restart");
+  // Reuse the selected tab. Clear a stale interruption only when the server has
+  // no active delivery, all held rows are explicit approval holds, and the
+  // existing conversation is idle. Any uncertain delivery still requires review.
+  if (saved.interrupted && !saved.workerCompleted) {
+    const ledger = await rpc({action: "status"});
+    const activeJobs = ledger.jobs.filter(job => ["claimed", "submitted"].includes(job.state));
+    const heldJobs = ledger.jobs.filter(job => job.state === "needs_review");
+    if (activeJobs.length || heldJobs.some(job => job.reason !== "approval_required"))
+      throw Error("previous_worker_tab_requires_review; inspect its conversation before restart");
+    const ready = await browser.tabs.sendMessage(saved.workerTabId, {action: "inspect_session"});
+    if (!ready.ready)
+      throw Error(`previous_worker_tab_requires_review; ${ready.reason || "conversation_not_idle"}`);
+    await browser.storage.local.set({interrupted: false, workerCompleted: true});
+  }
   tabId = saved.workerTabId;
-  await closeWorkerTab();
 }
 async function tick() {
   if (!enabled || ticking) return;
@@ -67,35 +80,32 @@ async function tick() {
       if (state.result) {
         const ack = await rpc({action: "result", nonce: active.nonce, client,
           result: state.result, conversation_url: state.conversation_url});
-        // Close only after the result and conversation URL are saved successfully.
+        const completedNonce = active.nonce;
         active = null; finishedAt = Date.now();
         await browser.storage.local.set({interrupted: false, workerCompleted: true});
         if (state.result.outcome === "blocked") {
-          enabled = false; notice = "blocked; worker tab kept for review"; return;
+          enabled = false; notice = "blocked; selected tab kept for review"; return;
         }
-        await closeWorkerTab();
+        try { await browser.tabs.sendMessage(tabId, {action: "release", nonce: completedNonce}); }
+        catch (_) {
+          enabled = false; notice = "reported_but_tab_release_failed; selected tab kept"; return;
+        }
         if (!enabled) return;
         if (ack.paused) { enabled = false; notice = state.result.outcome; return; }
         const remaining = await summary();
         if (!enabled) return;
         if (!remaining.pending_count) { enabled = false; notice = "finished"; return; }
-        notice = "reported; tab closed; next product after 15 seconds";
+        notice = "reported; reusing selected tab after 15 seconds";
       }
     } else if (Date.now() - finishedAt >= COOLDOWN_MS) {
       if (tabId === null) {
-        const status = await summary();
-        if (!enabled) return;
-        if (status.paused || status.active) {
-          enabled = false; notice = "runner_paused_or_active"; return;
-        }
-        if (!status.pending_count) { enabled = false; notice = "finished"; return; }
-        const tab = await browser.tabs.create({url: "https://chatgpt.com/", active: true, windowId});
-        tabId = tab.id; readinessWaitStarted = Date.now();
-        await browser.storage.local.set({workerTabId: tabId, workerCompleted: false});
-        if (!enabled) return;
+        await halt("selected_chat_tab_required"); return;
       }
+      if (!readinessWaitStarted) readinessWaitStarted = Date.now();
       let ready;
-      try { ready = await browser.tabs.sendMessage(tabId, {action: "inspect"}); }
+      // This worker intentionally reuses one conversation for sequential seed
+      // rows; only require an idle, empty composer, not an empty conversation.
+      try { ready = await browser.tabs.sendMessage(tabId, {action: "inspect_session"}); }
       catch (error) {
         const message = error.message || String(error);
         if (!/Could not establish connection|Receiving end does not exist/i.test(message)) throw error;
@@ -113,11 +123,10 @@ async function tick() {
       readinessWaitStarted = 0;
       const value = await rpc({action: "claim", client});
       if (!value.job) {
-        await closeWorkerTab();
         enabled = false; notice = value.finished ? "finished" : "runner_paused_or_active"; return;
       }
       active = value.job;
-      await browser.storage.local.set({interrupted: true});
+      await browser.storage.local.set({interrupted: true, workerCompleted: false});
       if (!enabled) { await halt("user_paused"); return; }
       await rpc({action: "submitted", client, nonce: active.nonce});
       if (!enabled) return;
@@ -128,7 +137,7 @@ async function tick() {
   finally { ticking = false; }
 }
 browser.tabs.onRemoved.addListener(async removedId => {
-  if (removedId !== tabId || closingTab) return;
+  if (removedId !== tabId) return;
   tabId = null;
   await browser.storage.local.set({workerTabId: null, workerCompleted: false});
   if (enabled || active) await halt("worker_tab_closed");
@@ -150,6 +159,9 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
     ticking = true;
     const startRevision = controlRevision;
     try {
+      await recoverWorkerTab();
+      if (tabId !== null && tabId !== message.tabId)
+        throw Error("select_the_same_bound_chat_tab_to_continue");
       const status = await summary();
       if (status.paused) {
         const resumed = await rpc({action: "resume_pending"});
@@ -158,13 +170,12 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
       const readyStatus = await summary();
       if (readyStatus.paused || readyStatus.active)
         throw Error("runner_requires_manual_review; inspect state file and MCP queue");
-      await recoverWorkerTab();
       if (!readyStatus.pending_count) { notice = "finished"; return {enabled: false, notice}; }
       const ready = await browser.tabs.sendMessage(message.tabId, {action: "inspect_session"});
       if (!ready.ready) throw Error(ready.reason);
-      const source = await browser.tabs.get(message.tabId);
-      windowId = source.windowId;
-      await browser.storage.local.set({interrupted: false});
+      tabId = message.tabId;
+      readinessWaitStarted = Date.now();
+      await browser.storage.local.set({workerTabId: tabId, workerCompleted: true, interrupted: false});
       if (startRevision !== controlRevision) return {enabled: false, notice};
       client = crypto.randomUUID(); enabled = true; notice = "started";
       finishedAt = Date.now() - COOLDOWN_MS;

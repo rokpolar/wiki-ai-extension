@@ -10,9 +10,14 @@ from app.content.template_fields import filter_ai_fields
 from app.content.wikitext import generate_wikitext
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.revisions import get_page_snapshot
-from app.plugin import draft_management, publication_store, store
+from app.plugin import automation, draft_management, publication_store, store
 from app.plugin import drafts as draft_service
-from app.products.linking import current_infobox, matches_record_identity, stale_status
+from app.products.linking import (
+    current_infobox,
+    matches_record_identity,
+    revision_document_errors,
+    stale_status,
+)
 from app.products.record import infobox_hash, normalize_record
 from app.services.wiki_inputs import allowed_template as _allowed_template
 from app.services.wiki_inputs import required_title as _required_title
@@ -71,6 +76,7 @@ def save_draft(
     templatedata = None
     image_param = None
     template = None
+    edit_policy = "preserve"
     if patches is not None and (mode != "edit" or full_wikitext.strip()):
         raise ValueError("patches requires mode=edit and cannot be combined with full_wikitext")
     if mode == "new":
@@ -132,6 +138,19 @@ def save_draft(
                 "error_code": "product_draft_identity_conflict",
                 "outcome": "review",
             }
+        if mode == "edit" and automation.can_replace(principal, title, linked["record"]):
+            edit_policy = "replace_product"
+        revision_errors = revision_document_errors(wikitext, linked["record"], record_validation)
+        if revision_errors:
+            return {
+                "saved": False,
+                "outcome": "review",
+                "error_code": revision_errors[0]["code"],
+                "errors": revision_errors,
+                "next_actions": [
+                    "write the missing version sections and keep only common facts in the infobox"
+                ],
+            }
     try:
         draft = draft_service.build_and_validate(
             owner=owner,
@@ -153,6 +172,7 @@ def save_draft(
             patches=patches,
             source_draft_id=source_draft_id,
             expected_content_hash=expected_content_hash,
+            edit_policy=edit_policy,
         )
     except ValueError as exc:
         return {

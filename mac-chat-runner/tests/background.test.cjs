@@ -4,10 +4,11 @@ const fs = require("node:fs"), vm = require("node:vm"), path = require("node:pat
 
 function fixture(options = {}) {
   let listener, ticker, onRemoved, onStartup, now = 20000, paused = !!options.paused;
-  let current = null, completed = 0, resultReady = false, outcome = "draft_reported", blocked = null;
+  let current = null, statusError = false, completed = 0, resultReady = false, outcome = "draft_reported", blocked = null;
   const held = Array.from({length: options.needsReview ?? (options.saved?.interrupted ? 1 : 0)}, () => ({state: "needs_review", reason: options.approvalResume ? "approval_required" : "response_timeout"}));
   const storage = {token: "local-test-token", ...options.saved};
   const total = options.count ?? 1, calls = [], sent = [], trace = [];
+  const settled = [];
   const tabs = new Map([[42, {id: 42}], ...(options.saved?.workerTabId != null ? [[options.saved.workerTabId, {id: options.saved.workerTabId}]] : [])]);
   const popupUrl = "moz-extension://test/popup.html";
   let enterInspect, releaseInspect;
@@ -21,17 +22,19 @@ function fixture(options = {}) {
       assert.equal(config.headers.Authorization, "Bearer local-test-token");
       const request = JSON.parse(config.body); calls.push(request); trace.push(`rpc:${request.action}`);
       let value;
+      if (request.action === "status" && !request.summary && statusError) throw Error("status_unavailable");
       if (request.action === "status") value = options.oldRunner ? {paused, jobs: []} : request.summary ? {
         paused, active: !!current, pending_count: total - completed - held.length - (current ? 1 : 0), needs_review_count: held.length, total_count: total
-      } : {paused, jobs: [...held, ...(current ? [{...current, state: "submitted"}] : [])]};
+      } : {paused, jobs: [...held, ...settled, ...(current ? [{...current, state: "submitted"}] : [])]};
       else if (request.action === "claim") {
-        current = {nonce: `test-${completed}`, prompt: "single product automation"}; resultReady = false; value = {job: current};
+        current = {nonce: `test-${completed}`, client: request.client, prompt: "single product automation"}; resultReady = false; value = {job: current};
       } else if (request.action === "result") {
         if (options.resultError) throw Error("result_ack_lost");
         current = null; completed++; paused = ["blocked", "empty"].includes(request.result.outcome); value = {accepted: true, paused};
       } else if (request.action === "abort") {
         paused = true;
         if (options.abortError) throw Error("abort_unconfirmed");
+        if (!current) return {ok: false, json: async () => ({error: "job_not_active"})};
         held.push({state: "needs_review", reason: request.reason}); current = null; value = {paused};
       } else if (request.action === "stop") {paused = true; value = {paused};}
       else if (request.action === "resume_pending" && options.approvalResume) {paused = false; value = {resumed: true};}
@@ -64,6 +67,11 @@ function fixture(options = {}) {
     }
   });
   return {calls, sent, trace, storage, inspectionEntered, releaseInspect,
+    settle(state, overrides = {}) {
+      settled.push({...current, state, reason: "response_timeout", ...overrides});
+      current = null; paused = true;
+    },
+    breakStatus() { statusError = true; },
     startup: () => onStartup(), start: (tabId = 42) => listener({action: "start", tabId}, {url: popupUrl}),
     stop: () => listener({action: "stop"}, {url: popupUrl}), tick: () => ticker(), advance: ms => {now += ms;},
     complete: (value = "draft_reported") => {resultReady = true; outcome = value;}, approve: () => {blocked = "approval_required";},
@@ -144,4 +152,26 @@ test("browser restart clears stale tab bindings", async () => {
   const run = fixture({saved: {workerTabId: 88, interrupted: false, workerCompleted: true}});
   await run.startup(); assert.equal(run.storage.workerTabId, null); await run.start();
   assert.equal(run.sent.find(r => r.action === "submit").id, 42);
+});
+
+for (const state of ["needs_review", "reported"]) test(`server-confirmed ${state} releases only the local lock after abort rejection`, async () => {
+  const run = fixture({count: 2}); await run.start();
+  run.settle(state); await run.tick();
+  assert.equal((await run.status()).notice, "runner_paused_or_timeout");
+  assert.ok(run.sent.some(message => message.action === "release" && message.nonce === "test-0"));
+  await assert.rejects(run.start(), state === "needs_review" ? /previous_worker_tab_requires_review/ : /resume_failed/);
+  assert.equal(run.calls.filter(message => message.action === "claim").length, 1);
+  assert.equal(run.sent.filter(message => message.action === "submit").length, 1);
+});
+for (const overrides of [{client: "other-client"}, {nonce: "other-nonce"}, {state: "submitted"}]) test(`a different or nonterminal ledger row cannot clear an uncertain delivery: ${JSON.stringify(overrides)}`, async () => {
+  const run = fixture({count: 2}); await run.start();
+  run.settle("needs_review", overrides); await run.tick();
+  assert.equal(run.sent.filter(message => message.action === "release").length, 0);
+  await assert.rejects(run.start(), /already_running_or_needs_review/);
+});
+test("failed status reconciliation keeps the delivery lock", async () => {
+  const run = fixture({count: 2}); await run.start();
+  run.settle("needs_review"); run.breakStatus(); await run.tick();
+  assert.equal(run.sent.filter(message => message.action === "release").length, 0);
+  await assert.rejects(run.start(), /already_running_or_needs_review/);
 });

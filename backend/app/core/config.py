@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     PLUGIN_APPROVAL_TIMEOUT_SEC: int = 60
     PLUGIN_PUBLISH_RETRY_GRACE_SEC: int = 60
     PLUGIN_PUBLISH_LEASE_SEC: int = 300
+    # 운영자가 사전 허용한 검증된 account_id. 기존 제품 문서의 수정·게시만 자동 승인한다.
+    PLUGIN_AUTOMATION_EDIT_ACCOUNTS: str = ""
     # 사전 승인은 사용자가 확인 창에서 만든 것만 쓴다. 기본 만료와 최대 파일 수.
     PLUGIN_PREAPPROVAL_MAX_TTL_SEC: int = 7 * 24 * 3600
     PLUGIN_PREAPPROVAL_MAX_FILES: int = 30

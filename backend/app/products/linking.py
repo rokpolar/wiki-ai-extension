@@ -48,3 +48,36 @@ def matches_record_identity(wikitext: str, record: dict, normalized: dict) -> bo
     box = current_infobox(wikitext, normalized["template"])
     names = [(normalized.get("infobox_fields") or {}).get("이름", ""), *record.get("aliases", [])]
     return identity_key(box.get("이름", "")) in {identity_key(name) for name in names if name}
+
+
+def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> list[dict]:
+    """A family article keeps every declared revision separate from its shared infobox."""
+    from app.products.normalize import identity_key
+
+    if not record.get("revisions"):
+        return []
+    code = mwparserfromhell.parse(wikitext)
+    headings = {identity_key(str(h.title)) for h in code.filter_headings()}
+    missing = [r["name"] for r in record["revisions"] if identity_key(r["name"]) not in headings]
+    issues = []
+    if missing:
+        issues.append(
+            {
+                "code": "revision_sections_missing",
+                "message": "본문에 버전별 문단을 작성하세요.",
+                "revisions": missing,
+            }
+        )
+    box = current_infobox(wikitext, normalized["template"])
+    from app.products.infobox import template_params
+
+    for key in set(template_params(record["category"])) - {"이름", "제조사", "사진"}:
+        if box.get(key) and box[key] != normalized["infobox_fields"].get(key):
+            issues.append(
+                {
+                    "code": "mixed_revision_infobox",
+                    "message": "인포박스에는 공통 사양만 쓰고 차이는 버전별 문단에 기록하세요.",
+                    "field": key,
+                }
+            )
+    return issues

@@ -15,13 +15,13 @@
   function labelFor(job) {
     const status = effectiveStatus(job);
     return {review: "검토 보류", pending: "미처리", needs_review: "추가 확인",
-      draft_reported: "초안 보고", done: "완료", blocked: "차단됨",
+      draft_reported: "초안 보고", published: "게시 완료", done: "완료", blocked: "차단됨",
       empty: "결과 없음", claimed: "할당됨", submitted: "전송됨", reported: "보고됨"}[status]
       || stateLabels[job.state] || status;
   }
   function countStatus(job, status) {
     return status === "review" ? job.state === "reported" && job.outcome === "review"
-      : status === "done" ? job.state === "reported" && job.outcome === "done"
+      : ["done", "published"].includes(status) ? job.state === "reported" && job.outcome === status
       : job.state === status;
   }
   function setCount(id, value) { $(id).textContent = String(value); }
@@ -31,6 +31,7 @@
     setCount("#count-pending", jobs.filter(job => countStatus(job, "pending")).length);
     setCount("#count-needs", jobs.filter(job => countStatus(job, "needs_review")).length);
     setCount("#count-done", jobs.filter(job => countStatus(job, "done")).length);
+    setCount("#count-published", jobs.filter(job => countStatus(job, "published")).length);
     const pill = $("#runner-state");
     pill.textContent = data.paused ? "일시 정지" : "실행 중";
     pill.className = `state-pill ${data.paused ? "paused" : "running"}`;
@@ -40,7 +41,7 @@
     if (value === "all") return true;
     if (value === "has-draft") return !!job.draft_id;
     if (value === "review") return countStatus(job, "review");
-    if (value === "done") return countStatus(job, "done");
+    if (["done", "published"].includes(value)) return countStatus(job, value);
     return job.state === value;
   }
   function matchesSearch(job, query) {
@@ -52,7 +53,7 @@
   function badge(job) {
     const status = effectiveStatus(job);
     const node = document.createElement("span");
-    node.className = `status-badge ${["review", "pending", "needs_review", "draft_reported", "done"].includes(status) ? status : ""}`;
+    node.className = `status-badge ${["review", "pending", "needs_review", "draft_reported", "published", "done"].includes(status) ? status : ""}`;
     node.textContent = labelFor(job);
     return node;
   }
@@ -126,7 +127,7 @@
 
     const grid = document.createElement("div"); grid.className = "detail-section detail-grid";
     grid.append(field("처리 상태", labelFor(job)), field("실행 결과", job.outcome || stateLabels[job.state] || job.state),
-      field("Draft ID", job.draft_id), field("Item ID", job.item_id),
+      field("Draft ID", job.draft_id), field("게시 revision", job.revision_id), field("Item ID", job.item_id),
       field("기존 문서", job.wiki_match_title), field("Seed ID", job.seed_id));
     panel.append(grid);
     const reason = job.result_reason || job.reason;

@@ -132,6 +132,11 @@ def fact_schema(spec, require_sources=True):
 
 def record_schema(category):
     spec = CATEGORIES[category]
+    fields = {
+        "type": "object",
+        "properties": {k: fact_schema(v) for k, v in spec["fields"].items()},
+        "additionalProperties": True,
+    }
     config = {
         "name": TEXT,
         "condition": {"type": "string"},
@@ -153,11 +158,7 @@ def record_schema(category):
             "aliases": {"type": "array", "items": TEXT},
             "notes": {"type": ["string", "array", "null"]},
             "schema_version": TEXT,
-            "fields": {
-                "type": "object",
-                "properties": {k: fact_schema(v) for k, v in spec["fields"].items()},
-                "additionalProperties": True,
-            },
+            "fields": fields,
             "configurations": {
                 "type": "array",
                 "items": {
@@ -173,7 +174,45 @@ def record_schema(category):
                 "items": {
                     "type": "object",
                     "required": ["sku", "source_ids"],
-                    "properties": {"sku": TEXT, "color": TEXT, "option": TEXT, "source_ids": IDS},
+                    "properties": {
+                        "sku": TEXT,
+                        "color": TEXT,
+                        "option": TEXT,
+                        "variant": {"type": ["string", "null"]},
+                        "hardware_revision": {"type": ["string", "null"]},
+                        "source_ids": IDS,
+                    },
+                    "additionalProperties": False,
+                },
+            },
+            "revisions": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "name": TEXT,
+                        "hardware_revision": {"type": ["string", "null"]},
+                        "variant": {"type": ["string", "null"]},
+                        "fields": fields,
+                        "configurations": {
+                            "type": "array",
+                            "items": {"type": "object", "required": ["name"], "properties": config},
+                        },
+                    },
+                    "additionalProperties": False,
+                },
+            },
+            "source_conflicts": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["field", "source_ids", "details"],
+                    "properties": {
+                        "field": TEXT,
+                        "source_ids": {**deepcopy(IDS), "minItems": 1},
+                        "details": TEXT,
+                    },
                     "additionalProperties": False,
                 },
             },
@@ -193,6 +232,10 @@ def example_record(category):
         "motherboard": {"socket": {"value": "AM5"}},
         "gpu": {"length": {"value": 306.8, "unit": "mm"}},
         "psu": {"rated_output": {"value": 750, "unit": "W"}},
+        "cpu": {"cores": {"value": 8}, "threads": {"value": 16}},
+        "ram": {"capacity": {"value": 32, "unit": "GB"}},
+        "ssd": {"capacity": {"value": 2000, "unit": "GB"}},
+        "accessory": {"accessory_type": {"value": "PCIe 라이저 케이블"}},
     }[category]
     for value in fields.values():
         value["source_ids"] = ["s1"]
@@ -209,6 +252,8 @@ def example_record(category):
         "aliases": [],
         "fields": fields,
         "configurations": [],
+        "revisions": [],
+        "source_conflicts": [],
         "skus": [],
         "sources": [
             {

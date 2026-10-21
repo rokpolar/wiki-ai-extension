@@ -50,6 +50,40 @@ def test_two_writers_cannot_overwrite_each_other():
     assert sum(r["saved"] for r in results) == 1
 
 
+def test_open_reader_does_not_serialize_other_reads_or_writer_commits():
+    from threading import Event
+
+    entered, release = Event(), Event()
+    with store.connect() as conn:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+
+    def reader():
+        with store.connect() as conn:
+            conn.execute("BEGIN")
+            conn.execute("SELECT COUNT(*) FROM work_items").fetchone()
+            entered.set()
+            assert release.wait(5)
+
+    def other_reader():
+        with store.connect() as conn:
+            return conn.execute("SELECT COUNT(*) FROM work_items").fetchone()[0]
+
+    def writer():
+        from app.collection.queue import enqueue
+
+        return enqueue("wiki:Independent writer")
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        held = pool.submit(reader)
+        try:
+            assert entered.wait(2)
+            assert pool.submit(other_reader).result(timeout=2) == 0
+            assert pool.submit(writer).result(timeout=2)["state"] == "discovered"
+        finally:
+            release.set()
+        held.result(timeout=2)
+
+
 def test_legacy_raw_record_survives_additive_migration():
     malformed = {"product_id": "legacy", "category": "case", "fields": {"volume": 15}}
     saved = save(malformed)

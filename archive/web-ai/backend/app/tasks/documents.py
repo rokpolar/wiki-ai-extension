@@ -16,7 +16,6 @@ from app.ai.client import (
 from app.celery_app import celery_app
 from app.content.template_fields import filter_ai_fields
 from app.content.wikitext import (
-    build_gallery_section,
     generate_wikitext,
     list_templates,
     set_infobox_params,
@@ -39,7 +38,6 @@ from app.integrations.mediawiki import (
     get_templates_data,
     publish_new_page,
     publish_page_edit,
-    upload_gallery_images,
 )
 from app.tasks import signals  # noqa: F401  작업 성공·실패를 작업 기록에 반영하는 시그널 등록
 from app.tasks.progress import TaskProgress
@@ -344,7 +342,7 @@ def append_to_page_task(
     wiki_cookies: dict | None = None,
     wiki_username: str | None = None,
 ):
-    """기존 위키 문서를 AI로 편집하고 대표사진·갤러리 이미지를 반영한다."""
+    """기존 위키 문서를 AI로 편집하고 요청된 대표 이미지를 반영한다."""
     progress = TaskProgress(self, task_label=JOB_APPEND)
     init_task_context(progress, JOB_APPEND, wiki_username)
     upload_kwargs = {
@@ -399,13 +397,6 @@ def append_to_page_task(
                     progress.log(
                         f"대표 이미지 설정 완료 — {image_param}={uploaded}", step="wiki_upload"
                     )
-
-        if images:
-            progress.log(f"추가 이미지 {len(images)}장 업로드 중...", step="wiki_upload")
-            uploaded_names = upload_gallery_images(images, page_title=page_title, **upload_kwargs)
-            if gallery := build_gallery_section(uploaded_names):
-                progress.log(f"갤러리 이미지 {len(uploaded_names)}장 추가", step="wiki_upload")
-                merged = merged.rstrip() + "\n\n" + gallery + "\n"
 
         if merged == existing:
             progress.log("변경된 내용이 없습니다.", level="warn", step="wiki_upload")

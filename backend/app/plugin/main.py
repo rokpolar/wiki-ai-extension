@@ -18,34 +18,35 @@ from app.policy.editorial import instructions_text
 BASE_INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
 Never invent infobox facts or body sentences that are not supported by the user or a retrieved source.
 
-Before creating a product page, call find_matching_product_page. Candidates, including exact_match, are unverified. Read their current bodies and compare the official model/version before editing. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
+Before creating a product page, call find_matching_product_page. Read the current page and official sources. A matching overall product title is the edit target even when its old infobox/body describes the wrong model: correct it under automation_policy rather than stopping for that mismatch. Probable fuzzy matches still need a concrete target. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
 extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
 bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
 candidates: validate image bytes and reuse rights before invoking an upload write tool.
 
 Default document path:
 - Use save_wiki_draft for both new articles and edits. Read get_wiki_draft to reuse saved hashes and publish_readiness.
-- Complete a product's review with complete_product_draft (Preview is included). Use publish_wiki_draft only when the user requests publication and the available consent step succeeds.
+- Complete a product's review with complete_product_draft (Preview is included). When automation_policy.automatic_edit_publication is true, automatically publish an existing page edit using publish_wiki_draft; the server records authorization from the configured account policy. New pages remain private drafts in this automation. Other publication requests use document consent.
 - If approval_required is returned, let the user open approval_url as the same wiki account, then retry the exact Draft/hash. Never bypass consent with direct writes or a Boolean.
 - A draft_reported result means private review completion, not publication. Only a confirmed wiki revision proves publication.
 - Sharing a source alone does not authorize publication: find the target and prepare a private draft.
-- get_single_product_workflow already returns account, policy, schema and an optional checkpoint; do not repeat those reads without a reason. save_product_record includes normalization and validation.
+- get_single_product_workflow already returns account, automation_policy, editorial policy, schema and an optional checkpoint; do not repeat those reads without a reason. save_product_record includes normalization and validation. Keep hardware versions in one overall-model page, with separate version sections and sourced revisions records. Conflicting official specifications for the same version/conditions always require review.
 
 Compatibility direct writes:
 - create_wiki_page/update_wiki_page remain for explicitly requested direct writes and the authorized image-only workflow below. They are not alternative Draft publication tools.
 - They do not update Draft/Work publication checkpoints. A direct edit changes the wiki revision and makes any pending Draft based on the old revision stale; do not report that Draft as published.
 
 When editing, place new information where it belongs in the current article:
+- Under the authorized replace_and_publish policy, rewrite the existing product article from official sources, correcting erroneous models and removing unsupported old material. This overrides the ordinary preservation instructions below. Always read the latest revision first.
 - Read get_wiki_page sections. Put each new fact in the section whose heading matches the topic.
 - Insert it beside related sentences. Keep the rest of that section and every section you were not asked to change.
 - Do not paste the source as a new block at the bottom, and do not replace the page with only the new text.
-- If no heading fits, add one new section before trailing sections such as 갤러리, 각주, 같이 보기, 외부 링크.
+- If no heading fits, add one new section before trailing sections such as 각주, 같이 보기, 외부 링크.
 - Change an infobox field only when the source states that fact. Leave other fields, categories, and references as they are.
 - The infobox photo parameter is not one of those facts. Photos the user attached, or photos they asked to use, belong in the article.
 If a revision conflict occurs, read the page again and re-apply the same placement.
 
-Photos:
-- Three separate sources. ChatGPT attachments go in representative_image, gallery_images, or upload_wiki_images. Files already on the wiki go in existing_image_filename after check_wiki_file. Public image URLs go through register_external_image, then upload_image_candidate. Never put a URL or [[파일:...]] markup into an infobox photo field.
+Images:
+- ChatGPT attachments can be used as one representative_image. Files already on the wiki go in existing_image_filename after check_wiki_file. Public image URLs go through register_external_image, then upload_image_candidate. Never put a URL or [[파일:...]] markup into an infobox photo field.
 - Upload tools are write actions. ChatGPT applies host confirmation according to app permissions. The server does not require a second generic elicitation confirmation. Never invent a confirmed/consent flag.
 - create_upload_preapproval is retired and creates no grant. Existing upload grants never bypass host confirmation. Publication preapproval is a separate bounded feature for new pages.
 - Only external candidates with rights_status=verified may upload. Supply reuse_basis_type, license_name, license_url, attribution_text, rights_holder and image-specific published evidence. Attribution/source links do not grant permission. Unknown/NC rights remain needs_review; review_image_candidate_rights optionally collects missing structured rights information. Verified uploads never depend on elicitation support.
@@ -53,7 +54,7 @@ Photos:
 - For an existing page: check_wiki_file, get_wiki_page for latest revision, then update_wiki_page with representative_image_filename and template_name. This inserts only into an empty photo field and verifies the final file/reference. Reread with get_wiki_page to confirm.
 - source_blocked is distinct from rights_review_required. Never bypass 403/468, CAPTCHA or bot protection. Try a manufacturer press URL, publicly accessible identical original, licensed third-party photo, user attachment or verified existing wiki file.
 - register_external_image needs product_id, the source page, why the image shows this exact product and revision, the rights holder, and the reuse basis. "It is on the official site" is not a reuse basis.
-- For existing pages, use filenames only when photos_included is true and status is verified. Fill the infobox photo field only when it is empty. Put the rest in == 갤러리 ==, before 각주, 같이 보기, or 외부 링크.
+- For existing pages, use a filename only when photos_included is true and status is verified. Fill the infobox photo field only when it is empty.
 - Do not replace an infobox photo that already has a file unless the user asked to change it.
 - Omit a photo when the user said to leave it out, or when it is clearly unrelated (a chat screenshot, a UI capture, or another product).
 """

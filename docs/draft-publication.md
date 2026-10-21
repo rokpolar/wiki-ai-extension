@@ -4,6 +4,8 @@ P0 서버 버전은 0.4.1, 전체 관리 화면을 추가한 P1은 0.5.0이다. 
 
 `draft_reported`는 비공개 초안 검토 완료이며 위키 게시가 아니다. 게시 성공은 실제 MediaWiki revision을 확인한 뒤에만 반환한다.
 
+2026-10-20.1부터 `PLUGIN_AUTOMATION_EDIT_ACCOUNTS`에 명시된 검증된 계정은 기존 제품 문서를 전체 수정·자동 게시할 수 있다. 서버가 해당 문서·내용·Record·기준 revision에 묶인 `automation_policy` 승인 기록을 만들며 모델이 승인 Boolean을 제출하지 않는다. 연결된 Record가 없거나 대상 제목이 다른 경우, 신규 문서, 공식 사양 충돌과 검증 오류에는 이 권한이 적용되지 않는다. 그 외 계정은 아래 개별 문서 승인 절차를 사용한다.
+
 ## 사용자 흐름
 
 1. `get_wiki_draft`로 원문, Diff 대상, 저장된 검증과 `publish_readiness`를 조회한다.

@@ -1,4 +1,4 @@
-"""Single-product checkpoints. No LLM, gallery collection, Work queue, or publication calls."""
+"""Single-product checkpoints with no model, collection, Work queue, or publication calls."""
 
 import difflib
 import json
@@ -6,7 +6,8 @@ import json
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.plugin import drafts as draft_service
 from app.plugin import store
-from app.policy.eligibility import case_eligibility
+from app.policy.eligibility import case_record_eligibility
+from app.products.linking import revision_document_errors
 from app.products.record import normalize_record
 
 
@@ -206,6 +207,7 @@ def complete(
             "next_actions": ["check_product_record"],
         }
     preview = draft_service.preview(draft, wiki_cookies=wiki_cookies)
+    revision_errors = revision_document_errors(draft["wikitext"], stored["record"], normalized)
     known = {
         s["source_id"]
         for s in stored["record"].get("sources", [])
@@ -253,11 +255,7 @@ def complete(
     record = stored["record"]
     eligibility = {"status": "eligible", "reason": "Client reviewed sourced component fit"}
     if record["category"] == "case":
-        volume = record.get("fields", {}).get("volume") or {}
-        method = (record.get("fields", {}).get("volume_method") or {}).get("value")
-        eligibility = case_eligibility(
-            float(volume["value"]) if "value" in volume else None, method
-        )
+        eligibility = case_record_eligibility(record)
     elif not any(e.get("scope") == "sff_fit" for e in source_review):
         eligibility = {
             "status": "review",
@@ -268,6 +266,7 @@ def complete(
         and preview["validation"]["ok"]
         and not preview["stale"]
         and not unresolved
+        and not revision_errors
         and any(e.get("scope", "claims") == "claims" for e in source_review)
         and eligibility["status"] == "eligible"
     )
@@ -284,6 +283,7 @@ def complete(
         "schema_version": PRODUCT_SCHEMA_VERSION,
         "preview": preview,
         "eligibility": eligibility,
+        "revision_errors": revision_errors,
         "review_items": [
             {
                 **i,
@@ -346,6 +346,12 @@ def complete_unchanged(
             "next_actions": ["read current wiki and compare again"],
         }
     actual = current_infobox(current.wikitext, normalized["template"])
+    if revision_document_errors(current.wikitext, stored["record"], normalized):
+        return {
+            "outcome": "review",
+            "error_code": "record_wiki_versions_differ",
+            "next_actions": ["save an edit draft with the version sections"],
+        }
     if any(
         actual.get(key, "").strip() != value.strip()
         for key, value in normalized["infobox_fields"].items()

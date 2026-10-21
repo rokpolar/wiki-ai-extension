@@ -21,6 +21,7 @@ fi
 : "${BACKUP_ROOT:=/var/backups/ai-extension}"
 : "${REDIS_CONTAINER:=ai_extension_redis}"
 : "${WITH_REDIS:=1}"
+: "${REDIS_BACKUP_TIMEOUT_SEC:=30}"
 : "${RETENTION_DAYS:=14}"
 : "${BACKUP_GROUP:=backup-sync}"
 : "${COMPOSE_PROJECT_NAME:=wiki_ai_extension}"
@@ -72,32 +73,41 @@ backup_redis() {
   fi
 
   if ! container_running "${REDIS_CONTAINER}"; then
-    log "WARN: Redis container '${REDIS_CONTAINER}' is not running — skipping Redis dump"
-    return 0
+    die "Redis container '${REDIS_CONTAINER}' is not running"
   fi
 
   log "Dumping Redis (${REDIS_CONTAINER})..."
-  docker exec "${REDIS_CONTAINER}" redis-cli BGSAVE >/dev/null
+  local before info reply saves in_progress status waited=0 completed=0
+  [[ "${REDIS_BACKUP_TIMEOUT_SEC}" =~ ^[1-9][0-9]*$ ]] || die "Invalid Redis backup timeout"
+  info="$(docker exec "${REDIS_CONTAINER}" redis-cli --raw INFO persistence)"
+  before="$(printf '%s\n' "${info}" | tr -d '\r' | sed -n 's/^rdb_saves://p')"
+  [[ "${before}" =~ ^[0-9]+$ ]] || die "Cannot read Redis rdb_saves counter"
+  reply="$(docker exec "${REDIS_CONTAINER}" redis-cli --raw BGSAVE)"
+  [[ "${reply}" == "Background saving started" ]] || die "Redis BGSAVE rejected: ${reply}"
 
-  local waited=0
-  while [[ "${waited}" -lt 30 ]]; do
-    if docker exec "${REDIS_CONTAINER}" redis-cli LASTSAVE 2>/dev/null | grep -qE '^[0-9]+$'; then
-      local save_in_progress
-      save_in_progress="$(docker exec "${REDIS_CONTAINER}" redis-cli INFO persistence 2>/dev/null | grep -E '^rdb_bgsave_in_progress:' | cut -d: -f2 | tr -d '[:space:]\r' || true)"
-      if [[ "${save_in_progress}" == "0" ]]; then
+  while [[ "${waited}" -lt "${REDIS_BACKUP_TIMEOUT_SEC}" ]]; do
+    info="$(docker exec "${REDIS_CONTAINER}" redis-cli --raw INFO persistence | tr -d '\r')"
+    saves="$(printf '%s\n' "${info}" | sed -n 's/^rdb_saves://p')"
+    in_progress="$(printf '%s\n' "${info}" | sed -n 's/^rdb_bgsave_in_progress://p')"
+    status="$(printf '%s\n' "${info}" | sed -n 's/^rdb_last_bgsave_status://p')"
+    if [[ "${in_progress}" == "0" ]]; then
+      [[ "${status}" == "ok" ]] || die "Redis BGSAVE failed: ${status}"
+      if [[ "${saves}" =~ ^[0-9]+$ ]] && (( saves > before )); then
+        completed=1
         break
       fi
     fi
     sleep 1
     waited=$((waited + 1))
   done
+  [[ "${completed}" == "1" ]] || die "Redis BGSAVE did not complete before timeout"
 
   if docker exec "${REDIS_CONTAINER}" test -f /data/dump.rdb 2>/dev/null; then
     docker cp "${REDIS_CONTAINER}:/data/dump.rdb" "${dest}/redis.rdb"
     gzip -9 "${dest}/redis.rdb"
     log "Redis dump OK ($(du -h "${dest}/redis.rdb.gz" | awk '{print $1}'))"
   else
-    log "WARN: Redis dump.rdb not found — config backup still saved"
+    die "Redis dump.rdb not found after BGSAVE"
   fi
 }
 
@@ -121,10 +131,12 @@ main() {
   require_file "${AI_EXTENSION_DIR}/docker-compose.yml"
   require_file "${AI_EXTENSION_DIR}/.env"
 
-  local stamp dest sync_group=0
-  stamp="$(date '+%Y-%m-%d_%H%M')"
-  dest="${BACKUP_ROOT}/${stamp}"
-  mkdir -p "${dest}"
+  local stamp dest latest_tmp sync_group=0
+  stamp="$(date '+%Y-%m-%d_%H%M%S')"
+  mkdir -p "${BACKUP_ROOT}"
+  # A failed retry must never overwrite a successful backup from the same time.
+  dest="$(mktemp -d "${BACKUP_ROOT}/${stamp}.XXXXXX")"
+  stamp="${dest##*/}"
   log "Backup destination: ${dest}"
 
   log "Archiving configuration (.env, docker-compose.yml)..."
@@ -157,12 +169,14 @@ main() {
     log "WARN: Sync group '${BACKUP_GROUP}' not found — keeping the backup owner-only"
   fi
 
-  printf '%s\n' "${stamp}" > "${BACKUP_ROOT}/latest.txt"
+  latest_tmp="$(mktemp "${BACKUP_ROOT}/.latest.XXXXXX")"
+  printf '%s\n' "${stamp}" > "${latest_tmp}"
   if [[ "${sync_group}" == "1" ]]; then
-    chgrp "${BACKUP_GROUP}" "${BACKUP_ROOT}/latest.txt"
-    chmod 640 "${BACKUP_ROOT}/latest.txt"
+    chgrp "${BACKUP_GROUP}" "${latest_tmp}"
+    chmod 640 "${latest_tmp}"
   fi
   ln -sfn "${dest}" "${BACKUP_ROOT}/latest"
+  mv -f "${latest_tmp}" "${BACKUP_ROOT}/latest.txt"
 
   if [[ "${RETENTION_DAYS}" =~ ^[0-9]+$ ]] && [[ "${RETENTION_DAYS}" -gt 0 ]]; then
     log "Pruning backups older than ${RETENTION_DAYS} days in ${BACKUP_ROOT}..."

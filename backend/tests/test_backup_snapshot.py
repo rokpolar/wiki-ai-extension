@@ -13,7 +13,15 @@ from pathlib import Path
 import pytest
 
 
-def _run_backup(tmp_path, *, group_exists=True, fail_chgrp=False):
+def _run_backup(
+    tmp_path,
+    *,
+    group_exists=True,
+    fail_chgrp=False,
+    redis_mode="",
+    with_previous=False,
+    fixed_stamp=False,
+):
     project = tmp_path / "project"
     scripts = project / "backup/scripts"
     scripts.mkdir(parents=True)
@@ -29,14 +37,54 @@ def _run_backup(tmp_path, *, group_exists=True, fail_chgrp=False):
     static.mkdir(parents=True)
     (static / "test.txt").write_text("synthetic UI\n")
     backups = tmp_path / "backups"
+    if with_previous:
+        previous = backups / ("fixed-stamp" if fixed_stamp else "previous")
+        previous.mkdir(parents=True)
+        (previous / "preserved.txt").write_text("previous verified backup")
+        (backups / "latest").symlink_to(previous)
+        (backups / "latest.txt").write_text(previous.name + "\n")
     result = subprocess.run(
         [
             "bash",
             "-c",
             r"""
 source "$1"
+if [[ "$TEST_FIXED_STAMP" == "1" ]]; then
+  date() { printf 'fixed-stamp\n'; }
+fi
 getent() { [[ "$TEST_GROUP_EXISTS" == "1" ]]; }
-backup_redis() { printf 'test redis' | gzip > "$1/redis.rdb.gz"; chmod 600 "$1/redis.rdb.gz"; }
+if [[ -z "$TEST_REDIS_MODE" ]]; then
+  backup_redis() { printf 'test redis' | gzip > "$1/redis.rdb.gz"; chmod 600 "$1/redis.rdb.gz"; }
+else
+  container_running() { [[ "$TEST_REDIS_MODE" != "stopped" ]]; }
+  sleep() { :; }
+  docker() {
+    case "$*" in
+      *'redis-cli --raw INFO persistence')
+        local calls=0 saves=5 progress=0 status=ok
+        [[ ! -f "$REDIS_TEST_COUNTER" ]] || read -r calls < "$REDIS_TEST_COUNTER"
+        echo "$((calls + 1))" > "$REDIS_TEST_COUNTER"
+        if (( calls > 0 )); then
+          saves=6
+          [[ "$TEST_REDIS_MODE" != "timeout" ]] || progress=1
+          [[ "$TEST_REDIS_MODE" != "failure" ]] || status=err
+          [[ "$TEST_REDIS_MODE" != "stale" ]] || saves=5
+        fi
+        printf 'rdb_saves:%s\r\nrdb_bgsave_in_progress:%s\r\nrdb_last_bgsave_status:%s\r\n' "$saves" "$progress" "$status"
+        ;;
+      *'redis-cli --raw BGSAVE')
+        if [[ "$TEST_REDIS_MODE" == "rejected" ]]; then
+          echo 'ERR Background save already in progress'
+        else
+          echo 'Background saving started'
+        fi
+        ;;
+      *'test -f /data/dump.rdb') [[ "$TEST_REDIS_MODE" != "missing" ]];;
+      'cp '*) printf 'verified snapshot' > "$3";;
+      *) return 1;;
+    esac
+  }
+fi
 backup_volumes() {
   local name
   for name in plugin_data approval_data draft_data; do
@@ -59,6 +107,10 @@ main
             "RETENTION_DAYS": "0",
             "TEST_GROUP_EXISTS": "1" if group_exists else "0",
             "TEST_FAIL_CHGRP": "1" if fail_chgrp else "0",
+            "TEST_REDIS_MODE": redis_mode,
+            "TEST_FIXED_STAMP": "1" if fixed_stamp else "0",
+            "REDIS_BACKUP_TIMEOUT_SEC": "2",
+            "REDIS_TEST_COUNTER": str(tmp_path / "redis-counter"),
         },
         text=True,
         capture_output=True,
@@ -94,6 +146,25 @@ def test_backup_group_permission_failure_does_not_publish_latest(tmp_path):
     result, _, backups = _run_backup(tmp_path, fail_chgrp=True)
     assert result.returncode != 0
     assert not (backups / "latest").exists()
+
+
+@pytest.mark.parametrize("mode", ["timeout", "failure", "stale", "rejected", "missing", "stopped"])
+def test_redis_backup_failure_preserves_previous_latest(tmp_path, mode):
+    result, _, backups = _run_backup(tmp_path, redis_mode=mode, with_previous=True)
+    assert result.returncode != 0
+    assert "Redis dump OK" not in result.stdout
+    assert (backups / "latest").resolve() == backups / "previous"
+    assert (backups / "latest.txt").read_text() == "previous\n"
+    assert (backups / "latest/preserved.txt").read_text() == "previous verified backup"
+
+
+def test_redis_backup_accepts_a_new_successful_snapshot(tmp_path):
+    import gzip
+
+    result, _, backups = _run_backup(tmp_path, redis_mode="success", with_previous=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (backups / "latest").resolve() != backups / "previous"
+    assert gzip.decompress((backups / "latest/redis.rdb.gz").read_bytes()) == b"verified snapshot"
 
 
 def test_consistent_wal_snapshot_restores_sqlite_and_draft_files(tmp_path):
@@ -198,3 +269,13 @@ def test_snapshot_rejects_clean_database_changed_during_copy(tmp_path, monkeypat
     with pytest.raises(RuntimeError, match="source changed"):
         module.snapshot(source, payload)
     assert payload.getvalue() == b""
+
+
+def test_failed_backup_retry_cannot_overwrite_same_timestamp_destination(tmp_path):
+    result, _, backups = _run_backup(
+        tmp_path, redis_mode="timeout", with_previous=True, fixed_stamp=True
+    )
+    assert result.returncode != 0
+    assert (backups / "latest").resolve() == backups / "fixed-stamp"
+    assert (backups / "latest.txt").read_text() == "fixed-stamp\n"
+    assert {p.name for p in (backups / "fixed-stamp").iterdir()} == {"preserved.txt"}

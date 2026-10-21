@@ -11,9 +11,9 @@ from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.urls import edit_url, page_url
-from app.plugin import drafts, publication_store, store, workflow
+from app.plugin import automation, drafts, publication_store, store, workflow
 from app.plugin.principal import DraftPrincipal
-from app.products.linking import current_infobox, matches_record_identity
+from app.products.linking import current_infobox, matches_record_identity, revision_document_errors
 from app.products.record import normalize_record
 
 
@@ -41,16 +41,18 @@ def readiness(
     draft: dict, principal: DraftPrincipal, wiki_cookies: dict, expected_hash: str = ""
 ) -> dict:
     approval = publication_store.approval_status(draft, principal)
+    automatic = automation.authorized_draft(draft, principal)
     base = {
         "ready": False,
         "validation_errors": draft["validation"].get("errors", []),
         "review_items": draft["validation"].get("review_items", []),
         "stale": False,
         "stale_reason": None,
-        "approval_required": approval["status"] != "approved",
+        "approval_required": approval["status"] != "approved" and not automatic,
+        "automatic_edit_publication": automatic,
         "approval_available": True if settings.PLUGIN_WEB_APPROVAL_ENABLED else None,
         "approval_status": approval["status"],
-        "approval_channel": approval["channel"],
+        "approval_channel": "automation_policy" if automatic else approval["channel"],
         "publication_target": draft["page_title"],
         "expected_content_hash": draft["content_hash"],
         "current_revision_id": None,
@@ -124,6 +126,14 @@ def readiness(
                 **base,
                 "error_code": "record_needs_review",
                 "next_action": "check_product_record",
+            }
+        revision_errors = revision_document_errors(draft["wikitext"], record["record"], normalized)
+        if revision_errors:
+            return {
+                **base,
+                "error_code": revision_errors[0]["code"],
+                "validation_errors": revision_errors,
+                "next_action": "save_wiki_draft",
             }
         completion = store.get_completion(draft["draft_id"], draft["owner"])
         if not completion or any(
@@ -283,6 +293,7 @@ def revalidate(
     if link and product_id and product_id != link["product_id"]:
         raise ValueError("product_draft_identity_conflict")
     product = product_id or (link["product_id"] if link else "")
+    edit_policy = "preserve"
     expected_record = record_hash or (link["record_hash"] or "" if link else "")
     if product:
         record = store.get_product_record(product, parent["owner"])
@@ -293,9 +304,16 @@ def revalidate(
             raise ValueError("record_needs_review")
         if not matches_record_identity(parent["wikitext"], record["record"], normalized):
             raise ValueError("product_draft_identity_conflict")
+        if revision_document_errors(parent["wikitext"], record["record"], normalized):
+            raise ValueError("revision_sections_required")
+        if parent["mode"] == "edit" and automation.can_replace(
+            principal, parent["page_title"], record["record"]
+        ):
+            edit_policy = "replace_product"
     if (
         parent["policy_version"] == EDITORIAL_POLICY_VERSION
         and parent["schema_version"] == PRODUCT_SCHEMA_VERSION
+        and parent["refs"].get("edit_policy", "preserve") == edit_policy
         and (
             not product
             or link
@@ -340,6 +358,7 @@ def revalidate(
         idempotency_key=idempotency_key,
         source_draft_id=draft_id,
         expected_content_hash=expected_content_hash,
+        edit_policy=edit_policy,
     )
     response = {
         "saved": True,

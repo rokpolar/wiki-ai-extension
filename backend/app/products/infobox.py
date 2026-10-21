@@ -22,14 +22,18 @@ def category_for_template(template_name: str) -> str | None:
 
 def template_params(category: str) -> list[str]:
     schema = CATEGORIES[category]
-    params = ["이름", "사진"]
+    params = ["이름"] + (["사진"] if schema.get("photo", True) else [])
     for spec in (*schema["fields"].values(), *schema.get("configurations", {}).values()):
         if spec.get("param") and spec["param"] not in params:
             params.append(spec["param"])
-    if category in {"case", "gpu", "cpu_cooler", "fan", "psu"}:
+    if category != "motherboard":
         params.insert(2, "제조사")
     if category == "gpu":
         params.extend(param for param in GPU_COMPOSITE_PARAMS if param not in params)
+    if category == "cpu":
+        params.append("코어/스레드")
+    if category == "ssd":
+        params.append("읽기/쓰기 속도")
     return params
 
 
@@ -64,4 +68,16 @@ def rendered_infobox(category: str, fields: dict[str, str]) -> dict[str, str]:
             result[power_param] = "칩 TDP " + fields["chip_tdp"]
     if category == "cpu_cooler" and has_value("total_height"):
         result[schema["total_height"]["param"]] = "전체 " + fields["total_height"]
+    if category == "cpu":
+        counts = [fields[key] for key in ("cores", "threads") if has_value(key)]
+        if counts:
+            result["코어/스레드"] = " / ".join(counts)
+    if category == "ssd":
+        speeds = [
+            f"{label} {fields[key]}"
+            for key, label in (("read_speed", "읽기"), ("write_speed", "쓰기"))
+            if has_value(key)
+        ]
+        if speeds:
+            result["읽기/쓰기 속도"] = " / ".join(speeds)
     return result

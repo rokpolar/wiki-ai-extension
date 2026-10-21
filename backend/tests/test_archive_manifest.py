@@ -14,4 +14,9 @@ def test_archived_files_match_the_preservation_manifest():
         path = (root / entry["archive_path"]).resolve()
         assert path.is_relative_to(root / "archive")
         assert hashlib.sha256(path.read_bytes()).hexdigest() == entry["archive_sha256"]
-        assert entry["same_source"]
+        assert entry["same_source"] == (entry["archive_sha256"] == entry["baseline_sha256"])
+        if not entry["same_source"]:
+            baseline = (root / entry["baseline_copy_path"]).resolve()
+            assert baseline.is_relative_to(root / "archive/baseline")
+            assert hashlib.sha256(baseline.read_bytes()).hexdigest() == entry["baseline_sha256"]
+            assert entry["change_note"].strip()

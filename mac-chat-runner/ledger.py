@@ -22,8 +22,12 @@ class Ledger:
         if path.exists():
             self.data = json.loads(path.read_text(encoding="utf-8"))
             stored_seed = self.data.get("seed_source")
-            if (seed is None) != (stored_seed is None) or (
-                seed and stored_seed["sha256"] != seed["sha256"]
+            # A resumed ledger already contains the frozen seed rows. Requiring
+            # the original workbook again makes recovery depend on its old path
+            # and can prevent restarting after a machine or workspace move.
+            # If a workbook is supplied, still reject any hash mismatch.
+            if seed and (
+                not stored_seed or stored_seed["sha256"] != seed["sha256"]
             ):
                 raise ValueError("실행 기록과 seed 파일이 다릅니다. 새 기록 경로를 사용하세요.")
             # A restart never resends a request whose delivery might have succeeded.

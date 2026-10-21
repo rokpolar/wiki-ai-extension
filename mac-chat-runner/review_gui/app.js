@@ -20,13 +20,12 @@
       || stateLabels[job.state] || status;
   }
   function countStatus(job, status) {
-    return status === "review" ? job.state === "reported" && job.outcome === "review"
-      : ["done", "published"].includes(status) ? job.state === "reported" && job.outcome === status
-      : job.state === status;
+    return effectiveStatus(job) === status;
   }
   function setCount(id, value) { $(id).textContent = String(value); }
   function updateSummary(data) {
-    setCount("#count-drafts", jobs.filter(job => !!job.draft_id).length);
+    setCount("#count-drafts", jobs.filter(job => countStatus(job, "draft_reported")).length);
+    setCount("#count-blocked", jobs.filter(job => countStatus(job, "blocked")).length);
     setCount("#count-review", jobs.filter(job => countStatus(job, "review")).length);
     setCount("#count-pending", jobs.filter(job => countStatus(job, "pending")).length);
     setCount("#count-needs", jobs.filter(job => countStatus(job, "needs_review")).length);
@@ -40,9 +39,7 @@
   function matchesFilter(job, value) {
     if (value === "all") return true;
     if (value === "has-draft") return !!job.draft_id;
-    if (value === "review") return countStatus(job, "review");
-    if (["done", "published"].includes(value)) return countStatus(job, value);
-    return job.state === value;
+    return countStatus(job, value);
   }
   function matchesSearch(job, query) {
     if (!query) return true;
@@ -53,7 +50,7 @@
   function badge(job) {
     const status = effectiveStatus(job);
     const node = document.createElement("span");
-    node.className = `status-badge ${["review", "pending", "needs_review", "draft_reported", "published", "done"].includes(status) ? status : ""}`;
+    node.className = `status-badge ${["review", "pending", "needs_review", "draft_reported", "published", "done", "blocked"].includes(status) ? status : ""}`;
     node.textContent = labelFor(job);
     return node;
   }
@@ -62,9 +59,9 @@
     list.replaceChildren();
     for (const job of filtered) {
       const tr = document.createElement("tr");
-      tr.className = `job-row${selectedId === job.seed_id ? " selected" : ""}`;
+      tr.className = `job-row${selectedId === job.job_id ? " selected" : ""}`;
       tr.tabIndex = 0;
-      tr.setAttribute("aria-selected", String(selectedId === job.seed_id));
+      tr.setAttribute("aria-selected", String(selectedId === job.job_id));
       const row = document.createElement("td");
       row.className = "row-number";
       row.textContent = job.row ? String(job.row) : "—";
@@ -114,7 +111,7 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove("show"), 1600);
   }
   function selectJob(job) {
-    selectedId = job.seed_id;
+    selectedId = job.job_id;
     renderList();
     const panel = $("#detail"); panel.replaceChildren();
     const head = document.createElement("div"); head.className = "detail-head";
@@ -169,8 +166,14 @@
       jobs = data.jobs.sort((a, b) => (a.row ?? 0) - (b.row ?? 0));
       updateSummary(data); renderList();
       if (selectedId) {
-        const current = jobs.find(job => job.seed_id === selectedId);
+        const current = jobs.find(job => job.job_id === selectedId);
         if (current) selectJob(current);
+        else {
+          selectedId = null;
+          const empty = document.createElement("p"); empty.className = "detail-empty";
+          empty.textContent = "항목이 변경되었습니다. 목록에서 다시 선택하세요.";
+          $("#detail").replaceChildren(empty);
+        }
       }
       $("#last-refresh").textContent = `갱신 ${new Intl.DateTimeFormat("ko-KR", {hour: "2-digit", minute: "2-digit", second: "2-digit"}).format(new Date())}`;
     } catch (error) {

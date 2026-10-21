@@ -10,7 +10,7 @@ from app.core.versions import EDITORIAL_POLICY_VERSION
 from app.policy.eligibility import eligibility_document
 
 STRUCTURE = ("인포박스", "개요", "상세", "각주")
-OPTIONAL_SECTIONS = ("파생형", "변경 사항", "문제점", "같이 보기", "외부 링크")
+OPTIONAL_SECTIONS = ("버전별 사양", "파생형", "변경 사항", "문제점", "같이 보기", "외부 링크")
 RELATION_TYPES = ("same_series", "predecessor", "successor", "variant", "rebrand")
 
 RULES: tuple[dict, ...] = (
@@ -48,7 +48,7 @@ RULES: tuple[dict, ...] = (
     },
     {
         "id": "preserve_on_edit",
-        "text": "수정할 때 기존 사람의 서술, 출처, 분류, 파일을 보존한다. 요청받지 않은 범위를 통째로 다시 쓰지 않는다.",
+        "text": "일반 수정은 기존 서술·출처·분류·파일을 보존한다. 서버가 자동 수정을 허용한 계정은 제목으로 대응되는 기존 제품 문서를 공식 자료에 맞춰 전체 재작성·게시할 수 있다. 기존 본문의 잘못된 모델명·사양은 수정하고 잘못된 내용에 딸린 출처·분류·파일은 제거할 수 있다. 게시 직전 최신 revision을 다시 확인한다.",
     },
     {
         "id": "no_guessing",
@@ -56,7 +56,11 @@ RULES: tuple[dict, ...] = (
     },
     {
         "id": "product_identity",
-        "text": "버전 미기재나 색상 SKU만으로 보류하지 않는다. 실제로 확인된 서로 다른 모델·하드웨어 revision의 사양을 섞지 않는다.",
+        "text": "문서 제목과 Record의 모델은 제조사·전체 모델명으로 정한다. 같은 이름의 V1·V2·하드웨어 revision은 하나의 문서 안에 버전별 문단과 비교표로 작성한다. 공통 사양은 루트 fields, 다른 사양은 revisions의 버전별 fields/configurations에 출처와 함께 기록한다. 입력 목록에 버전이 없거나 여러 버전이 있다는 이유만으로 보류하지 않는다. 서로 다른 모델을 임의로 합치거나 버전별 수치를 공통 사양으로 섞지 않는다.",
+    },
+    {
+        "id": "official_spec_conflicts",
+        "text": "서로 다른 버전의 사양 차이는 버전별 문단으로 구분한다. 같은 모델·버전·조건에 적용되는 공식 사양끼리 실제 충돌하면 source_conflicts에 근거와 차이를 기록하고 검토로 보류한다. 자동 수정·게시 허용으로 이 검증을 건너뛰지 않는다.",
     },
     {
         "id": "sff_eligibility",

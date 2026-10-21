@@ -44,6 +44,40 @@ def test_actual_concurrent_publish_calls_edit_once(monkeypatch):
     assert store.get_publication(draft["draft_id"])["revision_id"] == 11
 
 
+def test_slow_wiki_publication_does_not_block_the_event_loop(monkeypatch):
+    from threading import Event, get_ident
+
+    wiki, draft = prepared(monkeypatch)
+    approved(draft)
+    entered, release = Event(), Event()
+    main_thread = get_ident()
+    create = drafts.create_page
+
+    def slow_create(*args, **kwargs):
+        assert get_ident() != main_thread
+        entered.set()
+        assert release.wait(3), "event loop did not resume while wiki write was waiting"
+        return create(*args, **kwargs)
+
+    monkeypatch.setattr(drafts, "create_page", slow_create)
+
+    async def exercise():
+        task = asyncio.create_task(
+            publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+        )
+        try:
+            assert await asyncio.to_thread(entered.wait, 2)
+            # Other requests can execute before the synchronous HTTP call ends.
+            await asyncio.sleep(0)
+            assert not task.done()
+        finally:
+            release.set()
+        return await task
+
+    assert asyncio.run(exercise())["published"]
+    assert len(wiki.saved) == 1
+
+
 @pytest.mark.parametrize("confirmed", [False, True])
 def test_concurrent_claim_between_approval_lookup_and_fallback(monkeypatch, confirmed):
     wiki, draft = prepared(monkeypatch)

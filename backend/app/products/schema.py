@@ -39,6 +39,10 @@ def lst(item: dict, param: str | None = None, *, major: bool = True) -> dict:
     return {"kind": "list", "item": item, "param": param, "major": major}
 
 
+def number_set(unit: str, param: str, *, integer: bool = False) -> dict:
+    return {"kind": "number_set", "unit": unit, "param": param, "major": True, "integer": integer}
+
+
 DATE = {"kind": "date", "param": "출시일", "major": True}
 PRICE = {"kind": "price", "param": "출시가격", "major": True}
 WARRANTY = {"kind": "warranty", "param": "보증기간", "major": True}
@@ -275,6 +279,8 @@ CATEGORIES: dict[str, dict] = {
             "module_count": i("개"),
             "capacity_per_module": q("GB"),
             "speed": q("MT/s", "동작 클럭"),
+            "capacity_gb": number_set("GB", "용량"),
+            "speed_mts": number_set("MT/s", "동작 클럭", integer=True),
             "timings": t("램 타이밍", major=True),
             "voltage": q("V", "동작 전압"),
             "overclock_profiles": lst(t(), "오버클럭 지원"),
@@ -328,7 +334,7 @@ PLANNED = ()
 
 
 def schema_document(category: str | None = None) -> dict:
-    from app.products.contract import example_record, record_schema
+    from app.products.contract import example_record, ram_family_example, record_schema
 
     def describe(name: str) -> dict:
         spec = CATEGORIES[name]
@@ -338,6 +344,7 @@ def schema_document(category: str | None = None) -> dict:
             "configurations": deepcopy(spec.get("configurations", {})),
             "json_schema": record_schema(name),
             "example": example_record(name),
+            **({"family_example": ram_family_example()} if name == "ram" else {}),
         }
 
     names = [category] if category else list(CATEGORIES)
@@ -355,6 +362,7 @@ def schema_document(category: str | None = None) -> dict:
             "revisions": "같은 모델의 버전은 하나의 Record/문서에서 관리. 루트 fields는 공통 사양만, revisions에는 name, hardware_revision/variant, 버전별 fields/configurations를 기록하고 본문에 버전별 문단을 작성",
             "source_conflicts": "같은 버전·조건의 공식 사양 충돌은 field, source_ids, details로 기록. 충돌은 자동 게시를 차단",
             "source_applies_to": "model은 Record의 전체 모델명으로 유지하고, hardware_revision/variant는 해당 버전·SKU의 적용 범위로 기록. SKU의 variant 또는 color/option과 해당 출처의 범위를 맞춘다.",
+            "ram_skus": "메모리 제품군의 서로 다른 조합은 skus에 sku, capacity_gb(숫자), speed_mts(정수 배열), timings(문자열), voltage_v(숫자), source_ids로 함께 기록. 독립 배열의 순서로 조합을 추측하지 않는다. fields.speed_mts/capacity_gb는 {items:[숫자,...],source_ids:[...]}로 저장하고 infobox는 /로 구분해 표시한다.",
             "fields": "각 필드 값은 객체. 수치/문자열/enum은 value, 목록은 items 키 사용",
             "sources": "sources의 source_id를 주요 필드 객체의 source_ids 배열에서 참조",
             "unsupported_fields": "지원되지 않는 사실은 초안 본문에 출처와 함께 기록",

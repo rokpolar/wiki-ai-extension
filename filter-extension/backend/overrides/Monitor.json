@@ -1,0 +1,73 @@
+{
+  "label": "Monitor",
+  "fields": {
+    "제조사": {
+      "widget": "tags",
+      "multi": false
+    },
+    "화면 크기": {
+      "widget": "range",
+      "unit": "인치"
+    },
+    "화면 비율": {
+      "widget": "tags",
+      "multi": false
+    },
+    "패널 종류": {
+      "widget": "tags",
+      "multi": false
+    },
+    "해상도": {
+      "widget": "tags",
+      "multi": false
+    },
+    "최대 주사율": {
+      "widget": "range",
+      "unit": "Hz"
+    },
+    "응답 속도": {
+      "widget": "range",
+      "unit": "ms"
+    },
+    "밝기": {
+      "widget": "range",
+      "unit": "nit"
+    },
+    "명암비": {
+      "widget": "tags",
+      "multi": false
+    },
+    "색상 영역": {
+      "widget": "tags",
+      "multi": false
+    },
+    "입력 단자": {
+      "widget": "tags",
+      "multi": false
+    },
+    "스탠드 기능": {
+      "widget": "tags",
+      "multi": false
+    },
+    "VESA 규격": {
+      "widget": "tags",
+      "multi": false
+    },
+    "소비 전력": {
+      "widget": "range",
+      "unit": "W"
+    },
+    "출시일": {
+      "widget": "tags",
+      "multi": false
+    },
+    "출시가격": {
+      "widget": "range",
+      "unit": "원"
+    }
+  },
+  "card_tags": [],
+  "card_metric": null,
+  "spec_bars": [],
+  "sort_default": null
+}

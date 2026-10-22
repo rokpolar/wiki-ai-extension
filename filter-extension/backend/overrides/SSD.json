@@ -1,0 +1,61 @@
+{
+  "label": "SSD",
+  "fields": {
+    "제조사": {
+      "widget": "tags",
+      "multi": false
+    },
+    "용량": {
+      "widget": "range",
+      "unit": "GB"
+    },
+    "폼팩터": {
+      "widget": "tags",
+      "multi": false
+    },
+    "인터페이스": {
+      "widget": "tags",
+      "multi": false
+    },
+    "프로토콜": {
+      "widget": "tags",
+      "multi": false
+    },
+    "컨트롤러": {
+      "widget": "tags",
+      "multi": false
+    },
+    "DRAM 여부": {
+      "widget": "tags",
+      "multi": false
+    },
+    "읽기/쓰기 속도": {
+      "widget": "range",
+      "unit": "MB/s"
+    },
+    "방열판 여부": {
+      "widget": "tags",
+      "multi": false
+    },
+    "내구성": {
+      "widget": "range",
+      "unit": "TBW"
+    },
+    "보증기간": {
+      "widget": "range",
+      "unit": "년"
+    },
+    "출시일": {
+      "widget": "tags",
+      "multi": false
+    },
+    "출시가격": {
+      "widget": "range",
+      "unit": "원"
+    }
+  },
+  "card_tags": [],
+  "card_metric": null,
+  "spec_bars": [],
+  "sort_default": null
+}

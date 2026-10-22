@@ -335,6 +335,7 @@ PLANNED = ()
 
 def schema_document(category: str | None = None) -> dict:
     from app.products.contract import example_record, ram_family_example, record_schema
+    from app.products.infobox import research_targets
 
     def describe(name: str) -> dict:
         spec = CATEGORIES[name]
@@ -342,6 +343,17 @@ def schema_document(category: str | None = None) -> dict:
             "template": spec["template"],
             "fields": deepcopy(spec["fields"]),
             "configurations": deepcopy(spec.get("configurations", {})),
+            "infobox_research": {
+                "goal": "maximize_sourced_coverage",
+                "targets": research_targets(name),
+                "instructions": (
+                    "모든 적용 가능한 칸을 조사한다. 제조사 사양표·매뉴얼·데이터시트·지원/보증·출시 자료를 우선 읽고, "
+                    "남은 항목은 모델명+항목명으로 검색하여 신뢰할 수 있는 해당 모델의 유통사 사양표·전문 리뷰로 보완한다. "
+                    "record_paths는 같은 칸의 입력 경로이며 전부 필수라는 뜻이 아니다. 버전별 값은 revisions[].fields/configurations에, "
+                    "메모리 조합은 출처가 있는 skus에 구분한다. 제출 전 빈 항목을 점검하되 확인할 수 없는 값은 비워 두고, "
+                    "누락만으로 제출을 중단하지 않는다. 사진은 별도 이미지 흐름, SKU 사양은 자동 생성 데이터이다."
+                ),
+            },
             "json_schema": record_schema(name),
             "example": example_record(name),
             **({"family_example": ram_family_example()} if name == "ram" else {}),

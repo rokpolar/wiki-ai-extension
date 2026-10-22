@@ -1314,7 +1314,9 @@ def register_tools(mcp: MCPServer) -> None:
         across this invocation; the policy and category schema are returned once per run.
         include_contract=true recovers a lost contract response. Existing queue workers may
         pass item_id/run_id together. The server claims only this product and renews its lease.
-        Read official sources and write the body, then use submit_product. No wiki write here.
+        Research every applicable schema infobox_research target, including optional specs;
+        follow up gaps with model-specific sources before submit_product. Unknowns stay empty.
+        No wiki write here.
         """
         try:
             session = _session(WRITE_SCOPE)
@@ -1649,7 +1651,7 @@ def register_tools(mcp: MCPServer) -> None:
             "required_tools": ["prepare_product", "submit_product"],
             "steps": [
                 "prepare_product for the explicit product; reuse run_key after a lost response",
-                "research official sources and write; reuse returned checkpoints",
+                "research every applicable schema infobox_research target, follow up gaps, and write; reuse checkpoints",
                 "submit_product(mode=publish) for an explicit publish request, otherwise mode=draft",
                 "server saves, renews leases, advances states, verifies Preview, publishes and completes Work",
             ],

@@ -12,7 +12,7 @@ from app.plugin import store
 from app.products.normalize import identity_key
 from app.storage.pipeline import connect
 
-CONTRACT_VERSION = "2026-10-21.3"
+CONTRACT_VERSION = "2026-10-22.1"
 SETTLED = {"published", "done", "awaiting_approval", "blocked"}
 
 

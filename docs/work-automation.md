@@ -1,6 +1,6 @@
 # ChatGPT Work 문서 자동화
 
-서버 `0.9.0`, Work 계약 `2026-10-21.3`, Product Schema `2026-10-21.2`.
+서버 `0.9.2`, Work 계약 `2026-10-22.1`, Product Schema `2026-10-22.2`.
 Work는 조사·작성을 맡고 서버는 저장·Preview·검증·게시·큐 상태를 처리한다.
 서버는 모델을 호출하거나 ChatGPT 화면을 조작하지 않는다.
 
@@ -9,7 +9,7 @@ Work는 조사·작성을 맡고 서버는 저장·Preview·검증·게시·큐 
 1. `prepare_product(category, manufacturer, model, run_key)`로 계정·계약·중복 문서·
    현재 위키 본문/revision·저장된 체크포인트를 한 번에 받는다. 지정한 제품만 배정한다.
    정책은 run_key당 한 번, 스키마는 카테고리당 한 번 반환한다.
-2. 공식 자료를 조사하고 본문을 쓴 뒤 `submit_product(preparation_id, mode,
+2. 카테고리 스키마의 `infobox_research.targets`를 따라 사양을 조사하고 본문을 쓴 뒤 `submit_product(preparation_id, mode,
    idempotency_key, record, body_wikitext)`로 제출한다.
    서버가 Record 저장 → Draft 연결 → Preview·검증 → 요청한 게시 → Work 완료를 수행한다.
    저장 후 sourced/drafted/validated 갱신과 저장 전 임대 확인·갱신도 서버가 담당한다.
@@ -29,6 +29,25 @@ SFF 적합성 판정은 제거했다. 케이스 부피·산정 방식과 SFF 용
 `alternate_read={method: browser|mcp, tool: 실제 도구명, evidence: 관찰 근거}`를 넣는다.
 서버가 실패 기록을 보존하고 client_reported로 정규화한다.
 
+## 인포박스를 최대한 채우는 조사
+
+정책 `2026-10-22.1`부터 필수 필드뿐 아니라 적용 가능한 모든 인포박스 사양을 조사한다.
+준비 응답의 `schema.categories[category].infobox_research.targets`에는 실제 표시 칸과
+그 값을 저장할 Record 경로가 함께 나온다. GPU 크기·메모리, 케이스 배치별 호환 공간,
+SSD 읽기/쓰기 속도, RAM SKU별 사양처럼 여러 입력을 합치는 칸도 포함한다.
+
+제조사 모델별 사양표 → 매뉴얼·데이터시트 → 지원·보증 문서·출시 발표를 우선 확인한다.
+남은 빈 항목은 전체 모델명과 항목명으로 추가 검색하고, 공식 자료에 없는 사실은 해당
+모델·버전이 명확한 신뢰할 수 있는 유통사 사양표나 전문 리뷰로 보완한다. 실제 출처 종류와
+`source_ids`, 모델·버전 적용 범위를 보존한다. 출시가를 현재 판매가로 대체하지 않으며
+지역별 가격·보증과 SKU·배치별 조건을 구분한다. 제출 전에 남은 빈칸을 한 번 대조한다.
+
+조사 목록은 작성 모델의 수집 지침이며 서버가 외부 사이트를 자동 순회하거나 사실을
+독립 검증했다는 뜻이 아니다. 같은 실패 조회를 반복하지 않고, 확인되지 않은 값은
+`unknown`/빈칸으로 남긴다. 선택 사양 누락만으로 제출을 막거나 별도 해명·추가 승인을
+요구하지 않는다. 이름·제조사는 제품 식별값이고 `SKU 사양`은 생성 데이터이므로 별도의
+사양 검색 대상에서 제외한다. 사진 수집·업로드는 별도 요청과 기존 권리 정책을 따른다.
+
 소켓은 `{items:["AM4","AM5"],source_ids:["s1"]}`, 보증 지역은 null을 허용한다.
 TestCPU쿨러 같은 테스트 문서는 중복 후보에서 제외한다. 짧은 문단과 선택 사양 누락은
 비차단 경고다. 문단 제목/순서, 인포박스 길이, 작성자 메모 탐지, 관련 문서의 별도 관계
@@ -42,7 +61,7 @@ API/MCP를 같은 배포본으로 갱신하기 전에 DB를 백업하고 사본�
 기존 ID·상태·문서·승인·게시 이력을 보존하고 준비·제출·계약 전달 기록 테이블만 추가한다.
 [배포 경계](../README.md#배포-경계)를 따른다. 로컬 수정만으로 운영 서버가 바뀌지는 않는다.
 
-`chatgpt-plugin/`의 두 manifest는 버전 `0.4.0`이고 `skills/sffwiki-work/`를 포함한다.
+`chatgpt-plugin/`의 두 manifest는 버전 `0.4.1`이고 `skills/sffwiki-work/`를 포함한다.
 실제 플러그인 설치 경로로 갱신한 뒤 ChatGPT 웹 Work에서 SFFWiki를 선택하고 도구 정의를
 Refresh한다. 원격 MCP는 `https://sffwiki.org/mcp`다. 로컬 폴더가 자동 설치되지는 않는다.
 prepare_product 응답의 workflow.work_contract_version을 확인한다. 별도 사전 조회는 필요 없다.

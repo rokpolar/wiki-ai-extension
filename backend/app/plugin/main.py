@@ -23,6 +23,17 @@ extract_product_for_template over fetch_source_url. Do not fill infobox fields f
 bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
 candidates: validate image bytes and reuse rights before invoking an upload write tool.
 
+For product research, maximize sourced infobox coverage using every applicable schema
+infobox_research.targets entry, including optional specifications. Read the exact model's
+official specifications, manuals/datasheets, support/warranty pages and launch information.
+Search remaining gaps with the model and field name; use reliable model-specific retailer
+specifications or technical reviews when official material is silent, recording the actual
+source kind and source_ids. Check remaining gaps once before submission. Keep regional,
+revision, configuration and SKU conditions; do not substitute current prices for launch prices.
+Do not stop at the minimum required fields or the first source. Unavailable facts stay
+unknown/empty and optional gaps do not block submission or require extra approval/explanations.
+Do not repeat unchanged failed reads. This does not authorize unrelated edits or image uploads.
+
 Default document path:
 - Call prepare_product once for the explicitly requested product, research and write, then submit_product. Retain its preparation_id and an idempotency_key for exact retries.
 - If the user asks to write and publish, use submit_product(mode="publish"). A draft-only request uses mode="draft". The host applies write permissions/confirmation; this path does not add server preapproval or document consent. Actual wiki permissions, evidence, validation and revision checks still apply to both modes.

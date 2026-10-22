@@ -34,6 +34,8 @@ def template_params(category: str) -> list[str]:
         params.append("코어/스레드")
     if category == "ssd":
         params.append("읽기/쓰기 속도")
+    if category == "ram":
+        params.append("SKU 사양")
     return params
 
 

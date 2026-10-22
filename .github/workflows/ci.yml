@@ -56,3 +56,24 @@ jobs:
       - run: npm run build
       - name: Committed UI build is up to date
         run: git diff --exit-code --stat -- ../backend/static/ui && test -z "$(git status --porcelain -- ../backend/static/ui)"
+
+  filter-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r filter-extension/backend/requirements.txt
+      - run: python -m pytest -q filter-extension/backend/tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: filter-extension/frontend/package-lock.json
+      - run: npm ci
+        working-directory: filter-extension/frontend
+      - run: npm run check && npm test && npm run build
+        working-directory: filter-extension/frontend
+      - name: Committed filter UI build is up to date
+        run: git diff --exit-code -- filter-extension/backend/static && test -z "$(git status --porcelain -- filter-extension/backend/static)"

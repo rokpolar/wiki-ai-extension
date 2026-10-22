@@ -6,6 +6,9 @@ Callers own validation and escaping. This module never turns an extract into a R
 from app.products.schema import CATEGORIES
 
 GPU_COMPOSITE_PARAMS = ("크기", "메모리")
+# These parameters are identities, an image action, or generated filter metadata.
+# They are not specifications to search for on a manufacturer's product page.
+NON_SPEC_PARAMS = frozenset({"이름", "제조사", "사진", "SKU 사양"})
 
 
 def category_for_template(template_name: str) -> str | None:
@@ -37,6 +40,38 @@ def template_params(category: str) -> list[str]:
     if category == "ram":
         params.append("SKU 사양")
     return params
+
+
+def research_targets(category: str) -> list[dict]:
+    """Map every displayed specification to supported Record inputs, including composites."""
+    schema = CATEGORIES[category]
+    paths = {param: [] for param in template_params(category) if param not in NON_SPEC_PARAMS}
+
+    def add(param, *inputs):
+        paths[param].extend(path for path in inputs if path not in paths[param])
+
+    for container in ("fields", "configurations"):
+        prefix = "fields." if container == "fields" else "configurations[]."
+        for key, spec in schema.get(container, {}).items():
+            if spec.get("param") in paths:
+                add(spec["param"], prefix + key)
+    if category == "gpu":
+        add("크기", *("fields." + key for key in ("length", "height", "thickness", "slot_width")))
+        add("메모리", "fields.memory_size", "fields.memory_type")
+        add("TDP", "fields.chip_tdp")
+    elif category == "cpu":
+        add("코어/스레드", "fields.cores", "fields.threads")
+    elif category == "ssd":
+        add("읽기/쓰기 속도", "fields.read_speed", "fields.write_speed")
+    elif category == "ram":
+        for param, key in (
+            ("용량", "capacity_gb"),
+            ("동작 클럭", "speed_mts"),
+            ("램 타이밍", "timings"),
+            ("동작 전압", "voltage_v"),
+        ):
+            add(param, "skus[]." + key)
+    return [{"param": param, "record_paths": inputs} for param, inputs in paths.items()]
 
 
 def rendered_infobox(category: str, fields: dict[str, str]) -> dict[str, str]:

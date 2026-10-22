@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import mwparserfromhell
 
 from app.products.record import infobox_hash, normalize_record
@@ -52,6 +54,25 @@ def matches_record_identity(wikitext: str, record: dict, normalized: dict) -> bo
 
 def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> list[dict]:
     """Version-specific facts must not masquerade as common infobox facts."""
+    if record.get("category") == "ram":
+        from app.products.memory import SKU_PARAM
+
+        expected = normalized["infobox_fields"].get(SKU_PARAM)
+        actual = current_infobox(wikitext, normalized["template"]).get(SKU_PARAM)
+        matches = True
+        if expected:
+            try:
+                matches = bool(actual) and json.loads(actual) == json.loads(expected)
+            except (ValueError, TypeError):
+                matches = False
+        if expected and not matches:
+            return [
+                {
+                    "code": "memory_sku_mismatch",
+                    "message": "SKU별 사양을 Record의 검증된 조합과 일치시켜 주세요.",
+                    "field": SKU_PARAM,
+                }
+            ]
     if not record.get("revisions"):
         return []
     issues = []

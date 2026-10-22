@@ -164,4 +164,21 @@ def templatedata_proposal(category: str) -> dict:
             "description": description,
             "example": example(spec),
         }
+    if category == "ram":
+        params["용량"].update(
+            type="string",
+            description="제품군의 용량을 /로 구분하고 GB는 끝에 한 번 표시합니다. 키트는 전체 용량 기준이며, SKU별 조합은 SKU 사양에 함께 기록합니다.",
+            example="16 / 32 GB",
+        )
+        params["동작 클럭"].update(
+            type="string",
+            description="지원 전송률을 /로 구분하고 MT/s는 끝에 한 번 표시합니다. MHz로 임의 변환하지 않습니다.",
+            example="4800 / 5600 / 6000 MT/s",
+        )
+        params["SKU 사양"] = {
+            "label": "SKU별 사양",
+            "type": "string",
+            "description": "선택 항목. SKU별 capacity_gb(키트 전체 GB), speed_mts(MT/s 숫자 배열), timings, voltage_v를 함께 저장하는 JSON 배열. 독립된 목록의 순서로 조합을 추측하지 않습니다.",
+            "example": '[{"sku":"MODEL-16-6000","capacity_gb":16,"speed_mts":[6000],"timings":"CL30"},{"sku":"MODEL-32-5600","capacity_gb":32,"speed_mts":[5600],"timings":"CL36"}]',
+        }
     return {"template": schema["template"], "params": params, "apply": "manual_approval_required"}

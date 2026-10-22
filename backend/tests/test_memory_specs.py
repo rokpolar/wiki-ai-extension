@@ -120,3 +120,10 @@ def test_nonfinite_sku_quantity_is_an_error_not_an_exception():
     record = family_record()
     record["skus"][0]["capacity_gb"] = float("inf")
     assert not normalize_record(record)["ok"]
+
+
+def test_linked_draft_cannot_add_sku_claims_absent_from_the_record():
+    record = example_record("ram")
+    result = normalize_record(record)
+    text = '{{DRAM|이름=Example Example Model|SKU 사양=[{"sku":"invented","capacity_gb":32,"speed_mts":[6000]}]}}'
+    assert revision_document_errors(text, record, result)[0]["code"] == "memory_sku_mismatch"

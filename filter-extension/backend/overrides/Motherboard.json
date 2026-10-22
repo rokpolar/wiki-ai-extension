@@ -1,0 +1,42 @@
+{
+  "label": "Motherboard",
+  "fields": {
+    "소켓": {
+      "widget": "tags",
+      "multi": false
+    },
+    "칩셋": {
+      "widget": "tags",
+      "multi": false
+    },
+    "DDR 버전": {
+      "widget": "tags",
+      "multi": false
+    },
+    "사이즈": {
+      "widget": "tags",
+      "unit": "mm",
+      "multi": false
+    },
+    "전원부": {
+      "widget": "range",
+      "unit": "페이즈"
+    },
+    "M.2": {
+      "widget": "range",
+      "unit": "개"
+    },
+    "출시일": {
+      "widget": "tags",
+      "multi": false
+    },
+    "가격": {
+      "widget": "range",
+      "unit": "원"
+    }
+  },
+  "card_tags": [],
+  "card_metric": null,
+  "spec_bars": [],
+  "sort_default": null
+}

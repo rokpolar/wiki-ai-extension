@@ -1,0 +1,20 @@
+{
+  "name": "filter-extension-frontend",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "postbuild": "node scripts/postbuild.js",
+    "check": "svelte-check --fail-on-warnings",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "5.1.1",
+    "svelte": "5.56.0",
+    "svelte-check": "4.7.6",
+    "vite": "6.4.3",
+    "vitest": "3.2.7"
+  }
+}

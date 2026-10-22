@@ -1,0 +1,71 @@
+{
+  "label": "메모리 (DRAM)",
+  "fields": {
+    "제조사": {
+      "widget": "tags",
+      "multi": false
+    },
+    "메모리 규격": {
+      "widget": "tags",
+      "multi": false
+    },
+    "폼팩터": {
+      "widget": "tags",
+      "multi": false
+    },
+    "용량": {
+      "widget": "tags",
+      "unit": "GB",
+      "number_set": true,
+      "multi": true
+    },
+    "동작 클럭": {
+      "widget": "tags",
+      "unit": "MT/s",
+      "number_set": true,
+      "multi": true
+    },
+    "램 타이밍": {
+      "widget": "tags",
+      "multi": true
+    },
+    "동작 전압": {
+      "widget": "tags",
+      "unit": "V",
+      "number_set": true,
+      "multi": true
+    },
+    "오버클럭 지원": {
+      "widget": "tags",
+      "multi": true
+    },
+    "방열판": {
+      "widget": "tags",
+      "multi": false
+    },
+    "출시일": {
+      "widget": "tags",
+      "multi": false
+    },
+    "출시가격": {
+      "widget": "range",
+      "unit": "원"
+    },
+    "SKU 사양": {
+      "widget": "hidden"
+    }
+  },
+  "card_tags": [
+    "제조사",
+    "메모리 규격",
+    "폼팩터"
+  ],
+  "card_metric": null,
+  "spec_bars": [],
+  "sort_default": null,
+  "card_fields": [
+    "용량",
+    "동작 클럭",
+    "램 타이밍"
+  ]
+}

@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { parse } from "svelte/compiler";
 import { createDraftWorkspace } from "./mcpDrafts.svelte.js";
 
-const draft = (id) => ({ draft_id: id, content_hash: "content", record_hash: "record", product_record: null,
+const draft = (id) => ({ draft_id: id, content_hash: "content", record_hash: "record", product_record: null, wikitext: "original", status: "validated",
   publish_readiness: { ready: true, current_policy_version: "policy" } });
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 function setup(options = {}) {
   const api = { get: vi.fn(async (path) => path.endsWith("/csrf") ? { csrf_token: "csrf" }
     : path === "/mcp-drafts" ? { drafts: [], next_cursor: null }
-    : path.endsWith("/preview") ? { diff: "diff" } : draft(path.split("/").at(-1))),
+    : path.endsWith("/preview") ? { diff: "diff" } : path.endsWith("/render") ? { document: "<p>preview</p>" } : draft(path.split("/").at(-1))),
     post: vi.fn(async () => ({ approval_status: "approved" })) };
   const workspace = createDraftWorkspace({ api, getOwner: () => "alice", ...options });
   return { api, workspace };
@@ -31,7 +31,7 @@ describe("private draft workspace", () => {
     }
     visit(parse(source, { modern: true }));
     const messages = classes.filter((tokens) => tokens.includes("error") || tokens.includes("info"));
-    expect(messages).toHaveLength(4);
+    expect(messages).toHaveLength(6);
     for (const tokens of messages) expect(tokens).toContain("notice");
   });
   it("ignores an older detail response", async () => {
@@ -80,5 +80,62 @@ describe("private draft workspace", () => {
     const { api, workspace: w } = setup(); const pending = deferred(); api.get.mockReturnValueOnce(pending.promise);
     const load = w.load("old"); w.dispose(); pending.resolve(draft("old")); await load;
     expect(w.draft).toBeNull(); expect(w.listing).toBeNull();
+  });
+  it("keeps unsaved edits and prevents approval, publication and draft switching", async () => {
+    const { api, workspace: w } = setup(); await w.load("a");
+    w.editorText = "edited";
+    await w.decide("approve"); await w.command("publish", { content_hash: "content" });
+    await w.revalidate(); await w.load("b");
+    expect(w.dirty).toBe(true); expect(w.previewCurrent).toBe(false);
+    expect(w.draftId).toBe("a"); expect(w.editorText).toBe("edited");
+    expect(api.post).not.toHaveBeenCalled();
+  });
+  it("renders an unsaved edit without saving or approving it", async () => {
+    const { api, workspace: w } = setup(); await w.load("a");
+    w.editorText = "edited";
+    api.post.mockResolvedValueOnce({ document: "<p>edited</p>", diff: "edited diff" });
+    await w.refreshPreview();
+    expect(api.post.mock.calls[0]).toEqual(["/mcp-drafts/a/render", {
+      json: { expected_content_hash: "content", wikitext: "edited" }, headers: { "X-CSRF-Token": "csrf" }
+    }]);
+    expect(w.dirty).toBe(true); expect(w.previewCurrent).toBe(true);
+    expect(w.preview.diff).toBe("edited diff");
+    w.editorText = "another edit"; expect(w.previewCurrent).toBe(false);
+  });
+  it("saves edits as a child version and loads its own approval state", async () => {
+    const { api, workspace: w } = setup(); await w.load("old"); w.editorText = "edited";
+    api.post.mockResolvedValueOnce({ draft_id: "child", saved: true });
+    await w.saveEdits();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post.mock.calls[0][0]).toBe("/mcp-drafts/old/edit");
+    expect(api.post.mock.calls[0][1].json).toMatchObject({ expected_content_hash: "content", wikitext: "edited" });
+    expect(w.draftId).toBe("child"); expect(w.dirty).toBe(false);
+    expect(w.notice).toContain("다시 승인");
+  });
+  it("retains unsaved edits when saving or rendering fails", async () => {
+    const { api, workspace: w } = setup(); await w.load("a"); w.editorText = "edited";
+    api.post.mockRejectedValueOnce(Error("save failed")); await w.saveEdits();
+    expect(w.editorText).toBe("edited"); expect(w.dirty).toBe(true); expect(w.failure).toBe("save failed");
+    api.post.mockRejectedValueOnce(Error("parse failed")); await w.refreshPreview();
+    expect(w.editorText).toBe("edited"); expect(w.renderFailure).toBe("parse failed");
+  });
+  it("ignores a late render for a different draft", async () => {
+    const { api, workspace: w } = setup(); await w.load("a");
+    const pending = deferred(); api.post.mockReturnValueOnce(pending.promise);
+    const request = w.refreshPreview(); await Promise.resolve();
+    await w.load("b"); pending.resolve({ document: "private old preview" }); await request;
+    expect(w.draftId).toBe("b"); expect(w.rendered).toBe("<p>preview</p>");
+  });
+  it("does not send unsaved private text if the account changes while fetching CSRF", async () => {
+    let owner = "alice";
+    const { api, workspace: w } = setup({ getOwner: () => owner }); await w.load("a");
+    w.editorText = "private edit";
+    const csrf = deferred(); api.get.mockReturnValueOnce(csrf.promise);
+    const request = w.refreshPreview(); owner = "bob"; csrf.resolve({ csrf_token: "old" }); await request;
+    expect(api.post).not.toHaveBeenCalled();
+  });
+  it("discards edits explicitly and restores the saved version", async () => {
+    const { workspace: w } = setup(); await w.load("a"); w.editorText = "edited";
+    w.discardEdits(); expect(w.dirty).toBe(false); expect(w.editorText).toBe("original");
   });
 });

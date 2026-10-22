@@ -1,0 +1,85 @@
+{
+  "label": "TabletPC",
+  "fields": {
+    "제조사": {
+      "widget": "tags",
+      "multi": false
+    },
+    "프로세서": {
+      "widget": "tags",
+      "multi": false
+    },
+    "메모리 용량": {
+      "widget": "range",
+      "unit": "GB"
+    },
+    "저장장치": {
+      "widget": "tags",
+      "multi": false
+    },
+    "그래픽": {
+      "widget": "tags",
+      "multi": false
+    },
+    "운영체제": {
+      "widget": "tags",
+      "multi": false
+    },
+    "디스플레이": {
+      "widget": "range",
+      "unit": "인치"
+    },
+    "해상도": {
+      "widget": "tags",
+      "multi": false
+    },
+    "화면 비율": {
+      "widget": "tags",
+      "multi": false
+    },
+    "밝기": {
+      "widget": "range",
+      "unit": "nit"
+    },
+    "주사율": {
+      "widget": "range",
+      "unit": "Hz"
+    },
+    "터치·펜": {
+      "widget": "tags",
+      "multi": false
+    },
+    "연결": {
+      "widget": "tags",
+      "multi": false
+    },
+    "배터리 용량": {
+      "widget": "range",
+      "unit": "Wh"
+    },
+    "충전 전력": {
+      "widget": "range",
+      "unit": "W"
+    },
+    "크기": {
+      "widget": "dimensions",
+      "unit": "mm"
+    },
+    "무게": {
+      "widget": "range",
+      "unit": "g"
+    },
+    "출시일": {
+      "widget": "tags",
+      "multi": false
+    },
+    "출시가격": {
+      "widget": "range",
+      "unit": "원"
+    }
+  },
+  "card_tags": [],
+  "card_metric": null,
+  "spec_bars": [],
+  "sort_default": null
+}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.integrations.mediawiki.revisions import PageSnapshot
+from app.products.infobox import research_targets, template_params
 from app.products.linking import current_infobox, stale_status
 from app.products.match import match_products
 from app.products.migration import dry_run, templatedata_proposal
@@ -60,6 +61,45 @@ def test_exported_list_schema_preserves_nested_values_and_cannot_mutate_live_sch
     assert CATEGORIES["case"]["fields"]["motherboard_support"]["item"]["kind"] == "enum"
     fan = schema_document("fan")["categories"]["fan"]["fields"]["speed_modes"]
     assert fan["item"]["unit"] == "RPM"
+
+
+@pytest.mark.parametrize("category", CATEGORIES)
+def test_research_checklist_covers_displayed_specs_with_valid_record_paths(category):
+    spec = schema_document(category)["categories"][category]
+    targets = spec["infobox_research"]["targets"]
+    assert {row["param"] for row in targets} == set(template_params(category)) - {
+        "이름",
+        "제조사",
+        "사진",
+        "SKU 사양",
+    }
+    for row in targets:
+        assert row["record_paths"], row
+        for path in row["record_paths"]:
+            container, field = path.split(".")
+            if container == "skus[]":
+                assert field in spec["json_schema"]["properties"]["skus"]["items"]["properties"]
+            else:
+                assert field in spec[container.removesuffix("[]")]
+
+
+def test_research_targets_include_composite_configuration_and_sku_inputs():
+    def paths(category, param):
+        return next(
+            row["record_paths"] for row in research_targets(category) if row["param"] == param
+        )
+
+    assert paths("case", "GPU 크기") == [
+        "configurations[].gpu_max_length",
+        "configurations[].gpu_max_thickness",
+    ]
+    assert paths("gpu", "메모리") == ["fields.memory_size", "fields.memory_type"]
+    assert paths("ssd", "읽기/쓰기 속도") == ["fields.read_speed", "fields.write_speed"]
+    assert paths("ram", "동작 클럭") == ["fields.speed", "fields.speed_mts", "skus[].speed_mts"]
+    # Schema consumers cannot corrupt subsequent research plans.
+    plan = schema_document("ram")["categories"]["ram"]["infobox_research"]
+    plan["targets"][0]["record_paths"].clear()
+    assert research_targets("ram")[0]["record_paths"]
 
 
 def test_fan_speed_modes_keep_mode_and_tolerance():

@@ -1,0 +1,49 @@
+{
+  "label": "MiniPC",
+  "fields": {
+    "제조사": {
+      "widget": "tags",
+      "multi": false
+    },
+    "프로세서": {
+      "widget": "tags",
+      "multi": false
+    },
+    "메모리 용량": {
+      "widget": "range",
+      "unit": "GB"
+    },
+    "그래픽": {
+      "widget": "tags",
+      "multi": false
+    },
+    "저장장치": {
+      "widget": "tags",
+      "multi": false
+    },
+    "TDP": {
+      "widget": "range",
+      "unit": "W"
+    },
+    "크기": {
+      "widget": "dimensions",
+      "unit": "mm"
+    },
+    "무게": {
+      "widget": "range",
+      "unit": "g"
+    },
+    "출시일": {
+      "widget": "tags",
+      "multi": false
+    },
+    "출시가격": {
+      "widget": "range",
+      "unit": "원"
+    }
+  },
+  "card_tags": [],
+  "card_metric": null,
+  "spec_bars": [],
+  "sort_default": null
+}

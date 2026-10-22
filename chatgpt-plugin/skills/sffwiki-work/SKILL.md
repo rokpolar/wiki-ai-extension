@@ -16,13 +16,21 @@ Do not create a schedule unless the user requests one.
 1. Call `prepare_product(category, manufacturer, model, run_key)` for the explicit
    product. Reuse one run_key across this invocation and retain preparation_id.
    It returns account, duplicate matches, the current wiki text/revision, saved
-   checkpoints and contract `2026-10-21.3`. Policy is included once per run, schema
+   checkpoints and contract `2026-10-22.1`. Policy is included once per run, schema
    once per category. Do not separately call get_profile, workflow, policy, schema,
    matching or status tools when the response already contains that information.
    A lost preparation response uses the same arguments; include_contract=true only
    if the contract itself was lost. If the required tools/contract are missing,
    stop for a server deployment/connection metadata refresh.
-2. Research official model-specific sources and write the body using that contract.
+2. Research the product using every applicable `schema.categories[category].infobox_research.targets`
+   entry as a checklist. Maximize sourced infobox coverage, including optional specifications;
+   the minimum valid Record and the first source are not a research stopping point.
+   Read the exact model's official specifications, manuals/datasheets, support/warranty
+   documents and launch announcements. Search remaining gaps with model + field names;
+   use reliable model-specific retailer specifications or technical reviews when official
+   material is silent. Record actual source kinds, source_ids and applicability.
+   Check the remaining empty targets once before submitting, without repeating unchanged
+   failed reads. Keep unknowns empty and write the body using the returned contract.
    Then call `submit_product(preparation_id, mode, idempotency_key, record,
    body_wikitext)`. The server saves and links Record/Draft, runs
    Preview and validation, optionally publishes, and completes Work. It checks and
@@ -42,6 +50,12 @@ data and sourced revisions. Version headings are optional. New pages take body_w
 full_wikitext preserving untouched content, references, categories and files.
 An account explicitly allowed to replace a product article can follow the returned
 legacy automation policy when correcting unsupported old content.
+Keep launch prices separate from current offers and preserve region/date for prices
+and warranties. Targets' record_paths are supported alternatives/components, not a
+requirement to populate every path. Keep differing revision/configuration/SKU facts
+separate; RAM capacity/speed arrays do not prove combinations, so record sourced skus.
+Identity fields come from the resolved product; `SKU 사양` is generated filter metadata.
+Photo collection/uploads remain a separate, explicitly requested image workflow.
 
 ## Evidence and genuine blockers
 
@@ -60,7 +74,9 @@ evidence: actual observed text}; the server normalizes it and retains the failur
 Do not bypass access controls or claim to have read unavailable text.
 
 Socket text lists may use {items: ["AM4", "AM5"], source_ids: ["s1"]}. Warranty
-region may be null; never invent a region. Optional missing specifications and short
+region may be null; never invent a region. After the research pass, unavailable optional
+specifications stay unknown/empty and never require invented values, explanations or
+extra approvals. Optional missing specifications and short
 paragraphs, section order/headings, author-note heuristics, related-link evidence
 and long infobox text are advisory. Do not add rewrite/review calls to remove them.
 Rewriting a large portion of a page is allowed. Removing existing refs/categories/files

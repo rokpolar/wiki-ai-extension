@@ -14,7 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.redis import get_redis
-from app.plugin import draft_listing, draft_management, drafts, principal, publication
+from app.integrations.mediawiki.errors import WikiApiError
+from app.plugin import draft_listing, draft_management, draft_review, drafts, principal, publication
 from app.plugin.principal import DraftPrincipal
 from app.services import rate_limit
 from app.services.auth import COOKIE_NAME, require_approved_session
@@ -79,6 +80,15 @@ class RevalidateCommand(_Command):
     idempotency_key: str = Field(default="", max_length=200)
     product_id: str = Field(default="", max_length=300)
     record_hash: str = ""
+
+
+class DraftTextCommand(_Command):
+    expected_content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    wikitext: str = Field(min_length=1, max_length=1_000_000)
+
+
+class EditCommand(DraftTextCommand):
+    idempotency_key: str = Field(min_length=1, max_length=200)
 
 
 def _value_error(exc: ValueError) -> ApiError:
@@ -172,6 +182,68 @@ def revalidate(draft_id: str, command: RevalidateCommand, caller: Caller = Depen
             command.idempotency_key,
             product_id=command.product_id,
             record_hash=command.record_hash,
+        )
+    except ValueError as exc:
+        raise _value_error(exc) from exc
+
+
+def _render(draft: dict, cookies: dict, text: str | None = None):
+    try:
+        return draft_review.render(draft, cookies, text)
+    except WikiApiError as exc:
+        raise ApiError(
+            503, "WIKI_PREVIEW_UNAVAILABLE", "위키 미리보기를 불러오지 못했습니다. 다시 시도하세요."
+        ) from exc
+
+
+@router.get("/{draft_id}/render")
+def render(draft_id: str, response: Response, caller: Caller = Depends(_caller)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return _render(draft_management.require_draft(caller.principal, draft_id), caller.cookies)
+    except ValueError as exc:
+        raise _value_error(exc) from exc
+
+
+@router.post("/{draft_id}/render")
+def render_edit(
+    draft_id: str,
+    command: DraftTextCommand,
+    response: Response,
+    caller: Caller = Depends(_write_caller),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        draft = draft_review.require_version(
+            caller.principal, draft_id, command.expected_content_hash
+        )
+        result = _render(draft, caller.cookies, command.wikitext)
+        return {
+            **result,
+            "diff": drafts.preview(
+                {**draft, "wikitext": command.wikitext}, wiki_cookies=caller.cookies
+            )["diff"],
+        }
+    except ValueError as exc:
+        raise _value_error(exc) from exc
+
+
+@router.post("/{draft_id}/edit")
+def edit(
+    draft_id: str,
+    command: EditCommand,
+    response: Response,
+    caller: Caller = Depends(_write_caller),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return draft_review.save_edit(
+            caller.principal,
+            draft_id,
+            command.expected_content_hash,
+            command.wikitext,
+            caller.cookies,
+            command.idempotency_key,
         )
     except ValueError as exc:
         raise _value_error(exc) from exc

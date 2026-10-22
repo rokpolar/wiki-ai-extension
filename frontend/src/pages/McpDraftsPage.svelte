@@ -8,7 +8,12 @@
     initialDraftId: new URLSearchParams(window.location.search).get("draft_id") || "",
     replaceUrl: (url) => history.replaceState(null, "", url) });
   const { loadList, load, nextPage, previousPage, formatDate, command, decide, revalidate, copyText } = workspace;
-  onMount(() => { loadList(); if (workspace.draftId) load(); return workspace.dispose; });
+  onMount(() => {
+    loadList(); if (workspace.draftId) load();
+    const protectEdits = (event) => { if (workspace.dirty) { event.preventDefault(); event.returnValue = ""; } };
+    window.addEventListener("beforeunload", protectEdits);
+    return () => { window.removeEventListener("beforeunload", protectEdits); workspace.dispose(); };
+  });
 </script>
 
 <div class="mcp-drafts">
@@ -35,7 +40,7 @@
       <div class="table-wrap"><table>
         <thead><tr><th>문서 / Draft</th><th>상태</th><th>검토·게시</th><th>승인·충돌</th><th>수정 시각</th></tr></thead>
         <tbody>{#each workspace.listing.drafts as item (item.draft_id)}<tr>
-          <td><button class="secondary-action" disabled={workspace.busy} onclick={() => load(item.draft_id)}>{item.page_title}</button><small>{item.draft_id} · {item.mode} · {item.category || "미분류"}</small></td>
+          <td><button class="secondary-action" disabled={workspace.busy || workspace.dirty} onclick={() => load(item.draft_id)}>{item.page_title}</button><small>{item.draft_id} · {item.mode} · {item.category || "미분류"}</small></td>
           <td>{item.status}</td><td>{item.completed ? `공개 게시 revision ${item.published_revision_id}` : item.review_completed ? "비공개 검토 완료" : "미게시·검토 중"}</td>
           <td>{item.approval_status}<br />{item.stale === null ? "위키 상태 미확인" : item.stale ? item.stale_reason : "충돌 없음"}</td>
           <td>{formatDate(item.updated_at)}</td>
@@ -48,7 +53,7 @@
   <form onsubmit={(event) => { event.preventDefault(); load(); }} class="lookup">
     <label for="mcp-draft-id">Draft ID</label>
     <input id="mcp-draft-id" bind:value={workspace.draftId} required placeholder="drf_…" />
-    <button disabled={workspace.busy}>초안 불러오기</button>
+    <button disabled={workspace.busy || workspace.dirty}>초안 불러오기</button>
   </form>
   {#if workspace.failure}<div class="notice error" role="alert">{workspace.failure}</div>{/if}
   {#if workspace.notice}<div class="notice info" role="status">{workspace.notice}</div>{/if}
@@ -60,12 +65,6 @@
       <p>정책 {workspace.draft.policy_version} · 스키마 {workspace.draft.schema_version} · 기준 revision {workspace.draft.base_revision_id ?? "없음"}</p>
       <p class="hash">Draft {workspace.draft.draft_id}<br />내용 hash {workspace.draft.content_hash}<br />Record hash {workspace.draft.record_hash || "연결 없음"}</p>
       {#if workspace.readiness.error_code}<div class="notice error">{workspace.readiness.error_code}{workspace.readiness.stale_reason ? `: ${workspace.readiness.stale_reason}` : ""}<br />다음 단계: {workspace.readiness.next_action}</div>{/if}
-      <div class="actions">
-        <button class="secondary-action" disabled={workspace.busy || workspace.draft.status === "published"} onclick={revalidate}>최신 정책으로 재검증</button>
-        <button disabled={workspace.busy || !workspace.readiness.ready || workspace.draft.status === "published"} onclick={() => decide("approve")}>문서 승인</button>
-        <button class="secondary-action" disabled={workspace.busy || !workspace.readiness.ready || workspace.draft.status === "published"} onclick={() => decide("reject")}>승인 거절</button>
-        <button disabled={workspace.busy || !workspace.readiness.ready || (workspace.readiness.approval_required && !workspace.draft.publication_attempt) || workspace.draft.status === "published"} onclick={() => command("publish", { content_hash: workspace.draft.content_hash })}>{workspace.draft.publication_attempt ? "게시 확인·재시도" : "승인된 초안 게시"}</button>
-      </div>
       {#if workspace.readiness.automatic_edit_publication}<p>자동 수정이 허용된 계정의 기존 제품 문서입니다. 검증을 통과하면 개별 승인 없이 게시할 수 있습니다.</p>{:else}<p>‘문서 승인’은 승인 기록만 저장합니다. ‘승인된 초안 게시’를 눌러야 위키에 저장합니다.</p>{/if}
       {#if workspace.recordChoices.length && (!workspace.draft.record_hash || workspace.selectedRecord?.record_hash !== workspace.draft.record_hash)}
         <details><summary>기존 Record 비교·명시적 연결</summary>
@@ -80,15 +79,43 @@
       {#if workspace.draft.publication?.revision_id}<p><a href={workspace.draft.page_url} target="_blank" rel="noreferrer">게시된 문서 보기</a> · revision {workspace.draft.publication.revision_id}</p>{/if}
       <p><a href={workspace.draft.edit_url} target="_blank" rel="noreferrer">MediaWiki 편집 화면 열기</a> · 원문을 복사해 직접 검토·게시할 수 있습니다.</p>
     </section>
+    <section class="review-workspace" aria-label="초안 미리보기와 수정">
+      <div class="review-heading"><div><h2>위키 화면으로 검토·수정</h2>
+        <p>실제 SFFWiki의 틀·스타일로 렌더링합니다. 미리보기와 초안 저장은 위키에 게시하지 않습니다.</p></div>
+        <a href={workspace.draft.page_url} target="_blank" rel="noreferrer">현재 위키 문서 보기 ↗</a>
+      </div>
+      <div class="review-toolbar">
+        <button class="secondary-action" disabled={workspace.busy || workspace.renderBusy || !workspace.editorText.trim()} onclick={() => workspace.refreshPreview()}>미리보기 갱신</button>
+        <button disabled={workspace.busy || !workspace.editable || !workspace.dirty || !workspace.editorText.trim()} onclick={workspace.saveEdits}>수정 내용 새 버전으로 저장</button>
+        <button class="secondary-action" disabled={workspace.busy || !workspace.dirty} onclick={workspace.discardEdits}>수정 취소</button>
+        <button class="secondary-action" onclick={copyText}>원문 복사</button>
+      </div>
+      {#if workspace.dirty}<p class="notice info" role="status">저장하지 않은 수정 내용이 있습니다. 새 버전으로 저장한 뒤 승인·게시할 수 있습니다.</p>{/if}
+      {#if workspace.renderFailure}<p class="notice error" role="alert">{workspace.renderFailure} 원문은 그대로 유지됩니다. 미리보기를 다시 갱신하세요.</p>{/if}
+      <div class="actions review-decisions">
+        <button class="secondary-action" disabled={workspace.busy || workspace.dirty || workspace.draft.status === "published"} onclick={revalidate}>최신 정책으로 재검증</button>
+        <button disabled={workspace.busy || workspace.dirty || !workspace.readiness.ready || workspace.draft.status === "published"} onclick={() => decide("approve")}>문서 승인</button>
+        <button class="secondary-action" disabled={workspace.busy || workspace.dirty || !workspace.readiness.ready || workspace.draft.status === "published"} onclick={() => decide("reject")}>승인 거절</button>
+        <button disabled={workspace.busy || workspace.dirty || !workspace.readiness.ready || (workspace.readiness.approval_required && !workspace.draft.publication_attempt) || workspace.draft.status === "published"} onclick={() => command("publish", { content_hash: workspace.draft.content_hash })}>{workspace.draft.publication_attempt ? "게시 확인·재시도" : "승인된 초안 게시"}</button>
+      </div>
+      <div class="review-grid">
+        <div class="source-pane">
+          <label for="draft-wikitext">위키텍스트 수정{workspace.editable ? "" : " (읽기 전용)"}</label>
+          <textarea id="draft-wikitext" bind:value={workspace.editorText} readonly={!workspace.editable || workspace.busy} rows="28" spellcheck="false" aria-label="비공개 초안 전체 위키텍스트"></textarea>
+        </div>
+        <div class="preview-pane">
+          <div class="preview-status" aria-live="polite">{workspace.renderBusy ? "위키 미리보기 생성 중…" : workspace.previewCurrent ? workspace.dirty ? "수정 내용 미리보기 · 미저장" : "저장된 초안 미리보기" : "미리보기 갱신이 필요합니다"}</div>
+          {#if workspace.rendered}
+            <iframe title="SFFWiki 비공개 초안 미리보기" srcdoc={workspace.rendered} sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+          {:else}<div class="preview-empty">{workspace.renderBusy ? "위키의 인포박스·이미지·각주를 불러오고 있습니다." : "미리보기 갱신을 눌러 위키 화면을 확인하세요."}</div>{/if}
+          <p class="preview-note">미리보기에서는 위키의 스크립트 기능을 실행하지 않습니다. 링크는 새 탭에서 열립니다.</p>
+        </div>
+      </div>
+    </section>
     <section><h2>버전 이력</h2><p>이전 초안은 삭제하거나 병합하지 않습니다. 각 버전의 승인은 별개입니다.</p>
-      <ul>{#each workspace.draft.versions as version (version.draft_id)}<li><button class="secondary-action" disabled={workspace.busy || version.draft_id === workspace.draft.draft_id} onclick={() => load(version.draft_id)}>{version.draft_id}</button> · {version.status} · 정책 {version.policy_version} · {formatDate(version.updated_at)}{version.parent_draft_id ? ` · 이전 ${version.parent_draft_id}` : " · 최초 버전"}</li>{/each}</ul>
+      <ul>{#each workspace.draft.versions as version (version.draft_id)}<li><button class="secondary-action" disabled={workspace.busy || workspace.dirty || version.draft_id === workspace.draft.draft_id} onclick={() => load(version.draft_id)}>{version.draft_id}</button> · {version.status} · 정책 {version.policy_version} · {formatDate(version.updated_at)}{version.parent_draft_id ? ` · 이전 ${version.parent_draft_id}` : " · 최초 버전"}</li>{/each}</ul>
     </section>
-    <section>
-      <h2>전체 위키텍스트</h2>
-      <button class="secondary-action" onclick={copyText}>원문 복사</button>
-      <textarea readonly value={workspace.draft.wikitext} rows="18" aria-label="비공개 초안 전체 위키텍스트"></textarea>
-    </section>
-    <section><h2>현재 위키와 Diff</h2><pre>{workspace.preview?.diff || "차이가 없거나 Diff를 조회하지 못했습니다."}</pre></section>
+    <section><h2>현재 위키와 Diff</h2>{#if !workspace.previewCurrent && workspace.dirty}<p>마지막 미리보기 기준입니다. 수정 후 미리보기를 갱신하세요.</p>{/if}<pre>{workspace.preview?.diff || "차이가 없거나 Diff를 조회하지 못했습니다."}</pre></section>
     <details><summary>검증·Record·출처 정보</summary><pre>{JSON.stringify({ validation: workspace.draft.validation, readiness: workspace.readiness, record: workspace.draft.product_record, sources: workspace.draft.sources, completion: workspace.draft.completion }, null, 2)}</pre></details>
   {/if}
 </div>
@@ -101,6 +128,18 @@
   section { min-width: 0; padding: 1rem; border: 1px solid var(--ws-line, var(--line)); border-radius: .7rem; }
   h2 { margin-top: 0; color: inherit; }
   .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
+  .review-heading { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .review-heading p { margin-bottom: .4rem; }
+  .review-toolbar { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+  .review-decisions { position: sticky; top: var(--wiki-header-height, 0px); z-index: 2; background: var(--ws-bg, var(--surface)); padding: .6rem 0; border-bottom: 1px solid var(--ws-line, var(--line)); }
+  .review-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1rem; }
+  .source-pane, .preview-pane { min-width: 0; }
+  .source-pane label, .preview-status { display: block; font-weight: 600; min-height: 1.7rem; }
+  .source-pane textarea { margin-top: 0; height: 68vh; min-height: 24rem; resize: vertical; line-height: 1.6; tab-size: 2; }
+  iframe { display: block; width: 100%; height: 68vh; min-height: 24rem; border: 1px solid #a2a9b1; border-radius: .35rem; background: white; box-sizing: border-box; }
+  .preview-empty { min-height: 24rem; display: grid; place-items: center; border: 1px dashed #8888; padding: 1rem; }
+  .preview-note { font-size: .85rem; opacity: .8; }
+  @media (max-width: 1000px) { .review-grid { grid-template-columns: minmax(0, 1fr); } .source-pane textarea { height: 22rem; min-height: 12rem; } }
   .hash { overflow-wrap: anywhere; font: .85rem monospace; }
   .filters { display: flex; gap: .7rem; flex-wrap: wrap; align-items: end; }
   .filters label { display: grid; gap: .3rem; flex: 1 1 12rem; min-width: 0; max-width: 100%; }

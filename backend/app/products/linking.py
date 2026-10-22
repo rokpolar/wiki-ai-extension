@@ -60,12 +60,14 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
         expected = normalized["infobox_fields"].get(SKU_PARAM)
         actual = current_infobox(wikitext, normalized["template"]).get(SKU_PARAM)
         matches = True
-        if expected:
+        if expected or actual:
             try:
-                matches = bool(actual) and json.loads(actual) == json.loads(expected)
+                matches = (
+                    bool(actual) and bool(expected) and json.loads(actual) == json.loads(expected)
+                )
             except (ValueError, TypeError):
                 matches = False
-        if expected and not matches:
+        if not matches:
             return [
                 {
                     "code": "memory_sku_mismatch",

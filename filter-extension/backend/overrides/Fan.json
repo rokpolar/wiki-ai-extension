@@ -1,0 +1,61 @@
+{
+  "label": "Fan",
+  "fields": {
+    "제조사": {
+      "widget": "tags",
+      "multi": false
+    },
+    "팬 크기": {
+      "widget": "range",
+      "unit": "mm"
+    },
+    "베어링": {
+      "widget": "tags",
+      "multi": false
+    },
+    "팬속도": {
+      "widget": "range",
+      "unit": "RPM"
+    },
+    "최대풍량": {
+      "widget": "range",
+      "unit": "CFM"
+    },
+    "최대풍압": {
+      "widget": "range",
+      "unit": "mmH2O"
+    },
+    "최대 소음도": {
+      "widget": "range",
+      "unit": "dB"
+    },
+    "커넥터 핀": {
+      "widget": "tags",
+      "multi": false
+    },
+    "LED 지원": {
+      "widget": "tags",
+      "multi": false
+    },
+    "팬 연결 방식": {
+      "widget": "tags",
+      "multi": false
+    },
+    "보증기간": {
+      "widget": "range",
+      "unit": "년"
+    },
+    "출시일": {
+      "widget": "tags",
+      "multi": false
+    },
+    "출시가격": {
+      "widget": "range",
+      "unit": "원"
+    }
+  },
+  "card_tags": [],
+  "card_metric": null,
+  "spec_bars": [],
+  "sort_default": null
+}

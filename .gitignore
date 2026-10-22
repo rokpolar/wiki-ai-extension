@@ -22,6 +22,8 @@ backend/.venv/
 .vscode/
 node_modules/
 frontend/node_modules/
+# 개발 의존성 디렉터리와 공유 의존성 심볼릭 링크를 모두 제외한다.
+**/node_modules
 
 # DB dumps / backups (see backup/README.md for on-server backups)
 *.sql

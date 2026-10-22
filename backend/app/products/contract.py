@@ -96,6 +96,18 @@ def fact_schema(spec, require_sources=True):
                 else fact_schema(spec["item"], require_sources=False)
             ),
         }
+    elif kind == "number_set":
+        required = ["items"]
+        props["unit"] = {"const": spec["unit"]}
+        props["items"] = {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": True,
+            "items": {
+                "type": "integer" if spec.get("integer") else "number",
+                "exclusiveMinimum": 0,
+            },
+        }
     elif kind == "enum":
         props["value"] = {"enum": list(spec["choices"])}
     elif kind == "bool":
@@ -195,6 +207,21 @@ def record_schema(category):
                         "variant": {"type": ["string", "null"]},
                         "hardware_revision": {"type": ["string", "null"]},
                         "source_ids": IDS,
+                        **(
+                            {
+                                "capacity_gb": {"type": "number", "exclusiveMinimum": 0},
+                                "speed_mts": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "uniqueItems": True,
+                                    "items": {"type": "integer", "minimum": 1},
+                                },
+                                "timings": {**TEXT, "pattern": r"^[^/]+$"},
+                                "voltage_v": {"type": "number", "exclusiveMinimum": 0},
+                            }
+                            if category == "ram"
+                            else {}
+                        ),
                     },
                     "additionalProperties": False,
                 },
@@ -280,6 +307,31 @@ def example_record(category):
             }
         ],
     }
+
+
+def ram_family_example():
+    record = example_record("ram")
+    record["fields"] = {
+        "capacity_gb": {"items": [16, 32], "source_ids": ["s1"]},
+        "speed_mts": {"items": [4800, 5600, 6000], "source_ids": ["s1"]},
+    }
+    record["skus"] = [
+        {
+            "sku": "EX-16-6000",
+            "capacity_gb": 16,
+            "speed_mts": [4800, 6000],
+            "timings": "CL30",
+            "source_ids": ["s1"],
+        },
+        {
+            "sku": "EX-32-5600",
+            "capacity_gb": 32,
+            "speed_mts": [4800, 5600],
+            "timings": "CL36",
+            "source_ids": ["s1"],
+        },
+    ]
+    return record
 
 
 def shape_errors(record, category):

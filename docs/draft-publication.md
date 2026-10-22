@@ -65,3 +65,24 @@ python -m app.plugin.migrate_pipeline backup.sqlite3 migration-preview.sqlite3 -
 Compose 프로젝트 `wiki_ai_extension`과 기존 볼륨을 재사용하고 `PLUGIN_BUILD_COMMIT`을 주입한다. `frontend`에서 `npm run build`를 실행한 추적된 `backend/static/ui`를 포함한다. 헬스체크와 OAuth `get_profile`의 버전, commit, tool contract hash를 확인한다.
 
 실제 ChatGPT 연결에서는 metadata Refresh 후 새 대화에서 상세·재검증 도구와 승인 경로를 확인해야 한다. mock/Inspector 성공은 실제 호스트 승인 성공의 증거가 아니다. 사람의 실제 웹 승인 없이 Meshlicious를 게시하지 않는다.
+
+## 웹에서 위키 화면으로 검토·수정
+
+`/ai-extension/mcp-drafts`에서 초안을 열면 위키텍스트 편집기와 SFFWiki의 실제
+`action=parse` 결과가 나란히 표시된다. 작은 화면에서는 세로로 배치한다.
+인포박스·이미지·각주·분류와 Vector 2022 스타일을 사용하며, 스크립트·폼은 실행하지 않는
+sandbox iframe으로 앱과 분리한다. 외부 문서 링크는 새 탭에서, 각주는 미리보기 안에서 연다.
+
+- 본문 수정 후 **미리보기 갱신**으로 저장 전 내용을 확인한다. 마지막으로 렌더링한 내용과
+  편집 내용이 다르면 갱신 필요 상태를 표시하며 Diff도 마지막 미리보기 기준임을 안내한다.
+- **수정 내용 새 버전으로 저장**은 기존 저장·검증 경로를 사용하고 원래 초안과 계열 이력을
+  보존한다. Record·출처 연결과 기준 revision을 유지하며, 위키가 바뀌면 저장을 거절한다.
+- 미저장 수정이 있는 동안 승인·게시·초안 전환을 막는다. 저장된 새 버전은 기존 버전의
+  승인을 물려받지 않는다. 문서 승인은 승인 기록만 남기며 실제 위키 저장은 별도 게시 버튼이다.
+- 게시 완료 버전이나 게시 결과 확인 중인 버전은 읽기 전용이다. 실패해도 편집 내용은 유지한다.
+
+`GET /api/mcp-drafts/{draft_id}/render`는 저장된 초안을 렌더링한다.
+`POST .../render`는 `expected_content_hash`, `wikitext`로 미저장 내용을 렌더링하고 Diff를
+반환한다. `POST .../edit`는 같은 필드와 `idempotency_key`로 새 버전을 저장한다.
+모든 응답은 private/no-store이며, POST는 기존 세션·동일 출처·CSRF·계정 권한 검사를 적용한다.
+비공개 원문은 URL 쿼리에 넣지 않고 위키 parse API에 POST로 전달한다.

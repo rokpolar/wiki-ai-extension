@@ -1,0 +1,16 @@
+<strong>sffwiki에 오신 것을 환영합니다.</strong>
+
+<s>회원가입 방법</s><br />
+
+
+
+AI로 문서 생성 및 수정하기 >> https://sffwiki.org/ai-extension/ (주의! 잘 안 될 수 있음)
+
+위키 문서 한눈에 보기>>  https://sffwiki.org/filter-extension/ (주의! 데이터가 별로 없음 )
+
+== 메모리 사양으로 찾기 ==
+[https://sffwiki.org/filter-extension/?g=DRAM 메모리 용량·속도·타이밍 필터 열기]
+
+메모리 제품군의 전송률은 <code>4800 / 5600 / 6000 MT/s</code>처럼 표시합니다. 여러 조건을 함께 고르면 같은 SKU에 일치하는 제품만 찾습니다. SKU 조합을 확인하지 못한 다중 사양 문서는 조합 검색에서 제외합니다.
+
+작성 방법은 [[틀:DRAM|메모리 사양·SKU 입력 안내]]를 참고하세요.

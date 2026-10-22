@@ -72,6 +72,9 @@ def test_two_calls_finish_private_draft_and_retry_without_more_saves(monkeypatch
     wiki = configure(monkeypatch)
     p = prepare()
     assert p["prepared"] and p["contract_included"] and p["profile"]["username"] == "alice"
+    targets = p["schema"]["categories"]["case"]["infobox_research"]["targets"]
+    assert "재질" in {row["param"] for row in targets}  # Optional specs are research targets too.
+    assert "infobox_research" in {rule["id"] for rule in p["policy"]["rules"]}
     assert prepare()["preparation_id"] == p["preparation_id"]
     assert "schema" not in prepare() and "policy" not in prepare()
     result = submit(p)

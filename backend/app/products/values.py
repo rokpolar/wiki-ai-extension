@@ -86,6 +86,19 @@ def render(spec: dict, value) -> str | None:
         if spec.get("unit") and unit != spec["unit"]:
             raise ValueProblem(f"단위가 {spec['unit']}이어야 합니다: {unit}")
         return f"{number_text(value['value'])} {unit}".strip() + _suffix(value)
+    if kind == "number_set":
+        items = value["items"]
+        if not items or any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0 for v in items
+        ):
+            raise ValueProblem("양수 숫자 배열이 필요합니다.")
+        if spec.get("integer") and any(type(v) is not int for v in items):
+            raise ValueProblem("정수 배열이 필요합니다.")
+        return (
+            " / ".join(number_text(v) for v in sorted(set(items)))
+            + f" {spec['unit']}"
+            + _suffix(value)
+        )
     if kind == "integer":
         if type(value.get("value")) is not int:
             raise ValueProblem("정수가 필요합니다.")

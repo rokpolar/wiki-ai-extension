@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>부품 비교 · sffwiki</title>
+    <script>
+      window.FILTER_BASE = "{{FILTER_BASE}}";
+      (function () {
+        var saved = localStorage.getItem("filter-extension-theme");
+        var theme =
+          saved === "light" || saved === "dark"
+            ? saved
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+      })();
+      // 접속 위치 기반 언어 조기 적용(<html lang>). 상세 로직은 i18n.svelte.js와 동일.
+      (function () {
+        var SUP = ["ko", "en", "ja", "zh"];
+        function norm(c) {
+          c = (c || "").toLowerCase();
+          if (c.indexOf("ko") === 0) return "ko";
+          if (c.indexOf("ja") === 0) return "ja";
+          if (c.indexOf("zh") === 0 || c.indexOf("yue") === 0) return "zh";
+          if (c.indexOf("en") === 0) return "en";
+          return null;
+        }
+        function detect() {
+          try {
+            var url = new URLSearchParams(location.search).get("lang");
+            if (SUP.indexOf(url) >= 0) return url;
+          } catch (e) {}
+          try {
+            var sv = localStorage.getItem("filter-extension-locale");
+            if (SUP.indexOf(sv) >= 0) return sv;
+          } catch (e) {}
+          try {
+            var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+            if (/Seoul|Pyongyang/i.test(tz)) return "ko";
+            if (/Tokyo|Osaka/i.test(tz)) return "ja";
+            if (/Shanghai|Chongqing|Urumqi|Harbin|Hong_Kong|Macau|Macao|Taipei|Chungking/i.test(tz)) return "zh";
+          } catch (e) {}
+          var langs = (navigator.languages && navigator.languages.length)
+            ? navigator.languages : [navigator.language];
+          for (var i = 0; i < langs.length; i++) {
+            var n = norm(langs[i]);
+            if (n) return n;
+          }
+          return "en";
+        }
+        document.documentElement.lang = detect();
+      })();
+    </script>
+    <script type="module" crossorigin src="/filter-extension/static/filter-ui/assets/index-CDMGuJuN.js"></script>
+    <link rel="stylesheet" crossorigin href="/filter-extension/static/filter-ui/assets/index-CUadLwh2.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

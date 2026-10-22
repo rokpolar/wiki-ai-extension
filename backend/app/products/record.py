@@ -413,6 +413,17 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
         errors.extend(
             _check_fact(f"skus[{index}]", {"major": True, "kind": "text"}, sku, sources, sku_scope)
         )
+        if category == "ram":
+            for key in ("capacity_gb", "voltage_v"):
+                if key in sku:
+                    try:
+                        number_text(sku[key])
+                    except ValueProblem as exc:
+                        errors.append(_issue("bad_value", str(exc), path=f"$.skus[{index}].{key}"))
+    if category == "ram" and not errors:
+        from app.products.memory import infobox_fields
+
+        infobox.update({key: wiki_safe(value) for key, value in infobox_fields(record).items()})
     for param, text in _special_params(category, valid_fields, valid_configs).items():
         infobox[param] = wiki_safe(text)
     revision_sections = []

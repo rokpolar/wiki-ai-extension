@@ -1,0 +1,53 @@
+{
+  "label": "CPU쿨러",
+  "fields": {
+    "제조사": {
+      "widget": "tags",
+      "multi": false
+    },
+    "냉각 방식": {
+      "widget": "tags",
+      "multi": false
+    },
+    "CPU소켓": {
+      "widget": "tags",
+      "multi": false
+    },
+    "높이": {
+      "widget": "range",
+      "unit": "mm"
+    },
+    "라디에이터크기": {
+      "widget": "range",
+      "unit": "mm"
+    },
+    "팬 크기/개수": {
+      "widget": "range",
+      "unit": "mm"
+    },
+    "최대 팬속": {
+      "widget": "range",
+      "unit": "RPM"
+    },
+    "TDP": {
+      "widget": "range",
+      "unit": "W"
+    },
+    "보증기간": {
+      "widget": "range",
+      "unit": "년"
+    },
+    "출시일": {
+      "widget": "tags",
+      "multi": false
+    },
+    "출시가격": {
+      "widget": "range",
+      "unit": "원"
+    }
+  },
+  "card_tags": [],
+  "card_metric": null,
+  "spec_bars": [],
+  "sort_default": null
+}

@@ -87,3 +87,9 @@ UI 빌드 결과 `backend/static/ui`는 배포 계약상 추적합니다. 소스
 배포 전 백업·DB 사본 검증, 구형 문서 worker의 진행 중 작업 확인이 필요합니다. 구형 큐는 purge하지 않으며 가입 승인 worker가 대신 소비하지 않습니다. 제거된 worker가 있으면 이름을 확인해 별도로 중지해야 합니다. `down -v`나 volume prune은 사용하지 않습니다.
 
 `PLUGIN_BUILD_COMMIT`을 실제 배포 커밋으로 주입하고 API·MCP를 함께 갱신합니다. 배포 후 헬스체크와 `get_profile`의 커밋·버전·도구 계약을 확인합니다.
+
+## 메모리 제품군 필터
+
+[메모리 배열·SKU 계약](docs/ram-family-specs.md)에 따라 다중 속도와 용량을 표시하며,
+홈페이지의 메모리 필터는 실제 SKU 조합을 기준으로 검색한다. 필터 서비스의 활성 소스는
+[filter-extension](filter-extension/README.md), 위키 틀·대문의 배포 원문은 `sffwiki/pages/`다.

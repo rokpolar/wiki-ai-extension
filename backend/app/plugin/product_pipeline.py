@@ -195,7 +195,7 @@ def prepare(
             "required_tools": ["prepare_product", "submit_product"],
             "lease_seconds": settings.WORK_LEASE_SEC,
             "steps": [
-                "research official sources and write",
+                "research every applicable schema infobox_research target, follow up missing specifications, then write",
                 "submit_product(mode=publish for an explicit publish request, otherwise draft)",
             ],
             "review_notes": "optional audit metadata; no SFF eligibility or per-issue explanation required",

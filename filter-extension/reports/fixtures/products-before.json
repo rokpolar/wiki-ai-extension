@@ -1,0 +1,7582 @@
+{
+  "groups": [
+    {
+      "name": "CPU",
+      "label": "CPU",
+      "description": "",
+      "count": 5,
+      "has_template_data": true
+    },
+    {
+      "name": "CPU쿨러",
+      "label": "CPU쿨러",
+      "description": "",
+      "count": 5,
+      "has_template_data": true
+    },
+    {
+      "name": "Fan",
+      "label": "Fan",
+      "description": "",
+      "count": 2,
+      "has_template_data": true
+    },
+    {
+      "name": "Laptop",
+      "label": "Laptop",
+      "description": "",
+      "count": 1,
+      "has_template_data": true
+    },
+    {
+      "name": "MiniPC",
+      "label": "MiniPC",
+      "description": "",
+      "count": 1,
+      "has_template_data": true
+    },
+    {
+      "name": "Monitor",
+      "label": "Monitor",
+      "description": "",
+      "count": 2,
+      "has_template_data": true
+    },
+    {
+      "name": "Motherboard",
+      "label": "Motherboard",
+      "description": "",
+      "count": 9,
+      "has_template_data": true
+    },
+    {
+      "name": "PSU",
+      "label": "PSU",
+      "description": "",
+      "count": 4,
+      "has_template_data": true
+    },
+    {
+      "name": "SSD",
+      "label": "SSD",
+      "description": "",
+      "count": 1,
+      "has_template_data": true
+    },
+    {
+      "name": "TabletPC",
+      "label": "TabletPC",
+      "description": "",
+      "count": 1,
+      "has_template_data": true
+    },
+    {
+      "name": "GPU",
+      "label": "그래픽카드",
+      "description": "",
+      "count": 9,
+      "has_template_data": true
+    },
+    {
+      "name": "DRAM",
+      "label": "메모리 (DRAM)",
+      "description": "",
+      "count": 1,
+      "has_template_data": true
+    },
+    {
+      "name": "Case",
+      "label": "케이스",
+      "description": "",
+      "count": 14,
+      "has_template_data": true
+    }
+  ],
+  "indexes": {
+    "CPU": {
+      "template": "CPU",
+      "label": "CPU",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "소켓 규격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "코어/스레드": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "기본클럭": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "최대클럭": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "L3캐시": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "TDP": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "공정": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "내장그래픽": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "메모리 호환": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "소켓 규격",
+          "label": "소켓 규격"
+        },
+        {
+          "field": "코어/스레드",
+          "label": "코어/스레드"
+        },
+        {
+          "field": "기본클럭",
+          "label": "기본클럭"
+        },
+        {
+          "field": "최대클럭",
+          "label": "최대클럭"
+        },
+        {
+          "field": "L3캐시",
+          "label": "L3캐시"
+        },
+        {
+          "field": "TDP",
+          "label": "TDP"
+        },
+        {
+          "field": "공정",
+          "label": "공정"
+        },
+        {
+          "field": "내장그래픽",
+          "label": "내장그래픽"
+        },
+        {
+          "field": "메모리 호환",
+          "label": "메모리 호환"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "AMD",
+              "count": 3
+            },
+            {
+              "value": "intel",
+              "count": 1
+            },
+            {
+              "value": "인텔",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "소켓 규격",
+          "label": "소켓 규격",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "AM5",
+              "count": 3
+            },
+            {
+              "value": "lga",
+              "count": 1
+            },
+            {
+              "value": "LGA1851",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "코어/스레드",
+          "label": "코어/스레드",
+          "widget": "range",
+          "unit": "개",
+          "number_set": false,
+          "min": 8.0,
+          "max": 24.0
+        },
+        {
+          "field": "기본클럭",
+          "label": "기본클럭",
+          "widget": "range",
+          "unit": "GHz",
+          "number_set": false,
+          "min": 3.0,
+          "max": 4.2
+        },
+        {
+          "field": "최대클럭",
+          "label": "최대클럭",
+          "widget": "range",
+          "unit": "GHz",
+          "number_set": false,
+          "min": 4.0,
+          "max": 5.5
+        },
+        {
+          "field": "L3캐시",
+          "label": "L3캐시",
+          "widget": "range",
+          "unit": "MB",
+          "number_set": false,
+          "min": 5.0,
+          "max": 96.0
+        },
+        {
+          "field": "TDP",
+          "label": "TDP",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 100.0,
+          "max": 125.0
+        },
+        {
+          "field": "공정",
+          "label": "공정",
+          "widget": "range",
+          "unit": "nm",
+          "number_set": false,
+          "min": 3.0,
+          "max": 5.0
+        },
+        {
+          "field": "내장그래픽",
+          "label": "내장그래픽",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Radeon Graphics",
+              "count": 2
+            },
+            {
+              "value": "yes",
+              "count": 1
+            },
+            {
+              "value": "인텔 그래픽스(Xe LPG)",
+              "count": 1
+            },
+            {
+              "value": "AMD Radeon Graphics (그래픽 코어 2개, 2200 MHz)",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "메모리 호환",
+          "label": "메모리 호환",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "DDR5",
+              "count": 2
+            },
+            {
+              "value": "ddr5",
+              "count": 1
+            },
+            {
+              "value": "DDR5-7200MHz",
+              "count": 1
+            },
+            {
+              "value": "DDR5 UDIMM, 2채널, 최대 128 GB, 2x1R / 2x2R: DDR5-5200, 4x1R / 4x2R: DDR5-3600, ECC 지원 (메인보드 지원 필요), AMD EXPO 지원",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2026",
+              "count": 1
+            },
+            {
+              "value": "2026년 1분기",
+              "count": 1
+            },
+            {
+              "value": "2023년 4월 6일",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격",
+          "widget": "range",
+          "unit": "원",
+          "number_set": false,
+          "min": 449.0,
+          "max": 499.0
+        }
+      ],
+      "items": [
+        {
+          "title": "Testcpu2",
+          "url": "https://sffwiki.org/index.php?title=Testcpu2",
+          "image_url": null,
+          "display": {
+            "제조사": "intel",
+            "소켓 규격": "lga",
+            "코어/스레드": "10",
+            "기본클럭": "3",
+            "최대클럭": "4",
+            "L3캐시": "5",
+            "TDP": "100",
+            "공정": "3",
+            "내장그래픽": "yes",
+            "메모리 호환": "ddr5",
+            "출시일": "2026",
+            "출시가격": "499"
+          },
+          "num": {
+            "코어/스레드": 10.0,
+            "기본클럭": 3.0,
+            "최대클럭": 4.0,
+            "L3캐시": 5.0,
+            "TDP": 100.0,
+            "공정": 3.0,
+            "출시가격": 499.0
+          },
+          "tags": {
+            "제조사": [
+              "intel"
+            ],
+            "소켓 규격": [
+              "lga"
+            ],
+            "내장그래픽": [
+              "yes"
+            ],
+            "메모리 호환": [
+              "ddr5"
+            ],
+            "출시일": [
+              "2026"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "intel",
+            "소켓 규격": "lga",
+            "코어/스레드": "10",
+            "기본클럭": "3",
+            "최대클럭": "4",
+            "L3캐시": "5",
+            "TDP": "100",
+            "공정": "3",
+            "내장그래픽": "yes",
+            "메모리 호환": "ddr5",
+            "출시일": "2026",
+            "출시가격": "499"
+          }
+        },
+        {
+          "title": "테스트",
+          "url": "https://sffwiki.org/index.php?title=%ED%85%8C%EC%8A%A4%ED%8A%B8",
+          "image_url": null,
+          "display": {
+            "제조사": "AMD",
+            "소켓 규격": "AM5",
+            "코어/스레드": "8C/16T",
+            "기본클럭": "4.2 GHz",
+            "최대클럭": "5.0 GHz",
+            "L3캐시": "96 MB",
+            "TDP": "120W",
+            "공정": "5nm",
+            "내장그래픽": "Radeon Graphics",
+            "메모리 호환": "DDR5"
+          },
+          "num": {
+            "코어/스레드": 8.0,
+            "기본클럭": 4.2,
+            "최대클럭": 5.0,
+            "L3캐시": 96.0,
+            "TDP": 120.0,
+            "공정": 5.0
+          },
+          "tags": {
+            "제조사": [
+              "AMD"
+            ],
+            "소켓 규격": [
+              "AM5"
+            ],
+            "내장그래픽": [
+              "Radeon Graphics"
+            ],
+            "메모리 호환": [
+              "DDR5"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "AMD",
+            "소켓 규격": "AM5",
+            "코어/스레드": "8C/16T",
+            "기본클럭": "4.2 GHz",
+            "최대클럭": "5.0 GHz",
+            "L3캐시": "96 MB",
+            "TDP": "120W",
+            "공정": "5nm",
+            "내장그래픽": "Radeon Graphics",
+            "메모리 호환": "DDR5"
+          }
+        },
+        {
+          "title": "TestCPU",
+          "url": "https://sffwiki.org/index.php?title=TestCPU",
+          "image_url": null,
+          "display": {
+            "제조사": "AMD",
+            "소켓 규격": "AM5",
+            "코어/스레드": "8C/16T",
+            "기본클럭": "4.2 GHz",
+            "최대클럭": "5.0 GHz",
+            "L3캐시": "96 MB",
+            "TDP": "120W",
+            "공정": "5nm",
+            "내장그래픽": "Radeon Graphics",
+            "메모리 호환": "DDR5"
+          },
+          "num": {
+            "코어/스레드": 8.0,
+            "기본클럭": 4.2,
+            "최대클럭": 5.0,
+            "L3캐시": 96.0,
+            "TDP": 120.0,
+            "공정": 5.0
+          },
+          "tags": {
+            "제조사": [
+              "AMD"
+            ],
+            "소켓 규격": [
+              "AM5"
+            ],
+            "내장그래픽": [
+              "Radeon Graphics"
+            ],
+            "메모리 호환": [
+              "DDR5"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "AMD",
+            "소켓 규격": "AM5",
+            "코어/스레드": "8C/16T",
+            "기본클럭": "4.2 GHz",
+            "최대클럭": "5.0 GHz",
+            "L3캐시": "96 MB",
+            "TDP": "120W",
+            "공정": "5nm",
+            "내장그래픽": "Radeon Graphics",
+            "메모리 호환": "DDR5"
+          }
+        },
+        {
+          "title": "인텔 코어 Ultra7 270K Plus",
+          "url": "https://sffwiki.org/index.php?title=%EC%9D%B8%ED%85%94_%EC%BD%94%EC%96%B4_Ultra7_270K_Plus",
+          "image_url": "https://sffwiki.org/images/thumb/e/e9/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-06-28_%EC%98%A4%ED%9B%84_7.02.44.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-06-28_%EC%98%A4%ED%9B%84_7.02.44.png",
+          "display": {
+            "제조사": "인텔",
+            "소켓 규격": "LGA1851",
+            "코어/스레드": "24코어 24스레드 (P-코어 8개, E-코어 16개)",
+            "기본클럭": "3.7GHz",
+            "최대클럭": "5.5GHz",
+            "L3캐시": "36MB",
+            "TDP": "125-250W",
+            "공정": "TSMC 3nm",
+            "내장그래픽": "인텔 그래픽스(Xe LPG)",
+            "메모리 호환": "DDR5-7200MHz",
+            "출시일": "2026년 1분기"
+          },
+          "num": {
+            "코어/스레드": 24.0,
+            "기본클럭": 3.7,
+            "최대클럭": 5.5,
+            "L3캐시": 36.0,
+            "TDP": 125.0,
+            "공정": 3.0
+          },
+          "tags": {
+            "제조사": [
+              "인텔"
+            ],
+            "소켓 규격": [
+              "LGA1851"
+            ],
+            "내장그래픽": [
+              "인텔 그래픽스(Xe LPG)"
+            ],
+            "메모리 호환": [
+              "DDR5-7200MHz"
+            ],
+            "출시일": [
+              "2026년 1분기"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "인텔",
+            "소켓 규격": "LGA1851",
+            "코어/스레드": "24코어 24스레드 (P-코어 8개, E-코어 16개)",
+            "기본클럭": "3.7GHz",
+            "최대클럭": "5.5GHz",
+            "L3캐시": "36MB",
+            "TDP": "125-250W",
+            "공정": "TSMC 3nm",
+            "내장그래픽": "인텔 그래픽스(Xe LPG)",
+            "메모리 호환": "DDR5-7200MHz",
+            "출시일": "2026년 1분기"
+          }
+        },
+        {
+          "title": "AMD Ryzen 7 7800X3D",
+          "url": "https://sffwiki.org/index.php?title=AMD_Ryzen_7_7800X3D",
+          "image_url": null,
+          "display": {
+            "제조사": "AMD",
+            "소켓 규격": "AM5",
+            "코어/스레드": "8 코어 / 16 스레드",
+            "기본클럭": "4.2 GHz",
+            "최대클럭": "5 GHz (최대 부스트 클럭 (up to))",
+            "L3캐시": "96 MB",
+            "TDP": "120 W (기본 TDP)",
+            "공정": "CPU 코어: TSMC 5nm FinFET; I/O 다이: TSMC 6nm FinFET",
+            "내장그래픽": "AMD Radeon Graphics (그래픽 코어 2개, 2200 MHz)",
+            "메모리 호환": "DDR5 UDIMM, 2채널, 최대 128 GB, 2x1R / 2x2R: DDR5-5200, 4x1R / 4x2R: DDR5-3600, ECC 지원 (메인보드 지원 필요), AMD EXPO 지원",
+            "출시일": "2023년 4월 6일",
+            "출시가격": "449 USD (미명시, 2023년 4월 6일, 출시 발표 가격; USD 가격의 지역은 별도 명시되지 않음)"
+          },
+          "num": {
+            "코어/스레드": 8.0,
+            "기본클럭": 4.2,
+            "최대클럭": 5.0,
+            "L3캐시": 96.0,
+            "TDP": 120.0,
+            "공정": 5.0,
+            "출시가격": 449.0
+          },
+          "tags": {
+            "제조사": [
+              "AMD"
+            ],
+            "소켓 규격": [
+              "AM5"
+            ],
+            "내장그래픽": [
+              "AMD Radeon Graphics (그래픽 코어 2개, 2200 MHz)"
+            ],
+            "메모리 호환": [
+              "DDR5 UDIMM, 2채널, 최대 128 GB, 2x1R / 2x2R: DDR5-5200, 4x1R / 4x2R: DDR5-3600, ECC 지원 (메인보드 지원 필요), AMD EXPO 지원"
+            ],
+            "출시일": [
+              "2023년 4월 6일"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "AMD",
+            "소켓 규격": "AM5",
+            "코어/스레드": "8 코어 / 16 스레드",
+            "기본클럭": "4.2 GHz",
+            "최대클럭": "5 GHz (최대 부스트 클럭 (up to))",
+            "L3캐시": "96 MB",
+            "TDP": "120 W (기본 TDP)",
+            "공정": "CPU 코어: TSMC 5nm FinFET; I/O 다이: TSMC 6nm FinFET",
+            "내장그래픽": "AMD Radeon Graphics (그래픽 코어 2개, 2200 MHz)",
+            "메모리 호환": "DDR5 UDIMM, 2채널, 최대 128 GB, 2x1R / 2x2R: DDR5-5200, 4x1R / 4x2R: DDR5-3600, ECC 지원 (메인보드 지원 필요), AMD EXPO 지원",
+            "출시일": "2023년 4월 6일",
+            "출시가격": "449 USD (미명시, 2023년 4월 6일, 출시 발표 가격; USD 가격의 지역은 별도 명시되지 않음)"
+          }
+        }
+      ],
+      "total": 5,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753562,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "CPU쿨러": {
+      "template": "CPU쿨러",
+      "label": "CPU쿨러",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "냉각 방식": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "CPU소켓": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "높이": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "라디에이터크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "팬 크기/개수": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "최대 팬속": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "TDP": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "보증기간": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "냉각 방식",
+          "label": "냉각 방식"
+        },
+        {
+          "field": "CPU소켓",
+          "label": "CPU소켓"
+        },
+        {
+          "field": "높이",
+          "label": "높이"
+        },
+        {
+          "field": "라디에이터크기",
+          "label": "라디에이터크기"
+        },
+        {
+          "field": "팬 크기/개수",
+          "label": "팬 크기/개수"
+        },
+        {
+          "field": "최대 팬속",
+          "label": "최대 팬속"
+        },
+        {
+          "field": "TDP",
+          "label": "TDP"
+        },
+        {
+          "field": "보증기간",
+          "label": "보증기간"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Thermalright",
+              "count": 3
+            },
+            {
+              "value": "Noctua",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "field": "냉각 방식",
+          "label": "냉각 방식",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "공랭 (탑플로우)",
+              "count": 3
+            },
+            {
+              "value": "공랭",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "field": "CPU소켓",
+          "label": "CPU소켓",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "AM5",
+              "count": 4
+            },
+            {
+              "value": "LGA1700",
+              "count": 4
+            },
+            {
+              "value": "AM4",
+              "count": 3
+            },
+            {
+              "value": "LGA1851",
+              "count": 3
+            },
+            {
+              "value": "LGA115x",
+              "count": 2
+            },
+            {
+              "value": "LGA1200",
+              "count": 2
+            },
+            {
+              "value": "LGA1954",
+              "count": 1
+            },
+            {
+              "value": "AMD AM4",
+              "count": 1
+            },
+            {
+              "value": "1700",
+              "count": 1
+            },
+            {
+              "value": "1851",
+              "count": 1
+            },
+            {
+              "value": "Intel LGA115X",
+              "count": 1
+            },
+            {
+              "value": "1200",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "높이",
+          "label": "높이",
+          "widget": "range",
+          "unit": "mm",
+          "number_set": false,
+          "min": 36.0,
+          "max": 70.0
+        },
+        {
+          "field": "팬 크기/개수",
+          "label": "팬 크기/개수",
+          "widget": "range",
+          "unit": "mm",
+          "number_set": false,
+          "min": 92.0,
+          "max": 120.0
+        },
+        {
+          "field": "최대 팬속",
+          "label": "최대 팬속",
+          "widget": "range",
+          "unit": "RPM",
+          "number_set": false,
+          "min": 1850.0,
+          "max": 2700.0
+        },
+        {
+          "field": "TDP",
+          "label": "TDP",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 95.0,
+          "max": 95.0
+        },
+        {
+          "field": "보증기간",
+          "label": "보증기간",
+          "widget": "range",
+          "unit": "년",
+          "number_set": false,
+          "min": 6.0,
+          "max": 6.0
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2018",
+              "count": 1
+            },
+            {
+              "value": "2021년 4월",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "title": "TestCPU쿨러",
+          "url": "https://sffwiki.org/index.php?title=TestCPU%EC%BF%A8%EB%9F%AC",
+          "image_url": null,
+          "display": {
+            "제조사": "Noctua",
+            "냉각 방식": "공랭",
+            "CPU소켓": "AM5/AM4/LGA1700",
+            "높이": "70mm",
+            "라디에이터크기": "-",
+            "팬 크기/개수": "120mm×1",
+            "최대 팬속": "1850 RPM",
+            "TDP": "95W",
+            "보증기간": "6년",
+            "출시일": "2018"
+          },
+          "num": {
+            "높이": 70.0,
+            "팬 크기/개수": 120.0,
+            "최대 팬속": 1850.0,
+            "TDP": 95.0,
+            "보증기간": 6.0
+          },
+          "tags": {
+            "제조사": [
+              "Noctua"
+            ],
+            "냉각 방식": [
+              "공랭"
+            ],
+            "CPU소켓": [
+              "AM5",
+              "AM4",
+              "LGA1700"
+            ],
+            "출시일": [
+              "2018"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Noctua",
+            "냉각 방식": "공랭",
+            "CPU소켓": "AM5/AM4/LGA1700",
+            "높이": "70mm",
+            "라디에이터크기": "-",
+            "팬 크기/개수": "120mm×1",
+            "최대 팬속": "1850 RPM",
+            "TDP": "95W",
+            "보증기간": "6년",
+            "출시일": "2018"
+          }
+        },
+        {
+          "title": "Noctua NH-L9i-17xx",
+          "url": "https://sffwiki.org/index.php?title=Noctua_NH-L9i-17xx",
+          "image_url": null,
+          "display": {
+            "제조사": "Noctua",
+            "냉각 방식": "공랭 (탑플로우)",
+            "CPU소켓": "LGA1700, LGA1851, LGA1954",
+            "높이": "37 mm",
+            "팬 크기/개수": "92 × 92 × 14 mm 1개 (NF-A9x14 HS-PWM)",
+            "보증기간": "6년"
+          },
+          "num": {
+            "높이": 37.0,
+            "팬 크기/개수": 92.0,
+            "보증기간": 6.0
+          },
+          "tags": {
+            "제조사": [
+              "Noctua"
+            ],
+            "냉각 방식": [
+              "공랭 (탑플로우)"
+            ],
+            "CPU소켓": [
+              "LGA1700",
+              "LGA1851",
+              "LGA1954"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Noctua",
+            "냉각 방식": "공랭 (탑플로우)",
+            "CPU소켓": "LGA1700, LGA1851, LGA1954",
+            "높이": "37 mm",
+            "팬 크기/개수": "92 × 92 × 14 mm 1개 (NF-A9x14 HS-PWM)",
+            "보증기간": "6년"
+          }
+        },
+        {
+          "title": "Thermalright AXP90-X47",
+          "url": "https://sffwiki.org/index.php?title=Thermalright_AXP90-X47",
+          "image_url": null,
+          "display": {
+            "제조사": "Thermalright",
+            "냉각 방식": "공랭 (탑플로우)",
+            "CPU소켓": "LGA115x, LGA1200, LGA1700, LGA1851 / AM4, AM5",
+            "높이": "47 mm (히트싱크 32 mm + 팬 15 mm)",
+            "팬 크기/개수": "92 × 92 × 15 mm 1개 (TL-9015)",
+            "최대 팬속": "2700 RPM ±10%",
+            "출시일": "2021년 4월"
+          },
+          "num": {
+            "높이": 47.0,
+            "팬 크기/개수": 92.0,
+            "최대 팬속": 2700.0
+          },
+          "tags": {
+            "제조사": [
+              "Thermalright"
+            ],
+            "냉각 방식": [
+              "공랭 (탑플로우)"
+            ],
+            "CPU소켓": [
+              "LGA115x",
+              "LGA1200",
+              "LGA1700",
+              "LGA1851",
+              "AM4",
+              "AM5"
+            ],
+            "출시일": [
+              "2021년 4월"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Thermalright",
+            "냉각 방식": "공랭 (탑플로우)",
+            "CPU소켓": "LGA115x, LGA1200, LGA1700, LGA1851 / AM4, AM5",
+            "높이": "47 mm (히트싱크 32 mm + 팬 15 mm)",
+            "팬 크기/개수": "92 × 92 × 15 mm 1개 (TL-9015)",
+            "최대 팬속": "2700 RPM ±10%",
+            "출시일": "2021년 4월"
+          }
+        },
+        {
+          "title": "Thermalright AXP90-X36",
+          "url": "https://sffwiki.org/index.php?title=Thermalright_AXP90-X36",
+          "image_url": null,
+          "display": {
+            "제조사": "Thermalright",
+            "냉각 방식": "공랭 (탑플로우)",
+            "CPU소켓": "LGA115x, LGA1200, LGA1700, LGA1851 / AM4, AM5",
+            "높이": "36 mm (히트싱크 21 mm + 팬 15 mm)",
+            "팬 크기/개수": "92 × 92 × 15 mm 1개 (TL-9015)",
+            "최대 팬속": "2700 RPM ±10%"
+          },
+          "num": {
+            "높이": 36.0,
+            "팬 크기/개수": 92.0,
+            "최대 팬속": 2700.0
+          },
+          "tags": {
+            "제조사": [
+              "Thermalright"
+            ],
+            "냉각 방식": [
+              "공랭 (탑플로우)"
+            ],
+            "CPU소켓": [
+              "LGA115x",
+              "LGA1200",
+              "LGA1700",
+              "LGA1851",
+              "AM4",
+              "AM5"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Thermalright",
+            "냉각 방식": "공랭 (탑플로우)",
+            "CPU소켓": "LGA115x, LGA1200, LGA1700, LGA1851 / AM4, AM5",
+            "높이": "36 mm (히트싱크 21 mm + 팬 15 mm)",
+            "팬 크기/개수": "92 × 92 × 15 mm 1개 (TL-9015)",
+            "최대 팬속": "2700 RPM ±10%"
+          }
+        },
+        {
+          "title": "Thermalright AXP90-X47 FULL",
+          "url": "https://sffwiki.org/index.php?title=Thermalright_AXP90-X47_FULL",
+          "image_url": "https://sffwiki.org/images/thumb/3/3d/AXP90-X47-FULL-1_e206adfccdf8.png/400px-AXP90-X47-FULL-1_e206adfccdf8.png",
+          "display": {
+            "제조사": "Thermalright",
+            "냉각 방식": "공랭",
+            "CPU소켓": "Intel LGA115X / 1200 / 1700 / 1851; AMD AM4 / AM5",
+            "높이": "47 mm",
+            "팬 크기/개수": "92 × 92 × 15 mm / 1개",
+            "최대 팬속": "2700 RPM ±10%"
+          },
+          "num": {
+            "높이": 47.0,
+            "팬 크기/개수": 92.0,
+            "최대 팬속": 2700.0
+          },
+          "tags": {
+            "제조사": [
+              "Thermalright"
+            ],
+            "냉각 방식": [
+              "공랭"
+            ],
+            "CPU소켓": [
+              "Intel LGA115X",
+              "1200",
+              "1700",
+              "1851",
+              "AMD AM4",
+              "AM5"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Thermalright",
+            "냉각 방식": "공랭",
+            "CPU소켓": "Intel LGA115X / 1200 / 1700 / 1851; AMD AM4 / AM5",
+            "높이": "47 mm",
+            "팬 크기/개수": "92 × 92 × 15 mm / 1개",
+            "최대 팬속": "2700 RPM ±10%"
+          }
+        }
+      ],
+      "total": 5,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753563,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "Fan": {
+      "template": "Fan",
+      "label": "Fan",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "팬 크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "베어링": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "팬속도": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "최대풍량": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "최대풍압": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "최대 소음도": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "커넥터 핀": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "LED 지원": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "팬 연결 방식": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "보증기간": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "팬 크기",
+          "label": "팬 크기"
+        },
+        {
+          "field": "베어링",
+          "label": "베어링"
+        },
+        {
+          "field": "팬속도",
+          "label": "팬속도"
+        },
+        {
+          "field": "최대풍량",
+          "label": "최대풍량"
+        },
+        {
+          "field": "최대풍압",
+          "label": "최대풍압"
+        },
+        {
+          "field": "최대 소음도",
+          "label": "최대 소음도"
+        },
+        {
+          "field": "커넥터 핀",
+          "label": "커넥터 핀"
+        },
+        {
+          "field": "LED 지원",
+          "label": "LED 지원"
+        },
+        {
+          "field": "팬 연결 방식",
+          "label": "팬 연결 방식"
+        },
+        {
+          "field": "보증기간",
+          "label": "보증기간"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Noctua",
+              "count": 1
+            },
+            {
+              "value": "Phanteks",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "팬 크기",
+          "label": "팬 크기",
+          "widget": "range",
+          "unit": "mm",
+          "number_set": false,
+          "min": 120.0,
+          "max": 120.0
+        },
+        {
+          "field": "베어링",
+          "label": "베어링",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "SSO2",
+              "count": 1
+            },
+            {
+              "value": "VAPO bearing system",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "팬속도",
+          "label": "팬속도",
+          "widget": "range",
+          "unit": "RPM",
+          "number_set": false,
+          "min": 0.0,
+          "max": 2000.0
+        },
+        {
+          "field": "최대풍량",
+          "label": "최대풍량",
+          "widget": "range",
+          "unit": "CFM",
+          "number_set": false,
+          "min": 100.9,
+          "max": 102.1
+        },
+        {
+          "field": "최대풍압",
+          "label": "최대풍압",
+          "widget": "range",
+          "unit": "mmH2O",
+          "number_set": false,
+          "min": 2.34,
+          "max": 7.37
+        },
+        {
+          "field": "최대 소음도",
+          "label": "최대 소음도",
+          "widget": "range",
+          "unit": "dB",
+          "number_set": false,
+          "min": 22.6,
+          "max": 39.7
+        },
+        {
+          "field": "커넥터 핀",
+          "label": "커넥터 핀",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "4-pin PWM",
+              "count": 1
+            },
+            {
+              "value": "4핀 PWM",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "LED 지원",
+          "label": "LED 지원",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "없음",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "field": "팬 연결 방식",
+          "label": "팬 연결 방식",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "직결",
+              "count": 1
+            },
+            {
+              "value": "데이지 체인",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "보증기간",
+          "label": "보증기간",
+          "widget": "range",
+          "unit": "년",
+          "number_set": false,
+          "min": 6.0,
+          "max": 6.0
+        }
+      ],
+      "items": [
+        {
+          "title": "TestFan",
+          "url": "https://sffwiki.org/index.php?title=TestFan",
+          "image_url": null,
+          "display": {
+            "제조사": "Noctua",
+            "팬 크기": "120mm",
+            "베어링": "SSO2",
+            "팬속도": "2000 RPM",
+            "최대풍량": "102.1 m³/h",
+            "최대풍압": "2.34 mm H₂O",
+            "최대 소음도": "22.6 dB(A)",
+            "커넥터 핀": "4-pin PWM",
+            "LED 지원": "없음",
+            "팬 연결 방식": "직결"
+          },
+          "num": {
+            "팬 크기": 120.0,
+            "팬속도": 2000.0,
+            "최대풍량": 102.1,
+            "최대풍압": 2.34,
+            "최대 소음도": 22.6
+          },
+          "tags": {
+            "제조사": [
+              "Noctua"
+            ],
+            "베어링": [
+              "SSO2"
+            ],
+            "커넥터 핀": [
+              "4-pin PWM"
+            ],
+            "LED 지원": [
+              "없음"
+            ],
+            "팬 연결 방식": [
+              "직결"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Noctua",
+            "팬 크기": "120mm",
+            "베어링": "SSO2",
+            "팬속도": "2000 RPM",
+            "최대풍량": "102.1 m³/h",
+            "최대풍압": "2.34 mm H₂O",
+            "최대 소음도": "22.6 dB(A)",
+            "커넥터 핀": "4-pin PWM",
+            "LED 지원": "없음",
+            "팬 연결 방식": "직결"
+          }
+        },
+        {
+          "title": "Phanteks T30-120",
+          "url": "https://sffwiki.org/index.php?title=Phanteks_T30-120",
+          "image_url": "https://sffwiki.org/images/thumb/5/58/15984b5c-5391-4ebc-ac05-7bd5e9c8457d_73c174f61f17.webp/400px-15984b5c-5391-4ebc-ac05-7bd5e9c8457d_73c174f61f17.webp.png",
+          "display": {
+            "제조사": "Phanteks",
+            "팬 크기": "120 × 120 × 30 mm",
+            "베어링": "VAPO bearing system",
+            "팬속도": "0–3000 RPM ±10%",
+            "최대풍량": "100.9 CFM",
+            "최대풍압": "7.37 mm H₂O",
+            "최대 소음도": "39.7 dBA",
+            "커넥터 핀": "4핀 PWM",
+            "LED 지원": "없음",
+            "팬 연결 방식": "데이지 체인",
+            "보증기간": "6년"
+          },
+          "num": {
+            "팬 크기": 120.0,
+            "팬속도": 0.0,
+            "최대풍량": 100.9,
+            "최대풍압": 7.37,
+            "최대 소음도": 39.7,
+            "보증기간": 6.0
+          },
+          "tags": {
+            "제조사": [
+              "Phanteks"
+            ],
+            "베어링": [
+              "VAPO bearing system"
+            ],
+            "커넥터 핀": [
+              "4핀 PWM"
+            ],
+            "LED 지원": [
+              "없음"
+            ],
+            "팬 연결 방식": [
+              "데이지 체인"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Phanteks",
+            "팬 크기": "120 × 120 × 30 mm",
+            "베어링": "VAPO bearing system",
+            "팬속도": "0–3000 RPM ±10%",
+            "최대풍량": "100.9 CFM",
+            "최대풍압": "7.37 mm H₂O",
+            "최대 소음도": "39.7 dBA",
+            "커넥터 핀": "4핀 PWM",
+            "LED 지원": "없음",
+            "팬 연결 방식": "데이지 체인",
+            "보증기간": "6년"
+          }
+        }
+      ],
+      "total": 2,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753563,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "Laptop": {
+      "template": "Laptop",
+      "label": "Laptop",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "프로세서": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "메모리 용량": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "그래픽": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "저장장치": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "디스플레이": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "밝기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "배터리 용량": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "충전 전력": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "무게": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "프로세서",
+          "label": "프로세서"
+        },
+        {
+          "field": "메모리 용량",
+          "label": "메모리 용량"
+        },
+        {
+          "field": "그래픽",
+          "label": "그래픽"
+        },
+        {
+          "field": "저장장치",
+          "label": "저장장치"
+        },
+        {
+          "field": "디스플레이",
+          "label": "디스플레이"
+        },
+        {
+          "field": "밝기",
+          "label": "밝기"
+        },
+        {
+          "field": "배터리 용량",
+          "label": "배터리 용량"
+        },
+        {
+          "field": "충전 전력",
+          "label": "충전 전력"
+        },
+        {
+          "field": "크기",
+          "label": "크기"
+        },
+        {
+          "field": "무게",
+          "label": "무게"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Apple",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "프로세서",
+          "label": "프로세서",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Apple M3",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "메모리 용량",
+          "label": "메모리 용량",
+          "widget": "range",
+          "unit": "GB",
+          "number_set": false,
+          "min": 16.0,
+          "max": 16.0
+        },
+        {
+          "field": "그래픽",
+          "label": "그래픽",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "M3 8코어 GPU",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "저장장치",
+          "label": "저장장치",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "512GB SSD",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "디스플레이",
+          "label": "디스플레이",
+          "widget": "range",
+          "unit": "인치",
+          "number_set": false,
+          "min": 13.6,
+          "max": 13.6
+        },
+        {
+          "field": "밝기",
+          "label": "밝기",
+          "widget": "range",
+          "unit": "nit",
+          "number_set": false,
+          "min": 500.0,
+          "max": 500.0
+        },
+        {
+          "field": "배터리 용량",
+          "label": "배터리 용량",
+          "widget": "range",
+          "unit": "Wh",
+          "number_set": false,
+          "min": 52.6,
+          "max": 52.6
+        },
+        {
+          "field": "충전 전력",
+          "label": "충전 전력",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 30.0,
+          "max": 30.0
+        },
+        {
+          "field": "크기",
+          "label": "크기",
+          "widget": "dimensions",
+          "unit": "mm",
+          "number_set": false,
+          "min": 304.1,
+          "max": 304.1
+        },
+        {
+          "field": "무게",
+          "label": "무게",
+          "widget": "range",
+          "unit": "g",
+          "number_set": false,
+          "min": 1.24,
+          "max": 1.24
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2024",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격",
+          "widget": "range",
+          "unit": "원",
+          "number_set": false,
+          "min": 1590000.0,
+          "max": 1590000.0
+        }
+      ],
+      "items": [
+        {
+          "title": "TestLaptop",
+          "url": "https://sffwiki.org/index.php?title=TestLaptop",
+          "image_url": null,
+          "display": {
+            "제조사": "Apple",
+            "프로세서": "Apple M3",
+            "메모리 용량": "16GB",
+            "그래픽": "M3 8코어 GPU",
+            "저장장치": "512GB SSD",
+            "디스플레이": "13.6인치 Liquid Retina",
+            "밝기": "500 nits",
+            "배터리 용량": "52.6 Wh",
+            "충전 전력": "30W",
+            "크기": "304.1×215×11.3mm",
+            "무게": "1.24kg",
+            "출시일": "2024",
+            "출시가격": "1,590,000원"
+          },
+          "num": {
+            "메모리 용량": 16.0,
+            "디스플레이": 13.6,
+            "밝기": 500.0,
+            "배터리 용량": 52.6,
+            "충전 전력": 30.0,
+            "크기": 304.1,
+            "무게": 1.24,
+            "출시가격": 1590000.0
+          },
+          "tags": {
+            "제조사": [
+              "Apple"
+            ],
+            "프로세서": [
+              "Apple M3"
+            ],
+            "그래픽": [
+              "M3 8코어 GPU"
+            ],
+            "저장장치": [
+              "512GB SSD"
+            ],
+            "출시일": [
+              "2024"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Apple",
+            "프로세서": "Apple M3",
+            "메모리 용량": "16GB",
+            "그래픽": "M3 8코어 GPU",
+            "저장장치": "512GB SSD",
+            "디스플레이": "13.6인치 Liquid Retina",
+            "밝기": "500 nits",
+            "배터리 용량": "52.6 Wh",
+            "충전 전력": "30W",
+            "크기": "304.1×215×11.3mm",
+            "무게": "1.24kg",
+            "출시일": "2024",
+            "출시가격": "1,590,000원"
+          }
+        }
+      ],
+      "total": 1,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753563,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "MiniPC": {
+      "template": "MiniPC",
+      "label": "MiniPC",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "프로세서": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "메모리 용량": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "그래픽": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "저장장치": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "TDP": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "무게": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "프로세서",
+          "label": "프로세서"
+        },
+        {
+          "field": "메모리 용량",
+          "label": "메모리 용량"
+        },
+        {
+          "field": "그래픽",
+          "label": "그래픽"
+        },
+        {
+          "field": "저장장치",
+          "label": "저장장치"
+        },
+        {
+          "field": "TDP",
+          "label": "TDP"
+        },
+        {
+          "field": "크기",
+          "label": "크기"
+        },
+        {
+          "field": "무게",
+          "label": "무게"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Intel",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "프로세서",
+          "label": "프로세서",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Core i7-1360P",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "메모리 용량",
+          "label": "메모리 용량",
+          "widget": "range",
+          "unit": "GB",
+          "number_set": false,
+          "min": 32.0,
+          "max": 32.0
+        },
+        {
+          "field": "그래픽",
+          "label": "그래픽",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Iris Xe",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "저장장치",
+          "label": "저장장치",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "1TB NVMe",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "TDP",
+          "label": "TDP",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 28.0,
+          "max": 28.0
+        },
+        {
+          "field": "크기",
+          "label": "크기",
+          "widget": "dimensions",
+          "unit": "mm",
+          "number_set": false,
+          "min": 117.0,
+          "max": 117.0
+        },
+        {
+          "field": "무게",
+          "label": "무게",
+          "widget": "range",
+          "unit": "g",
+          "number_set": false,
+          "min": 480.0,
+          "max": 480.0
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2023",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격",
+          "widget": "range",
+          "unit": "원",
+          "number_set": false,
+          "min": 850000.0,
+          "max": 850000.0
+        }
+      ],
+      "items": [
+        {
+          "title": "TestMiniPC",
+          "url": "https://sffwiki.org/index.php?title=TestMiniPC",
+          "image_url": null,
+          "display": {
+            "제조사": "Intel",
+            "프로세서": "Core i7-1360P",
+            "메모리 용량": "32GB DDR4",
+            "그래픽": "Iris Xe",
+            "저장장치": "1TB NVMe",
+            "TDP": "28W",
+            "크기": "117×112×37mm",
+            "무게": "480g",
+            "출시일": "2023",
+            "출시가격": "850,000원"
+          },
+          "num": {
+            "메모리 용량": 32.0,
+            "TDP": 28.0,
+            "크기": 117.0,
+            "무게": 480.0,
+            "출시가격": 850000.0
+          },
+          "tags": {
+            "제조사": [
+              "Intel"
+            ],
+            "프로세서": [
+              "Core i7-1360P"
+            ],
+            "그래픽": [
+              "Iris Xe"
+            ],
+            "저장장치": [
+              "1TB NVMe"
+            ],
+            "출시일": [
+              "2023"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Intel",
+            "프로세서": "Core i7-1360P",
+            "메모리 용량": "32GB DDR4",
+            "그래픽": "Iris Xe",
+            "저장장치": "1TB NVMe",
+            "TDP": "28W",
+            "크기": "117×112×37mm",
+            "무게": "480g",
+            "출시일": "2023",
+            "출시가격": "850,000원"
+          }
+        }
+      ],
+      "total": 1,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753563,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "Monitor": {
+      "template": "Monitor",
+      "label": "Monitor",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "화면 크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "화면 비율": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "패널 종류": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "해상도": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "최대 주사율": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "응답 속도": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "밝기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "명암비": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "색상 영역": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "입력 단자": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "스탠드 기능": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "VESA 규격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "소비 전력": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "화면 크기",
+          "label": "화면 크기"
+        },
+        {
+          "field": "화면 비율",
+          "label": "화면 비율"
+        },
+        {
+          "field": "패널 종류",
+          "label": "패널 종류"
+        },
+        {
+          "field": "해상도",
+          "label": "해상도"
+        },
+        {
+          "field": "최대 주사율",
+          "label": "최대 주사율"
+        },
+        {
+          "field": "응답 속도",
+          "label": "응답 속도"
+        },
+        {
+          "field": "밝기",
+          "label": "밝기"
+        },
+        {
+          "field": "명암비",
+          "label": "명암비"
+        },
+        {
+          "field": "색상 영역",
+          "label": "색상 영역"
+        },
+        {
+          "field": "입력 단자",
+          "label": "입력 단자"
+        },
+        {
+          "field": "스탠드 기능",
+          "label": "스탠드 기능"
+        },
+        {
+          "field": "VESA 규격",
+          "label": "VESA 규격"
+        },
+        {
+          "field": "소비 전력",
+          "label": "소비 전력"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "LG",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "field": "화면 크기",
+          "label": "화면 크기",
+          "widget": "range",
+          "unit": "인치",
+          "number_set": false,
+          "min": 27.0,
+          "max": 98.7
+        },
+        {
+          "field": "화면 비율",
+          "label": "화면 비율",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "16:9",
+              "count": 1
+            },
+            {
+              "value": "21:9",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "패널 종류",
+          "label": "패널 종류",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Nano IPS",
+              "count": 1
+            },
+            {
+              "value": "OLED",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "해상도",
+          "label": "해상도",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2560×1440",
+              "count": 1
+            },
+            {
+              "value": "5120 × 2160 (5K2K, WUHD)",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "최대 주사율",
+          "label": "최대 주사율",
+          "widget": "range",
+          "unit": "Hz",
+          "number_set": false,
+          "min": 165.0,
+          "max": 330.0
+        },
+        {
+          "field": "응답 속도",
+          "label": "응답 속도",
+          "widget": "range",
+          "unit": "ms",
+          "number_set": false,
+          "min": 0.03,
+          "max": 1.0
+        },
+        {
+          "field": "밝기",
+          "label": "밝기",
+          "widget": "range",
+          "unit": "nit",
+          "number_set": false,
+          "min": 335.0,
+          "max": 400.0
+        },
+        {
+          "field": "명암비",
+          "label": "명암비",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "1000:1",
+              "count": 1
+            },
+            {
+              "value": "1,850,000 : 1",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "색상 영역",
+          "label": "색상 영역",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "DCI-P3 98%",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "스탠드 기능",
+          "label": "스탠드 기능",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "틸트(-8~+15°), 스위블(-30~+30°), 높이 110 mm, 피벗 X",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "소비 전력",
+          "label": "소비 전력",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 58.0,
+          "max": 58.0
+        }
+      ],
+      "items": [
+        {
+          "title": "TestMonitor",
+          "url": "https://sffwiki.org/index.php?title=TestMonitor",
+          "image_url": null,
+          "display": {
+            "제조사": "LG",
+            "화면 크기": "27인치",
+            "화면 비율": "16:9",
+            "패널 종류": "Nano IPS",
+            "해상도": "2560×1440",
+            "최대 주사율": "165Hz",
+            "응답 속도": "1ms (GtG)",
+            "밝기": "400 nits",
+            "명암비": "1000:1",
+            "색상 영역": "DCI-P3 98%"
+          },
+          "num": {
+            "화면 크기": 27.0,
+            "최대 주사율": 165.0,
+            "응답 속도": 1.0,
+            "밝기": 400.0
+          },
+          "tags": {
+            "제조사": [
+              "LG"
+            ],
+            "화면 비율": [
+              "16:9"
+            ],
+            "패널 종류": [
+              "Nano IPS"
+            ],
+            "해상도": [
+              "2560×1440"
+            ],
+            "명암비": [
+              "1000:1"
+            ],
+            "색상 영역": [
+              "DCI-P3 98%"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "LG",
+            "화면 크기": "27인치",
+            "화면 비율": "16:9",
+            "패널 종류": "Nano IPS",
+            "해상도": "2560×1440",
+            "최대 주사율": "165Hz",
+            "응답 속도": "1ms (GtG)",
+            "밝기": "400 nits",
+            "명암비": "1000:1",
+            "색상 영역": "DCI-P3 98%"
+          }
+        },
+        {
+          "title": "LG 울트라기어 39GX950b",
+          "url": "https://sffwiki.org/index.php?title=LG_%EC%9A%B8%ED%8A%B8%EB%9D%BC%EA%B8%B0%EC%96%B4_39GX950b",
+          "image_url": "https://sffwiki.org/images/thumb/7/74/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-06-28_%EC%98%A4%ED%9B%84_7.16.27.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-06-28_%EC%98%A4%ED%9B%84_7.16.27.png",
+          "display": {
+            "제조사": "LG",
+            "화면 크기": "98.7",
+            "화면 비율": "21:9",
+            "패널 종류": "OLED",
+            "해상도": "5120 × 2160 (5K2K, WUHD)",
+            "최대 주사율": "330 Hz",
+            "응답 속도": "0.03 ms (GtG)",
+            "밝기": "335, 300 cd/m²",
+            "명암비": "1,850,000 : 1",
+            "스탠드 기능": "틸트(-8~+15°), 스위블(-30~+30°), 높이 110 mm, 피벗 X",
+            "소비 전력": "58 W"
+          },
+          "num": {
+            "화면 크기": 98.7,
+            "최대 주사율": 330.0,
+            "응답 속도": 0.03,
+            "밝기": 335.0,
+            "소비 전력": 58.0
+          },
+          "tags": {
+            "제조사": [
+              "LG"
+            ],
+            "화면 비율": [
+              "21:9"
+            ],
+            "패널 종류": [
+              "OLED"
+            ],
+            "해상도": [
+              "5120 × 2160 (5K2K, WUHD)"
+            ],
+            "명암비": [
+              "1,850,000 : 1"
+            ],
+            "스탠드 기능": [
+              "틸트(-8~+15°), 스위블(-30~+30°), 높이 110 mm, 피벗 X"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "LG",
+            "화면 크기": "98.7",
+            "화면 비율": "21:9",
+            "패널 종류": "OLED",
+            "해상도": "5120 × 2160 (5K2K, WUHD)",
+            "최대 주사율": "330 Hz",
+            "응답 속도": "0.03 ms (GtG)",
+            "밝기": "335, 300 cd/m²",
+            "명암비": "1,850,000 : 1",
+            "스탠드 기능": "틸트(-8~+15°), 스위블(-30~+30°), 높이 110 mm, 피벗 X",
+            "소비 전력": "58 W"
+          }
+        }
+      ],
+      "total": 2,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753563,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "Motherboard": {
+      "template": "Motherboard",
+      "label": "Motherboard",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "소켓": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "칩셋": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "DDR 버전": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사이즈": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "전원부": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "M.2": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "소켓",
+          "label": "소켓"
+        },
+        {
+          "field": "칩셋",
+          "label": "칩셋"
+        },
+        {
+          "field": "DDR 버전",
+          "label": "DDR 버전"
+        },
+        {
+          "field": "사이즈",
+          "label": "사이즈"
+        },
+        {
+          "field": "전원부",
+          "label": "전원부"
+        },
+        {
+          "field": "M.2",
+          "label": "M.2"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "가격",
+          "label": "가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "소켓",
+          "label": "소켓",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "AM5",
+              "count": 6
+            },
+            {
+              "value": "LGA1700",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "칩셋",
+          "label": "칩셋",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "B850",
+              "count": 2
+            },
+            {
+              "value": "AMD B850",
+              "count": 2
+            },
+            {
+              "value": "인텔 B760",
+              "count": 1
+            },
+            {
+              "value": "B650E",
+              "count": 1
+            },
+            {
+              "value": "Intel Z890",
+              "count": 1
+            },
+            {
+              "value": "AMD X870",
+              "count": 1
+            },
+            {
+              "value": "AMD B650",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "DDR 버전",
+          "label": "DDR 버전",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "DDR5",
+              "count": 8
+            },
+            {
+              "value": "DDR5 (최대 7800+ MHz, OC)",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "사이즈",
+          "label": "사이즈",
+          "widget": "tags",
+          "unit": "mm",
+          "number_set": false,
+          "options": [
+            {
+              "value": "Mini-ITX",
+              "count": 2
+            },
+            {
+              "value": "ATX (305 × 244 mm)",
+              "count": 1
+            },
+            {
+              "value": "30.5×24.4 cm",
+              "count": 1
+            },
+            {
+              "value": "170mm x 170mm",
+              "count": 1
+            },
+            {
+              "value": "6.7-in x 6.7-in (17.0 cm x 17.0 cm)",
+              "count": 1
+            },
+            {
+              "value": "Mini-ITX, 17 cm x 17 cm",
+              "count": 1
+            },
+            {
+              "value": "6.7 x 6.7 inch (17 cm x 17 cm)",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "전원부",
+          "label": "전원부",
+          "widget": "range",
+          "unit": "페이즈",
+          "number_set": false,
+          "min": 8.0,
+          "max": 24.0
+        },
+        {
+          "field": "M.2",
+          "label": "M.2",
+          "widget": "range",
+          "unit": "개",
+          "number_set": false,
+          "min": 2.0,
+          "max": 5.0
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2023년 1월",
+              "count": 1
+            },
+            {
+              "value": "2023",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "가격",
+          "label": "가격",
+          "widget": "range",
+          "unit": "원",
+          "number_set": false,
+          "min": 32.0,
+          "max": 350000.0
+        }
+      ],
+      "items": [
+        {
+          "title": "테스트 메인보드",
+          "url": "https://sffwiki.org/index.php?title=%ED%85%8C%EC%8A%A4%ED%8A%B8_%EB%A9%94%EC%9D%B8%EB%B3%B4%EB%93%9C",
+          "image_url": null,
+          "display": {
+            "소켓": "LGA1700",
+            "칩셋": "인텔 B760",
+            "DDR 버전": "DDR5 (최대 7800+ MHz, OC)",
+            "사이즈": "ATX (305 × 244 mm)",
+            "전원부": "14+1 페이즈 (DrMOS)",
+            "M.2": "M.2 슬롯 3개 (PCIe 4.0 ×4)",
+            "출시일": "2023년 1월",
+            "가격": "약 32만 원 (출시가 기준)"
+          },
+          "num": {
+            "전원부": 14.0,
+            "M.2": 2.0,
+            "가격": 32.0
+          },
+          "tags": {
+            "소켓": [
+              "LGA1700"
+            ],
+            "칩셋": [
+              "인텔 B760"
+            ],
+            "DDR 버전": [
+              "DDR5 (최대 7800+ MHz, OC)"
+            ],
+            "사이즈": [
+              "ATX (305 × 244 mm)"
+            ],
+            "출시일": [
+              "2023년 1월"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "소켓": "LGA1700",
+            "칩셋": "인텔 B760",
+            "DDR 버전": "DDR5 (최대 7800+ MHz, OC)",
+            "사이즈": "ATX (305 × 244 mm)",
+            "전원부": "14+1 페이즈 (DrMOS)",
+            "M.2": "M.2 슬롯 3개 (PCIe 4.0 ×4)",
+            "출시일": "2023년 1월",
+            "가격": "약 32만 원 (출시가 기준)"
+          }
+        },
+        {
+          "title": "TestMotherboard",
+          "url": "https://sffwiki.org/index.php?title=TestMotherboard",
+          "image_url": null,
+          "display": {
+            "소켓": "AM5",
+            "칩셋": "B650E",
+            "DDR 버전": "DDR5",
+            "사이즈": "Mini-ITX",
+            "전원부": "8+2",
+            "M.2": "2",
+            "출시일": "2023",
+            "가격": "350,000원"
+          },
+          "num": {
+            "전원부": 8.0,
+            "M.2": 2.0,
+            "가격": 350000.0
+          },
+          "tags": {
+            "소켓": [
+              "AM5"
+            ],
+            "칩셋": [
+              "B650E"
+            ],
+            "DDR 버전": [
+              "DDR5"
+            ],
+            "사이즈": [
+              "Mini-ITX"
+            ],
+            "출시일": [
+              "2023"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "소켓": "AM5",
+            "칩셋": "B650E",
+            "DDR 버전": "DDR5",
+            "사이즈": "Mini-ITX",
+            "전원부": "8+2",
+            "M.2": "2",
+            "출시일": "2023",
+            "가격": "350,000원"
+          }
+        },
+        {
+          "title": "Colorful iGame B850I MINI OC V14",
+          "url": "https://sffwiki.org/index.php?title=Colorful_iGame_B850I_MINI_OC_V14",
+          "image_url": "https://sffwiki.org/images/thumb/f/f8/7399.jpg/400px-7399.jpg",
+          "display": {
+            "칩셋": "B850",
+            "DDR 버전": "DDR5",
+            "전원부": "9+2+1 60A DrMOS",
+            "M.2": "2"
+          },
+          "num": {
+            "전원부": 9.0,
+            "M.2": 2.0
+          },
+          "tags": {
+            "칩셋": [
+              "B850"
+            ],
+            "DDR 버전": [
+              "DDR5"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "칩셋": "B850",
+            "DDR 버전": "DDR5",
+            "전원부": "9+2+1 60A DrMOS",
+            "M.2": "2"
+          }
+        },
+        {
+          "title": "ASUS TUF Gaming B850-PLUS WIFI",
+          "url": "https://sffwiki.org/index.php?title=ASUS_TUF_Gaming_B850-PLUS_WIFI",
+          "image_url": null,
+          "display": {
+            "소켓": "AM5",
+            "칩셋": "B850",
+            "DDR 버전": "DDR5",
+            "사이즈": "30.5×24.4 cm",
+            "M.2": "3"
+          },
+          "num": {
+            "M.2": 3.0
+          },
+          "tags": {
+            "소켓": [
+              "AM5"
+            ],
+            "칩셋": [
+              "B850"
+            ],
+            "DDR 버전": [
+              "DDR5"
+            ],
+            "사이즈": [
+              "30.5×24.4 cm"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "소켓": "AM5",
+            "칩셋": "B850",
+            "DDR 버전": "DDR5",
+            "사이즈": "30.5×24.4 cm",
+            "M.2": "3"
+          }
+        },
+        {
+          "title": "MSI MPG B850I 엣지 TI WIFI",
+          "url": "https://sffwiki.org/index.php?title=MSI_MPG_B850I_%EC%97%A3%EC%A7%80_TI_WIFI",
+          "image_url": "https://sffwiki.org/images/thumb/5/5e/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-04_%EC%98%A4%ED%9B%84_4.14.49.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-04_%EC%98%A4%ED%9B%84_4.14.49.png",
+          "display": {
+            "소켓": "AM5",
+            "칩셋": "AMD B850",
+            "DDR 버전": "DDR5",
+            "사이즈": "170mm x 170mm",
+            "전원부": "8+2+1 페이즈 (720A)",
+            "M.2": "2"
+          },
+          "num": {
+            "전원부": 8.0,
+            "M.2": 2.0
+          },
+          "tags": {
+            "소켓": [
+              "AM5"
+            ],
+            "칩셋": [
+              "AMD B850"
+            ],
+            "DDR 버전": [
+              "DDR5"
+            ],
+            "사이즈": [
+              "170mm x 170mm"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "소켓": "AM5",
+            "칩셋": "AMD B850",
+            "DDR 버전": "DDR5",
+            "사이즈": "170mm x 170mm",
+            "전원부": "8+2+1 페이즈 (720A)",
+            "M.2": "2"
+          }
+        },
+        {
+          "title": "ASROCK B850i Lightning WiFi",
+          "url": "https://sffwiki.org/index.php?title=ASROCK_B850i_Lightning_WiFi",
+          "image_url": "https://sffwiki.org/images/thumb/6/63/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-07_%EC%98%A4%ED%9B%84_10.37.37.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-07_%EC%98%A4%ED%9B%84_10.37.37.png",
+          "display": {
+            "소켓": "AM5",
+            "칩셋": "AMD B850",
+            "DDR 버전": "DDR5",
+            "사이즈": "6.7-in x 6.7-in (17.0 cm x 17.0 cm)",
+            "전원부": "10+1+1 전원 부, 110A SPS for VCore",
+            "M.2": "PCIe Gen5x4 (M2_1), PCIe Gen4x4 (M2_2), 2230 Key E (Wi‑Fi)"
+          },
+          "num": {
+            "전원부": 10.0,
+            "M.2": 5.0
+          },
+          "tags": {
+            "소켓": [
+              "AM5"
+            ],
+            "칩셋": [
+              "AMD B850"
+            ],
+            "DDR 버전": [
+              "DDR5"
+            ],
+            "사이즈": [
+              "6.7-in x 6.7-in (17.0 cm x 17.0 cm)"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "소켓": "AM5",
+            "칩셋": "AMD B850",
+            "DDR 버전": "DDR5",
+            "사이즈": "6.7-in x 6.7-in (17.0 cm x 17.0 cm)",
+            "전원부": "10+1+1 전원 부, 110A SPS for VCore",
+            "M.2": "PCIe Gen5x4 (M2_1), PCIe Gen4x4 (M2_2), 2230 Key E (Wi‑Fi)"
+          }
+        },
+        {
+          "title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+          "url": "https://sffwiki.org/index.php?title=ASUS_ROG_STRIX_Z890-I_GAMING_WIFI",
+          "image_url": "https://sffwiki.org/images/thumb/5/58/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-07_%EC%98%A4%ED%9B%84_10.41.21.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-07_%EC%98%A4%ED%9B%84_10.41.21.png",
+          "display": {
+            "칩셋": "Intel Z890",
+            "DDR 버전": "DDR5",
+            "사이즈": "Mini-ITX, 17 cm x 17 cm",
+            "전원부": "24-pin ATX, 8-pin CPU power",
+            "M.2": "2 x M.2 (Key M) slots, PCIe 5.0 x4"
+          },
+          "num": {
+            "전원부": 24.0,
+            "M.2": 2.0
+          },
+          "tags": {
+            "칩셋": [
+              "Intel Z890"
+            ],
+            "DDR 버전": [
+              "DDR5"
+            ],
+            "사이즈": [
+              "Mini-ITX, 17 cm x 17 cm"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "칩셋": "Intel Z890",
+            "DDR 버전": "DDR5",
+            "사이즈": "Mini-ITX, 17 cm x 17 cm",
+            "전원부": "24-pin ATX, 8-pin CPU power",
+            "M.2": "2 x M.2 (Key M) slots, PCIe 5.0 x4"
+          }
+        },
+        {
+          "title": "ASUS ROG STRIX X870-I GAMING WIFI",
+          "url": "https://sffwiki.org/index.php?title=ASUS_ROG_STRIX_X870-I_GAMING_WIFI",
+          "image_url": "https://sffwiki.org/images/thumb/4/45/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-10_%EC%98%A4%EC%A0%84_10.15.47.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-10_%EC%98%A4%EC%A0%84_10.15.47.png",
+          "display": {
+            "소켓": "AM5",
+            "칩셋": "AMD X870",
+            "DDR 버전": "DDR5",
+            "사이즈": "6.7 x 6.7 inch (17 cm x 17 cm)",
+            "전원부": "24‑pin 메인 전원, 8‑pin +12 V CPU 전원",
+            "M.2": "M.2 슬롯을 지원한다"
+          },
+          "num": {
+            "전원부": 24.0,
+            "M.2": 2.0
+          },
+          "tags": {
+            "소켓": [
+              "AM5"
+            ],
+            "칩셋": [
+              "AMD X870"
+            ],
+            "DDR 버전": [
+              "DDR5"
+            ],
+            "사이즈": [
+              "6.7 x 6.7 inch (17 cm x 17 cm)"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "소켓": "AM5",
+            "칩셋": "AMD X870",
+            "DDR 버전": "DDR5",
+            "사이즈": "6.7 x 6.7 inch (17 cm x 17 cm)",
+            "전원부": "24‑pin 메인 전원, 8‑pin +12 V CPU 전원",
+            "M.2": "M.2 슬롯을 지원한다"
+          }
+        },
+        {
+          "title": "MSI MPG B650I EDGE WIFI",
+          "url": "https://sffwiki.org/index.php?title=MSI_MPG_B650I_EDGE_WIFI",
+          "image_url": "https://sffwiki.org/images/thumb/c/ca/1024_98f56ec72f6d.png/400px-1024_98f56ec72f6d.png",
+          "display": {
+            "소켓": "AM5",
+            "칩셋": "AMD B650",
+            "DDR 버전": "DDR5",
+            "사이즈": "Mini-ITX",
+            "전원부": "8+2+1 페이즈 / 80 A SPS",
+            "M.2": "2개 (PCIe 4.0 x4, 2260/2280)"
+          },
+          "num": {
+            "전원부": 8.0,
+            "M.2": 2.0
+          },
+          "tags": {
+            "소켓": [
+              "AM5"
+            ],
+            "칩셋": [
+              "AMD B650"
+            ],
+            "DDR 버전": [
+              "DDR5"
+            ],
+            "사이즈": [
+              "Mini-ITX"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "소켓": "AM5",
+            "칩셋": "AMD B650",
+            "DDR 버전": "DDR5",
+            "사이즈": "Mini-ITX",
+            "전원부": "8+2+1 페이즈 / 80 A SPS",
+            "M.2": "2개 (PCIe 4.0 x4, 2260/2280)"
+          }
+        }
+      ],
+      "total": 9,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753564,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "PSU": {
+      "template": "PSU",
+      "label": "PSU",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "정격 출력": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "폼팩터": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "80PLUS": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "케이블 방식": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "커넥터": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "냉각팬/베어링": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "보증기간": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "정격 출력",
+          "label": "정격 출력"
+        },
+        {
+          "field": "폼팩터",
+          "label": "폼팩터"
+        },
+        {
+          "field": "크기",
+          "label": "크기"
+        },
+        {
+          "field": "80PLUS",
+          "label": "80PLUS"
+        },
+        {
+          "field": "케이블 방식",
+          "label": "케이블 방식"
+        },
+        {
+          "field": "커넥터",
+          "label": "커넥터"
+        },
+        {
+          "field": "냉각팬/베어링",
+          "label": "냉각팬/베어링"
+        },
+        {
+          "field": "보증기간",
+          "label": "보증기간"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "CORSAIR",
+              "count": 3
+            },
+            {
+              "value": "Corsair",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "정격 출력",
+          "label": "정격 출력",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 750.0,
+          "max": 1000.0
+        },
+        {
+          "field": "폼팩터",
+          "label": "폼팩터",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "SFX",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "field": "크기",
+          "label": "크기",
+          "widget": "dimensions",
+          "unit": "mm",
+          "number_set": false,
+          "min": 100.0,
+          "max": 125.0
+        },
+        {
+          "field": "80PLUS",
+          "label": "80PLUS",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Platinum",
+              "count": 4
+            }
+          ]
+        },
+        {
+          "field": "케이블 방식",
+          "label": "케이블 방식",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "개별 슬리빙)",
+              "count": 3
+            },
+            {
+              "value": "풀 모듈러 (Type 5 Micro-Fit",
+              "count": 3
+            },
+            {
+              "value": "풀모듈러",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "커넥터",
+          "label": "커넥터",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "12V-2x6(12VHPWR) 12+4핀 1개",
+              "count": 3
+            },
+            {
+              "value": "ATX 24핀 1개",
+              "count": 3
+            },
+            {
+              "value": "ATX12V 8핀(4+4) 2개",
+              "count": 3
+            },
+            {
+              "value": "SATA 8개",
+              "count": 3
+            },
+            {
+              "value": "EPS",
+              "count": 3
+            },
+            {
+              "value": "PATA 3개",
+              "count": 3
+            },
+            {
+              "value": "EPS 8pin×2",
+              "count": 1
+            },
+            {
+              "value": "ATX 24pin",
+              "count": 1
+            },
+            {
+              "value": "PCIe 8핀(6+2) 2개",
+              "count": 1
+            },
+            {
+              "value": "PCIe 8핀(6+2) 4개",
+              "count": 1
+            },
+            {
+              "value": "PCIe 8핀(6+2) 3개",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "냉각팬/베어링",
+          "label": "냉각팬/베어링",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "92 mm PWM",
+              "count": 3
+            },
+            {
+              "value": "Zero RPM 모드",
+              "count": 3
+            },
+            {
+              "value": "유체 동압 베어링(FDB)",
+              "count": 3
+            },
+            {
+              "value": "FDB",
+              "count": 1
+            },
+            {
+              "value": "92mm",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "보증기간",
+          "label": "보증기간",
+          "widget": "range",
+          "unit": "년",
+          "number_set": false,
+          "min": 7.0,
+          "max": 10.0
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2024년",
+              "count": 3
+            },
+            {
+              "value": "2019",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격",
+          "widget": "range",
+          "unit": "원",
+          "number_set": false,
+          "min": 199.99,
+          "max": 269.99
+        }
+      ],
+      "items": [
+        {
+          "title": "TestPSU",
+          "url": "https://sffwiki.org/index.php?title=TestPSU",
+          "image_url": null,
+          "display": {
+            "제조사": "Corsair",
+            "정격 출력": "750W",
+            "폼팩터": "SFX",
+            "크기": "125×63.5×100mm",
+            "80PLUS": "Platinum",
+            "케이블 방식": "풀모듈러",
+            "커넥터": "ATX 24pin, EPS 8pin×2",
+            "냉각팬/베어링": "92mm / FDB",
+            "보증기간": "10년",
+            "출시일": "2019"
+          },
+          "num": {
+            "정격 출력": 750.0,
+            "크기": 125.0,
+            "보증기간": 10.0
+          },
+          "tags": {
+            "제조사": [
+              "Corsair"
+            ],
+            "폼팩터": [
+              "SFX"
+            ],
+            "80PLUS": [
+              "Platinum"
+            ],
+            "케이블 방식": [
+              "풀모듈러"
+            ],
+            "커넥터": [
+              "ATX 24pin",
+              "EPS 8pin×2"
+            ],
+            "냉각팬/베어링": [
+              "92mm",
+              "FDB"
+            ],
+            "출시일": [
+              "2019"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Corsair",
+            "정격 출력": "750W",
+            "폼팩터": "SFX",
+            "크기": "125×63.5×100mm",
+            "80PLUS": "Platinum",
+            "케이블 방식": "풀모듈러",
+            "커넥터": "ATX 24pin, EPS 8pin×2",
+            "냉각팬/베어링": "92mm / FDB",
+            "보증기간": "10년",
+            "출시일": "2019"
+          }
+        },
+        {
+          "title": "CORSAIR SF750 Platinum ATX 3.1",
+          "url": "https://sffwiki.org/index.php?title=CORSAIR_SF750_Platinum_ATX_3.1",
+          "image_url": null,
+          "display": {
+            "제조사": "CORSAIR",
+            "정격 출력": "750W (+12V 싱글레일 62.5A, 750W)",
+            "폼팩터": "SFX",
+            "크기": "100 × 63 × 125 mm",
+            "80PLUS": "Platinum",
+            "케이블 방식": "풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)",
+            "커넥터": "ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 2개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개",
+            "냉각팬/베어링": "92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드",
+            "보증기간": "7년",
+            "출시일": "2024년",
+            "출시가격": "US$199.99"
+          },
+          "num": {
+            "정격 출력": 750.0,
+            "크기": 100.0,
+            "보증기간": 7.0,
+            "출시가격": 199.99
+          },
+          "tags": {
+            "제조사": [
+              "CORSAIR"
+            ],
+            "폼팩터": [
+              "SFX"
+            ],
+            "80PLUS": [
+              "Platinum"
+            ],
+            "케이블 방식": [
+              "풀 모듈러 (Type 5 Micro-Fit",
+              "개별 슬리빙)"
+            ],
+            "커넥터": [
+              "ATX 24핀 1개",
+              "EPS",
+              "ATX12V 8핀(4+4) 2개",
+              "PCIe 8핀(6+2) 2개",
+              "12V-2x6(12VHPWR) 12+4핀 1개",
+              "SATA 8개",
+              "PATA 3개"
+            ],
+            "냉각팬/베어링": [
+              "92 mm PWM",
+              "유체 동압 베어링(FDB)",
+              "Zero RPM 모드"
+            ],
+            "출시일": [
+              "2024년"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "CORSAIR",
+            "정격 출력": "750W (+12V 싱글레일 62.5A, 750W)",
+            "폼팩터": "SFX",
+            "크기": "100 × 63 × 125 mm",
+            "80PLUS": "Platinum",
+            "케이블 방식": "풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)",
+            "커넥터": "ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 2개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개",
+            "냉각팬/베어링": "92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드",
+            "보증기간": "7년",
+            "출시일": "2024년",
+            "출시가격": "US$199.99"
+          }
+        },
+        {
+          "title": "CORSAIR SF1000 Platinum ATX 3.1",
+          "url": "https://sffwiki.org/index.php?title=CORSAIR_SF1000_Platinum_ATX_3.1",
+          "image_url": null,
+          "display": {
+            "제조사": "CORSAIR",
+            "정격 출력": "1000W (+12V 싱글레일 83.3A, 1000W)",
+            "폼팩터": "SFX",
+            "크기": "100 × 63 × 125 mm",
+            "80PLUS": "Platinum",
+            "케이블 방식": "풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)",
+            "커넥터": "ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 4개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개",
+            "냉각팬/베어링": "92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드",
+            "보증기간": "7년",
+            "출시일": "2024년",
+            "출시가격": "US$269.99"
+          },
+          "num": {
+            "정격 출력": 1000.0,
+            "크기": 100.0,
+            "보증기간": 7.0,
+            "출시가격": 269.99
+          },
+          "tags": {
+            "제조사": [
+              "CORSAIR"
+            ],
+            "폼팩터": [
+              "SFX"
+            ],
+            "80PLUS": [
+              "Platinum"
+            ],
+            "케이블 방식": [
+              "풀 모듈러 (Type 5 Micro-Fit",
+              "개별 슬리빙)"
+            ],
+            "커넥터": [
+              "ATX 24핀 1개",
+              "EPS",
+              "ATX12V 8핀(4+4) 2개",
+              "PCIe 8핀(6+2) 4개",
+              "12V-2x6(12VHPWR) 12+4핀 1개",
+              "SATA 8개",
+              "PATA 3개"
+            ],
+            "냉각팬/베어링": [
+              "92 mm PWM",
+              "유체 동압 베어링(FDB)",
+              "Zero RPM 모드"
+            ],
+            "출시일": [
+              "2024년"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "CORSAIR",
+            "정격 출력": "1000W (+12V 싱글레일 83.3A, 1000W)",
+            "폼팩터": "SFX",
+            "크기": "100 × 63 × 125 mm",
+            "80PLUS": "Platinum",
+            "케이블 방식": "풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)",
+            "커넥터": "ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 4개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개",
+            "냉각팬/베어링": "92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드",
+            "보증기간": "7년",
+            "출시일": "2024년",
+            "출시가격": "US$269.99"
+          }
+        },
+        {
+          "title": "CORSAIR SF850 Platinum ATX 3.1",
+          "url": "https://sffwiki.org/index.php?title=CORSAIR_SF850_Platinum_ATX_3.1",
+          "image_url": null,
+          "display": {
+            "제조사": "CORSAIR",
+            "정격 출력": "850W (+12V 싱글레일 70.8A, 850W)",
+            "폼팩터": "SFX",
+            "크기": "100 × 63 × 125 mm",
+            "80PLUS": "Platinum",
+            "케이블 방식": "풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)",
+            "커넥터": "ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 3개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개",
+            "냉각팬/베어링": "92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드",
+            "보증기간": "7년",
+            "출시일": "2024년",
+            "출시가격": "US$224.99"
+          },
+          "num": {
+            "정격 출력": 850.0,
+            "크기": 100.0,
+            "보증기간": 7.0,
+            "출시가격": 224.99
+          },
+          "tags": {
+            "제조사": [
+              "CORSAIR"
+            ],
+            "폼팩터": [
+              "SFX"
+            ],
+            "80PLUS": [
+              "Platinum"
+            ],
+            "케이블 방식": [
+              "풀 모듈러 (Type 5 Micro-Fit",
+              "개별 슬리빙)"
+            ],
+            "커넥터": [
+              "ATX 24핀 1개",
+              "EPS",
+              "ATX12V 8핀(4+4) 2개",
+              "PCIe 8핀(6+2) 3개",
+              "12V-2x6(12VHPWR) 12+4핀 1개",
+              "SATA 8개",
+              "PATA 3개"
+            ],
+            "냉각팬/베어링": [
+              "92 mm PWM",
+              "유체 동압 베어링(FDB)",
+              "Zero RPM 모드"
+            ],
+            "출시일": [
+              "2024년"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "CORSAIR",
+            "정격 출력": "850W (+12V 싱글레일 70.8A, 850W)",
+            "폼팩터": "SFX",
+            "크기": "100 × 63 × 125 mm",
+            "80PLUS": "Platinum",
+            "케이블 방식": "풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)",
+            "커넥터": "ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 3개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개",
+            "냉각팬/베어링": "92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드",
+            "보증기간": "7년",
+            "출시일": "2024년",
+            "출시가격": "US$224.99"
+          }
+        }
+      ],
+      "total": 4,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753564,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "SSD": {
+      "template": "SSD",
+      "label": "SSD",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "용량": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "폼팩터": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "인터페이스": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "프로토콜": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "컨트롤러": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "DRAM 여부": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "읽기/쓰기 속도": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "방열판 여부": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "내구성": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "보증기간": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "용량",
+          "label": "용량"
+        },
+        {
+          "field": "폼팩터",
+          "label": "폼팩터"
+        },
+        {
+          "field": "인터페이스",
+          "label": "인터페이스"
+        },
+        {
+          "field": "프로토콜",
+          "label": "프로토콜"
+        },
+        {
+          "field": "컨트롤러",
+          "label": "컨트롤러"
+        },
+        {
+          "field": "DRAM 여부",
+          "label": "DRAM 여부"
+        },
+        {
+          "field": "읽기/쓰기 속도",
+          "label": "읽기/쓰기 속도"
+        },
+        {
+          "field": "방열판 여부",
+          "label": "방열판 여부"
+        },
+        {
+          "field": "내구성",
+          "label": "내구성"
+        },
+        {
+          "field": "보증기간",
+          "label": "보증기간"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Samsung",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "용량",
+          "label": "용량",
+          "widget": "range",
+          "unit": "GB",
+          "number_set": false,
+          "min": 2.0,
+          "max": 2.0
+        },
+        {
+          "field": "폼팩터",
+          "label": "폼팩터",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "M.2 2280",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "인터페이스",
+          "label": "인터페이스",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "PCIe 4.0 x4",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "프로토콜",
+          "label": "프로토콜",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "NVMe",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "컨트롤러",
+          "label": "컨트롤러",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Pascal",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "DRAM 여부",
+          "label": "DRAM 여부",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "있음",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "읽기/쓰기 속도",
+          "label": "읽기/쓰기 속도",
+          "widget": "range",
+          "unit": "MB/s",
+          "number_set": false,
+          "min": 7450.0,
+          "max": 7450.0
+        },
+        {
+          "field": "방열판 여부",
+          "label": "방열판 여부",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "없음",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "내구성",
+          "label": "내구성",
+          "widget": "range",
+          "unit": "TBW",
+          "number_set": false,
+          "min": 1200.0,
+          "max": 1200.0
+        }
+      ],
+      "items": [
+        {
+          "title": "TestSSD",
+          "url": "https://sffwiki.org/index.php?title=TestSSD",
+          "image_url": null,
+          "display": {
+            "제조사": "Samsung",
+            "용량": "2TB",
+            "폼팩터": "M.2 2280",
+            "인터페이스": "PCIe 4.0 x4",
+            "프로토콜": "NVMe",
+            "컨트롤러": "Pascal",
+            "DRAM 여부": "있음",
+            "읽기/쓰기 속도": "7450/6900 MB/s",
+            "방열판 여부": "없음",
+            "내구성": "1200 TBW"
+          },
+          "num": {
+            "용량": 2.0,
+            "읽기/쓰기 속도": 7450.0,
+            "내구성": 1200.0
+          },
+          "tags": {
+            "제조사": [
+              "Samsung"
+            ],
+            "폼팩터": [
+              "M.2 2280"
+            ],
+            "인터페이스": [
+              "PCIe 4.0 x4"
+            ],
+            "프로토콜": [
+              "NVMe"
+            ],
+            "컨트롤러": [
+              "Pascal"
+            ],
+            "DRAM 여부": [
+              "있음"
+            ],
+            "방열판 여부": [
+              "없음"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Samsung",
+            "용량": "2TB",
+            "폼팩터": "M.2 2280",
+            "인터페이스": "PCIe 4.0 x4",
+            "프로토콜": "NVMe",
+            "컨트롤러": "Pascal",
+            "DRAM 여부": "있음",
+            "읽기/쓰기 속도": "7450/6900 MB/s",
+            "방열판 여부": "없음",
+            "내구성": "1200 TBW"
+          }
+        }
+      ],
+      "total": 1,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753564,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "TabletPC": {
+      "template": "TabletPC",
+      "label": "TabletPC",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "프로세서": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "메모리 용량": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "저장장치": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "그래픽": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "운영체제": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "디스플레이": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "해상도": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "화면 비율": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "밝기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "주사율": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "터치·펜": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "연결": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "배터리 용량": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "충전 전력": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "무게": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "프로세서",
+          "label": "프로세서"
+        },
+        {
+          "field": "메모리 용량",
+          "label": "메모리 용량"
+        },
+        {
+          "field": "저장장치",
+          "label": "저장장치"
+        },
+        {
+          "field": "그래픽",
+          "label": "그래픽"
+        },
+        {
+          "field": "운영체제",
+          "label": "운영체제"
+        },
+        {
+          "field": "디스플레이",
+          "label": "디스플레이"
+        },
+        {
+          "field": "해상도",
+          "label": "해상도"
+        },
+        {
+          "field": "화면 비율",
+          "label": "화면 비율"
+        },
+        {
+          "field": "밝기",
+          "label": "밝기"
+        },
+        {
+          "field": "주사율",
+          "label": "주사율"
+        },
+        {
+          "field": "터치·펜",
+          "label": "터치·펜"
+        },
+        {
+          "field": "연결",
+          "label": "연결"
+        },
+        {
+          "field": "배터리 용량",
+          "label": "배터리 용량"
+        },
+        {
+          "field": "충전 전력",
+          "label": "충전 전력"
+        },
+        {
+          "field": "크기",
+          "label": "크기"
+        },
+        {
+          "field": "무게",
+          "label": "무게"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Apple",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "프로세서",
+          "label": "프로세서",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Apple M4",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "메모리 용량",
+          "label": "메모리 용량",
+          "widget": "range",
+          "unit": "GB",
+          "number_set": false,
+          "min": 8.0,
+          "max": 8.0
+        },
+        {
+          "field": "저장장치",
+          "label": "저장장치",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "256GB",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "그래픽",
+          "label": "그래픽",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "M4 10코어 GPU",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "운영체제",
+          "label": "운영체제",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "iPadOS 17",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "디스플레이",
+          "label": "디스플레이",
+          "widget": "range",
+          "unit": "인치",
+          "number_set": false,
+          "min": 11.0,
+          "max": 11.0
+        },
+        {
+          "field": "해상도",
+          "label": "해상도",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2420×1668",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "화면 비율",
+          "label": "화면 비율",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "3:2",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "밝기",
+          "label": "밝기",
+          "widget": "range",
+          "unit": "nit",
+          "number_set": false,
+          "min": 1000.0,
+          "max": 1000.0
+        },
+        {
+          "field": "주사율",
+          "label": "주사율",
+          "widget": "range",
+          "unit": "Hz",
+          "number_set": false,
+          "min": 120.0,
+          "max": 120.0
+        },
+        {
+          "field": "터치·펜",
+          "label": "터치·펜",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "터치·Apple Pencil Pro",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "연결",
+          "label": "연결",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Wi-Fi 6E, USB-C",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "배터리 용량",
+          "label": "배터리 용량",
+          "widget": "range",
+          "unit": "Wh",
+          "number_set": false,
+          "min": 31.29,
+          "max": 31.29
+        },
+        {
+          "field": "충전 전력",
+          "label": "충전 전력",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 20.0,
+          "max": 20.0
+        },
+        {
+          "field": "크기",
+          "label": "크기",
+          "widget": "dimensions",
+          "unit": "mm",
+          "number_set": false,
+          "min": 249.7,
+          "max": 249.7
+        },
+        {
+          "field": "무게",
+          "label": "무게",
+          "widget": "range",
+          "unit": "g",
+          "number_set": false,
+          "min": 444.0,
+          "max": 444.0
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2024",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격",
+          "widget": "range",
+          "unit": "원",
+          "number_set": false,
+          "min": 1199000.0,
+          "max": 1199000.0
+        }
+      ],
+      "items": [
+        {
+          "title": "TestTabletPC",
+          "url": "https://sffwiki.org/index.php?title=TestTabletPC",
+          "image_url": null,
+          "display": {
+            "제조사": "Apple",
+            "프로세서": "Apple M4",
+            "메모리 용량": "8GB",
+            "저장장치": "256GB",
+            "그래픽": "M4 10코어 GPU",
+            "운영체제": "iPadOS 17",
+            "디스플레이": "11인치 OLED",
+            "해상도": "2420×1668",
+            "화면 비율": "3:2",
+            "밝기": "1000 nits",
+            "주사율": "120Hz",
+            "터치·펜": "터치·Apple Pencil Pro",
+            "연결": "Wi-Fi 6E, USB-C",
+            "배터리 용량": "31.29 Wh",
+            "충전 전력": "20W",
+            "크기": "249.7×177.5×5.3mm",
+            "무게": "444g",
+            "출시일": "2024",
+            "출시가격": "1,199,000원"
+          },
+          "num": {
+            "메모리 용량": 8.0,
+            "디스플레이": 11.0,
+            "밝기": 1000.0,
+            "주사율": 120.0,
+            "배터리 용량": 31.29,
+            "충전 전력": 20.0,
+            "크기": 249.7,
+            "무게": 444.0,
+            "출시가격": 1199000.0
+          },
+          "tags": {
+            "제조사": [
+              "Apple"
+            ],
+            "프로세서": [
+              "Apple M4"
+            ],
+            "저장장치": [
+              "256GB"
+            ],
+            "그래픽": [
+              "M4 10코어 GPU"
+            ],
+            "운영체제": [
+              "iPadOS 17"
+            ],
+            "해상도": [
+              "2420×1668"
+            ],
+            "화면 비율": [
+              "3:2"
+            ],
+            "터치·펜": [
+              "터치·Apple Pencil Pro"
+            ],
+            "연결": [
+              "Wi-Fi 6E, USB-C"
+            ],
+            "출시일": [
+              "2024"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Apple",
+            "프로세서": "Apple M4",
+            "메모리 용량": "8GB",
+            "저장장치": "256GB",
+            "그래픽": "M4 10코어 GPU",
+            "운영체제": "iPadOS 17",
+            "디스플레이": "11인치 OLED",
+            "해상도": "2420×1668",
+            "화면 비율": "3:2",
+            "밝기": "1000 nits",
+            "주사율": "120Hz",
+            "터치·펜": "터치·Apple Pencil Pro",
+            "연결": "Wi-Fi 6E, USB-C",
+            "배터리 용량": "31.29 Wh",
+            "충전 전력": "20W",
+            "크기": "249.7×177.5×5.3mm",
+            "무게": "444g",
+            "출시일": "2024",
+            "출시가격": "1,199,000원"
+          }
+        }
+      ],
+      "total": 1,
+      "card": {
+        "card_tags": [],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": []
+      },
+      "built_at": 1792753564,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "GPU": {
+      "template": "GPU",
+      "label": "그래픽카드",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "칩셋제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "칩셋명": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "클럭": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "코어 수": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "메모리": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "메모리 버스": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "인터페이스": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "TDP": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "권장 파워": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "칩셋제조사",
+          "label": "칩셋 제조사"
+        },
+        {
+          "field": "칩셋명",
+          "label": "칩셋명"
+        },
+        {
+          "field": "클럭",
+          "label": "클럭"
+        },
+        {
+          "field": "코어 수",
+          "label": "코어 수"
+        },
+        {
+          "field": "메모리",
+          "label": "메모리"
+        },
+        {
+          "field": "메모리 버스",
+          "label": "메모리 버스"
+        },
+        {
+          "field": "인터페이스",
+          "label": "인터페이스"
+        },
+        {
+          "field": "크기",
+          "label": "크기"
+        },
+        {
+          "field": "TDP",
+          "label": "TDP"
+        },
+        {
+          "field": "권장 파워",
+          "label": "권장 파워"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "NVIDIA Corporation",
+              "count": 3
+            },
+            {
+              "value": "ASUS",
+              "count": 1
+            },
+            {
+              "value": "NVIDIA",
+              "count": 1
+            },
+            {
+              "value": "iGame",
+              "count": 1
+            },
+            {
+              "value": "ZOTAC",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "칩셋제조사",
+          "label": "칩셋 제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "NVIDIA",
+              "count": 4
+            },
+            {
+              "value": "TSMC",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "field": "칩셋명",
+          "label": "칩셋명",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Blackwell",
+              "count": 3
+            },
+            {
+              "value": "AD104",
+              "count": 1
+            },
+            {
+              "value": "Ampere",
+              "count": 1
+            },
+            {
+              "value": "GeForce RTX 4080 SUPER",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "클럭",
+          "label": "클럭",
+          "widget": "range",
+          "unit": "MHz",
+          "number_set": false,
+          "min": 2317.0,
+          "max": 2550.0
+        },
+        {
+          "field": "코어 수",
+          "label": "코어 수",
+          "widget": "range",
+          "unit": "개",
+          "number_set": false,
+          "min": 6144.0,
+          "max": 24064.0
+        },
+        {
+          "field": "메모리",
+          "label": "메모리",
+          "widget": "range",
+          "unit": "GB",
+          "number_set": false,
+          "min": 8.0,
+          "max": 96.0
+        },
+        {
+          "field": "메모리 버스",
+          "label": "메모리 버스",
+          "widget": "range",
+          "unit": "bit",
+          "number_set": false,
+          "min": 192.0,
+          "max": 512.0
+        },
+        {
+          "field": "인터페이스",
+          "label": "인터페이스",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "PCIe 4.0 x16",
+              "count": 2
+            },
+            {
+              "value": "PCIe 5.0 x16",
+              "count": 2
+            },
+            {
+              "value": "PCI Express 4.0 x16",
+              "count": 1
+            },
+            {
+              "value": "8pin",
+              "count": 1
+            },
+            {
+              "value": "PCI Express 5.0 x16",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "크기",
+          "label": "크기",
+          "widget": "dimensions",
+          "unit": "mm",
+          "number_set": false,
+          "min": 110.0,
+          "max": 314.0
+        },
+        {
+          "field": "TDP",
+          "label": "TDP",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 140.0,
+          "max": 600.0
+        },
+        {
+          "field": "권장 파워",
+          "label": "권장 파워",
+          "widget": "range",
+          "unit": "W",
+          "number_set": false,
+          "min": 550.0,
+          "max": 850.0
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "range",
+          "unit": "년",
+          "number_set": false,
+          "min": 25.0,
+          "max": 2025.0
+        }
+      ],
+      "items": [
+        {
+          "title": "Colorful RTX5070 mini",
+          "url": "https://sffwiki.org/index.php?title=Colorful_RTX5070_mini",
+          "image_url": null,
+          "display": {
+            "클럭": "2325MHz (Base) / 2557MHz (Boost)",
+            "코어 수": "6144",
+            "메모리": "12GB",
+            "메모리 버스": "192bit",
+            "크기": "180 * 123 * 39.8mm",
+            "TDP": "250W",
+            "권장 파워": "650W"
+          },
+          "num": {
+            "클럭": 2325.0,
+            "코어 수": 6144.0,
+            "메모리": 12.0,
+            "메모리 버스": 192.0,
+            "크기": 180.0,
+            "TDP": 250.0,
+            "권장 파워": 650.0
+          },
+          "tags": {},
+          "values": {},
+          "spec": {
+            "클럭": "2325MHz (Base) / 2557MHz (Boost)",
+            "코어 수": "6144",
+            "메모리": "12GB",
+            "메모리 버스": "192bit",
+            "크기": "180 * 123 * 39.8mm",
+            "TDP": "250W",
+            "권장 파워": "650W"
+          }
+        },
+        {
+          "title": "TestGPU",
+          "url": "https://sffwiki.org/index.php?title=TestGPU",
+          "image_url": null,
+          "display": {
+            "제조사": "ASUS",
+            "칩셋제조사": "NVIDIA",
+            "칩셋명": "AD104",
+            "클럭": "2475 MHz",
+            "코어 수": "7168",
+            "메모리": "12 GB GDDR6X",
+            "메모리 버스": "192-bit",
+            "인터페이스": "PCIe 4.0 x16",
+            "크기": "304mm",
+            "TDP": "220W"
+          },
+          "num": {
+            "클럭": 2475.0,
+            "코어 수": 7168.0,
+            "메모리": 12.0,
+            "메모리 버스": 192.0,
+            "크기": 304.0,
+            "TDP": 220.0
+          },
+          "tags": {
+            "제조사": [
+              "ASUS"
+            ],
+            "칩셋제조사": [
+              "NVIDIA"
+            ],
+            "칩셋명": [
+              "AD104"
+            ],
+            "인터페이스": [
+              "PCIe 4.0 x16"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "ASUS",
+            "칩셋제조사": "NVIDIA",
+            "칩셋명": "AD104",
+            "클럭": "2475 MHz",
+            "코어 수": "7168",
+            "메모리": "12 GB GDDR6X",
+            "메모리 버스": "192-bit",
+            "인터페이스": "PCIe 4.0 x16",
+            "크기": "304mm",
+            "TDP": "220W"
+          }
+        },
+        {
+          "title": "NVIDIA RTX A4000 D6 16GB",
+          "url": "https://sffwiki.org/index.php?title=NVIDIA_RTX_A4000_D6_16GB",
+          "image_url": null,
+          "display": {
+            "제조사": "NVIDIA",
+            "칩셋제조사": "NVIDIA",
+            "칩셋명": "Ampere",
+            "코어 수": "6144",
+            "메모리": "16 GB",
+            "메모리 버스": "256-bit",
+            "인터페이스": "PCI Express 4.0 x16",
+            "크기": "110 x 240 mm",
+            "TDP": "140 W"
+          },
+          "num": {
+            "코어 수": 6144.0,
+            "메모리": 16.0,
+            "메모리 버스": 256.0,
+            "크기": 110.0,
+            "TDP": 140.0
+          },
+          "tags": {
+            "제조사": [
+              "NVIDIA"
+            ],
+            "칩셋제조사": [
+              "NVIDIA"
+            ],
+            "칩셋명": [
+              "Ampere"
+            ],
+            "인터페이스": [
+              "PCI Express 4.0 x16"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "NVIDIA",
+            "칩셋제조사": "NVIDIA",
+            "칩셋명": "Ampere",
+            "코어 수": "6144",
+            "메모리": "16 GB",
+            "메모리 버스": "256-bit",
+            "인터페이스": "PCI Express 4.0 x16",
+            "크기": "110 x 240 mm",
+            "TDP": "140 W"
+          }
+        },
+        {
+          "title": "MSI GeForce RTX5080 16G INSPIRE 3X OC",
+          "url": "https://sffwiki.org/index.php?title=MSI_GeForce_RTX5080_16G_INSPIRE_3X_OC",
+          "image_url": null,
+          "display": {
+            "크기": "288 x 112 x 50 mm",
+            "TDP": "360W",
+            "권장 파워": "850W"
+          },
+          "num": {
+            "크기": 288.0,
+            "TDP": 360.0,
+            "권장 파워": 850.0
+          },
+          "tags": {},
+          "values": {},
+          "spec": {
+            "크기": "288 x 112 x 50 mm",
+            "TDP": "360W",
+            "권장 파워": "850W"
+          }
+        },
+        {
+          "title": "Colorful iGame RTX5050 Ultra OC 8GB",
+          "url": "https://sffwiki.org/index.php?title=Colorful_iGame_RTX5050_Ultra_OC_8GB",
+          "image_url": "https://sffwiki.org/images/thumb/5/5a/7359.jpg/400px-7359.jpg",
+          "display": {
+            "제조사": "iGame",
+            "칩셋제조사": "NVIDIA",
+            "클럭": "2317 MHz - 2647 MHz",
+            "메모리": "8 GB",
+            "인터페이스": "8pin",
+            "크기": "314*135.2*50.4mm (with bracket), 300.5*120*50mm (without bracket)",
+            "권장 파워": "550W"
+          },
+          "num": {
+            "클럭": 2317.0,
+            "메모리": 8.0,
+            "크기": 314.0,
+            "권장 파워": 550.0
+          },
+          "tags": {
+            "제조사": [
+              "iGame"
+            ],
+            "칩셋제조사": [
+              "NVIDIA"
+            ],
+            "인터페이스": [
+              "8pin"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "iGame",
+            "칩셋제조사": "NVIDIA",
+            "클럭": "2317 MHz - 2647 MHz",
+            "메모리": "8 GB",
+            "인터페이스": "8pin",
+            "크기": "314*135.2*50.4mm (with bracket), 300.5*120*50mm (without bracket)",
+            "권장 파워": "550W"
+          }
+        },
+        {
+          "title": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+          "url": "https://sffwiki.org/index.php?title=NVIDIA_RTX_PRO_6000_Blackwell_Workstation_Edition",
+          "image_url": "https://sffwiki.org/images/thumb/7/74/Screenshot_2026-08-05_at_19-10-28_thumb-pro6000-workstation.png_PNG_%EC%9D%B4%EB%AF%B8%EC%A7%80_498x435_%ED%94%BD%EC%85%80_.png/400px-Screenshot_2026-08-05_at_19-10-28_thumb-pro6000-workstation.png_PNG_%EC%9D%B4%EB%AF%B8%EC%A7%80_498x435_%ED%94%BD%EC%85%80_.png",
+          "display": {
+            "제조사": "NVIDIA Corporation",
+            "칩셋제조사": "TSMC",
+            "칩셋명": "Blackwell",
+            "코어 수": "24,064",
+            "메모리": "96 GB GDDR7 (ECC)",
+            "메모리 버스": "512-bit",
+            "인터페이스": "PCI Express 5.0 x16",
+            "크기": "137 × 305 mm (Extended height, Dual Slot)",
+            "TDP": "600 W",
+            "권장 파워": "600 W",
+            "출시일": "2025년 3월"
+          },
+          "num": {
+            "코어 수": 24064.0,
+            "메모리": 96.0,
+            "메모리 버스": 512.0,
+            "크기": 137.0,
+            "TDP": 600.0,
+            "권장 파워": 600.0,
+            "출시일": 2025.0
+          },
+          "tags": {
+            "제조사": [
+              "NVIDIA Corporation"
+            ],
+            "칩셋제조사": [
+              "TSMC"
+            ],
+            "칩셋명": [
+              "Blackwell"
+            ],
+            "인터페이스": [
+              "PCI Express 5.0 x16"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "NVIDIA Corporation",
+            "칩셋제조사": "TSMC",
+            "칩셋명": "Blackwell",
+            "코어 수": "24,064",
+            "메모리": "96 GB GDDR7 (ECC)",
+            "메모리 버스": "512-bit",
+            "인터페이스": "PCI Express 5.0 x16",
+            "크기": "137 × 305 mm (Extended height, Dual Slot)",
+            "TDP": "600 W",
+            "권장 파워": "600 W",
+            "출시일": "2025년 3월"
+          }
+        },
+        {
+          "title": "NVIDIA RTX PRO 5000 48GB Blackwell",
+          "url": "https://sffwiki.org/index.php?title=NVIDIA_RTX_PRO_5000_48GB_Blackwell",
+          "image_url": "https://sffwiki.org/images/thumb/f/f8/Screenshot_2026-08-05_at_19-13-58_thumb-pro5000-1.png_PNG_%EC%9D%B4%EB%AF%B8%EC%A7%80_498x435_%ED%94%BD%EC%85%80_.png/400px-Screenshot_2026-08-05_at_19-13-58_thumb-pro5000-1.png_PNG_%EC%9D%B4%EB%AF%B8%EC%A7%80_498x435_%ED%94%BD%EC%85%80_.png",
+          "display": {
+            "제조사": "NVIDIA Corporation",
+            "칩셋제조사": "TSMC",
+            "칩셋명": "Blackwell",
+            "코어 수": "14,080",
+            "메모리": "48 GB GDDR7 with ECC",
+            "메모리 버스": "512-bit",
+            "인터페이스": "PCIe 5.0 x16",
+            "크기": "112 x 267 mm",
+            "TDP": "300W",
+            "출시일": "25/07"
+          },
+          "num": {
+            "코어 수": 14080.0,
+            "메모리": 48.0,
+            "메모리 버스": 512.0,
+            "크기": 112.0,
+            "TDP": 300.0,
+            "출시일": 25.0
+          },
+          "tags": {
+            "제조사": [
+              "NVIDIA Corporation"
+            ],
+            "칩셋제조사": [
+              "TSMC"
+            ],
+            "칩셋명": [
+              "Blackwell"
+            ],
+            "인터페이스": [
+              "PCIe 5.0 x16"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "NVIDIA Corporation",
+            "칩셋제조사": "TSMC",
+            "칩셋명": "Blackwell",
+            "코어 수": "14,080",
+            "메모리": "48 GB GDDR7 with ECC",
+            "메모리 버스": "512-bit",
+            "인터페이스": "PCIe 5.0 x16",
+            "크기": "112 x 267 mm",
+            "TDP": "300W",
+            "출시일": "25/07"
+          }
+        },
+        {
+          "title": "NVIDIA RTX PRO 5000 72GB Blackwell",
+          "url": "https://sffwiki.org/index.php?title=NVIDIA_RTX_PRO_5000_72GB_Blackwell",
+          "image_url": null,
+          "display": {
+            "제조사": "NVIDIA Corporation",
+            "칩셋제조사": "TSMC",
+            "칩셋명": "Blackwell",
+            "코어 수": "14,080",
+            "메모리": "72 GB GDDR7 with ECC",
+            "메모리 버스": "512-bit",
+            "인터페이스": "PCIe 5.0 x16",
+            "크기": "112 x 267 mm",
+            "TDP": "300W",
+            "출시일": "2025년 12월"
+          },
+          "num": {
+            "코어 수": 14080.0,
+            "메모리": 72.0,
+            "메모리 버스": 512.0,
+            "크기": 112.0,
+            "TDP": 300.0,
+            "출시일": 2025.0
+          },
+          "tags": {
+            "제조사": [
+              "NVIDIA Corporation"
+            ],
+            "칩셋제조사": [
+              "TSMC"
+            ],
+            "칩셋명": [
+              "Blackwell"
+            ],
+            "인터페이스": [
+              "PCIe 5.0 x16"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "NVIDIA Corporation",
+            "칩셋제조사": "TSMC",
+            "칩셋명": "Blackwell",
+            "코어 수": "14,080",
+            "메모리": "72 GB GDDR7 with ECC",
+            "메모리 버스": "512-bit",
+            "인터페이스": "PCIe 5.0 x16",
+            "크기": "112 x 267 mm",
+            "TDP": "300W",
+            "출시일": "2025년 12월"
+          }
+        },
+        {
+          "title": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black",
+          "url": "https://sffwiki.org/index.php?title=ZOTAC_GAMING_%EC%A7%80%ED%8F%AC%EC%8A%A4_RTX_4080_SUPER_Trinity_D6X_16GB_Black",
+          "image_url": null,
+          "display": {
+            "제조사": "ZOTAC",
+            "칩셋제조사": "NVIDIA",
+            "칩셋명": "GeForce RTX 4080 SUPER",
+            "클럭": "2550 MHz (Boost)",
+            "코어 수": "10,240",
+            "메모리": "16 GB GDDR6X",
+            "메모리 버스": "256-bit",
+            "인터페이스": "PCIe 4.0 x16",
+            "크기": "306.8 × 119.4 × 58.5 mm",
+            "TDP": "320 W (보드 소비전력)",
+            "권장 파워": "750 W",
+            "출시일": "2024년 1월"
+          },
+          "num": {
+            "클럭": 2550.0,
+            "코어 수": 10240.0,
+            "메모리": 16.0,
+            "메모리 버스": 256.0,
+            "크기": 306.8,
+            "TDP": 320.0,
+            "권장 파워": 750.0,
+            "출시일": 2024.0
+          },
+          "tags": {
+            "제조사": [
+              "ZOTAC"
+            ],
+            "칩셋제조사": [
+              "NVIDIA"
+            ],
+            "칩셋명": [
+              "GeForce RTX 4080 SUPER"
+            ],
+            "인터페이스": [
+              "PCIe 4.0 x16"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "ZOTAC",
+            "칩셋제조사": "NVIDIA",
+            "칩셋명": "GeForce RTX 4080 SUPER",
+            "클럭": "2550 MHz (Boost)",
+            "코어 수": "10,240",
+            "메모리": "16 GB GDDR6X",
+            "메모리 버스": "256-bit",
+            "인터페이스": "PCIe 4.0 x16",
+            "크기": "306.8 × 119.4 × 58.5 mm",
+            "TDP": "320 W (보드 소비전력)",
+            "권장 파워": "750 W",
+            "출시일": "2024년 1월"
+          }
+        }
+      ],
+      "total": 9,
+      "card": {
+        "card_tags": [
+          "칩셋제조사",
+          "인터페이스"
+        ],
+        "card_metric": "TDP",
+        "spec_bars": [
+          {
+            "field": "TDP",
+            "label": "TDP",
+            "unit": "W"
+          },
+          {
+            "field": "권장 파워",
+            "label": "권장 파워",
+            "unit": "W"
+          }
+        ],
+        "sort_default": "TDP",
+        "card_fields": []
+      },
+      "built_at": 1792753564,
+      "format_version": 2,
+      "sku_fields": []
+    },
+    "DRAM": {
+      "template": "DRAM",
+      "label": "메모리 (DRAM)",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "메모리 규격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "폼팩터": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "용량": {
+          "label": "용량",
+          "description": "제품군의 용량을 /로 구분하고 GB는 끝에 한 번 표시합니다. 키트는 전체 용량 기준이며, SKU별 조합은 SKU 사양에 함께 기록합니다.",
+          "required": false,
+          "suggested": false,
+          "type": "string",
+          "aliases": []
+        },
+        "동작 클럭": {
+          "label": "동작 클럭",
+          "description": "지원 전송률을 /로 구분하고 MT/s는 끝에 한 번 표시합니다. MHz로 임의 변환하지 않습니다.",
+          "required": false,
+          "suggested": false,
+          "type": "string",
+          "aliases": []
+        },
+        "램 타이밍": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "동작 전압": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "오버클럭 지원": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "방열판": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시가격": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "SKU 사양": {
+          "label": "SKU별 사양",
+          "description": "선택 항목. SKU별 capacity_gb(키트 전체 GB), speed_mts(MT/s 숫자 배열), timings, voltage_v를 함께 저장하는 JSON 배열. 독립된 목록의 순서로 조합을 추측하지 않습니다.",
+          "required": false,
+          "suggested": false,
+          "type": "string",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "메모리 규격",
+          "label": "메모리 규격"
+        },
+        {
+          "field": "폼팩터",
+          "label": "폼팩터"
+        },
+        {
+          "field": "용량",
+          "label": "용량"
+        },
+        {
+          "field": "동작 클럭",
+          "label": "동작 클럭"
+        },
+        {
+          "field": "램 타이밍",
+          "label": "램 타이밍"
+        },
+        {
+          "field": "동작 전압",
+          "label": "동작 전압"
+        },
+        {
+          "field": "오버클럭 지원",
+          "label": "오버클럭 지원"
+        },
+        {
+          "field": "방열판",
+          "label": "방열판"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "출시가격",
+          "label": "출시가격"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "G.Skill",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "메모리 규격",
+          "label": "메모리 규격",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "DDR5",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "폼팩터",
+          "label": "폼팩터",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "DIMM",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "용량",
+          "label": "용량",
+          "widget": "tags",
+          "unit": "GB",
+          "number_set": true,
+          "options": [
+            {
+              "value": "32",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "동작 클럭",
+          "label": "동작 클럭",
+          "widget": "tags",
+          "unit": "MT/s",
+          "number_set": true,
+          "options": [
+            {
+              "value": "6000",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "램 타이밍",
+          "label": "램 타이밍",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "CL30",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "동작 전압",
+          "label": "동작 전압",
+          "widget": "tags",
+          "unit": "V",
+          "number_set": true,
+          "options": [
+            {
+              "value": "1.35",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "오버클럭 지원",
+          "label": "오버클럭 지원",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "XMP 3.0",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "방열판",
+          "label": "방열판",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "알루미늄",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "2022",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "title": "TestDRAM",
+          "url": "https://sffwiki.org/index.php?title=TestDRAM",
+          "image_url": null,
+          "display": {
+            "제조사": "G.Skill",
+            "메모리 규격": "DDR5",
+            "폼팩터": "DIMM",
+            "용량": "32GB (16GB×2)",
+            "동작 클럭": "6000 MT/s",
+            "램 타이밍": "CL30",
+            "동작 전압": "1.35V",
+            "오버클럭 지원": "XMP 3.0",
+            "방열판": "알루미늄",
+            "출시일": "2022"
+          },
+          "num": {
+            "용량": 32,
+            "동작 클럭": 6000,
+            "동작 전압": 1.35
+          },
+          "tags": {
+            "제조사": [
+              "G.Skill"
+            ],
+            "메모리 규격": [
+              "DDR5"
+            ],
+            "폼팩터": [
+              "DIMM"
+            ],
+            "용량": [
+              "32"
+            ],
+            "동작 클럭": [
+              "6000"
+            ],
+            "램 타이밍": [
+              "CL30"
+            ],
+            "동작 전압": [
+              "1.35"
+            ],
+            "오버클럭 지원": [
+              "XMP 3.0"
+            ],
+            "방열판": [
+              "알루미늄"
+            ],
+            "출시일": [
+              "2022"
+            ]
+          },
+          "values": {
+            "용량": [
+              32
+            ],
+            "동작 클럭": [
+              6000
+            ],
+            "동작 전압": [
+              1.35
+            ]
+          },
+          "spec": {
+            "제조사": "G.Skill",
+            "메모리 규격": "DDR5",
+            "폼팩터": "DIMM",
+            "용량": "32GB (16GB×2)",
+            "동작 클럭": "6000 MT/s",
+            "램 타이밍": "CL30",
+            "동작 전압": "1.35V",
+            "오버클럭 지원": "XMP 3.0",
+            "방열판": "알루미늄",
+            "출시일": "2022"
+          },
+          "skus": [],
+          "sku_status": "legacy"
+        }
+      ],
+      "total": 1,
+      "card": {
+        "card_tags": [
+          "제조사",
+          "메모리 규격",
+          "폼팩터"
+        ],
+        "card_metric": null,
+        "spec_bars": [],
+        "sort_default": null,
+        "card_fields": [
+          "용량",
+          "동작 클럭",
+          "램 타이밍"
+        ]
+      },
+      "built_at": 1792753564,
+      "format_version": 2,
+      "sku_fields": [
+        "용량",
+        "동작 클럭",
+        "램 타이밍",
+        "동작 전압"
+      ]
+    },
+    "Case": {
+      "template": "Case",
+      "label": "케이스",
+      "fields": {
+        "이름": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사진": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "제조사": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "사이즈": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "부피": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "재질": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "출시일": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "CPU 높이": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "수냉": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "GPU 크기": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "PCIe 슬롯": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "메인보드 호환": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        },
+        "파워서플라이 호환": {
+          "label": "",
+          "description": "",
+          "required": false,
+          "suggested": false,
+          "type": "unknown",
+          "aliases": []
+        }
+      },
+      "spec_fields": [
+        {
+          "field": "제조사",
+          "label": "제조사"
+        },
+        {
+          "field": "사이즈",
+          "label": "크기"
+        },
+        {
+          "field": "부피",
+          "label": "부피"
+        },
+        {
+          "field": "재질",
+          "label": "재질"
+        },
+        {
+          "field": "출시일",
+          "label": "출시일"
+        },
+        {
+          "field": "CPU 높이",
+          "label": "CPU 쿨러 최대 높이"
+        },
+        {
+          "field": "수냉",
+          "label": "수냉"
+        },
+        {
+          "field": "GPU 크기",
+          "label": "GPU 최대 길이"
+        },
+        {
+          "field": "PCIe 슬롯",
+          "label": "PCIe 슬롯"
+        },
+        {
+          "field": "메인보드 호환",
+          "label": "메인보드 호환"
+        },
+        {
+          "field": "파워서플라이 호환",
+          "label": "파워서플라이 호환"
+        }
+      ],
+      "facets": [
+        {
+          "field": "제조사",
+          "label": "제조사",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "SSUPD",
+              "count": 2
+            },
+            {
+              "value": "Fractal Design",
+              "count": 1
+            },
+            {
+              "value": "ARSYLID",
+              "count": 1
+            },
+            {
+              "value": "FormD",
+              "count": 1
+            },
+            {
+              "value": "LIAN LI (DAN Cases 협업)",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "사이즈",
+          "label": "크기",
+          "widget": "dimensions",
+          "unit": "mm",
+          "number_set": false,
+          "min": 135.0,
+          "max": 447.0
+        },
+        {
+          "field": "부피",
+          "label": "부피",
+          "widget": "range",
+          "unit": "L",
+          "number_set": false,
+          "min": 5.0,
+          "max": 26.3
+        },
+        {
+          "field": "재질",
+          "label": "재질",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "6061铝合金",
+              "count": 2
+            },
+            {
+              "value": "플라스틱",
+              "count": 2
+            },
+            {
+              "value": "Steel",
+              "count": 1
+            },
+            {
+              "value": "4mm Tempered Glass",
+              "count": 1
+            },
+            {
+              "value": "아노다이징 알루미늄",
+              "count": 1
+            },
+            {
+              "value": "FSC 인증 호두나무",
+              "count": 1
+            },
+            {
+              "value": "Steel side panels",
+              "count": 1
+            },
+            {
+              "value": "SGCC",
+              "count": 1
+            },
+            {
+              "value": "메시",
+              "count": 1
+            },
+            {
+              "value": "스틸",
+              "count": 1
+            },
+            {
+              "value": "PVC 필터",
+              "count": 1
+            },
+            {
+              "value": "SGCC 분체도장 강철",
+              "count": 1
+            },
+            {
+              "value": "분체도장 강철",
+              "count": 1
+            },
+            {
+              "value": "CNC 가공 알루미늄",
+              "count": 1
+            },
+            {
+              "value": "외부 알루미늄",
+              "count": 1
+            },
+            {
+              "value": "내부 SPCC 강철",
+              "count": 1
+            },
+            {
+              "value": "분체도장 SGCC 강철",
+              "count": 1
+            },
+            {
+              "value": "강화유리(강화유리 패널 옵션)",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "출시일",
+          "label": "출시일",
+          "widget": "range",
+          "unit": "년",
+          "number_set": false,
+          "min": 2023.0,
+          "max": 2026.0
+        },
+        {
+          "field": "CPU 높이",
+          "label": "CPU 쿨러 최대 높이",
+          "widget": "range",
+          "unit": "mm",
+          "number_set": false,
+          "min": 3.0,
+          "max": 168.0
+        },
+        {
+          "field": "수냉",
+          "label": "수냉",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "240",
+              "count": 2
+            },
+            {
+              "value": "280 mm radiator",
+              "count": 1
+            },
+            {
+              "value": "240mm",
+              "count": 1
+            },
+            {
+              "value": "280mm",
+              "count": 1
+            },
+            {
+              "value": "1x 120 mm",
+              "count": 1
+            },
+            {
+              "value": "미지원",
+              "count": 1
+            },
+            {
+              "value": "최대 280 mm 라디에이터 지원",
+              "count": 1
+            },
+            {
+              "value": "120",
+              "count": 1
+            },
+            {
+              "value": "240 mm AIO",
+              "count": 1
+            },
+            {
+              "value": "팬 포함 최대 46 mm",
+              "count": 1
+            },
+            {
+              "value": "라디에이터+팬 최대 55 mm",
+              "count": 1
+            },
+            {
+              "value": "상단 240 mm",
+              "count": 1
+            },
+            {
+              "value": "GPU 구성에 따라 팬 포함 두께 최대 63 mm",
+              "count": 1
+            },
+            {
+              "value": "전면 120",
+              "count": 1
+            },
+            {
+              "value": "280 mm",
+              "count": 1
+            },
+            {
+              "value": "140",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "GPU 크기",
+          "label": "GPU 최대 길이",
+          "widget": "range",
+          "unit": "mm",
+          "number_set": false,
+          "min": 3.0,
+          "max": 4060.0
+        },
+        {
+          "field": "PCIe 슬롯",
+          "label": "PCIe 슬롯",
+          "widget": "range",
+          "unit": "개",
+          "number_set": false,
+          "min": 1.0,
+          "max": 18.5
+        },
+        {
+          "field": "메인보드 호환",
+          "label": "메인보드 호환",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "Mini-ITX",
+              "count": 8
+            },
+            {
+              "value": "DTX",
+              "count": 2
+            },
+            {
+              "value": "Deep-ITX",
+              "count": 2
+            },
+            {
+              "value": "M-ATX",
+              "count": 2
+            },
+            {
+              "value": "ITX",
+              "count": 2
+            },
+            {
+              "value": "mITX",
+              "count": 1
+            },
+            {
+              "value": "m-ITX",
+              "count": 1
+            },
+            {
+              "value": "ITX 17x17cm",
+              "count": 1
+            },
+            {
+              "value": "ITX (170mm x 170mm)",
+              "count": 1
+            },
+            {
+              "value": "Micro ATX",
+              "count": 1
+            },
+            {
+              "value": "mATX",
+              "count": 1
+            },
+            {
+              "value": "ATX",
+              "count": 1
+            },
+            {
+              "value": "Micro-ATX는 별도 익스텐더 브래킷 필요",
+              "count": 1
+            },
+            {
+              "value": "Mini-DTX",
+              "count": 1
+            },
+            {
+              "value": "Mini-DTX (Mini-DTX는 추가 20 cm PCIe 라이저 필요)",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "field": "파워서플라이 호환",
+          "label": "파워서플라이 호환",
+          "widget": "tags",
+          "unit": null,
+          "number_set": false,
+          "options": [
+            {
+              "value": "SFX",
+              "count": 10
+            },
+            {
+              "value": "SFX-L",
+              "count": 8
+            },
+            {
+              "value": "ATX",
+              "count": 4
+            },
+            {
+              "value": "Flex 1U 170mm",
+              "count": 1
+            },
+            {
+              "value": "FLEX (170x81.5x40.5mm)",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "title": "DAN C4-SFX",
+          "url": "https://sffwiki.org/index.php?title=DAN_C4-SFX",
+          "image_url": "https://sffwiki.org/images/thumb/7/79/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-06-24_%EC%98%A4%ED%9B%84_4.34.13.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-06-24_%EC%98%A4%ED%9B%84_4.34.13.png",
+          "display": {
+            "사이즈": "246 (H) x 166 (W) x 340 mm(D)",
+            "부피": "13.88 L",
+            "CPU 높이": "145 mm",
+            "수냉": "240/280 mm radiator",
+            "GPU 크기": "3.7 Slot, 138 mm height, 72 mm width, 336 mm length",
+            "PCIe 슬롯": "3.7 Slot",
+            "메인보드 호환": "Mini-ITX, DTX, Deep-ITX",
+            "파워서플라이 호환": "SFX, SFX-L"
+          },
+          "num": {
+            "사이즈": 246.0,
+            "부피": 13.88,
+            "CPU 높이": 145.0,
+            "GPU 크기": 3.7,
+            "PCIe 슬롯": 3.7
+          },
+          "tags": {
+            "수냉": [
+              "240",
+              "280 mm radiator"
+            ],
+            "메인보드 호환": [
+              "Mini-ITX",
+              "DTX",
+              "Deep-ITX"
+            ],
+            "파워서플라이 호환": [
+              "SFX",
+              "SFX-L"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "사이즈": "246 (H) x 166 (W) x 340 mm(D)",
+            "부피": "13.88 L",
+            "CPU 높이": "145 mm",
+            "수냉": "240/280 mm radiator",
+            "GPU 크기": "3.7 Slot, 138 mm height, 72 mm width, 336 mm length",
+            "PCIe 슬롯": "3.7 Slot",
+            "메인보드 호환": "Mini-ITX, DTX, Deep-ITX",
+            "파워서플라이 호환": "SFX, SFX-L"
+          }
+        },
+        {
+          "title": "LIAN LI A3-mATX",
+          "url": "https://sffwiki.org/index.php?title=LIAN_LI_A3-mATX",
+          "image_url": "https://sffwiki.org/images/thumb/a/ac/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-02_%EC%98%A4%ED%9B%84_11.02.04.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-02_%EC%98%A4%ED%9B%84_11.02.04.png",
+          "display": {
+            "사이즈": "(D) 443mm x (W) 194mm x (H) 321.5mm",
+            "부피": "26.3L",
+            "재질": "Steel",
+            "CPU 높이": "Max 165mm",
+            "GPU 크기": "Max 415mm",
+            "PCIe 슬롯": "4",
+            "메인보드 호환": "M-ATX/ITX"
+          },
+          "num": {
+            "사이즈": 443.0,
+            "부피": 26.3,
+            "CPU 높이": 165.0,
+            "GPU 크기": 415.0,
+            "PCIe 슬롯": 4.0
+          },
+          "tags": {
+            "재질": [
+              "Steel"
+            ],
+            "메인보드 호환": [
+              "M-ATX",
+              "ITX"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "사이즈": "(D) 443mm x (W) 194mm x (H) 321.5mm",
+            "부피": "26.3L",
+            "재질": "Steel",
+            "CPU 높이": "Max 165mm",
+            "GPU 크기": "Max 415mm",
+            "PCIe 슬롯": "4",
+            "메인보드 호환": "M-ATX/ITX"
+          }
+        },
+        {
+          "title": "G.Skill Z5i Mini-ITX",
+          "url": "https://sffwiki.org/index.php?title=G.Skill_Z5i_Mini-ITX",
+          "image_url": "https://sffwiki.org/images/thumb/e/ef/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-02_%EC%98%A4%ED%9B%84_11.04.11.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-02_%EC%98%A4%ED%9B%84_11.04.11.png",
+          "display": {
+            "사이즈": "307.5 x 190 x 417.5mm",
+            "재질": "4mm Tempered Glass",
+            "CPU 높이": "≤70mm",
+            "수냉": "240mm, 280mm",
+            "GPU 크기": "330mm (230mm w/ HDD installed)",
+            "PCIe 슬롯": "3x PCIe",
+            "메인보드 호환": "Mini-ITX",
+            "파워서플라이 호환": "SFX"
+          },
+          "num": {
+            "사이즈": 307.5,
+            "CPU 높이": 70.0,
+            "GPU 크기": 330.0,
+            "PCIe 슬롯": 3.0
+          },
+          "tags": {
+            "재질": [
+              "4mm Tempered Glass"
+            ],
+            "수냉": [
+              "240mm",
+              "280mm"
+            ],
+            "메인보드 호환": [
+              "Mini-ITX"
+            ],
+            "파워서플라이 호환": [
+              "SFX"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "사이즈": "307.5 x 190 x 417.5mm",
+            "재질": "4mm Tempered Glass",
+            "CPU 높이": "≤70mm",
+            "수냉": "240mm, 280mm",
+            "GPU 크기": "330mm (230mm w/ HDD installed)",
+            "PCIe 슬롯": "3x PCIe",
+            "메인보드 호환": "Mini-ITX",
+            "파워서플라이 호환": "SFX"
+          }
+        },
+        {
+          "title": "Fractal Terra",
+          "url": "https://sffwiki.org/index.php?title=Fractal_Terra",
+          "image_url": "https://sffwiki.org/images/thumb/8/81/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-02_%EC%98%A4%ED%9B%84_11.04.56.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-02_%EC%98%A4%ED%9B%84_11.04.56.png",
+          "display": {
+            "제조사": "Fractal Design",
+            "사이즈": "343 x 153 x 218 mm",
+            "부피": "10.4 L",
+            "재질": "아노다이징 알루미늄, FSC 인증 호두나무",
+            "CPU 높이": "48 mm (Max GPU) / 77 mm (Max CPU-Cooler)",
+            "수냉": "1x 120 mm",
+            "GPU 크기": "길이 322 mm, 두께 72/62 mm",
+            "PCIe 슬롯": "2개 (제품 페이지 기준)",
+            "메인보드 호환": "mITX",
+            "파워서플라이 호환": "SFX-L / SFX"
+          },
+          "num": {
+            "사이즈": 343.0,
+            "부피": 10.4,
+            "CPU 높이": 48.0,
+            "GPU 크기": 322.0,
+            "PCIe 슬롯": 2.0
+          },
+          "tags": {
+            "제조사": [
+              "Fractal Design"
+            ],
+            "재질": [
+              "아노다이징 알루미늄",
+              "FSC 인증 호두나무"
+            ],
+            "수냉": [
+              "1x 120 mm"
+            ],
+            "메인보드 호환": [
+              "mITX"
+            ],
+            "파워서플라이 호환": [
+              "SFX-L",
+              "SFX"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "Fractal Design",
+            "사이즈": "343 x 153 x 218 mm",
+            "부피": "10.4 L",
+            "재질": "아노다이징 알루미늄, FSC 인증 호두나무",
+            "CPU 높이": "48 mm (Max GPU) / 77 mm (Max CPU-Cooler)",
+            "수냉": "1x 120 mm",
+            "GPU 크기": "길이 322 mm, 두께 72/62 mm",
+            "PCIe 슬롯": "2개 (제품 페이지 기준)",
+            "메인보드 호환": "mITX",
+            "파워서플라이 호환": "SFX-L / SFX"
+          }
+        },
+        {
+          "title": "Fractal Ridge",
+          "url": "https://sffwiki.org/index.php?title=Fractal_Ridge",
+          "image_url": "https://sffwiki.org/images/thumb/5/55/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-02_%EC%98%A4%ED%9B%84_11.06.25.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-02_%EC%98%A4%ED%9B%84_11.06.25.png",
+          "display": {
+            "사이즈": "Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)",
+            "재질": "Steel side panels",
+            "CPU 높이": "70 mm",
+            "GPU 크기": "325 mm (SSD 장착 시) / 335 mm (비 SSD), 125 mm (상단 팬 설치 시) / 137 mm (미설치), 57 mm (2×140 mm 팬 설치 시) / 82 mm (사이드 팬 미설치)",
+            "PCIe 슬롯": "3-slot",
+            "메인보드 호환": "m-ITX",
+            "파워서플라이 호환": "SFX, SFX-L"
+          },
+          "num": {
+            "사이즈": 374.0,
+            "CPU 높이": 70.0,
+            "GPU 크기": 325.0,
+            "PCIe 슬롯": 3.0
+          },
+          "tags": {
+            "재질": [
+              "Steel side panels"
+            ],
+            "메인보드 호환": [
+              "m-ITX"
+            ],
+            "파워서플라이 호환": [
+              "SFX",
+              "SFX-L"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "사이즈": "Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)",
+            "재질": "Steel side panels",
+            "CPU 높이": "70 mm",
+            "GPU 크기": "325 mm (SSD 장착 시) / 335 mm (비 SSD), 125 mm (상단 팬 설치 시) / 137 mm (미설치), 57 mm (2×140 mm 팬 설치 시) / 82 mm (사이드 팬 미설치)",
+            "PCIe 슬롯": "3-slot",
+            "메인보드 호환": "m-ITX",
+            "파워서플라이 호환": "SFX, SFX-L"
+          }
+        },
+        {
+          "title": "LAOPENG LP-P6",
+          "url": "https://sffwiki.org/index.php?title=LAOPENG_LP-P6",
+          "image_url": "https://sffwiki.org/images/thumb/b/b1/7498.jpg/400px-7498.jpg",
+          "display": {
+            "사이즈": "234x108x232mm",
+            "재질": "6061铝合金",
+            "CPU 높이": "82mm",
+            "GPU 크기": "4060LP/5060LP",
+            "메인보드 호환": "ITX/DTX",
+            "파워서플라이 호환": "Flex 1U 170mm"
+          },
+          "num": {
+            "사이즈": 234.0,
+            "CPU 높이": 82.0,
+            "GPU 크기": 4060.0
+          },
+          "tags": {
+            "재질": [
+              "6061铝合金"
+            ],
+            "메인보드 호환": [
+              "ITX",
+              "DTX"
+            ],
+            "파워서플라이 호환": [
+              "Flex 1U 170mm"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "사이즈": "234x108x232mm",
+            "재질": "6061铝合金",
+            "CPU 높이": "82mm",
+            "GPU 크기": "4060LP/5060LP",
+            "메인보드 호환": "ITX/DTX",
+            "파워서플라이 호환": "Flex 1U 170mm"
+          }
+        },
+        {
+          "title": "LAOPENG LP-P8",
+          "url": "https://sffwiki.org/index.php?title=LAOPENG_LP-P8",
+          "image_url": "https://sffwiki.org/images/thumb/3/30/7501.jpg/400px-7501.jpg",
+          "display": {
+            "사이즈": "330x170x262mm",
+            "부피": "14.6L",
+            "재질": "6061铝合金",
+            "CPU 높이": "137mm 이하",
+            "수냉": "미지원",
+            "GPU 크기": "310mm x 58mm x 30mm",
+            "메인보드 호환": "ITX 17x17cm",
+            "파워서플라이 호환": "SFX/SFX-L"
+          },
+          "num": {
+            "사이즈": 330.0,
+            "부피": 14.6,
+            "CPU 높이": 137.0,
+            "GPU 크기": 310.0
+          },
+          "tags": {
+            "재질": [
+              "6061铝合金"
+            ],
+            "수냉": [
+              "미지원"
+            ],
+            "메인보드 호환": [
+              "ITX 17x17cm"
+            ],
+            "파워서플라이 호환": [
+              "SFX",
+              "SFX-L"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "사이즈": "330x170x262mm",
+            "부피": "14.6L",
+            "재질": "6061铝合金",
+            "CPU 높이": "137mm 이하",
+            "수냉": "미지원",
+            "GPU 크기": "310mm x 58mm x 30mm",
+            "메인보드 호환": "ITX 17x17cm",
+            "파워서플라이 호환": "SFX/SFX-L"
+          }
+        },
+        {
+          "title": "ARSYLID M24 pro",
+          "url": "https://sffwiki.org/index.php?title=ARSYLID_M24_pro",
+          "image_url": "https://sffwiki.org/images/thumb/0/00/7530.jpg/400px-7530.jpg",
+          "display": {
+            "제조사": "ARSYLID",
+            "사이즈": "193mm x 115mm x 240mm",
+            "부피": "5L",
+            "재질": "SGCC",
+            "CPU 높이": "≤47mm",
+            "GPU 크기": "≤190*44*150mm",
+            "PCIe 슬롯": "더블 리버스 18.5cm",
+            "메인보드 호환": "ITX (170mm x 170mm)",
+            "파워서플라이 호환": "FLEX (170x81.5x40.5mm)"
+          },
+          "num": {
+            "사이즈": 193.0,
+            "부피": 5.0,
+            "CPU 높이": 47.0,
+            "GPU 크기": 190.0,
+            "PCIe 슬롯": 18.5
+          },
+          "tags": {
+            "제조사": [
+              "ARSYLID"
+            ],
+            "재질": [
+              "SGCC"
+            ],
+            "메인보드 호환": [
+              "ITX (170mm x 170mm)"
+            ],
+            "파워서플라이 호환": [
+              "FLEX (170x81.5x40.5mm)"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "ARSYLID",
+            "사이즈": "193mm x 115mm x 240mm",
+            "부피": "5L",
+            "재질": "SGCC",
+            "CPU 높이": "≤47mm",
+            "GPU 크기": "≤190*44*150mm",
+            "PCIe 슬롯": "더블 리버스 18.5cm",
+            "메인보드 호환": "ITX (170mm x 170mm)",
+            "파워서플라이 호환": "FLEX (170x81.5x40.5mm)"
+          }
+        },
+        {
+          "title": "LIAN LI DAN B4-mATX",
+          "url": "https://sffwiki.org/index.php?title=LIAN_LI_DAN_B4-mATX",
+          "image_url": "https://sffwiki.org/images/thumb/e/ef/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-06_%EC%98%A4%ED%9B%84_11.27.00.png/400px-%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-07-06_%EC%98%A4%ED%9B%84_11.27.00.png",
+          "display": {
+            "부피": "21.3 L",
+            "출시일": "2026년 6월 26일",
+            "CPU 높이": "168 mm",
+            "GPU 크기": "358 mm (14.1 인치)",
+            "PCIe 슬롯": "4",
+            "메인보드 호환": "Micro ATX, M-ATX, Mini-ITX",
+            "파워서플라이 호환": "ATX, SFX"
+          },
+          "num": {
+            "부피": 21.3,
+            "출시일": 2026.0,
+            "CPU 높이": 168.0,
+            "GPU 크기": 358.0,
+            "PCIe 슬롯": 4.0
+          },
+          "tags": {
+            "메인보드 호환": [
+              "Micro ATX",
+              "M-ATX",
+              "Mini-ITX"
+            ],
+            "파워서플라이 호환": [
+              "ATX",
+              "SFX"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "부피": "21.3 L",
+            "출시일": "2026년 6월 26일",
+            "CPU 높이": "168 mm",
+            "GPU 크기": "358 mm (14.1 인치)",
+            "PCIe 슬롯": "4",
+            "메인보드 호환": "Micro ATX, M-ATX, Mini-ITX",
+            "파워서플라이 호환": "ATX, SFX"
+          }
+        },
+        {
+          "title": "Fractal North",
+          "url": "https://sffwiki.org/index.php?title=Fractal_North",
+          "image_url": "https://sffwiki.org/images/thumb/b/b0/7557.jpg/400px-7557.jpg",
+          "display": {
+            "사이즈": "447 x 215 x 469 mm",
+            "재질": "메시, 스틸",
+            "CPU 높이": "145 mm (팬 브래킷) / 170 mm (와/o)",
+            "GPU 크기": "355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)",
+            "PCIe 슬롯": "7",
+            "메인보드 호환": "ATX / mATX / Mini-ITX",
+            "파워서플라이 호환": "ATX"
+          },
+          "num": {
+            "사이즈": 447.0,
+            "CPU 높이": 145.0,
+            "GPU 크기": 355.0,
+            "PCIe 슬롯": 7.0
+          },
+          "tags": {
+            "재질": [
+              "메시",
+              "스틸"
+            ],
+            "메인보드 호환": [
+              "ATX",
+              "mATX",
+              "Mini-ITX"
+            ],
+            "파워서플라이 호환": [
+              "ATX"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "사이즈": "447 x 215 x 469 mm",
+            "재질": "메시, 스틸",
+            "CPU 높이": "145 mm (팬 브래킷) / 170 mm (와/o)",
+            "GPU 크기": "355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)",
+            "PCIe 슬롯": "7",
+            "메인보드 호환": "ATX / mATX / Mini-ITX",
+            "파워서플라이 호환": "ATX"
+          }
+        },
+        {
+          "title": "SSUPD MESHROOM D",
+          "url": "https://sffwiki.org/index.php?title=SSUPD_MESHROOM_D",
+          "image_url": null,
+          "display": {
+            "제조사": "SSUPD",
+            "사이즈": "363 × 167 × 247 mm",
+            "부피": "약 15 L (14.97 L)",
+            "재질": "SGCC 분체도장 강철, 플라스틱, PVC 필터",
+            "출시일": "2023년 9월",
+            "CPU 높이": "최대 142 mm (사이드 팬 브래킷 장착 시 138 mm)",
+            "수냉": "최대 280 mm 라디에이터 지원",
+            "GPU 크기": "최대 약 337 mm 길이, 구성에 따라 두께 및 높이 제한 상이",
+            "PCIe 슬롯": "3슬롯",
+            "메인보드 호환": "Mini-ITX, Mini-DTX / Micro-ATX는 별도 익스텐더 브래킷 필요",
+            "파워서플라이 호환": "ATX, SFX-L, SFX"
+          },
+          "num": {
+            "사이즈": 363.0,
+            "부피": 15.0,
+            "출시일": 2023.0,
+            "CPU 높이": 142.0,
+            "GPU 크기": 337.0,
+            "PCIe 슬롯": 3.0
+          },
+          "tags": {
+            "제조사": [
+              "SSUPD"
+            ],
+            "재질": [
+              "SGCC 분체도장 강철",
+              "플라스틱",
+              "PVC 필터"
+            ],
+            "수냉": [
+              "최대 280 mm 라디에이터 지원"
+            ],
+            "메인보드 호환": [
+              "Mini-ITX",
+              "Mini-DTX",
+              "Micro-ATX는 별도 익스텐더 브래킷 필요"
+            ],
+            "파워서플라이 호환": [
+              "ATX",
+              "SFX-L",
+              "SFX"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "SSUPD",
+            "사이즈": "363 × 167 × 247 mm",
+            "부피": "약 15 L (14.97 L)",
+            "재질": "SGCC 분체도장 강철, 플라스틱, PVC 필터",
+            "출시일": "2023년 9월",
+            "CPU 높이": "최대 142 mm (사이드 팬 브래킷 장착 시 138 mm)",
+            "수냉": "최대 280 mm 라디에이터 지원",
+            "GPU 크기": "최대 약 337 mm 길이, 구성에 따라 두께 및 높이 제한 상이",
+            "PCIe 슬롯": "3슬롯",
+            "메인보드 호환": "Mini-ITX, Mini-DTX / Micro-ATX는 별도 익스텐더 브래킷 필요",
+            "파워서플라이 호환": "ATX, SFX-L, SFX"
+          }
+        },
+        {
+          "title": "FormD T1 V2.1",
+          "url": "https://sffwiki.org/index.php?title=FormD_T1_V2.1",
+          "image_url": "https://sffwiki.org/images/thumb/0/09/20230724_2.1ICON.2.Bm_fff618414f39.png/400px-20230724_2.1ICON.2.Bm_fff618414f39.png",
+          "display": {
+            "제조사": "FormD",
+            "사이즈": "135 × 220 × 335 mm",
+            "부피": "9.95 L",
+            "재질": "CNC 가공 알루미늄 / 분체도장 강철",
+            "CPU 높이": "48 mm (3.25슬롯 GPU 구성)",
+            "수냉": "120 / 240 mm AIO, 팬 포함 최대 46 mm",
+            "GPU 크기": "140 × 325 × 65 mm",
+            "PCIe 슬롯": "1.00–3.25슬롯 GPU 구성",
+            "메인보드 호환": "Mini-ITX / Deep-ITX",
+            "파워서플라이 호환": "SFX / SFX-L"
+          },
+          "num": {
+            "사이즈": 135.0,
+            "부피": 9.95,
+            "CPU 높이": 48.0,
+            "GPU 크기": 140.0,
+            "PCIe 슬롯": 1.0
+          },
+          "tags": {
+            "제조사": [
+              "FormD"
+            ],
+            "재질": [
+              "CNC 가공 알루미늄",
+              "분체도장 강철"
+            ],
+            "수냉": [
+              "120",
+              "240 mm AIO",
+              "팬 포함 최대 46 mm"
+            ],
+            "메인보드 호환": [
+              "Mini-ITX",
+              "Deep-ITX"
+            ],
+            "파워서플라이 호환": [
+              "SFX",
+              "SFX-L"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "FormD",
+            "사이즈": "135 × 220 × 335 mm",
+            "부피": "9.95 L",
+            "재질": "CNC 가공 알루미늄 / 분체도장 강철",
+            "CPU 높이": "48 mm (3.25슬롯 GPU 구성)",
+            "수냉": "120 / 240 mm AIO, 팬 포함 최대 46 mm",
+            "GPU 크기": "140 × 325 × 65 mm",
+            "PCIe 슬롯": "1.00–3.25슬롯 GPU 구성",
+            "메인보드 호환": "Mini-ITX / Deep-ITX",
+            "파워서플라이 호환": "SFX / SFX-L"
+          }
+        },
+        {
+          "title": "LIAN LI A4-H2O",
+          "url": "https://sffwiki.org/index.php?title=LIAN_LI_A4-H2O",
+          "image_url": "https://sffwiki.org/images/thumb/5/55/1202_42-Edit_f2ee14166f3b.jpg/400px-1202_42-Edit_f2ee14166f3b.jpg",
+          "display": {
+            "제조사": "LIAN LI (DAN Cases 협업)",
+            "사이즈": "326 × 140 × 244 mm (깊이 × 너비 × 높이)",
+            "부피": "11 L (제조사 표기)",
+            "재질": "외부 알루미늄 / 내부 SPCC 강철",
+            "CPU 높이": "최대 55 mm",
+            "수냉": "상단 240 mm / 라디에이터+팬 최대 55 mm",
+            "GPU 크기": "최대 길이 322 mm / 3슬롯",
+            "PCIe 슬롯": "3",
+            "메인보드 호환": "Mini-ITX",
+            "파워서플라이 호환": "SFX / SFX-L"
+          },
+          "num": {
+            "사이즈": 326.0,
+            "부피": 11.0,
+            "CPU 높이": 55.0,
+            "GPU 크기": 322.0,
+            "PCIe 슬롯": 3.0
+          },
+          "tags": {
+            "제조사": [
+              "LIAN LI (DAN Cases 협업)"
+            ],
+            "재질": [
+              "외부 알루미늄",
+              "내부 SPCC 강철"
+            ],
+            "수냉": [
+              "상단 240 mm",
+              "라디에이터+팬 최대 55 mm"
+            ],
+            "메인보드 호환": [
+              "Mini-ITX"
+            ],
+            "파워서플라이 호환": [
+              "SFX",
+              "SFX-L"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "LIAN LI (DAN Cases 협업)",
+            "사이즈": "326 × 140 × 244 mm (깊이 × 너비 × 높이)",
+            "부피": "11 L (제조사 표기)",
+            "재질": "외부 알루미늄 / 내부 SPCC 강철",
+            "CPU 높이": "최대 55 mm",
+            "수냉": "상단 240 mm / 라디에이터+팬 최대 55 mm",
+            "GPU 크기": "최대 길이 322 mm / 3슬롯",
+            "PCIe 슬롯": "3",
+            "메인보드 호환": "Mini-ITX",
+            "파워서플라이 호환": "SFX / SFX-L"
+          }
+        },
+        {
+          "title": "SSUPD Meshlicious",
+          "url": "https://sffwiki.org/index.php?title=SSUPD_Meshlicious",
+          "image_url": null,
+          "display": {
+            "제조사": "SSUPD",
+            "사이즈": "166 × 245 × 363 mm (W×D×H)",
+            "부피": "14.63 L (받침대 제외)",
+            "재질": "분체도장 SGCC 강철, 플라스틱, 강화유리(강화유리 패널 옵션)",
+            "CPU 높이": "3슬롯 GPU 구성: 최대 73 mm / 4슬롯 GPU 구성: 최대 53 mm",
+            "수냉": "전면 120/140/240/280 mm, GPU 구성에 따라 팬 포함 두께 최대 63 mm",
+            "GPU 크기": "3슬롯 GPU 구성: 길이 최대 332 mm / 4슬롯 구성: 최대 336 mm (GPU 배플 미포함)",
+            "PCIe 슬롯": "최대 4슬롯 (3슬롯 GPU 구성 가능)",
+            "메인보드 호환": "Mini-ITX / Mini-DTX (Mini-DTX는 추가 20 cm PCIe 라이저 필요)",
+            "파워서플라이 호환": "ATX / SFX-L / SFX"
+          },
+          "num": {
+            "사이즈": 166.0,
+            "부피": 14.63,
+            "CPU 높이": 3.0,
+            "GPU 크기": 3.0,
+            "PCIe 슬롯": 4.0
+          },
+          "tags": {
+            "제조사": [
+              "SSUPD"
+            ],
+            "재질": [
+              "분체도장 SGCC 강철",
+              "플라스틱",
+              "강화유리(강화유리 패널 옵션)"
+            ],
+            "수냉": [
+              "전면 120",
+              "140",
+              "240",
+              "280 mm",
+              "GPU 구성에 따라 팬 포함 두께 최대 63 mm"
+            ],
+            "메인보드 호환": [
+              "Mini-ITX",
+              "Mini-DTX (Mini-DTX는 추가 20 cm PCIe 라이저 필요)"
+            ],
+            "파워서플라이 호환": [
+              "ATX",
+              "SFX-L",
+              "SFX"
+            ]
+          },
+          "values": {},
+          "spec": {
+            "제조사": "SSUPD",
+            "사이즈": "166 × 245 × 363 mm (W×D×H)",
+            "부피": "14.63 L (받침대 제외)",
+            "재질": "분체도장 SGCC 강철, 플라스틱, 강화유리(강화유리 패널 옵션)",
+            "CPU 높이": "3슬롯 GPU 구성: 최대 73 mm / 4슬롯 GPU 구성: 최대 53 mm",
+            "수냉": "전면 120/140/240/280 mm, GPU 구성에 따라 팬 포함 두께 최대 63 mm",
+            "GPU 크기": "3슬롯 GPU 구성: 길이 최대 332 mm / 4슬롯 구성: 최대 336 mm (GPU 배플 미포함)",
+            "PCIe 슬롯": "최대 4슬롯 (3슬롯 GPU 구성 가능)",
+            "메인보드 호환": "Mini-ITX / Mini-DTX (Mini-DTX는 추가 20 cm PCIe 라이저 필요)",
+            "파워서플라이 호환": "ATX / SFX-L / SFX"
+          }
+        }
+      ],
+      "total": 14,
+      "card": {
+        "card_tags": [
+          "메인보드 호환"
+        ],
+        "card_metric": "부피",
+        "spec_bars": [
+          {
+            "field": "CPU 높이",
+            "label": "CPU",
+            "unit": "mm"
+          },
+          {
+            "field": "GPU 크기",
+            "label": "GPU",
+            "unit": "mm"
+          }
+        ],
+        "sort_default": "부피",
+        "card_fields": []
+      },
+      "built_at": 1792753564,
+      "format_version": 2,
+      "sku_fields": []
+    }
+  }
+}

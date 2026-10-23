@@ -1,0 +1,1590 @@
+{
+  "snapshot_date": "2026-10-23",
+  "source": "anonymous public MediaWiki revisions and live v2 index",
+  "before_count": 55,
+  "after_count": 40,
+  "changes": [
+    {
+      "group": "CPU",
+      "title": "Testcpu2",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "CPU",
+      "title": "테스트",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "CPU",
+      "title": "TestCPU",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "CPU",
+      "title": "인텔 코어 Ultra7 270K Plus",
+      "numeric_changes": {},
+      "tags_before": {
+        "제조사": [
+          "인텔"
+        ],
+        "소켓 규격": [
+          "LGA1851"
+        ],
+        "내장그래픽": [
+          "인텔 그래픽스(Xe LPG)"
+        ],
+        "메모리 호환": [
+          "DDR5-7200MHz"
+        ],
+        "출시일": [
+          "2026년 1분기"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "Intel"
+        ],
+        "소켓 규격": [
+          "LGA1851"
+        ],
+        "내장그래픽": [
+          "인텔 그래픽스(Xe LPG)"
+        ],
+        "메모리 호환": [
+          "DDR5"
+        ],
+        "출시일": [
+          "2026년 1분기"
+        ]
+      }
+    },
+    {
+      "group": "CPU",
+      "title": "AMD Ryzen 7 7800X3D",
+      "numeric_changes": {
+        "출시가격": {
+          "before": 449.0,
+          "after": null
+        },
+        "price:출시가격:USD:launch": {
+          "before": null,
+          "after": 449.0
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "AMD"
+        ],
+        "소켓 규격": [
+          "AM5"
+        ],
+        "내장그래픽": [
+          "AMD Radeon Graphics (그래픽 코어 2개, 2200 MHz)"
+        ],
+        "메모리 호환": [
+          "DDR5 UDIMM, 2채널, 최대 128 GB, 2x1R / 2x2R: DDR5-5200, 4x1R / 4x2R: DDR5-3600, ECC 지원 (메인보드 지원 필요), AMD EXPO 지원"
+        ],
+        "출시일": [
+          "2023년 4월 6일"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "AMD"
+        ],
+        "소켓 규격": [
+          "AM5"
+        ],
+        "내장그래픽": [
+          "AMD Radeon Graphics (그래픽 코어 2개, 2200 MHz)"
+        ],
+        "메모리 호환": [
+          "DDR5"
+        ],
+        "출시일": [
+          "2023년 4월 6일"
+        ],
+        "메모리 모듈 규격": [
+          "UDIMM"
+        ]
+      }
+    },
+    {
+      "group": "CPU쿨러",
+      "title": "TestCPU쿨러",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "Fan",
+      "title": "TestFan",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "Fan",
+      "title": "Phanteks T30-120",
+      "numeric_changes": {},
+      "tags_before": {
+        "제조사": [
+          "Phanteks"
+        ],
+        "베어링": [
+          "VAPO bearing system"
+        ],
+        "커넥터 핀": [
+          "4핀 PWM"
+        ],
+        "LED 지원": [
+          "없음"
+        ],
+        "팬 연결 방식": [
+          "데이지 체인"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "PHANTEKS"
+        ],
+        "베어링": [
+          "VAPO bearing system"
+        ],
+        "커넥터 핀": [
+          "4핀 PWM"
+        ],
+        "LED 지원": [
+          "없음"
+        ],
+        "팬 연결 방식": [
+          "데이지 체인"
+        ]
+      }
+    },
+    {
+      "group": "Laptop",
+      "title": "TestLaptop",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "MiniPC",
+      "title": "TestMiniPC",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "Monitor",
+      "title": "TestMonitor",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "Motherboard",
+      "title": "테스트 메인보드",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "Motherboard",
+      "title": "TestMotherboard",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "Motherboard",
+      "title": "ASUS TUF Gaming B850-PLUS WIFI",
+      "numeric_changes": {},
+      "tags_before": {
+        "소켓": [
+          "AM5"
+        ],
+        "칩셋": [
+          "B850"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": [
+          "30.5×24.4 cm"
+        ]
+      },
+      "tags_after": {
+        "소켓": [
+          "AM5"
+        ],
+        "칩셋": [
+          "B850"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": []
+      }
+    },
+    {
+      "group": "Motherboard",
+      "title": "MSI MPG B850I 엣지 TI WIFI",
+      "numeric_changes": {},
+      "tags_before": {
+        "소켓": [
+          "AM5"
+        ],
+        "칩셋": [
+          "AMD B850"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": [
+          "170mm x 170mm"
+        ]
+      },
+      "tags_after": {
+        "소켓": [
+          "AM5"
+        ],
+        "칩셋": [
+          "AMD B850"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": []
+      }
+    },
+    {
+      "group": "Motherboard",
+      "title": "ASROCK B850i Lightning WiFi",
+      "numeric_changes": {},
+      "tags_before": {
+        "소켓": [
+          "AM5"
+        ],
+        "칩셋": [
+          "AMD B850"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": [
+          "6.7-in x 6.7-in (17.0 cm x 17.0 cm)"
+        ]
+      },
+      "tags_after": {
+        "소켓": [
+          "AM5"
+        ],
+        "칩셋": [
+          "AMD B850"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": []
+      }
+    },
+    {
+      "group": "Motherboard",
+      "title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+      "numeric_changes": {},
+      "tags_before": {
+        "칩셋": [
+          "Intel Z890"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": [
+          "Mini-ITX, 17 cm x 17 cm"
+        ]
+      },
+      "tags_after": {
+        "칩셋": [
+          "Intel Z890"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": [
+          "Mini-ITX"
+        ]
+      }
+    },
+    {
+      "group": "Motherboard",
+      "title": "ASUS ROG STRIX X870-I GAMING WIFI",
+      "numeric_changes": {},
+      "tags_before": {
+        "소켓": [
+          "AM5"
+        ],
+        "칩셋": [
+          "AMD X870"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": [
+          "6.7 x 6.7 inch (17 cm x 17 cm)"
+        ]
+      },
+      "tags_after": {
+        "소켓": [
+          "AM5"
+        ],
+        "칩셋": [
+          "AMD X870"
+        ],
+        "DDR 버전": [
+          "DDR5"
+        ],
+        "사이즈": []
+      }
+    },
+    {
+      "group": "PSU",
+      "title": "TestPSU",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "PSU",
+      "title": "CORSAIR SF750 Platinum ATX 3.1",
+      "numeric_changes": {
+        "price:출시가격:USD:launch": {
+          "before": null,
+          "after": 199.99
+        },
+        "출시가격": {
+          "before": 199.99,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "CORSAIR"
+        ],
+        "폼팩터": [
+          "SFX"
+        ],
+        "80PLUS": [
+          "Platinum"
+        ],
+        "케이블 방식": [
+          "풀 모듈러 (Type 5 Micro-Fit",
+          "개별 슬리빙)"
+        ],
+        "커넥터": [
+          "ATX 24핀 1개",
+          "EPS",
+          "ATX12V 8핀(4+4) 2개",
+          "PCIe 8핀(6+2) 2개",
+          "12V-2x6(12VHPWR) 12+4핀 1개",
+          "SATA 8개",
+          "PATA 3개"
+        ],
+        "냉각팬/베어링": [
+          "92 mm PWM",
+          "유체 동압 베어링(FDB)",
+          "Zero RPM 모드"
+        ],
+        "출시일": [
+          "2024년"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "CORSAIR"
+        ],
+        "폼팩터": [],
+        "80PLUS": [
+          "Platinum"
+        ],
+        "케이블 방식": [
+          "풀 모듈러 (Type 5 Micro-Fit",
+          "개별 슬리빙)"
+        ],
+        "커넥터": [
+          "ATX 24핀 1개",
+          "EPS",
+          "ATX12V 8핀(4+4) 2개",
+          "PCIe 8핀(6+2) 2개",
+          "12V-2x6(12VHPWR) 12+4핀 1개",
+          "SATA 8개",
+          "PATA 3개"
+        ],
+        "냉각팬/베어링": [
+          "92 mm PWM",
+          "유체 동압 베어링(FDB)",
+          "Zero RPM 모드"
+        ],
+        "출시일": [
+          "2024년"
+        ]
+      }
+    },
+    {
+      "group": "PSU",
+      "title": "CORSAIR SF1000 Platinum ATX 3.1",
+      "numeric_changes": {
+        "price:출시가격:USD:launch": {
+          "before": null,
+          "after": 269.99
+        },
+        "출시가격": {
+          "before": 269.99,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "CORSAIR"
+        ],
+        "폼팩터": [
+          "SFX"
+        ],
+        "80PLUS": [
+          "Platinum"
+        ],
+        "케이블 방식": [
+          "풀 모듈러 (Type 5 Micro-Fit",
+          "개별 슬리빙)"
+        ],
+        "커넥터": [
+          "ATX 24핀 1개",
+          "EPS",
+          "ATX12V 8핀(4+4) 2개",
+          "PCIe 8핀(6+2) 4개",
+          "12V-2x6(12VHPWR) 12+4핀 1개",
+          "SATA 8개",
+          "PATA 3개"
+        ],
+        "냉각팬/베어링": [
+          "92 mm PWM",
+          "유체 동압 베어링(FDB)",
+          "Zero RPM 모드"
+        ],
+        "출시일": [
+          "2024년"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "CORSAIR"
+        ],
+        "폼팩터": [],
+        "80PLUS": [
+          "Platinum"
+        ],
+        "케이블 방식": [
+          "풀 모듈러 (Type 5 Micro-Fit",
+          "개별 슬리빙)"
+        ],
+        "커넥터": [
+          "ATX 24핀 1개",
+          "EPS",
+          "ATX12V 8핀(4+4) 2개",
+          "PCIe 8핀(6+2) 4개",
+          "12V-2x6(12VHPWR) 12+4핀 1개",
+          "SATA 8개",
+          "PATA 3개"
+        ],
+        "냉각팬/베어링": [
+          "92 mm PWM",
+          "유체 동압 베어링(FDB)",
+          "Zero RPM 모드"
+        ],
+        "출시일": [
+          "2024년"
+        ]
+      }
+    },
+    {
+      "group": "PSU",
+      "title": "CORSAIR SF850 Platinum ATX 3.1",
+      "numeric_changes": {
+        "price:출시가격:USD:launch": {
+          "before": null,
+          "after": 224.99
+        },
+        "출시가격": {
+          "before": 224.99,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "CORSAIR"
+        ],
+        "폼팩터": [
+          "SFX"
+        ],
+        "80PLUS": [
+          "Platinum"
+        ],
+        "케이블 방식": [
+          "풀 모듈러 (Type 5 Micro-Fit",
+          "개별 슬리빙)"
+        ],
+        "커넥터": [
+          "ATX 24핀 1개",
+          "EPS",
+          "ATX12V 8핀(4+4) 2개",
+          "PCIe 8핀(6+2) 3개",
+          "12V-2x6(12VHPWR) 12+4핀 1개",
+          "SATA 8개",
+          "PATA 3개"
+        ],
+        "냉각팬/베어링": [
+          "92 mm PWM",
+          "유체 동압 베어링(FDB)",
+          "Zero RPM 모드"
+        ],
+        "출시일": [
+          "2024년"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "CORSAIR"
+        ],
+        "폼팩터": [],
+        "80PLUS": [
+          "Platinum"
+        ],
+        "케이블 방식": [
+          "풀 모듈러 (Type 5 Micro-Fit",
+          "개별 슬리빙)"
+        ],
+        "커넥터": [
+          "ATX 24핀 1개",
+          "EPS",
+          "ATX12V 8핀(4+4) 2개",
+          "PCIe 8핀(6+2) 3개",
+          "12V-2x6(12VHPWR) 12+4핀 1개",
+          "SATA 8개",
+          "PATA 3개"
+        ],
+        "냉각팬/베어링": [
+          "92 mm PWM",
+          "유체 동압 베어링(FDB)",
+          "Zero RPM 모드"
+        ],
+        "출시일": [
+          "2024년"
+        ]
+      }
+    },
+    {
+      "group": "SSD",
+      "title": "TestSSD",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "TabletPC",
+      "title": "TestTabletPC",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "GPU",
+      "title": "Colorful RTX5070 mini",
+      "numeric_changes": {
+        "크기": {
+          "before": 180.0,
+          "after": null
+        }
+      },
+      "tags_before": {},
+      "tags_after": {
+        "제조사": [],
+        "칩셋제조사": []
+      }
+    },
+    {
+      "group": "GPU",
+      "title": "TestGPU",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "GPU",
+      "title": "NVIDIA RTX A4000 D6 16GB",
+      "numeric_changes": {
+        "크기": {
+          "before": 110.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "NVIDIA"
+        ],
+        "칩셋제조사": [
+          "NVIDIA"
+        ],
+        "칩셋명": [
+          "Ampere"
+        ],
+        "인터페이스": [
+          "PCI Express 4.0 x16"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "NVIDIA"
+        ],
+        "칩셋제조사": [
+          "NVIDIA"
+        ],
+        "칩셋명": [
+          "Ampere"
+        ],
+        "인터페이스": [
+          "PCI Express 4.0 x16"
+        ]
+      }
+    },
+    {
+      "group": "GPU",
+      "title": "MSI GeForce RTX5080 16G INSPIRE 3X OC",
+      "numeric_changes": {
+        "크기": {
+          "before": 288.0,
+          "after": null
+        }
+      },
+      "tags_before": {},
+      "tags_after": {
+        "제조사": [],
+        "칩셋제조사": []
+      }
+    },
+    {
+      "group": "GPU",
+      "title": "Colorful iGame RTX5050 Ultra OC 8GB",
+      "numeric_changes": {
+        "크기": {
+          "before": 314.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "iGame"
+        ],
+        "칩셋제조사": [
+          "NVIDIA"
+        ],
+        "인터페이스": [
+          "8pin"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "IGAME"
+        ],
+        "칩셋제조사": [
+          "NVIDIA"
+        ],
+        "인터페이스": [
+          "8pin"
+        ]
+      }
+    },
+    {
+      "group": "GPU",
+      "title": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "numeric_changes": {
+        "크기": {
+          "before": 137.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "NVIDIA Corporation"
+        ],
+        "칩셋제조사": [
+          "TSMC"
+        ],
+        "칩셋명": [
+          "Blackwell"
+        ],
+        "인터페이스": [
+          "PCI Express 5.0 x16"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "NVIDIA CORPORATION"
+        ],
+        "칩셋제조사": [
+          "TSMC"
+        ],
+        "칩셋명": [
+          "Blackwell"
+        ],
+        "인터페이스": [
+          "PCI Express 5.0 x16"
+        ]
+      }
+    },
+    {
+      "group": "GPU",
+      "title": "NVIDIA RTX PRO 5000 48GB Blackwell",
+      "numeric_changes": {
+        "크기": {
+          "before": 112.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "NVIDIA Corporation"
+        ],
+        "칩셋제조사": [
+          "TSMC"
+        ],
+        "칩셋명": [
+          "Blackwell"
+        ],
+        "인터페이스": [
+          "PCIe 5.0 x16"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "NVIDIA CORPORATION"
+        ],
+        "칩셋제조사": [
+          "TSMC"
+        ],
+        "칩셋명": [
+          "Blackwell"
+        ],
+        "인터페이스": [
+          "PCIe 5.0 x16"
+        ]
+      }
+    },
+    {
+      "group": "GPU",
+      "title": "NVIDIA RTX PRO 5000 72GB Blackwell",
+      "numeric_changes": {
+        "크기": {
+          "before": 112.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "NVIDIA Corporation"
+        ],
+        "칩셋제조사": [
+          "TSMC"
+        ],
+        "칩셋명": [
+          "Blackwell"
+        ],
+        "인터페이스": [
+          "PCIe 5.0 x16"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "NVIDIA CORPORATION"
+        ],
+        "칩셋제조사": [
+          "TSMC"
+        ],
+        "칩셋명": [
+          "Blackwell"
+        ],
+        "인터페이스": [
+          "PCIe 5.0 x16"
+        ]
+      }
+    },
+    {
+      "group": "GPU",
+      "title": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black",
+      "numeric_changes": {
+        "크기": {
+          "before": 306.8,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "ZOTAC"
+        ],
+        "칩셋제조사": [
+          "NVIDIA"
+        ],
+        "칩셋명": [
+          "GeForce RTX 4080 SUPER"
+        ],
+        "인터페이스": [
+          "PCIe 4.0 x16"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "ZOTAC"
+        ],
+        "칩셋제조사": [
+          "NVIDIA"
+        ],
+        "칩셋명": [
+          "GeForce RTX 4080 SUPER"
+        ],
+        "인터페이스": [
+          "PCIe 4.0 x16"
+        ]
+      }
+    },
+    {
+      "group": "DRAM",
+      "title": "TestDRAM",
+      "action": "excluded_test_page"
+    },
+    {
+      "group": "Case",
+      "title": "DAN C4-SFX",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 3.7,
+          "after": 336.0
+        },
+        "GPU 너비": {
+          "before": null,
+          "after": 72.0
+        },
+        "GPU 높이": {
+          "before": null,
+          "after": 138.0
+        },
+        "사이즈": {
+          "before": 246.0,
+          "after": null
+        },
+        "GPU 슬롯": {
+          "before": null,
+          "after": 3.7
+        }
+      },
+      "tags_before": {
+        "수냉": [
+          "240",
+          "280 mm radiator"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "DTX",
+          "Deep-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ]
+      },
+      "tags_after": {
+        "수냉": [
+          "240",
+          "280 mm radiator"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "DTX",
+          "Deep-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "LIAN LI A3-mATX",
+      "numeric_changes": {
+        "사이즈": {
+          "before": 443.0,
+          "after": null
+        },
+        "GPU 슬롯": {
+          "before": null,
+          "after": 4.0
+        }
+      },
+      "tags_before": {
+        "재질": [
+          "Steel"
+        ],
+        "메인보드 호환": [
+          "M-ATX",
+          "ITX"
+        ]
+      },
+      "tags_after": {
+        "재질": [
+          "Steel"
+        ],
+        "메인보드 호환": [
+          "microATX",
+          "Mini-ITX"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "G.Skill Z5i Mini-ITX",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 330.0,
+          "after": null
+        },
+        "사이즈": {
+          "before": 307.5,
+          "after": null
+        },
+        "PCIe 슬롯": {
+          "before": 3.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "재질": [
+          "4mm Tempered Glass"
+        ],
+        "수냉": [
+          "240mm",
+          "280mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX"
+        ]
+      },
+      "tags_after": {
+        "재질": [
+          "4mm Tempered Glass"
+        ],
+        "수냉": [
+          "240mm",
+          "280mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "Fractal Terra",
+      "numeric_changes": {
+        "PCIe 슬롯": {
+          "before": 2.0,
+          "after": null
+        },
+        "사이즈": {
+          "before": 343.0,
+          "after": null
+        },
+        "CPU 높이": {
+          "before": 48.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "Fractal Design"
+        ],
+        "재질": [
+          "아노다이징 알루미늄",
+          "FSC 인증 호두나무"
+        ],
+        "수냉": [
+          "1x 120 mm"
+        ],
+        "메인보드 호환": [
+          "mITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX-L",
+          "SFX"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "Fractal Design"
+        ],
+        "재질": [
+          "아노다이징 알루미늄",
+          "FSC 인증 호두나무"
+        ],
+        "수냉": [
+          "1x 120 mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX-L",
+          "SFX"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "Fractal Ridge",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 325.0,
+          "after": null
+        },
+        "사이즈": {
+          "before": 374.0,
+          "after": null
+        },
+        "GPU 슬롯": {
+          "before": null,
+          "after": 3.0
+        }
+      },
+      "tags_before": {
+        "재질": [
+          "Steel side panels"
+        ],
+        "메인보드 호환": [
+          "m-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ]
+      },
+      "tags_after": {
+        "재질": [
+          "Steel side panels"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "LAOPENG LP-P6",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 4060.0,
+          "after": null
+        },
+        "사이즈": {
+          "before": 234.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "재질": [
+          "6061铝合金"
+        ],
+        "메인보드 호환": [
+          "ITX",
+          "DTX"
+        ],
+        "파워서플라이 호환": [
+          "Flex 1U 170mm"
+        ]
+      },
+      "tags_after": {
+        "재질": [
+          "6061铝合金"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "DTX"
+        ],
+        "파워서플라이 호환": [
+          "Flex 1U 170mm"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "LAOPENG LP-P8",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 310.0,
+          "after": null
+        },
+        "사이즈": {
+          "before": 330.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "재질": [
+          "6061铝合金"
+        ],
+        "수냉": [
+          "미지원"
+        ],
+        "메인보드 호환": [
+          "ITX 17x17cm"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ]
+      },
+      "tags_after": {
+        "재질": [
+          "6061铝合金"
+        ],
+        "수냉": [
+          "미지원"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "ARSYLID M24 pro",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 190.0,
+          "after": null
+        },
+        "PCIe 슬롯": {
+          "before": 18.5,
+          "after": null
+        },
+        "사이즈": {
+          "before": 193.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "ARSYLID"
+        ],
+        "재질": [
+          "SGCC"
+        ],
+        "메인보드 호환": [
+          "ITX (170mm x 170mm)"
+        ],
+        "파워서플라이 호환": [
+          "FLEX (170x81.5x40.5mm)"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "ARSYLID"
+        ],
+        "재질": [
+          "SGCC"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "FLEX (170x81.5x40.5mm)"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "LIAN LI DAN B4-mATX",
+      "numeric_changes": {
+        "GPU 슬롯": {
+          "before": null,
+          "after": 4.0
+        }
+      },
+      "tags_before": {
+        "메인보드 호환": [
+          "Micro ATX",
+          "M-ATX",
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "ATX",
+          "SFX"
+        ]
+      },
+      "tags_after": {
+        "메인보드 호환": [
+          "microATX",
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "ATX",
+          "SFX"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "Fractal North",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 355.0,
+          "after": null
+        },
+        "CPU 높이": {
+          "before": 145.0,
+          "after": null
+        },
+        "사이즈": {
+          "before": 447.0,
+          "after": null
+        },
+        "GPU 슬롯": {
+          "before": null,
+          "after": 7.0
+        }
+      },
+      "tags_before": {
+        "재질": [
+          "메시",
+          "스틸"
+        ],
+        "메인보드 호환": [
+          "ATX",
+          "mATX",
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "ATX"
+        ]
+      },
+      "tags_after": {
+        "재질": [
+          "메시",
+          "스틸"
+        ],
+        "메인보드 호환": [
+          "ATX",
+          "microATX",
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "ATX"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "SSUPD MESHROOM D",
+      "numeric_changes": {
+        "사이즈": {
+          "before": 363.0,
+          "after": null
+        },
+        "GPU 슬롯": {
+          "before": null,
+          "after": 3.0
+        },
+        "CPU 높이": {
+          "before": 142.0,
+          "after": null
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "SSUPD"
+        ],
+        "재질": [
+          "SGCC 분체도장 강철",
+          "플라스틱",
+          "PVC 필터"
+        ],
+        "수냉": [
+          "최대 280 mm 라디에이터 지원"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "Mini-DTX",
+          "Micro-ATX는 별도 익스텐더 브래킷 필요"
+        ],
+        "파워서플라이 호환": [
+          "ATX",
+          "SFX-L",
+          "SFX"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "SSUPD"
+        ],
+        "재질": [
+          "SGCC 분체도장 강철",
+          "플라스틱",
+          "PVC 필터"
+        ],
+        "수냉": [
+          "최대 280 mm 라디에이터 지원"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "Mini-DTX",
+          "microATX"
+        ],
+        "파워서플라이 호환": [
+          "ATX",
+          "SFX-L",
+          "SFX"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "FormD T1 V2.1",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 140.0,
+          "after": null
+        },
+        "PCIe 슬롯": {
+          "before": 1.0,
+          "after": 3.25
+        },
+        "사이즈": {
+          "before": 135.0,
+          "after": null
+        },
+        "GPU 슬롯": {
+          "before": null,
+          "after": 3.25
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "FormD"
+        ],
+        "재질": [
+          "CNC 가공 알루미늄",
+          "분체도장 강철"
+        ],
+        "수냉": [
+          "120",
+          "240 mm AIO",
+          "팬 포함 최대 46 mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "Deep-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "FormD"
+        ],
+        "재질": [
+          "CNC 가공 알루미늄",
+          "분체도장 강철"
+        ],
+        "수냉": [
+          "120",
+          "240 mm AIO",
+          "팬 포함 최대 46 mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "Deep-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ],
+        "케이스 구성": [
+          "3.25슬롯"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "LIAN LI A4-H2O",
+      "numeric_changes": {
+        "사이즈": {
+          "before": 326.0,
+          "after": null
+        },
+        "GPU 슬롯": {
+          "before": null,
+          "after": 3.0
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "LIAN LI (DAN Cases 협업)"
+        ],
+        "재질": [
+          "외부 알루미늄",
+          "내부 SPCC 강철"
+        ],
+        "수냉": [
+          "상단 240 mm",
+          "라디에이터+팬 최대 55 mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "LIAN LI (DAN CASES 협업)"
+        ],
+        "재질": [
+          "외부 알루미늄",
+          "내부 SPCC 강철"
+        ],
+        "수냉": [
+          "상단 240 mm",
+          "라디에이터+팬 최대 55 mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX"
+        ],
+        "파워서플라이 호환": [
+          "SFX",
+          "SFX-L"
+        ],
+        "케이스 구성": [
+          "기본 구성"
+        ]
+      }
+    },
+    {
+      "group": "Case",
+      "title": "SSUPD Meshlicious",
+      "numeric_changes": {
+        "GPU 크기": {
+          "before": 3.0,
+          "after": 336.0
+        },
+        "사이즈": {
+          "before": 166.0,
+          "after": null
+        },
+        "GPU 슬롯": {
+          "before": null,
+          "after": 4.0
+        },
+        "CPU 높이": {
+          "before": 3.0,
+          "after": 73.0
+        }
+      },
+      "tags_before": {
+        "제조사": [
+          "SSUPD"
+        ],
+        "재질": [
+          "분체도장 SGCC 강철",
+          "플라스틱",
+          "강화유리(강화유리 패널 옵션)"
+        ],
+        "수냉": [
+          "전면 120",
+          "140",
+          "240",
+          "280 mm",
+          "GPU 구성에 따라 팬 포함 두께 최대 63 mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "Mini-DTX (Mini-DTX는 추가 20 cm PCIe 라이저 필요)"
+        ],
+        "파워서플라이 호환": [
+          "ATX",
+          "SFX-L",
+          "SFX"
+        ]
+      },
+      "tags_after": {
+        "제조사": [
+          "SSUPD"
+        ],
+        "재질": [
+          "분체도장 SGCC 강철",
+          "플라스틱",
+          "강화유리(강화유리 패널 옵션)"
+        ],
+        "수냉": [
+          "전면 120",
+          "140",
+          "240",
+          "280 mm",
+          "GPU 구성에 따라 팬 포함 두께 최대 63 mm"
+        ],
+        "메인보드 호환": [
+          "Mini-ITX",
+          "Mini-DTX"
+        ],
+        "파워서플라이 호환": [
+          "ATX",
+          "SFX-L",
+          "SFX"
+        ],
+        "케이스 구성": [
+          "3슬롯",
+          "4슬롯"
+        ],
+        "GPU 배플": [
+          "미포함"
+        ]
+      }
+    }
+  ]
+}

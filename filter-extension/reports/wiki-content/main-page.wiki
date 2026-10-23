@@ -1,0 +1,34 @@
+<div style="padding:1.4em;border:1px solid #c8d7df;border-radius:12px;background:transparent;">
+<span style="font-size:1.6em;">sffwiki — 작은 PC를 위한 제품 위키</span>
+
+제품 문서의 사양으로 부품을 찾고 비교하세요.
+
+<span style="font-size:1.25em;">[https://sffwiki.org/filter-extension/ 제품 검색·필터·비교 열기 →]</span>
+
+검색 화면에서 부품군을 선택하고 제품명 또는 사양을 입력하세요. 시험용 문서는 제품 목록에서 제외합니다.
+</div>
+
+== 주요 부품으로 찾기 ==
+* [https://sffwiki.org/filter-extension/?g=Case 케이스] · [[:분류:Case|케이스 문서]]
+* [https://sffwiki.org/filter-extension/?g=CPU CPU] · [[:분류:CPU|CPU 문서]]
+* [https://sffwiki.org/filter-extension/?g=GPU 그래픽카드] · [[:분류:GPU|그래픽카드 문서]]
+* [https://sffwiki.org/filter-extension/?g=Motherboard 메인보드] · [[:분류:메인보드|메인보드 문서]]
+* [https://sffwiki.org/filter-extension/?g=CPU쿨러 CPU 쿨러] · [[:분류:CPU쿨러|CPU 쿨러 문서]]
+* [https://sffwiki.org/filter-extension/?g=PSU 파워서플라이] · [[:분류:PSU|파워서플라이 문서]]
+* [https://sffwiki.org/filter-extension/?g=DRAM 메모리] · [[:분류:DRAM|메모리 문서]]
+* [[특수:분류|전체 분류 둘러보기]] · [[특수:모든문서|모든 문서 둘러보기]]
+
+== 사양을 읽을 때 ==
+치수의 축, 장착 구성, 배플 등 적용 조건을 제품 문서에서 확인하세요. 구성별 CPU 쿨러 높이와 GPU 길이는 같은 구성에서 조건을 만족해야 합니다. 확인할 수 없는 치수는 제품 검색의 수치 조건에 사용하지 않습니다. 가격은 통화와 가격 기준을 함께 확인하세요.
+
+== 메모리 사양으로 찾기 ==
+[https://sffwiki.org/filter-extension/?g=DRAM 메모리 용량·속도·타이밍 필터 열기]
+
+메모리 제품군의 전송률은 <code>4800 / 5600 / 6000 MT/s</code>처럼 표시합니다. 여러 조건을 함께 고르면 같은 SKU에 일치하는 제품만 찾습니다. SKU 조합을 확인하지 못한 다중 사양 문서는 조합 검색에서 제외합니다.
+
+작성 방법은 [[틀:DRAM|메모리 사양·SKU 입력 안내]]를 참고하세요.
+
+== 문서 작성과 사이트 안내 ==
+* [https://sffwiki.org/ai-extension/ AI 문서 작성 도구]
+* [[특수:FormStart|양식으로 새 문서 만들기]]
+* [[Sffwiki:소개|사이트 소개]]

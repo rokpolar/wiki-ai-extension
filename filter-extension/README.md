@@ -14,7 +14,8 @@ ai-extension과 동일한 구조(FastAPI 백엔드 + Svelte 프런트 + nginx �
    - `PART_TEMPLATE_DENYLIST`(후기/부품링크 등)로 제외, `PART_TEMPLATE_ALLOWLIST`로 한정 가능.
 2. `/api/group/{template}` — 선택한 부품군의 `{facets, items}` 인덱스(Redis 캐시).
    - `list=embeddedin`으로 문서 열거 → wikitext 배치 조회 → `mwparserfromhell`로 틀 파싱.
-   - `normalize.py`가 숫자/단위/치수를 추출(`"599,000원"→599000`, `"300 x 130 x 60"→[300,130,60]`).
+   - `product_specs.py`가 치수 축·구성·표준 태그·통화와 가격 기준을 정규화한다. 모델명과 슬롯 수는 길이로 사용하지 않는다.
+   - 원문 설명은 `details`에 보존한다. 축이 없는 전체 치수는 임의로 길이로 해석하지 않는다.
    - `facets.py`가 TemplateData 타입 + 관측값으로 패싯을 도출(수치→range, 소수 distinct→tags).
    - 비교 가치가 없는 단발성 필드(1개 제품에만 있는 값)는 자동 패싯에서 제외.
    - 썸네일은 인포박스 `사진` 파일명을 `imageinfo`로 해석, 비면 PageImages로 폴백.
@@ -99,3 +100,14 @@ npm run check
 npm test
 npm run build
 ```
+
+## 공개 제품 색인 v3
+
+- 카드, 패싯, 정렬은 같은 `num / values / tags / configurations`를 사용한다. 케이스의 구성 관련 조건은 한 구성 행에서 모두 만족해야 한다. 구성별 최대값을 다른 구성과 결합하지 않는다.
+- 표준 태그는 명시한 동의어만 합친다. DDR5/LPDDR5/GDDR5, Mini-DTX/DTX/Deep-ITX를 구분하고 상세 설명은 보존한다.
+- 가격 수치 키는 `price:<원래 필드>:<통화>:<기준>`이다. 통화 또는 가격 기준이 다른 값은 같은 범위·정렬에 넣지 않는다. 환율 환산은 수행하지 않는다.
+- 명시된 기존 시험 문서와 `분류:테스트`, `분류:테스트 문서`, `분류:샌드박스`, `Category:Test pages` 문서는 일반 제품 색인에서 제외한다. 문서 자체는 보존한다.
+- Redis 키는 `filter:v3:*`, 응답 `format_version`은 3이다. 배포 시 전체 13개 부품군을 갱신한다. v2 키와 이전 정적 자산을 남기면 이전 코드로 되돌릴 수 있다.
+- 실제 원문 fixture, 변환 검토표와 검증 범위는 [검토 보고서](reports/README.md)를 참고한다.
+
+`python scripts/serve-review.py --help`는 이전/수정 빌드와 공개 문서 스냅샷을 로컬 브라우저에서 비교하는 도구다. API에 같은 150ms 지연을 넣어 로딩 상태를 확인하므로 운영 성능 수치로 사용할 수 없다.

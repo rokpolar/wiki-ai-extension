@@ -1,0 +1,276 @@
+{
+  "batchcomplete": true,
+  "warnings": {
+    "main": {
+      "warnings": "HTTP used when HTTPS was expected.\nSubscribe to the mediawiki-api-announce mailing list at <https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/> for notice of API deprecations and breaking changes."
+    }
+  },
+  "query": {
+    "normalized": [
+      {
+        "fromencoded": false,
+        "from": "MediaWiki:Sidebar",
+        "to": "미디어위키:Sidebar"
+      },
+      {
+        "fromencoded": false,
+        "from": "MediaWiki:Privacy",
+        "to": "미디어위키:Privacy"
+      },
+      {
+        "fromencoded": false,
+        "from": "MediaWiki:Disclaimers",
+        "to": "미디어위키:Disclaimers"
+      }
+    ],
+    "pages": [
+      {
+        "pageid": 1,
+        "ns": 0,
+        "title": "대문",
+        "revisions": [
+          {
+            "revid": 317,
+            "parentid": 301,
+            "timestamp": "2026-10-23T12:20:55Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "<div style=\"padding:1.4em;border:1px solid #c8d7df;border-radius:12px;background:transparent;\">\n<span style=\"font-size:1.6em;\">sffwiki — 작은 PC를 위한 제품 위키</span>\n\n제품 문서의 사양으로 부품을 찾고 비교하세요.\n\n<span style=\"font-size:1.25em;\">[https://sffwiki.org/filter-extension/ 제품 검색·필터·비교 열기 →]</span>\n\n검색 화면에서 부품군을 선택하고 제품명 또는 사양을 입력하세요. 시험용 문서는 제품 목록에서 제외합니다.\n</div>\n\n== 주요 부품으로 찾기 ==\n* [https://sffwiki.org/filter-extension/?g=Case 케이스] · [[:분류:Case|케이스 문서]]\n* [https://sffwiki.org/filter-extension/?g=CPU CPU] · [[:분류:CPU|CPU 문서]]\n* [https://sffwiki.org/filter-extension/?g=GPU 그래픽카드] · [[:분류:GPU|그래픽카드 문서]]\n* [https://sffwiki.org/filter-extension/?g=Motherboard 메인보드] · [[:분류:메인보드|메인보드 문서]]\n* [https://sffwiki.org/filter-extension/?g=CPU쿨러 CPU 쿨러] · [[:분류:CPU쿨러|CPU 쿨러 문서]]\n* [https://sffwiki.org/filter-extension/?g=PSU 파워서플라이] · [[:분류:PSU|파워서플라이 문서]]\n* [https://sffwiki.org/filter-extension/?g=DRAM 메모리] · [[:분류:DRAM|메모리 문서]]\n* [[특수:분류|전체 분류 둘러보기]] · [[특수:모든문서|모든 문서 둘러보기]]\n\n== 사양을 읽을 때 ==\n치수의 축, 장착 구성, 배플 등 적용 조건을 제품 문서에서 확인하세요. 구성별 CPU 쿨러 높이와 GPU 길이는 같은 구성에서 조건을 만족해야 합니다. 확인할 수 없는 치수는 제품 검색의 수치 조건에 사용하지 않습니다. 가격은 통화와 가격 기준을 함께 확인하세요.\n\n== 메모리 사양으로 찾기 ==\n[https://sffwiki.org/filter-extension/?g=DRAM 메모리 용량·속도·타이밍 필터 열기]\n\n메모리 제품군의 전송률은 <code>4800 / 5600 / 6000 MT/s</code>처럼 표시합니다. 여러 조건을 함께 고르면 같은 SKU에 일치하는 제품만 찾습니다. SKU 조합을 확인하지 못한 다중 사양 문서는 조합 검색에서 제외합니다.\n\n작성 방법은 [[틀:DRAM|메모리 사양·SKU 입력 안내]]를 참고하세요.\n\n== 문서 작성과 사이트 안내 ==\n* [https://sffwiki.org/ai-extension/ AI 문서 작성 도구]\n* [[특수:FormStart|양식으로 새 문서 만들기]]\n* [[Sffwiki:소개|사이트 소개]]"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 88,
+        "ns": 8,
+        "title": "미디어위키:Sidebar",
+        "revisions": [
+          {
+            "revid": 303,
+            "parentid": 157,
+            "timestamp": "2026-10-23T12:03:01Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "* navigation\n** mainpage|mainpage-description\n** https://sffwiki.org/filter-extension/|제품 검색·비교\n** Special:Categories|분류 둘러보기\n** Special:AllPages|모든 문서\n** Special:FormStart|새 문서 만들기 (양식)\n** recentchanges-url|recentchanges\n** randompage-url|randompage\n** helppage|help\n* SEARCH\n* TOOLBOX\n* LANGUAGES"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 117,
+        "ns": 0,
+        "title": "LAOPENG LP-P6",
+        "revisions": [
+          {
+            "revid": 302,
+            "parentid": 215,
+            "timestamp": "2026-10-23T12:02:59Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "{{Case\n|이름=LP-P6 V2\n|사이즈=234x108x232mm\n|재질=6061铝合金\n|CPU 높이=82mm\n|GPU 크기=GPU 길이 미확인; 4060LP 모델명 기재, 5060LP 호환성 미확인 (LP-P6 V2)\n|메인보드 호환=ITX/DTX\n|파워서플라이 호환=Flex 1U 170mm\n|사진=7498.jpg\n}}\n\n== 개요 ==\nLP-P6 V2는 234 mm × 108 mm × 232 mm 크기의 미니塔型 케이스로, 5.8 L 용량과 1.8 kg 무게를 갖춘 6061 알루미늄 합금으로 제작되었습니다. 표면은 150 배 모래blast 안odizing 처리되어 있으며, ITX/DTX 메인보드와 82 mm 고도 CPU 쿨러를 지원합니다.\n\n== 특징 ==\n* 메인보드 유형: ITX/DTX 지원  \n* CPU cooler: 최대 82 mm 높이, 호환 가능한 쿨러로는 레일 AXP120X67, 구주 AN600, 아스트 IS-67‑XT 등 12025 mm 두께 쿨러도 가능  \n* GPU 지원: 기존 사양표에는 4060LP/5060LP라는 모델명이 기재되어 있었으나, 본문에는 5060LP 장착 불가라는 설명도 있어 서로 충돌합니다. 이 문서의 제품명은 LP-P6 V2입니다. 해당 버전의 제조사 사양이나 장착 시험 출처를 확인하기 전까지 5060LP 호환성과 GPU 최대 길이는 미확인으로 처리합니다. 모델명은 GPU 길이(mm)가 아닙니다.  \n* 전원: Flex 1U 전원 170 mm 이내, 전원선은 기본적으로 정방향, 일부는 역방향 필요  \n* 팬: 상단 9215 × 1, 후면 4030 × 3, 8025 팬 2개 장착 가능 (GPU 장착 시)  \n* 저장: 상단 팬 아래 2 × 2.5 인치 SSD(7 mm 이하) 및 GPU 밑 2 × 2.5 인치 SSD 지원  \n* 케이스 부품: 1U 전원 연장선(정방향 기본, 일부 역방향 필요), 구리 테일, 전원 브래킷, 케이스 발판, 케이블 ties, 케이블 정리용 블랙 케이블 등  \n* 배선 길이: 정방향 설치 시 CPU 33 cm, 메인보드 17 cm, GPU 7 cm(16.5 cm 여유); 역방향 설치 시 CPU 41 cm, 메인보드 26 cm, GPU 9 cm"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 162,
+        "ns": 4,
+        "title": "Sffwiki:소개",
+        "revisions": [
+          {
+            "revid": 304,
+            "parentid": 0,
+            "timestamp": "2026-10-23T12:05:57Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "== sffwiki 소개 ==\nsffwiki는 소형 PC와 부품의 사양을 모으고 비교하는 위키입니다. 제품 문서, 사양 필터, 제품 비교표를 제공합니다.\n\n== 제품 찾기 ==\n* [https://sffwiki.org/filter-extension/ 제품 검색·필터·비교]\n* [[특수:분류|분류 둘러보기]]\n* [[대문|주요 부품과 문서 작성 안내]]\n\n== 사양과 출처 ==\n제품 검색은 공개 제품 문서의 사양을 사용합니다. 시험용 문서는 일반 제품 목록에서 제외합니다. 길이·높이·너비·슬롯 수와 장착 조건을 구분하고, 근거가 없는 치수는 미확인으로 표시합니다. 가격의 통화와 기준도 함께 확인하세요.\n\n문서에 서로 충돌하는 설명이 있으면 해당 제품 버전의 제조사 자료나 장착 시험 등 출처로 확인해야 합니다. 제품 문서의 편집 이력과 토론을 이용해 수정 근거를 남길 수 있습니다."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 163,
+        "ns": 8,
+        "title": "미디어위키:Privacy",
+        "revisions": [
+          {
+            "revid": 307,
+            "parentid": 305,
+            "timestamp": "2026-10-23T12:07:01Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "-"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 164,
+        "ns": 8,
+        "title": "미디어위키:Disclaimers",
+        "revisions": [
+          {
+            "revid": 308,
+            "parentid": 306,
+            "timestamp": "2026-10-23T12:07:07Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "-"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 165,
+        "ns": 14,
+        "title": "분류:Case",
+        "revisions": [
+          {
+            "revid": 309,
+            "parentid": 0,
+            "timestamp": "2026-10-23T12:10:57Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "케이스 관련 문서입니다.\n\n[https://sffwiki.org/filter-extension/?g=Case 케이스 제품 검색·필터·비교]\n\n[[특수:분류|전체 분류]] · [[대문|대문]]"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 166,
+        "ns": 14,
+        "title": "분류:CPU",
+        "revisions": [
+          {
+            "revid": 310,
+            "parentid": 0,
+            "timestamp": "2026-10-23T12:10:58Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "CPU 관련 문서입니다.\n\n[https://sffwiki.org/filter-extension/?g=CPU CPU 제품 검색·필터·비교]\n\n[[특수:분류|전체 분류]] · [[대문|대문]]"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 167,
+        "ns": 14,
+        "title": "분류:GPU",
+        "revisions": [
+          {
+            "revid": 311,
+            "parentid": 0,
+            "timestamp": "2026-10-23T12:10:58Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "그래픽카드 관련 문서입니다.\n\n[https://sffwiki.org/filter-extension/?g=GPU 그래픽카드 제품 검색·필터·비교]\n\n[[특수:분류|전체 분류]] · [[대문|대문]]"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 168,
+        "ns": 14,
+        "title": "분류:메인보드",
+        "revisions": [
+          {
+            "revid": 312,
+            "parentid": 0,
+            "timestamp": "2026-10-23T12:10:59Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "메인보드 관련 문서입니다.\n\n[https://sffwiki.org/filter-extension/?g=Motherboard 메인보드 제품 검색·필터·비교]\n\n[[특수:분류|전체 분류]] · [[대문|대문]]"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 169,
+        "ns": 14,
+        "title": "분류:CPU쿨러",
+        "revisions": [
+          {
+            "revid": 313,
+            "parentid": 0,
+            "timestamp": "2026-10-23T12:10:59Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "CPU 쿨러 관련 문서입니다.\n\n[https://sffwiki.org/filter-extension/?g=CPU쿨러 CPU 쿨러 제품 검색·필터·비교]\n\n[[특수:분류|전체 분류]] · [[대문|대문]]"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 170,
+        "ns": 14,
+        "title": "분류:PSU",
+        "revisions": [
+          {
+            "revid": 314,
+            "parentid": 0,
+            "timestamp": "2026-10-23T12:11:00Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "파워서플라이 관련 문서입니다.\n\n[https://sffwiki.org/filter-extension/?g=PSU 파워서플라이 제품 검색·필터·비교]\n\n[[특수:분류|전체 분류]] · [[대문|대문]]"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 171,
+        "ns": 14,
+        "title": "분류:DRAM",
+        "revisions": [
+          {
+            "revid": 315,
+            "parentid": 0,
+            "timestamp": "2026-10-23T12:11:00Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "메모리 관련 문서입니다.\n\n[https://sffwiki.org/filter-extension/?g=DRAM 메모리 제품 검색·필터·비교]\n\n[[특수:분류|전체 분류]] · [[대문|대문]]"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

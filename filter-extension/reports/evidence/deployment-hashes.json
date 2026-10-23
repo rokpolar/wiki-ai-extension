@@ -1,0 +1,52 @@
+{
+  "verified_at": "2026-10-23",
+  "container": "filter_extension_api",
+  "format_version": 3,
+  "source_hashes": [
+    {
+      "file": "index_builder.py",
+      "sha256": "1419112b5c17946b2896b816511dab274eb2eb2da25a82a90431491445a123c5",
+      "matches_production": true
+    },
+    {
+      "file": "facets.py",
+      "sha256": "660d3667917be8968848df46088d0bb4d4c4e80cebae02127e2d9caa0e165af9",
+      "matches_production": true
+    },
+    {
+      "file": "product_specs.py",
+      "sha256": "4163a0ac1d3e07fc2f0c5afb596dfcbff99e1c0657fc689983e290febdb03682",
+      "matches_production": true
+    },
+    {
+      "file": "overrides/CPU.json",
+      "sha256": "4e6fdc299306e066a6f68320b114d7192823284b60608fb4f63fd99a7f3f9a2b",
+      "matches_production": true
+    },
+    {
+      "file": "overrides/Case.json",
+      "sha256": "4e8f1627896ff52909ec0e8424de278593088f3cba1223c00e0c4df8b2fc5a3e",
+      "matches_production": true
+    },
+    {
+      "file": "overrides/GPU.json",
+      "sha256": "5ed312187d653ced9c0a9528ce7f78365e6422d23d75f8fd087511ffad3cfd10",
+      "matches_production": true
+    },
+    {
+      "file": "static/index.html",
+      "sha256": "6a2af3fb8038183623ecdd60d3536d66bdc0842a816d3be3a94ac8b83fb25db7",
+      "matches_production": true
+    },
+    {
+      "file": "static/filter-ui/assets/index-OJBEy-2i.js",
+      "sha256": "e63d5c71ce0b7a68e4077bcf16611a4d04e32da815f307dd5e8764edfa756f1e",
+      "matches_production": true
+    },
+    {
+      "file": "static/filter-ui/assets/index-BbASHBDh.css",
+      "sha256": "3a4b92acbc0708c6ac315b18deca062cec190df84a421e35d283c113f1cec3b1",
+      "matches_production": true
+    }
+  ]
+}

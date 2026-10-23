@@ -1,0 +1,131 @@
+{
+  "note": "Loopback public-data replay; identical 150ms API delay; API resources only; not production performance",
+  "samples": [
+    {
+      "before": [
+        {
+          "group": "CPU",
+          "action": "initial",
+          "api_requests": 2,
+          "api_body_bytes": 12306,
+          "api_transfer_bytes": 12906,
+          "ready_ms": 188.7,
+          "cards": 5
+        },
+        {
+          "group": "Case",
+          "action": "group_change",
+          "api_requests": 1,
+          "api_body_bytes": 24281,
+          "api_transfer_bytes": 24581,
+          "ready_ms": 189.3,
+          "cards": 14
+        }
+      ],
+      "after": [
+        {
+          "group": "CPU",
+          "action": "initial",
+          "api_requests": 2,
+          "api_body_bytes": 10238,
+          "api_transfer_bytes": 10838,
+          "ready_ms": 192.3,
+          "cards": 2
+        },
+        {
+          "group": "Case",
+          "action": "group_change",
+          "api_requests": 1,
+          "api_body_bytes": 33237,
+          "api_transfer_bytes": 33537,
+          "ready_ms": 181.1,
+          "cards": 14
+        }
+      ]
+    },
+    {
+      "before": [
+        {
+          "group": "CPU",
+          "action": "initial",
+          "api_requests": 2,
+          "api_body_bytes": 12306,
+          "api_transfer_bytes": 12906,
+          "ready_ms": 195.8,
+          "cards": 5
+        },
+        {
+          "group": "Case",
+          "action": "group_change",
+          "api_requests": 1,
+          "api_body_bytes": 24281,
+          "api_transfer_bytes": 24581,
+          "ready_ms": 188.3,
+          "cards": 14
+        }
+      ],
+      "after": [
+        {
+          "group": "CPU",
+          "action": "initial",
+          "api_requests": 2,
+          "api_body_bytes": 10238,
+          "api_transfer_bytes": 10838,
+          "ready_ms": 182.5,
+          "cards": 2
+        },
+        {
+          "group": "Case",
+          "action": "group_change",
+          "api_requests": 1,
+          "api_body_bytes": 33237,
+          "api_transfer_bytes": 33537,
+          "ready_ms": 191.4,
+          "cards": 14
+        }
+      ]
+    },
+    {
+      "before": [
+        {
+          "group": "CPU",
+          "action": "initial",
+          "api_requests": 2,
+          "api_body_bytes": 12306,
+          "api_transfer_bytes": 12906,
+          "ready_ms": 197.9,
+          "cards": 5
+        },
+        {
+          "group": "Case",
+          "action": "group_change",
+          "api_requests": 1,
+          "api_body_bytes": 24281,
+          "api_transfer_bytes": 24581,
+          "ready_ms": 185.2,
+          "cards": 14
+        }
+      ],
+      "after": [
+        {
+          "group": "CPU",
+          "action": "initial",
+          "api_requests": 2,
+          "api_body_bytes": 10238,
+          "api_transfer_bytes": 10838,
+          "ready_ms": 189,
+          "cards": 2
+        },
+        {
+          "group": "Case",
+          "action": "group_change",
+          "api_requests": 1,
+          "api_body_bytes": 33237,
+          "api_transfer_bytes": 33537,
+          "ready_ms": 194.1,
+          "cards": 14
+        }
+      ]
+    }
+  ]
+}

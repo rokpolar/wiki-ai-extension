@@ -78,7 +78,7 @@ npm run build
 
 필터 컨테이너 `filter_extension_api`만 재시작했다. 해당 backend bind mount에 변경한 Python 모듈, CPU/Case/GPU override, 빌드한 정적 파일을 반영했다. MediaWiki는 분류 읽기 설정 반영을 위해 Apache graceful reload를 수행했다.
 
-서버의 `/home/ubuntu/backups/product-explorer-20261023/`에 이전 backend와 LocalSettings.php를 보관했다(디렉터리 700, 백업 파일 600). 이전 v2 캐시와 기존 해시 정적 파일은 보존했다. 코드 복구는 해당 백업 복원 후 필터 컨테이너 재시작, 분류 설정 복구는 LocalSettings.php 백업 복원 후 Apache graceful reload로 수행할 수 있다. 문서 변경은 위키 편집 이력으로 되돌릴 수 있다.
+서버의 `/home/ubuntu/backups/product-explorer-20261023/`에 이전 backend와 LocalSettings.php를 보관했다(디렉터리 700, 백업 파일 600). 이전 v2 캐시와 기존 해시 정적 파일은 운영 서버에 보존했다. 저장소에는 재현 가능한 최신 빌드 산출물만 포함한다. 코드 복구는 해당 백업 복원 후 필터 컨테이너 재시작, 분류 설정 복구는 LocalSettings.php 백업 복원 후 Apache graceful reload로 수행할 수 있다. 문서 변경은 위키 편집 이력으로 되돌릴 수 있다.
 
 [문서 변경 전후](wiki-content/revision-edits.json), [게시한 소개](wiki-content/about.wiki), [대문](wiki-content/main-page.wiki), [문서 리비전 기록](wiki-content/pages-after.json)을 함께 저장했다. 읽기 전용 허용 목록 변경은 `ops/allow-reader-browse.py`로 재현할 수 있다.
 

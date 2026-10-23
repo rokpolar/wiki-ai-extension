@@ -2,13 +2,14 @@
   import { fetchTemplates, fetchGroup } from "./api.js";
   import { toggleTheme } from "./theme.js";
   import { i18n, t, setLocale, SUPPORTED, LOCALE_NAMES, localeExplicit } from "./i18n.svelte.js";
-  import { matchesFilters } from "./lib/filtering.js";
+  import { matchesFilters, sortItems } from "./lib/filtering.js";
   import GroupSelector from "./lib/GroupSelector.svelte";
   import FacetSidebar from "./lib/FacetSidebar.svelte";
   import ProductCard from "./lib/ProductCard.svelte";
   import CompareBar from "./lib/CompareBar.svelte";
   import CompareView from "./lib/CompareView.svelte";
   import ThemeToggleButton from "./ThemeToggleButton.svelte";
+  import SearchBox from "./lib/SearchBox.svelte";
 
   const COMPARE_MAX = 4;
 
@@ -30,6 +31,7 @@
 
   let compareSet = $state([]);     // 비교 담은 제품(item) 목록, 최대 COMPARE_MAX
   let showCompare = $state(false); // 비교 뷰 활성화 여부
+  let loadSequence = 0;
 
   // 범위 패싯 메타(스펙바/정렬 단위·범위용)
   const ranges = $derived(
@@ -65,22 +67,10 @@
         const hay = (item.title + " " + Object.values(item.display || {}).join(" ")).toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      return matchesFilters(item, tagFilters, rangeFilters, group?.sku_fields || []);
+      return matchesFilters(item, tagFilters, rangeFilters, group?.sku_fields || [], group?.config_fields || []);
     });
 
-    if (sortKey) {
-      out = [...out].sort((a, b) => {
-        const av = a.num?.[sortKey];
-        const bv = b.num?.[sortKey];
-        if (av == null && bv == null) return 0;
-        if (av == null) return 1;
-        if (bv == null) return -1;
-        return bv - av; // 큰 값 우선
-      });
-    } else {
-      out = [...out].sort((a, b) => a.title.localeCompare(b.title, i18n.locale));
-    }
-    return out;
+    return sortItems(out, sortKey, i18n.locale);
   }
 
   // --- 필터 조작 -----------------------------------------------------------
@@ -170,6 +160,7 @@
 
   // --- 데이터 로드 ---------------------------------------------------------
   async function selectGroup(name, { keepFilters = false } = {}) {
+    const sequence = ++loadSequence;
     if (!keepFilters) {
       search = "";
       tagFilters = {};
@@ -184,12 +175,17 @@
     loadingGroup = true;
     syncUrl();
     try {
-      group = await fetchGroup(name);
+      const loaded = await fetchGroup(name);
+      if (sequence !== loadSequence) return;
+      group = loaded;
+      groups = groups.map((g) => g.name === name ? {...g, count: loaded.total} : g);
+      if (sortKey && !loaded.facets.some((f) => f.field === sortKey && ["range", "dimensions"].includes(f.widget))) sortKey = "";
       if (!sortKey && group?.card?.sort_default) sortKey = group.card.sort_default;
     } catch (e) {
+      if (sequence !== loadSequence) return;
       error = e.message || t("loadGroupError");
     } finally {
-      loadingGroup = false;
+      if (sequence === loadSequence) loadingGroup = false;
     }
   }
 
@@ -235,11 +231,14 @@
   </header>
 
   {#if loadingGroups}
-    <div class="spinner"></div>
+    <div class="loading-state" role="status"><div class="spinner"></div>{t("loading")}</div>
   {:else if error && !groups.length}
     <p class="notice error">{error}</p>
   {:else}
     <GroupSelector {groups} {current} onSelect={(n) => selectGroup(n)} />
+    <div class="product-search"><SearchBox value={search} onInput={setSearch} /></div>
+    <nav class="browse-links" aria-label={t("browse")}><a href="https://sffwiki.org/index.php/특수:분류">{t("browse")}</a><a href="https://sffwiki.org/">{t("wikiHome")}</a></nav>
+    {#if group?.config_fields?.length}<p class="notice compact">{t("caseFilterNote")}</p>{/if}
 
     {#if group?.sku_fields?.length}
       <p class="notice">{t("memoryFilterNote")}</p>
@@ -249,11 +248,9 @@
       {#if showFilters}
         <FacetSidebar
           facets={group?.facets || []}
-          {search}
           {tagFilters}
           {rangeFilters}
           {hasActiveFilters}
-          onSearch={setSearch}
           onToggleTag={toggleTag}
           onRange={setRange}
           onReset={resetFilters}
@@ -261,7 +258,7 @@
         />
       {/if}
 
-      <section>
+      <section aria-busy={loadingGroup} aria-label={t("products")}>
         <div class="results-head">
           {#if hasFacets}
             <button
@@ -272,7 +269,7 @@
               <span class="ic">☰</span> {t("filter")}{activeFilterCount ? ` · ${activeFilterCount}` : ""}
             </button>
           {/if}
-          <span class="count">{filtered.length} / {group?.total ?? 0}{t("itemsSuffix")}</span>
+          <span class="count" role="status">{loadingGroup ? t("loading") : `${filtered.length} / ${group?.total ?? 0}${t("itemsSuffix")}`}</span>
           <div class="spacer"></div>
           {#if sortOptions.length}
             <label class="sort">
@@ -288,11 +285,11 @@
         </div>
 
         {#if loadingGroup}
-          <div class="spinner"></div>
+          <div class="loading-state" role="status"><div class="spinner"></div>{t("loading")}</div>
         {:else if error}
           <p class="notice error">{error}</p>
         {:else if filtered.length === 0}
-          <p class="notice">{t("noResults")}</p>
+          <div class="notice" role="status"><p>{t(hasActiveFilters ? "noResults" : "noProducts")}</p>{#if hasActiveFilters}<button onclick={resetFilters}>{t("reset")}</button>{/if}</div>
         {:else}
           <div class="grid" class:memory-grid={!!group?.sku_fields?.length}>
             {#each filtered as item (item.title)}

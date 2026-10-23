@@ -23,7 +23,7 @@
         min: ranges?.[sb.field]?.min ?? 0,
         max: ranges?.[sb.field]?.max ?? 0
       }))
-      .filter((sb) => sb.value != null)
+      .filter((sb) => sb.value != null && !(item.configurations?.length && ["CPU 높이", "GPU 크기"].includes(sb.field)))
   );
 </script>
 
@@ -57,6 +57,17 @@
     {/if}
   </div>
   <div class="card-specs">
+    {#if item.configurations?.length}
+      <ul class="case-configs">
+        {#each item.configurations as config}
+          <li><strong>{config.label}</strong><br />
+            CPU {config.num?.["CPU 높이"] != null ? fmtWithUnit(config.num["CPU 높이"], "mm") : t("unknown")} ·
+            GPU {config.num?.["GPU 크기"] != null ? fmtWithUnit(config.num["GPU 크기"], "mm") : t("unknown")}
+            {#if config.conditions?.length}<small>{config.conditions.join(" · ")}</small>{/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
     {#each card?.card_fields || [] as field}
       {#if item.display?.[field]}<p class="card-spec-row"><strong>{field}</strong> {item.display[field]}</p>{/if}
     {/each}
@@ -80,6 +91,9 @@
 </div>
 
 <style>
+  .case-configs { list-style: none; padding: 0; margin: 0; font-size: .78rem; }
+  .case-configs li { margin: .35rem 0; overflow-wrap: anywhere; }
+  .case-configs small { display: block; color: var(--muted); }
   .card-spec-row { margin: .35rem 0; overflow-wrap: anywhere; }
   .sku-details { margin-top: .6rem; overflow-wrap: anywhere; }
   .sku-details summary { cursor: pointer; }

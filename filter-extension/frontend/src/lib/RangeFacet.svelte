@@ -1,5 +1,6 @@
 <script>
   import { fmtNum } from "../format.js";
+  import { t } from "../i18n.svelte.js";
 
   let { facet, value = {}, onChange } = $props();
 
@@ -17,6 +18,7 @@
   <div class="range-row">
     <input
       type="number"
+      aria-label={`${facet.label} ${t("minimum")}`}
       placeholder={fmtNum(facet.min)}
       value={value.min ?? ""}
       oninput={(e) => update("min", e.currentTarget.value)}
@@ -24,6 +26,7 @@
     <span class="sep">–</span>
     <input
       type="number"
+      aria-label={`${facet.label} ${t("maximum")}`}
       placeholder={fmtNum(facet.max)}
       value={value.max ?? ""}
       oninput={(e) => update("max", e.currentTarget.value)}

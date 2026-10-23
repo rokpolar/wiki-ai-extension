@@ -1,15 +1,12 @@
 <script>
-  import SearchBox from "./SearchBox.svelte";
   import TagFacet from "./TagFacet.svelte";
   import RangeFacet from "./RangeFacet.svelte";
   import { t } from "../i18n.svelte.js";
 
   let {
     facets = [],
-    search = "",
     tagFilters = {},
     rangeFilters = {},
-    onSearch,
     onToggleTag,
     onRange,
     onReset,
@@ -29,7 +26,6 @@
     </div>
   </div>
 
-  <SearchBox value={search} onInput={onSearch} />
 
   <div class="facets">
     {#each facets as facet (facet.field)}

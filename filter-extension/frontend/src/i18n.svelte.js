@@ -15,6 +15,17 @@ export const LOCALE_NAMES = { ko: "한국어", en: "English", ja: "日本語", z
 
 const DICT = {
   ko: {
+    noProducts: "등록된 공개 제품 문서가 없습니다. 테스트 문서는 제품 목록에서 제외합니다.",
+    loading: "제품 사양을 불러오는 중…",
+    browse: "분류 탐색",
+    wikiHome: "위키 대문",
+    products: "제품 목록",
+    minimum: "최솟값",
+    maximum: "최댓값",
+    unknown: "미확인",
+    sourceDetails: "원문 설명",
+    caseFilterNote: "치수는 같은 구성 안에서 모두 일치해야 합니다. 배플 등 적용 조건을 확인하세요. 미확인 치수는 숫자 검색에서 제외합니다.",
+
     memoryFilterNote: "속도는 MT/s 단위로 개별 값을 선택합니다. 용량·속도·타이밍을 함께 고르면 같은 SKU에 모두 맞는 제품만 표시합니다. SKU 조합이 없는 다중 사양 제품은 조합 검색에서 제외됩니다.",
     skuCount: "SKU {count}개 · 조합 확인 가능",
     appTitle: "부품 비교",
@@ -51,6 +62,17 @@ const DICT = {
     noSpec: "비교할 스펙 정보가 없습니다.",
   },
   en: {
+    noProducts: "No public product articles yet. Test pages are excluded.",
+    loading: "Loading product specifications…",
+    browse: "Browse categories",
+    wikiHome: "Wiki home",
+    products: "Products",
+    minimum: "minimum",
+    maximum: "maximum",
+    unknown: "Unconfirmed",
+    sourceDetails: "Source details",
+    caseFilterNote: "Dimensions must match the same configuration. Check conditions such as the GPU baffle. Unconfirmed dimensions are excluded from numeric searches.",
+
     memoryFilterNote: "Select an exact transfer rate in MT/s. Capacity, speed and timings must match the same SKU. Multi-spec products without SKU combinations are excluded from combined searches.",
     skuCount: "{count} SKUs · combinations available",
     appTitle: "Part Comparison",
@@ -87,6 +109,17 @@ const DICT = {
     noSpec: "No spec data to compare.",
   },
   ja: {
+    noProducts: "公開製品の記事はまだありません。テスト記事は対象外です。",
+    loading: "製品仕様を読み込み中…",
+    browse: "カテゴリ一覧",
+    wikiHome: "ホーム",
+    products: "製品一覧",
+    minimum: "最小値",
+    maximum: "最大値",
+    unknown: "未確認",
+    sourceDetails: "原文の説明",
+    caseFilterNote: "寸法は同じ構成内で一致する必要があります。バッフル等の条件を確認してください。未確認の寸法は数値検索の対象外です。",
+
     memoryFilterNote: "速度はMT/s単位で選択します。容量・速度・タイミングは同じSKUに一致する製品のみ表示します。SKU情報のない複数仕様の製品は組み合わせ検索から除外します。",
     skuCount: "{count} SKU · 組み合わせ確認可能",
     appTitle: "パーツ比較",
@@ -123,6 +156,17 @@ const DICT = {
     noSpec: "比較できるスペック情報がありません。",
   },
   zh: {
+    noProducts: "暂无公开产品条目。测试页面不在产品列表中。",
+    loading: "正在加载产品规格…",
+    browse: "浏览分类",
+    wikiHome: "首页",
+    products: "产品列表",
+    minimum: "最小值",
+    maximum: "最大值",
+    unknown: "未确认",
+    sourceDetails: "原文说明",
+    caseFilterNote: "尺寸必须同时匹配同一配置。请确认挡板等条件。未确认尺寸不参与数值筛选。",
+
     memoryFilterNote: "按MT/s选择具体速率。容量、速率和时序必须匹配同一SKU。没有SKU组合信息的多规格产品不参与组合筛选。",
     skuCount: "{count} 个SKU · 可验证组合",
     appTitle: "配件对比",

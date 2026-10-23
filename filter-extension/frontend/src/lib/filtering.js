@@ -14,7 +14,19 @@ function matchesAttributes(item, tags, ranges) {
   return true;
 }
 
-export function matchesFilters(item, tagFilters = {}, rangeFilters = {}, skuFields = []) {
+export function matchesFilters(item, tagFilters = {}, rangeFilters = {}, skuFields = [], configFields = []) {
+  const tags = activeTags(tagFilters), ranges = activeRanges(rangeFilters);
+  const configSet = new Set(configFields);
+  const configTags = tags.filter(([f]) => configSet.has(f)), configRanges = ranges.filter(([f]) => configSet.has(f));
+  if (configTags.length || configRanges.length) {
+    if (!item.configurations?.some((row) => matchesAttributes(row, configTags, configRanges))) return false;
+  }
+  const remainingTags = Object.fromEntries(tags.filter(([f]) => !configSet.has(f)));
+  const remainingRanges = Object.fromEntries(ranges.filter(([f]) => !configSet.has(f)));
+  return matchesSkuFilters(item, remainingTags, remainingRanges, skuFields);
+}
+
+function matchesSkuFilters(item, tagFilters, rangeFilters, skuFields) {
   const tags = activeTags(tagFilters), ranges = activeRanges(rangeFilters);
   const fields = new Set(skuFields);
   if (!matchesAttributes(item, tags.filter(([f]) => !fields.has(f)), ranges.filter(([f]) => !fields.has(f)))) return false;
@@ -26,4 +38,15 @@ export function matchesFilters(item, tagFilters = {}, rangeFilters = {}, skuFiel
   // can answer one constraint, but do not establish a combined SKU specification.
   if (selectedFields.size > 1 && [...selectedFields].some((field) => (item.values?.[field] || item.tags?.[field] || []).length > 1)) return false;
   return matchesAttributes(item, skuTags, skuRanges);
+}
+
+/** Only comparable numeric columns exist in num; each price column fixes currency and basis. */
+export function sortItems(items, key, locale = "ko") {
+  return [...items].sort((a, b) => {
+    if (!key) return a.title.localeCompare(b.title, locale);
+    const av = a.num?.[key], bv = b.num?.[key];
+    if (!Number.isFinite(av)) return Number.isFinite(bv) ? 1 : a.title.localeCompare(b.title, locale);
+    if (!Number.isFinite(bv)) return -1;
+    return bv - av || a.title.localeCompare(b.title, locale);
+  });
 }

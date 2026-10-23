@@ -16,7 +16,8 @@
   </header>
 
   <div class="compare-table-wrap">
-    <table class="compare-table">
+    <table class="compare-table" style={`--compare-columns: ${items.length + (items.length < max ? 1 : 0)}`}>
+      <colgroup><col class="label-width" />{#each items as item (item.title)}<col class="spec-width" />{/each}{#if items.length < max}<col class="spec-width" />{/if}</colgroup>
       <thead>
         <tr>
           <th class="row-label corner">{t("model")}</th>
@@ -51,7 +52,11 @@
           <tr>
             <th class="row-label" scope="row">{row.label}</th>
             {#each items as item (item.title)}
-              <td>{item.spec?.[row.field] ?? "-"}</td>
+              <td><div>{item.spec?.[row.field] ?? t("unknown")}</div>
+                {#if item.details?.[row.field] && item.details[row.field] !== item.spec?.[row.field]}
+                  <details class="source-detail"><summary>{t("sourceDetails")}</summary><p>{item.details[row.field]}</p></details>
+                {/if}
+              </td>
             {/each}
             {#if items.length < max}<td class="add-col"></td>{/if}
           </tr>

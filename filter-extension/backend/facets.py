@@ -7,6 +7,7 @@ from collections import Counter
 
 from normalize import clean_text, distinct_values, numeric_ratio, parse_number
 from memory_specs import number_set
+from product_specs import MEMORY_FIELDS, BOARD_FIELDS, PRICE_FIELDS
 
 TAG_MAX = 30  # tag 패싯으로 만들 최대 distinct 수
 NUMERIC_THRESHOLD = 0.6  # 수치 비율 임계
@@ -59,7 +60,7 @@ def _values_for(field: str, items: list[dict]) -> list[str]:
 
 
 def build_field_plan(
-    td: dict | None, items: list[dict], override: dict | None
+    td: dict | None, items: list[dict], override: dict | None, *, template=""
 ) -> list[dict]:
     """필드별 위젯/라벨/단위 계획을 만든다.
 
@@ -81,6 +82,29 @@ def build_field_plan(
         label = ov.get("label") or td_params.get(field, {}).get("label") or field
         unit = ov.get("unit")
         widget = ov.get("widget")
+        if widget == "hidden":
+            continue
+        if field == "메모리 모듈 규격":
+            widget, ov = "tags", {"widget": "tags"}
+        if (
+            field in PRICE_FIELDS
+            or field == "사이즈"
+            and template == "Case"
+            or field == "크기"
+            and template == "GPU"
+        ):
+            widget = "search"
+            ov = {**ov, "widget": widget}
+        if field.startswith("price:"):
+            _, price_field, currency, basis = field.split(":")
+            label = f"{price_field} · {currency} · { {'launch':'출시', 'msrp':'권장 소비자가', 'retail':'판매가', 'unknown':'기준 미확인'}[basis]}"
+            unit, widget, ov = currency, "range", {"widget": "range"}
+        if field in MEMORY_FIELDS | BOARD_FIELDS | {
+            "제조사",
+            "칩셋제조사",
+            "칩셋 제조사",
+        }:
+            widget = "tags"
 
         values = _values_for(field, items)
         non_empty = [v for v in values if v and v.strip()]
@@ -120,7 +144,7 @@ def _looks_multi(values: list[str]) -> bool:
     return multi >= max(2, len(values) // 5)
 
 
-def item_attributes(plan: list[dict], fields: dict) -> dict:
+def item_attributes(plan: list[dict], fields: dict, normalized=None) -> dict:
     """한 제품의 표시문자열/수치/태그를 계획에 따라 계산한다."""
     display: dict[str, str] = {}
     num: dict[str, float] = {}
@@ -145,13 +169,24 @@ def item_attributes(plan: list[dict], fields: dict) -> dict:
                 num[field] = n
         elif widget == "tags":
             tags[field] = _split_multi(raw) if spec.get("multi") else [text]
+    if normalized:
+        num.update(normalized["num"])
+        tags.update(normalized["tags"])
+        values.update(normalized["values"])
+        display.update(normalized["display"])
+        for field in normalized["values"]:
+            if not normalized["values"][field]:
+                num.pop(field, None)
     return {"display": display, "num": num, "tags": tags, "values": values}
 
 
 def compute_facets(plan: list[dict], items: list[dict]) -> list[dict]:
     """계획 + 항목으로 최종 패싯(옵션/범위 포함) 목록을 만든다."""
     facets: list[dict] = []
-    attrs = [item_attributes(plan, it.get("fields", {})) for it in items]
+    attrs = [
+        item_attributes(plan, it.get("fields", {}), it.get("normalized"))
+        for it in items
+    ]
     for spec in plan:
         field = spec["field"]
         widget = spec["widget"]
@@ -165,7 +200,13 @@ def compute_facets(plan: list[dict], items: list[dict]) -> list[dict]:
             "number_set": spec.get("number_set", False),
         }
         if widget in ("range", "dimensions"):
-            nums = [a["num"][field] for a in attrs if field in a["num"]]
+            nums = [
+                value
+                for a in attrs
+                for value in a["values"].get(
+                    field, [a["num"][field]] if field in a["num"] else []
+                )
+            ]
             if not nums:
                 continue
             facet["min"] = min(nums)

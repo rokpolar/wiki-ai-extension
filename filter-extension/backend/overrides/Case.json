@@ -1,21 +1,81 @@
 {
   "label": "케이스",
   "fields": {
-    "사이즈": { "widget": "dimensions", "unit": "mm", "label": "크기" },
-    "부피": { "widget": "range", "unit": "L" },
-    "CPU 높이": { "widget": "range", "unit": "mm", "label": "CPU 쿨러 최대 높이" },
-    "GPU 크기": { "widget": "range", "unit": "mm", "label": "GPU 최대 길이" },
-    "PCIe 슬롯": { "widget": "range", "unit": "개" },
-    "메인보드 호환": { "widget": "tags", "multi": true },
-    "파워서플라이 호환": { "widget": "tags", "multi": true },
-    "수냉": { "widget": "tags", "multi": true },
-    "재질": { "widget": "tags", "multi": true }
+    "사이즈": {
+      "widget": "dimensions",
+      "unit": "mm",
+      "label": "크기"
+    },
+    "부피": {
+      "widget": "range",
+      "unit": "L"
+    },
+    "CPU 높이": {
+      "widget": "range",
+      "unit": "mm",
+      "label": "CPU 쿨러 최대 높이"
+    },
+    "GPU 크기": {
+      "widget": "range",
+      "unit": "mm",
+      "label": "GPU 최대 길이"
+    },
+    "PCIe 슬롯": {
+      "widget": "hidden"
+    },
+    "메인보드 호환": {
+      "widget": "tags",
+      "multi": true
+    },
+    "파워서플라이 호환": {
+      "widget": "tags",
+      "multi": true
+    },
+    "수냉": {
+      "widget": "tags",
+      "multi": true
+    },
+    "재질": {
+      "widget": "tags",
+      "multi": true
+    },
+    "제조사": {
+      "widget": "tags"
+    },
+    "GPU 높이": {
+      "widget": "range",
+      "unit": "mm"
+    },
+    "GPU 너비": {
+      "widget": "range",
+      "unit": "mm"
+    },
+    "GPU 슬롯": {
+      "widget": "range",
+      "unit": "슬롯"
+    },
+    "GPU 배플": {
+      "widget": "tags"
+    },
+    "케이스 구성": {
+      "widget": "tags"
+    }
   },
-  "card_tags": ["메인보드 호환"],
+  "card_tags": [
+    "메인보드 호환"
+  ],
   "card_metric": "부피",
   "spec_bars": [
-    { "field": "CPU 높이", "label": "CPU", "unit": "mm" },
-    { "field": "GPU 크기", "label": "GPU", "unit": "mm" }
+    {
+      "field": "CPU 높이",
+      "label": "CPU",
+      "unit": "mm"
+    },
+    {
+      "field": "GPU 크기",
+      "label": "GPU",
+      "unit": "mm"
+    }
   ],
   "sort_default": "부피"
 }

@@ -1,0 +1,1362 @@
+{
+  "captured_at": "2026-10-23",
+  "pages": [
+    {
+      "ns": 4,
+      "title": "Sffwiki:면책 조항",
+      "missing": true
+    },
+    {
+      "ns": 4,
+      "title": "Sffwiki:소개",
+      "missing": true
+    },
+    {
+      "ns": 4,
+      "title": "Sffwiki:개인정보처리방침",
+      "missing": true
+    },
+    {
+      "pageid": 1,
+      "ns": 0,
+      "title": "대문",
+      "revisions": [
+        {
+          "revid": 297,
+          "parentid": 262,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "<strong>sffwiki에 오신 것을 환영합니다.</strong>\n\n<s>회원가입 방법</s><br />\n\n\n\nAI로 문서 생성 및 수정하기 >> https://sffwiki.org/ai-extension/ (주의! 잘 안 될 수 있음)\n\n위키 문서 한눈에 보기>>  https://sffwiki.org/filter-extension/ (주의! 데이터가 별로 없음 )\n\n== 메모리 사양으로 찾기 ==\n[https://sffwiki.org/filter-extension/?g=DRAM 메모리 용량·속도·타이밍 필터 열기]\n\n메모리 제품군의 전송률은 <code>4800 / 5600 / 6000 MT/s</code>처럼 표시합니다. 여러 조건을 함께 고르면 같은 SKU에 일치하는 제품만 찾습니다. SKU 조합을 확인하지 못한 다중 사양 문서는 조합 검색에서 제외합니다.\n\n작성 방법은 [[틀:DRAM|메모리 사양·SKU 입력 안내]]를 참고하세요."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pageid": 12,
+      "ns": 0,
+      "title": "테스트 메인보드",
+      "revisions": [
+        {
+          "revid": 17,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{메인보드\n|이름 = ASUS ROG STRIX B760-A GAMING WIFI\n|소켓 = LGA1700\n|칩셋 = 인텔 B760\n|DDR 버전 = DDR5 (최대 7800+ MHz, OC)\n|사이즈 = ATX (305 × 244 mm)\n|전원부 = 14+1 페이즈 (DrMOS)\n|M.2 = M.2 슬롯 3개 (PCIe 4.0 ×4)\n|출시일 = 2023년 1월\n|가격 = 약 32만 원 (출시가 기준)\n}}\n\n'''ASUS ROG STRIX B760-A GAMING WIFI'''는 인텔 12·13·14세대 CPU를 지원하는 LGA1700 소켓의 ATX 폼팩터 메인보드이다. B760 칩셋과 DDR5 메모리, 14+1 페이즈 전원부, Wi-Fi 6E를 갖추어 중상급 게이밍 빌드에 자주 사용된다.\n\n== 개요 ==\n이 문서는 [[틀:Motherboard]] 틀의 동작을 확인하기 위해 만든 테스트 문서이다. 인포박스가 우측에 표시되고, `사진` 파라미터가 비어 있을 때 사진 행이 숨겨지는지 확인하기 위함이다.\n\n== 주요 특징 ==\n* '''소켓''': LGA1700 (인텔 12/13/14세대 호환)\n* '''메모리''': DDR5 4슬롯, 최대 192GB\n* '''확장 슬롯''': PCIe 5.0 ×16 1개, PCIe 4.0 ×4 M.2 3개\n* '''네트워크''': 2.5GbE LAN + Wi-Fi 6E\n\n[[분류:테스트]]\n[[분류:메인보드]]"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        },
+        {
+          "ns": 14,
+          "title": "분류:테스트"
+        }
+      ]
+    },
+    {
+      "pageid": 42,
+      "ns": 0,
+      "title": "Testcpu2",
+      "revisions": [
+        {
+          "revid": 151,
+          "parentid": 150,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU\n|이름=265k\n|제조사=intel\n|소켓 규격=lga\n|코어/스레드=10\n|기본클럭=3\n|최대클럭=4\n|L3캐시=5\n|TDP=100\n|공정=3\n|내장그래픽=yes\n|메모리 호환=ddr5\n|출시일=2026\n|출시가격=499\n}}\n==1. 개요==\n테스트1\n\n==2. 본문==\n테스트2\n\n==3. 여담==\n테스트3"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU"
+        }
+      ]
+    },
+    {
+      "pageid": 44,
+      "ns": 0,
+      "title": "Colorful RTX5070 mini",
+      "revisions": [
+        {
+          "revid": 77,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=GeForce RTX 5070\n|사진=\n|제조사=\n|칩셋제조사=\n|칩셋명=\n|클럭=2325MHz (Base) / 2557MHz (Boost)\n|코어 수=6144\n|메모리=12GB\n|메모리 버스=192bit\n|인터페이스=\n|크기=180 * 123 * 39.8mm\n|TDP=250W\n|권장 파워=650W\n|출시일=\n|출시가격=\n}}"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 48,
+      "ns": 0,
+      "title": "테스트",
+      "revisions": [
+        {
+          "revid": 84,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU\n|이름=Ryzen 7 7800X3D\n|제조사=AMD\n|소켓 규격=AM5\n|코어/스레드=8C/16T\n|기본클럭=4.2 GHz\n|최대클럭=5.0 GHz\n|L3캐시=96 MB\n|TDP=120W\n|공정=5nm\n|내장그래픽=Radeon Graphics\n|메모리 호환=DDR5\n}}\n== 개요 ==\nTestCPU — [[틀:CPU]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU"
+        }
+      ]
+    },
+    {
+      "pageid": 49,
+      "ns": 0,
+      "title": "TestCPU",
+      "revisions": [
+        {
+          "revid": 98,
+          "parentid": 85,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU\n|이름=Ryzen 7 7800X3D\n|제조사=AMD\n|소켓 규격=AM5\n|코어/스레드=8C/16T\n|기본클럭=4.2 GHz\n|최대클럭=5.0 GHz\n|L3캐시=96 MB\n|TDP=120W\n|공정=5nm\n|내장그래픽=Radeon Graphics\n|메모리 호환=DDR5\n}}\n== 개요 ==\nTestCPU — [[틀:CPU]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU"
+        }
+      ]
+    },
+    {
+      "pageid": 50,
+      "ns": 0,
+      "title": "TestGPU",
+      "revisions": [
+        {
+          "revid": 99,
+          "parentid": 86,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=GeForce RTX 4070 Super\n|제조사=ASUS\n|칩셋제조사=NVIDIA\n|칩셋명=AD104\n|클럭=2475 MHz\n|코어 수=7168\n|메모리=12 GB GDDR6X\n|메모리 버스=192-bit\n|인터페이스=PCIe 4.0 x16\n|크기=304mm\n|TDP=220W\n}}\n== 개요 ==\nTestGPU — [[틀:GPU]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 51,
+      "ns": 0,
+      "title": "TestMotherboard",
+      "revisions": [
+        {
+          "revid": 87,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{메인보드\n|이름=ROG STRIX B650E-I\n|소켓=AM5\n|칩셋=B650E\n|DDR 버전=DDR5\n|사이즈=Mini-ITX\n|전원부=8+2\n|M.2=2\n|출시일=2023\n|가격=350,000원\n}}\n== 개요 ==\n''TestMotherboard'' — [[틀:Motherboard]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        }
+      ]
+    },
+    {
+      "pageid": 64,
+      "ns": 0,
+      "title": "NVIDIA RTX A4000 D6 16GB",
+      "revisions": [
+        {
+          "revid": 102,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=NVIDIA Ampere\n|사진=\n|제조사=NVIDIA\n|칩셋제조사=NVIDIA\n|칩셋명=Ampere\n|클럭=\n|코어 수=6144\n|메모리=16 GB\n|메모리 버스=256-bit\n|인터페이스=PCI Express 4.0 x16\n|크기=110 x 240 mm\n|TDP=140 W\n|권장 파워=\n|출시일=\n|출시가격=\n}}\n\nNVIDIA Ampere 기반 GPU는 6144 CUDA 코어, 192 Tensor 코어, 48 RT 코어를 탑재하고 16 GB GDDR6 메모리(ECC)와 256‑bit 메모리 버스, 448 GB/초 대역폭을 제공한다. Single Precision 연산 성능은 19.2 TFLOPS이며 RT 코어 성능은 37.4 TFLOPS, Tensor 코어 성능은 153.4 TFLOPS에 달한다. Maxwell Architecture의 후속으로, 140 W TDP와 1×6‑핀 전원 커넥터, 4× DisplayPort 1.4a 인터페이스를 지원한다. 최대 5K 해상도(4×4096×2160 @120 Hz)까지의 다중 디스플레이를 지원하며, NVENC/NVDEC 엔진을 통해 1× 인코딩·1× 디코딩(±AV1) 기능을 제공한다. PCI Express 4.0 ×16 시스템 인터페이스를 통해 고속 데이터 전송이 가능하며, Active Thermal Solution이 장착되어 있다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 65,
+      "ns": 0,
+      "title": "MSI GeForce RTX5080 16G INSPIRE 3X OC",
+      "revisions": [
+        {
+          "revid": 104,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=INSPIRE\n|사진=\n|제조사=\n|칩셋제조사=\n|칩셋명=\n|클럭=\n|코어 수=\n|메모리=\n|메모리 버스=\n|인터페이스=\n|크기=288 x 112 x 50 mm\n|TDP=360W\n|권장 파워=850W\n|출시일=\n|출시가격=\n}}\n\nINSPIRE는 소형 폼 팩터(SFF) GeForce 그래픽 카드로, 현대적인 몬드리안 격자 디자인으로 현대 미술과 첨단 기술을 결합하여 창의성을 영감주고 생산성을 향상시킵니다. 이 카드는 고성능을 유지하면서도 작은 부피에 장착 가능하며, HDCP와 G‑SYNC 기술을 지원하고 DirectX 12 Ultimate, OpenGL 4.6, 최대 4대 디스플레이, 7680×4320 해상도를 지원합니다. 전력 소모는 360W이며, 권장 전원 공급 장치는 850W이며, 카드 크기는 288×112×50 mm, 무게는 950 g(패키지 1437 g)입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 86,
+      "ns": 0,
+      "title": "DAN C4-SFX",
+      "revisions": [
+        {
+          "revid": 153,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|사이즈=246 (H) x 166 (W) x 340 mm(D)\n|부피=13.88 L\n|CPU 높이=145 mm\n|수냉=240/280 mm radiator\n|GPU 크기=3.7 Slot, 138 mm height, 72 mm width, 336 mm length\n|PCIe 슬롯=3.7 Slot\n|메인보드 호환=Mini-ITX, DTX, Deep-ITX\n|파워서플라이 호환=SFX, SFX-L\n|사진=스크린샷_2026-06-24_오후_4.34.13.png\n}}\n\n== 개요 ==\nV2 케이스는 높이 246 mm, 가로 166 mm, 깊이 340 mm이며 부피 13.88 L, 무게 3 kg으로 V1(253 mm × 166 mm × 350 mm, 14.70 L)보다 작아졌습니다. 내부 구조가 수정되어 CPU 에어플로우 터널이 추가되고 상단 I/O가 전면 I/O로 변경되었습니다.\n\n== 특징 ==\n- **사이즈**: 246 (H) × 166 (W) × 340 (D) mm, 부피 13.88 L, 무게 3 kg.\n- **부피 감소**: V1 대비 약 6 % 감소.\n- **높이 감소**: 253 mm → 246 mm.\n- **I/O 위치 변경**: 상단 I/O → 전면 I/O.\n- **CPU 에어플로우 터널**: 내부 공기 흐름 설계 개선.\n- **마더보드 호환**: Mini-ITX, DTX, Deep-ITX.\n- **파워서플라이**: SFX, SFX‑L.\n- **GPU 지원**: 3.7 슬롯, 최대 336 mm 길이, 138 mm 높이, 72 mm 너비.\n- **워터쿨링**: 240/280 mm 라디에이터 지원.\n- **스토리지**: 2 × 2.5″ SSD/HDD.\n- **팬**: 2 × 120/140 mm 상단/후면, 1 × 92 mm 후면 팬.\n- **전면 포트**: 2 × USB 3.2 gen2 Type‑C (internal).\n- **재질**: 1.5 mm 알루미늄·1.2 mm 스틸.\n- **색상**: 아노다이드 블랙/실버 외관, 매트 블랙 내부."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 88,
+      "ns": 8,
+      "title": "미디어위키:Sidebar",
+      "revisions": [
+        {
+          "revid": 157,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "* navigation\n** mainpage|mainpage-description\n** Special:FormStart|새 문서 만들기 (양식)\n** recentchanges-url|recentchanges\n** randompage-url|randompage\n** helppage|help\n* SEARCH\n* TOOLBOX\n* LANGUAGES"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pageid": 91,
+      "ns": 0,
+      "title": "인텔 코어 Ultra7 270K Plus",
+      "revisions": [
+        {
+          "revid": 175,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU\n|이름=인텔 코어 Ultra 7 프로세서 270K Plus\n|제조사=인텔\n|소켓 규격=LGA1851\n|코어/스레드=24코어 24스레드 (P-코어 8개, E-코어 16개)\n|기본클럭=3.7GHz\n|최대클럭=5.5GHz\n|L3캐시=36MB\n|TDP=125-250W\n|공정=TSMC 3nm\n|내장그래픽=인텔 그래픽스(Xe LPG)\n|메모리 호환=DDR5-7200MHz\n|출시일=2026년 1분기\n|사진=스크린샷_2026-06-28_오후_7.02.44.png\n}}\n\n== 개요 ==\n인텔 코어 Ultra 7 프로세서 270K Plus는 코드네임 '''애로우 레이크 리프레시''' 기반의 데스크톱 PC용 고성능 프로세서이다. TSMC의 3nm 공정으로 제조되었으며, 새로운 LGA1851 소켓을 사용한다.\n\n== 제원 ==\n총 24개의 코어(성능 코어 8개, 효율 코어 16개)와 24개의 스레드를 탑재하였다. 기본 클럭은 3.7GHz이며, 최대 부스트 클럭은 5.5GHz에 달한다. 캐시 메모리는 L2 캐시 40MB와 L3 캐시(인텔 스마트 캐시) 36MB를 갖추고 있다.\n\n메모리는 DDR5-7200MHz 규격을 지원하며, 최대 256GB까지 확장이 가능하다. 또한 PCIe 5.0 및 4.0 인터페이스를 지원하여 빠른 데이터 전송 속도를 제공한다.\n\n== 주요 특징 ==\n* '''AI 가속 기능''': NPU(Neural Processing Unit)가 탑재되어 최대 13 TOPS의 연산 성능을 제공하며, 인텔 가우시안 및 뉴럴 액셀러레이터 3.5를 통해 AI 프로세싱을 지원한다.\n* '''그래픽 및 멀티미디어''': Xe LPG 그래픽 아키텍처 기반의 내장 그래픽이 탑재되었으며, 인텔 퀵싱크와 딥 러닝 부스트 기술을 지원한다.\n* '''연결성''': 최대 80/120Gbps 대역폭의 썬더볼트 5(Thunderbolt 5) 포트와 썬더볼트 4 기술을 통합 지원한다.\n* '''기타''': 인텔 XTU를 통한 코어 및 메모리 오버클럭이 가능하며, 4랭크 CUDIMM 메모리를 지원한다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU"
+        }
+      ]
+    },
+    {
+      "pageid": 96,
+      "ns": 0,
+      "title": "Colorful iGame RTX5050 Ultra OC 8GB",
+      "revisions": [
+        {
+          "revid": 185,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=iGame GeForce RTX 5050 Ultra W OC 8GB\n|제조사=iGame\n|칩셋제조사=NVIDIA\n|클럭=2317 MHz - 2647 MHz\n|메모리=8 GB\n|인터페이스=8pin\n|크기=314*135.2*50.4mm (with bracket), 300.5*120*50mm (without bracket)\n|권장 파워=550W\n|사진=7359.jpg\n}}\n\n== 개요 ==\n이 iGame GeForce RTX 5050 Ultra W OC 8GB는 3개의 링 모양 팬을 갖춘 냉각 시스템, 대면적 핀, 호화 열관을 특징으로 하는 고성능 그래픽 카드입니다. RGB 조명과 소가 디자인을 포함하고 있으며, 8GB GDDR6 메모리를 탑재하고 있습니다.\n\n== 특징 ==\n이 제품은 힙합 리듬(Hip-Hop Art), 소가 RGB(涂鸦RGB) 가벼운 효과, 소가 외관의 진한 색상과 일체형 RGB 조명, 그리고 소가 냉각기(嘻哈散热器)의 고효율 열 분산을 특징으로 합니다. 사양에 따르면, 코어 클럭은 2317 MHz에서 2572 MHz, 최대 클럭은 2317 MHz에서 2647 MHz까지 지원하며, 메모리는 GDDR6 8GB입니다. 전원 연결은 8핀 인터페이스를 사용하고, 550W 이상의 전원 공급 장치를 권장합니다. 크기는 300.5mm x 120mm x 50mm (브라켓 미포함)로, 3개의 DP 2.1b 출력 포트와 1개의 HDMI 2.1b 포트를 지원합니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 99,
+      "ns": 0,
+      "title": "Colorful iGame B850I MINI OC V14",
+      "revisions": [
+        {
+          "revid": 196,
+          "parentid": 191,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Motherboard\n|DDR 버전=DDR5\n|전원부=9+2+1 60A DrMOS\n|M.2=2\n|사진=7399.jpg\n|이름=B850I\n|칩셋=B850\n}}\n\n== 개요 ==\n이 문서는 주변신능력을 강조하는 마더보드의 특성을 설명합니다.\n\n== 특징 ==\n고속USB 접口: 전면 및 후면 5G, 10G, 20G 접口을 지원합니다.\nWi-Fi 7: 무선랜 접口과 블루투스 5.4를 지원합니다.\n5G 유선랜: 5G 유선랜 접口을 탑재했습니다.\nDIY 편의 설계: 무assembly가 용이하며 디버그 빛으로 이상 문제를 빠르게 확인할 수 있습니다.\n프리설치 I/O挡板: 설치 오류를 방지합니다.\n직접 장착 WIFI 안테나: 유지보수가 편리합니다.\n\n== 주요 사양 ==\n1*PCIe 5.0 x16合金插槽, 2*PCIe 5.0 x4, 2个M.2接口 (PCIe 5.0 x4), DDR5最高可超频至8800+MHz, 最大支持128 GB, 60A+ DrMOS 전원부, AMD 锐龙 7000、8000、9000系列处理器 지원\n\n== 갤러리 ==\n<gallery>\n파일:7403.jpg\n파일:7401.jpg\n파일:7397.jpg\n파일:7395.jpg\n</gallery>"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        }
+      ]
+    },
+    {
+      "pageid": 106,
+      "ns": 0,
+      "title": "LIAN LI A3-mATX",
+      "revisions": [
+        {
+          "revid": 202,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=A3-mATX\n|사이즈=(D) 443mm x (W) 194mm x (H) 321.5mm\n|부피=26.3L\n|재질=Steel\n|CPU 높이=Max 165mm\n|GPU 크기=Max 415mm\n|PCIe 슬롯=4\n|메인보드 호환=M-ATX/ITX\n|사진=스크린샷_2026-07-02_오후_11.02.04.png\n}}\n\n== 개요 ==\nA3-mATX (A3-mATX-WD) 모델은 블랙(목재 에디션) 컬러의 Micro Form Factor(MFF) 케이스로, 내부는 스틸 재질로 제작되었습니다. 가로 443mm, 세로 194mm, 높이 321.5mm(다리 제거 시 306mm)이며, 용량은 26.3L입니다. M-ATX 및 ITX 마더보드를 지원하며, ATX, SFX, SFX-L 전원 공급 장치를 최대 220mm까지 수용할 수 있습니다. 상단, 측면, 하단, 뒤쪽에 120mm 팬을 조합하여 최대 3개의 팬을 장착할 수 있고, 라디에이터는 상단 360/240mm, 측면 360/280/240mm, 하단 240mm까지 지원합니다. 2.5인치 SSD 2개와 2.5인치 SSD 1개 또는 3.5인치 HDD 1개를 장착할 수 있으며, GPU 길이는 최대 415mm, CPU 높이도는 최대 165mm까지 허용합니다. 4개의 확장 슬롯과 전면 I/O 포트(전원 버튼 1개, USB 3.0 타입-A 2개, USB 3.1 타입-C 1개, 마이크 1개, HD 오디오 1개)를 제공하고, 바닥 및 전면 먼지 필터 1개를 장착할 수 있습니다. 1년 보증이 제공됩니다.\n\n== 특징 ==\n* '''형식''': Micro Form Factor (MFF)\n* '''색상''': Black (Wood Edition)\n* '''재질''': Steel\n* '''부피''': 26.3L\n* '''차원''': (D) 443mm x (W) 194mm x (H) 321.5mm (다리 제거 시 306mm)\n* '''마더보드 호환''': M-ATX/ITX\n* '''전원 공급 장치 지원''': ATX/SFX/SFX-L (Max 220mm)\n* '''팬 지원''': 상단 3×120mm 또는 2×140mm, 측면 3×120mm 또는 2×140mm, 하단 3×120mm, 뒤 1×120mm\n* '''라디에이터 지원''': 상단 1×360/240mm, 측면 1×360/280/240mm, 하단 1×240mm\n* '''드라이브 지원''': 트레이 2×2.5\" SSD, 하단 1×2.5\" SSD 또는 1×3.5\" HDD\n* '''GPU 길이 제한''': 최대 415mm\n* '''CPU 높이 제한''': 최대 165mm\n* '''확장 슬롯''': 4개\n* '''I/O 포트''': 전원 버튼 1개, USB 3.0 TYPE-A 2개, USB 3.1 TYPE-C 1개, 마이크 1개, HD Audio 1개\n* '''먼지 필터''': 바닥 1개, 전면 1개\n* '''보증''': 1년"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 108,
+      "ns": 0,
+      "title": "G.Skill Z5i Mini-ITX",
+      "revisions": [
+        {
+          "revid": 204,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=Z5i\n|사이즈=307.5 x 190 x 417.5mm\n|재질=4mm Tempered Glass\n|CPU 높이=≤70mm\n|수냉=240mm, 280mm\n|GPU 크기=330mm (230mm w/ HDD installed)\n|PCIe 슬롯=3x PCIe\n|메인보드 호환=Mini-ITX\n|파워서플라이 호환=SFX\n|사진=스크린샷_2026-07-02_오후_11.04.11.png\n}}\n\n== 개요 ==\nZ5i Mini-ITX 케이스는 미니어처 form factor을 지원하는 compact 케이스로, Mini-ITX 메인보드와 호환되며 3x PCIe 슬롯, 최대 GPU 길이 330mm, 최대 CPU 쿨러 높이 70mm, 2.5인치 드라이브 베이에 2개, 2.5/3.5인치 변환 베이에 1개, 앞면 USB 3.0 포트 2개와 USB 3.1 Type‑C 포트 1개, 4mm 템pered glass 사이드 패널, ARGB 라이트닝을 지원합니다.\n\n== 특징 ==\n* Mini-ITX form factor 및 Mini-ITX 메인보드 호환\n* 3x PCIe 슬롯, 최대 GPU 길이 330mm (HDD 장착 시 230mm)\n* 최대 CPU 쿨러 높이 70mm\n* 앞면 2x USB 3.0, 1x USB 3.1 Type‑C 포트\n* 4mm 템pered glass 사이드 패널\n* ARGB 라이트닝 (3‑pin 5V RGB 커넥터)\n* 중량 5.8kg, 차원 307.5 x 190 x 417.5mm\n* 2년 보증"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 110,
+      "ns": 0,
+      "title": "Fractal Terra",
+      "revisions": [
+        {
+          "revid": 291,
+          "parentid": 206,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|사이즈=343 x 153 x 218 mm\n|CPU 높이=48 mm (Max GPU) / 77 mm (Max CPU-Cooler)\n|수냉=1x 120 mm\n|GPU 크기=길이 322 mm, 두께 72/62 mm\n|PCIe 슬롯=2개 (제품 페이지 기준)\n|메인보드 호환=mITX\n|파워서플라이 호환=SFX-L / SFX\n|사진=스크린샷_2026-07-02_오후_11.04.56.png\n|이름=Fractal Design Terra\n|제조사=Fractal Design\n|부피=10.4 L\n|재질=아노다이징 알루미늄, FSC 인증 호두나무\n}}\n\n== 개요 ==\n이 컴퓨터 케이스는 343 x 153 x 218 mm의 크기와 3.1 kg의 순중량을 가지고 있습니다. Fractal Design Terra는 Mini-ITX 규격의 10.4 L SFF 케이스로 아노다이징 알루미늄과 FSC 인증 호두나무 패널을 사용한다.<ref name=\"graphite\">[https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/ Fractal Design: Terra Graphite 제품 사양]</ref> PCIe 4.0 라이저 케이블이 기본 포함되며, 양쪽 측면 패널과 상단 패널은 공구 없이 열 수 있다. 운반 시 패널을 잠그는 기능도 갖췄다.<ref name=\"sheet\">[https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf Fractal Design: Terra Product Sheet, 주요 특징 및 일반 사양]</ref>\n\n== 특징 ==\n이 케이스는 5.25인치 드라이브 마운트를 0개, 확장 슬롯 2개를 지원합니다. 메인보드 호환은 mITX이며, 전원 공급 형식은 SFX-L / SFX입니다. 전면 인터페이스는 USB Type-C 20Gbps(USB 3.2 Gen 2x2), USB Type-A 5Gbps(USB 3.0), 전원 버튼을 포함합니다. 총 팬 마운트는 1개 120 mm이며, 앞 팬 0개, 뒤 팬 0개, 아래 팬 1개 120 mm로 구성되어 있습니다. 측면 라디에이터는 1개 120 mm(200 mm GPU 및 SSD 없을 경우 121 mm 폭), 파워서플라이 최대 길이는 130 mm, 메인보드 브라켓은 가변 30 mm입니다. GPU 최대 길이 322 mm, 최대 너비는 높이 131 mm 이하 시 72 mm, 131-145 mm 시 62 mm, 최대 높이는 145 mm입니다. CPU 쿨러 최대 높이는 48 mm(Max GPU) / 77 mm(Max CPU-Cooler)입니다. 메인보드 스파인은 가변적이며, GPU 너비 증가는 CPU 쿨러 높이 감소와 상반되며, GPU 최대 너비는 높이 의존적입니다.<ref name=\"sheet\" />\n\n제조사 제품 페이지는 확장 슬롯 2개로 표기하지만, 제품 시트는 GPU 공간 최대 구성에서 3개, CPU 쿨러 공간 최대 구성에서 2개로 구분한다.<ref name=\"graphite\" /><ref name=\"sheet\" /> 120 mm 라디에이터를 설치하면 GPU 길이는 최대 200 mm로 제한된다. 스파인 위치가 CPU 쿨러 공간 최대일 때 GPU 두께는 높이 131 mm 이하에서 최대 43 mm, 높이 131~145 mm에서 최대 33 mm이다.<ref name=\"compat\">[https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support Fractal Design Support: Terra CPU cooler/GPU support]</ref>\n\n=== 색상 옵션 ===\n{| class=\"wikitable\"\n! 색상 !! SKU !! 제조사 색상 표기 !! 출처\n|-\n| Graphite || FD-C-TER1N-01 || Black || <ref name=\"graphite\" />\n|-\n| Silver || FD-C-TER1N-02 || Silver || <ref name=\"silver\">[https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/ Fractal Design: Terra Silver 제품 사양]</ref>\n|-\n| Jade || FD-C-TER1N-03 || Green || <ref name=\"jade\">[https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/ Fractal Design: Terra Jade 제품 사양]</ref>\n|}\n\n== 각주 ==\n<references />"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 112,
+      "ns": 0,
+      "title": "Fractal Ridge",
+      "revisions": [
+        {
+          "revid": 208,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|사이즈=Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)\n|재질=Steel side panels\n|CPU 높이=70 mm\n|GPU 크기=325 mm (SSD 장착 시) / 335 mm (비 SSD), 125 mm (상단 팬 설치 시) / 137 mm (미설치), 57 mm (2×140 mm 팬 설치 시) / 82 mm (사이드 팬 미설치)\n|PCIe 슬롯=3-slot\n|메인보드 호환=m-ITX\n|파워서플라이 호환=SFX, SFX-L\n|사진=스크린샷_2026-07-02_오후_11.06.25.png\n}}\n\n== 개요 ==\n이 케이스는 2.5\" 드라이브 4개와 5.25\" 드라이브 0개를 지원하며, 3개의 확장 슬롯을 제공한다. m-ITX 마더보드와 SFX, SFX-L 전원 공급을 호환한다. 전면 인터페이스는 USB 3.1 Gen 2 Type‑C 1개, USB 3.0 2개, 오디오/마이크 콤보 잭, 전원 버튼, 전원 LED를 포함한다. 총 팬 마운트는 2×120/140 mm와 3×80 mm이며, 사이드 팬 2×120/140 mm(2×PWM Aspect 140 mm 포함), 상단 팬 3×80 mm(미포함), 측면 라디에이터 120 mm(길이 175 mm 이하 GPU 장착 시) 또는 280 mm(GPU 미장착 시)이다. 파워서플라이 최대 길이는 SFX‑L 130 mm이며, GPU 최대 길이는 SSD 장착 시 325 mm, 비 SSD 장착 시 335 mm, 최대 높이 125 mm(상단 팬 설치 시) 또는 137 mm(미설치), 최대 두께 57 mm(2×140 mm 팬 설치 시) 또는 82 mm(사이드 팬 미설치)이다. CPU 쿨러 최대 높이 70 mm이며, 케이스 무게는 4.3 kg이다.\n\n== 특징 ==\n* 전면 인터페이스: USB 3.1 Gen 2 Type‑C 1개, USB 3.0 2개, 콤보 오디오/마이크 잭, 전원 버튼, 전원 LED\n* 팬 구성: 사이드 팬 2×120/140 mm(2×PWM Aspect 140 mm 포함), 상단 팬 3×80 mm(미포함), 총 팬 마운트 2×120/140 mm + 3×80 mm\n* GPU 사양: 길이 325 mm(SSD 장착 시) 또는 335 mm(비 SSD), 높이 125 mm(상단 팬 설치 시) 또는 137 mm(미설치), 두께 57 mm(2×140 mm 팬 설치 시) 또는 82 mm(사이드 팬 미설치)\n* 메인보드 호환: m-ITX\n* 파워서플라이 호환: SFX, SFX‑L\n* 케이스 크기: Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm(발 foot 제외 355 × 375 × 94.6 mm)\n* 무게: 4.3 kg\n* 재질: Steel side panels"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 113,
+      "ns": 0,
+      "title": "ASUS TUF Gaming B850-PLUS WIFI",
+      "revisions": [
+        {
+          "revid": 209,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Motherboard\n|이름=ASUS TUF Gaming B850-PLUS WIFI\n|소켓=AM5\n|칩셋=B850\n|DDR 버전=DDR5\n|사이즈=30.5×24.4 cm\n|M.2=3\n}}\n\n== 개요 ==\n이 문서는 ASUS TUF Gaming B850-PLUS WIFI 메인보드를 소개합니다. AMD 소켓 AM5를 사용하며 B850 칩셋을 탑재하고 DDR5 메모리 지원을 제공합니다. ATX 규격 사이즈(30.5×24.4 cm)와 3개의 M.2 슬롯, 9개의 USB A 포트, 1개의 USB C 포트를 포함하고 있습니다. PCIe 5.0 x16 슬롯을 통해 최신 그래픽 카드와 고속 스토리지를 연결할 수 있으며, 2.5Gbps LAN과 Wi‑Fi, Bluetooth 기능을 지원합니다.\n\n== 특징 ==\n* 소켓: AM5\n* 칩셋: B850\n* 메모리: DDR5 (지원 용량 및 속도 등 상세 내용은 별도 문서 참고)\n* 사이즈: 30.5 × 24.4 cm (ATX)\n* M.2 슬롯: 3개\n* USB A 포트: 9개\n* USB C 포트: 1개\n* 확장 슬롯: PCIe 5.0 x16\n* 네트워크: 2.5Gbps LAN, Wi‑Fi, Bluetooth"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        }
+      ]
+    },
+    {
+      "pageid": 115,
+      "ns": 0,
+      "title": "MSI MPG B850I 엣지 TI WIFI",
+      "revisions": [
+        {
+          "revid": 212,
+          "parentid": 211,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Motherboard\n|이름=MSI MPG B850I EDGE TI WIFI\n|소켓=AM5\n|칩셋=AMD B850\n|DDR 버전=DDR5\n|사이즈=170mm x 170mm\n|전원부=8+2+1 페이즈 (720A)\n|M.2=2\n|사진=스크린샷_2026-07-04_오후_4.14.49.png\n}}\n\n== 개요 ==\nMSI MPG B850I EDGE TI WIFI는 AMD AM5 소켓을 지원하는 Mini-ITX form factor motherboard로, DDR5 메모리와 PCIe 5.0 x16 슬롯을 제공한다.\n\n== 칩셋 및 소켓 ==\n이 motherboard는 AMD B850 칩셋을 사용하며, AMD AM5 소켓을 통해 Ryzen 9000/8000/7000 시리즈 프로세서를 지원한다.\n\n== 메모리 ==\nDDR5 메모리를 2개 슬롯에 장착할 수 있으며, 최대 용량은 128GB이며, 메모리 속도는 DDR5 10000~5600 (OC) MT/s / 5600~4800 (JEDEC) MT/s로, Ryzen 9000 시리즈는 1DPC 1R 8200+ MT/s, 1DPC 2R 8000+ MT/s를 지원한다.\n\n== 확장 슬롯 ==\nPCIe 5.0 x16 슬롯 1개를 기본 제공하고, M.2 슬롯 2개를 포함하여 PCIe 5.0 x4와 PCIe 4.0 x4 슬롯을 지원한다.\n\n== 저장장치 ==\nM.2 슬롯 2개와 SATA3 포트 4개를 지원한다.\n\n== 연결 포트 ==\n후면에는 HDMI 2.1, USB 20Gbps Type‑C 1개, USB 10Gbps Type‑A 3개, USB 10Gbps Type‑C 1개, USB 5Gbps Type‑A 4개, USB 2.0 2개, RJ‑45 유선랜, S/PDIF, 오디오 잭 등이 배치되어 있다.\n\n== 전원부 ==\n8+2+1 페이즈 전원부 설계로, 각 페이즈당 90A이며, 총 Vcore 출력 720A를 제공한다.\n\n== 사운드 ==\nRealtek ALC4080 오디오 칩셋을 탑재하여 8채널 7.1 surround sound와 Audio Boost 5 기능을 제공한다.\n\n== 기타 ==\nMini-ITX 폼팩터(170mm x 170mm) 크기, UEFI BIOS, SPS DrMOS, 전원부 방열판, M.2 히트싱크, 일체형 IO 실드 등을 특징으로 한다.\n\n== 정리 ==\n\nMSI MPG B850I EDGE TI WIFI는 AMD AM5 소켓을 지원하는 Mini-ITX form factor motherboard로, DDR5 메모리와 PCIe 5.0 x16 슬롯을 제공한다. 이 motherboard는 AMD B850 칩셋을 사용하며, AMD AM5 소켓을 통해 Ryzen 9000/8000/7000 시리즈 프로세서를 지원한다.\n\nDDR5 메모리를 2개 슬롯에 장착할 수 있으며, 최대 용량은 128GB이며, 메모리 속도는 DDR5 10000~5600 (OC) MT/s / 5600~4800 (JEDEC) MT/s로, Ryzen 9000 시리즈는 1DPC 1R 8200+ MT/s, 1DPC 2R 8000+ MT/s를 지원한다. PCIe 5.0 x16 슬롯 1개를 기본 제공하고, M.2 슬롯 2개를 포함하여 PCIe 5.0 x4와 PCIe 4.0 x4 슬롯을 지원한다. M.2 슬롯 2개와 SATA3 포트 4개를 지원한다. 후면에는 HDMI 2.1, USB 20Gbps Type‑C 1개, USB 10Gbps Type‑A 3개, USB 10Gbps Type‑C 1개, USB 5Gbps Type‑A 4개, USB 2.0 2개, RJ‑45 유선랜, S/PDIF, 오디오 잭 등이 배치되어 있다.\n\n8+2+1 페이즈 전원부 설계로, 각 페이즈당 90A이며, 총 Vcore 출력 720A를 제공한다. Realtek ALC4080 오디오 칩셋을 탑재하여 8채널 7.1 surround sound와 Audio Boost 5 기능을 제공한다. Mini-ITX 폼팩터(170mm x 170mm) 크기, UEFI BIOS, SPS DrMOS, 전원부 방열판, M.2 히트싱크, 일체형 IO 실드 등을 특징으로 한다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        }
+      ]
+    },
+    {
+      "pageid": 117,
+      "ns": 0,
+      "title": "LAOPENG LP-P6",
+      "revisions": [
+        {
+          "revid": 215,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=LP-P6 V2\n|사이즈=234x108x232mm\n|재질=6061铝合金\n|CPU 높이=82mm\n|GPU 크기=4060LP/5060LP\n|메인보드 호환=ITX/DTX\n|파워서플라이 호환=Flex 1U 170mm\n|사진=7498.jpg\n}}\n\n== 개요 ==\nLP-P6 V2는 234 mm × 108 mm × 232 mm 크기의 미니塔型 케이스로, 5.8 L 용량과 1.8 kg 무게를 갖춘 6061 알루미늄 합금으로 제작되었습니다. 표면은 150 배 모래blast 안odizing 처리되어 있으며, ITX/DTX 메인보드와 82 mm 고도 CPU 쿨러를 지원합니다.\n\n== 특징 ==\n* 메인보드 유형: ITX/DTX 지원  \n* CPU cooler: 최대 82 mm 높이, 호환 가능한 쿨러로는 레일 AXP120X67, 구주 AN600, 아스트 IS-67‑XT 등 12025 mm 두께 쿨러도 가능  \n* GPU 지원: 반높판 카드(4060 시리즈) 및 5060 시리즈, 5060LP는 장착 불가  \n* 전원: Flex 1U 전원 170 mm 이내, 전원선은 기본적으로 정방향, 일부는 역방향 필요  \n* 팬: 상단 9215 × 1, 후면 4030 × 3, 8025 팬 2개 장착 가능 (GPU 장착 시)  \n* 저장: 상단 팬 아래 2 × 2.5 인치 SSD(7 mm 이하) 및 GPU 밑 2 × 2.5 인치 SSD 지원  \n* 케이스 부품: 1U 전원 연장선(정방향 기본, 일부 역방향 필요), 구리 테일, 전원 브래킷, 케이스 발판, 케이블 ties, 케이블 정리용 블랙 케이블 등  \n* 배선 길이: 정방향 설치 시 CPU 33 cm, 메인보드 17 cm, GPU 7 cm(16.5 cm 여유); 역방향 설치 시 CPU 41 cm, 메인보드 26 cm, GPU 9 cm"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 119,
+      "ns": 0,
+      "title": "LAOPENG LP-P8",
+      "revisions": [
+        {
+          "revid": 217,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=LP-P8\n|사이즈=330x170x262mm\n|부피=14.6L\n|재질=6061铝合金\n|CPU 높이=137mm 이하\n|수냉=미지원\n|GPU 크기=310mm x 58mm x 30mm\n|메인보드 호환=ITX 17x17cm\n|파워서플라이 호환=SFX/SFX-L\n|사진=7501.jpg\n}}\n\n== 개요 ==\nLP-P8은 콤팩트한 미니タ워 케이스로, 내구성 있는 알루미늄 소재로 제작되어 안정적인 구조를 제공합니다. ITX 보드를 지원하고, 다양한 CPU 쿨러와 GPU를 장착할 수 있어 고성능 시스템 구축에 적합합니다.\n\n== 특징 ==\n전면 및 후면 팬을 조합하여 풍부한 통풍을 확보하고, SSD 확장을 통해 저장 용량을 증설할 수 있습니다. 고효율 전원 공급 장치와 HIFI급 구리 배관이 탑재되어 전력 안정성을 높였습니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 121,
+      "ns": 0,
+      "title": "ARSYLID M24 pro",
+      "revisions": [
+        {
+          "revid": 219,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=M24 프로\n|제조사=ARSYLID\n|사이즈=193mm x 115mm x 240mm\n|부피=5L\n|재질=SGCC\n|CPU 높이=≤47mm\n|GPU 크기=≤190*44*150mm\n|PCIe 슬롯=더블 리버스 18.5cm\n|메인보드 호환=ITX (170mm x 170mm)\n|파워서플라이 호환=FLEX (170x81.5x40.5mm)\n|사진=7530.jpg\n}}\n\n== 개요 ==\nARSYLID M24 프로는 5L 용량의 미니 컴퓨터 케이스로, SGCC 소재로 제작되어 휴대성과 강인함을 겸비한다. ITX 마더보드와 FLEX 파워서플라이, 2.5인치 하드 디스크 2개를 지원하며, 풀속도 Type-C 전면 인터페이스를 제공한다.\n\n== 특징 ==\n이 케이스는 다양한 부품 호환성을 제공한다. ITX 마더보드와 FLEX 파워서플라이, 2.5인치 스토리지, GPU 길이 190mm 이하, CPU 쿨러 높이 47mm 이하를 지원한다. 전면에는 풀속도 Type-C와 USB3.0 포트가 내장되어 있다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 123,
+      "ns": 0,
+      "title": "LIAN LI DAN B4-mATX",
+      "revisions": [
+        {
+          "revid": 221,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=B4-mATX\n|부피=21.3 L\n|출시일=2026년 6월 26일\n|CPU 높이=168 mm\n|GPU 크기=358 mm (14.1 인치)\n|PCIe 슬롯=4\n|메인보드 호환=Micro ATX, M-ATX, Mini-ITX\n|파워서플라이 호환=ATX, SFX\n|사진=스크린샷_2026-07-06_오후_11.27.00.png\n}}\n\n== 개요 ==\n이 제품은 초소형 mATX 케이스로, 소형 메인보드를 지원하고, 장대한 길이의 GPU를 지원하며, 전원공급장치를 모두 지원한다. 가로형과 세로형 레이아웃을 모두 지원하여, 세로 배치 시 책상 면적을 크게 절감할 수 있다. 전면 패널은 메쉬 또는 원목 마감 중 선택 가능하고, 블랙·화이트 색상으로 제공된다.\n\n== 특징 ==\n* 다수의 PCIe 슬롯을 지원하고, 장대한 길이의 GPU도 안정적으로 장착할 수 있다.\n* CPU 쿨러 높이 지원이 우수하여, 일반 및 측면 브래킹 모두에 적합한 높이를 제공한다.\n* 하단에 3.5인치 HDD 1개와 2.5인치 SSD 1개를, 전면에도 2.5인치 SSD 1개를 추가로 장착할 수 있다.\n* 상단 120 mm 팬 2개가 사전 설치되어 있으며, 총 9개 팬(상단·측면·하단·후면·전면)까지 지원을 받는다.\n* 탈착식 상단 브래킷으로 케이블 정리 및 팬 설치를 간편하게 하고, 탈착식 전면 브래킹으로 대형 GPU 설치를 용이하게 한다.\n* 수직형 AeroDeck 옵션을 추가하면 최대 3개의 120 mm 팬 또는 2개의 140 mm 팬을 장착해 GPU 냉각 성능을 향상시킬 수 있다.\n* 출시일은 2026년 6월 26일이며, 가격은 모델에 따라 약 10만~13만 원 수준이다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 125,
+      "ns": 0,
+      "title": "ASROCK B850i Lightning WiFi",
+      "revisions": [
+        {
+          "revid": 223,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Motherboard\n|이름=ASRock B850M Pro RS\n|소켓=AM5\n|칩셋=AMD B850\n|DDR 버전=DDR5\n|사이즈=6.7-in x 6.7-in (17.0 cm x 17.0 cm)\n|전원부=10+1+1 전원 부, 110A SPS for VCore\n|M.2=PCIe Gen5x4 (M2_1), PCIe Gen4x4 (M2_2), 2230 Key E (Wi‑Fi)\n|사진=스크린샷_2026-07-07_오후_10.37.37.png\n}}\n\n== 개요 ==\n이 문서는 ASRock B850M Pro RS Mini‑ITX motherboard에 대한 내용입니다. AMD Socket AM5와 AMD B850 칩셋을 사용하며 DDR5 메모리를 지원하고, PCIe Gen5와 고속 저장 장치를 제공합니다.\n\n== 특징 ==\n* 뛰어난 생산성: PCIe Gen5 슬롯과 Dual Channel DDR5를 통해 고성능 작업 환경을 구현합니다.\n* Rock‑Solid Durability: 10+1+1 전원 설계와 110A SPS VCore 설계, 확장 히트싱크 아머로 안정적인 전력 전달을 지원합니다.\n* 초고속 게임: Killer 2.5G LAN, 802.11ax Wi‑Fi 6E 모듈, ASRock 라이트닝 게이밍 포트와 4K 120 Hz HDMI 2.1 출력을 제공합니다.\n* 유연한 I/O: 후면 2× USB 3.2 Gen2 Type‑A, 1× USB 3.2 Gen2 Type‑C, DP‑alt 모드, 2.5 GbE LAN, 광학 SPDIF, Bluetooth 5.2 및 2×2 안테나를 포함합니다.\n* 고급 저장: M.2 Blazing Socket (M2_1) PCIe Gen5 x4, Hyper M.2 Socket (M2_2) PCIe Gen4 x4, SATA III 6 Gb/s 포트 2개와 RAID 0/1/10 지원.\n* 편리한 BIOS 업데이트: BIOS Flashback 버튼과 ASRock 자동 드라이버 설치 프로그램을 통해 손쉬운 펌웨어 관리.\n* 소프트웨어: ASRock 마더보드 유틸리티, Killer 컨트롤 센터, Polychrome SYNC RGB 제어 등.\n* 크기: Mini‑ITX 6.7 in × 6.7 in (17.0 cm × 17.0 cm), 8‑layer PCB.\n* 지원 OS: Microsoft Windows 10 64‑bit, Windows 11 64‑bit.\n* 인증: FCC, CE, ErP/EuP."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        }
+      ]
+    },
+    {
+      "pageid": 127,
+      "ns": 0,
+      "title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+      "revisions": [
+        {
+          "revid": 225,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Motherboard\n|이름=ASUS ROG STRIX Z890-I GAMING WIFI\n|칩셋=Intel Z890\n|DDR 버전=DDR5\n|사이즈=Mini-ITX, 17 cm x 17 cm\n|전원부=24-pin ATX, 8-pin CPU power\n|M.2=2 x M.2 (Key M) slots, PCIe 5.0 x4\n|사진=스크린샷_2026-07-07_오후_10.41.21.png\n}}\n\n== 개요 ==\n이 문서는 ASUS ROG STRIX Z890-I GAMING WIFI 메인보드의 개요와 특징을 정리한 것이다. 소형 폼팩터를 채택하고 최신 칩셋을 사용해 고속 메모리와 다양한 연결 옵션을 제공한다.\n\n== 특징 ==\n* 칩셋: 최신 Intel 칩셋을 사용해 최신 프로세서와 호환된다.\n* 메모리: 고속 메모리 슬롯을 지원한다.\n* 저장 장치: 고속 NVMe 슬롯이 제공되어 저장 성능을 높인다.\n* 확장 슬롯: 고성능 PCIe 슬롯이 탑재되어 확장 카드를 연결할 수 있다.\n* 그래픽 출력: HDMI와 Thunderbolt 포트가 있어 고해상도 영상 출력이 가능하다.\n* 네트워크: 고속 유선과 무선 연결 기능을 제공한다.\n* USB 포트: 다양한 속도의 USB 포트가 후면과 전면에 배치되어 있다.\n* 오디오: 고품질 DAC와 특수 오디오 기술이 적용되어 청음 환경을 제공한다.\n* 전원부: 메인 전원 커넥터와 CPU 전원 커넥터, 팬 헤더가 포함된다.\n* 기타: BIOS 플래시백, Q‑LED 표시등, RGB 조명 및 전용 소프트웨어가 제공된다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        }
+      ]
+    },
+    {
+      "pageid": 130,
+      "ns": 0,
+      "title": "Fractal North",
+      "revisions": [
+        {
+          "revid": 228,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|사이즈=447 x 215 x 469 mm\n|재질=메시, 스틸\n|CPU 높이=145 mm (팬 브래킷) / 170 mm (와/o)\n|GPU 크기=355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)\n|PCIe 슬롯=7\n|메인보드 호환=ATX / mATX / Mini-ITX\n|파워서플라이 호환=ATX\n|사진=7557.jpg\n}}\n\n== 개요 ==\n이 케이스는 ATX 규격을 따르며, ATX, mATX, Mini-ITX 메인보드를 지원한다. 전면에는 USB‑C 3.1 Gen 2 포트와 USB 3.0 포트, 오디오·마이크 단자가 배치되어 있다. 풍량과 냉각을 위해 다양한 팬 마운트와 라디에이터 마운트 옵션을 제공한다.\n\n== 특징 ==\n* 상단, 후면, 사이드에 다양한 팬 크기의 팬을 추가로 설치할 수 있는 유연한 구성을 지원한다.\n* 전면 라디에이터는 최대 길이까지 확장 가능하고, 상단과 후면에도 라디에이터 마운트가 가능하다.\n* 그래픽카드 길이는 전면 팬과 라디에이터 구성에 따라 충분히 큰 모델을 수용한다.\n* CPU 쿨러 높이는 팬 브래킹을 사용하면 충분한 여유를 제공한다.\n* 전원 공급 장치는 1베이와 2베이 HDD 마운트를 모두 지원한다.\n* 케이스 무게는 가벼운 편이며, 좌측 면판은 메시 소재, 우측 면판은 스틸로 제작되어 디자인과 내구성을 겸비한다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 132,
+      "ns": 0,
+      "title": "ASUS ROG STRIX X870-I GAMING WIFI",
+      "revisions": [
+        {
+          "revid": 230,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Motherboard\n|이름=ASUS ROG Strix X870E Gaming WiFi\n|소켓=AM5\n|칩셋=AMD X870\n|DDR 버전=DDR5\n|사이즈=6.7 x 6.7 inch (17 cm x 17 cm)\n|전원부=24‑pin 메인 전원, 8‑pin +12 V CPU 전원\n|M.2=M.2 슬롯을 지원한다\n|사진=스크린샷_2026-07-10_오전_10.15.47.png\n}}\n\n== 개요 ==\n이 ASUS ROG Strix X870E Gaming WiFi motherboard는 Mini‑ITX 규격으로, AMD Ryzen 7000·8000·9000 시리즈 데스크톱 프로세서(소켓 AM5)와 AMD X870 칩셋을 지원한다. DDR5 메모리 슬롯을 포함하고 고속 저장 장치용 M.2 슬롯, SATA 포트, 풍부한 USB 포트와 2.5Gb Ethernet, Wi‑Fi 7·Bluetooth 5.4 기능을 제공한다. AI 오버클럭, Aura Sync, ROG 전용 소프트웨어 등이 탑재되어 게이머와 하이브리드 사용자에게 최적의 성능을 제공한다.\n\n== 특징 ==\n* '''소켓''' : AM5\n* '''칩셋''' : AMD X870\n* '''메모리''' : DDR5, 대용량 메모리 지원\n* '''M.2''' : M.2 슬롯을 지원한다\n* '''전원부''' : 24‑pin 메인 전원 및 8‑pin +12 V CPU 전원 헤더가 내장되어 있다\n* '''USB''' : 리어와 프론트 포트를 포함한 다양한 USB 연결 옵션 제공\n* '''네트워크''' : Intel 2.5Gb Ethernet와 Wi‑Fi 7·Bluetooth 5.4 지원\n* '''확장 슬롯''' : PCIe 5.0 x16 또는 PCIe 4.0 x16 슬롯 1개를 제공한다\n* '''오디오''' : ESS Sabre9260Q DAC와 ROG Hyper‑Grounding 기술 적용\n* '''쿨링''' : M.2 히트싱크와 알루미늄 백플레이트, 전용 팬 헤더 3개 포함\n* '''특수 기능''' : BIOS FlashBack, Q‑LED, Q‑Design (M.2 Q‑Latch, PCIe Slot Q‑Release Slim 등) 및 Aura Sync 지원"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        }
+      ]
+    },
+    {
+      "pageid": 134,
+      "ns": 0,
+      "title": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "revisions": [
+        {
+          "revid": 233,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=NVIDIA Blackwell\n|제조사=NVIDIA Corporation\n|칩셋제조사=TSMC\n|칩셋명=Blackwell\n|코어 수=24,064\n|메모리=96 GB GDDR7 (ECC)\n|메모리 버스=512-bit\n|인터페이스=PCI Express 5.0 x16\n|크기=137 × 305 mm (Extended height, Dual Slot)\n|TDP=600 W\n|권장 파워=600 W\n|출시일=2025년 3월\n|사진=Screenshot_2026-08-05_at_19-10-28_thumb-pro6000-workstation.png_PNG_이미지_498x435_픽셀_.png\n}}\n\n== 개요 ==\nNVIDIA Blackwell 아키텍처를 기반으로 한 고성능 GPU로, 최첨단 제조 공정과 대용량 트랜지스터를 통해 뛰어난 연산 효율을 제공한다. 대용량 메모리와 고속 버스, 다양한 출력 포트를 지원하여 멀티모니터 환경과 복잡한 워크로드를 원활히 처리한다. 전력 관리 기능을 통해 시스템 요구에 맞게 전력을 조정할 수 있다. 듀얼 슬롯 형태와 경량 디자인으로 서버 및 워크스테이션에 적합하다.\n\n== 특징 ==\n* Blackwell 아키텍처와 최신 공정으로 높은 트랜지스터 밀도와 전력 효율 구현\n* 대용량 메모리와 고속 버스 구조로 복잡한 연산 및 대용량 데이터 처리에 유리\n* 다양한 출력 포트를 통해 멀티모니터 환경을 자유롭게 구성 가능\n* 전력 조절 가능한 설계로 시스템 전원 요구에 유연하게 대응\n* 듀얼 슬롯 형태와 경량 디자인으로 서버 및 워크스테이션에 최적화"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 136,
+      "ns": 0,
+      "title": "NVIDIA RTX PRO 5000 48GB Blackwell",
+      "revisions": [
+        {
+          "revid": 235,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=NVIDIA Blackwell\n|제조사=NVIDIA Corporation\n|칩셋제조사=TSMC\n|칩셋명=Blackwell\n|코어 수=14,080\n|메모리=48 GB GDDR7 with ECC\n|메모리 버스=512-bit\n|인터페이스=PCIe 5.0 x16\n|크기=112 x 267 mm\n|TDP=300W\n|출시일=25/07\n|사진=Screenshot_2026-08-05_at_19-13-58_thumb-pro5000-1.png_PNG_이미지_498x435_픽셀_.png\n}}\n\n== 개요 ==\nNVIDIA Blackwell GPU는 Blackwell 아키텍처를 기반으로 TSMC 4N 공정에서 제작된 고성능 그래픽 처리 장치로, 대용량 메모리와广泛의 출력 포트를 지원하여 전문가용 워크스테이션 및 데이터센터 환경에 적합하게 설계되었습니다.\n\n== 특징 ==\n* 최신 아키텍처와 공정으로 연산 효율과 전력 효율성을 동시에 확보\n* 대용량 메모리와 넓은 메모리 버스를 통해 복잡한 그래픽 및 AI 작업을 가속\n* 최신 연결 인터페이스로 다중 고해상도 디스플레이를 지원\n* 고전력 수준의 전력 소모와 전용 전원 커넥터, 활성 냉각으로 안정적인 동작 유지\n* 3년 무상 보증 및 지속적인 소프트웨어 업데이트 제공"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 137,
+      "ns": 0,
+      "title": "NVIDIA RTX PRO 5000 72GB Blackwell",
+      "revisions": [
+        {
+          "revid": 236,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=NVIDIA Blackwell\n|제조사=NVIDIA Corporation\n|칩셋제조사=TSMC\n|칩셋명=Blackwell\n|코어 수=14,080\n|메모리=72 GB GDDR7 with ECC\n|메모리 버스=512-bit\n|인터페이스=PCIe 5.0 x16\n|크기=112 x 267 mm\n|TDP=300W\n|출시일=2025년 12월\n}}\n\n== 개요 ==\n이 제품은 NVIDIA Blackwell 아키텍처를 채택한 고성능 GPU로, TSMC 4N 공정으로 제작되었다. 대용량 메모리와 고속 메모리 버스, 다양한 디스플레이 출력을 지원하며, PCIe 5.0 인터페이스와 고전력 소모를 특징으로 한다.\n\n== 특징 ==\n여러 고해상도 디스플레이를 동시에 구동할 수 있으며, DisplayPort 2.1b 커넥터를 통해 4K 이상 해상도 지원을 한다. Multi‑Instance GPU 기능을 통해 여러 GPU 인스턴스를 효율적으로 운영할 수 있다. NVENC·NVDEC·JPEG 인코딩·디코딩·압축 기능을 제공하고, 액티브 냉각을 적용한다. 장기 보증을 받으며, 최근에 출시되었다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 147,
+      "ns": 0,
+      "title": "SSUPD MESHROOM D",
+      "revisions": [
+        {
+          "revid": 263,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=SSUPD MESHROOM D\n|제조사=SSUPD\n|사이즈=363 × 167 × 247 mm\n|부피=약 15 L (14.97 L)\n|재질=SGCC 분체도장 강철, 플라스틱, PVC 필터\n|출시일=2023년 9월\n|CPU 높이=최대 142 mm (사이드 팬 브래킷 장착 시 138 mm)\n|수냉=최대 280 mm 라디에이터 지원\n|GPU 크기=최대 약 337 mm 길이, 구성에 따라 두께 및 높이 제한 상이\n|PCIe 슬롯=3슬롯\n|메인보드 호환=Mini-ITX, Mini-DTX / Micro-ATX는 별도 익스텐더 브래킷 필요\n|파워서플라이 호환=ATX, SFX-L, SFX\n}}\n\n'''SSUPD MESHROOM D'''는 SSUPD가 출시한 약 15 L급의 SFF(Small Form Factor) PC 케이스이다. 기존 메쉬룸 시리즈의 전면·상단·측면 메쉬 구조를 유지하면서, 수직형에 가까운 MESHROOM S와 달리 수평으로 긴 전통적인 SFF 레이아웃을 채택했다.\n\n== 특징 ==\n케이스 외부는 후면을 제외한 대부분의 면이 메쉬 형태로 구성되어 있으며, 제한된 내부 공간에서도 외부 공기가 직접 유입되고 내부의 열이 빠르게 배출될 수 있도록 설계되었다. 양쪽 측면과 상단, 전면 패널은 공구 없이 분리할 수 있는 구조를 사용한다.\n\n기본적으로 Mini-ITX와 Mini-DTX 메인보드를 지원하며, 별도의 익스텐더 브래킷을 사용할 경우 Micro-ATX 메인보드도 장착할 수 있다. 파워서플라이는 SFX, SFX-L뿐 아니라 ATX 규격도 지원한다.\n\n== 부품 호환성 ==\nCPU 공랭 쿨러는 사이드 팬 브래킷을 제거한 상태에서 최대 142 mm, 브래킷을 장착한 상태에서는 최대 138 mm 높이까지 지원한다.\n\n그래픽카드는 장착 구성에 따라 최대 약 337 mm 길이의 제품을 사용할 수 있다. 공식 사양 기준 일반적인 3슬롯 구성에서는 최대 325 mm급 고성능 그래픽카드를 지원하며, 카드 두께와 높이, 전면 I/O 및 냉각 구성에 따라 허용 길이가 달라질 수 있다.\n\n기본 확장 슬롯은 3개이며, 별도 확장 브래킷 사용 시 더 두꺼운 그래픽카드 및 Micro-ATX 구성에 대응할 수 있다.\n\n== 냉각 ==\n측면에는 120 mm 또는 140 mm 팬 2개를 장착할 수 있으며, 후면에는 80/92 mm급 팬을 사용할 수 있다. 구성에 따라 전면에도 120/140 mm 팬을 장착할 수 있다.\n\n수랭 구성에서는 최대 280 mm급 라디에이터를 사용할 수 있으며, 240 mm 라디에이터를 이용한 AIO 및 커스텀 수랭 구성도 지원한다. 라디에이터 위치와 메인보드 규격에 따라 그래픽카드 및 파워서플라이 장착 공간이 달라진다.\n\n== 저장장치 ==\nSFX 파워서플라이 사용 시 최대 5개의 2.5인치 SSD 또는 최대 3개의 3.5인치 HDD를 장착할 수 있다. ATX 파워서플라이 사용 시에는 파워서플라이가 차지하는 공간 때문에 저장장치 장착 수가 감소한다.\n\n== 입출력 ==\n제품 생산 시기에 따라 전면 I/O 구성이 다른 리비전이 존재한다. 초기형은 USB Type-C 1개와 USB Type-A 2개를 제공하며 전원 버튼이 후면에 위치한다. 이후 생산형에서는 전원 버튼이 전면으로 이동하고 USB Type-C의 규격이 변경되었다.\n\n== 색상 ==\n차콜 블랙(Charcoal Black), 파슬 그레이(Fossil Gray), 스노우 화이트(Snow White) 등의 색상으로 출시되었다.\n\n== 외부 링크 ==\n* [https://smartstore.naver.com/seorincnimall/products/9161542362 서린씨앤아이 네이버 스마트스토어 상품 페이지]\n* [https://ssupd.co/products/cases-meshroom-d SSUPD 공식 MESHROOM D 제품 페이지]"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 148,
+      "ns": 0,
+      "title": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black",
+      "revisions": [
+        {
+          "revid": 274,
+          "parentid": 264,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{GPU\n|이름=ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black\n|제조사=ZOTAC\n|칩셋제조사=NVIDIA\n|칩셋명=GeForce RTX 4080 SUPER\n|클럭=2550 MHz (Boost)\n|코어 수=10,240\n|메모리=16 GB GDDR6X\n|메모리 버스=256-bit\n|인터페이스=PCIe 4.0 x16\n|크기=306.8 × 119.4 × 58.5 mm\n|TDP=320 W (보드 소비전력)\n|권장 파워=750 W\n|출시일=2024년 1월\n}}\n\n== 개요 ==\n'''ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black'''은 ZOTAC의 GeForce RTX 4080 SUPER 기반 그래픽카드다. ZOTAC의 공식 제품명은 '''ZOTAC GAMING GeForce RTX 4080 SUPER Trinity Black Edition 16GB GDDR6X'''이며 SKU는 ZT-D40820D-10P다.\n\n== 상세 ==\nCUDA 코어는 10,240개이며 부스트 클럭은 2550 MHz다. 256-bit 버스의 16 GB GDDR6X 메모리를 사용하고 메모리 속도는 23 Gbps다. 인터페이스는 PCI Express 4.0 x16이다.\n\n카드 크기는 306.8 × 119.4 × 58.5 mm이며 2.5슬롯 두께를 사용한다. 최대 보드 소비전력은 320 W이고 ZOTAC의 권장 파워서플라이 용량은 750 W다. 보조전원은 12VHPWR 1개를 사용하며, 8핀 PCIe 전원 3개를 12VHPWR로 변환하는 어댑터가 기본 제공된다.\n\n냉각 시스템은 IceStorm 2.0을 사용한다. FREEZE 팬 정지 기능과 Active Fan Control을 지원하며, SPECTRA RGB 조명과 금속 백플레이트가 적용된다.\n\n출력 단자는 DisplayPort 1.4a 3개와 HDMI 2.1a 1개다. 최대 4대의 디스플레이를 동시에 연결할 수 있으며 HDCP 2.3을 지원한다. 기본 구성품에는 GPU 지지대와 전원 변환 케이블, 설명서가 포함된다.\n\n== 출처 ==\n* [https://www.zotac.com/us/product/graphics_card/zotac-gaming-geforce-rtx-4080-super-trinity-black-edition-16gb-gddr6x ZOTAC 공식 제품 사양]\n* [https://prod.danawa.com/info/?pcode=33992774 다나와 제품 정보]"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:GPU"
+        }
+      ]
+    },
+    {
+      "pageid": 149,
+      "ns": 0,
+      "title": "FormD T1 V2.1",
+      "revisions": [
+        {
+          "revid": 283,
+          "parentid": 271,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=FormD T1 V2.1 (Sandwich)\n|사진=20230724 2.1ICON.2.Bm fff618414f39.png\n|제조사=FormD\n|사이즈=135 × 220 × 335 mm\n|부피=9.95 L\n|재질=CNC 가공 알루미늄 / 분체도장 강철\n|CPU 높이=48 mm (3.25슬롯 GPU 구성)\n|수냉=120 / 240 mm AIO, 팬 포함 최대 46 mm\n|GPU 크기=140 × 325 × 65 mm\n|PCIe 슬롯=1.00–3.25슬롯 GPU 구성\n|메인보드 호환=Mini-ITX / Deep-ITX\n|파워서플라이 호환=SFX / SFX-L\n}}\n\n== 개요 ==\n'''FormD T1 V2.1'''은 FormD가 판매하는 9.95 L급 샌드위치 구조의 소형 케이스다. 이 문서는 PCIe 4.0 x16 라이저가 포함된 V2.1 Sandwich 구성을 기준으로 하며, T1 Reference나 NCASE T1 V2.5와 구분한다. Mini-ITX 및 Deep-ITX 메인보드와 SFX·SFX-L 파워서플라이를 지원한다.\n\n== 상세 ==\n내부 GPU 공간은 1.00슬롯부터 3.25슬롯까지 단계적으로 조절할 수 있다. GPU 공간을 넓히면 CPU 쿨러 공간이 줄어드는 구조이므로 두 제한값은 서로 독립적인 최대값이 아니다. 제조사 페이지는 3.25슬롯 GPU 구성에서 CPU 쿨러 높이 48 mm를 제시하며, GPU 공간은 최대 140 × 325 × 65 mm로 안내한다.\n\n120 mm 및 240 mm AIO를 지원하며 라디에이터와 팬의 합계 두께 제한은 46 mm다. 1슬롯 GPU와 별도 Side Fan Bracket을 사용하는 경우 GPU 측면에 240 mm 또는 280 mm 라디에이터를 장착하는 구성도 제공한다. SFX-L 파워서플라이는 사용할 수 있으나 AIO 구성에서는 제조사가 권장하지 않는다.\n\nV2.1의 2024년 변경 사항에는 GPU 측면 팬·라디에이터용 브래킷 보강, SFX 브래킷 개선, 후면 M19 나사 구멍의 19 mm 관통형 변경이 포함된다. V2.0의 GPU Lock Bar는 케이블 연결 공간을 넓힌 GPU Lock Bracket으로 변경되었다. 라이저 PCB 고정 위치도 1.5 mm 이동했으며 후면의 내장 스탠드오프가 제거되었다. 제조사는 최신 V2.1 부품을 V2.0 T1과 하위 호환되는 부품으로 안내한다.\n\n전면 USB-C 케이블은 기본 구성품이 아니라 T1 Essential Pack에 포함되는 별도 액세서리다. 기본 구성에는 전면 전원 버튼과 PCIe 4.0 x16 라이저가 포함된다.\n\n== 출처 ==\n* [https://formdt1.com/products/t1customize FormD T1 V2.1 공식 제품 페이지 및 사양]\n* 대표 이미지: [https://formdt1.com/products/t1customize FormD 공식 제품 페이지] (저작권: FormD)"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 150,
+      "ns": 0,
+      "title": "LIAN LI A4-H2O",
+      "revisions": [
+        {
+          "revid": 284,
+          "parentid": 266,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=LIAN LI A4-H2O\n|사진=1202 42-Edit f2ee14166f3b.jpg\n|제조사=LIAN LI (DAN Cases 협업)\n|사이즈=326 × 140 × 244 mm (깊이 × 너비 × 높이)\n|부피=11 L (제조사 표기)\n|재질=외부 알루미늄 / 내부 SPCC 강철\n|CPU 높이=최대 55 mm\n|수냉=상단 240 mm / 라디에이터+팬 최대 55 mm\n|GPU 크기=최대 길이 322 mm / 3슬롯\n|PCIe 슬롯=3\n|메인보드 호환=Mini-ITX\n|파워서플라이 호환=SFX / SFX-L\n}}\n\n== 개요 ==\n'''A4-H2O'''는 DAN Cases와 LIAN LI가 협업한 11 L급 Mini-ITX 케이스다. 그래픽카드와 메인보드를 분리하는 샌드위치 구조이며 상단 240 mm 수냉 라디에이터를 지원한다. SFF 갤러리에서는 '단물'이라는 별칭을 사용한다.\n\n== 주요 특징 ==\n* 322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다.\n* 상단에는 120 mm 팬 2개 또는 240 mm 라디에이터를 장착한다. 라디에이터와 팬의 합계 두께는 최대 55 mm이다.\n* CPU 쿨러 높이 제한은 55 mm이다.\n* 하단 패널을 분리해 케이블 정리와 조립에 접근할 수 있다. 2.5인치 SSD 1개를 지원한다.\n* 전면 I/O에는 USB Type-A, Type-C, 마이크 및 오디오 단자가 있다.\n\n== 라이저 버전 구분 ==\n공식 페이지의 현재 X5·A5 모델은 PCIe 5.0 라이저를 표기한다. 이전 생산분 및 판매 구성과 라이저 세대가 다를 수 있으므로 케이스 이름만으로 세대를 단정하지 말고 모델 번호와 구성품을 확인한다.\n\n== 조립 시 확인 사항 ==\n수냉 펌프·튜브와 파워 케이블의 간섭을 확인한다. [[Phanteks T30-120]]은 두께가 30 mm이므로 라디에이터와의 합계 두께 제한을 먼저 계산한다. 예를 들어 27 mm 라디에이터와 30 mm 팬의 합계 57 mm는 공식 제한을 초과한다.\n\n== SFF 갤러리에서의 언급 ==\n갤러리 용어사전에는 '단물'이 A4-H2O로 정리되어 있다. 2026년 9월에는 T30 장착 사례도 공유되었으나, 특정 조합의 성공 사례가 모든 라디에이터의 호환을 보장하지는 않는다.\n\n== 출처 ==\n* [https://lian-li.com/product/a4h2o/ LIAN LI 공식 사양]\n* [https://gall.dcinside.com/mgallery/board/view/?id=sff&no=477823 SFF 갤러리 용어사전]\n* [https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1717743 SFF 갤러리: 단물에 T30 달 때 팁]\n\n== 이미지 출처 ==\n[https://lian-li.com/wp-content/uploads/2022/01/1202_42-Edit.jpg LIAN LI 공식 제품 사진]. 저작권은 해당 권리자에게 있다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 151,
+      "ns": 0,
+      "title": "MSI MPG B650I EDGE WIFI",
+      "revisions": [
+        {
+          "revid": 285,
+          "parentid": 272,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Motherboard\n|이름=MSI MPG B650I EDGE WIFI\n|사진=1024 98f56ec72f6d.png\n|소켓=AM5\n|칩셋=AMD B650\n|DDR 버전=DDR5\n|사이즈=Mini-ITX\n|전원부=8+2+1 페이즈 / 80 A SPS\n|M.2=2개 (PCIe 4.0 x4, 2260/2280)\n}}\n\n== 개요 ==\n'''MSI MPG B650I EDGE WIFI'''는 AMD B650 칩셋과 AM5 소켓을 사용하는 Mini-ITX 메인보드다. PCB 크기는 170 × 170 mm이며, ATX 규격의 MPG B650 EDGE WIFI와는 별도 제품이다.\n\n== 상세 ==\nDDR5 DIMM 슬롯 2개를 제공하며 최대 메모리 용량은 128 GB다. 듀얼 채널과 AMD EXPO를 지원한다. 전원부는 8+2+1 구성과 80 A Smart Power Stage를 사용한다.\n\nCPU 직결 PCIe 4.0 x16 슬롯 1개를 제공한다. 실제 링크 폭은 장착한 Ryzen 프로세서에 따라 x16, x8 또는 x4로 동작할 수 있다. M.2 슬롯은 2개이며 M.2_1은 CPU, M.2_2는 B650 칩셋에 연결된다. 두 슬롯 모두 PCIe 4.0 x4와 2260·2280 규격 SSD를 지원한다. SATA 6 Gb/s 포트는 4개다.\n\n유선 네트워크는 Realtek RTL8125BG 기반 2.5 GbE를 사용한다. 무선 모듈은 Wi-Fi 6E와 Bluetooth 5.3을 지원한다. 후면에는 USB 20Gbps Type-C 1개가 있고, 전면 USB 10Gbps Type-C 헤더도 제공한다. 오디오는 Realtek ALC4080 코덱을 사용한다.\n\n후면 I/O에는 Flash BIOS 버튼과 Clear CMOS 버튼이 있다. HDMI 2.1 출력은 내장 그래픽이 있는 프로세서를 사용할 때 동작하며 최대 4K 120 Hz 출력을 지원한다.\n\n== 출처 ==\n* [https://kr.msi.com/Motherboard/MPG-B650I-EDGE-WIFI/Specification MSI 공식 사양]\n* [https://kr.msi.com/Motherboard/MPG-B650I-EDGE-WIFI MSI 공식 제품 페이지]\n* 대표 이미지: [https://www.msi.com/Motherboard/MPG-B650I-EDGE-WIFI MSI 공식 제품 페이지] (저작권: MSI)"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:메인보드"
+        }
+      ]
+    },
+    {
+      "pageid": 159,
+      "ns": 0,
+      "title": "SSUPD Meshlicious",
+      "revisions": [
+        {
+          "revid": 292,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Case\n|이름=SSUPD Meshlicious\n|제조사=SSUPD\n|사이즈=166 × 245 × 363 mm (W×D×H)\n|부피=14.63 L (받침대 제외)\n|재질=분체도장 SGCC 강철, 플라스틱, 강화유리(강화유리 패널 옵션)\n|CPU 높이=3슬롯 GPU 구성: 최대 73 mm / 4슬롯 GPU 구성: 최대 53 mm\n|수냉=전면 120/140/240/280 mm, GPU 구성에 따라 팬 포함 두께 최대 63 mm\n|GPU 크기=3슬롯 GPU 구성: 길이 최대 332 mm / 4슬롯 구성: 최대 336 mm (GPU 배플 미포함)\n|PCIe 슬롯=최대 4슬롯 (3슬롯 GPU 구성 가능)\n|메인보드 호환=Mini-ITX / Mini-DTX (Mini-DTX는 추가 20 cm PCIe 라이저 필요)\n|파워서플라이 호환=ATX / SFX-L / SFX\n}}\n\n== 개요 ==\n'''SSUPD Meshlicious'''는 SSUPD의 수직형 소형 PC 케이스로, 메인보드와 그래픽카드를 격벽으로 구분해 배치한다. 풀메시 패널과 메시·강화유리 패널 조합을 선택할 수 있으며, 판매 구성에 따라 PCIe 3.0 또는 PCIe 4.0 라이저를 제공한다. 검정색과 흰색 옵션이 있다.<ref name=\"ssupd-product\">[https://ssupd.co/products/cases-meshlicious SSUPD, Meshlicious 공식 제품 정보 및 사양]</ref>\n\n== 상세 ==\n3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.<ref name=\"ssupd-mode\">[https://support.ssupd.co/en/support/solutions/articles/151000019375-how-does-meshlicious-s-3-slot-gpu-mode-and-4-slot-gpu-mode-work- SSUPD, 3슬롯·4슬롯 GPU 구성 설명]</ref><ref name=\"ssupd-cpu\">[https://support.ssupd.co/en/support/solutions/articles/151000019371-what-is-the-max-cpu-cooler-height-that-i-can-fit-into-meshlicious- SSUPD, GPU 구성별 CPU 쿨러 높이]</ref>\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.<ref name=\"ssupd-product\" />\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.<ref name=\"ssupd-product\" />\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.<ref name=\"ssupd-product\" />\n\n== 각주 ==\n<references />"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Case"
+        }
+      ]
+    },
+    {
+      "pageid": 161,
+      "ns": 0,
+      "title": "AMD Ryzen 7 7800X3D",
+      "revisions": [
+        {
+          "revid": 300,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU\n|이름=AMD Ryzen 7 7800X3D\n|제조사=AMD\n|소켓 규격=AM5\n|기본클럭=4.2 GHz\n|최대클럭=5 GHz (최대 부스트 클럭 (up to))\n|L3캐시=96 MB\n|TDP=120 W (기본 TDP)\n|공정=CPU 코어: TSMC 5nm FinFET; I/O 다이: TSMC 6nm FinFET\n|내장그래픽=AMD Radeon Graphics (그래픽 코어 2개, 2200 MHz)\n|메모리 호환=DDR5 UDIMM, 2채널, 최대 128 GB, 2x1R / 2x2R: DDR5-5200, 4x1R / 4x2R: DDR5-3600, ECC 지원 (메인보드 지원 필요), AMD EXPO 지원\n|출시일=2023년 4월 6일\n|출시가격=449 USD (미명시, 2023년 4월 6일, 출시 발표 가격; USD 가격의 지역은 별도 명시되지 않음)\n|코어/스레드=8 코어 / 16 스레드\n}}\n\n== 개요 ==\nAMD Ryzen 7 7800X3D는 Zen 4 아키텍처 기반 Ryzen 7000 데스크톱 프로세서다. Raphael 계열이며 8코어 16스레드 구성이다.<ref name=\"amd\">[https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-7-7800x3d.html AMD: Ryzen 7 7800X3D 공식 사양] (2026-10-22 확인)</ref> AMD 3D V-Cache를 적용한 모델이다.<ref name=\"amd\" />\n\n== 상세 ==\n기본 클럭은 4.2 GHz, 최대 부스트 클럭은 5 GHz다. L1 캐시는 512 KB, L2는 8 MB, L3는 96 MB이며 기본 TDP는 120 W다. CPU 코어는 TSMC 5nm, I/O 다이는 TSMC 6nm 공정으로 제조하며 패키지에 다이 2개를 사용한다.<ref name=\"amd\" />\n\n=== 메모리와 입출력 ===\nAM5 소켓과 2채널 DDR5 UDIMM을 지원한다. 최대 메모리 용량은 128 GB이며, 2x1R·2x2R 구성의 공식 최대 속도는 DDR5-5200, 4x1R·4x2R 구성은 DDR5-3600이다. ECC는 메인보드의 지원이 필요하며 AMD EXPO 메모리 오버클럭 기능도 지원한다.<ref name=\"amd\" />\n\nPCIe 5.0을 지원하고 CPU 자체 PCIe 레인은 전체 28개 중 24개가 사용 가능하다. 내장 AMD Radeon Graphics는 그래픽 코어 2개와 2200 MHz 클럭을 갖추며 USB Type-C DisplayPort Alternate Mode를 지원한다.<ref name=\"amd\" />\n\n=== 냉각과 보증 ===\n박스 제품(PIB)에 쿨러는 포함되지 않는다. AMD는 최적의 성능을 위한 수랭 쿨러를 권장하며 최대 동작 온도(Tjmax)는 89 °C로 명시한다.<ref name=\"amd\" /> 적격 일련번호가 있는 PIB 제품의 제한 보증은 정상 설치·사용 조건에서 구매일로부터 3년이며, 제품을 계속 소유한 최초 구매자에게 적용된다.<ref name=\"warranty\">[https://www.amd.com/en/resources/support-articles/warranty/RMA-03.html AMD Processor in a Box 3년 제한 보증]</ref>\n\n=== 출시 ===\n출시일은 2023-04-06이다.<ref name=\"amd\" /> AMD가 발표한 출시 가격은 449 USD다.<ref name=\"launch\">[https://www.linkedin.com/posts/amd_ryzen-7000-series-processor-with-amd-3d-activity-7026598891940712450-lrzB AMD: Ryzen 7000X3D 가격·출시일 발표]</ref>\n\n== 각주 ==\n<references />"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU"
+        }
+      ]
+    },
+    {
+      "pageid": 52,
+      "ns": 0,
+      "title": "TestPSU",
+      "revisions": [
+        {
+          "revid": 88,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{PSU\n|이름=Corsair SF750\n|제조사=Corsair\n|정격 출력=750W\n|폼팩터=SFX\n|크기=125×63.5×100mm\n|80PLUS=Platinum\n|케이블 방식=풀모듈러\n|커넥터=ATX 24pin, EPS 8pin×2\n|냉각팬/베어링=92mm / FDB\n|보증기간=10년\n|출시일=2019\n}}\n== 개요 ==\n''TestPSU'' — [[틀:PSU]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:PSU"
+        }
+      ]
+    },
+    {
+      "pageid": 54,
+      "ns": 0,
+      "title": "TestCPU쿨러",
+      "revisions": [
+        {
+          "revid": 90,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU쿨러\n|이름=NH-L12S\n|제조사=Noctua\n|냉각 방식=공랭\n|CPU소켓=AM5/AM4/LGA1700\n|높이=70mm\n|라디에이터크기=-\n|팬 크기/개수=120mm×1\n|최대 팬속=1850 RPM\n|TDP=95W\n|보증기간=6년\n|출시일=2018\n}}\n== 개요 ==\n''TestCPU쿨러'' — [[틀:CPU쿨러]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU쿨러"
+        }
+      ]
+    },
+    {
+      "pageid": 55,
+      "ns": 0,
+      "title": "TestSSD",
+      "revisions": [
+        {
+          "revid": 91,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{SSD\n|이름=Samsung 990 Pro\n|제조사=Samsung\n|용량=2TB\n|폼팩터=M.2 2280\n|인터페이스=PCIe 4.0 x4\n|프로토콜=NVMe\n|컨트롤러=Pascal\n|DRAM 여부=있음\n|읽기/쓰기 속도=7450/6900 MB/s\n|방열판 여부=없음\n|내구성=1200 TBW\n}}\n== 개요 ==\n''TestSSD'' — [[틀:SSD]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:SSD"
+        }
+      ]
+    },
+    {
+      "pageid": 56,
+      "ns": 0,
+      "title": "TestFan",
+      "revisions": [
+        {
+          "revid": 92,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{팬\n|이름=NF-A12x25 PWM\n|제조사=Noctua\n|팬 크기=120mm\n|베어링=SSO2\n|팬속도=2000 RPM\n|최대풍량=102.1 m³/h\n|최대풍압=2.34 mm H₂O\n|최대 소음도=22.6 dB(A)\n|커넥터 핀=4-pin PWM\n|LED 지원=없음\n|팬 연결 방식=직결\n}}\n== 개요 ==\n''TestFan'' — [[틀:Fan]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Fan"
+        }
+      ]
+    },
+    {
+      "pageid": 57,
+      "ns": 0,
+      "title": "TestMonitor",
+      "revisions": [
+        {
+          "revid": 93,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{모니터\n|이름=LG 27GP850-B\n|제조사=LG\n|화면 크기=27인치\n|화면 비율=16:9\n|패널 종류=Nano IPS\n|해상도=2560×1440\n|최대 주사율=165Hz\n|응답 속도=1ms (GtG)\n|밝기=400 nits\n|명암비=1000:1\n|색상 영역=DCI-P3 98%\n}}\n== 개요 ==\n''TestMonitor'' — [[틀:Monitor]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Monitor"
+        }
+      ]
+    },
+    {
+      "pageid": 58,
+      "ns": 0,
+      "title": "TestLaptop",
+      "revisions": [
+        {
+          "revid": 94,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{노트북\n|이름=MacBook Air M3\n|제조사=Apple\n|프로세서=Apple M3\n|메모리 용량=16GB\n|그래픽=M3 8코어 GPU\n|저장장치=512GB SSD\n|디스플레이=13.6인치 Liquid Retina\n|밝기=500 nits\n|배터리 용량=52.6 Wh\n|충전 전력=30W\n|크기=304.1×215×11.3mm\n|무게=1.24kg\n|출시일=2024\n|출시가격=1,590,000원\n}}\n== 개요 ==\n''TestLaptop'' — [[틀:Laptop]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pageid": 59,
+      "ns": 0,
+      "title": "TestMiniPC",
+      "revisions": [
+        {
+          "revid": 95,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{미니PC\n|이름=Intel NUC 13 Pro\n|제조사=Intel\n|프로세서=Core i7-1360P\n|메모리 용량=32GB DDR4\n|그래픽=Iris Xe\n|저장장치=1TB NVMe\n|TDP=28W\n|크기=117×112×37mm\n|무게=480g\n|출시일=2023\n|출시가격=850,000원\n}}\n== 개요 ==\n''TestMiniPC'' — [[틀:MiniPC]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pageid": 60,
+      "ns": 0,
+      "title": "TestTabletPC",
+      "revisions": [
+        {
+          "revid": 96,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{태블릿PC\n|이름=iPad Pro 11 M4\n|제조사=Apple\n|프로세서=Apple M4\n|메모리 용량=8GB\n|저장장치=256GB\n|그래픽=M4 10코어 GPU\n|운영체제=iPadOS 17\n|디스플레이=11인치 OLED\n|해상도=2420×1668\n|화면 비율=3:2\n|밝기=1000 nits\n|주사율=120Hz\n|터치·펜=터치·Apple Pencil Pro\n|연결=Wi-Fi 6E, USB-C\n|배터리 용량=31.29 Wh\n|충전 전력=20W\n|크기=249.7×177.5×5.3mm\n|무게=444g\n|출시일=2024\n|출시가격=1,199,000원\n}}\n== 개요 ==\n''TestTabletPC'' — [[틀:TabletPC]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pageid": 93,
+      "ns": 0,
+      "title": "LG 울트라기어 39GX950b",
+      "revisions": [
+        {
+          "revid": 177,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Monitor\n|이름=LG 울트라기어 evo AI 게이밍모니터\n|제조사=LG\n|화면 크기=98.7\n|화면 비율=21:9\n|패널 종류=OLED\n|해상도=5120 × 2160 (5K2K, WUHD)\n|최대 주사율=330 Hz\n|응답 속도=0.03 ms (GtG)\n|밝기=335, 300 cd/m²\n|명암비=1,850,000 : 1\n|스탠드 기능=틸트(-8~+15°), 스위블(-30~+30°), 높이 110 mm, 피벗 X\n|소비 전력=58 W\n|사진=스크린샷_2026-06-28_오후_7.16.27.png\n}}\n\n== 개요 ==\nLG 울트라기어 evo AI 게이밍모니터는 세계 최초로 39형 5K2K(5120×2160) 울트라 와이드 올레드 디스플레이를 탑재한 프리미엄 게이밍 모니터로 21:9 울트라 와이드 비율과 1500R 곡면 디자인으로 4K 대비 약 33% 더 많은 픽셀을 제공하고 깊은 몰입감을 선사합니다.\n4세대 Tandem OLED 적용으로 최대 1500nits 밝기와 DCI‑P3 99.5% 색영역, 1,850,000:1 명암비를 구현해 밝고 어두운 환경 모두에서 선명한 화질을 유지하며 HDR10, DisplayHDR™500 TRUE BLACK 등 고급 영상 기술을 지원합니다.\n응답속도는 0.03 ms(GtG)로 부드러운 게임 플레이를 가능하게 합니다.\n\n== 특징 ==\n* 해상도: 5120 × 2160 (5K2K, WUHD)\n* 화면 크기: 98.7 cm\n* 화면 비율: 21:9\n* 응답 속도: 0.03 ms (GtG)\n* 곡면: O (1500R)\n* 색 영역: DCI‑P3 99.5% (CIE1976)\n* 시야각: 178° (R/L) / 178° (U/D)\n* 픽셀 크기: 0.1776 × 0.1776\n* 명암비: 1,850,000 : 1\n* 밝기: 335, 300 cd/m²\n* 표시색상: 1.07 B\n* 패널: OLED\n* 스탠드 기능: 틸트(-8~+15°), 스위블(-30~+30°), 높이 110 mm, 피벗 X\n* 소비 전력: 58 W (On mode)"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Monitor"
+        }
+      ]
+    },
+    {
+      "pageid": 141,
+      "ns": 0,
+      "title": "CORSAIR SF750 Platinum ATX 3.1",
+      "revisions": [
+        {
+          "revid": 255,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{PSU\n|이름 = CORSAIR SF750 Platinum ATX 3.1\n|사진 = \n|제조사 = CORSAIR\n|정격 출력 = 750W (+12V 싱글레일 62.5A, 750W)\n|폼팩터 = SFX\n|크기 = 100 × 63 × 125 mm\n|80PLUS = Platinum\n|케이블 방식 = 풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)\n|커넥터 = ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 2개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개\n|냉각팬/베어링 = 92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드\n|보증기간 = 7년\n|출시일 = 2024년\n|출시가격 = US$199.99\n}}\n\n== 개요 ==\nCORSAIR SF750 Platinum ATX 3.1은 SFX 규격의 750W 파워서플라이다. 제품 모델명은 RPS0205, 파트 번호는 75-006069이며 북미 기준 SKU는 CP-9020284-NA다. ATX 3.1 규격을 정식 인증받았고 PCIe 5.1을 지원한다.\n\nCORSAIR SF 시리즈에는 이름이 같은 구형 모델(SKU CP-9020186)이 별도로 존재한다. 구형은 ATX12V v2.4 규격에 라이플 베어링 팬을 사용하고 12V-2x6 케이블이 없으므로, 구매 시 SKU로 구분해야 한다.\n\n== 특징 ==\n* '''SFX 규격''': 100 × 63 × 125 mm 크기로 SFX 파워서플라이를 지원하는 대부분의 Mini-ITX 케이스에 장착된다. ATX 케이스용 변환 브래킷은 이 모델의 기본 구성품에 포함되지 않는다.\n* '''전력 구성''': +12V 싱글레일로 62.5A(750W)를 공급한다. +3.3V와 +5V는 각 20A에 합산 130W, +5VSB는 3A(15W)다. AC 입력은 100~240V, 47~63Hz, 10A~5A다.\n* '''효율''': 80 PLUS Platinum 인증을 받았으며, Cybenetics 기준으로도 효율 Platinum·소음 A- 등급이다.\n* '''12V-2x6 기본 제공''': PCIe 5.1 규격의 12V-2x6(12VHPWR) 12+4핀 케이블이 기본 포함되어 최신 지포스 RTX 그래픽카드에 별도 변환 어댑터 없이 연결할 수 있다. 모듈러 단자는 네이티브 12V-2x6 소켓 대신 8핀 Micro-Fit 소켓 2개를 사용한다.\n* '''풀 모듈러 Type 5 케이블''': 모든 케이블이 분리되는 풀 모듈러 방식이며, 개별 슬리빙 처리된 Type 5 Micro-Fit 커넥터를 쓴다. Type 5는 이전 세대 CORSAIR 케이블과 핀 배열이 다르므로 구형 케이블과 혼용할 수 없다.\n* '''Zero RPM 모드''': 92 mm PWM 팬이 저부하·중부하 구간에서 완전히 정지해 무소음으로 동작한다. 베어링은 유체 동압 베어링(FDB)으로, 라이플 베어링을 쓴 구형 모델보다 저부하 소음이 개선되었다.\n* '''내구성''': 100% 일본산 105℃ 등급 전해 콘덴서를 사용하고, 50℃ 환경에서 정격 출력을 연속 보장한다. MTBF는 10만 시간, 무게는 2 kg이다.\n* '''보증기간''': 7년.\n\n== 같이 보기 ==\n* [[Fractal Terra]] — SFX / SFX-L 파워서플라이를 지원하는 Mini-ITX 케이스\n* [[DAN C4-SFX]]\n\n== 참고 자료 ==\n* [https://www.corsair.com/us/en/p/psu/CP-9020284-NA/sf-series-sf750-fully-modular-80-plus-platinum-sfx-power-supply-cp-9020284-na CORSAIR 공식 제품 페이지 (CP-9020284-NA)] — 전력표, 케이블 목록, Tech Specs\n* [https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/ CORSAIR, SF750/SF850/SF1000 Platinum ATX 3.1 안내]"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:PSU"
+        }
+      ]
+    },
+    {
+      "pageid": 142,
+      "ns": 0,
+      "title": "CORSAIR SF1000 Platinum ATX 3.1",
+      "revisions": [
+        {
+          "revid": 256,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{PSU\n|이름 = CORSAIR SF1000 Platinum ATX 3.1\n|사진 = \n|제조사 = CORSAIR\n|정격 출력 = 1000W (+12V 싱글레일 83.3A, 1000W)\n|폼팩터 = SFX\n|크기 = 100 × 63 × 125 mm\n|80PLUS = Platinum\n|케이블 방식 = 풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)\n|커넥터 = ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 4개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개\n|냉각팬/베어링 = 92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드\n|보증기간 = 7년\n|출시일 = 2024년\n|출시가격 = US$269.99\n}}\n\n== 개요 ==\nCORSAIR SF1000 Platinum ATX 3.1은 SFX 규격의 1000W 파워서플라이다. 제품 모델명은 RPS0176, 파트 번호는 75-005386이며 북미 기준 SKU는 CP-9020257-NA다. SFX 규격을 유지한 채 1000W를 공급하는 제품으로, CORSAIR SF Platinum 시리즈 가운데 출력이 가장 높다.\n\nATX 3.1 규격을 정식 인증받았고 PCIe 5.1을 지원한다.\n\n== 특징 ==\n* '''SFX 규격의 1000W''': 100 × 63 × 125 mm 크기를 유지하면서 1000W를 공급한다. SFX-L처럼 깊이를 늘리지 않았으므로 SFX 전용 공간만 있는 Mini-ITX 케이스에도 장착할 수 있다.\n* '''전력 구성''': +12V 싱글레일로 83.3A(1000W)를 공급한다. +3.3V와 +5V는 각 20A에 합산 130W, +5VSB는 3A(15W)다. AC 입력은 100~240V, 47~63Hz, 12A~6A다.\n* '''PCIe 8핀 4개''': 같은 시리즈의 [[CORSAIR SF850 Platinum ATX 3.1|SF850]](3개), [[CORSAIR SF750 Platinum ATX 3.1|SF750]](2개)보다 PCIe 8핀(6+2) 커넥터가 많아, 보조 전원 단자를 여러 개 요구하는 그래픽카드에 대응하기 쉽다.\n* '''12V-2x6 기본 제공''': PCIe 5.1 규격의 12V-2x6(12VHPWR) 12+4핀 케이블이 기본 포함된다.\n* '''효율과 소음''': 80 PLUS Platinum 인증을 받았고 Cybenetics 효율도 Platinum이다. 다만 Cybenetics 소음 등급은 Standard++로, A- 등급인 SF750·SF850보다 낮다. 같은 92 mm 팬으로 더 많은 열을 처리해야 하기 때문이다.\n* '''풀 모듈러 Type 5 케이블''': 개별 슬리빙 처리된 Type 5 Micro-Fit 커넥터를 사용한다. 이전 세대 CORSAIR 케이블과 핀 배열이 달라 혼용할 수 없다.\n* '''Zero RPM 모드''': 92 mm 유체 동압 베어링(FDB) 팬이 저부하·중부하 구간에서 정지한다.\n* '''내구성''': 100% 일본산 105℃ 등급 전해 콘덴서를 사용하고, 50℃ 환경에서 정격 출력을 연속 보장한다. MTBF는 10만 시간, 무게는 2 kg이다.\n* '''보증기간''': 7년.\n\n== 같이 보기 ==\n* [[CORSAIR SF850 Platinum ATX 3.1]]\n* [[CORSAIR SF750 Platinum ATX 3.1]]\n* [[Fractal Terra]] — SFX / SFX-L 파워서플라이를 지원하는 Mini-ITX 케이스\n\n== 참고 자료 ==\n* [https://www.corsair.com/us/en/p/psu/cp-9020257-na/sf-series-sf1000-fully-modular-80-plus-platinum-sfx-power-supply-cp-9020257-na CORSAIR 공식 제품 페이지 (CP-9020257-NA)] — 전력표, 케이블 목록, Tech Specs\n* [https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/ CORSAIR, SF750/SF850/SF1000 Platinum ATX 3.1 안내]"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:PSU"
+        }
+      ]
+    },
+    {
+      "pageid": 143,
+      "ns": 0,
+      "title": "CORSAIR SF850 Platinum ATX 3.1",
+      "revisions": [
+        {
+          "revid": 257,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{PSU\n|이름 = CORSAIR SF850 Platinum ATX 3.1\n|사진 = \n|제조사 = CORSAIR\n|정격 출력 = 850W (+12V 싱글레일 70.8A, 850W)\n|폼팩터 = SFX\n|크기 = 100 × 63 × 125 mm\n|80PLUS = Platinum\n|케이블 방식 = 풀 모듈러 (Type 5 Micro-Fit, 개별 슬리빙)\n|커넥터 = ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 3개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개\n|냉각팬/베어링 = 92 mm PWM / 유체 동압 베어링(FDB), Zero RPM 모드\n|보증기간 = 7년\n|출시일 = 2024년\n|출시가격 = US$224.99\n}}\n\n== 개요 ==\nCORSAIR SF850 Platinum ATX 3.1은 SFX 규격의 850W 파워서플라이다. 제품 모델명은 RPS0175, 파트 번호는 75-005385이며 북미 기준 SKU는 CP-9020256-NA다. ATX 3.1 규격을 정식 인증받았고 PCIe 5.1을 지원한다.\n\nCORSAIR SF Platinum 시리즈의 중간 출력 모델로, [[CORSAIR SF750 Platinum ATX 3.1|SF750]]과 [[CORSAIR SF1000 Platinum ATX 3.1|SF1000]] 사이에 위치한다.\n\n== 특징 ==\n* '''SFX 규격''': 100 × 63 × 125 mm 크기로, SFX 파워서플라이를 지원하는 대부분의 Mini-ITX 케이스에 장착된다.\n* '''전력 구성''': +12V 싱글레일로 70.8A(850W)를 공급한다. +3.3V와 +5V는 각 20A에 합산 130W, +5VSB는 3A(15W)다. AC 입력은 100~240V, 47~63Hz, 10A~5A다.\n* '''효율과 소음''': 80 PLUS Platinum 인증을 받았고 Cybenetics 기준으로도 효율 Platinum·소음 A- 등급이다. 소음 등급은 SF750과 같고, Standard++인 SF1000보다 높다.\n* '''12V-2x6 기본 제공''': PCIe 5.1 규격의 12V-2x6(12VHPWR) 12+4핀 케이블이 기본 포함되어 최신 지포스 RTX 그래픽카드에 별도 변환 어댑터 없이 연결할 수 있다.\n* '''PCIe 8핀 3개''': PCIe 8핀(6+2) 커넥터가 3개로, SF750(2개)보다 하나 많다.\n* '''풀 모듈러 Type 5 케이블''': 개별 슬리빙 처리된 Type 5 Micro-Fit 커넥터를 사용한다. 이전 세대 CORSAIR 케이블과 핀 배열이 달라 혼용할 수 없다.\n* '''Zero RPM 모드''': 92 mm 유체 동압 베어링(FDB) 팬이 저부하·중부하 구간에서 완전히 정지한다.\n* '''내구성''': 100% 일본산 105℃ 등급 전해 콘덴서를 사용하고, 50℃ 환경에서 정격 출력을 연속 보장한다. MTBF는 10만 시간, 무게는 2 kg이다.\n* '''보증기간''': 7년.\n\n== 같이 보기 ==\n* [[CORSAIR SF750 Platinum ATX 3.1]]\n* [[CORSAIR SF1000 Platinum ATX 3.1]]\n* [[Fractal Terra]] — SFX / SFX-L 파워서플라이를 지원하는 Mini-ITX 케이스\n\n== 참고 자료 ==\n* [https://www.corsair.com/us/en/p/psu/cp-9020256-na/sf-series-sf850-fully-modular-80-plus-platinum-sfx-power-supply-cp-9020256-na CORSAIR 공식 제품 페이지 (CP-9020256-NA)] — 전력표, 케이블 목록, Tech Specs\n* [https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/ CORSAIR, SF750/SF850/SF1000 Platinum ATX 3.1 안내]"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:PSU"
+        }
+      ]
+    },
+    {
+      "pageid": 144,
+      "ns": 0,
+      "title": "Noctua NH-L9i-17xx",
+      "revisions": [
+        {
+          "revid": 258,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU쿨러\n|이름 = Noctua NH-L9i-17xx\n|사진 = \n|제조사 = Noctua\n|냉각 방식 = 공랭 (탑플로우)\n|CPU소켓 = LGA1700, LGA1851, LGA1954\n|높이 = 37 mm\n|라디에이터크기 = \n|팬 크기/개수 = 92 × 92 × 14 mm 1개 (NF-A9x14 HS-PWM)\n|최대 팬속 = \n|TDP = \n|보증기간 = 6년\n|출시일 = \n|출시가격 = \n}}\n\n== 개요 ==\nNoctua NH-L9i-17xx는 전체 높이 37 mm의 저프로파일 탑플로우 CPU 쿨러다. 인텔 LGA1700 계열 소켓 전용으로 설계되었으며, 슬림 케이스와 HTPC, Mini-ITX 시스템을 대상으로 한다.\n\n높이가 37 mm에 불과해 CPU 쿨러 높이 제한이 엄격한 SFF 케이스에 쓸 수 있다. 23 mm 두께의 히트싱크에 14 mm 두께의 NF-A9x14 팬을 올려 이 높이를 맞췄다.\n\n== 특징 ==\n* '''37 mm 높이''': 히트싱크 23 mm와 슬림 팬 14 mm를 합쳐 총 37 mm다. 쿨러 높이 여유가 40 mm 안팎인 케이스에서도 선택할 수 있다.\n* '''95 × 95 mm 풋프린트''': 인텔 LGA1700 / LGA1851 소켓의 keep-out zone과 정확히 일치하는 크기다. 메모리 슬롯을 침범하지 않아 방열판이 높은 메모리와도 100% 호환되고, VRM 히트싱크와 간섭하지 않으며 소켓 주변 커넥터에 접근하기 쉽다. Mini-ITX 보드처럼 부품이 밀집된 환경에서 유리한 특성이다.\n* '''NF-A9x14 HS-PWM 팬''': 92 × 92 × 14 mm 슬림 팬을 사용하며 PWM 4핀으로 자동 속도 제어를 지원한다. 최대 소음은 23.6 dB(A)다. 흡입면에 Flow Acceleration Channels를 적용해 날개 외곽부의 유속을 높이고 와류 소음을 줄였다.\n* '''SecuFirm2 마운팅''': LGA1700 계열 전용으로 설계된 SecuFirm2 마운팅 시스템이 기본 제공된다. 구성품으로 NA-RC7 저소음 어댑터(L.N.A.), NT-H1 서멀 컴파운드, 92 × 92 × 25 mm 팬용 나사가 포함된다.\n* '''NSPR 59''': Noctua는 이 쿨러의 성능을 자체 지표인 NSPR(Noctua Standardised Performance Rating) 59로 표기한다. 제조사는 발열이 큰 CPU나 오버클럭 용도로는 적합하지 않다고 명시하고 있으므로, 구매 전에 CPU 호환성 목록을 확인해야 한다.\n* '''색상과 보증''': 표준 모델은 Noctua 특유의 브라운 색상이며, 전면 블랙 처리된 chromax.black 버전이 별도로 판매된다. 보증기간은 6년이다.\n\n== 같이 보기 ==\n* [[Fractal Terra]] — CPU 쿨러 최대 높이 48 mm(GPU 최대 구성) / 77 mm(쿨러 최대 구성)\n* [[DAN C4-SFX]]\n\n== 참고 자료 ==\n* [https://www.noctua.at/en/products/nh-l9i-17xx/specifications Noctua 공식 스펙 (NH-L9i-17xx)] — 소켓 호환성, 총 높이, 팬 구성, NSPR, 보증기간, 최대 소음\n* [https://www.noctua.at/en/products/nh-l9i-17xx/features Noctua 공식 제품 특징 (NH-L9i-17xx)] — 95 × 95 mm 풋프린트 및 keep-out zone 설명\n\n== 각주 ==\n이 문서의 인포박스에서 '''최대 팬속'''과 '''TDP''' 항목은 비워 두었다. Noctua는 NH-L9i-17xx의 팬 최대 회전수를 제품 스펙에 별도 표기하지 않으며, 냉각 성능도 W 단위 TDP 대신 자체 지표인 NSPR로만 제공하기 때문이다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU쿨러"
+        }
+      ]
+    },
+    {
+      "pageid": 145,
+      "ns": 0,
+      "title": "Thermalright AXP90-X47",
+      "revisions": [
+        {
+          "revid": 259,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU쿨러\n|이름 = Thermalright AXP90-X47\n|사진 = \n|제조사 = Thermalright\n|냉각 방식 = 공랭 (탑플로우)\n|CPU소켓 = LGA115x, LGA1200, LGA1700, LGA1851 / AM4, AM5\n|높이 = 47 mm (히트싱크 32 mm + 팬 15 mm)\n|라디에이터크기 = \n|팬 크기/개수 = 92 × 92 × 15 mm 1개 (TL-9015)\n|최대 팬속 = 2700 RPM ±10%\n|TDP = \n|보증기간 = \n|출시일 = 2021년 4월\n|출시가격 = \n}}\n\n== 개요 ==\nThermalright AXP90-X47은 전체 높이 47 mm의 저프로파일 탑플로우 CPU 쿨러다. 높이 32 mm 히트싱크에 15 mm 두께의 92 mm 슬림 팬을 결합해 47 mm를 맞췄고, 제품명의 'X47'이 이 높이를 가리킨다.\n\nMini-ITX 보드와 소형 케이스를 대상으로 하며, 인텔과 AMD 양쪽 소켓을 모두 지원한다.\n\n== 특징 ==\n* '''47 mm 높이''': 히트싱크가 L94.5 × W95 × H32 mm이고 여기에 15 mm 팬을 올려 총 47 mm가 된다. 팬 포함 무게는 310 g이다.\n* '''히트파이프 4개''': 6 mm 히트파이프 4개를 사용하며, 베이스는 C1100 순동에 니켈 도금 처리했다. 핀 두께는 0.3 mm, 핀 간격은 1.6 mm다.\n* '''TL-9015 팬''': 92 × 92 × 15 mm 슬림 팬으로 최대 2700 RPM(±10%)까지 회전한다. 소음은 22.4 dBA, 풍량은 최대 42.58 CFM, 풍압은 최대 1.33 mmH₂O이며 소비 전류는 0.18 A다. 4핀 PWM 커넥터로 속도 제어를 지원하고 베어링은 유압(하이드로릭) 방식이다.\n* '''양대 플랫폼 지원''': 인텔 LGA115x·LGA1200·LGA1700·LGA1851과 AMD AM4·AM5를 지원한다.\n* '''메모리 간섭''': 제조사는 케이스의 쿨러 높이 여유가 설치 높이를 넘는지 확인하고, 높이가 있는 메모리 모듈을 위한 여유 공간을 남겨 둘 것을 권고하고 있다.\n\n== 같이 보기 ==\n* [[Noctua NH-L9i-17xx]] — 높이 37 mm의 저프로파일 쿨러\n* [[Fractal Terra]] — CPU 쿨러 최대 높이 48 mm(GPU 최대 구성) / 77 mm(쿨러 최대 구성)\n\n== 참고 자료 ==\n* [https://www.thermalright.com/product/axp90-x47/ Thermalright 공식 제품 페이지 (AXP90-X47)] — 히트싱크 치수, 무게, 히트파이프, 핀 규격, 베이스 재질, TL-9015 팬 스펙, 소켓 목록\n* [https://www.techpowerup.com/280444/thermalright-rolls-out-the-47mm-tall-axp90-x47-low-profile-cpu-cooler TechPowerUp, 2021년 4월 1일 출시 보도] — 출시 시기 근거\n\n== 각주 ==\n인포박스의 '''TDP'''와 '''보증기간'''은 비워 두었다. Thermalright 공식 제품 페이지에 두 항목이 기재되어 있지 않다. 출시일은 공식 발표 자료가 아니라 출시 시점 보도를 근거로 했다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU쿨러"
+        }
+      ]
+    },
+    {
+      "pageid": 146,
+      "ns": 0,
+      "title": "Thermalright AXP90-X36",
+      "revisions": [
+        {
+          "revid": 260,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU쿨러\n|이름 = Thermalright AXP90-X36\n|사진 = \n|제조사 = Thermalright\n|냉각 방식 = 공랭 (탑플로우)\n|CPU소켓 = LGA115x, LGA1200, LGA1700, LGA1851 / AM4, AM5\n|높이 = 36 mm (히트싱크 21 mm + 팬 15 mm)\n|라디에이터크기 = \n|팬 크기/개수 = 92 × 92 × 15 mm 1개 (TL-9015)\n|최대 팬속 = 2700 RPM ±10%\n|TDP = \n|보증기간 = \n|출시일 = \n|출시가격 = \n}}\n\n== 개요 ==\nThermalright AXP90-X36은 전체 높이 36 mm의 저프로파일 탑플로우 CPU 쿨러다. 높이 21 mm 히트싱크에 15 mm 두께의 92 mm 슬림 팬을 결합했고, 제품명의 'X36'이 이 높이를 가리킨다.\n\nAXP90 시리즈 가운데 가장 얇은 축에 속하는 모델로, CPU 쿨러 높이 여유가 40 mm 미만인 케이스를 대상으로 한다.\n\n== 특징 ==\n* '''36 mm 높이''': 히트싱크가 L94.5 × W95 × H21 mm이고 여기에 15 mm 팬을 올려 총 36 mm가 된다. 팬 포함 무게는 230 g으로, 같은 시리즈의 [[Thermalright AXP90-X47|AXP90-X47]](310 g)보다 가볍다.\n* '''AXP90-X47과의 차이''': 히트파이프 구성(6 mm × 4개), 핀 규격(두께 0.3 mm, 간격 1.6 mm), 베이스 재질(C1100 순동 니켈 도금), 팬 모델(TL-9015)이 모두 같고 히트싱크 높이만 21 mm와 32 mm로 다르다. 즉 방열 면적을 줄여 높이를 11 mm 낮춘 구성이다.\n* '''TL-9015 팬''': 92 × 92 × 15 mm 슬림 팬으로 최대 2700 RPM(±10%)까지 회전한다. 소음은 22.4 dBA, 풍량은 최대 42.58 CFM, 풍압은 최대 1.33 mmH₂O이며 소비 전류는 0.18 A다. 4핀 PWM 커넥터로 속도 제어를 지원하고 베어링은 유압(하이드로릭) 방식이다.\n* '''양대 플랫폼 지원''': 인텔 LGA115x·LGA1200·LGA1700·LGA1851과 AMD AM4·AM5를 지원한다.\n* '''메모리 간섭''': 제조사는 케이스의 쿨러 높이 여유가 설치 높이를 넘는지 확인하고, 높이가 있는 메모리 모듈을 위한 여유 공간을 남겨 둘 것을 권고하고 있다.\n\n== 같이 보기 ==\n* [[Thermalright AXP90-X47]] — 히트싱크가 더 두꺼운 47 mm 모델\n* [[Noctua NH-L9i-17xx]] — 높이 37 mm의 저프로파일 쿨러\n* [[Fractal Terra]] — CPU 쿨러 최대 높이 48 mm(GPU 최대 구성) / 77 mm(쿨러 최대 구성)\n\n== 참고 자료 ==\n* [https://www.thermalright.com/product/axp90-x36/ Thermalright 공식 제품 페이지 (AXP90-X36)] — 히트싱크 치수, 무게, 히트파이프, 핀 규격, 베이스 재질, TL-9015 팬 스펙, 소켓 목록\n\n== 각주 ==\n인포박스의 '''TDP''', '''보증기간''', '''출시일'''은 비워 두었다. Thermalright 공식 제품 페이지에 해당 항목이 기재되어 있지 않다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU쿨러"
+        }
+      ]
+    },
+    {
+      "pageid": 152,
+      "ns": 0,
+      "title": "Thermalright AXP90-X47 FULL",
+      "revisions": [
+        {
+          "revid": 286,
+          "parentid": 275,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{CPU쿨러\n|이름=Thermalright AXP90-X47 FULL\n|사진=AXP90-X47-FULL-1 e206adfccdf8.png\n|제조사=Thermalright\n|냉각 방식=공랭\n|CPU소켓=Intel LGA115X / 1200 / 1700 / 1851; AMD AM4 / AM5\n|높이=47 mm\n|팬 크기/개수=92 × 92 × 15 mm / 1개\n|최대 팬속=2700 RPM ±10%\n}}\n\n== 개요 ==\n'''Thermalright AXP90-X47 FULL'''은 전체 높이 47 mm의 저프로파일 탑플로우 CPU 공랭 쿨러다. AXP90-X47 계열 가운데 FULL 모델의 공식 사양을 기준으로 한다.\n\n== 상세 ==\n히트싱크 크기는 94.5 × 95 × 32 mm이며 15 mm 두께의 TL-9015R 팬을 장착해 전체 높이 47 mm가 된다. 팬을 포함한 무게는 520 g이다. 지름 6 mm 히트파이프 4개를 사용하며, 베이스는 니켈 도금된 C1100 순동이다. 핀 두께는 0.3 mm이고 핀 간격은 1.6 mm다.\n\n기본 팬인 TL-9015R은 92 × 92 × 15 mm 규격의 4핀 PWM 팬이다. 최대 회전수는 2700 RPM ±10%, 최대 풍량은 42.58 CFM, 최대 정압은 1.33 mm H₂O, 최대 소음 표기는 22.4 dBA다. 정격 전류는 0.18 A이며 유압 베어링을 사용한다.\n\n공식 소켓 지원 범위는 Intel LGA115X·1200·1700·1851과 AMD AM4·AM5다.\n\n== 출처 ==\n* [https://www.thermalright.com/product/axp90-x47-full/ Thermalright AXP90-X47 FULL 공식 사양]\n* 대표 이미지: [https://www.thermalright.com/product/axp90-x47-full/ Thermalright 공식 제품 페이지] (저작권: Thermalright)"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:CPU쿨러"
+        }
+      ]
+    },
+    {
+      "pageid": 153,
+      "ns": 0,
+      "title": "Phanteks T30-120",
+      "revisions": [
+        {
+          "revid": 279,
+          "parentid": 273,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{Fan\n|이름=Phanteks T30-120\n|사진=15984b5c-5391-4ebc-ac05-7bd5e9c8457d 73c174f61f17.webp\n|제조사=Phanteks\n|팬 크기=120 × 120 × 30 mm\n|베어링=VAPO bearing system\n|팬속도=0–3000 RPM ±10%\n|최대풍량=100.9 CFM\n|최대풍압=7.37 mm H₂O\n|최대 소음도=39.7 dBA\n|커넥터 핀=4핀 PWM\n|LED 지원=없음\n|팬 연결 방식=데이지 체인\n|보증기간=6년\n}}\n\n== 개요 ==\n'''Phanteks T30-120'''은 120 × 120 mm 규격에 30 mm 두께를 사용하는 PWM 냉각 팬이다. 일반적인 25 mm 두께의 120 mm 팬보다 프레임이 두꺼우며, 케이스 흡배기와 라디에이터 냉각을 모두 고려한 제품이다.\n\n== 상세 ==\n프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n{| class=\"wikitable\"\n! 모드 !! 최대 회전수 !! 최대 풍량 !! 최대 정압 !! 최대 소음 !! 최대 소비전력\n|-\n| Hybrid || 1200 ±75 RPM || 40.3 CFM || 1.27 mm H₂O || 9.8 dBA || 0.84 W\n|-\n| Performance || 2000 ±100 RPM || 67.0 CFM || 3.30 mm H₂O || 27.3 dBA || 1.92 W\n|-\n| Advanced || 3000 ±150 RPM || 100.9 CFM || 7.37 mm H₂O || 39.7 dBA || 4.92 W\n|}\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.\n\n== 출처 ==\n* [https://phanteks.com/product/t30-120/ Phanteks T30-120 공식 사양]\n* 대표 이미지: [https://cooling.tklab.club/tests/O076 TK Lab O076 사진], [https://creativecommons.org/licenses/by/4.0/ CC BY 4.0]"
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:Fan"
+        }
+      ]
+    },
+    {
+      "pageid": 53,
+      "ns": 0,
+      "title": "TestDRAM",
+      "revisions": [
+        {
+          "revid": 89,
+          "parentid": 0,
+          "slots": {
+            "main": {
+              "contentmodel": "wikitext",
+              "contentformat": "text/x-wiki",
+              "content": "{{DRAM\n|이름=Trident Z5 RGB\n|제조사=G.Skill\n|메모리 규격=DDR5\n|폼팩터=DIMM\n|용량=32GB (16GB×2)\n|동작 클럭=6000 MT/s\n|램 타이밍=CL30\n|동작 전압=1.35V\n|오버클럭 지원=XMP 3.0\n|방열판=알루미늄\n|출시일=2022\n}}\n== 개요 ==\n''TestDRAM'' — [[틀:DRAM]] 테스트용 예시 문서입니다."
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "ns": 14,
+          "title": "분류:DRAM"
+        }
+      ]
+    }
+  ]
+}

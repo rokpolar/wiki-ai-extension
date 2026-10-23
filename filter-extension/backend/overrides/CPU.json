@@ -50,8 +50,15 @@
       "unit": "원"
     }
   },
-  "card_tags": [],
+  "card_tags": [
+    "제조사",
+    "메모리 호환"
+  ],
   "card_metric": null,
   "spec_bars": [],
-  "sort_default": null
+  "sort_default": null,
+  "card_fields": [
+    "소켓 규격",
+    "출시가격"
+  ]
 }

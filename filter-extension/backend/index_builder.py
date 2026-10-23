@@ -16,7 +16,6 @@ from facets import (
 )
 from mediawiki_read import (
     build_page_url,
-    count_ns0_transclusions,
     fetch_wikitext_batch,
     get_template_data,
     get_template_redirect_names,
@@ -26,15 +25,16 @@ from mediawiki_read import (
     resolve_thumb_urls,
 )
 from normalize import clean_text
+from product_specs import CONFIG_FIELDS, is_public_product, normalize_product
 from memory_specs import SKU_FIELDS, enrich_fields, sku_attributes
 from overrides_loader import load_override
 from template_parse import parse_template_fields
 
-_GROUPS_KEY = "filter:v2:groups"
+_GROUPS_KEY = "filter:v3:groups"
 
 
 def _group_key(template: str) -> str:
-    return f"filter:v2:group:{template}"
+    return f"filter:v3:group:{template}"
 
 
 # ---------------------------------------------------------------------------
@@ -68,7 +68,14 @@ def list_part_groups(force: bool = False) -> list[dict]:
             if not td or not _has_image_param(td):
                 if override is None:
                     continue
-        count = count_ns0_transclusions(name, cap=500)
+        indexed = cache_get(_group_key(name))
+        if indexed:
+            count = indexed["total"]
+        else:
+            # Keep group discovery lightweight; classify body categories during index build.
+            count = sum(
+                is_public_product(t) for t in list_pages_using_template(name, 500)
+            )
         if not allow and override is None and count < settings.MIN_TRANSCLUSIONS:
             continue
         groups.append(
@@ -116,7 +123,7 @@ def build_group_index(template: str) -> dict:
     raw_items: list[dict] = []
     for title in titles:
         wt = wikitext_map.get(title)
-        if not wt:
+        if not wt or not is_public_product(title, wt):
             continue
         fields = parse_template_fields(wt, accepted)
         if fields is None:
@@ -124,12 +131,15 @@ def build_group_index(template: str) -> dict:
         skus, sku_status = (
             sku_attributes(fields) if template.casefold() == "dram" else ([], None)
         )
+        normalized = normalize_product(template, fields)
+        prepared_fields = normalized["fields"]
         raw_items.append(
             {
                 "title": title,
-                "fields": enrich_fields(fields)
+                "fields": enrich_fields(prepared_fields)
                 if template.casefold() == "dram"
-                else fields,
+                else prepared_fields,
+                "normalized": normalized,
                 "skus": skus,
                 "sku_status": sku_status,
             }
@@ -146,7 +156,7 @@ def build_group_index(template: str) -> dict:
                 filenames.append(fn)
     thumb_map = resolve_thumb_urls(filenames) if filenames else {}
 
-    plan = build_field_plan(td, raw_items, override)
+    plan = build_field_plan(td, raw_items, override, template=template)
     facets = compute_facets(plan, raw_items)
 
     # 비교표 행: 이미지/이름을 제외한 전체 필드를 TemplateData 순서로 정렬
@@ -154,6 +164,8 @@ def build_group_index(template: str) -> dict:
     td_params = (td or {}).get("params", {})
     spec_fields: list[dict] = []
     for field in _candidate_fields(td, raw_items):
+        if field.startswith("price:"):
+            continue  # The source price row keeps its currency, date and basis together.
         if field == image_field or field in NAME_PARAMS:
             continue
         if ov_fields.get(field, {}).get("widget") == "hidden":
@@ -168,7 +180,7 @@ def build_group_index(template: str) -> dict:
 
     items: list[dict] = []
     for it in raw_items:
-        attrs = item_attributes(plan, it["fields"])
+        attrs = item_attributes(plan, it["fields"], it["normalized"])
         image_url = None
         if image_field:
             fn = normalize_filename(clean_text(it["fields"].get(image_field, "")))
@@ -191,6 +203,9 @@ def build_group_index(template: str) -> dict:
                 "tags": attrs["tags"],
                 "values": attrs["values"],
                 "spec": spec,
+                "details": it["normalized"]["details"],
+                "prices": it["normalized"]["prices"],
+                "configurations": it["normalized"]["configurations"],
                 **(
                     {"skus": it["skus"], "sku_status": it["sku_status"]}
                     if template.casefold() == "dram"
@@ -217,7 +232,8 @@ def build_group_index(template: str) -> dict:
         "total": len(items),
         "card": card,
         "built_at": int(time.time()),
-        "format_version": 2,
+        "format_version": 3,
+        "config_fields": list(CONFIG_FIELDS) if template == "Case" else [],
         "sku_fields": list(SKU_FIELDS) if template.casefold() == "dram" else [],
     }
 

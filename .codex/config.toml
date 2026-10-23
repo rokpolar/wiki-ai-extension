@@ -1,0 +1,3 @@
+[mcp_servers.sffwiki]
+url = "https://sffwiki.org/mcp"
+tool_timeout_sec = 180

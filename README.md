@@ -1,21 +1,23 @@
 # SFFWiki MCP Extension
 
-ChatGPT Work의 모델로 SFFWiki 문서를 조사·작성하고, 요청에 따라 초안 저장 또는 게시까지 처리하는 MCP 서버입니다. 서버는 LLM을 호출하지 않습니다.
+Codex 또는 ChatGPT Work의 모델로 SFFWiki 문서를 조사·작성하고, 요청에 따라 초안 저장 또는 게시까지 처리하는 MCP 서버입니다. 서버는 LLM을 호출하지 않습니다.
+
+[병렬 수집 실행·재개](docs/codex-collection-runner.md) · [데이터 내보내기](docs/codex-automation.md#병렬-실행과-수집-데이터)
 
 ## 활성 구성
 
 - MCP: OAuth 인증, 위키·제품·출처·이미지 도구, Product Record와 Draft, 승인·게시·복구.
 - 웹: `/ai-extension/mcp-drafts`, 로그인·위키 헤더, 운영자의 가입 자동 승인 로그.
-- 수집: 디시 글 읽기, 수동 제품 후보 수집과 Work 원장.
+- 수집: 제품 목록 기반 병렬 조사, 사실·출처·본문 보존, 자동 게시와 대표사진 보완 큐.
 - Work: 원격 MCP 제품 배정·lease 갱신·체크포인트 복구·근거 기반 완료와 플러그인 작성 스킬.
 - 가입 승인: 전용 Celery worker·Beat·SQLite 기록.
-- Mac: Excel seed만 처리하는 Firefox 실행기와 읽기 전용 검토 GUI.
+- Mac: 기본 3개 Codex 병렬 작업자, Excel seed 실행기, 체크포인트 재개와 검토 GUI.
 
 웹 OpenRouter 생성·수정·디시 가져오기는 [archive/web-ai](archive/web-ai/README.md)에, 갤러리 자동 실행은 [archive/mac-gallery-runner](archive/mac-gallery-runner/README.md)에 보관했습니다. 기존 작성 API는 `410 FEATURE_ARCHIVED`이며 기록·볼륨은 삭제하지 않습니다.
 
 ## 문서 작업
 
-제품은 `prepare_product`로 계정·계약·기존 상태·중복 문서를 한 번에 받고, 공식 자료 조사와 작성 후 `submit_product(mode="publish"|"draft")`로 제출합니다. 서버가 Record/Draft 저장 → Preview·검증 → 요청한 게시 → Work 완료와 상태·임대 갱신을 처리합니다. 정책은 실행당 한 번, 스키마는 카테고리당 한 번 전달합니다. `draft_reported`는 비공개 검토 완료이며 게시 성공은 실제 MediaWiki revision으로 확인합니다.
+제품은 `prepare_product`로 계정·계약·기존 상태·중복 문서를 한 번에 받고, 제조사·쇼핑몰·리뷰 등 모델별 자료 조사와 작성 후 `submit_product(mode="publish"|"draft")`로 제출합니다. 서버가 Record/Draft 저장 → Preview·검증 → 요청한 게시 → Work 완료와 상태·임대 갱신을 처리합니다. 정책은 실행당 한 번, 스키마는 카테고리당 한 번 전달합니다. `draft_reported`는 비공개 검토 완료이며 게시 성공은 실제 MediaWiki revision으로 확인합니다.
 
 “작성해서 올려”라는 명시적 지시는 `mode="publish"`, “초안만”은 `mode="draft"`로 처리합니다. 통합 제출은 호스트의 도구 실행 확인을 사용하고 추가 서버 사전승인·반복 승인을 요구하지 않습니다. SFF 적합성 판정과 필수 검토 설명은 없으며 문체·구성은 비차단 경고입니다. 실제 계정 권한·핵심 출처·사양 충돌·내용 손실·리비전 검사는 유지합니다. 기존 `publish_wiki_draft`의 개별 문서 승인·웹 승인 경로는 호환용으로 유지합니다.
 
@@ -29,6 +31,7 @@ ChatGPT Work의 모델로 SFFWiki 문서를 조사·작성하고, 요청에 따�
 - [리팩토링 경계와 검증](docs/refactoring.md)
 - [Excel 실행기](mac-chat-runner/README.md)
 - [ChatGPT Work 실행·Excel 이관·예약 지침](docs/work-automation.md)
+- [Codex 연결·Excel 문서 자동화](docs/codex-automation.md)
 - [백업·복원](backup/README.md)
 
 ## 코드 경계

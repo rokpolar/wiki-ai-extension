@@ -253,6 +253,8 @@ def record_schema(category):
                         "field": TEXT,
                         "source_ids": {**deepcopy(IDS), "minItems": 1},
                         "details": TEXT,
+                        "severity": {"enum": ["core", "optional"]},
+                        "alternatives": {"type": "array", "items": {"type": "object"}},
                     },
                     "additionalProperties": False,
                 },
@@ -276,6 +278,10 @@ def example_record(category):
         "cpu": {"cores": {"value": 8}, "threads": {"value": 16}},
         "ram": {"capacity": {"value": 32, "unit": "GB"}},
         "ssd": {"capacity": {"value": 2000, "unit": "GB"}},
+        "hdd": {
+            "capacity": {"value": 20000, "unit": "GB"},
+            "rotation_speed": {"value": 7200, "unit": "RPM"},
+        },
         "accessory": {"accessory_type": {"value": "PCIe 라이저 케이블"}},
     }[category]
     for value in fields.values():

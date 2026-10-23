@@ -23,7 +23,7 @@ def is_example_title(title):
     return bool(
         re.match(
             r"^(?:(?:test|테스트|예제|샌드박스)(?:\s*[:/_-]\s*|\s+|$)|"
-            r"Test(?:CPU쿨러|Case|케이스|GPU|메인보드|파워|RAM)(?:\d*|\s.*)$)",
+            r"Test(?:CPU쿨러|CPU|SSD|HDD|Case|케이스|GPU|메인보드|파워|RAM)(?:\d*|\s.*)$)",
             title,
             re.I,
         )

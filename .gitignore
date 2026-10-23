@@ -36,3 +36,6 @@ sffwiki/extensions/
 /mac-chat-runner/var/
 
 # UI 빌드 결과(backend/static/ui)는 커밋한다 — frontend에서 npm run build
+
+# 수집 산출물·모델 실행 로그·배포 검증 기록은 로컬에 보관
+/outputs/

@@ -98,6 +98,14 @@ CREATE TABLE IF NOT EXISTS product_preparations (
     target_key TEXT NOT NULL, payload_json TEXT NOT NULL, created_at REAL NOT NULL,
     UNIQUE(owner, run_key, target_key)
 );
+CREATE TABLE IF NOT EXISTS collection_intents (
+    owner TEXT NOT NULL, run_key TEXT NOT NULL, mode TEXT NOT NULL,
+    PRIMARY KEY(owner, run_key)
+);
+CREATE TABLE IF NOT EXISTS product_write_locks (
+    product_id TEXT PRIMARY KEY, owner TEXT NOT NULL, preparation_id TEXT NOT NULL,
+    request_key TEXT NOT NULL, token TEXT NOT NULL, expires_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS product_contract_receipts (
     owner TEXT NOT NULL, run_key TEXT NOT NULL, contract_key TEXT NOT NULL,
     PRIMARY KEY(owner, run_key, contract_key)

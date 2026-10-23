@@ -17,7 +17,9 @@ def policy(principal) -> dict:
     allowed = enabled(principal)
     return {
         "existing_product_pages": "replace_and_publish" if allowed else "draft_then_consent",
-        "new_pages": "draft_only",
+        "new_pages": "publish_on_explicit_request",
+        "collection_mode": "persisted_explicit_intent",
+        "legacy_new_page_consent": "required_without_host_publish_action",
         "automatic_edit_publication": allowed,
         "official_spec_conflicts": "review_required",
         "multiple_hardware_versions": "one_model_page_with_version_sections",

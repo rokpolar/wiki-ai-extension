@@ -378,24 +378,25 @@ def test_revision_changes_after_preview_block_the_actual_publish(monkeypatch):
     assert not wiki.saved
 
 
-def test_example_pages_do_not_become_exact_product_matches(monkeypatch):
+@pytest.mark.parametrize("title", ["TestCPU쿨러", "TestCPU", "TestSSD", "TestHDD"])
+def test_example_pages_do_not_become_exact_product_matches(monkeypatch, title):
     from app.products import search
 
-    monkeypatch.setattr(search, "product_title_index", lambda: (["TestCPU쿨러"], True, None))
-    monkeypatch.setattr(search, "search_product_titles", lambda q: (["TestCPU쿨러"], True))
+    monkeypatch.setattr(search, "product_title_index", lambda: ([title], True, None))
+    monkeypatch.setattr(search, "search_product_titles", lambda q: ([title], True))
     monkeypatch.setattr(
         search,
         "get_pages_wikitext",
         lambda names: {
             title: "{{CPU쿨러|이름=Noctua NH-L12S|제조사=Noctua}}"
-            if title == "TestCPU쿨러"
+            if title.startswith("Test")
             else None
             for title in names
         },
     )
     result = search.find_product_pages(product_name="NH-L12S", manufacturer="Noctua")
     assert result["exact_match"] is None and not result["probable_matches"]
-    assert result["excluded_example_titles"] == ["TestCPU쿨러"]
+    assert result["excluded_example_titles"] == [title]
     assert result["match_status"] == "no_match" and result["search_complete"]
     assert not search.is_example_title("TestLab Pro")
 
@@ -470,3 +471,173 @@ def test_same_condition_official_spec_conflict_blocks_integrated_publication(mon
     assert not result["saved"]
     assert any(e["code"] == "official_spec_conflict" for e in result["errors"]), result
     assert not wiki.saved
+
+
+def test_private_draft_can_be_enriched_without_revalidation_only(monkeypatch):
+    wiki = configure(monkeypatch)
+    first = submit(prepare())
+    p = _fn("prepare_product")("case", "SilverStone", "SG13", "enrich-run")
+    record = case_record()
+    record["fields"]["volume_method"] = {"value": "manufacturer_stated"}
+    record["fields"]["volume"]["value"] = 12
+    body = BODY.replace("11.5", "12")
+    result = submit(p, record=record, body_wikitext=body, idempotency_key="enrich")
+    assert result["outcome"] == "draft_reported", result
+    assert result["draft_id"] != first["draft_id"]
+    assert result["content_hash"] != first["content_hash"]
+    assert body in store.get_draft(result["draft_id"], "alice")["wikitext"]
+    assert store.get_draft(first["draft_id"], "alice")
+    assert result["item"]["state"] == "awaiting_approval"
+    assert submit(p, record=record, body_wikitext=body, idempotency_key="enrich")["already"]
+    assert not wiki.saved
+    stale = submit(p, body_wikitext=BODY + "changed", idempotency_key="stale-edit")
+    assert stale["error_code"] == "record_version_conflict"
+
+
+def test_published_item_cannot_be_reopened_for_new_content(monkeypatch):
+    configure(monkeypatch)
+    submit(prepare(), "publish")
+    p = _fn("prepare_product")("case", "SilverStone", "SG13", "after-publish")
+    result = submit(p, body_wikitext=BODY + "changed", idempotency_key="changed")
+    assert result["outcome"] == "review"
+    assert work.context("alice", p["item_id"], p["run_id"])["item"]["state"] == "published"
+
+
+def test_collection_intent_is_persisted_and_cannot_change(monkeypatch):
+    configure(monkeypatch)
+    p = _fn("prepare_product")(
+        "case", "SilverStone", "SG13", "collection", publication_intent="publish"
+    )
+    assert p["publication_intent"] == "publish"
+    restored = _fn("prepare_product")("case", "SilverStone", "SG13", "collection")
+    assert restored["publication_intent"] == "publish"
+    conflict = _fn("prepare_product")(
+        "case", "SilverStone", "SG13", "collection", publication_intent="draft"
+    )
+    assert conflict["error_code"] == "collection_intent_conflict"
+    assert submit(p, "draft")["error_code"] == "collection_intent_conflict"
+    assert submit(p, "publish")["published"]
+
+
+def test_product_lock_serializes_distinct_preparations(monkeypatch):
+    configure(monkeypatch)
+    first = submit(prepare())
+    a = _fn("prepare_product")("case", "SilverStone", "SG13", "editor-a")
+    b = _fn("prepare_product")("case", "SilverStone", "SG13", "editor-b")
+    assert a["preparation_id"] != b["preparation_id"]
+    token, _ = pipeline._claim(a["preparation_id"], "write", "a")
+    blocked = pipeline._claim(b["preparation_id"], "write", "b")[1]
+    assert blocked["error_code"] == "product_submission_in_progress"
+    pipeline._release(a["preparation_id"], "write", token, None)
+    token, _ = pipeline._claim(b["preparation_id"], "write", "b")
+    assert token
+    assert store.get_draft(first["draft_id"], "alice")
+
+
+def test_research_is_retained_on_wiki_revision_failure(monkeypatch):
+    from app.collection import dataset
+
+    wiki = configure(monkeypatch)
+    p = prepare()
+    wiki.page = PageSnapshot("SilverStone SG13", True, 8, "t", "human edit", "u")
+    result = submit(p, "publish")
+    assert result["error_code"] == "wiki_revision_conflict"
+    assert result["data_saved"]
+    rows = dataset.export_rows("alice")
+    assert rows["products"] and rows["sources"] and rows["body"]
+    assert not wiki.saved
+
+
+def test_retailer_only_can_publish_and_missing_photo_queues_backfill(monkeypatch):
+    from app.collection import dataset
+
+    configure(monkeypatch)
+    record = case_record()
+    record["sources"][0]["kind"] = "retailer"
+    result = submit(prepare(), "publish", record=record)
+    assert result["published"], result
+    assert result["content_action"] == "created"
+    assert not result["photo"]["included"]
+    assert dataset.photo_backfill("alice")
+
+
+def test_authorized_collection_can_enrich_published_page(monkeypatch):
+    from app.plugin import drafts
+
+    wiki = configure(monkeypatch)
+    first = submit(prepare(), "publish")
+    monkeypatch.setattr(drafts, "update_page", wiki.create)
+    p = _fn("prepare_product")(
+        "case", "SilverStone", "SG13", "collection-update", publication_intent="publish"
+    )
+    result = submit(p, "publish", body_wikitext=BODY + "\n추가 설명이다.", idempotency_key="update")
+    assert result["published"], result
+    assert result["content_action"] == "enriched"
+    assert result["content_hash"] != first["content_hash"]
+
+
+def test_representative_photo_is_included_and_verified(monkeypatch):
+    from app.collection import dataset
+    from app.integrations import mediawiki
+    from app.integrations.mediawiki import fileinfo
+
+    configure(monkeypatch)
+    monkeypatch.setattr(
+        mediawiki, "get_template_data", lambda name: {"params": {"이름": {}, "사진": {}}}
+    )
+    monkeypatch.setattr(
+        fileinfo, "verify_wiki_file", lambda filename: {"status": "verified", "filename": filename}
+    )
+    result = submit(prepare(), "publish", representative_image_filename="SG13.jpg")
+    assert result["published"], result
+    assert result["photo"]["included"] and result["photo"]["verified"]
+    assert "|사진=SG13.jpg" in store.get_draft(result["draft_id"], "alice")["wikitext"]
+    assert not dataset.photo_backfill("alice")
+
+
+def test_photo_verification_failure_cannot_erase_successful_publication(monkeypatch):
+    from app.collection import dataset
+    from app.integrations.mediawiki import fileinfo
+
+    configure(monkeypatch)
+
+    def fail(filename):
+        raise ConnectionError("image service down")
+
+    monkeypatch.setattr(fileinfo, "verify_wiki_file", fail)
+    result = submit(prepare(), "publish", representative_image_filename="Unavailable.jpg")
+    assert result["published"], result
+    assert dataset.photo_backfill("alice")
+
+
+def test_stale_collection_edit_preserves_published_state(monkeypatch):
+    wiki = configure(monkeypatch)
+    submit(prepare(), "publish")
+    p = _fn("prepare_product")(
+        "case", "SilverStone", "SG13", "stale-collection", publication_intent="publish"
+    )
+    wiki.page = PageSnapshot("SilverStone SG13", True, 44, "t", "human edit", "u")
+    result = submit(p, "publish", body_wikitext=BODY + "\n추가", idempotency_key="changed")
+    assert result["error_code"] == "wiki_revision_conflict"
+    assert work.context("alice", p["item_id"], p["run_id"])["item"]["state"] == "published"
+
+
+def test_post_publication_photo_read_failure_preserves_revision(monkeypatch):
+    from app.plugin import publication
+
+    configure(monkeypatch)
+    actual_publish = publication.publish
+
+    async def publish_then_break(*a, **kw):
+        result = await actual_publish(*a, **kw)
+
+        def broken(*a, **kw):
+            raise ConnectionError("verification read failed")
+
+        monkeypatch.setattr(pipeline, "get_page_snapshot", broken)
+        return result
+
+    monkeypatch.setattr(publication, "publish", publish_then_break)
+    result = submit(prepare(), "publish")
+    assert result["published"] and result["published_revision_id"] > 0
+    assert result["postprocess_error"] == "ConnectionError"

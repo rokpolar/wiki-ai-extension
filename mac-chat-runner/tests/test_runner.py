@@ -38,9 +38,11 @@ def test_single_claim_under_concurrent_tabs(tmp_path):
         )
     assert sum(bool(value["job"]) for value in results) == 1
     job = next(value["job"] for value in results if value["job"])
-    assert "get_single_product_workflow" in job["prompt"]
+    assert "prepare_product" in job["prompt"]
     assert job["nonce"] in job["prompt"]
-    assert "draft-only" in job["prompt"]
+    assert "신규·기존 문서 모두 publish" in job["prompt"]
+    assert "publication_intent=publish" in job["prompt"]
+    assert "representative_image_filename=" in job["prompt"]
 
 
 def test_report_ack_is_idempotent_but_prompt_not_reclaimed(tmp_path):

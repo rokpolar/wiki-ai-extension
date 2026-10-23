@@ -1307,6 +1307,7 @@ def register_tools(mcp: MCPServer) -> None:
         item_id: str = "",
         run_id: str = "",
         include_contract: bool = False,
+        publication_intent: Literal["", "draft", "publish"] = "",
     ) -> dict:
         """Prepare one explicit product: account, contract, duplicate search, current page and checkpoints.
 
@@ -1316,7 +1317,8 @@ def register_tools(mcp: MCPServer) -> None:
         pass item_id/run_id together. The server claims only this product and renews its lease.
         Research every applicable schema infobox_research target, including optional specs;
         follow up gaps with model-specific sources before submit_product. Unknowns stay empty.
-        No wiki write here.
+        publication_intent persists the authorized collection mode per run_key.
+        Reusing that run with a conflicting mode is rejected. No wiki write here.
         """
         try:
             session = _session(WRITE_SCOPE)
@@ -1332,6 +1334,7 @@ def register_tools(mcp: MCPServer) -> None:
                 item_id=item_id,
                 run_id=run_id,
                 include_contract=include_contract,
+                publication_intent=publication_intent,
             )
         except (ValueError, work_queue.QueueError) as exc:
             return {"prepared": False, "outcome": "review", "error_code": str(exc)}
@@ -1364,6 +1367,7 @@ def register_tools(mcp: MCPServer) -> None:
         source_review: list[dict] | None = None,
         reviews: list[dict] | None = None,
         related: list[dict] | None = None,
+        representative_image_filename: str = "",
     ) -> dict:
         """Save Record/Draft, Preview, validate, optionally publish, and complete Work in one call.
 
@@ -1371,10 +1375,11 @@ def register_tools(mcp: MCPServer) -> None:
         for draft-only requests. Host write confirmation applies; no extra server consent or
         preapproval. Each retry must retain preparation_id/idempotency_key and identical inputs.
         For new pages provide record and body_wikitext; edits may supply full_wikitext preserving
-        untouched content. To publish a saved checkpoint provide only draft_id and review evidence.
+        untouched content. representative_image_filename accepts a verified wiki filename;
+        failed image verification never blocks the document. To publish a saved checkpoint provide only draft_id and review evidence.
         source_review/reviews are optional audit notes; omission never blocks completion.
         SFF eligibility is not evaluated. Legacy sff_fit metadata is ignored.
-        An official source read by a supported browser/MCP tool is client-reviewed evidence even
+        A model-specific source read by a supported browser/MCP tool is client-reviewed evidence even
         if server fetch failed; do not mark that successful alternate read as read_status=failed.
         Nonblocking warnings pass. Auth, identity, missing core sources, official conflicts and
         revision conflicts block publication. Only published=true with a positive revision proves
@@ -1396,6 +1401,7 @@ def register_tools(mcp: MCPServer) -> None:
                 source_review=source_review,
                 reviews=reviews,
                 related=related,
+                representative_image_filename=representative_image_filename,
             )
         except (ValueError, work_queue.QueueError) as exc:
             return {
@@ -1423,6 +1429,69 @@ def register_tools(mcp: MCPServer) -> None:
                 "preparation_id": preparation_id,
             }
 
+    @mcp.tool(title="Read collected product data", annotations=READ_ONLY)
+    def get_collection_dataset(product_ids: list[str], latest_only: bool = True) -> dict:
+        """Read retained research, source-linked facts, prose, images and real outcomes.
+
+        Owner scoped. At most 20 explicit product IDs. Research remains available when
+        publication failed; captured research is not a claim of factual verification.
+        """
+        from app.collection import dataset
+
+        session = _session()
+        if not 1 <= len(product_ids) <= 20:
+            raise ValueError("one_to_twenty_product_ids_required")
+        return dataset.export_rows(
+            session.username, product_ids=product_ids, latest_only=latest_only
+        )
+
+    @mcp.tool(title="Install the collection HDD template", annotations=WRITE_PUBLISH)
+    def install_hdd_template() -> dict:
+        """Install the bundled HDD infobox after an explicit collection deployment request.
+
+        Creates only Template:HDD through this wiki account's normal permissions.
+        Existing templates are preserved; this is not a product publication route.
+        """
+        from pathlib import Path
+
+        session = _write_session()
+        title = "틀:HDD"
+        existing = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
+        if existing.exists:
+            return {
+                "installed": False,
+                "already": True,
+                "page_title": title,
+                "revision_id": existing.revision_id,
+            }
+        source = Path(__file__).resolve().parents[1] / "resources" / "Template_HDD.wikitext"
+        saved = create_page(
+            title,
+            source.read_text(encoding="utf-8"),
+            summary="제품 수집용 HDD 인포박스 설치",
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+        )
+        return {
+            "installed": saved.exists and bool(saved.revision_id),
+            "page_title": title,
+            "revision_id": saved.revision_id,
+        }
+
+    @mcp.tool(title="Read representative-photo backfill queue", annotations=READ_ONLY)
+    def get_photo_backfill(limit: int = 20, offset: int = 0) -> dict:
+        """Read this account's missing-photo tasks; publication is independent.
+
+        Use normal prepare/submit with persisted publication intent to fill a verified
+        image. Do not directly edit pages or reset publication checkpoints.
+        """
+        from app.collection import dataset
+
+        session = _session()
+        if not 1 <= limit <= 100 or offset < 0:
+            raise ValueError("invalid_backfill_pagination")
+        return {"items": dataset.photo_backfill(session.username, limit=limit, offset=offset)}
+
     @mcp.tool(title="Single-product document workflow", annotations=READ_ONLY)
     def get_single_product_workflow(
         category: str, product_id: str = "", wiki_title: str = ""
@@ -1430,9 +1499,11 @@ def register_tools(mcp: MCPServer) -> None:
         """Read account, current policy/schema and recovery contract for exactly one product.
 
         Seed IDs are client references, never Work IDs. Follow automation_policy: authorized
-        accounts replace and publish existing product pages; new pages remain private drafts.
+        accounts can replace existing product pages. Explicitly authorized collection runs
+        publish both new and existing pages using submit_product(mode=publish).
         Keep hardware versions in one model page with version sections. Official spec conflicts
-        remain review. Do not upload images, enqueue work, or expand to other products.
+        remain review. Representative-photo discovery is a default part of collection;
+        follow image model/rights validation. Do not expand to unrelated products.
         """
         session = _session()
         _account_owner(session)
@@ -1450,7 +1521,8 @@ def register_tools(mcp: MCPServer) -> None:
         principal = _draft_principal(session)
         automatic = automation.enabled(principal)
         return {
-            "mode": "draft_new_publish_edits" if automatic else "draft_only",
+            "mode": "explicit_intent",
+            "legacy_mode": "draft_new_publish_edits" if automatic else "draft_only",
             "automation_policy": automation.policy(principal),
             "profile": {
                 "username": session.username,
@@ -1461,13 +1533,15 @@ def register_tools(mcp: MCPServer) -> None:
             "schema": schema_document(category),
             "checkpoint": checkpoint,
             "allowed_write_tools": [
+                "prepare_product",
+                "submit_product",
                 "save_product_record",
                 "save_wiki_draft",
                 "complete_product_draft",
             ]
             + (["publish_wiki_draft"] if automatic else []),
             "steps": [
-                "match the overall manufacturer/model title; correct wrong existing body facts from official sources",
+                "match the overall manufacturer/model title; correct wrong existing body facts from model-specific sources",
                 "read model-specific sources",
                 "record hardware differences in sourced revisions within one model page; headings are advisory",
                 "repeat matching after identity verification",

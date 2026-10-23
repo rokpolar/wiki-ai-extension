@@ -4,7 +4,7 @@ import json
 import time
 import uuid
 
-from app.collection import queue, work
+from app.collection import dataset, queue, work
 from app.content.wikitext import generate_wikitext
 from app.core.async_io import run_sync
 from app.core.config import settings
@@ -42,12 +42,28 @@ def prepare(
     item_id="",
     run_id="",
     include_contract=False,
+    publication_intent="",
 ):
     if category not in CATEGORIES or not identity_key(manufacturer) or not identity_key(model):
         raise ValueError("concrete_product_identity_required")
     if not run_key.strip() or len(run_key) > 160:
         raise ValueError("run_key_required")
     owner = principal.username
+    if publication_intent not in {"", "draft", "publish"}:
+        raise ValueError("invalid_publication_intent")
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        intent = conn.execute(
+            "SELECT mode FROM collection_intents WHERE owner=? AND run_key=?", (owner, run_key)
+        ).fetchone()
+        if intent and publication_intent and intent["mode"] != publication_intent:
+            raise ValueError("collection_intent_conflict")
+        if publication_intent and not intent:
+            conn.execute(
+                "INSERT INTO collection_intents VALUES (?,?,?)",
+                (owner, run_key, publication_intent),
+            )
+        publication_intent = intent["mode"] if intent else publication_intent
     publication_store.bind_owner(principal)
     target = {"category": category, "manufacturer": manufacturer.strip(), "model": model.strip()}
     target_key = store.digest(
@@ -132,6 +148,8 @@ def prepare(
             "prepared": True,
             "preparation_id": "prep_" + uuid.uuid4().hex,
             "account_id": principal.account_id,
+            "run_key": run_key,
+            "publication_intent": publication_intent,
             "product": {**target, "product_id": product_id},
             "page_title": title,
             "page_mode": "edit" if snapshot.exists else "new",
@@ -180,6 +198,7 @@ def prepare(
             ).rowcount
             == 1
         )
+    payload["publication_intent"] = publication_intent
     payload["checkpoint"] = work.context(owner, payload["item_id"], payload["run_id"])
     return {
         **payload,
@@ -218,6 +237,18 @@ def _load(principal, preparation_id):
         raise PermissionError("account_binding_changed")
     if prepared["contract_key"] != contract_key(prepared["product"]["category"]):
         raise ValueError("preparation_contract_changed")
+    with connect() as conn:
+        intent = (
+            conn.execute(
+                "SELECT mode FROM collection_intents WHERE owner=? AND run_key=?",
+                (principal.username, prepared["run_key"]),
+            ).fetchone()
+            if "run_key" in prepared
+            else None
+        )
+    prepared["publication_intent"] = (
+        intent["mode"] if intent else prepared.get("publication_intent", "")
+    )
     return prepared
 
 
@@ -242,6 +273,33 @@ def _claim(preparation_id, key, fingerprint):
                 "error_code": "submission_in_progress",
                 "retry_same_submission": True,
             }
+        prepared_row = conn.execute(
+            "SELECT owner,payload_json FROM product_preparations WHERE preparation_id=?",
+            (preparation_id,),
+        ).fetchone()
+        if prepared_row:
+            product_id = json.loads(prepared_row["payload_json"])["product"]["product_id"]
+            lock = conn.execute(
+                "SELECT * FROM product_write_locks WHERE product_id=? AND expires_at>?",
+                (product_id, now),
+            ).fetchone()
+            if lock:
+                return None, {
+                    "outcome": "in_progress",
+                    "error_code": "product_submission_in_progress",
+                    "retry_same_submission": True,
+                }
+            conn.execute(
+                "INSERT INTO product_write_locks VALUES (?,?,?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET owner=excluded.owner,preparation_id=excluded.preparation_id,request_key=excluded.request_key,token=excluded.token,expires_at=excluded.expires_at",
+                (
+                    product_id,
+                    prepared_row["owner"],
+                    preparation_id,
+                    key,
+                    token,
+                    now + settings.WORK_LEASE_SEC,
+                ),
+            )
         conn.execute(
             "INSERT INTO product_submissions VALUES (?,?,?,?,?,NULL) ON CONFLICT(preparation_id,request_key) DO UPDATE SET claim_token=excluded.claim_token,claim_expires_at=excluded.claim_expires_at",
             (preparation_id, key, fingerprint, token, now + settings.WORK_LEASE_SEC),
@@ -259,6 +317,12 @@ def _pulse(owner, prepared, key, token, *, parked=False):
         ).rowcount
         if not count:
             raise queue.QueueError("submission_lease_lost")
+        locked = conn.execute(
+            "UPDATE product_write_locks SET expires_at=? WHERE product_id=? AND token=? AND expires_at>?",
+            (now + settings.WORK_LEASE_SEC, prepared["product"]["product_id"], token, now),
+        ).rowcount
+        if not locked:
+            raise queue.QueueError("product_submission_lease_lost")
         row = work.require_item(conn, owner, prepared["item_id"], prepared["run_id"], active=False)
         if row["state"] == "awaiting_approval" and parked:
             return
@@ -272,6 +336,10 @@ def _pulse(owner, prepared, key, token, *, parked=False):
 def _release(preparation_id, key, token, result):
     with connect() as conn:
         conn.execute(
+            "DELETE FROM product_write_locks WHERE preparation_id=? AND request_key=? AND token=?",
+            (preparation_id, key, token),
+        )
+        conn.execute(
             "UPDATE product_submissions SET claim_token=NULL,claim_expires_at=NULL,result_json=? WHERE preparation_id=? AND request_key=? AND claim_token=?",
             (
                 json.dumps(result, ensure_ascii=False)
@@ -281,6 +349,35 @@ def _release(preparation_id, key, token, result):
                 key,
                 token,
             ),
+        )
+
+
+def _resume_private_draft(owner, p):
+    """An explicit content submission may enrich an owned private draft, with CAS.
+
+    Publication recovery is checked before this call. Never reopen published,
+    blocked, or completed items, and never revive an expired active lease.
+    """
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = work.require_item(conn, owner, p["item_id"], p["run_id"], active=False)
+        allowed = {"awaiting_approval"}
+        if p.get("publication_intent"):
+            allowed |= {"published", "done"}
+        if row["state"] not in allowed:
+            return
+        expected = p["checkpoint"]["item"].get("draft_id")
+        record = store.get_product_record(p["product"]["product_id"], owner)
+        if (
+            not expected
+            or row["draft_id"] != expected
+            or not record
+            or record["record_hash"] != p["record_hash"]
+        ):
+            raise ValueError("record_version_conflict")
+        conn.execute(
+            "UPDATE work_items SET state='eligible',lease_owner=?,lease_expires_at=?,updated_at=? WHERE item_id=?",
+            (owner, time.time() + settings.WORK_LEASE_SEC, time.time(), p["item_id"]),
         )
 
 
@@ -307,6 +404,7 @@ async def submit(
     source_review=None,
     reviews=None,
     related=None,
+    representative_image_filename="",
     idempotency_key,
 ):
     if mode not in {"draft", "publish"}:
@@ -314,6 +412,8 @@ async def submit(
     if not idempotency_key.strip() or len(idempotency_key) > 160:
         raise ValueError("idempotency_key_required")
     prepared = await run_sync(_load, principal, preparation_id)
+    if prepared.get("publication_intent") and mode != prepared["publication_intent"]:
+        raise ValueError("collection_intent_conflict")
     args = {
         "mode": mode,
         "record": record,
@@ -323,6 +423,7 @@ async def submit(
         "sources": source_review,
         "reviews": reviews,
         "related": related,
+        "photo_filename": representative_image_filename,
     }
     fingerprint = store.digest(args)
     token, previous = await run_sync(_claim, preparation_id, idempotency_key, fingerprint)
@@ -330,15 +431,154 @@ async def submit(
         return previous
     key = preparation_id + ":" + idempotency_key
     result = None
+    snapshot = None
     try:
+        evidence_record = record or prepared.get("existing_record")
+        if evidence_record:
+            snapshot = await run_sync(
+                dataset.capture,
+                principal.username,
+                prepared["product"]["product_id"],
+                evidence_record,
+                full_wikitext
+                or body_wikitext
+                or (prepared["checkpoint"].get("draft") or {}).get("wikitext", ""),
+                {
+                    "preparation_id": preparation_id,
+                    "mode": mode,
+                    "idempotency_key": idempotency_key,
+                    "source_review": source_review,
+                    "reviews": reviews,
+                    "page_title": prepared["page_title"],
+                    "publication_intent": prepared.get("publication_intent"),
+                    "related": related,
+                    "representative_image_filename": representative_image_filename,
+                },
+            )
         result = await _submit(
             principal, cookies, prepared, mode, args, key, idempotency_key, token
         )
+        if result:
+            old = prepared["checkpoint"].get("draft") or {}
+            draft = (
+                await run_sync(store.get_draft, result["draft_id"], principal.username)
+                if result.get("draft_id")
+                else None
+            )
+            new_hash = result.get("content_hash") or (draft or {}).get("content_hash")
+            result.update(
+                content_action="unchanged"
+                if not new_hash
+                else "created"
+                if not old
+                else "unchanged"
+                if old.get("content_hash") == new_hash
+                else "enriched",
+                data_saved=bool(snapshot),
+                before_content_hash=old.get("content_hash"),
+            )
+            if new_hash:
+                result["content_hash"] = new_hash
+            if snapshot:
+                text = (draft or {}).get("wikitext", "")
+                if result.get("published"):
+                    actual = await run_sync(
+                        get_page_snapshot, prepared["page_title"], wiki_cookies=cookies
+                    )
+                    text = actual.wikitext if actual.exists else ""
+                photo = await run_sync(_photo_evidence, prepared["product"]["category"], text)
+                result["photo"] = photo
+                result["snapshot_id"] = snapshot["snapshot_id"]
+                await run_sync(
+                    dataset.finish, principal.username, snapshot["snapshot_id"], result, photo=photo
+                )
         return result
+    except Exception as exc:
+        if result and result.get("outcome") in {"published", "draft_reported"}:
+            result["postprocess_error"] = type(exc).__name__
+            result["data_saved"] = bool(snapshot)
+            result["photo"] = {
+                "included": False,
+                "verified": False,
+                "reason": "verification_unavailable",
+            }
+            if snapshot:
+                try:
+                    await run_sync(
+                        dataset.finish,
+                        principal.username,
+                        snapshot["snapshot_id"],
+                        result,
+                        photo=result["photo"],
+                    )
+                except Exception:
+                    result["dataset_outcome_pending"] = True
+            return result
+        if snapshot:
+            await run_sync(
+                dataset.finish,
+                principal.username,
+                snapshot["snapshot_id"],
+                {"outcome": "blocked", "error_code": type(exc).__name__, "data_saved": True},
+            )
+        raise
     finally:
         # Partial failures remain resumable with the exact same arguments. Successful
         # historical results are immutable, even if another preparation later edits.
+        await run_sync(_restore_unchanged_settled, principal.username, prepared, token)
         await run_sync(_release, preparation_id, idempotency_key, token, result)
+
+
+def _restore_unchanged_settled(owner, prepared, token):
+    old = prepared["checkpoint"]["item"]
+    if old["state"] not in {"awaiting_approval", "published", "done"}:
+        return
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        lock = conn.execute(
+            "SELECT 1 FROM product_write_locks WHERE product_id=? AND token=?",
+            (prepared["product"]["product_id"], token),
+        ).fetchone()
+        row = work.require_item(conn, owner, prepared["item_id"], prepared["run_id"], active=False)
+        current = store.get_product_record(prepared["product"]["product_id"], owner)
+        if (
+            lock
+            and row["state"] == "eligible"
+            and row["draft_id"] == old.get("draft_id")
+            and (current or {}).get("record_hash", "") == prepared["record_hash"]
+        ):
+            conn.execute(
+                "UPDATE work_items SET state=?,lease_owner=NULL,lease_expires_at=NULL WHERE item_id=?",
+                (old["state"], prepared["item_id"]),
+            )
+
+
+def _photo_evidence(category, text):
+    # Template fields vary; inspect the saved infobox only, never assume upload success.
+    import mwparserfromhell
+
+    from app.integrations.mediawiki.fileinfo import verify_wiki_file
+    from app.products.linking import current_infobox
+
+    code = mwparserfromhell.parse(text)
+    expected = CATEGORIES[category]["template"].casefold()
+    for template in code.filter_templates(recursive=False):
+        name = str(template.name).strip().split(":", 1)[-1].strip()
+        if name.casefold() != expected:
+            continue
+        fields = current_infobox(str(template), name)
+        for name in ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일"):
+            filename = str(fields.get(name, "")).strip()
+            if filename:
+                checked = verify_wiki_file(filename)
+                return {
+                    "included": checked.get("status") == "verified",
+                    "verified": checked.get("status") == "verified",
+                    "filename": filename,
+                    "reason": checked.get("error_code", ""),
+                    "evidence": checked,
+                }
+    return {"included": False, "reason": "representative_photo_unavailable"}
 
 
 async def _submit(principal, cookies, p, mode, args, step_key, key, token):
@@ -426,7 +666,8 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
         ):
             raise ValueError("record_version_conflict")
     else:
-        await pulse()
+        # New content is distinct from revalidating/publishing a saved draft.
+        # Resume only after checking identity and concurrent publication.
         record = args["record"]
         if (
             not isinstance(record, dict)
@@ -441,12 +682,20 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
             raise ValueError("new_product_requires_body_wikitext")
         saved = await run_sync(checkpoint, "submit_record")
         if not saved:
+            from app.products.record import normalize_record
+
+            normalized = await run_sync(normalize_record, record)
+            if not normalized["ok"]:
+                return {**normalized, "saved": False, "outcome": "review"}
             snapshot = await run_sync(get_page_snapshot, p["page_title"], wiki_cookies=cookies)
             if (
                 snapshot.exists != (p["page_mode"] == "edit")
                 or snapshot.revision_id != p["base_revision_id"]
             ):
                 return {"outcome": "review", "error_code": "wiki_revision_conflict"}
+        await run_sync(_resume_private_draft, owner, p)
+        await pulse()
+        if not saved:
             saved = await run_sync(
                 saving.save_record,
                 owner,
@@ -463,11 +712,48 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
         await pulse()
         draft = cached_draft
         if not draft:
+            fields = dict(saved["infobox_fields"])
+            from app.products.linking import current_infobox
+
+            old_fields = current_infobox(p["existing_wikitext"], saved["template"])
+            for image_param in ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일"):
+                if old_fields.get(image_param):
+                    fields[image_param] = old_fields[image_param]
+            photo_filename = args.get("photo_filename", "")
+            param = None
+            if photo_filename:
+                try:
+                    from app.integrations.mediawiki import (
+                        find_representative_image_param,
+                        get_template_data,
+                    )
+                    from app.integrations.mediawiki.fileinfo import verify_wiki_file
+
+                    checked = await run_sync(verify_wiki_file, photo_filename)
+                    if checked.get("status") == "verified":
+                        candidate_param = await run_sync(
+                            lambda: find_representative_image_param(
+                                get_template_data(saved["template"])
+                            )
+                        )
+                        if candidate_param and not fields.get(candidate_param):
+                            param = candidate_param
+                            fields[param] = checked["filename"]
+                except Exception:
+                    pass  # Photo discovery/verification cannot block a sourced document.
             full = args["full"]
             if p["page_mode"] == "edit" and not full:
-                full = generate_wikitext(
-                    saved["template"], saved["infobox_fields"], args["body"].strip()
-                )
+                full = generate_wikitext(saved["template"], fields, args["body"].strip())
+            if p["page_mode"] == "edit" and full and param:
+                import mwparserfromhell
+
+                code = mwparserfromhell.parse(full)
+                for node in code.filter_templates(recursive=False):
+                    if str(node.name).strip().casefold() == saved["template"].casefold():
+                        if not node.has(param) or not str(node.get(param).value).strip():
+                            node.add(param, checked["filename"])
+                        break
+                full = str(code)
             draft = await run_sync(
                 saving.save_draft,
                 principal,
@@ -475,7 +761,7 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
                 page_title=p["page_title"],
                 mode=p["page_mode"],
                 template_name=saved["template"],
-                fields=saved["infobox_fields"],
+                fields=fields,
                 body_wikitext=args["body"],
                 full_wikitext=full,
                 base_revision_id=p["base_revision_id"],

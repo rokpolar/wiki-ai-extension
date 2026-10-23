@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
-from app.integrations.http import FetchError, fetch
+from app.integrations.http import FetchError
+from app.sources.cache import cached_fetch as fetch
 from app.sources.errors import fetch_failure, http_failure
 from app.sources.readable import extract_readable, fetch_metadata, source_url
 

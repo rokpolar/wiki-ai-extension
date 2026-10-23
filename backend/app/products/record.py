@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from copy import deepcopy
 
 from app.core.versions import PRODUCT_SCHEMA_VERSION
@@ -44,6 +45,54 @@ _VOLUME_METHOD = {
     "internal": "내부 기준",
     "manufacturer_stated": "제조사 표기",
 }
+# Conflicting model-defining facts must never be downgraded by client metadata.
+CORE_FIELDS = {
+    "cpu": {"socket", "cores", "threads"},
+    "gpu": {"chipset_vendor", "chipset", "memory_size", "memory_type"},
+    "ssd": {"capacity", "form_factor", "interface", "protocol"},
+    "hdd": {"capacity", "form_factor", "interface"},
+    "ram": {"memory_type", "capacity", "capacity_gb", "speed", "speed_mts"},
+    "motherboard": {"socket", "chipset", "form_factor", "memory_type"},
+    "psu": {"rated_output", "form_factor"},
+    "case": {"dimensions", "motherboard_support"},
+    "cpu_cooler": {"cooling_type", "sockets"},
+    "fan": {"size", "thickness"},
+    "accessory": {"accessory_type", "interface"},
+}
+
+
+def _optional_conflict_target(record: dict, conflict: dict):
+    """Resolve explicit optional conflicts; legacy/unknown paths remain blocking."""
+    if conflict.get("severity") != "optional":
+        return None
+    path = conflict["field"].removeprefix("$.")
+    if not path.startswith(("fields.", "revisions[", "configurations[")):
+        path = "fields." + path
+    match = re.fullmatch(r"(?:(revisions|configurations)\[(\d+)\]\.)?(fields\.)?([a-z_]+)", path)
+    if not match:
+        return None
+    container, index, fields, key = match.groups()
+    category = record["category"]
+    if key in CORE_FIELDS.get(category, set()):
+        return None
+    specs = (
+        CATEGORIES[category].get("configurations", {})
+        if container == "configurations"
+        else CATEGORIES[category]["fields"]
+    )
+    if key not in specs:
+        return None
+    target = record
+    if container:
+        values = target.get(container, [])
+        if int(index) >= len(values):
+            return None
+        target = values[int(index)]
+    if fields or not container:
+        target = target.setdefault("fields", {})
+    return target, key
+
+
 # 하나만으로 모델을 확정할 수 없는 별칭 (여러 제품을 가리킨다)
 AMBIGUOUS_ALIASES = frozenset({"통구리", "폼디", "엣지", "엣지와이파이", "트리니티"})
 
@@ -274,6 +323,18 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
     record.setdefault("schema_version", PRODUCT_SCHEMA_VERSION)
     result["normalized_record"] = record
     schema = CATEGORIES[category]
+    # Keep disputed values for RAG but exclude them from asserted/rendered facts.
+    optional_conflicts = set()
+    for index, conflict in enumerate(record["source_conflicts"]):
+        resolved = _optional_conflict_target(record, conflict)
+        if resolved is not None:
+            target, key = resolved
+            previous = target.pop(key, None)
+            if previous is not None:
+                alternatives = conflict.setdefault("alternatives", [])
+                if previous not in alternatives:
+                    alternatives.append(deepcopy(previous))
+            optional_conflicts.add(index)
     fields, configs = record["fields"], record["configurations"]
 
     # Canonicalize default units for all supported inputs before checking derivations.
@@ -478,10 +539,12 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
                 "unmapped_facts": section["unmapped_facts"],
             }
         )
-    for conflict in record["source_conflicts"]:
-        errors.append(
+    for index, conflict in enumerate(record["source_conflicts"]):
+        (warnings if index in optional_conflicts else errors).append(
             _issue(
-                "official_spec_conflict",
+                "optional_spec_conflict"
+                if index in optional_conflicts
+                else "official_spec_conflict",
                 conflict["details"],
                 field=conflict["field"],
                 source_ids=conflict["source_ids"],

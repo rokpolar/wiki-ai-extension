@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sffwiki",
-  "version": "0.4.1",
-  "description": "Create and edit SFFWiki pages from ChatGPT through an authenticated remote MCP server.",
+  "version": "0.5.0",
+  "description": "Research, draft and publish SFFWiki pages from Codex or ChatGPT through an authenticated remote MCP server.",
   "author": {
     "name": "SFFWiki"
   },
@@ -11,13 +11,16 @@
       "interface": {
         "displayName": "SFFWiki",
         "shortDescription": "Create and edit SFFWiki pages",
-        "longDescription": "Use the model running in ChatGPT for research and drafting, then read SFFWiki TemplateData, upload images, create pages, and revision-lock edits through the connected user's wiki account.",
+        "longDescription": "Use the model running in Codex or ChatGPT for research and drafting, then validate and save product drafts or requested publications through the connected user's SFFWiki account.",
         "developerName": "SFFWiki",
         "category": "Productivity",
-        "capabilities": ["Read", "Write"],
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
         "websiteURL": "https://sffwiki.org",
         "defaultPrompt": [
-          "Work 큐에서 최대 3개 제품을 조사하고 검증된 문서 초안으로 저장해줘.",
+          "제품 목록을 병렬 조사하고 대표사진을 최대한 포함해 신규·기존 문서를 위키에 게시해줘.",
           "이 텍스트와 사진으로 SFFWiki 문서를 만들어줘.",
           "이 디시 글 링크로 SFFWiki 문서를 만들어줘.",
           "이 디시 글의 내용을 기존 문서에서 맞는 섹션에 넣어줘."

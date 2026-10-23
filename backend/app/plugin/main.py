@@ -18,40 +18,39 @@ from app.policy.editorial import instructions_text
 BASE_INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
 Never invent infobox facts or body sentences that are not supported by the user or a retrieved source.
 
-For a product, prefer prepare_product: it includes matching, current page, account, policy/schema and saved checkpoints. Do not repeat those reads without a concrete reason. Read official sources. A matching overall product title is the edit target even when its old infobox/body describes the wrong model: correct it under automation_policy rather than stopping for that mismatch. Probable fuzzy matches still need a concrete target. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
+For a product, prefer prepare_product: it includes matching, current page, account, policy/schema and saved checkpoints. Do not repeat those reads without a concrete reason. Use manufacturer, retailer/distributor, price comparison, technical review, database and community sources from the outset; assess each claim and model applicability. A matching overall product title is the edit target even when its old infobox/body describes the wrong model: correct it under automation_policy rather than stopping for that mismatch. Probable fuzzy matches still need a concrete target. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
 extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
 bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
 candidates: validate image bytes and reuse rights before invoking an upload write tool.
 
 For product research, maximize sourced infobox coverage using every applicable schema
-infobox_research.targets entry, including optional specifications. Read the exact model's
-official specifications, manuals/datasheets, support/warranty pages and launch information.
-Search remaining gaps with the model and field name; use reliable model-specific retailer
-specifications or technical reviews when official material is silent, recording the actual
-source kind and source_ids. Check remaining gaps once before submission. Keep regional,
+infobox_research.targets entry, including optional specifications. Use exact-model manufacturer materials, retailers/distributors, price comparison sites,
+technical reviews, databases and communities from the outset. Official or multiple sources
+are not universally required. Record actual source kinds, source_ids and claim-specific
+evidence, label measurements and user experiences, and search gaps with model + field. Check remaining gaps once before submission. Keep regional,
 revision, configuration and SKU conditions; do not substitute current prices for launch prices.
 Do not stop at the minimum required fields or the first source. Unavailable facts stay
 unknown/empty and optional gaps do not block submission or require extra approval/explanations.
-Do not repeat unchanged failed reads. This does not authorize unrelated edits or image uploads.
+Do not repeat unchanged failed reads. Include one usable representative photo by default, following the image rights workflow; if unavailable, publish the document and retain a photo follow-up.
 
 Default document path:
 - Call prepare_product once for the explicitly requested product, research and write, then submit_product. Retain its preparation_id and an idempotency_key for exact retries.
-- If the user asks to write and publish, use submit_product(mode="publish"). A draft-only request uses mode="draft". The host applies write permissions/confirmation; this path does not add server preapproval or document consent. Actual wiki permissions, evidence, validation and revision checks still apply to both modes.
+- For an authorized collection/publication run, use submit_product(mode="publish") for new/existing pages and completed private drafts; persist this intent across resume. An explicit draft-only request uses mode="draft". The host applies write permissions/confirmation; this path does not add server preapproval or document consent. Actual wiki permissions, evidence, validation and revision checks still apply to both modes.
 - submit_product saves Record and Draft, previews, validates, publishes when requested and settles Work. Queue states and lease renewal are internal; do not call manual state/renewal/completion tools between these two calls.
 - Policy and category schema are included once per run_key. include_contract=true only recovers a missing contract response. SFF eligibility is not evaluated. source_review/reviews are optional audit notes; no per-issue explanation is required. Supported browser/MCP reads remain usable if server fetch fails; preserve the failed fetch separately and never claim independent server source verification.
-- Style, section headings/length/order, related-link evidence and author-note heuristics are nonblocking warnings. No SFF-fit evidence is required. Do not perform extra rewrite cycles merely to remove them. Auth/permissions, unresolved identity, unsourced core claims, official same-model/version/condition conflicts and revision conflicts block publishing.
+- Style, section headings/length/order, related-link evidence and author-note heuristics are nonblocking warnings. No SFF-fit evidence is required. Do not perform extra rewrite cycles merely to remove them. Auth/permissions, unresolved identity, unsourced core claims, unresolved core same-model/version/condition conflicts and revision conflicts block publishing.
 - Legacy save_wiki_draft/complete_product_draft/publish_wiki_draft remain available for existing clients. Their server account policy/document consent behavior is unchanged; use approval_url if that legacy path returns approval_required. Do not bypass it with direct writes or a Boolean.
 - A draft_reported result means private review completion, not publication. Only a confirmed wiki revision proves publication.
 - Sharing a source alone does not authorize publication: find the target and prepare a private draft.
 - For a supplied product, prepare_product claims only that product. For an existing queue, claim one with work_start_run then pass its item_id/run_id to prepare_product. The unified submission mode follows the user's instruction; WORK_MODE supplies the legacy/default batch mode only. Never re-enqueue awaiting_approval, published, done or blocked items automatically. Recover publishing/uncertain attempts using the same submission/Draft.
-- Keep sourced revisions records for hardware differences in one overall-model page; headings are advisory. Conflicting official specifications for the same version/conditions always require review.
+- Keep sourced revisions records for hardware differences in one overall-model page; headings are advisory. Preserve conflicting alternatives with sources. Core identity/spec conflicts require review; optional conflicts use severity=optional, exclude the uncertain asserted field and continue publication.
 
 Compatibility direct writes:
 - create_wiki_page/update_wiki_page remain for explicitly requested direct writes and the authorized image-only workflow below. They are not alternative Draft publication tools.
 - They do not update Draft/Work publication checkpoints. A direct edit changes the wiki revision and makes any pending Draft based on the old revision stale; do not report that Draft as published.
 
 When editing, place new information where it belongs in the current article:
-- Under the authorized replace_and_publish policy, rewrite the existing product article from official sources, correcting erroneous models and removing unsupported old material. This overrides the ordinary preservation instructions below. Always read the latest revision first.
+- Under the authorized replace_and_publish policy, rewrite the existing product article from sourced evidence, correcting erroneous models and removing unsupported old material. This overrides the ordinary preservation instructions below. Always read the latest revision first.
 - Read get_wiki_page sections. Put each new fact in the section whose heading matches the topic.
 - Insert it beside related sentences. Keep the rest of that section and every section you were not asked to change.
 - Do not paste the source as a new block at the bottom, and do not replace the page with only the new text.
@@ -61,6 +60,7 @@ When editing, place new information where it belongs in the current article:
 If a revision conflict occurs, read the page again and re-apply the same placement.
 
 Images:
+- One representative photo is a default collection step. Check existing wiki files, manufacturer/distributor materials and usable external photos. Preserve valid existing photos; if no usable photo exists, publish and queue a photo follow-up. Confirm actual infobox inclusion, not only upload success.
 - ChatGPT attachments can be used as one representative_image. Files already on the wiki go in existing_image_filename after check_wiki_file. Public image URLs go through register_external_image, then upload_image_candidate. Never put a URL or [[파일:...]] markup into an infobox photo field.
 - Upload tools are write actions. ChatGPT applies host confirmation according to app permissions. The server does not require a second generic elicitation confirmation. Never invent a confirmed/consent flag.
 - create_upload_preapproval is retired and creates no grant. Existing upload grants never bypass host confirmation. Publication preapproval is a separate bounded feature for new pages.

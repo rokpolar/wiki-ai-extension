@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qsl, unquote, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -22,6 +22,161 @@ BASIS_TYPES = frozenset(
         "unknown",
     }
 )
+
+
+def _commons_file_page(url: str) -> bool:
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        return None
+    return (
+        parsed.scheme == "https"
+        and parsed.hostname == "commons.wikimedia.org"
+        and port in (None, 443)
+        and not parsed.username
+        and not parsed.password
+        and unquote(parsed.path).startswith("/wiki/File:")
+    )
+
+
+def _commons_original(url: str):
+    """Only full-size Commons upload paths; never thumbnails or filename-only matches."""
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        return None
+    path = unquote(parsed.path)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != "upload.wikimedia.org"
+        or port not in (None, 443)
+        or parsed.username
+        or parsed.password
+        or parsed.fragment
+        or any(
+            key not in {"utm_source", "utm_campaign", "utm_content"}
+            for key, _ in parse_qsl(parsed.query)
+        )
+        or not re.fullmatch(r"/wikipedia/commons/([0-9a-f])/\1[0-9a-f]/[^/]+", path)
+    ):
+        return None
+    return path
+
+
+def _commons_license(url: str):
+    """Canonicalize only known CC deed URLs, including observed deed.en variants."""
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        return None
+    if (
+        parsed.scheme not in {"http", "https"}
+        or parsed.hostname != "creativecommons.org"
+        or port not in (None, 80 if parsed.scheme == "http" else 443)
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        return None
+    match = re.fullmatch(
+        r"(/publicdomain/(?:zero|mark)/1\.0|/licenses/(?:by|by-sa|by-nd)/4\.0)"
+        r"(?:/deed(?:\.[A-Za-z-]+)?)?/?",
+        parsed.path,
+    )
+    return "https://creativecommons.org" + match[1] if match else None
+
+
+def _commons_rights(record: dict, source_url: str, soup):
+    """Use MediaWiki's item-scoped metadata, not a whole-page/footer grant.
+
+    Commons places the author and licence in separate sections from #file. This
+    explicit path is unavailable to generic sites and never widens their scope.
+    """
+    pending = {"rights_status": "needs_review", "rights_evidence": ""}
+    if not (_commons_file_page(record["source_page_url"]) and _commons_file_page(source_url)):
+        return pending
+    target = _commons_original(record["image_url"])
+    original = soup.select_one("#file.fullImageLink")
+    content = soup.select_one("#mw-content-text")
+    if not target or original is None or content is None:
+        return pending
+    if not any(
+        _commons_original(urljoin(source_url, a.get("href", ""))) == target
+        for a in original.find_all("a", href=True, recursive=False)
+    ):
+        return pending
+
+    def in_footer(node):
+        return any(
+            parent.name == "footer"
+            or parent.get("id") == "footer"
+            or parent.get("role") == "contentinfo"
+            or "printfooter" in parent.get("class", [])
+            for parent in (node, *node.parents)
+            if getattr(parent, "attrs", None) is not None
+        )
+
+    if in_footer(original) or content not in original.parents:
+        return pending
+    author_label = content.select_one("#fileinfotpl_aut")
+    author = author_label.find_next_sibling("td") if author_label else None
+    licences = content.select(".licensetpl")
+    if author is None or not licences or in_footer(author):
+        return pending
+
+    def normalized(value):
+        return " ".join(value.split()).casefold()
+
+    holder = normalized(record.get("rights_holder", ""))
+    author_names = [author.get_text(" ", strip=True)]
+    author_names.extend(a.get_text(" ", strip=True) for a in author.find_all("a"))
+    if not holder or holder not in {normalized(name) for name in author_names}:
+        return pending
+    text = " ".join(block.get_text(" ", strip=True) for block in licences)
+    links = [
+        urljoin(source_url, a.get("href", ""))
+        for block in licences
+        for a in block.find_all("a", href=True)
+    ]
+    if any(in_footer(block) or block.find("footer") for block in licences):
+        return pending
+    if re.search(
+        r"by-nc|non.?commercial|비상업|not licensed|재사용 금지",
+        text
+        + " "
+        + " ".join(links)
+        + " "
+        + record.get("license_name", "")
+        + " "
+        + record.get("license_url", ""),
+        re.I,
+    ):
+        return pending
+    declared = _commons_license(record.get("license_url", ""))
+    if not declared or declared not in {_commons_license(link) for link in links}:
+        return pending
+    kind = record.get("reuse_basis_type")
+    verified = False
+    if kind == "public_domain" and "/publicdomain/" in declared:
+        verified = bool(re.search(r"public domain|CC0|퍼블릭 도메인", text, re.I)) and bool(
+            re.search(r"public domain|CC0|퍼블릭 도메인", record.get("license_name", ""), re.I)
+        )
+    elif kind == "creative_commons" and "/licenses/" in declared:
+        code = declared.split("/licenses/", 1)[1].split("/", 1)[0]
+        expected = f"CC {code.upper()} 4.0"
+        verified = (
+            record.get("license_name", "").upper() == expected
+            and bool(record.get("attribution_text", "").strip())
+            and expected.casefold() in text.casefold()
+        )
+    if not verified:
+        return pending
+    evidence = f"Commons original: {target}; Author: {author.get_text(' ', strip=True)}; " + text
+    return {"rights_status": "verified", "rights_evidence": evidence}
 
 
 def assess_rights(record: dict) -> dict:
@@ -47,6 +202,8 @@ def assess_rights(record: dict) -> dict:
     soup = BeautifulSoup(source.text, "html.parser")
     for element in soup(["script", "style"]):
         element.decompose()
+    if _commons_file_page(record["source_page_url"]):
+        return _commons_rights(record, source.url, soup)
     target = record["image_url"]
     for link in soup.find_all(["a", "img"]):
         if urljoin(source.url, link.get("href") or link.get("src") or "") != target:

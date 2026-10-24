@@ -11,6 +11,8 @@ SFFWIKI_PROFILE=wiki-only SFFWIKI_DRY_RUN=1 bash ops/install-server-tuning.sh
 
 배포 경로는 `/opt/sffwiki/current` 하나로 통일합니다. 배포할 release 디렉터리에서 `sudo bash ops/install-release-path.sh`를 실행하면 이 링크만 원자적으로 교체합니다. cron·systemd·통합 백업 설정은 이 경로를 사용합니다. 저장소 밖 `lib/paths.sh`는 필요하지 않습니다. 기존 cron 주기와 timer의 실행 시각은 유지하며 새로운 스케줄은 추가하지 않습니다. 운영에 이미 맞춤화된 cron·timer가 있다면 주기는 보존하고 실행 경로만 current로 갱신하세요. `install-release-path.sh` 자체는 스케줄이나 컨테이너를 변경하지 않습니다.
 
+설치할 소스는 실행한 스크립트가 속한 실제 release 디렉터리입니다. 런타임 설정 `AI_EXTENSION_DIR=/opt/sffwiki/current`가 이전 release를 가리키고 있어도 설치 소스를 바꾸지 않습니다. 다른 디렉터리를 명시하려면 `sudo SFFWIKI_RELEASE_SOURCE=/path/to/new-release bash ops/install-release-path.sh`를 사용하세요. 소스 디렉터리가 없으면 현재 링크를 유지하고 실패합니다.
+
 `/livez`는 프로세스 응답만 확인합니다. API·MCP `/readyz`는 Redis ping, 읽기 전용 SQLite 필수 테이블·마이그레이션, URL 설정을 확인하고 준비되지 않으면 HTTP 503을 반환합니다. 위키·모델 호출이나 DB 생성·마이그레이션은 하지 않습니다. 신규 볼륨은 승인된 배포 과정에서 먼저 기존 schema 초기화·마이그레이션을 수행해야 합니다. Compose와 `health-check.sh`는 readyz를 사용하며 필수 컨테이너 부재·중지와 HTTP 실패를 실패 처리합니다. 필터 `/readyz` 역시 Redis·위키 설정을 확인합니다.
 
 필터 갱신은 loopback의 `POST /api/refresh`에만 보냅니다. 보호된 operations.conf의 `FILTER_REFRESH_TOKEN`을 필터 backend `.env`와 일치시키세요. `filter-refresh.sh`는 권한 0600 임시 curl 설정 파일로 Bearer 토큰을 전달하므로 argv·로그에 토큰을 넣지 않습니다. 일부 그룹 실패 또는 완료 수 불일치는 exit 1입니다. 기존 분당 cron과 서버 측 갱신 제한은 유지합니다.

@@ -1,6 +1,7 @@
 """Lifecycle and refresh commands run only against dry runs or local command doubles."""
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -131,7 +132,7 @@ def test_filter_refresh_token_is_private_and_partial_failure_is_nonzero(tmp_path
         """printf '%s\\n' "$*" >> "$MOCK_ARGV"
 if [[ "$*" == *'/api/refresh'* ]]; then
   while [[ "$1" != --config ]]; do shift; done
-  [[ "$(stat -f '%Lp' "$2" 2>/dev/null || stat -c '%a' "$2")" == 600 ]]
+  python3 -c 'import os,stat,sys; assert stat.S_IMODE(os.stat(sys.argv[1]).st_mode) == 0o600' "$2"
   grep -q 'Authorization: Bearer private-refresh-token' "$2"
   printf '%s' "$MOCK_RESULT"
 fi
@@ -185,3 +186,59 @@ def test_updating_schedule_preserves_custom_calendar(tmp_path):
     assert (
         target.read_text() == "17 3 * * 2 root /opt/sffwiki/current/ops/health-check.sh --custom\n"
     )
+
+
+@pytest.mark.parametrize("override", [False, True])
+def test_release_install_uses_new_source_when_runtime_configuration_points_to_old_current(
+    tmp_path, override
+):
+    old, new, selected = (
+        tmp_path / name for name in ["old-release", "new-release", "selected-release"]
+    )
+    old.mkdir()
+    selected.mkdir()
+    (new / "ops").mkdir(parents=True)
+    for name in ["common.sh", "install-release-path.sh"]:
+        shutil.copyfile(ROOT / "ops" / name, new / "ops" / name)
+    current = tmp_path / "current"
+    current.symlink_to(old)
+    config = tmp_path / "operations.conf"
+    config.write_text(f'AI_EXTENSION_DIR="{current}"\nSFFWIKI_CURRENT_RELEASE="{current}"\n')
+    command(tmp_path, "id", "echo 0\n")
+    environment = {
+        **os.environ,
+        "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+        "SFFWIKI_OPS_CONFIG": str(config),
+    }
+    environment.pop("SFFWIKI_RELEASE_SOURCE", None)
+    if override:
+        environment["SFFWIKI_RELEASE_SOURCE"] = str(selected)
+    result = subprocess.run(
+        ["bash", str(new / "ops/install-release-path.sh")],
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert current.is_symlink()
+    assert current.resolve(strict=True) == (selected if override else new)
+    assert old.is_dir()
+    assert not list(tmp_path.glob(".current-*"))
+
+
+def test_release_install_missing_source_keeps_old_current(tmp_path):
+    old = tmp_path / "old-release"
+    old.mkdir()
+    current = tmp_path / "current"
+    current.symlink_to(old)
+    command(tmp_path, "id", "echo 0\n")
+    result = run_script(
+        "install-release-path.sh",
+        tmp_path,
+        PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
+        SFFWIKI_CURRENT_RELEASE=str(current),
+        SFFWIKI_RELEASE_SOURCE=str(tmp_path / "missing-release"),
+    )
+    assert result.returncode != 0
+    assert current.resolve(strict=True) == old
+    assert not list(tmp_path.glob(".current-*"))

@@ -15,6 +15,8 @@ SFFWIKI_PROFILE=wiki-only SFFWIKI_DRY_RUN=1 bash ops/install-server-tuning.sh
 
 `/livez`는 프로세스 응답만 확인합니다. API·MCP `/readyz`는 Redis ping, 읽기 전용 SQLite 필수 테이블·마이그레이션, URL 설정을 확인하고 준비되지 않으면 HTTP 503을 반환합니다. 위키·모델 호출이나 DB 생성·마이그레이션은 하지 않습니다. 신규 볼륨은 승인된 배포 과정에서 먼저 기존 schema 초기화·마이그레이션을 수행해야 합니다. Compose와 `health-check.sh`는 readyz를 사용하며 필수 컨테이너 부재·중지와 HTTP 실패를 실패 처리합니다. 필터 `/readyz` 역시 Redis·위키 설정을 확인합니다.
 
+OpenSearch는 기본적으로 `docker exec opensearch curl`로 컨테이너 내부 9200 포트를 점검합니다. 호스트에 포트가 공개되어 있을 필요가 없습니다. `LOCAL_OPENSEARCH_URL`을 명시한 경우에만 호스트 curl로 해당 URL을 점검합니다. HTTP 성공과 함께 JSON의 `status`가 `green` 또는 `yellow`이고 `timed_out=false`여야 준비 상태로 판단합니다. `red`, 시간 초과, 잘못된 응답은 실패입니다.
+
 필터 갱신은 loopback의 `POST /api/refresh`에만 보냅니다. 보호된 operations.conf의 `FILTER_REFRESH_TOKEN`을 필터 backend `.env`와 일치시키세요. `filter-refresh.sh`는 권한 0600 임시 curl 설정 파일로 Bearer 토큰을 전달하므로 argv·로그에 토큰을 넣지 않습니다. 일부 그룹 실패 또는 완료 수 불일치는 exit 1입니다. 기존 분당 cron과 서버 측 갱신 제한은 유지합니다.
 
 `nginx-main-routes.conf.example`은 기존 위키 server 블록 안에 넣을 경로 예시입니다. 공개 필터 refresh를 차단하고 일반 로그인 본문을 16KiB로 제한합니다. 전용 MCP 호스트에는 `nginx-chatgpt-plugin.conf.example`의 OAuth 로그인 16KiB 제한과 스트리밍 프록시 설정을 적용합니다. 실제 nginx 설정 검사·서비스 reload·배포는 별도 운영 작업입니다.

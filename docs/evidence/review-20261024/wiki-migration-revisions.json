@@ -161,5 +161,93 @@
       "revision_id": 302,
       "status": "unchanged"
     }
-  ]
+  ],
+  "additional_fixture_changes": [
+    {
+      "title": "테스트 메인보드",
+      "base_revision_id": 17,
+      "revision_id": 337,
+      "sha256": "24397bfd9c6a258c4e13b33ba40f82e5008c94a69b4cd0a2b3c17a41091c69ef",
+      "public_product": false
+    },
+    {
+      "title": "TestGPU",
+      "base_revision_id": 99,
+      "revision_id": 338,
+      "sha256": "4868968445a403b7044a293ad5ce241a62879afb80c3914d68fffca3d02e5809",
+      "public_product": false
+    },
+    {
+      "title": "TestMotherboard",
+      "base_revision_id": 87,
+      "revision_id": 339,
+      "sha256": "f3bd72a790bfe330e6c7f9e29bfcb9fb16450bf51a35447bc0c18deb1572acaa",
+      "public_product": false
+    },
+    {
+      "title": "TestPSU",
+      "base_revision_id": 88,
+      "revision_id": 340,
+      "sha256": "395885e2d698caf8872376c6f1fdd79f4501807e01fa5712e03712e0cb4f8079",
+      "public_product": false
+    },
+    {
+      "title": "TestCPU쿨러",
+      "base_revision_id": 90,
+      "revision_id": 341,
+      "sha256": "f8005ba564c170a62685bc6682c163644c1bca7edf35d8f3a400372f6801a72c",
+      "public_product": false
+    },
+    {
+      "title": "TestSSD",
+      "base_revision_id": 91,
+      "revision_id": 342,
+      "sha256": "5d76bff5f617d94705e28b03bcdec23b494fb26a7e173384f512877219ec2f72",
+      "public_product": false
+    },
+    {
+      "title": "TestFan",
+      "base_revision_id": 92,
+      "revision_id": 343,
+      "sha256": "de315c853bbdd6db78e12413fe336039741600dd3be1c6e1b462db6c5b66aa31",
+      "public_product": false
+    },
+    {
+      "title": "TestMonitor",
+      "base_revision_id": 93,
+      "revision_id": 344,
+      "sha256": "d6b961428608f2bd6a575288662bbbd356b717bcad9b5bf0d754acef299e3ccf",
+      "public_product": false
+    },
+    {
+      "title": "TestLaptop",
+      "base_revision_id": 94,
+      "revision_id": 345,
+      "sha256": "8ac64ce34d02e6941a469288c1a782f8171d6c4d532b31bbbdc04d65a565ada3",
+      "public_product": false
+    },
+    {
+      "title": "TestMiniPC",
+      "base_revision_id": 95,
+      "revision_id": 346,
+      "sha256": "39c328eb572d582da14d6d6cd61f836d2839441ba0bc65c13c25df51050efbf9",
+      "public_product": false
+    },
+    {
+      "title": "TestTabletPC",
+      "base_revision_id": 96,
+      "revision_id": 347,
+      "sha256": "47208f54f418e4cac55b19be2e49db357dbda1a84e9873d3ab7fc5fc0f4985a7",
+      "public_product": false
+    },
+    {
+      "title": "Test잡템",
+      "base_revision_id": 97,
+      "revision_id": 348,
+      "sha256": "f0d7944820a5f22dcf3b54d8d98f6da7b36fbfad25cb8a6bf5a85d22a118563d",
+      "public_product": false
+    }
+  ],
+  "total_applied_count": 31,
+  "additional_replay_unchanged_count": 12
 }

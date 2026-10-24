@@ -23,7 +23,7 @@ class ApplyReviewWikiMigration extends Maintenance {
             $this->fatalError('Unsupported migration manifest');
         }
         $policy = ['대문', 'Sffwiki:소개', 'Sffwiki:개인정보처리방침', 'Sffwiki:면책 조항'];
-        $fixtures = ['테스트', 'TestCPU', 'Testcpu2', 'TestDRAM'];
+        $fixtures = ['테스트', 'TestCPU', 'Testcpu2', 'TestDRAM', '테스트 메인보드', 'TestGPU', 'TestMotherboard', 'TestPSU', 'TestCPU쿨러', 'TestSSD', 'TestFan', 'TestMonitor', 'TestLaptop', 'TestMiniPC', 'TestTabletPC', 'Test잡템'];
         $templates = ['틀:Case', '틀:CPU', '틀:GPU', '틀:DRAM', '틀:SSD', '틀:HDD', '틀:Motherboard', '틀:PSU', '틀:CPU쿨러', '틀:Fan', '틀:잡템'];
         $allowed = ['policy' => $policy, 'fixture_state' => $fixtures, 'templatedata' => $templates];
         $user = User::newSystemUser(User::MAINTENANCE_SCRIPT_USER, ['steal' => true]);

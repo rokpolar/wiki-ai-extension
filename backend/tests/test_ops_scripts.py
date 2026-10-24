@@ -90,6 +90,9 @@ if [[ "$1" == inspect ]]; then
   [[ "$*" != *filter_extension_* || -f "$MOCK_FILTER_STARTED" ]] || exit 1
   echo true
 fi
+if [[ "$*" == 'exec opensearch curl '* ]]; then
+  printf '%s' '{"status":"yellow","timed_out":false}'
+fi
 """,
     )
     command(tmp_path, "curl", "printf '%s' '{\"ready\":true}'\n")
@@ -110,7 +113,16 @@ fi
 
 
 def test_missing_required_service_fails_health_but_wiki_only_excludes_ai(tmp_path):
-    command(tmp_path, "docker", '[[ "$*" != *ai_extension_plugin* ]] || exit 1; echo true\n')
+    command(
+        tmp_path,
+        "docker",
+        """[[ "$*" != *ai_extension_plugin* ]] || exit 1
+if [[ "$1" == inspect ]]; then echo true; fi
+if [[ "$*" == 'exec opensearch curl '* ]]; then
+  printf '%s' '{"status":"green","timed_out":false}'
+fi
+""",
+    )
     command(tmp_path, "curl", "printf '%s' '{\"ready\":true}'\n")
     command(tmp_path, "logger", "exit 0\n")
     path = str(tmp_path) + os.pathsep + os.environ["PATH"]
@@ -121,6 +133,65 @@ def test_missing_required_service_fails_health_but_wiki_only_excludes_ai(tmp_pat
         run_script("health-check.sh", tmp_path, PATH=path, SFFWIKI_PROFILE="wiki-only").returncode
         == 0
     )
+
+
+@pytest.mark.parametrize("override", [False, True])
+@pytest.mark.parametrize(
+    "payload,http_exit,ready",
+    [
+        ('{"status":"green","timed_out":false}', "0", True),
+        ('{"status":"yellow","timed_out":false}', "0", True),
+        ('{"status":"red","timed_out":false}', "0", False),
+        ('{"status":"green","timed_out":true}', "0", False),
+        ('{"status":"green"}', "0", False),
+        ("invalid json", "0", False),
+        ('{"status":"green","timed_out":false}', "22", False),
+    ],
+)
+def test_opensearch_health_uses_internal_port_and_validates_json(
+    tmp_path, override, payload, http_exit, ready
+):
+    log = tmp_path / "probes"
+    command(
+        tmp_path,
+        "docker",
+        """printf 'docker %s\\n' "$*" >> "$MOCK_PROBE_LOG"
+if [[ "$1" == inspect ]]; then echo true
+elif [[ "$*" == 'exec opensearch curl '* ]]; then
+  printf '%s' "$MOCK_OPENSEARCH_JSON"
+  exit "$MOCK_OPENSEARCH_EXIT"
+else exit 1
+fi
+""",
+    )
+    command(
+        tmp_path,
+        "curl",
+        """printf 'curl %s\\n' "$*" >> "$MOCK_PROBE_LOG"
+if [[ "$*" == *'/_cluster/health'* ]]; then
+  printf '%s' "$MOCK_OPENSEARCH_JSON"
+  exit "$MOCK_OPENSEARCH_EXIT"
+fi
+""",
+    )
+    command(tmp_path, "logger", "exit 0\n")
+    environment = {
+        "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+        "SFFWIKI_PROFILE": "wiki-only",
+        "MOCK_PROBE_LOG": str(log),
+        "MOCK_OPENSEARCH_JSON": payload,
+        "MOCK_OPENSEARCH_EXIT": http_exit,
+        "LOCAL_OPENSEARCH_URL": "http://override.test:9201/_cluster/health" if override else "",
+    }
+    result = run_script("health-check.sh", tmp_path, **environment)
+    assert (result.returncode == 0) == ready, result.stdout + result.stderr
+    probes = log.read_text()
+    if override:
+        assert "docker exec opensearch curl" not in probes
+        assert "override.test:9201/_cluster/health" in probes
+    else:
+        assert "docker exec opensearch curl" in probes
+        assert not any("9200" in line for line in probes.splitlines() if line.startswith("curl "))
 
 
 @pytest.mark.parametrize("failed", [False, True])

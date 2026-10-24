@@ -10,9 +10,17 @@ probe() { curl -fsS --max-time 10 "$1" >/dev/null; }
 ready_probe() {
   curl -fsS --max-time 10 "$1" | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data.get("ready") is True else 1)'
 }
+opensearch_probe() {
+  if [[ -n "${LOCAL_OPENSEARCH_URL:-}" ]]; then
+    curl -fsS --max-time 10 "${LOCAL_OPENSEARCH_URL}"
+  else
+    # The production OpenSearch port is not published on the host.
+    docker exec opensearch curl -fsS --max-time 10 http://127.0.0.1:9200/_cluster/health
+  fi | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if isinstance(data,dict) and data.get("status") in {"green","yellow"} and data.get("timed_out") is False else 1)'
+}
 for name in mariadb opensearch sffwiki; do require_container "${name}"; done
 probe "${PUBLIC_WIKI_URL:-https://sffwiki.org/}"
-probe "${LOCAL_OPENSEARCH_URL:-http://127.0.0.1:9200/_cluster/health}"
+opensearch_probe
 if [[ "${SFFWIKI_PROFILE}" == full ]]; then
   require_container ai_extension_redis
   require_container ai_extension_api

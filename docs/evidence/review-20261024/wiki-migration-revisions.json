@@ -1,0 +1,165 @@
+{
+  "applied_count": 19,
+  "replay_unchanged_count": 19,
+  "changes": [
+    {
+      "title": "틀:CPU",
+      "operation_kind": "templatedata",
+      "base_revision_id": 132,
+      "revision_id": 318,
+      "sha256": "85cd8bdacde8511641de9c8ceb180a44a087631cde804a63df6fd581467a56df",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:CPU쿨러",
+      "operation_kind": "templatedata",
+      "base_revision_id": 140,
+      "revision_id": 319,
+      "sha256": "07a7c818dc77d312ae26db79fcccc0674e951d9d5e74f744c170e037c770d29b",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:Case",
+      "operation_kind": "templatedata",
+      "base_revision_id": 135,
+      "revision_id": 320,
+      "sha256": "af02014fa49c6084231ec89a329338b781f70fd809b03ccf506675de5d20203a",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:DRAM",
+      "operation_kind": "templatedata",
+      "base_revision_id": 299,
+      "revision_id": 321,
+      "sha256": "48897d9f9ee8d2329cd89889096a49e726b444a89fd31950ec254d10059f09ba",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:Fan",
+      "operation_kind": "templatedata",
+      "base_revision_id": 141,
+      "revision_id": 322,
+      "sha256": "d8ccb233b076e18c908c3affdcde1c6b5ae97dd189156359e13fae6d6bd3b563",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:GPU",
+      "operation_kind": "templatedata",
+      "base_revision_id": 136,
+      "revision_id": 323,
+      "sha256": "3d10d29b32daa2081b67b51d22a481d25e0ab932804833cf1cff07f66f4fea40",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:Motherboard",
+      "operation_kind": "templatedata",
+      "base_revision_id": 137,
+      "revision_id": 324,
+      "sha256": "9061d63fbd8d179356aa923d8a621e572de64ffe3b4a7dbf05db90da61a7011c",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:PSU",
+      "operation_kind": "templatedata",
+      "base_revision_id": 138,
+      "revision_id": 325,
+      "sha256": "e18461b1c2bc87e164e405835c5c7bb4af9e974e058b49de2313637512acd753",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:SSD",
+      "operation_kind": "templatedata",
+      "base_revision_id": 143,
+      "revision_id": 326,
+      "sha256": "832c544f0311a95f97e2f9dc1f42cc63c0a38fcdaefdbee56e4f75fa22920244",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:잡템",
+      "operation_kind": "templatedata",
+      "base_revision_id": 144,
+      "revision_id": 327,
+      "sha256": "d6553347d7c8ed5f08442af85e69578ad248a5c4c1a8f8edd224ba2f800bc409",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "틀:HDD",
+      "operation_kind": "templatedata",
+      "base_revision_id": 0,
+      "revision_id": 328,
+      "sha256": "67d94174a2b371d7a74a1449d293e11c417cca10decb29a6b90c47e4645e0771",
+      "file_end_newline_normalized": true
+    },
+    {
+      "title": "테스트",
+      "operation_kind": "fixture_state",
+      "base_revision_id": 84,
+      "revision_id": 329,
+      "sha256": "4701f10184992d674c833d7e6ef772aefa8426d641170c7f0223f255bb4d6750",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "TestCPU",
+      "operation_kind": "fixture_state",
+      "base_revision_id": 98,
+      "revision_id": 330,
+      "sha256": "4701f10184992d674c833d7e6ef772aefa8426d641170c7f0223f255bb4d6750",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "Testcpu2",
+      "operation_kind": "fixture_state",
+      "base_revision_id": 151,
+      "revision_id": 331,
+      "sha256": "af1b6caafb491bf7399d6d178b460638c69e8986ae8c231c118edc9116a1903c",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "TestDRAM",
+      "operation_kind": "fixture_state",
+      "base_revision_id": 89,
+      "revision_id": 332,
+      "sha256": "0660d096dc54ba1c9642ac335c6fc260776f56a1ec92516464dace12ecc5bc2c",
+      "file_end_newline_normalized": false
+    },
+    {
+      "title": "대문",
+      "operation_kind": "policy",
+      "base_revision_id": 317,
+      "revision_id": 333,
+      "sha256": "d3e70ac2193e9b4ea2c8f8b5f6bed47e7b41bd23f61d191d9efe72a281a83279",
+      "file_end_newline_normalized": true
+    },
+    {
+      "title": "Sffwiki:소개",
+      "operation_kind": "policy",
+      "base_revision_id": 304,
+      "revision_id": 334,
+      "sha256": "1107e4e5c11b22764b7180905292c255373107d8b8ffc782cc39cba83d0d1598",
+      "file_end_newline_normalized": true
+    },
+    {
+      "title": "Sffwiki:개인정보처리방침",
+      "operation_kind": "policy",
+      "base_revision_id": 0,
+      "revision_id": 335,
+      "sha256": "b33b4a88d02b188a83aaafa0580254ed3d85c1c322024e226993643f684c7336",
+      "file_end_newline_normalized": true
+    },
+    {
+      "title": "Sffwiki:면책 조항",
+      "operation_kind": "policy",
+      "base_revision_id": 0,
+      "revision_id": 336,
+      "sha256": "f9f18d179dcdb6a25fa565857d4daaa74674fcd4a3aab913688c38ff8f9d3413",
+      "file_end_newline_normalized": true
+    }
+  ],
+  "previously_resolved": [
+    {
+      "title": "LAOPENG LP-P6",
+      "revision_id": 302,
+      "status": "unchanged"
+    }
+  ]
+}

@@ -164,6 +164,16 @@ def templatedata_proposal(category: str) -> dict:
             "description": description,
             "example": example(spec),
         }
+    if "제조사" in template_params(category):
+        params.setdefault("제조사", {"label": "제조사", "type": "string"})
+    for spec in schema.get("configurations", {}).values():
+        param = spec.get("param")
+        if param and param not in params:
+            params[param] = {
+                "label": param,
+                "type": "string",
+                "description": "구성별 조건과 수치를 함께 표시합니다. 수치 비교에는 정규화 사양의 같은 configuration을 사용합니다.",
+            }
     if category == "ram":
         params["용량"].update(
             type="string",
@@ -181,4 +191,15 @@ def templatedata_proposal(category: str) -> dict:
             "description": "선택 항목. SKU별 capacity_gb(키트 전체 GB), speed_mts(MT/s 숫자 배열), timings, voltage_v를 함께 저장하는 JSON 배열. 독립된 목록의 순서로 조합을 추측하지 않습니다.",
             "example": '[{"sku":"MODEL-16-6000","capacity_gb":16,"speed_mts":[6000],"timings":"CL30"},{"sku":"MODEL-32-5600","capacity_gb":32,"speed_mts":[5600],"timings":"CL36"}]',
         }
+    params["정규화 사양"] = {
+        "label": "정규화 사양",
+        "type": "string",
+        "description": "생성된 nowiki JSON v1. 축·단위·구성별 조건·통화를 보존합니다. 표시 사양을 수정하면 해시가 만료되므로 함께 다시 생성합니다. 임의로 숫자를 추정하지 않습니다.",
+    }
+    params["문서 상태"] = {
+        "label": "문서 상태",
+        "type": "string",
+        "default": "production",
+        "description": "production 또는 test. 시험 문서는 공개 제품 검색·필터에서 제외합니다.",
+    }
     return {"template": schema["template"], "params": params, "apply": "manual_approval_required"}

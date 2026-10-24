@@ -6,6 +6,9 @@
 
   let {
     facets = [],
+    currencies = [],
+    currency = "",
+    onCurrency,
     search = "",
     tagFilters = {},
     rangeFilters = {},
@@ -30,6 +33,15 @@
   </div>
 
   <SearchBox value={search} onInput={onSearch} />
+
+  {#if currencies.length}
+    <label class="facet">
+      <span>{t("priceCurrency")}</span>
+      <select value={currency} onchange={(event) => onCurrency(event.currentTarget.value)}>
+        {#each currencies as code}<option value={code}>{code}</option>{/each}
+      </select>
+    </label>
+  {/if}
 
   <div class="facets">
     {#each facets as facet (facet.field)}

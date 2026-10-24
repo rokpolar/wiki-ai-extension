@@ -13,7 +13,7 @@ class Element {
   addEventListener(type, callback) {this.listeners[type] = callback;}
   trigger(type) {return this.listeners[type]?.({key: "Enter", preventDefault() {}});}
 }
-async function fixture(initialJobs) {
+async function fixture(initialJobs, intent = null) {
   const html = fs.readFileSync(path.join(__dirname, "../review_gui/index.html"), "utf8");
   const nodes = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(match => [match[1], new Element()]));
   nodes.filter.value = "all";
@@ -22,7 +22,7 @@ async function fixture(initialJobs) {
     document: {querySelector(selector) {assert.ok(nodes[selector.slice(1)], selector); return nodes[selector.slice(1)];}, createElement: () => new Element()},
     navigator: {clipboard: {writeText: async () => {}}}, Date, Intl,
     setInterval() {}, setTimeout() {}, clearTimeout() {},
-    fetch: async () => ({ok: true, json: async () => ({paused: true, state_path: "fixture.json", jobs: structuredClone(jobs)})}),
+    fetch: async () => ({ok: true, json: async () => ({paused: true, state_path: "fixture.json", intent, jobs: structuredClone(jobs)})}),
   });
   await new Promise(setImmediate);
   return {nodes, html,
@@ -70,4 +70,14 @@ test("a removed or replaced selected attempt clears stale details", async () => 
   await view.refresh([job("new-attempt", "review")]);
   assert.ok(!view.nodes.detail.textContent.includes("old-attempt"));
   assert.equal(view.rows().filter(row => row.attributes["aria-selected"] === "true").length, 0);
+});
+
+
+test("review displays frozen mode, account, wiki, policy/schema and prompt hash", async () => {
+  const view = await fixture([job("draft-row", "draft_reported", {prompt_version: "prompt-1", prompt_sha256: "hash-123"})],
+    {mode: "draft", account: "account-1", wiki: "https://wiki.test", policy_version: "policy-1", schema_version: "schema-1", prompt_version: "prompt-1"});
+  for (const text of ["mode=draft", "account=account-1", "wiki=https://wiki.test", "policy=policy-1", "schema=schema-1", "prompt=prompt-1"])
+    assert.ok(view.nodes["state-path"].textContent.includes(text), text);
+  view.rows()[0].trigger("click");
+  assert.ok(view.nodes.detail.textContent.includes("hash-123"));
 });

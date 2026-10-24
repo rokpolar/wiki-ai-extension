@@ -1,8 +1,8 @@
 /** filter-extension 백엔드 API 호출 헬퍼. */
 const BASE = (window.FILTER_BASE || "").replace(/\/$/, "");
 
-async function getJSON(path) {
-  const res = await fetch(`${BASE}${path}`, { headers: { Accept: "application/json" } });
+async function getJSON(path, { signal } = {}) {
+  const res = await fetch(`${BASE}${path}`, { signal, headers: { Accept: "application/json" } });
   if (!res.ok) {
     let detail = "";
     try {
@@ -18,8 +18,8 @@ export function fetchTemplates() {
   return getJSON("/api/templates");
 }
 
-export function fetchGroup(template) {
-  return getJSON(`/api/group/${encodeURIComponent(template)}`);
+export function fetchGroup(template, options) {
+  return getJSON(`/api/group/${encodeURIComponent(template)}`, options);
 }
 
 export async function refreshGroup(template) {

@@ -330,6 +330,10 @@ def complete_unchanged(
     if any(
         actual.get(key, "").strip() != value.strip()
         for key, value in normalized["infobox_fields"].items()
+        if not (
+            key not in actual
+            and (key == "정규화 사양" or (key == "문서 상태" and value == "production"))
+        )
     ):
         return {
             "outcome": "review",

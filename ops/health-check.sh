@@ -1,35 +1,30 @@
 #!/usr/bin/env bash
-# Lightweight health probes for wiki stack.
+# Readiness fails closed for every required service; wiki-only deliberately excludes AI.
 set -euo pipefail
-
-LOG_TAG="sffwiki-health"
-PUBLIC_WIKI="${PUBLIC_WIKI_URL:-https://sffwiki.org/}"
-LOCAL_OPENSEARCH="${LOCAL_OPENSEARCH_URL:-http://127.0.0.1:9200/_cluster/health}"
-LOCAL_AI_EXTENSION="${LOCAL_AI_EXTENSION_URL:-http://127.0.0.1:49215/health}"
-
-curl -fsS --max-time 15 "${PUBLIC_WIKI}" >/dev/null
-
-if curl -fsS --max-time 5 "${LOCAL_OPENSEARCH}" >/dev/null 2>&1; then
-  :
-elif command -v docker >/dev/null 2>&1 && docker inspect -f '{{.State.Running}}' opensearch 2>/dev/null | grep -q true; then
-  docker exec opensearch curl -fsS --max-time 5 http://127.0.0.1:9200/_cluster/health >/dev/null
-fi
-
-if curl -fsS --max-time 5 "${LOCAL_AI_EXTENSION}" >/dev/null 2>&1; then
-  :
-elif command -v docker >/dev/null 2>&1 && docker inspect -f '{{.State.Running}}' ai_extension_api 2>/dev/null | grep -q true; then
-  docker exec ai_extension_api curl -fsS --max-time 5 http://127.0.0.1:8000/health >/dev/null
-fi
-
-if command -v docker >/dev/null 2>&1; then
-  for svc in ai_extension_plugin ai_extension_registration_worker ai_extension_beat; do
-    if docker inspect "${svc}" >/dev/null 2>&1; then
-      test "$(docker inspect -f '{{.State.Running}}' "${svc}")" = "true"
-    fi
-  done
-  if [ "${AUTO_APPROVAL_ENABLED:-false}" = "true" ]; then
-    test "$(docker inspect -f '{{.State.Running}}' ai_extension_registration_worker 2>/dev/null)" = "true"
+OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${OPS_DIR}/common.sh"
+require_container() {
+  [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" == true ]] || { echo "Required service unavailable: $1" >&2; return 1; }
+}
+probe() { curl -fsS --max-time 10 "$1" >/dev/null; }
+ready_probe() {
+  curl -fsS --max-time 10 "$1" | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data.get("ready") is True else 1)'
+}
+for name in mariadb opensearch sffwiki; do require_container "${name}"; done
+probe "${PUBLIC_WIKI_URL:-https://sffwiki.org/}"
+probe "${LOCAL_OPENSEARCH_URL:-http://127.0.0.1:9200/_cluster/health}"
+if [[ "${SFFWIKI_PROFILE}" == full ]]; then
+  require_container ai_extension_redis
+  require_container ai_extension_api
+  require_container ai_extension_plugin
+  require_container filter_extension_redis
+  require_container filter_extension_api
+  ready_probe "${LOCAL_AI_EXTENSION_URL:-http://127.0.0.1:49215/readyz}"
+  ready_probe "${LOCAL_PLUGIN_URL:-http://127.0.0.1:49218/readyz}"
+  ready_probe "${LOCAL_FILTER_URL:-http://127.0.0.1:49216/readyz}"
+  if [[ "${AUTO_APPROVAL_ENABLED}" == true ]]; then
+    require_container ai_extension_registration_worker
+    require_container ai_extension_beat
   fi
 fi
-
-logger -t "${LOG_TAG}" "ok wiki opensearch ai-extension workers"
+logger -t sffwiki-health "ready profile=${SFFWIKI_PROFILE}"

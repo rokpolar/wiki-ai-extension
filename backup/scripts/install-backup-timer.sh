@@ -3,11 +3,13 @@
 set -euo pipefail
 
 # shellcheck disable=SC1091
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../lib" && pwd)/paths.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/ops/common.sh"
 WIKI_DIR="${WIKI_DIR:-${SFFWIKI_DIR}}"
 WIKI_DIR="${WIKI_DIR:-${SFFWIKI_DIR}}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+"${AI_EXTENSION_DIR}/ops/install-release-path.sh"
+BACKUP_DIR="${SFFWIKI_CURRENT_RELEASE}/backup"
 
 chmod 700 "${BACKUP_DIR}/scripts/wiki-backup.sh"
 chmod 700 "${BACKUP_DIR}/scripts/install-backup-timer.sh"
@@ -22,7 +24,7 @@ chmod 600 "${WIKI_DIR}/backup.env"
 install -d -m 700 /var/backups/sffwiki
 
 install -m 644 "${BACKUP_DIR}/systemd/wiki-backup.service" /etc/systemd/system/wiki-backup.service
-install -m 644 "${BACKUP_DIR}/systemd/wiki-backup.timer" /etc/systemd/system/wiki-backup.timer
+ops_install_schedule "${BACKUP_DIR}/systemd/wiki-backup.timer" /etc/systemd/system/wiki-backup.timer
 
 systemctl daemon-reload
 systemctl enable --now wiki-backup.timer

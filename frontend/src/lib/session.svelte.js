@@ -33,10 +33,11 @@ export async function checkSession({ bootstrap = true } = {}) {
 }
 
 export async function login(username, password) {
+  const { csrf_token } = await api.get("/auth/csrf");
   const form = new FormData();
   form.set("username", username);
   form.set("password", password);
-  session.user = await api.post("/auth/login", { form, allow401: true });
+  session.user = await api.post("/auth/login", { form, allow401: true, headers: { "X-CSRF-Token": csrf_token } });
   session.expired = false;
   session.checked = true;
   return session.user;

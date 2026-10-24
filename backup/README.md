@@ -1,159 +1,50 @@
-# 서버 백업 (MediaWiki + AI Extension)
+# 검증된 백업과 독립 수신
 
-프로덕션 서버에서 Docker 스택을 매일 백업하고, 로컬 PC가 `rsync`로 가져갈 수 있도록 `/var/backups/export/` 에 최신본을 노출합니다.
+`wiki-backup.sh`는 MariaDB SQL, LocalSettings.php·images·extensions를 저장합니다. `ai-extension-backup.sh`는 설정·정적 자산·Redis 및 존재하는 plugin_data·approval_data·기존 draft_data를 저장합니다. 가입 승인이 비활성이고 approval_data가 없는 경우만 해당 볼륨을 생략합니다. SQLite는 기존 `snapshot-data.py`의 backup API로 일관된 복사본을 만듭니다.
 
-백업 스크립트·systemd 유닛·환경 변수 예시는 이 `backup/` 디렉터리에 모여 있습니다.
+각 실행은 advisory lock을 얻고 umask 077의 고유 `.incoming.*` 디렉터리에 작성합니다. 모든 gzip의 CRC와 비어 있지 않은 payload, tar 구조·경로, tar 안 SQLite의 분리된 임시 복사본 `PRAGMA integrity_check`를 검증합니다. `checksums.json`은 모든 실제 파일의 크기와 SHA-256, 고유 backup_id를 기록합니다. 검증 후 디렉터리를 불변 ID로 바꾸고 `latest`를 원자적으로 교체합니다. 실패·종료 신호는 이번 staging만 지우며 이전 성공본을 유지합니다. 보존 기간 정리는 현재와 직전 성공본을 제외합니다. 실행 중 서버 전체 장애의 DB·파일시스템 간 point-in-time 일치를 보장하는 기능은 아닙니다.
 
-## 디렉터리 구조
+생성 중 디렉터리 0700·파일 0600을 사용합니다. `BACKUP_GROUP=backup-sync`처럼 그룹을 지정하면 게시 전에 0750·0640으로 바꾸며, 그룹 부재나 권한 설정 실패는 백업 실패입니다. `BACKUP_GROUP=''`을 명시하면 소유자 전용을 유지합니다. 설치기 없이 직접 실행해도 같은 보호가 적용됩니다.
 
-```
-backup/
-  README.md                  이 문서 (통합 백업)
-  sffwiki.md                 MediaWiki 백업 상세
-  ai-extension.env.example   AI Extension 백업 설정 예시 → repo 루트 backup.env
-  sffwiki.env.example        MediaWiki 백업 설정 예시 → sffwiki_docker/backup.env
-  scripts/
-    daily-backup.sh          통합 일일 백업
-    ai-extension-backup.sh   AI Extension 단독
-    wiki-backup.sh           MediaWiki 단독
-    install-daily-backup.sh  systemd 타이머 설치 (권장)
-    install-backup-timer.sh  위키만 단독 (레거시)
-  systemd/
-    daily-backup.service
-    daily-backup.timer
-    wiki-backup.service
-    wiki-backup.timer
-```
+## 설정과 실행
 
-## 백업 대상
-
-| 스택 | 저장 위치 | 내용 |
-|------|-----------|------|
-| MediaWiki (`sffwiki_docker`) | `/var/backups/sffwiki/` | `database.sql.gz`, `filesystem.tar.gz` |
-| AI Extension | `/var/backups/ai-extension/` | `config.tar.gz`, `static.tar.gz`, `redis.rdb.gz`, `plugin_data.tar.gz`, `approval_data.tar.gz`, 기존 `draft_data.tar.gz` |
-| 로컬 동기화용 export | `/var/backups/export/` | `mediawiki` → 최신 위키 백업, `ai-extension` → 최신 AI 백업, `manifest.json` |
-
-AI Extension 백업은 작성 중 소유자에게만 접근을 허용하고, 완료 후 `BACKUP_GROUP`(기본 `backup-sync`)에 읽기 권한을 부여합니다. 디렉터리는 `750`, 압축 파일·manifest·`latest.txt`는 `640`입니다. 그룹이 없으면 소유자 전용으로 유지하며 경고합니다. 권한 설정에 실패하면 `latest` 링크를 갱신하지 않습니다. 원본 `.env` 권한은 변경하지 않습니다.
-
-Redis 8의 `rdb_saves` 증가, `rdb_bgsave_in_progress=0`, `rdb_last_bgsave_status=ok`를 확인한 뒤 새 RDB를 복사합니다. `REDIS_BACKUP_TIMEOUT_SEC`는 기본 30초이며 필요하면 `backup.env`에서 늘립니다. 저장 거절·실패·시간 초과·컨테이너 중지·RDB 누락은 백업 실패로 처리하고 이전 `latest`를 유지합니다. Redis를 의도적으로 제외할 때만 `WITH_REDIS=0`을 사용합니다. 매 실행은 고유 디렉터리에 저장하므로 같은 시각의 재실행도 이전 백업을 덮어쓰지 않습니다.
-
-`latest`에 게시하기 전에 오류나 종료 신호로 실행이 끝나면, 이번 실행에서 만든 목적지와 임시 최신본 메타데이터를 정리합니다. 실패한 시도의 `.env` 압축본을 보존 기간 동안 쌓아 두지 않습니다. 이전 성공본과 이미 게시된 최신 백업은 정리 대상에서 제외합니다.
-
-## 1. 최초 설정
-
-### MediaWiki
+운영 경로는 [ops/README.md](../ops/README.md)의 `/opt/sffwiki/current`와 `/etc/sffwiki/operations.conf`를 따릅니다.
 
 ```bash
-cd /home/ubuntu/projects/sffwiki_docker
-cp /home/ubuntu/projects/wiki_ai_extension/backup/sffwiki.env.example backup.env
-chmod 600 backup.env
-# MYSQL_PASSWORD 를 docker-compose .env 와 동일하게 설정
+cp /opt/sffwiki/current/backup/sffwiki.env.example /home/ubuntu/projects/sffwiki_docker/backup.env
+cp /opt/sffwiki/current/backup/ai-extension.env.example /opt/sffwiki/current/backup.env
+chmod 600 /home/ubuntu/projects/sffwiki_docker/backup.env /opt/sffwiki/current/backup.env
+# 실제 DB 자격 증명·경로·그룹을 먼저 설정합니다.
+sudo /opt/sffwiki/current/backup/scripts/daily-backup.sh
 ```
 
-### AI Extension
+`WITH_REDIS=1`은 새 BGSAVE의 rdb_saves 증가·완료·성공 상태를 확인한 뒤 RDB를 복사합니다. 저장 거절·실패·시간 초과·컨테이너 중지·파일 누락은 실패입니다. 기본 제한은 30초이며 `REDIS_BACKUP_TIMEOUT_SEC`로 지정합니다. 의도적으로 제외할 때만 `WITH_REDIS=0`을 설정하세요.
+
+기존 `daily-backup.timer`는 매일 05:10, 최대 10분 랜덤 지연을 유지합니다. `install-daily-backup.sh`는 현재 배포 경로에 서비스 파일을 연결합니다. 이미 맞춤화된 timer·cron의 주기는 보존하세요. 이 변경에서 추가 스케줄은 만들지 않습니다. 확인은 `journalctl -u daily-backup.service -n 100 --no-pager`로 합니다.
+
+## 오프사이트 수신
+
+통합 백업 성공 후 `/var/backups/export/manifest.json`은 각 구성 요소의 실제 불변 디렉터리 경로·ID와 checksums.json의 해시를 고정합니다. `latest`나 서버 절대 symlink만 복사하는 방식은 사용하지 않습니다. 기본 full 프로필은 위키와 AI를 포함하고 wiki-only는 위키만 포함합니다.
+
+수신 PC에 저장소의 아래 Python 스크립트 두 개(`pull-backup.py`, `backup-manifest.py`)와 rsync, SSH 접근을 준비합니다. 수신 계정은 서버 backup-sync 그룹으로 실제 백업 디렉터리를 읽을 수 있어야 합니다.
 
 ```bash
-cd /home/ubuntu/projects/wiki_ai_extension
-cp backup/ai-extension.env.example backup.env
-chmod 600 backup.env
+python3 /path/to/backup/scripts/pull-backup.py \
+  backup-user@your-server /var/backups/export "$HOME/backups/sffwiki"
 ```
 
-### systemd 타이머 설치 (한 번만)
+수신기는 먼저 manifest를 받고, 거기에 고정된 실제 디렉터리의 일반 파일을 별도 0700 incoming으로 rsync 합니다. 링크를 보존하지 않습니다. 체크섬·압축·tar·분리 SQLite 검증이 모두 성공한 뒤 `current`를 원자적으로 교체합니다. 네트워크 실패·파일 누락·손상은 이전 current를 유지합니다. 완료된 폴더는 서버 경로와 무관하게 복원할 수 있습니다. 정리 정책은 수신 PC에서 별도로 관리하며 스크립트가 이전 수신 성공본을 자동 삭제하지 않습니다.
+
+격리 로컬 재현도 같은 경로를 사용합니다.
 
 ```bash
-sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/install-daily-backup.sh
+python3 backup/scripts/pull-backup.py --local /source/export /independent/receiver
 ```
 
-- 매일 **05:10** (±10분 랜덤 지연) 실행
-- 기존 `wiki-backup.timer` 가 있으면 자동으로 비활성화하고 `daily-backup.timer` 로 대체
+## 복원
 
-## 2. 수동 백업
+먼저 새 임시 폴더·볼륨에서 복원하여 파일과 SQLite 무결성·Draft ID·원문·행 수를 확인하세요. DB, WAL, SHM을 서로 다른 백업에서 섞지 않습니다. 스냅샷에는 별도 WAL/SHM이 필요하지 않습니다. 실제 대상 덮어쓰기·볼륨 삭제는 이 스크립트가 수행하지 않습니다.
 
-```bash
-# 통합 (권장)
-sudo systemctl start daily-backup.service
+위키 SQL은 별도 검증 DB에 gzip 해제 후 import하고, filesystem.tar.gz는 안전한 새 경로에 풉니다. [sffwiki.md](sffwiki.md)의 MediaWiki 복원 지침도 확인하세요. AI 복원은 모든 소비자(api/plugin/활성 registration_worker·beat)를 멈춘 승인된 절차에서 볼륨별로 적용하고, 기본 복구 기동은 `docker compose up -d redis api plugin`입니다. 현재 비활성인 가입 승인을 자동으로 켜지 마세요.
 
-# 개별
-sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/wiki-backup.sh
-sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/ai-extension-backup.sh
-```
-
-확인:
-
-```bash
-ls -la /var/backups/export/
-ls -la /var/backups/sffwiki/latest/
-ls -la /var/backups/ai-extension/latest/
-cat /var/backups/export/manifest.json
-```
-
-## 3. 로그
-
-```bash
-journalctl -u daily-backup.service -n 100 --no-pager
-```
-
-## 4. 로컬 PC 동기화 (참고)
-
-서버 쪽 export 디렉터리를 기준으로 로컬에서 `rsync` 합니다. 로컬 스크립트는 별도 구성.
-
-```bash
-# 예시 (로컬 PC에서 실행)
-rsync -avz --delete \
-  user@your-server:/var/backups/export/ \
-  ~/backups/incoming/
-```
-
-로컬에서 `incoming` 수신이 성공한 뒤 `current` 와 교체하는 절차는 로컬 스크립트에서 처리합니다.
-
-## 5. 복원 요약
-
-### MediaWiki
-
-자세한 내용: [sffwiki.md](sffwiki.md)
-
-```bash
-gunzip -c /var/backups/sffwiki/latest/database.sql.gz | \
-  docker exec -i mariadb mariadb -u sffwikibot -p sffwiki
-
-tar -C /home/ubuntu/projects/sffwiki_docker -xzf /var/backups/sffwiki/latest/filesystem.tar.gz
-```
-
-### AI Extension
-
-```bash
-cd /home/ubuntu/projects/wiki_ai_extension
-tar -xzf /var/backups/ai-extension/latest/config.tar.gz
-tar -xzf /var/backups/ai-extension/latest/static.tar.gz -C backend/
-
-# Redis (선택)
-gunzip -c /var/backups/ai-extension/latest/redis.rdb.gz > /tmp/dump.rdb
-docker compose -p wiki_ai_extension stop api plugin registration_worker beat redis
-docker cp /tmp/dump.rdb ai_extension_redis:/data/dump.rdb
-docker compose -p wiki_ai_extension up -d redis api plugin registration_worker beat
-```
-
-## 6. 설정 파일
-
-### SQLite와 기존 Draft 파일 복원
-
-`plugin_data`(Record·Draft·승인·게시), `approval_data`(가입 승인), 존재하는 기존 `draft_data`를 함께 백업합니다. Compose 프로젝트 이름은 `COMPOSE_PROJECT_NAME`(기본 `wiki_ai_extension`)으로 지정합니다. 볼륨 이름은 Compose label로 조회하고, SQLite는 backup API로 일관된 사본을 만든 뒤 무결성을 확인합니다. 중간 생성물이나 실패한 실행은 완전한 백업으로 취급하지 않습니다.
-
-복원은 승인된 별도 작업입니다. 먼저 새 임시 폴더/볼륨에 각 tar를 풀고 SQLite `PRAGMA integrity_check`, Draft ID·원문·행 수·파일을 확인하세요. 검증된 실제 대상 볼륨과 백업을 지정하고 모든 소비자(api/plugin/registration_worker/beat)를 중지한 뒤 적용합니다. 기존 볼륨을 삭제하거나 임의 경로에 덮어쓰지 않습니다. DB, WAL, SHM을 서로 다른 백업에서 섞지 않습니다. 복원한 스냅샷에는 별도 WAL/SHM이 필요하지 않습니다.
-
-`backend/tests/test_backup_snapshot.py`는 임시 WAL DB·원문·파일로 분리 경로 복원을 검사합니다. 운영 Docker 백업·복원을 실행한 증거는 아닙니다.
-
-WAL 모드 DB라도 마지막 연결이 닫히면 WAL/SHM 파일이 없을 수 있습니다. 이 경우 읽기 전용 볼륨에 SQLite 보조 파일을 만들지 않도록, 변경이 없는 DB를 임시 쓰기 가능 경로에 복사한 뒤 backup API를 사용합니다. 복사 중 DB 변경이나 WAL/journal 생성이 감지되면 백업을 실패 처리합니다. 기존 WAL/journal이 있는 DB는 원본의 SQLite 잠금·backup API 경로를 유지합니다.
-
-### 설정 경로
-
-| 파일 | 용도 |
-|------|------|
-| `/home/ubuntu/projects/sffwiki_docker/backup.env` | 위키 DB 비밀번호, 보존 기간 |
-| `/home/ubuntu/projects/wiki_ai_extension/backup.env` | AI Extension 백업 경로, Redis 옵션 |
-| `/var/backups/backup.conf` | 통합 백업 스크립트 경로 (install 시 생성) |
-
-## 7. 보존 기간
-
-각 `backup.env` 의 `RETENTION_DAYS` (기본 14일). 서버 디스크에서 오래된 `YYYY-MM-DD_HHMM/` 폴더를 자동 삭제합니다.
-`export/` 는 항상 `latest` 심볼릭 링크만 가리키므로 로컬 동기화에는 최신본만 필요합니다.
+회귀 테스트는 임시 SQL·tar·WAL SQLite·원문 파일 및 서버 경로를 공유하지 않는 수신 루트를 사용합니다. 운영 Docker 백업이나 실제 DB 복원을 실행한 증거는 아닙니다.

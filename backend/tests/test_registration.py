@@ -196,6 +196,9 @@ def approval_env(tmp_path, monkeypatch):
     class FakeWikiClient:
         removed: list = []
 
+        def user_groups(self, username):
+            return username, ("*", "user", "pending")
+
         def list_pending_users(self):
             return ["TestUser"]
 
@@ -232,6 +235,86 @@ def test_verify_approves_when_not_dry_run(approval_env, monkeypatch):
         "username": "TestUser",
     }
     assert wiki.removed == ["TestUser"]
+
+
+def test_dry_run_promotion_is_explicit_idempotent_and_revalidates(approval_env, monkeypatch):
+    state, dc, wiki = approval_env
+    verify_post.apply(args=[77]).get(propagate=True)
+    monkeypatch.setattr("app.core.config.settings.AUTO_APPROVAL_DRY_RUN", False)
+    assert verify_post.apply(args=[77]).get(propagate=True)["status"] == "dry_run"
+    assert state.promote_dry_run(77, operator="operator", reason="start live")
+    assert not state.promote_dry_run(77, operator="operator", reason="same request")
+    dc.activity = GallogActivity("uid77", "SFF", 1, 1, threshold_reached=False)
+    assert verify_post.apply(args=[77]).get(propagate=True)["status"] == "rejected"
+    assert wiki.removed == []
+
+
+def test_successful_rights_write_with_lost_response_reconciles_without_rewrite(
+    approval_env, monkeypatch
+):
+    state, _, wiki = approval_env
+    monkeypatch.setattr("app.core.config.settings.AUTO_APPROVAL_DRY_RUN", False)
+    writes = []
+
+    def lose(self, username, *, reason):
+        writes.append(reason)
+        raise WikiApprovalError("response lost after successful write")
+
+    monkeypatch.setattr(wiki, "remove_pending", lose)
+    monkeypatch.setattr(
+        wiki,
+        "reconcile_attempt",
+        lambda self, attempt: {"status": "confirmed", "log_id": 42},
+        raising=False,
+    )
+    first = verify_post.apply(args=[77]).get(propagate=True)
+    assert first["status"] == "uncertain"
+    assert state.get_post(77).status == "uncertain"
+    second = verify_post.apply(args=[77]).get(propagate=True)
+    assert second["status"] == "approved" and second["reconciled"]
+    assert len(writes) == 1
+
+
+def test_missing_pending_without_our_rights_log_is_manual_review(approval_env, monkeypatch):
+    state, _, wiki = approval_env
+    state.begin_attempt(77, "TestUser", ["pending"])
+    monkeypatch.setattr(
+        wiki,
+        "reconcile_attempt",
+        lambda self, attempt: {"status": "external_change"},
+        raising=False,
+    )
+    assert verify_post.apply(args=[77]).get(propagate=True)["status"] == "needs_review"
+    assert not wiki.removed
+
+
+def test_discovery_reads_backlog_pages_before_advancing_cursor(tmp_path, monkeypatch):
+    state = ApprovalState(str(tmp_path / "pages.sqlite3"))
+    state.set_cursor(100)
+
+    def page(number):
+        return [
+            GalleryPost(n, "가입 신청", f"https://example.test/{n}", f"uid{n}")
+            for n in range(201 - number * 50, 251 - number * 50)
+        ]
+
+    class Pages:
+        def fetch_gallery_list(self, gallery_id, page=1):
+            return {1: page_data[1], 2: page_data[2]}.get(
+                page, [GalleryPost(100, "old", "https://example.test/100", "u")]
+            )
+
+    page_data = {1: page(1), 2: page(2)}
+    monkeypatch.setattr(task_module, "RegistrationDcClient", Pages)
+    monkeypatch.setattr(task_module.verify_post, "apply_async", lambda **kwargs: None)
+    monkeypatch.setattr(task_module, "DISCOVERY_MAX_PAGES", 1)
+    monitor = type("Monitor", (), {"record_success": lambda *a: None})()
+    first = task_module._discover_and_enqueue(state, monitor)
+    assert first["scan_pending"] and state.get_cursor() == 100
+    monkeypatch.setattr(task_module, "DISCOVERY_MAX_PAGES", 20)
+    task_module._discover_and_enqueue(state, monitor)
+    assert state.get_cursor() == 200
+    assert all(state.get_post(n) is not None for n in range(101, 201))
 
 
 def test_verify_rejects_low_activity(approval_env):

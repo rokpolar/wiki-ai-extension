@@ -11,7 +11,7 @@ export const ROUTE_ADMIN_DASHBOARD = "/admin/dashboard";
 
 export const ALL_ROUTES = [ROUTE_HOME, ROUTE_LOGIN, ROUTE_MCP_DRAFTS, ROUTE_ADMIN_DASHBOARD];
 
-const USER_NAV = [{ path: ROUTE_MCP_DRAFTS, label: "MCP 문서 초안", shortLabel: "MCP 초안", icon: "document" }];
+const USER_NAV = [{ path: ROUTE_MCP_DRAFTS, label: "문서 초안 관리", shortLabel: "초안 관리", icon: "document" }];
 const ADMIN_NAV = [...USER_NAV, { path: ROUTE_ADMIN_DASHBOARD, label: "가입 승인 로그", shortLabel: "승인 로그", icon: "chart" }];
 const ROUTE_ORDER = { [ROUTE_HOME]: 0, [ROUTE_MCP_DRAFTS]: 0, [ROUTE_ADMIN_DASHBOARD]: 1 };
 const DOCUMENT_TITLES = { [ROUTE_LOGIN]: "SFFWiki - 로그인", [ROUTE_ADMIN_DASHBOARD]: "SFFWiki - 가입 승인 로그" };
@@ -58,9 +58,9 @@ export function slideDirection(fromRoute, toRoute) {
 }
 
 export function documentTitleFor(route) {
-  return DOCUMENT_TITLES[route] || "SFFWiki - MCP 문서 초안";
+  return DOCUMENT_TITLES[route] || "SFFWiki - 문서 초안 관리";
 }
 
 export function pageHeadingFor(route) {
-  return PAGE_HEADINGS[route] || "MCP 문서 초안";
+  return PAGE_HEADINGS[route] || "문서 초안 관리";
 }

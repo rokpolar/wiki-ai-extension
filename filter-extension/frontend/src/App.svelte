@@ -1,4 +1,6 @@
 <script>
+  import { onDestroy } from "svelte";
+  import { createLatestRequest } from "./lib/latestRequest.js";
   import { fetchTemplates, fetchGroup } from "./api.js";
   import { toggleTheme } from "./theme.js";
   import { i18n, t, setLocale, SUPPORTED, LOCALE_NAMES, localeExplicit } from "./i18n.svelte.js";
@@ -9,6 +11,9 @@
   import CompareBar from "./lib/CompareBar.svelte";
   import CompareView from "./lib/CompareView.svelte";
   import ThemeToggleButton from "./ThemeToggleButton.svelte";
+
+  const groupRequest = createLatestRequest();
+  onDestroy(() => groupRequest.cancel());
 
   const COMPARE_MAX = 4;
 
@@ -25,6 +30,8 @@
   let search = $state("");
   let tagFilters = $state({});   // {field: [values]}
   let rangeFilters = $state({}); // {field: {min,max}}
+  let currency = $state("");
+  const visibleFacets = $derived((group?.facets || []).filter((facet) => !facet.currency || facet.currency === currency));
   let sortKey = $state("");      // "" = 이름순
   let showFilters = $state(false); // 필터 패널 토글(기본 닫힘 → 부품군만 먼저 선택)
 
@@ -41,8 +48,8 @@
   );
 
   const sortOptions = $derived(
-    (group?.facets || [])
-      .filter((f) => f.widget === "range" || f.widget === "dimensions")
+    visibleFacets
+      .filter((f) => (f.widget === "range" || f.widget === "dimensions") && !(group?.configuration_fields || []).includes(f.field))
       .map((f) => ({ key: f.field, label: f.label }))
   );
 
@@ -65,7 +72,7 @@
         const hay = (item.title + " " + Object.values(item.display || {}).join(" ")).toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      return matchesFilters(item, tagFilters, rangeFilters, group?.sku_fields || []);
+      return matchesFilters(item, tagFilters, rangeFilters, group?.sku_fields || [], group?.configuration_fields || []);
     });
 
     if (sortKey) {
@@ -84,6 +91,13 @@
   }
 
   // --- 필터 조작 -----------------------------------------------------------
+  function setCurrency(value) {
+    currency = value;
+    const moneyFields = new Set((group?.facets || []).filter((f) => f.currency).map((f) => f.field));
+    rangeFilters = Object.fromEntries(Object.entries(rangeFilters).filter(([field]) => !moneyFields.has(field)));
+    if (moneyFields.has(sortKey)) sortKey = "";
+    syncUrl();
+  }
   function toggleTag(field, value) {
     const cur = tagFilters[field] || [];
     const next = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value];
@@ -139,6 +153,7 @@
   function syncUrl() {
     const params = new URLSearchParams();
     if (current) params.set("g", current);
+    if (currency) params.set("c", currency);
     if (search.trim()) params.set("q", search.trim());
     const f = {};
     for (const [k, v] of Object.entries(tagFilters)) if (v && v.length) f["t:" + k] = v;
@@ -155,6 +170,7 @@
     const p = new URLSearchParams(location.search);
     search = p.get("q") || "";
     sortKey = p.get("s") || "";
+    currency = p.get("c") || "";
     try {
       const f = JSON.parse(p.get("f") || "{}");
       const t = {}, r = {};
@@ -175,6 +191,7 @@
       tagFilters = {};
       rangeFilters = {};
       sortKey = "";
+      currency = "";
     }
     compareSet = [];
     showCompare = false;
@@ -183,14 +200,19 @@
     error = "";
     loadingGroup = true;
     syncUrl();
-    try {
-      group = await fetchGroup(name);
-      if (!sortKey && group?.card?.sort_default) sortKey = group.card.sort_default;
-    } catch (e) {
-      error = e.message || t("loadGroupError");
-    } finally {
-      loadingGroup = false;
-    }
+    await groupRequest.run((signal) => fetchGroup(name, { signal }), {
+      success: (data) => {
+        if (data?.template !== name) {
+          error = t("loadGroupError");
+          return;
+        }
+        group = data;
+        currency = (group.price_currencies || []).includes(currency) ? currency : group.default_currency || "";
+        if (!sortKey && group?.card?.sort_default) sortKey = group.card.sort_default;
+      },
+      error: (cause) => { error = cause.message || t("loadGroupError"); },
+      finish: () => { loadingGroup = false; }
+    });
   }
 
   async function init() {
@@ -245,10 +267,17 @@
       <p class="notice">{t("memoryFilterNote")}</p>
     {/if}
 
+    {#if group?.stale}
+      <p class="notice" role="status">{t("staleData")}</p>
+    {/if}
+
     <div class="layout" class:show-filters={showFilters} style="margin-top:14px">
       {#if showFilters}
         <FacetSidebar
-          facets={group?.facets || []}
+          facets={visibleFacets}
+          currencies={group?.price_currencies || []}
+          {currency}
+          onCurrency={setCurrency}
           {search}
           {tagFilters}
           {rangeFilters}

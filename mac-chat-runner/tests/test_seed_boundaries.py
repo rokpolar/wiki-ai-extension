@@ -41,7 +41,8 @@ def test_shared_result_contract(fixture):
 def test_cli_requires_seed_without_creating_a_ledger(tmp_path):
     target = tmp_path / "state.json"
     result = subprocess.run(
-        [sys.executable, str(ROOT / "runner.py"), "--state", str(target)], capture_output=True
+        [sys.executable, str(ROOT / "runner.py"), "--state", str(target)],
+        capture_output=True,
     )
     assert result.returncode == 2
     assert not target.exists()
@@ -54,7 +55,14 @@ def test_seed_never_accepts_gallery_empty_outcome(tmp_path):
         "sheet": "Seed products",
         "products": [{"seed_id": "only-product"}],
     }
-    ledger = Ledger(tmp_path / "state.json", 1, seed=seed)
+    ledger = Ledger(
+        tmp_path / "state.json",
+        1,
+        seed=seed,
+        mode="publish",
+        account="account-1",
+        wiki="https://wiki.test",
+    )
     job = ledger.rpc({"action": "claim", "client": "test-client"})["job"]
     result = {
         "nonce": job["nonce"],
@@ -65,13 +73,24 @@ def test_seed_never_accepts_gallery_empty_outcome(tmp_path):
     }
     with pytest.raises(ValueError, match="seed_result_mismatch"):
         ledger.rpc(
-            {"action": "result", "client": "test-client", "nonce": job["nonce"], "result": result}
+            {
+                "action": "result",
+                "client": "test-client",
+                "nonce": job["nonce"],
+                "result": result,
+            }
         )
     assert ledger.data["jobs"][0]["state"] == "claimed"
 
 
 def test_gallery_ledger_can_be_inspected_but_never_claimed(tmp_path):
-    ledger = Ledger(tmp_path / "legacy.json", 1)
+    ledger = Ledger(
+        tmp_path / "legacy.json",
+        1,
+        mode="draft",
+        account="account-1",
+        wiki="https://wiki.test",
+    )
     before = ledger.path.read_bytes()
     assert ledger.rpc({"action": "status"})["jobs"]
     with pytest.raises(ValueError, match="gallery_runner_archived"):
@@ -140,11 +159,26 @@ def test_review_rows_have_unique_stable_ids_even_without_seeds_or_nonces(tmp_pat
     gui = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gui)
     target = tmp_path / "legacy.json"
-    target.write_text(json.dumps({"jobs": [
-        {"nonce": "nonce-one", "state": "reported", "seed": {"seed_id": "same"}},
-        {"nonce": "nonce-two", "state": "reported", "seed": {"seed_id": "same"}},
-        {"state": "needs_review"}, {"state": "pending"},
-    ]}))
+    target.write_text(
+        json.dumps(
+            {
+                "jobs": [
+                    {
+                        "nonce": "nonce-one",
+                        "state": "reported",
+                        "seed": {"seed_id": "same"},
+                    },
+                    {
+                        "nonce": "nonce-two",
+                        "state": "reported",
+                        "seed": {"seed_id": "same"},
+                    },
+                    {"state": "needs_review"},
+                    {"state": "pending"},
+                ]
+            }
+        )
+    )
     first = gui.public_state(target)["jobs"]
     second = gui.public_state(target)["jobs"]
     assert len({row["job_id"] for row in first}) == 4

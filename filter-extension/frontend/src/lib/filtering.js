@@ -14,11 +14,19 @@ function matchesAttributes(item, tags, ranges) {
   return true;
 }
 
-export function matchesFilters(item, tagFilters = {}, rangeFilters = {}, skuFields = []) {
+export function matchesFilters(item, tagFilters = {}, rangeFilters = {}, skuFields = [], configurationFields = []) {
   const tags = activeTags(tagFilters), ranges = activeRanges(rangeFilters);
-  const fields = new Set(skuFields);
+  const configurationSet = new Set(configurationFields);
+  const configurationTags = tags.filter(([field]) => configurationSet.has(field));
+  const configurationRanges = ranges.filter(([field]) => configurationSet.has(field));
+  if (configurationTags.length || configurationRanges.length) {
+    const rows = item.configurations?.length ? item.configurations : [item];
+    if (!rows.some((row) => matchesAttributes(row, configurationTags, configurationRanges))) return false;
+  }
+  const fields = new Set([...skuFields, ...configurationFields]);
   if (!matchesAttributes(item, tags.filter(([f]) => !fields.has(f)), ranges.filter(([f]) => !fields.has(f)))) return false;
-  const skuTags = tags.filter(([f]) => fields.has(f)), skuRanges = ranges.filter(([f]) => fields.has(f));
+  const skuSet = new Set(skuFields);
+  const skuTags = tags.filter(([f]) => skuSet.has(f)), skuRanges = ranges.filter(([f]) => skuSet.has(f));
   const selectedFields = new Set([...skuTags, ...skuRanges].map(([field]) => field));
   if (!selectedFields.size) return true;
   if (item.skus?.length) return item.skus.some((sku) => matchesAttributes(sku, skuTags, skuRanges));

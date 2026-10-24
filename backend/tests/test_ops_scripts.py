@@ -1,0 +1,187 @@
+"""Lifecycle and refresh commands run only against dry runs or local command doubles."""
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def run_script(name, tmp_path, **env):
+    return subprocess.run(
+        ["bash", str(ROOT / "ops" / name)],
+        env={**os.environ, "SFFWIKI_OPS_CONFIG": str(tmp_path / "absent"), **env},
+        text=True,
+        capture_output=True,
+        timeout=15,
+    )
+
+
+@pytest.mark.parametrize(
+    "script", ["startup-prep.sh", "install-server-tuning.sh", "apply-cache-tuning.sh"]
+)
+def test_full_profile_keeps_mcp_and_does_not_enable_registration(script, tmp_path):
+    result = run_script(
+        script, tmp_path, SFFWIKI_DRY_RUN="1", SFFWIKI_PROFILE="full", AUTO_APPROVAL_ENABLED="false"
+    )
+    assert result.returncode == 0, result.stderr
+    assert "up -d redis api plugin" in result.stdout
+    assert "registration_worker" not in result.stdout
+    assert "restart=no" not in result.stdout
+    assert " stop " not in result.stdout
+
+
+def test_startup_only_starts_registration_when_explicitly_enabled(tmp_path):
+    result = run_script(
+        "startup-prep.sh", tmp_path, SFFWIKI_DRY_RUN="1", AUTO_APPROVAL_ENABLED="true"
+    )
+    assert result.returncode == 0
+    assert "up -d redis api plugin registration_worker beat" in result.stdout
+
+
+def test_wiki_only_startup_excludes_ai(tmp_path):
+    result = run_script(
+        "startup-prep.sh", tmp_path, SFFWIKI_DRY_RUN="1", SFFWIKI_PROFILE="wiki-only"
+    )
+    assert result.returncode == 0
+    assert "api plugin" not in result.stdout
+    assert "filter_api" not in result.stdout
+
+
+@pytest.mark.parametrize("filter_project", [None, "existing_filter_project"])
+def test_full_startup_uses_independent_filter_compose_project(tmp_path, filter_project):
+    environment = {
+        "SFFWIKI_DRY_RUN": "1",
+        "SFFWIKI_PROFILE": "full",
+        "AUTO_APPROVAL_ENABLED": "false",
+        "COMPOSE_PROJECT_NAME": "existing_ai_project",
+    }
+    if filter_project:
+        environment["FILTER_COMPOSE_PROJECT_NAME"] = filter_project
+    result = run_script("startup-prep.sh", tmp_path, **environment)
+    assert result.returncode == 0, result.stderr
+    ai = next(line for line in result.stdout.splitlines() if "up -d redis api plugin" in line)
+    filtered = next(line for line in result.stdout.splitlines() if "up -d redis filter_api" in line)
+    assert "-p existing_ai_project " in ai
+    assert f"-p {filter_project or 'wiki_filter_extension'} " in filtered
+    assert "existing_ai_project" not in filtered
+    assert "/filter-extension/docker-compose.yml" in filtered
+    assert "registration_worker" not in result.stdout
+
+
+def command(tmp_path, name, body):
+    script = tmp_path / name
+    script.write_text("#!/usr/bin/env bash\nset -euo pipefail\n" + body)
+    script.chmod(0o700)
+
+
+def test_full_startup_recovers_stopped_filter_before_readiness(tmp_path):
+    started, log = tmp_path / "filter-started", tmp_path / "docker-commands"
+    command(tmp_path, "id", "echo 0\n")
+    command(
+        tmp_path,
+        "docker",
+        """printf '%s\\n' "$*" >> "$MOCK_DOCKER_LOG"
+if [[ "$*" == *'up -d redis filter_api'* ]]; then : > "$MOCK_FILTER_STARTED"; fi
+if [[ "$1" == inspect ]]; then
+  [[ "$*" != *filter_extension_* || -f "$MOCK_FILTER_STARTED" ]] || exit 1
+  echo true
+fi
+""",
+    )
+    command(tmp_path, "curl", "printf '%s' '{\"ready\":true}'\n")
+    command(tmp_path, "logger", "exit 0\n")
+    result = run_script(
+        "startup-prep.sh",
+        tmp_path,
+        PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
+        SFFWIKI_PROFILE="full",
+        AUTO_APPROVAL_ENABLED="false",
+        MOCK_DOCKER_LOG=str(log),
+        MOCK_FILTER_STARTED=str(started),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert started.is_file()
+    commands = log.read_text()
+    assert commands.index("up -d redis filter_api") < commands.index("filter_extension_redis")
+
+
+def test_missing_required_service_fails_health_but_wiki_only_excludes_ai(tmp_path):
+    command(tmp_path, "docker", '[[ "$*" != *ai_extension_plugin* ]] || exit 1; echo true\n')
+    command(tmp_path, "curl", "printf '%s' '{\"ready\":true}'\n")
+    command(tmp_path, "logger", "exit 0\n")
+    path = str(tmp_path) + os.pathsep + os.environ["PATH"]
+    result = run_script("health-check.sh", tmp_path, PATH=path, SFFWIKI_PROFILE="full")
+    assert result.returncode != 0
+    assert "ai_extension_plugin" in result.stderr
+    assert (
+        run_script("health-check.sh", tmp_path, PATH=path, SFFWIKI_PROFILE="wiki-only").returncode
+        == 0
+    )
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_filter_refresh_token_is_private_and_partial_failure_is_nonzero(tmp_path, failed):
+    log = tmp_path / "argv"
+    command(
+        tmp_path,
+        "curl",
+        """printf '%s\\n' "$*" >> "$MOCK_ARGV"
+if [[ "$*" == *'/api/refresh'* ]]; then
+  while [[ "$1" != --config ]]; do shift; done
+  [[ "$(stat -f '%Lp' "$2" 2>/dev/null || stat -c '%a' "$2")" == 600 ]]
+  grep -q 'Authorization: Bearer private-refresh-token' "$2"
+  printf '%s' "$MOCK_RESULT"
+fi
+""",
+    )
+    command(tmp_path, "logger", "exit 0\n")
+    result = run_script(
+        "filter-refresh.sh",
+        tmp_path,
+        PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
+        FILTER_REFRESH_TOKEN="private-refresh-token",
+        MOCK_ARGV=str(log),
+        MOCK_RESULT='{"refreshed":1,"total":2,"failed":["x"]}'
+        if failed
+        else '{"refreshed":2,"total":2,"failed":[]}',
+    )
+    assert (result.returncode != 0) == failed, result.stdout + result.stderr
+    assert "private-refresh-token" not in log.read_text() + result.stdout + result.stderr
+
+
+def test_ops_and_schedules_have_one_canonical_release_path():
+    for path in [*(ROOT / "ops").glob("*.sh"), *(ROOT / "backup/scripts").glob("*.sh")]:
+        assert '/lib" && pwd)/paths.sh' not in path.read_text()
+    for path in [*(ROOT / "ops").glob("*.cron"), *(ROOT / "backup/systemd").glob("*.service")]:
+        assert "/home/ubuntu/projects/wiki_ai_extension" not in path.read_text()
+
+
+def test_updating_schedule_preserves_custom_calendar(tmp_path):
+    target = tmp_path / "cron"
+    target.write_text("17 3 * * 2 root /some/old/release/ops/health-check.sh --custom\n")
+    source = ROOT / "ops/sffwiki-health.cron"
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            'source "$1"; ops_install_schedule "$2" "$3"',
+            "test",
+            str(ROOT / "ops/common.sh"),
+            str(source),
+            str(target),
+        ],
+        env={
+            **os.environ,
+            "SFFWIKI_OPS_CONFIG": str(tmp_path / "absent"),
+            "SFFWIKI_CURRENT_RELEASE": "/opt/sffwiki/current",
+        },
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (
+        target.read_text() == "17 3 * * 2 root /opt/sffwiki/current/ops/health-check.sh --custom\n"
+    )

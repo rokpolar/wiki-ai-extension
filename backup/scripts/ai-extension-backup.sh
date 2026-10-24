@@ -9,7 +9,8 @@ PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AI_EXTENSION_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+source "${SCRIPT_DIR}/../../ops/common.sh"
+source "${SCRIPT_DIR}/backup-common.sh"
 ENV_FILE="${AI_EXTENSION_DIR}/backup.env"
 
 if [[ -f "${ENV_FILE}" ]]; then
@@ -23,7 +24,7 @@ fi
 : "${WITH_REDIS:=1}"
 : "${REDIS_BACKUP_TIMEOUT_SEC:=30}"
 : "${RETENTION_DAYS:=14}"
-: "${BACKUP_GROUP:=backup-sync}"
+: "${BACKUP_GROUP=backup-sync}"
 : "${COMPOSE_PROJECT_NAME:=wiki_ai_extension}"
 : "${PLUGIN_CONTAINER:=ai_extension_plugin}"
 
@@ -33,8 +34,8 @@ backup_volumes() {
   for name in plugin_data approval_data draft_data; do
     volume="$(docker volume ls --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}" \
       --filter "label=com.docker.compose.volume=${name}" --format '{{.Name}}')"
-    if [[ -z "${volume}" && "${name}" == "draft_data" ]]; then
-      log "No legacy draft_data volume exists; skipping"
+    if [[ -z "${volume}" && ( "${name}" == "draft_data" || ( "${name}" == "approval_data" && "${AUTO_APPROVAL_ENABLED}" == false ) ) ]]; then
+      log "No inactive optional ${name} volume exists; skipping"
       continue
     fi
     [[ -n "${volume}" && "${volume}" != *$'\n'* ]] || die "Expected exactly one ${name} volume"
@@ -127,40 +128,12 @@ write_manifest() {
   } > "${dest}/manifest.txt"
 }
 
-cleanup_attempt() {
-  local status=$?
-  trap - EXIT HUP INT TERM
-  if [[ -n "${_backup_latest_tmp:-}" ]]; then
-    rm -f -- "${_backup_latest_tmp}" || status=1
-  fi
-  # This path comes only from this invocation's mktemp. Never remove a
-  # published backup, even if interrupted just after the latest link changes.
-  if [[ "${_backup_published:-0}" != "1" && -n "${_backup_attempt_dir:-}" ]]; then
-    if [[ ! "${_backup_attempt_dir}" -ef "${BACKUP_ROOT}/latest" ]]; then
-      rm -rf -- "${_backup_attempt_dir}" || status=1
-    fi
-  fi
-  exit "${status}"
-}
-
 main() {
   require_file "${AI_EXTENSION_DIR}/docker-compose.yml"
   require_file "${AI_EXTENSION_DIR}/.env"
 
-  _backup_attempt_dir=""
-  _backup_latest_tmp=""
-  _backup_published=0
-  trap cleanup_attempt EXIT
-  trap 'exit 129' HUP
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  local stamp dest latest_tmp sync_group=0
-  stamp="$(date '+%Y-%m-%d_%H%M%S')"
-  mkdir -p "${BACKUP_ROOT}"
-  # A failed retry must never overwrite a successful backup from the same time.
-  _backup_attempt_dir="$(mktemp -d "${BACKUP_ROOT}/${stamp}.XXXXXX")"
-  dest="${_backup_attempt_dir}"
-  stamp="${dest##*/}"
+  backup_begin
+  local dest="${_backup_attempt_dir}"
   log "Backup destination: ${dest}"
 
   log "Archiving configuration (.env, docker-compose.yml)..."
@@ -181,33 +154,7 @@ main() {
   backup_volumes "${dest}"
   write_manifest "${dest}"
 
-  # Keep files private while writing, then allow only the configured sync group.
-  # Permission failures must stop the backup before updating the latest link.
-  if getent group "${BACKUP_GROUP}" >/dev/null; then
-    chgrp "${BACKUP_GROUP}" "${dest}" "${BACKUP_ROOT}"
-    chmod 750 "${dest}" "${BACKUP_ROOT}"
-    find "${dest}" -maxdepth 1 -type f -exec chgrp "${BACKUP_GROUP}" {} +
-    find "${dest}" -maxdepth 1 -type f -exec chmod 640 {} +
-    sync_group=1
-  else
-    log "WARN: Sync group '${BACKUP_GROUP}' not found — keeping the backup owner-only"
-  fi
-
-  _backup_latest_tmp="$(mktemp "${BACKUP_ROOT}/.latest.XXXXXX")"
-  latest_tmp="${_backup_latest_tmp}"
-  printf '%s\n' "${stamp}" > "${latest_tmp}"
-  if [[ "${sync_group}" == "1" ]]; then
-    chgrp "${BACKUP_GROUP}" "${latest_tmp}"
-    chmod 640 "${latest_tmp}"
-  fi
-  ln -sfn "${dest}" "${BACKUP_ROOT}/latest"
-  _backup_published=1
-  mv -f "${latest_tmp}" "${BACKUP_ROOT}/latest.txt"
-
-  if [[ "${RETENTION_DAYS}" =~ ^[0-9]+$ ]] && [[ "${RETENTION_DAYS}" -gt 0 ]]; then
-    log "Pruning backups older than ${RETENTION_DAYS} days in ${BACKUP_ROOT}..."
-    find "${BACKUP_ROOT}" -mindepth 1 -maxdepth 1 -type d -mtime "+${RETENTION_DAYS}" -print -exec rm -rf {} +
-  fi
+  backup_publish "${dest}"
 
   log "AI Extension backup finished successfully"
 }

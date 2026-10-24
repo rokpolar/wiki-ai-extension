@@ -6,7 +6,7 @@ from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
 from app.sources.errors import fetch_failure, http_failure
-from app.sources.readable import extract_readable, fetch_metadata, source_url
+from app.sources.readable import bound_result, extract_readable, fetch_metadata, source_url
 
 MIN_CHARS = 1000
 MAX_CHARS = 60000
@@ -36,6 +36,10 @@ def extract_dcinside_post(url: str, max_chars: int = 30000) -> dict:
 
 
 def fetch_page_text(url: str, max_chars: int = 30000) -> dict:
+    return bound_result(_fetch_page_text(url, max_chars))
+
+
+def _fetch_page_text(url: str, max_chars: int = 30000) -> dict:
     """공개 웹 페이지를 받아 읽을 수 있는 텍스트를 반환한다.
 
     원격 차단·타임아웃·DNS 실패는 예외 대신 success=false 결과로 돌려 호출자가 배치를 계속하게 한다.

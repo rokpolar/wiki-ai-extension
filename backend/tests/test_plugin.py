@@ -112,7 +112,7 @@ def test_plugin_app_serves_oauth_metadata_and_login():
 def test_refresh_rotates_tokens_for_an_approved_session(monkeypatch):
     _groups(monkeypatch)
     old_token, refresh = _mint_refresh()
-    assert "resource" not in type(refresh).model_fields
+    assert refresh.resource == settings.plugin_resource_url
 
     issued = asyncio.run(provider.exchange_refresh_token(CLIENT, refresh, SCOPES))
 

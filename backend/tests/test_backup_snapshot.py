@@ -31,6 +31,12 @@ def _run_backup(
     assert source.endswith('\nmain "$@"\n')
     test_script = scripts / script.name
     test_script.write_text(source.removesuffix('\nmain "$@"\n'))
+    import shutil
+
+    for name in ["backup-common.sh", "backup-manifest.py", "export-backup.py"]:
+        shutil.copyfile(script.parent / name, scripts / name)
+    (project / "ops").mkdir()
+    shutil.copyfile(script.parents[2] / "ops/common.sh", project / "ops/common.sh")
     (project / "docker-compose.yml").write_text("services: {}\n")
     (project / ".env").write_text("SYNTHETIC_TEST_CONFIG=1\n")
     (project / ".env").chmod(0o600)
@@ -94,7 +100,7 @@ backup_volumes() {
   if [[ "$TEST_FAILURE_STAGE" == "interrupt" ]]; then kill -TERM "$$"; fi
   local name
   for name in plugin_data approval_data draft_data; do
-    printf 'test volume' | gzip > "$1/$name.tar.gz"
+    tar -czf "$1/$name.tar.gz" -C "$AI_EXTENSION_DIR/backend/static" test.txt
   done
 }
 write_manifest() {
@@ -123,7 +129,7 @@ main
         env={
             **os.environ,
             "BACKUP_ROOT": str(backups),
-            "BACKUP_GROUP": grp.getgrgid(os.getgid()).gr_name,
+            "BACKUP_GROUP": grp.getgrgid(os.getgid()).gr_name if group_exists else "",
             "RETENTION_DAYS": "1" if failure_stage == "after_publish" else "0",
             "TEST_GROUP_EXISTS": "1" if group_exists else "0",
             "TEST_FAIL_CHGRP": "1" if fail_chgrp else "0",
@@ -153,6 +159,7 @@ def test_backup_files_allow_only_owner_and_configured_sync_group(tmp_path, group
         "approval_data.tar.gz",
         "draft_data.tar.gz",
         "manifest.txt",
+        "checksums.json",
     }
     assert {path.name for path in destination.iterdir()} == expected_files
     for path in [*destination.iterdir(), backups / "latest.txt"]:
@@ -168,7 +175,7 @@ def test_backup_group_permission_failure_does_not_publish_latest(tmp_path):
     result, _, backups = _run_backup(tmp_path, fail_chgrp=True)
     assert result.returncode != 0
     assert not (backups / "latest").exists()
-    assert list(backups.iterdir()) == []
+    assert {p.name for p in backups.iterdir()} <= {".backup.lock"}
 
 
 @pytest.mark.parametrize("mode", ["timeout", "failure", "stale", "rejected", "missing", "stopped"])
@@ -179,7 +186,13 @@ def test_redis_backup_failure_preserves_previous_latest(tmp_path, mode):
     assert (backups / "latest").resolve() == backups / "previous"
     assert (backups / "latest.txt").read_text() == "previous\n"
     assert (backups / "latest/preserved.txt").read_text() == "previous verified backup"
-    assert {p.name for p in backups.iterdir()} == {"previous", "latest", "latest.txt"}
+    assert stat.S_IMODE(backups.stat().st_mode) == 0o750
+    assert backups.stat().st_gid == os.getgid()
+    assert {p.name for p in backups.iterdir() if p.name != ".backup.lock"} == {
+        "previous",
+        "latest",
+        "latest.txt",
+    }
 
 
 def test_redis_backup_accepts_a_new_successful_snapshot(tmp_path):
@@ -303,7 +316,11 @@ def test_failed_backup_retry_cannot_overwrite_same_timestamp_destination(tmp_pat
     assert (backups / "latest").resolve() == backups / "fixed-stamp"
     assert (backups / "latest.txt").read_text() == "fixed-stamp\n"
     assert {p.name for p in (backups / "fixed-stamp").iterdir()} == {"preserved.txt"}
-    assert {p.name for p in backups.iterdir()} == {"fixed-stamp", "latest", "latest.txt"}
+    assert {p.name for p in backups.iterdir() if p.name != ".backup.lock"} == {
+        "fixed-stamp",
+        "latest",
+        "latest.txt",
+    }
 
 
 @pytest.mark.parametrize("stage", ["volumes", "manifest", "metadata", "interrupt"])
@@ -312,7 +329,11 @@ def test_failed_or_interrupted_attempt_removes_its_archives_and_temporary_metada
     assert result.returncode != 0
     if stage == "interrupt":
         assert result.returncode == 143
-    assert {p.name for p in backups.iterdir()} == {"previous", "latest", "latest.txt"}
+    assert {p.name for p in backups.iterdir() if p.name != ".backup.lock"} == {
+        "previous",
+        "latest",
+        "latest.txt",
+    }
     assert (backups / "latest").resolve() == backups / "previous"
     assert (backups / "latest.txt").read_text() == "previous\n"
     assert (backups / "latest/preserved.txt").read_text() == "previous verified backup"

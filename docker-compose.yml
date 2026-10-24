@@ -43,10 +43,11 @@ services:
     environment:
       <<: *backend-env
       PLUGIN_DB_PATH: /data/plugin/plugin.sqlite3
+      PLUGIN_BUILD_COMMIT: ${PLUGIN_BUILD_COMMIT:-unknown}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=10)"]
       interval: 30s
-      timeout: 5s
+      timeout: 12s
       retries: 3
 
   plugin:
@@ -68,12 +69,13 @@ services:
       # 배포할 때 PLUGIN_BUILD_COMMIT=$(git rev-parse HEAD) 를 넣어야 get_profile에 커밋이 보인다
       PLUGIN_BUILD_COMMIT: ${PLUGIN_BUILD_COMMIT:-unknown}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/.well-known/oauth-authorization-server', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/readyz', timeout=10)"]
       interval: 30s
-      timeout: 5s
+      timeout: 12s
       retries: 3
 
   registration_worker:
+    profiles: [registration]
     <<: *backend
     container_name: ai_extension_registration_worker
     command: celery -A app.celery_app worker -Q registration --loglevel=info --concurrency=1 --max-tasks-per-child=100
@@ -85,6 +87,7 @@ services:
       AUTO_APPROVAL_DB_PATH: /data/approvals/approvals.sqlite3
 
   beat:
+    profiles: [registration]
     <<: *backend
     container_name: ai_extension_beat
     command: celery -A app.celery_app beat --loglevel=info --schedule /tmp/celerybeat-schedule

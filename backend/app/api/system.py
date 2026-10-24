@@ -2,11 +2,24 @@
 
 import redis
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
+from app.core.health import readiness
 from app.core.redis import get_redis
 from app.schemas import HealthResponse
 
 router = APIRouter(tags=["system"])
+
+
+@router.get("/livez")
+def livez():
+    return {"alive": True}
+
+
+@router.get("/readyz")
+def readyz():
+    result = readiness()
+    return JSONResponse(result, status_code=200 if result["ready"] else 503)
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -16,4 +29,5 @@ def health_check():
         status = "ok"
     except redis.RedisError:
         status = "error"
-    return HealthResponse(status="ok" if status == "ok" else "degraded", redis=status)
+    result = HealthResponse(status="ok" if status == "ok" else "degraded", redis=status)
+    return JSONResponse(result.model_dump(), status_code=200 if status == "ok" else 503)

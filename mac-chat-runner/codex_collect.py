@@ -14,13 +14,45 @@ import hashlib
 import json
 import os
 import re
+import selectors
+import signal
+import time
 import subprocess
 import threading
 import uuid
 from pathlib import Path
 
-CONTRACT = "2026-10-23.1"
+CONTRACT = "2026-10-24.1"
 IDENTITY = ("category", "manufacturer", "model")
+PROMPT_VERSION = "2026-10-24.1"
+MODEL = "gpt-6.1-sol"
+
+
+def digest(value):
+    return hashlib.sha256(
+        json.dumps(
+            value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode()
+    ).hexdigest()
+
+
+def request_hash(args):
+    """Same normalized payload/defaults as the server, independent of transport keys."""
+    return digest(
+        {
+            "mode": args.get("mode"),
+            "record": args.get("record"),
+            "body": args.get("body_wikitext", ""),
+            "full": args.get("full_wikitext", ""),
+            "draft": args.get("draft_id", ""),
+            "sources": args.get("source_review"),
+            "reviews": args.get("reviews"),
+            "related": args.get("related"),
+            "photo_filename": args.get("representative_image_filename", ""),
+        }
+    )
+
+
 FATAL = re.compile(
     r"workspace.{0,40}(?:credit|quota)|(?:credit|quota).{0,40}(?:exhaust|insufficient|deplet)"
     r"|usage limit|rate limit|insufficient_quota|not authenticated|unauthorized"
@@ -100,11 +132,17 @@ def fatal_reason(event):
     item = event.get("item", {})
     payload = tool_payload(item) if item.get("type") == "mcp_tool_call" else None
     is_error = (
-        bool(isinstance(payload, dict) and (payload.get("error") or payload.get("error_code")))
+        bool(
+            isinstance(payload, dict)
+            and (payload.get("error") or payload.get("error_code"))
+        )
         or event.get("type") in {"error", "turn.failed"}
         or (
             item.get("type") in {"error", "mcp_tool_call"}
-            and (item.get("status") == "failed" or (item.get("result") or {}).get("isError"))
+            and (
+                item.get("status") == "failed"
+                or (item.get("result") or {}).get("isError")
+            )
         )
     )
     if is_error:
@@ -114,59 +152,131 @@ def fatal_reason(event):
     return None
 
 
-def publication_evidence(payload):
-    """Require server published=true and a positive revision on the same result."""
-    if not isinstance(payload, dict):
+def publication_evidence(payload, binding):
+    """Only a server receipt for the prepared product/account/wiki/mode can count."""
+    if not isinstance(payload, dict) or not binding:
         return None
-    publication = payload.get("publication")
-    candidates = [payload]
-    if isinstance(publication, dict):
-        candidates.append(publication)
-    for candidate in candidates:
-        if candidate.get("published") is not True:
-            continue
-        revision = candidate.get("revision_id") or candidate.get("published_revision_id")
-        if isinstance(revision, int) and not isinstance(revision, bool) and revision > 0:
-            return {"revision_id": revision, "already": candidate.get("already", False)}
+    receipt = payload.get("receipt")
+    if not isinstance(receipt, dict) or any(
+        receipt.get(k) != v for k, v in binding.items()
+    ):
+        return None
+    if (
+        payload.get("error")
+        or payload.get("error_code")
+        or payload.get("outcome") in {"in_progress", "failed", "blocked"}
+    ):
+        return None
+    revision = receipt.get("revision_id")
+    if (
+        binding.get("mode") == "publish"
+        and payload.get("published") is True
+        and type(revision) is int
+        and revision > 0
+    ):
+        return {"revision_id": revision, "already": payload.get("already", False)}
     return None
 
 
+class InvocationTimeout(TimeoutError):
+    pass
+
+
 class CodexEngine:
-    def __init__(self, workspace: Path, executable="codex"):
+    def __init__(
+        self,
+        workspace: Path,
+        executable="codex",
+        *,
+        local_timeout=30,
+        preflight_timeout=180,
+        product_timeout=1800,
+        idle_timeout=300,
+        term_timeout=10,
+        kill_timeout=5,
+    ):
         self.workspace = workspace
         self.executable = executable
+        self.local_timeout = local_timeout
+        self.preflight_timeout = preflight_timeout
+        self.product_timeout = product_timeout
+        self.idle_timeout = idle_timeout
+        self.term_timeout = term_timeout
+        self.kill_timeout = kill_timeout
+        self.cancel = threading.Event()
+        self.processes = set()
+        self.process_lock = threading.Lock()
+
+    def _terminate(self, process):
+        # Always signal the group: a child may outlive its parent and retain stdout.
+        for signum, timeout in (
+            (signal.SIGTERM, self.term_timeout),
+            (signal.SIGKILL, self.kill_timeout),
+        ):
+            try:
+                os.killpg(process.pid, signum)
+            except ProcessLookupError:
+                pass
+            try:
+                process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                continue
+            if signum == signal.SIGTERM:
+                # Reap descendants even when the group leader already exited.
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            return
+
+    def shutdown(self):
+        self.cancel.set()
+        with self.process_lock:
+            processes = list(self.processes)
+        for process in processes:
+            self._terminate(process)
+
+    def _local(self, arguments):
+        process = subprocess.Popen(
+            [self.executable, *arguments],
+            cwd=self.workspace,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        try:
+            stdout, stderr = process.communicate(timeout=self.local_timeout)
+        except BaseException:
+            self._terminate(process)
+            raise
+        return subprocess.CompletedProcess(
+            process.args, process.returncode, stdout, stderr
+        )
 
     def local_preflight(self):
         # These commands expose only status/config metadata, never credentials.
-        login = subprocess.run(
-            [self.executable, "login", "status"],
-            cwd=self.workspace,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        login = self._local(["login", "status"])
         status = login.stdout + login.stderr
         if login.returncode or "api key" in status.casefold():
             raise ValueError("Codex ChatGPT login required: run codex login normally")
-        config = subprocess.run(
-            [self.executable, "mcp", "get", "sffwiki", "--json"],
-            cwd=self.workspace,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        config = self._local(["mcp", "get", "sffwiki", "--json"])
         if config.returncode:
-            raise ValueError("sffwiki MCP unavailable: configure normal OAuth connection")
+            raise ValueError(
+                "sffwiki MCP unavailable: configure normal OAuth connection"
+            )
         value = json.loads(config.stdout)
         if value.get("enabled") is False:
             raise ValueError("sffwiki MCP is disabled")
         return {"codex_login": "chatgpt", "sffwiki_configured": True}
 
-    def invoke(self, directory, prompt, session_id, on_event, *, preflight=False):
+    def invoke(
+        self, directory, prompt, session_id, on_event, *, preflight=False, deadline=None
+    ):
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "prompt.txt").write_text(prompt, encoding="utf-8")
         atomic_json(directory / "final-schema.json", FINAL_SCHEMA)
-        command = [self.executable, "--search", "exec"]
+        command = [self.executable, "--search", "exec", "--model", MODEL]
         if session_id:
             command += ["resume", session_id]
         else:
@@ -184,6 +294,12 @@ class CodexEngine:
             (directory / "stderr.txt").open("w", encoding="utf-8") as errors,
             (directory / "events.jsonl").open("w", encoding="utf-8") as events,
         ):
+            if not preflight and deadline is not None and time.monotonic() >= deadline:
+                atomic_json(
+                    directory / "interruption.json",
+                    {"reason": "product_deadline", "write_outcome": "unknown"},
+                )
+                raise InvocationTimeout("product_deadline")
             process = subprocess.Popen(
                 command,
                 cwd=self.workspace,
@@ -192,29 +308,132 @@ class CodexEngine:
                 stderr=errors,
                 text=True,
                 encoding="utf-8",
+                start_new_session=True,
             )
+            with self.process_lock:
+                self.processes.add(process)
+            start = last_output = time.monotonic()
+            budget = self.preflight_timeout if preflight else self.product_timeout
+            if not preflight and deadline is not None:
+                budget = min(budget, max(0, deadline - start))
+            selector = selectors.DefaultSelector()
+            buffer = b""
+
+            def record_line(line):
+                line = line.decode("utf-8", errors="replace")
+                events.write(line + "\n")
+                events.flush()
+                os.fsync(events.fileno())
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    return
+                if isinstance(event, dict):
+                    on_event(event)
+
+            def consume(chunk):
+                nonlocal buffer, last_output
+                if chunk:
+                    last_output = time.monotonic()
+                    buffer += chunk
+                    while b"\n" in buffer:
+                        line, buffer = buffer.split(b"\n", 1)
+                        record_line(line)
+
             try:
-                process.stdin.write(prompt)
-                process.stdin.close()
-            except BrokenPipeError:
-                pass  # Early CLI auth/quota failures still have stdout/stderr evidence.
-            try:
-                with process.stdout:
-                    for line in process.stdout:
-                        events.write(line)
-                        events.flush()
-                        os.fsync(events.fileno())
-                        try:
-                            event = json.loads(line)
-                        except ValueError:
+                # Nonblocking stdin avoids an unresponsive child blocking prompt delivery.
+                os.set_blocking(process.stdin.fileno(), False)
+                os.set_blocking(process.stdout.fileno(), False)
+                remaining = prompt.encode("utf-8")
+                selector.register(process.stdout, selectors.EVENT_READ)
+                selector.register(process.stdin, selectors.EVENT_WRITE)
+                while selector.get_map():
+                    now = time.monotonic()
+                    reason = (
+                        "cancelled"
+                        if self.cancel.is_set()
+                        else "wall_deadline"
+                        if now - start >= budget
+                        else "idle_deadline"
+                        if now - last_output >= self.idle_timeout
+                        else None
+                    )
+                    if reason:
+                        # Preserve server success already in the pipe at the deadline.
+                        # A finite drain cannot be prolonged by continuously noisy children.
+                        for _ in range(16):
+                            try:
+                                chunk = os.read(process.stdout.fileno(), 65536)
+                            except BlockingIOError:
+                                break
+                            if not chunk:
+                                break
+                            consume(chunk)
+                        if buffer:
+                            record_line(buffer)
+                            buffer = b""
+                        atomic_json(
+                            directory / "interruption.json",
+                            {"reason": reason, "write_outcome": "unknown"},
+                        )
+                        raise InvocationTimeout(reason)
+                    wait_for = max(
+                        0,
+                        min(
+                            0.1,
+                            budget - (now - start),
+                            self.idle_timeout - (now - last_output),
+                        ),
+                    )
+                    for key, _ in selector.select(timeout=wait_for):
+                        if key.fileobj is process.stdin:
+                            try:
+                                sent = os.write(
+                                    process.stdin.fileno(), remaining[:65536]
+                                )
+                                remaining = remaining[sent:]
+                            except BrokenPipeError:
+                                remaining = b""
+                            if not remaining:
+                                selector.unregister(process.stdin)
+                                process.stdin.close()
                             continue
-                        if isinstance(event, dict):
-                            on_event(event)
-            except BaseException:
-                process.terminate()
-                process.wait()
+                        try:
+                            chunk = os.read(process.stdout.fileno(), 65536)
+                        except BlockingIOError:
+                            continue
+                        if not chunk:
+                            selector.unregister(process.stdout)
+                            continue
+                        consume(chunk)
+                if buffer:
+                    record_line(buffer)
+                wait_for = max(
+                    0.01,
+                    min(
+                        budget - (time.monotonic() - start),
+                        self.idle_timeout - (time.monotonic() - last_output),
+                    ),
+                )
+                try:
+                    code = process.wait(timeout=wait_for)
+                except subprocess.TimeoutExpired as exc:
+                    raise InvocationTimeout("child_exit_deadline") from exc
+            except BaseException as exc:
+                if not (directory / "interruption.json").exists():
+                    atomic_json(
+                        directory / "interruption.json",
+                        {"reason": type(exc).__name__, "write_outcome": "unknown"},
+                    )
+                self._terminate(process)
                 raise
-            code = process.wait()
+            finally:
+                selector.close()
+                process.stdout.close()
+                if not process.stdin.closed:
+                    process.stdin.close()
+                with self.process_lock:
+                    self.processes.discard(process)
         return code
 
 
@@ -248,6 +467,15 @@ class CollectionRunner:
             if not resume:
                 raise ValueError("Run exists; use --resume (never replace its state)")
             self.state = json.loads(checkpoint.read_text())
+            if self.state.get("model", MODEL) != MODEL:
+                raise ValueError(
+                    "Unsupported frozen worker model; gpt-6.1-sol required"
+                )
+            self.state.setdefault("model", MODEL)
+            if self.state.get("mode") not in {"draft", "publish"}:
+                raise ValueError(
+                    "Legacy mode unknown; explicit intent migration required"
+                )
             if mode and self.state["mode"] != mode:
                 raise ValueError("Publication mode is immutable on resume")
             if products is not None and self.state["products"] != products:
@@ -271,9 +499,10 @@ class CollectionRunner:
                     "published": False,
                 }
             self.state = {
-                "version": 1,
+                "version": 2,
                 "run_key": f"codex-collect-{uuid.uuid4().hex}",
                 "mode": mode or "publish",
+                "model": MODEL,
                 "products": products,
                 "jobs": jobs,
                 "context": context,
@@ -282,6 +511,162 @@ class CollectionRunner:
             }
             self.save()
         return self.state
+
+    def _hold_path(self, key):
+        return self.workspace / "outputs" / "codex-product-locks" / f"{key}.hold.json"
+
+    def _hold(self, job):
+        if not job.get("product"):
+            return
+        atomic_json(
+            self._hold_path(key_for(job["product"])),
+            {
+                "run_key": self.state["run_key"],
+                "run_dir": str(self.root),
+                "product": job["product"],
+                "binding": job.get("binding"),
+                "submission_keys": job.get("submission_keys", {}),
+                "unresolved_submissions": job.get("unresolved_submissions", {}),
+                "write_outcome": job.get("write_outcome", "unknown"),
+            },
+        )
+
+    def _clear_hold(self, job):
+        path = self._hold_path(key_for(job["product"]))
+        if path.exists():
+            held = json.loads(path.read_text())
+            if held.get("run_key") == self.state["run_key"]:
+                path.unlink()
+
+    @staticmethod
+    def _delivery_id(args):
+        return digest(
+            {
+                "preparation_id": args.get("preparation_id"),
+                "idempotency_key": args.get("idempotency_key"),
+                "request_hash": request_hash(args),
+            }
+        )
+
+    def _ensure_deliveries(self, job):
+        if "unresolved_submissions" not in job:
+            # An old global 'confirmed' flag cannot attest every saved delivery.
+            job["unresolved_submissions"] = {
+                self._delivery_id(args): args
+                for args in job.get("submission_keys", {}).values()
+            }
+            job["confirmed_deliveries"] = []
+        job.setdefault("confirmed_deliveries", [])
+        job.setdefault("submission_sequence", [])
+        for args in job.get("submission_keys", {}).values():
+            identity = self._delivery_id(args)
+            if identity not in job["submission_sequence"]:
+                job["submission_sequence"].append(identity)
+
+    def _accept_receipt(self, job, data, preparation_id, submission_key):
+        self._ensure_deliveries(job)
+        binding = job.get("binding") or {}
+        if binding.get("contract_version") != CONTRACT or not all(
+            binding.get(k)
+            for k in (
+                "account_id",
+                "wiki_id",
+                "product_id",
+                "preparation_id",
+                "run_key",
+                "mode",
+                "publication_intent",
+                "policy_hash",
+                "schema_hash",
+            )
+        ):
+            return False
+        original = job.get("submission_keys", {}).get(submission_key)
+        if (
+            not binding
+            or not original
+            or original.get("preparation_id") != preparation_id
+            or original.get("mode") != binding.get("mode")
+        ):
+            return False
+        expected = dict(
+            binding, idempotency_key=submission_key, request_hash=request_hash(original)
+        )
+        receipt = data.get("receipt")
+        if (
+            not isinstance(receipt, dict)
+            or any(receipt.get(k) != v for k, v in expected.items())
+            or data.get("error")
+            or data.get("error_code")
+            or data.get("outcome") in {"in_progress", "failed", "blocked"}
+        ):
+            return False
+        if data.get("published") is True:
+            revision = receipt.get("revision_id")
+            if (
+                binding.get("mode") != "publish"
+                or type(revision) is not int
+                or revision <= 0
+                or (
+                    "revision_id" in data
+                    and (
+                        type(data["revision_id"]) is not int
+                        or data["revision_id"] != revision
+                    )
+                )
+            ):
+                return False
+        identity = self._delivery_id(original)
+        # Keep accepted submission order stable under duplicate/late response events.
+        old_index = next(
+            (
+                index
+                for index, payload in enumerate(job["submissions"])
+                if all(
+                    (payload.get("receipt") or {}).get(field) == receipt.get(field)
+                    for field in ("preparation_id", "idempotency_key", "request_hash")
+                )
+            ),
+            None,
+        )
+        if old_index is None:
+            job["submissions"].append(data)
+        else:
+            job["submissions"][old_index] = data
+        job["unresolved_submissions"].pop(identity, None)
+        if identity not in job["confirmed_deliveries"]:
+            job["confirmed_deliveries"].append(identity)
+        if identity not in job["submission_sequence"]:
+            job["submission_sequence"].append(identity)
+        accepted = []
+        for payload in job["submissions"]:
+            saved_receipt = payload.get("receipt") or {}
+            saved_args = job.get("submission_keys", {}).get(
+                saved_receipt.get("idempotency_key")
+            )
+            if saved_args is not None:
+                saved_identity = self._delivery_id(saved_args)
+                if saved_identity in job["confirmed_deliveries"]:
+                    accepted.append(
+                        (job["submission_sequence"].index(saved_identity), payload)
+                    )
+        latest = max(accepted, key=lambda pair: pair[0])[1]
+        latest_args = job["submission_keys"][latest["receipt"]["idempotency_key"]]
+        job["receipt_binding"] = dict(
+            binding,
+            idempotency_key=latest_args["idempotency_key"],
+            request_hash=request_hash(latest_args),
+        )
+        job["verified_submission"] = latest
+        job["write_outcome"] = (
+            "unknown" if job["unresolved_submissions"] else "confirmed"
+        )
+        job.pop("evidence_error", None)
+        if job["unresolved_submissions"]:
+            self._hold(job)
+        else:
+            self._clear_hold(job)
+        return True
 
     def _event(self, job, directory, event):
         with self.lock:
@@ -293,29 +678,113 @@ class CollectionRunner:
                 self.state["halt_reason"] = reason
             item = event.get("item", {})
             if item.get("type") == "mcp_tool_call" and item.get("server") == "sffwiki":
-                # Each event file is already fsynced. Separate compact indexes aid recovery.
                 tool = item.get("tool")
-                if tool == "prepare_product" and item.get("status") == "completed":
-                    data = tool_payload(item)
-                    if data:
-                        atomic_json(directory / "preparation.json", data)
-                        job["preparation_id"] = data.get("preparation_id")
-                if tool == "submit_product":
-                    arguments = item.get("arguments")
-                    if arguments:
-                        atomic_json(directory / "submission-input.json", arguments)
-                    data = tool_payload(item)
-                    if item.get("status") == "completed" and data:
-                        atomic_json(directory / "submission-result.json", data)
-                        job["submissions"].append(data)
-                if tool == "get_collection_dataset" and item.get("status") == "completed":
-                    data = tool_payload(item)
-                    if data:
-                        atomic_json(directory / "dataset.json", data)
-                if tool == "get_profile" and item.get("status") == "completed":
-                    data = tool_payload(item)
-                    if data and data.get("username") and not data.get("error"):
+                data = tool_payload(item)
+                args = item.get("arguments") or {}
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        args = {}
+                if not isinstance(args, dict):
+                    args = {}
+                completed = item.get("status") == "completed" and isinstance(data, dict)
+                if tool == "get_profile" and completed:
+                    account, wiki = data.get("account_id"), data.get("wiki_id")
+                    if account and wiki and not data.get("error"):
+                        job["profile"] = {"account_id": account, "wiki_id": wiki}
                         job["profile_verified"] = True
+                if tool == "prepare_product" and completed and job.get("product"):
+                    profile = (self.state.get("preflight") or {}).get("profile") or {}
+                    product_id = data.get("product_id") or (
+                        data.get("product") or {}
+                    ).get("product_id")
+                    binding = dict(
+                        profile,
+                        product_id=product_id,
+                        preparation_id=data.get("preparation_id"),
+                        run_key=self.state["run_key"],
+                        mode=self.state["mode"],
+                        publication_intent=self.state["mode"],
+                        contract_version=data.get("contract_version"),
+                        policy_hash=data.get("policy_hash"),
+                        schema_hash=data.get("schema_hash"),
+                    )
+                    valid = (
+                        profile
+                        and product_id
+                        and binding["preparation_id"]
+                        and binding["contract_version"] == CONTRACT
+                        and all(binding.get(k) for k in ("policy_hash", "schema_hash"))
+                        and isinstance(data.get("product"), dict)
+                        and all(
+                            str(data["product"].get(k, "")).strip().casefold()
+                            == str(job["product"].get(k, "")).strip().casefold()
+                            for k in IDENTITY
+                        )
+                        and all(args.get(k) == job["product"].get(k) for k in IDENTITY)
+                        and args.get("run_key") == binding["run_key"]
+                        and args.get("publication_intent") == binding["mode"]
+                        and all(
+                            data.get(k) == binding[k]
+                            for k in (
+                                "account_id",
+                                "wiki_id",
+                                "run_key",
+                                "publication_intent",
+                            )
+                        )
+                    )
+                    atomic_json(directory / "preparation.json", data)
+                    if valid and (not job.get("binding") or job["binding"] == binding):
+                        job["binding"] = binding
+                        job["preparation_id"] = binding["preparation_id"]
+                    else:
+                        job["evidence_error"] = (
+                            "Preparation does not match assigned product/account/wiki/mode/run/contract"
+                        )
+                if tool in {"submit_product", "get_product_submission"}:
+                    submission_key = args.get("idempotency_key")
+                    if tool == "submit_product" and args:
+                        atomic_json(directory / "submission-input.json", args)
+                        # A start event durably marks this exact delivery as uncertain.
+                        self._ensure_deliveries(job)
+                        delivery = self._delivery_id(args)
+                        if delivery not in job["submission_sequence"]:
+                            job["submission_sequence"].append(delivery)
+                        if delivery not in job["confirmed_deliveries"]:
+                            job["unresolved_submissions"][delivery] = args
+                        job["write_outcome"] = (
+                            "unknown" if job["unresolved_submissions"] else "confirmed"
+                        )
+                        existing = job.setdefault("submission_keys", {}).get(
+                            submission_key
+                        )
+                        if existing is not None and existing != args:
+                            job["evidence_error"] = (
+                                "Changed payload for frozen submission key"
+                            )
+                        else:
+                            job["submission_keys"][submission_key] = args
+                        self._hold(job)
+                    if completed:
+                        atomic_json(directory / "submission-result.json", data)
+                        original = job.get("submission_keys", {}).get(submission_key)
+                        request_matches = tool != "submit_product" or args == original
+                        accepted = request_matches and self._accept_receipt(
+                            job, data, args.get("preparation_id"), submission_key
+                        )
+                        if not accepted:
+                            job["evidence_error"] = (
+                                "Submission receipt does not match prepared assignment and request; read get_product_submission"
+                            )
+                            job["needs_reconciliation"] = True
+                        else:
+                            job["needs_reconciliation"] = bool(
+                                job["unresolved_submissions"]
+                            )
+                if tool == "get_collection_dataset" and completed:
+                    atomic_json(directory / "dataset.json", data)
             self.save()
 
     def preflight(self):
@@ -324,7 +793,7 @@ class CollectionRunner:
         directory = self.root / "preflight" / str(uuid.uuid4())
         prompt = (
             "Preflight only. Do not modify repository or wiki data. Call the connected "
-            "sffwiki get_profile read tool to verify authenticated wiki access. Confirm "
+            "sffwiki get_profile read tool to verify authenticated wiki access, including account_id and wiki_id. Confirm "
             "prepare_product and submit_product are available. Do not research products, "
             "prepare, submit, publish, use schedules or other agents. Return JSON outcome "
             "'ready' only when account is authenticated and tools are available; otherwise "
@@ -345,7 +814,16 @@ class CollectionRunner:
             self.stop.set()
             self.save()
             return False
-        self.state["preflight"] = local | {"wiki_profile_verified": True}
+        previous_profile = (self.state.get("preflight") or {}).get("profile")
+        if previous_profile and previous_profile != probe["profile"]:
+            self.state["halt_reason"] = "Immutable account/wiki changed on resume"
+            self.stop.set()
+            self.save()
+            return False
+        self.state["preflight"] = local | {
+            "wiki_profile_verified": True,
+            "profile": probe["profile"],
+        }
         self.save()
         return True
 
@@ -361,11 +839,12 @@ class CollectionRunner:
             pass
         return {}
 
-    def prompt(self, key, job):
+    def _new_prompt(self, key, job):
         product_dir = self.root / "products" / key
         return f"""Use the shared SFFWiki document skill and connected sffwiki MCP only.
 Process exactly ONE product: {json.dumps(job['product'], ensure_ascii=False)}.
 Run key: {self.state['run_key']}; immutable publication intent/mode: {self.state['mode']}.
+Verify get_profile matches frozen profile {json.dumps((self.state.get("preflight") or {}).get("profile"))}.
 Call prepare_product with publication_intent={self.state['mode']} and the SAME run_key.
 Required contract {CONTRACT}. Resolve identity and keep its returned product_id.
 Research manufacturer, retailers/distributors, comparisons, technical reviews, databases
@@ -395,11 +874,93 @@ payload. Never create another draft or publication to resolve an unknown write o
 This job's existing CLI session: {job.get('session_id')}.
 Previous job checkpoint: {json.dumps(job, ensure_ascii=False)}.
 Additional prior-run context path (read only if useful): {self.state.get('context')}.
+If a receipt is absent, underspecified or mismatches the frozen preparation/request,
+call read-only get_product_submission with that SAME preparation_id/idempotency_key.
+Never repeat submit_product or change preparation to resolve uncertain evidence.
 Return only final JSON with outcome, reason, photo_status. No prose claiming success
 without actual server evidence. Once this product finishes or is blocked, stop.
 """
 
+    def prompt(self, key, job):
+        if "prompt" not in job:
+            job["prompt"] = self._new_prompt(key, job)
+            job["prompt_version"] = PROMPT_VERSION
+            job["prompt_sha256"] = hashlib.sha256(job["prompt"].encode()).hexdigest()
+            self.save()
+        if hashlib.sha256(job["prompt"].encode()).hexdigest() != job.get(
+            "prompt_sha256"
+        ):
+            raise ValueError("Frozen prompt hash mismatch")
+        if job.get("recover_only"):
+            return (
+                "RECOVERY ONLY: perform read tools only. Do not prepare, submit, upload, publish, "
+                "or otherwise write. Call get_product_submission for each EXACT saved preparation_id "
+                "and idempotency_key below. Never repeat a write to resolve uncertainty. "
+                "Absent/underspecified/mismatching evidence must remain blocked. Return final JSON "
+                "with outcome, reason, photo_status. Frozen intent and checkpoints: "
+                + json.dumps(
+                    {
+                        "mode": self.state["mode"],
+                        "binding": job.get("binding"),
+                        "submission_keys": job.get("submission_keys", {}),
+                        "unresolved_submissions": job.get("unresolved_submissions", {}),
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        return job["prompt"]
+
+    def _finish(self, job, final=None, code=None):
+        """All counters derive from the same single accepted, bound server result."""
+        if final is not None:
+            job["final"] = final
+        final = job.get("final") or {}
+        if code is not None:
+            job["exit_code"] = code
+        latest = job.get("verified_submission") or {}
+        unresolved = bool(job.get("unresolved_submissions"))
+        evidence = publication_evidence(latest, job.get("receipt_binding"))
+        if unresolved or job.get("write_outcome") == "unknown":
+            job["published"] = False
+            job.pop("revision_id", None)
+            job.update(
+                status="unknown",
+                reason="Remote write outcome uncertain; read-only reconciliation required",
+            )
+        elif evidence:
+            job.update(published=True, revision_id=evidence["revision_id"])
+            job["status"] = "already_published" if evidence["already"] else "published"
+        elif latest.get("outcome") == "draft_reported":
+            job.update(status="draft_only", reason="No confirmed publication revision")
+        elif self.stop.is_set():
+            job["status"] = "interrupted"
+        elif code or not final:
+            job.update(
+                status="unknown",
+                reason="CLI failure or malformed final; read-only reconciliation required",
+            )
+        elif final.get("outcome") in {"blocked", "failed"}:
+            job.update(status="blocked", reason=final.get("reason", ""))
+        else:
+            job.update(
+                status="unknown", reason="Final text has no server completion evidence"
+            )
+        counted = {} if unresolved else latest
+        photo = counted.get("photo") or {}
+        job["photo_status"] = final.get("photo_status", "unconfirmed")
+        job["photo_verified"] = (
+            photo.get("included") is True and photo.get("verified") is True
+        )
+        job["data_saved"] = counted.get("data_saved") is True
+        job["content_action"] = counted.get("content_action", "unconfirmed")
+        job["photo_pending"] = bool(photo) and not job["photo_verified"]
+        if job["status"] in {"unknown", "interrupted"}:
+            self._hold(job)
+        self.save()
+
     def work(self, key):
+        # One attempt budget covers both research/submission and automatic read recovery.
+        deadline = time.monotonic() + getattr(self.engine, "product_timeout", 1800)
         job = self.state["jobs"][key]
         product_dir = self.root / "products" / key
         product_dir.mkdir(parents=True, exist_ok=True)
@@ -412,36 +973,77 @@ without actual server evidence. Once this product finishes or is blocked, stop.
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 with self.lock:
-                    job.update(status="blocked", reason="Product active in another local run")
+                    job.update(
+                        status="blocked", reason="Product active in another local run"
+                    )
                     self.save()
                 return
             with self.lock:
                 if self.stop.is_set():
                     return
+                hold_path = self._hold_path(key)
+                if hold_path.exists():
+                    held = json.loads(hold_path.read_text())
+                    if held.get("run_key") != self.state["run_key"]:
+                        job.update(
+                            status="blocked",
+                            reason="Uncertain prior run holds this product; reconcile original run",
+                            held_run_dir=held.get("run_dir"),
+                        )
+                        self.save()
+                        return
                 # Do not launch a new session if a previous process might have written.
                 if job["status"] != "pending" and not job.get("session_id"):
                     job.update(
                         status="unknown",
                         reason="Missing session; inspect events/checkpoints before recovery",
                     )
+                    self._hold(job)
                     self.save()
                     return
+                job["recover_only"] = job["status"] != "pending"
                 job["attempts"] += 1
                 job["status"] = "running"
+                # Durable across hard runner exits and separate run directories.
+                self._hold(job)
                 self.save()
             directory = product_dir / f"attempt-{job['attempts']}"
             try:
+                with self.lock:
+                    prompt = self.prompt(key, job)
                 code = self.engine.invoke(
                     directory,
-                    self.prompt(key, job),
+                    prompt,
                     job.get("session_id"),
                     lambda e: self._event(job, directory, e),
+                    deadline=deadline,
                 )
+                if (
+                    job.get("needs_reconciliation")
+                    and job.get("session_id")
+                    and not self.stop.is_set()
+                ):
+                    reconciliation = product_dir / f"reconciliation-{job['attempts']}"
+                    if time.monotonic() >= deadline:
+                        raise InvocationTimeout("product_deadline")
+                    with self.lock:
+                        job["recover_only"] = True
+                        recovery_prompt = self.prompt(key, job)
+                    code = self.engine.invoke(
+                        reconciliation,
+                        recovery_prompt,
+                        job["session_id"],
+                        lambda e: self._event(job, reconciliation, e),
+                        deadline=deadline,
+                    )
+                    directory = reconciliation
                 final = self._final(directory)
                 stderr = directory / "stderr.txt"
                 stderr_error = stderr.read_text() if code and stderr.exists() else ""
                 final_error = (
-                    final.get("reason", "") if final.get("outcome") in {"failed", "blocked"} else ""
+                    final.get("reason", "")
+                    if final.get("outcome") in {"failed", "blocked"}
+                    else ""
                 )
                 fatal = (
                     stderr_error
@@ -455,54 +1057,60 @@ without actual server evidence. Once this product finishes or is blocked, stop.
                         self.stop.set()
                         self.state["halt_reason"] = fatal[-1600:]
                 with self.lock:
-                    job["final"] = final
-                    job["exit_code"] = code
-                    evidence = next(
-                        (
-                            publication_evidence(p)
-                            for p in reversed(job["submissions"])
-                            if publication_evidence(p)
-                        ),
-                        None,
-                    )
-                    if evidence:
-                        job.update(published=True, revision_id=evidence["revision_id"])
-                        job["status"] = "already_published" if evidence["already"] else "published"
-                    elif self.stop.is_set():
-                        job["status"] = "interrupted"
-                    elif code or not final:
-                        job.update(
-                            status="unknown",
-                            reason="CLI failure or malformed final; resume same session",
-                        )
-                    elif final.get("outcome") in {"blocked", "failed"}:
-                        job.update(status="blocked", reason=final["reason"])
-                    elif (
-                        job["submissions"]
-                        and job["submissions"][-1].get("outcome") == "draft_reported"
-                    ):
-                        job.update(status="draft_only", reason="No confirmed publication revision")
-                    else:
-                        job.update(
-                            status="unknown", reason="Final text has no server completion evidence"
-                        )
-                    job["photo_status"] = final.get("photo_status", "unconfirmed")
-                    # Photo text is advisory unless backed by returned server dataset/result.
-                    job["photo_verified"] = any(
-                        isinstance(p.get("photo"), dict)
-                        and p["photo"].get("included") is True
-                        and p["photo"].get("verified") is True
-                        for p in job["submissions"]
-                    )
-                    latest = job["submissions"][-1] if job["submissions"] else {}
-                    job["data_saved"] = latest.get("data_saved") is True
-                    job["content_action"] = latest.get("content_action", "unconfirmed")
-                    job["photo_pending"] = bool(latest.get("photo")) and not job["photo_verified"]
-                    self.save()
+                    self._finish(job, final, code)
             except Exception as exc:
                 with self.lock:
-                    job.update(status="unknown", reason=f"{type(exc).__name__}: {exc}")
-                    self.save()
+                    job["reason"] = f"{type(exc).__name__}: {exc}"
+                    if job.get("write_outcome") != "confirmed":
+                        job["write_outcome"] = "unknown"
+                    # Preserve a verified result even if the child hangs after sending it.
+                    self._finish(job, code=1)
+
+    def _audit_checkpoint(self):
+        # Older versions could mark unrelated results as completed. Re-evaluate
+        # persisted proof before skipping jobs or exposing report counters.
+        for job in self.state["jobs"].values():
+            if job.get("status") not in {
+                "published",
+                "already_published",
+                "draft_only",
+            }:
+                continue
+            self._ensure_deliveries(job)
+            results = list(job.get("submissions", []))
+            if (
+                job.get("verified_submission")
+                and job["verified_submission"] not in results
+            ):
+                results.append(job["verified_submission"])
+            accepted = False
+            for data in results:
+                receipt = data.get("receipt") or {}
+                accepted = (
+                    self._accept_receipt(
+                        job,
+                        data,
+                        receipt.get("preparation_id"),
+                        receipt.get("idempotency_key"),
+                    )
+                    or accepted
+                )
+            if not accepted or job["unresolved_submissions"]:
+                job.update(
+                    status="unknown",
+                    published=False,
+                    data_saved=False,
+                    photo_verified=False,
+                    photo_pending=False,
+                    content_action="unconfirmed",
+                    write_outcome="unknown",
+                    needs_reconciliation=True,
+                    reason="Legacy completion lacks bound server evidence",
+                )
+                job.pop("verified_submission", None)
+                job.pop("revision_id", None)
+                self._hold(job)
+        self.save()
 
     def run(self):
         self.root.mkdir(parents=True, exist_ok=True)
@@ -512,12 +1120,15 @@ without actual server evidence. Once this product finishes or is blocked, stop.
             except BlockingIOError as exc:
                 raise ValueError("This run is already active") from exc
             self.state = json.loads((self.root / "checkpoint.json").read_text())
+            self._audit_checkpoint()
             self.stop.clear()
             self.state["halt_reason"] = None
             try:
                 ready = self.preflight()
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                self.state["halt_reason"] = f"Preflight failed: {type(exc).__name__}: {exc}"
+                self.state["halt_reason"] = (
+                    f"Preflight failed: {type(exc).__name__}: {exc}"
+                )
                 self.stop.set()
                 self.save()
                 ready = False
@@ -529,7 +1140,8 @@ without actual server evidence. Once this product finishes or is blocked, stop.
                 for key, job in self.state["jobs"].items()
                 if job["status"] in {"pending", "running", "interrupted", "unknown"}
             )
-            with concurrent.futures.ThreadPoolExecutor(max_workers=self.workers) as pool:
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=self.workers)
+            try:
                 active = set()
                 while True:
                     while len(active) < self.workers and not self.stop.is_set():
@@ -539,12 +1151,34 @@ without actual server evidence. Once this product finishes or is blocked, stop.
                         active.add(pool.submit(self.work, key))
                     if not active:
                         break
-                    done, active = concurrent.futures.wait(
-                        active,
-                        return_when=concurrent.futures.FIRST_COMPLETED,
-                    )
+                    try:
+                        done, active = concurrent.futures.wait(
+                            active,
+                            timeout=0.2,
+                            return_when=concurrent.futures.FIRST_COMPLETED,
+                        )
+                    except BaseException:
+                        self.stop.set()
+                        if hasattr(self.engine, "shutdown"):
+                            self.engine.shutdown()
+                        self.state["halt_reason"] = (
+                            "Runner interrupted; remote write outcomes require reconciliation"
+                        )
+                        self.save()
+                        raise
                     for future in done:
                         future.result()
+            except BaseException:
+                self.stop.set()
+                if hasattr(self.engine, "shutdown"):
+                    self.engine.shutdown()
+                self.state["halt_reason"] = (
+                    "Runner interrupted; remote writes require reconciliation"
+                )
+                self.save()
+                raise
+            finally:
+                pool.shutdown(wait=True, cancel_futures=True)
             return self.report()
 
     def report(self):
@@ -555,18 +1189,23 @@ without actual server evidence. Once this product finishes or is blocked, stop.
         report = {
             "run_key": self.state["run_key"],
             "mode": self.state["mode"],
+            "model": self.state.get("model", MODEL),
             "counts": counts,
             "halt_reason": self.state["halt_reason"],
             "published_with_revision": sum(j["status"] == "published" for j in jobs),
             "already_published": sum(j["status"] == "already_published" for j in jobs),
-            "photo_inclusion_verified": sum(j.get("photo_verified", False) for j in jobs),
+            "photo_inclusion_verified": sum(
+                j.get("photo_verified", False) for j in jobs
+            ),
             "photo_pending": sum(j.get("photo_pending", False) for j in jobs),
             "data_saved": sum(j.get("data_saved", False) for j in jobs),
             "content_actions": {
                 action: sum(j.get("content_action") == action for j in jobs)
                 for action in ("created", "enriched", "unchanged")
             },
-            "jobs": [{k: v for k, v in job.items() if k != "submissions"} for job in jobs],
+            "jobs": [
+                {k: v for k, v in job.items() if k != "submissions"} for job in jobs
+            ],
         }
         atomic_json(self.root / "report.json", report)
         return report
@@ -581,11 +1220,15 @@ def main():
     parser.add_argument("--limit", type=int)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--run-dir", type=Path, required=True)
-    parser.add_argument("--workspace", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument(
+        "--workspace", type=Path, default=Path(__file__).resolve().parents[1]
+    )
     parser.add_argument("--mode", choices=["publish", "draft"])
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--checkpoint-context", type=Path, help="Read-only prior batch evidence")
+    parser.add_argument(
+        "--checkpoint-context", type=Path, help="Read-only prior batch evidence"
+    )
     args = parser.parse_args()
     try:
         products = None
@@ -600,6 +1243,8 @@ def main():
             )
         elif not args.resume:
             raise ValueError("--input or --seed is required for a new run")
+        if not args.resume and args.mode is None:
+            raise ValueError("--mode draft|publish is required for a new run")
         runner = CollectionRunner(args.run_dir, args.workspace, workers=args.workers)
         runner.setup(
             products,
@@ -610,7 +1255,9 @@ def main():
         report = runner.run()
         print(
             json.dumps(
-                {k: v for k, v in report.items() if k != "jobs"}, ensure_ascii=False, indent=2
+                {k: v for k, v in report.items() if k != "jobs"},
+                ensure_ascii=False,
+                indent=2,
             )
         )
         if report["halt_reason"] or any(

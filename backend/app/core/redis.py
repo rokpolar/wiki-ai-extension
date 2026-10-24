@@ -17,7 +17,12 @@ def get_redis() -> redis.Redis:
     """문자열 응답(decode_responses=True)으로 설정된 공유 Redis 클라이언트를 반환한다."""
     global _client
     if _client is None:
-        _client = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True)
+        _client = redis.Redis.from_url(
+            settings.REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=settings.REDIS_CONNECT_TIMEOUT_SEC,
+            socket_timeout=settings.REDIS_SOCKET_TIMEOUT_SEC,
+        )
     return _client
 
 

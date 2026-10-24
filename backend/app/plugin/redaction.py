@@ -27,6 +27,7 @@ SECRET_FIELDS = frozenset(
         "assertion",
         "client_assertion",
         "client_secret",
+        "csrf_token",
         "code",
         "code_verifier",
         "cookies",
@@ -56,6 +57,17 @@ def mask(value: Any, key: str | None = None) -> Any:
     """키 이름을 보고 비밀값을 지운다. 숫자(JSON-RPC error code 등)는 그대로 둔다."""
     if isinstance(value, str):
         value = _TEMP_FILE_URL_RE.sub(REDACTED, value)
+        if (key or "").lower() in {
+            "redirect_uri",
+            "redirect_uris",
+            "resource",
+            "url",
+            "callback",
+            "referer",
+            "origin",
+            "location",
+        }:
+            return masked_url(value)
     name = key.lower() if isinstance(key, str) else None
     if name in PASSWORD_FIELDS:
         return REDACTED
@@ -70,7 +82,7 @@ def mask(value: Any, key: str | None = None) -> Any:
     if isinstance(value, dict):
         return {k: mask(v, k) for k, v in value.items()}
     if isinstance(value, list | tuple):
-        return [mask(item) for item in value]
+        return [mask(item, key) for item in value]
     return value
 
 
@@ -106,11 +118,18 @@ def masked_url(url: str) -> str:
         parts = urlsplit(url)
     except ValueError:
         return redact_text(url)
-    if not parts.query:
-        return url
     pairs = parse_qsl(parts.query, keep_blank_values=True)
     masked = [(k, str(mask(v, k))) for k, v in pairs]
-    return urlunsplit(parts._replace(query=urlencode(masked, safe="[]:= ")))
+    fragment = redact_text(parts.fragment)
+    if "=" in parts.fragment:
+        fragment = urlencode(
+            [(k, str(mask(v, k))) for k, v in parse_qsl(parts.fragment, keep_blank_values=True)],
+            safe="[]:= ",
+        )
+    netloc = parts.netloc.rsplit("@", 1)[-1] if "@" in parts.netloc else parts.netloc
+    return urlunsplit(
+        parts._replace(netloc=netloc, query=urlencode(masked, safe="[]:= "), fragment=fragment)
+    )
 
 
 def masked_authorization(value: str) -> dict[str, Any]:

@@ -113,6 +113,16 @@ def csrf(request: Request, response: Response, _session: dict = Depends(require_
     return {"csrf_token": known.decode() if isinstance(known, bytes) else known}
 
 
+@router.get("/metadata")
+def draft_metadata(response: Response, caller: Caller = Depends(_caller)):
+    from app.products.schema import CATEGORIES
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return {
+        "categories": [{"id": key, "label": spec["template"]} for key, spec in CATEGORIES.items()]
+    }
+
+
 @router.get("")
 def list_drafts(
     response: Response,

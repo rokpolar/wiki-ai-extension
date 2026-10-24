@@ -132,5 +132,5 @@ def test_index_keeps_sku_unknowns_and_never_exposes_metadata_as_search_text(
     assert item["skus"][0]["values"]["용량"] == [16]
     assert "용량" not in item["skus"][1]["values"]
     assert "SKU 사양" not in item["spec"] and "SKU 사양" not in item["display"]
-    assert result["format_version"] == 2
+    assert result["format_version"] == 3
     assert result["sku_fields"] == ["용량", "동작 클럭", "램 타이밍", "동작 전압"]

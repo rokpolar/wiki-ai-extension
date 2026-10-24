@@ -1,0 +1,85 @@
+"""Versioned typed facts alongside human-readable infobox values."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from copy import deepcopy
+from pathlib import Path
+
+CONTRACT = json.loads(Path(__file__).with_name("product_projection.json").read_text())
+PARAMETER = CONTRACT["parameter"]
+
+
+def infobox_projection(
+    category: str,
+    fields: dict,
+    configurations: list[dict],
+    display: dict,
+    document_status="production",
+) -> str:
+    """Keep unit, axes, currency, conditions and each configuration together.
+
+    Call only with validated facts. JSON escapes `<` so a source string cannot
+    close the nowiki wrapper or inject template syntax.
+    """
+
+    def facts(values):
+        return {
+            key: deepcopy(value)
+            for key, value in values.items()
+            if isinstance(value, dict) and not value.get("state")
+        }
+
+    data = {
+        "version": CONTRACT["version"],
+        "document_status": document_status,
+        "display_fields": sorted(display),
+        "display_hash": hashlib.sha256(
+            json.dumps(display, ensure_ascii=False, sort_keys=True).encode()
+        ).hexdigest(),
+        "category": category,
+        "fields": facts(fields),
+        "configurations": [
+            {"name": c["name"], "condition": c.get("condition", ""), "fields": facts(c)}
+            for c in configurations
+        ],
+    }
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    text = text.replace("<", "\\u003c").replace(">", "\\u003e").replace("|", "\\u007c")
+    return "<nowiki>" + text + "</nowiki>"
+
+
+def public_product_document(title, wikitext="", status=None, *, namespace=0):
+    if namespace != 0:
+        return False
+    prefix = str(title).replace("_", " ").split(":", 1)
+    if len(prefix) == 2 and prefix[0].strip().casefold() in {
+        name.casefold() for name in CONTRACT["document_policy"]["non_product_namespaces"]
+    }:
+        return False
+    statuses = set(CONTRACT["document_policy"]["test_statuses"])
+    if str(status or "").strip().casefold() in statuses:
+        return False
+    text = str(wikitext or "")
+    if "<!-- sffwiki:filter-test -->" in text.casefold():
+        return False
+    import mwparserfromhell
+
+    # These reserved document-status parameters also apply to template redirects.
+    # Do not require canonical names: discovery and publication may not yet have
+    # loaded the same alias set. Nowiki examples/comments remain excluded by AST.
+    for template in mwparserfromhell.parse(text).filter_templates(recursive=True):
+        for parameter in template.params:
+            key = str(parameter.name).strip().casefold()
+            value = str(parameter.value).strip().casefold()
+            if key in {"문서 상태", "document_status"} and value in statuses:
+                return False
+            if key in {"테스트 문서", "filter_test"} and value in {
+                "1",
+                "true",
+                "yes",
+                "예",
+            }:
+                return False
+    return True

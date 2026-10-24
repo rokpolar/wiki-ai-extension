@@ -21,6 +21,7 @@ from app.plugin import (
 )
 from app.policy.editorial import policy_document
 from app.products.normalize import identity_key
+from app.products.projection import public_product_document
 from app.products.schema import CATEGORIES, schema_document
 from app.products.search import find_product_pages, is_example_title
 from app.storage.pipeline import connect
@@ -113,6 +114,8 @@ def prepare(
         }:
             raise ValueError("concrete_product_target_required")
         snapshot = get_page_snapshot(title, wiki_cookies=cookies)
+        if not public_product_document(title, snapshot.wikitext):
+            return {"prepared": False, "outcome": "review", "error_code": "non_product_document"}
         imported = work.import_products(owner, [target])["items"][0]
         product_id = imported["product_key"]
         if item_id or run_id:
@@ -162,6 +165,9 @@ def prepare(
             "run_id": run_id,
             "checkpoint": current,
             "contract_key": contract_key(category),
+            "contract_version": work.CONTRACT_VERSION,
+            "policy_hash": store.digest(policy_document()),
+            "schema_hash": store.digest(schema_document(category)),
         }
         with connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -202,6 +208,8 @@ def prepare(
     payload["checkpoint"] = work.context(owner, payload["item_id"], payload["run_id"])
     return {
         **payload,
+        "product_id": payload["product"]["product_id"],
+        "wiki_id": principal.wiki_id,
         "profile": {"username": owner, **principal.profile()},
         "submission_modes": ["draft", "publish"],
         "publication_policy": "Explicit user publication request uses submit_product(mode=publish) with host write permission; no additional server consent.",
@@ -250,6 +258,67 @@ def _load(principal, preparation_id):
         intent["mode"] if intent else prepared.get("publication_intent", "")
     )
     return prepared
+
+
+def submission_result(principal, preparation_id, idempotency_key):
+    """Read a persisted delivery without acquiring a write claim or replaying it."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT p.payload_json,s.result_json,s.claim_expires_at,s.fingerprint FROM product_preparations p "
+            "LEFT JOIN product_submissions s ON s.preparation_id=p.preparation_id AND s.request_key=? "
+            "WHERE p.preparation_id=? AND p.owner=?",
+            (idempotency_key, preparation_id, principal.username),
+        ).fetchone()
+    if row is None:
+        raise ValueError("preparation_not_found")
+    prepared = json.loads(row["payload_json"])
+    if prepared["account_id"] != principal.account_id:
+        raise PermissionError("account_binding_changed")
+    if row["result_json"]:
+        result = json.loads(row["result_json"])
+        return result
+    result = {
+        "published": False,
+        "status": "write_uncertain" if row["fingerprint"] else "not_submitted",
+        "preparation_id": preparation_id,
+        "idempotency_key": idempotency_key,
+        "product_id": prepared["product"]["product_id"],
+        "retry_same_submission": bool(row["fingerprint"]),
+    }
+    if row["claim_expires_at"] and row["claim_expires_at"] > time.time():
+        result["status"] = "in_progress"
+    return _with_receipt(
+        principal,
+        prepared,
+        prepared.get("publication_intent", ""),
+        idempotency_key,
+        result,
+        row["fingerprint"],
+    )
+
+
+def _with_receipt(principal, prepared, mode, request_key, result, request_hash=None):
+    previous_receipt = result.get("receipt") or {}
+    receipt = {
+        "run_key": prepared["run_key"],
+        "preparation_id": prepared["preparation_id"],
+        "idempotency_key": request_key,
+        "product_id": prepared["product"]["product_id"],
+        "account_id": principal.account_id,
+        "wiki_id": principal.wiki_id,
+        "mode": mode,
+        "publication_intent": prepared.get("publication_intent") or mode,
+        "record_hash": result.get("record_hash", prepared.get("record_hash", "")),
+        "draft_id": result.get("draft_id"),
+        "content_hash": result.get("content_hash"),
+        "revision_id": result.get("revision_id") or result.get("published_revision_id"),
+        "request_hash": request_hash or previous_receipt.get("request_hash"),
+        "policy_hash": prepared.get("policy_hash"),
+        "schema_hash": prepared.get("schema_hash"),
+        "contract_version": prepared.get("contract_version"),
+    }
+    result["receipt"] = receipt
+    return result
 
 
 def _claim(preparation_id, key, fingerprint):
@@ -412,6 +481,8 @@ async def submit(
     if not idempotency_key.strip() or len(idempotency_key) > 160:
         raise ValueError("idempotency_key_required")
     prepared = await run_sync(_load, principal, preparation_id)
+    if record and record.get("document_status") == "test":
+        raise ValueError("test_record_requires_sandbox_workflow")
     if prepared.get("publication_intent") and mode != prepared["publication_intent"]:
         raise ValueError("collection_intent_conflict")
     args = {
@@ -428,7 +499,7 @@ async def submit(
     fingerprint = store.digest(args)
     token, previous = await run_sync(_claim, preparation_id, idempotency_key, fingerprint)
     if previous:
-        return previous
+        return _with_receipt(principal, prepared, mode, idempotency_key, previous, fingerprint)
     key = preparation_id + ":" + idempotency_key
     result = None
     snapshot = None
@@ -459,6 +530,7 @@ async def submit(
             principal, cookies, prepared, mode, args, key, idempotency_key, token
         )
         if result:
+            _with_receipt(principal, prepared, mode, idempotency_key, result, fingerprint)
             old = prepared["checkpoint"].get("draft") or {}
             draft = (
                 await run_sync(store.get_draft, result["draft_id"], principal.username)
@@ -487,7 +559,10 @@ async def submit(
                     )
                     text = actual.wikitext if actual.exists else ""
                 photo = await run_sync(_photo_evidence, prepared["product"]["category"], text)
+                if result.get("published"):
+                    photo["checked_revision_id"] = actual.revision_id
                 result["photo"] = photo
+                _with_receipt(principal, prepared, mode, idempotency_key, result, fingerprint)
                 result["snapshot_id"] = snapshot["snapshot_id"]
                 await run_sync(
                     dataset.finish, principal.username, snapshot["snapshot_id"], result, photo=photo
@@ -526,6 +601,8 @@ async def submit(
         # Partial failures remain resumable with the exact same arguments. Successful
         # historical results are immutable, even if another preparation later edits.
         await run_sync(_restore_unchanged_settled, principal.username, prepared, token)
+        if result:
+            _with_receipt(principal, prepared, mode, idempotency_key, result, fingerprint)
         await run_sync(_release, preparation_id, idempotency_key, token, result)
 
 
@@ -578,6 +655,11 @@ def _photo_evidence(category, text):
                     "reason": checked.get("error_code", ""),
                     "evidence": checked,
                 }
+        return {
+            "included": False,
+            "absence_verified": True,
+            "reason": "representative_photo_unavailable",
+        }
     return {"included": False, "reason": "representative_photo_unavailable"}
 
 

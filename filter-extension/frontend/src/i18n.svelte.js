@@ -15,12 +15,14 @@ export const LOCALE_NAMES = { ko: "한국어", en: "English", ja: "日本語", z
 
 const DICT = {
   ko: {
+    staleData: "위키 갱신에 실패하여 마지막으로 확인된 데이터를 표시합니다.",
     memoryFilterNote: "속도는 MT/s 단위로 개별 값을 선택합니다. 용량·속도·타이밍을 함께 고르면 같은 SKU에 모두 맞는 제품만 표시합니다. SKU 조합이 없는 다중 사양 제품은 조합 검색에서 제외됩니다.",
     skuCount: "SKU {count}개 · 조합 확인 가능",
     appTitle: "부품 비교",
     language: "언어",
     themeDark: "다크",
     themeLight: "라이트",
+    priceCurrency: "가격 통화",
     filter: "필터",
     reset: "초기화",
     closeFilters: "필터 닫기",
@@ -51,12 +53,14 @@ const DICT = {
     noSpec: "비교할 스펙 정보가 없습니다.",
   },
   en: {
+    staleData: "Wiki refresh failed. Showing the last successful snapshot.",
     memoryFilterNote: "Select an exact transfer rate in MT/s. Capacity, speed and timings must match the same SKU. Multi-spec products without SKU combinations are excluded from combined searches.",
     skuCount: "{count} SKUs · combinations available",
     appTitle: "Part Comparison",
     language: "Language",
     themeDark: "Dark",
     themeLight: "Light",
+    priceCurrency: "Price currency",
     filter: "Filters",
     reset: "Reset",
     closeFilters: "Close filters",
@@ -87,6 +91,7 @@ const DICT = {
     noSpec: "No spec data to compare.",
   },
   ja: {
+    staleData: "更新に失敗したため、最後に取得したデータを表示しています。",
     memoryFilterNote: "速度はMT/s単位で選択します。容量・速度・タイミングは同じSKUに一致する製品のみ表示します。SKU情報のない複数仕様の製品は組み合わせ検索から除外します。",
     skuCount: "{count} SKU · 組み合わせ確認可能",
     appTitle: "パーツ比較",
@@ -123,6 +128,7 @@ const DICT = {
     noSpec: "比較できるスペック情報がありません。",
   },
   zh: {
+    staleData: "刷新失败，正在显示上次成功获取的数据。",
     memoryFilterNote: "按MT/s选择具体速率。容量、速率和时序必须匹配同一SKU。没有SKU组合信息的多规格产品不参与组合筛选。",
     skuCount: "{count} 个SKU · 可验证组合",
     appTitle: "配件对比",

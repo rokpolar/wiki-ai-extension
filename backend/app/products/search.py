@@ -1,6 +1,5 @@
 """Bounded, paginated title recall; incomplete searches never become definite no-match."""
 
-import re
 from threading import Lock
 from time import monotonic
 
@@ -9,6 +8,7 @@ from app.integrations.mediawiki.pages import PageBatchError, get_pages_wikitext
 from app.integrations.mediawiki.site import readonly_site
 from app.products.match import score_candidate
 from app.products.normalize import identity_key
+from app.products.projection import public_product_document
 
 _CANDIDATE_LIMIT = 100
 _INDEX_LIMIT = 10000
@@ -19,15 +19,8 @@ _PARTIAL_TTL = 30
 
 
 def is_example_title(title):
-    """Explicit fixture/sandbox titles only; do not reject brands such as TestLab."""
-    return bool(
-        re.match(
-            r"^(?:(?:test|테스트|예제|샌드박스)(?:\s*[:/_-]\s*|\s+|$)|"
-            r"Test(?:CPU쿨러|CPU|SSD|HDD|Case|케이스|GPU|메인보드|파워|RAM)(?:\d*|\s.*)$)",
-            title,
-            re.I,
-        )
-    )
+    """Only explicit non-product namespaces; real product names may contain Test."""
+    return not public_product_document(title)
 
 
 class _SearchPageError(Exception):
@@ -197,6 +190,9 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
     complete &= bodies_complete
     for title in titles[:_CANDIDATE_LIMIT]:
         text = bodies.get(title)
+        if text is not None and not public_product_document(title, text):
+            excluded.append(title)
+            continue
         if text is None:
             complete = False
             errors.append(

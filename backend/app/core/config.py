@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,8 @@ class Settings(BaseSettings):
 
     # 앱 데이터·세션·Celery broker/result가 모두 이 Redis를 쓴다
     REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_CONNECT_TIMEOUT_SEC: float = Field(default=3.0, gt=0, le=30)
+    REDIS_SOCKET_TIMEOUT_SEC: float = Field(default=5.0, gt=0, le=60)
 
     # 서버가 위키 API에 접근하는 URL (도커 내부 주소일 수 있음)
     MW_SITE_URL: str = ""

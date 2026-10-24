@@ -241,7 +241,11 @@ class RequestLogMiddleware:
         # 남도록, 크기를 아는 작은 본문은 먼저 읽어 두고 앱에 그대로 다시 넘긴다.
         replay: list[Message] = []
         length = request_headers.get("content-length", "")
-        if length.isdigit() and 0 < int(length) <= self.max_body:
+        if (
+            scope.get("path") != "/oauth/wiki-login"
+            and length.isdigit()
+            and 0 < int(length) <= self.max_body
+        ):
             while True:
                 message = await receive()
                 replay.append(message)
@@ -315,6 +319,9 @@ class RequestLogMiddleware:
         req: dict[str, Any] = {
             "headers": {k: request_headers[k] for k in REQUEST_HEADERS if k in request_headers}
         }
+        for name in ("referer", "origin"):
+            if name in req["headers"]:
+                req["headers"][name] = masked_url(req["headers"][name])
         if "authorization" in request_headers:
             req["auth"] = masked_authorization(request_headers["authorization"])
         if "cookie" in request_headers:

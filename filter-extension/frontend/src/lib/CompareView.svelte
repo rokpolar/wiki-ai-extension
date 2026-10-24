@@ -16,7 +16,13 @@
   </header>
 
   <div class="compare-table-wrap">
-    <table class="compare-table">
+    <table class="compare-table" style={`--compare-columns: ${items.length + (items.length < max ? 1 : 0)}`}>
+      <colgroup>
+        <col class="label-width" />
+        {#each Array(items.length + (items.length < max ? 1 : 0)) as _}
+          <col class="product-width" />
+        {/each}
+      </colgroup>
       <thead>
         <tr>
           <th class="row-label corner">{t("model")}</th>

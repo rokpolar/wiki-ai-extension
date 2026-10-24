@@ -2,22 +2,28 @@
 # Apply wiki stack tuning from utilization-target.conf
 set -euo pipefail
 
-if [[ "$(id -u)" -ne 0 ]]; then
-  echo "Run as root: sudo $0"
-  exit 1
-fi
-
 OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${OPS_DIR}/.." && pwd)"
 BACKUP_DIR="${REPO_DIR}/backup"
 # shellcheck disable=SC1091
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/paths.sh"
+source "${OPS_DIR}/common.sh"
 WIKI_DIR="${SFFWIKI_DIR}"
 AI_DIR="${AI_EXTENSION_DIR}"
 TARGET_FILE="${OPS_DIR}/utilization-target.conf"
 
 # shellcheck disable=SC1090
 source "${TARGET_FILE}"
+ops_require_root
+if [[ "${SFFWIKI_DRY_RUN:-0}" == 1 ]]; then
+  ops_wiki up -d mariadb opensearch sffwiki
+  if [[ "${SFFWIKI_PROFILE}" == full ]]; then
+    ops_start_ai
+  else
+    ops_ai stop -t 20 api plugin registration_worker beat redis
+  fi
+  exit 0
+fi
+
 
 log() { echo "[install-server-tuning] $*"; }
 
@@ -29,10 +35,12 @@ if [[ "${STRESS_CPU_WORKERS:-0}" -gt 0 ]]; then
   fi
 fi
 
+"${OPS_DIR}/install-release-path.sh"
+
 log "Installing health-check + MediaWiki cron"
 chmod 755 "${OPS_DIR}/health-check.sh" "${OPS_DIR}/ollama-warm.sh" "${OPS_DIR}/mariadb-warm.sh" "${OPS_DIR}/redis-warm.sh"
-install -m 644 "${OPS_DIR}/sffwiki-health.cron" /etc/cron.d/sffwiki-health
-install -m 644 "${OPS_DIR}/sffwiki-mediawiki.cron" /etc/cron.d/sffwiki-mediawiki
+ops_install_schedule "${OPS_DIR}/sffwiki-health.cron" /etc/cron.d/sffwiki-health
+ops_install_schedule "${OPS_DIR}/sffwiki-mediawiki.cron" /etc/cron.d/sffwiki-mediawiki
 touch /var/log/sffwiki-health.log
 chmod 644 /var/log/sffwiki-health.log
 
@@ -40,8 +48,8 @@ log "Fixing backup timer paths"
 install -d -m 755 /var/backups/export
 cat > /var/backups/backup.conf <<EOF
 # Managed by install-server-tuning.sh
-SFFWIKI_BACKUP_SCRIPT=${BACKUP_DIR}/scripts/wiki-backup.sh
-AI_EXTENSION_BACKUP_SCRIPT=${BACKUP_DIR}/scripts/ai-extension-backup.sh
+SFFWIKI_BACKUP_SCRIPT=${SFFWIKI_CURRENT_RELEASE}/backup/scripts/wiki-backup.sh
+AI_EXTENSION_BACKUP_SCRIPT=${SFFWIKI_CURRENT_RELEASE}/backup/scripts/ai-extension-backup.sh
 EXPORT_ROOT=/var/backups/export
 SFFWIKI_BACKUP_ROOT=/var/backups/sffwiki
 AI_EXTENSION_BACKUP_ROOT=/var/backups/ai-extension
@@ -62,18 +70,18 @@ Requires=docker.service
 [Service]
 Type=oneshot
 User=root
-ExecStart=${BACKUP_DIR}/scripts/daily-backup.sh
+ExecStart=${SFFWIKI_CURRENT_RELEASE}/backup/scripts/daily-backup.sh
 Nice=19
 IOSchedulingClass=idle
 EOF
 
-install -m 644 "${BACKUP_DIR}/systemd/daily-backup.timer" /etc/systemd/system/daily-backup.timer
+ops_install_schedule "${BACKUP_DIR}/systemd/daily-backup.timer" /etc/systemd/system/daily-backup.timer
 
 log "Installing optional utilization systemd units"
 install -m 644 "${OPS_DIR}/systemd/sffwiki-utilization.service" /etc/systemd/system/sffwiki-utilization.service
 install -m 644 "${OPS_DIR}/systemd/ollama-warm.service" /etc/systemd/system/ollama-warm.service
 install -m 644 "${OPS_DIR}/systemd/ollama-warm-refresh.service" /etc/systemd/system/ollama-warm-refresh.service
-install -m 644 "${OPS_DIR}/systemd/ollama-warm-refresh.timer" /etc/systemd/system/ollama-warm-refresh.timer
+ops_install_schedule "${OPS_DIR}/systemd/ollama-warm-refresh.timer" /etc/systemd/system/ollama-warm-refresh.timer
 
 systemctl daemon-reload
 systemctl enable --now daily-backup.timer
@@ -86,14 +94,13 @@ else
   systemctl disable --now sffwiki-utilization.service 2>/dev/null || true
 fi
 
-log "Stopping non-wiki services (AI extension, Ollama warm)"
-systemctl disable --now ollama-warm.service 2>/dev/null || true
-systemctl stop ollama.service 2>/dev/null || true
-cd "${AI_DIR}"
-docker compose stop -t 20 2>/dev/null || true
-for c in ai_extension_api ai_extension_worker ai_extension_redis; do
-  docker update --restart=no "${c}" 2>/dev/null || true
-done
+if [[ "${SFFWIKI_PROFILE}" == wiki-only ]]; then
+  log "Explicit wiki-only profile: stopping AI services"
+  ops_ai stop -t 20 api plugin registration_worker beat redis
+else
+  log "Full profile: maintaining API, MCP and configured registration services"
+  ops_start_ai
+fi
 
 log "Recreating OpenSearch (${OPENSEARCH_HEAP}) + MariaDB (buffer ${MARIADB_BUFFER_POOL})"
 cd "${WIKI_DIR}"
@@ -143,4 +150,4 @@ if [[ "${STRESS_CPU_WORKERS:-0}" -gt 0 ]]; then
 else
   log "  CPU stress:          (disabled)"
 fi
-log "  AI extension:        stopped"
+log "  Deployment profile:  ${SFFWIKI_PROFILE}"

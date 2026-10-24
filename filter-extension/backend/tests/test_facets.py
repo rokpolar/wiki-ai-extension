@@ -84,3 +84,14 @@ def test_item_attributes():
     assert attrs["num"]["부피"] == 8.5
     assert "ITX" in attrs["tags"]["메인보드 호환"]
     assert "mATX" in attrs["tags"]["메인보드 호환"]
+
+
+def test_memory_tags_are_discovered_even_without_an_override():
+    items = [
+        {"fields": {"메모리 호환": value}}
+        for value in ["DDR5 UDIMM, 2채널", "ddr5-7200MHz"]
+    ]
+    plan = build_field_plan(None, items, None)
+    assert plan[0]["widget"] == "tags"
+    facet = compute_facets(plan, items)[0]
+    assert facet["options"] == [{"value": "DDR5", "count": 2}]

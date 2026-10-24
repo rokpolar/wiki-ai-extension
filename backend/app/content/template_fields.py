@@ -82,5 +82,6 @@ def filter_ai_fields(fields: dict | None, templatedata: dict | None = None) -> d
     cleaned = {str(k): v for k, v in (fields or {}).items() if v is not None and str(v).strip()}
     if templatedata and templatedata.get("params"):
         allowed = valid_field_names(templatedata)
+        allowed.update({"정규화 사양", "문서 상태"})
         cleaned = {k: v for k, v in cleaned.items() if k in allowed}
     return cleaned

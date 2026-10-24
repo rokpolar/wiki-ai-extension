@@ -313,3 +313,45 @@ def test_missing_core_source_and_client_reviews_cannot_verify_facts():
     assert facts["fields.threads"]["source_status"] == "unresolved"
     assert facts["fields.cores"]["state"] == "asserted"
     assert all(fact["verification_status"] == "unverified" for fact in facts.values())
+
+
+def test_replayed_failure_does_not_reopen_completed_photo():
+    snapshot = capture()["snapshot_id"]
+    failure = {"published": False, "error_code": "temporary"}
+    dataset.finish("alice", snapshot, failure, photo={"reason": "timeout"})
+    dataset.finish(
+        "alice",
+        snapshot,
+        {"published": True, "revision_id": 30},
+        photo={"included": True, "verified": True, "checked_revision_id": 30},
+    )
+    dataset.finish("alice", snapshot, failure, photo={"reason": "timeout"})
+    assert dataset.status("alice")["photo_pending"] == 0
+    dataset.finish("alice", snapshot, {"error_code": "different_temporary_failure"})
+    assert dataset.status("alice")["photo_pending"] == 0
+
+
+def test_status_never_builds_fact_or_body_tables(monkeypatch):
+    capture()
+    monkeypatch.setattr(dataset, "export_rows", lambda *a, **kw: pytest.fail("full export called"))
+    assert dataset.status("alice")["products"] == 1
+
+
+def test_product_query_decodes_only_requested_snapshots(monkeypatch):
+    capture(rec=record("selected"))
+    for index in range(20):
+        capture(rec=record(f"unrelated-{index}"))
+    real_loads = dataset.json.loads
+    decoded = []
+
+    def track(value, *args, **kwargs):
+        result = real_loads(value, *args, **kwargs)
+        decoded.append(result)
+        return result
+
+    monkeypatch.setattr(dataset.json, "loads", track)
+    rows = dataset.export_rows("alice", product_ids=["cpu:amd:selected"])
+    assert len(rows["products"]) == 1
+    assert not any(
+        isinstance(v, dict) and v.get("model", "").startswith("unrelated") for v in decoded
+    )

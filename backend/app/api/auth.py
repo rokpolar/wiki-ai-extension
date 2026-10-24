@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Cookie, Form, Request, Response
+from fastapi import APIRouter, Cookie, Request, Response
+from starlette.exceptions import HTTPException
 
+from app.api.errors import error_json
+from app.core.async_io import run_sync
 from app.core.errors import ApiError
+from app.core.login_security import (
+    LOGIN_RESPONSE_HEADERS,
+    bounded_login_form,
+    issue_login_csrf,
+    require_login_csrf,
+    require_login_origin,
+)
 from app.integrations.mediawiki import WikiApiError
 from app.services import rate_limit
 from app.services.auth import (
@@ -24,15 +34,39 @@ from app.services.auth import (
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
+@router.get("/csrf")
+def login_csrf(request: Request, response: Response):
+    return {"csrf_token": issue_login_csrf(request, response)}
+
+
 @router.post("/login")
-def login(
-    request: Request,
-    response: Response,
-    username: str = Form(...),
-    password: str = Form(...),
-):
+async def login(request: Request, response: Response):
     """위키 계정으로 로그인하고 세션 쿠키를 발급한다. 시도 횟수는 IP·계정별로 제한한다."""
-    rate_limit.check_login(request, username)
+    response.headers.update(LOGIN_RESPONSE_HEADERS)
+    try:
+        await run_sync(rate_limit.check_login_ip, request)
+        require_login_origin(request)
+        await run_sync(require_login_csrf, request, request.headers.get("x-csrf-token", ""))
+        form = await bounded_login_form(request)
+        username = str(form.get("username", "")).strip()
+        password = str(form.get("password", ""))
+        if not username or not password:
+            raise ApiError(400, "LOGIN_FIELDS_REQUIRED", "사용자명과 비밀번호를 입력하세요.")
+        return await run_sync(_login, request, response, username, password)
+    except (ApiError, HTTPException) as exc:
+        result = error_json(
+            exc.status_code,
+            exc.code
+            if isinstance(exc, ApiError)
+            else ("PAYLOAD_TOO_LARGE" if exc.status_code == 413 else "BAD_REQUEST"),
+            exc.message if isinstance(exc, ApiError) else str(exc.detail),
+        )
+        result.headers.update(LOGIN_RESPONSE_HEADERS)
+        return result
+
+
+def _login(request: Request, response: Response, username: str, password: str):
+    rate_limit.check_login_account(username)
     try:
         wiki_login = wiki_clientlogin(username, password)
     except WikiAuthError as exc:
@@ -41,8 +75,9 @@ def login(
         raise ApiError(503, "WIKI_UNAVAILABLE", f"위키 서버 오류: {exc}") from exc
 
     session = {"username": wiki_login.username, "wiki_cookies": wiki_login.cookies}
+    info = user_auth_info(session)
     set_session_cookie(response, create_session(wiki_login))
-    return user_auth_info(session)
+    return info
 
 
 @router.post("/logout")
@@ -63,7 +98,10 @@ def me(
     """현재 사용자 정보. 세션 쿠키 → (bootstrap=true면) 브라우저의 위키 로그인 쿠키 순으로 확인한다."""
     if session_id and (session := get_session(session_id)):
         session = refresh_session_from_browser(session_id, session, dict(request.cookies))
-        return user_auth_info(session)
+        info = user_auth_info(session)
+        if session.get("account_mismatch"):
+            info.update(wiki_username=session["wiki_username"], account_mismatch=True)
+        return info
     if bootstrap and (session := bootstrap_session(dict(request.cookies), response)):
         return user_auth_info(session)
     raise ApiError(401, "LOGIN_REQUIRED", "로그인이 필요합니다.")

@@ -22,12 +22,13 @@ import re
 from copy import deepcopy
 
 from app.core.versions import PRODUCT_SCHEMA_VERSION
-from app.products.contract import shape_errors, source_errors
+from app.products.contract import shape_errors
 from app.products.derivation import check_derivation
-from app.products.infobox import rendered_infobox
+from app.products.facts import check_fact, check_sources
+from app.products.infobox import conditional_infobox_fields, rendered_infobox
 from app.products.infobox import template_params as _template_params
 from app.products.schema import CATEGORIES, IDENTITY
-from app.products.values import UNKNOWN, ValueProblem, number_text, render, wiki_safe
+from app.products.values import ValueProblem, number_text, render, wiki_safe
 
 _TOP_LEVEL = set(IDENTITY) | {
     "fields",
@@ -36,14 +37,9 @@ _TOP_LEVEL = set(IDENTITY) | {
     "notes",
     "skus",
     "schema_version",
+    "document_status",
     "revisions",
     "source_conflicts",
-}
-_SOURCE_KEYS = ("source_id", "url", "checked_at", "locator", "applies_to", "kind")
-_VOLUME_METHOD = {
-    "external_box": "외형 기준",
-    "internal": "내부 기준",
-    "manufacturer_stated": "제조사 표기",
 }
 # Conflicting model-defining facts must never be downgraded by client metadata.
 CORE_FIELDS = {
@@ -99,142 +95,6 @@ AMBIGUOUS_ALIASES = frozenset({"통구리", "폼디", "엣지", "엣지와이파
 
 def _issue(code: str, message: str, **extra) -> dict:
     return {"code": code, "message": message, **extra}
-
-
-def _is_unknown(value) -> bool:
-    return value is None or (isinstance(value, dict) and value.get("state") == UNKNOWN)
-
-
-def _check_sources(record: dict) -> tuple[dict, list[dict]]:
-    errors, sources = [], {}
-    for index, source in enumerate(record.get("sources", [])):
-        path = f"$.sources[{index}]"
-        errors.extend(source_errors(source, path))
-        if source["source_id"] in sources:
-            errors.append(
-                _issue(
-                    "duplicate_source",
-                    "출처 ID가 중복됩니다.",
-                    path=path + ".source_id",
-                    expected="unique source_id",
-                )
-            )
-        else:
-            sources[source["source_id"]] = source
-    return sources, errors
-
-
-def _check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> list[dict]:
-    if _is_unknown(value):
-        return []
-    path = "$" + (name if name.startswith("[") else "." + name)
-    ids = value.get("source_ids", [])
-    if spec.get("major") and not ids:
-        return [
-            _issue(
-                "missing_source",
-                f"'{name}'에 출처 ID가 없음",
-                field=name,
-                path=path + ".source_ids",
-                expected="non-empty source_ids",
-            )
-        ]
-    problems = []
-    from app.products.normalize import identity_key
-
-    for source_id in ids:
-        source = sources.get(source_id)
-        if source is None:
-            problems.append(
-                _issue(
-                    "unknown_source",
-                    f"출처 {source_id}가 sources에 없음",
-                    field=name,
-                    path=path + ".source_ids",
-                    expected="existing source_id",
-                )
-            )
-            continue
-        target = source["applies_to"]
-        if identity_key(target["model"]) != identity_key(record["model"]):
-            problems.append(
-                _issue(
-                    "model_conflict",
-                    "출처의 적용 모델이 기록과 다릅니다.",
-                    path=path,
-                    expected=record["model"],
-                    source_id=source_id,
-                )
-            )
-        for key in ("hardware_revision", "variant"):
-            if target.get(key) and identity_key(target[key]) != identity_key(record.get(key) or ""):
-                problems.append(
-                    _issue(
-                        "revision_conflict",
-                        "출처의 제품 버전/변형이 기록과 다릅니다.",
-                        path=path,
-                        expected=record.get(key),
-                        source_id=source_id,
-                        field=name,
-                    )
-                )
-        if source.get("read_status") == "failed":
-            problems.append(
-                _issue(
-                    "source_read_failed",
-                    "실패한 조회를 사실 근거로 사용할 수 없습니다.",
-                    path=path,
-                    expected="observed or client_reported source",
-                )
-            )
-    if spec["kind"] == "list":
-        for index, item in enumerate(value.get("items", [])):
-            if isinstance(item, dict):
-                problems.extend(
-                    _check_fact(
-                        f"{name}.items[{index}]",
-                        spec["item"],
-                        {"source_ids": ids, **item},
-                        sources,
-                        record,
-                    )
-                )
-    return problems
-
-
-def _configuration_text(configs: list[dict], keys: tuple[str, ...], labels: dict) -> str | None:
-    rows = []
-    for config in configs:
-        values = [
-            f"{labels[key]} {render({'kind':'quantity','unit':config[key]['unit']}, config[key])}"
-            for key in keys
-            if isinstance(config.get(key), dict) and "value" in config[key]
-        ]
-        if values:
-            context = f" ({config['condition']})" if config.get("condition") else ""
-            rows.append(f"{config['name']}{context}: {', '.join(values)}")
-    return "; ".join(rows) or None
-
-
-def _special_params(category: str, fields: dict, configs: list[dict]) -> dict[str, str]:
-    out: dict[str, str] = {}
-    if category == "case":
-        if isinstance(fields.get("volume"), dict) and "value" in fields["volume"]:
-            method = (fields.get("volume_method") or {}).get("value")
-            text = render({"kind": "quantity", "unit": "L"}, fields["volume"])
-            out["부피"] = f"{text} ({_VOLUME_METHOD[method]})" if method in _VOLUME_METHOD else text
-        if cpu := _configuration_text(
-            configs, ("cpu_cooler_max_height",), {"cpu_cooler_max_height": "최대"}
-        ):
-            out["CPU 높이"] = cpu
-        gpu = _configuration_text(
-            configs,
-            ("gpu_max_length", "gpu_max_thickness"),
-            {"gpu_max_length": "길이", "gpu_max_thickness": "두께"},
-        )
-        if gpu:
-            out["GPU 크기"] = gpu
-    return out
 
 
 def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") -> dict:
@@ -352,7 +212,7 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
     for config in configs:
         for name, spec in schema.get("configurations", {}).items():
             unit_defaults(config.get(name), spec)
-    sources, errors = _check_sources(record)
+    sources, errors = check_sources(record)
     warnings, changes, unmapped, infobox = [], [], [], {}
     unsupported = sorted(key for key in record if key not in _TOP_LEVEL)
     unsupported += sorted(f"fields.{key}" for key in fields if key not in schema["fields"])
@@ -401,7 +261,7 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
             for item in value.get("items", []):
                 if isinstance(item, dict) and spec["item"].get("unit") and "state" not in item:
                     item.setdefault("unit", spec["item"]["unit"])
-        errors.extend(_check_fact(name, spec, value, sources, record))
+        errors.extend(check_fact(name, spec, value, sources, record))
         try:
             text = render(spec, value)
             for number_key in ("size", "max_thickness") if spec["kind"] == "mount" else ():
@@ -472,7 +332,7 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
             or record["variant"],
         }
         errors.extend(
-            _check_fact(f"skus[{index}]", {"major": True, "kind": "text"}, sku, sources, sku_scope)
+            check_fact(f"skus[{index}]", {"major": True, "kind": "text"}, sku, sources, sku_scope)
         )
         if category == "ram":
             for key in ("capacity_gb", "voltage_v"):
@@ -485,8 +345,19 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
         from app.products.memory import infobox_fields
 
         infobox.update({key: wiki_safe(value) for key, value in infobox_fields(record).items()})
-    for param, text in _special_params(category, valid_fields, valid_configs).items():
+    for param, text in conditional_infobox_fields(category, valid_fields, valid_configs).items():
         infobox[param] = wiki_safe(text)
+    if not errors:
+        from app.products.projection import PARAMETER, infobox_projection
+
+        infobox["문서 상태"] = record.get("document_status", "production")
+        infobox[PARAMETER] = infobox_projection(
+            category,
+            valid_fields,
+            valid_configs,
+            infobox,
+            record.get("document_status", "production"),
+        )
     revision_sections = []
     names, scopes = set(), set()
     from app.products.normalize import identity_key

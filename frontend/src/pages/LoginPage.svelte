@@ -30,8 +30,8 @@
 <main class="login-page">
   <section class="login-panel">
     <BrandLogo />
-    <h1>AI Extension 로그인</h1>
-    <p class="lede">SFF Wiki 계정으로 문서 생성 도구에 접속합니다.</p>
+    <h1>SFFWiki 문서 작업실 로그인</h1>
+    <p class="lede">SFFWiki 계정으로 비공개 문서 초안을 검토하고 관리합니다.</p>
 
     {#if error}
       <div class="notice error" role="alert">{error}</div>

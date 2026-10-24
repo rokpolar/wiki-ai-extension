@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core import keys
+from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.redis import get_redis
@@ -51,7 +52,7 @@ class RegistrationLimitMiddleware:
             and scope.get("method") == "POST"
         ):
             try:
-                check_client_registration(Request(scope))
+                await run_sync(check_client_registration, Request(scope))
             except ApiError as exc:
                 error = "temporarily_unavailable" if exc.status_code == 503 else "slow_down"
                 response = JSONResponse(

@@ -5,8 +5,8 @@ Wants=ollama.service
 
 [Service]
 Type=oneshot
-EnvironmentFile=-/home/ubuntu/projects/wiki_ai_extension/ops/utilization-target.conf
-ExecStart=/home/ubuntu/projects/wiki_ai_extension/ops/ollama-warm.sh
+EnvironmentFile=-/opt/sffwiki/current/ops/utilization-target.conf
+ExecStart=/opt/sffwiki/current/ops/ollama-warm.sh
 RemainAfterExit=yes
 TimeoutStartSec=600
 

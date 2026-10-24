@@ -10,16 +10,9 @@ import { api } from "./api.js";
 const STYLE_LINK_ID = "wiki-vector-header-styles";
 const SHIELD_STYLE_ID = "wiki-vector-app-shield";
 const APP_SHIELD_CSS = `
-.app-shell {
-  display: grid !important;
-  grid-template-columns: var(--rail-width, 12.5rem) minmax(0, 1fr) !important;
-}
-.wiki-rail { display: flex !important; visibility: visible !important; opacity: 1 !important; }
-.wiki-rail .side-nav { display: grid !important; visibility: visible !important; opacity: 1 !important; }
-@media (max-width: 860px) and (orientation: portrait) {
-  .app-shell { display: block !important; grid-template-columns: none !important; }
-  .wiki-rail .side-nav { display: none !important; }
-}`;
+.app-shell { min-width: 0 !important; }
+.wiki-rail, .wiki-rail .side-nav { visibility: visible !important; opacity: 1 !important; }
+`;
 
 let payloadPromise = null;
 

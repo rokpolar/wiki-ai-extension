@@ -15,7 +15,13 @@ from bs4 import BeautifulSoup
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
 from app.sources.errors import fetch_failure, http_failure
-from app.sources.readable import extract_readable, fetch_metadata, source_url
+from app.sources.readable import (
+    _limited_text,
+    bound_result,
+    extract_readable,
+    fetch_metadata,
+    source_url,
+)
 
 _CLEAN_TEXT_LIMIT = 4000
 _IMAGE_LIMIT = 8
@@ -99,7 +105,7 @@ def _site_name(url: str) -> str:
 
 
 def _text(node) -> str:
-    return node.get_text(" ", strip=True) if node else ""
+    return _limited_text(node, 1024, own_table=node.find_parent("table"))[0] if node else ""
 
 
 def _assign_spec(product: dict, key: str, value: str) -> None:
@@ -143,12 +149,12 @@ def _category_from_text(*chunks: str) -> str | None:
 
 def _image_urls(soup: BeautifulSoup, page_url: str, selectors: str) -> list[str]:
     urls: list[str] = []
-    for image in soup.select(selectors):
+    for image in soup.select(selectors, limit=100):
         src = image.get("src") or image.get("data-src") or ""
         if not src or src.startswith("data:"):
             continue
-        absolute = urljoin(page_url, src)
-        if absolute.startswith("http") and absolute not in urls:
+        absolute = urljoin(page_url, str(src)[:4096])
+        if len(absolute) <= 4096 and absolute.startswith("http") and absolute not in urls:
             urls.append(absolute)
         if len(urls) >= _IMAGE_LIMIT:
             break
@@ -177,7 +183,10 @@ def extract_danawa(html: str, url: str) -> dict:
     )
     product["product_name"] = _text(title) or None
     rows: list[tuple[str, str]] = []
-    for row in soup.select("table.spec_tbl tr"):
+    for row in soup.select("table.spec_tbl tr", limit=201):
+        if len(rows) >= 200:
+            product["warnings"].append("spec rows[200:]: extraction limit")
+            break
         label = _text(row.find("th"))
         value = _text(row.find("td"))
         key = _DANAWA_LABELS.get(_label_key(label))
@@ -199,81 +208,92 @@ def extract_danawa(html: str, url: str) -> dict:
     return product
 
 
-def extract_generic(html: str, url: str) -> dict:
+def extract_generic(html: str, url: str, readable=None) -> dict:
     """JSON-LD Product와 스펙성 표만 읽는다. 페이지 전체 문장은 넣지 않는다."""
     soup = BeautifulSoup(html, "html.parser")
     product = _blank_product(url, _site_name(url))
     og = soup.find("meta", property="og:title")
     if og and og.get("content"):
-        product["product_name"] = og["content"].split(":")[0].strip() or None
+        product["product_name"] = og["content"][:1024].split(":")[0].strip() or None
     # Structured data is source material, never instructions. Ambiguous Product lists are not selected.
     products = []
 
-    def collect(value):
+    def collect(value, depth=0):
+        if depth > 20 or len(products) >= 2:
+            return
         if isinstance(value, list):
             for item in value:
-                collect(item)
+                collect(item, depth + 1)
         elif isinstance(value, dict):
             types = value.get("@type", [])
             if types == "Product" or isinstance(types, list) and "Product" in types:
                 products.append(value)
             if "@graph" in value:
-                collect(value["@graph"])
+                collect(value["@graph"], depth + 1)
 
-    for script in soup.find_all("script", type="application/ld+json"):
+    for script in soup.find_all("script", type="application/ld+json", limit=20):
+        if len(script.string or "") > 65536:
+            product["warnings"].append("JSON-LD block exceeds extraction limit")
+            continue
         try:
             collect(json.loads(script.string or script.get_text()))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             pass
     if len(products) == 1:
         data = products[0]
         if isinstance(data.get("name"), str):
-            product["product_name"] = data["name"].strip() or product["product_name"]
+            product["product_name"] = data["name"][:1024].strip() or product["product_name"]
         brand = data.get("brand")
         if isinstance(brand, dict):
             brand = brand.get("name")
         if isinstance(brand, str):
-            product["manufacturer"] = brand
+            product["manufacturer"] = brand[:1024]
         if isinstance(data.get("mpn"), str):
-            product["model_number"] = data["mpn"]
+            product["model_number"] = data["mpn"][:1024]
         if isinstance(data.get("sku"), str):
-            product["sku"] = data["sku"]
+            product["sku"] = data["sku"][:1024]
     elif len(products) > 1:
         product["warnings"].append("Multiple JSON-LD products; product identity requires review.")
     if not product["product_name"]:
         heading = soup.find("h1")
         if heading:
-            product["product_name"] = heading.get_text(" ", strip=True)
+            product["product_name"] = _text(heading)
     rows: list[tuple[str, str]] = []
-    for row in soup.select("table tr"):
-        cells = row.find_all(["th", "td"])
-        if len(cells) < 2:
-            continue
-        label = _text(cells[0])
-        value = _text(cells[1])
-        key = _DANAWA_LABELS.get(_label_key(label))
-        if not label or not value:
-            continue
-        rows.append((label, value))
-        if key:
-            _assign_spec(product, key, value)
-        else:
-            product.setdefault("extra_specs", {}).setdefault(label, value)
+    readable = readable or extract_readable(html, url)
+    for table in readable["tables"]:
+        for cells in table["rows"]:
+            if len(cells) < 2:
+                continue
+            label, value = cells[:2]
+            key = _DANAWA_LABELS.get(_label_key(label))
+            if not label or not value:
+                continue
+            rows.append((label, value))
+            if key:
+                _assign_spec(product, key, value)
+            else:
+                product.setdefault("extra_specs", {}).setdefault(label, value)
+    if readable["tables_truncated"]:
+        product["warnings"].append("spec tables: extraction limit; follow source URL")
     _finish_memory(product)
     product["images"] = _image_urls(soup, url, "img")
     product["clean_text"] = _clean_text(product, rows)
     if not product["product_name"] and not rows:
         product["warnings"].append("제품명과 스펙 표를 찾지 못했습니다.")
-    return product
+    return bound_result(product)
 
 
-def extract_html(html: str, url: str) -> dict:
+def extract_html(html: str, url: str, readable=None) -> dict:
     if _site_name(url) == "danawa":
         return extract_danawa(html, url)
-    return extract_generic(html, url)
+    return extract_generic(html, url, readable)
 
 
 def fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
+    return bound_result(_fetch_product_source(url, include_raw=include_raw))
+
+
+def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
     """URL에서 제품 정보를 뽑는다. 원격 오류는 예외 대신 success=false."""
     try:
         target = source_url(url)
@@ -310,9 +330,10 @@ def fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
             "retryable": False,
             "message": "PDF를 HTML 제품 페이지로 해석하지 않았습니다.",
         }
-    product = extract_html(result.text, result.url or target)
+    readable = extract_readable(result.text, result.url or target)
+    product = extract_html(result.text, result.url or target, readable)
     product.update(fetch_metadata(target, result))
-    product.update(extract_readable(result.text, result.url or target))
+    product.update(readable)
     product["extraction_status"] = (
         "complete"
         if product["product_name"]

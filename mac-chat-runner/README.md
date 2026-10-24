@@ -1,10 +1,10 @@
-# Mac Firefox seed draft runner
+# Mac Firefox seed draft/publish runner
 
 ChatGPT Work에서 실행하려면 [Work 자동화 안내](../docs/work-automation.md)를 따른다.
 `export_work.py --state ... --output ...`으로 기존 장부의 pending 제품만 옮길 수 있다.
 아래 Firefox 실행기는 일반 Chat용이며 Work 실행과 동시에 같은 제품을 처리하지 않는다.
 
-Firefox의 로그인된 ChatGPT와 연결된 SFFWiki MCP를 사용해 Excel seed를 한 제품씩 조사한다. 신규 문서는 비공개 초안으로 저장하고, 서버가 허용한 계정은 기존 제품 문서를 자동 수정·게시한다. 현재 seed 목록에는 105개 제품이 있다.
+Firefox의 로그인된 ChatGPT와 연결된 SFFWiki MCP를 사용해 Excel seed를 한 제품씩 조사한다. 새 실행은 `--mode draft|publish --account ACCOUNT_ID --wiki WIKI_ID`를 명시한다. draft는 신규·기존 제품 모두 비공개 초안으로 저장하고, publish는 서버 정책이 허용한 신규·기존 문서를 게시한다.
 
 ```text
 Python 실행기 (127.0.0.1:8765)
@@ -19,14 +19,14 @@ Python 실행기 (127.0.0.1:8765)
 
 `draft_reported`는 실제 MCP 응답에서 Record/Draft 저장과 Preview 완료를 확인했다는 뜻이다. 위키에 게시됐다는 뜻은 아니다. 서버 형식 검증과 출처 사실의 독립 검증도 구분한다.
 
-`published`는 기존 문서 수정이 실제 위키 revision으로 확인됐다는 뜻이며, 결과에 `revision_id`가 있어야 한다. 검토 GUI에서 초안과 게시 완료를 구분한다.
+`published`는 신규·기존 문서 게시가 실제 위키 revision으로 확인됐다는 뜻이며, 결과에 `revision_id`가 있어야 한다. 검토 GUI에서 초안과 게시 완료를 구분한다.
 
 ## 준비
 
 1. 로그인된 Firefox에서 SFFWiki MCP를 사용할 수 있어야 한다.
 2. 로컬 MCP 연결은 `0.6.0` 서버와 `2026-10-20.1` 스키마·정책을 제공해야 한다.
 3. Excel 파일의 `Seed products` 시트를 사용한다. 실행기는 원본 파일을 변경하지 않고 파일 해시와 행별 ID를 기록한다.
-4. 기존 문서 자동 수정을 사용할 계정의 `get_profile.account_id`를 서버 `PLUGIN_AUTOMATION_EDIT_ACCOUNTS`에 설정한다. 신규 문서는 비공개 초안으로 남는다.
+4. 기존 문서 자동 수정을 사용할 계정의 `get_profile.account_id`를 서버 `PLUGIN_AUTOMATION_EDIT_ACCOUNTS`에 설정한다. 게시 가능 범위는 서버 정책이 결정하며 실행의 고정 모드를 넘어서지 않는다.
 
 제품 제목과 정체는 제조사·전체 모델을 기본으로 한다. 여러 버전은 같은 문서의 V1·V2 문단과 비교표로 구분하며, Record의 revisions에 버전별 출처·사양을 저장한다. 색상별 SKU나 버전 미기재만으로 문서를 나누거나 보류하지 않는다. 기존 위키의 잘못된 모델 설명은 공식 자료로 고친다. 같은 버전·조건의 공식 사양끼리 충돌하면 검토를 유지한다. 케이스 용적만으로 적격성을 제외하지 않는다.
 
@@ -37,10 +37,10 @@ Python 실행기 (127.0.0.1:8765)
 먼저 실행 목록을 고정해 파일 경로, 행 수와 seed 파일 해시를 확인한다.
 
 ```sh
-python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/seed-run.json --prepare-only
+python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/seed-run.json --mode draft --account ACCOUNT_ID --wiki WIKI_ID --prepare-only
 ```
 
-목록을 확인한 뒤 같은 state 경로로 실행한다. 이어서 실행할 때는 새 state 파일을 만들지 않는다.
+목록을 확인한 뒤 같은 state 경로로 실행한다. mode·계정·wiki·run key·policy/schema version·prompt version과 각 행의 실제 prompt 및 SHA-256을 원장에 고정한다. 재개는 원장에 저장된 prompt를 사용하며 입력 모드·계정·wiki 변경은 거부한다. 이어서 실행할 때는 새 state 파일을 만들지 않는다.
 
 ```sh
 python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/seed-run.json
@@ -69,6 +69,8 @@ python3 mac-chat-runner/runner.py --status --state mac-chat-runner/var/seed-run.
 - 저장 단계가 확인되면 `get_product_draft_status`로 서버 체크포인트를 대조하고 다음 단계부터 재개한다. 이미 저장된 Record/Draft를 중복 생성하지 않는다.
 - 확장 기능을 다시 로드한 뒤에는 이전에 선택한 탭과 실행 기록의 상태를 확인한다. 불확실한 전송 상태가 있으면 자동으로 재개하지 않는다.
 
+모드가 없는 과거 원장은 `intent_migration_required`로 정지한다. 의도와 계정·wiki를 확인한 뒤 `--state ... --migrate-legacy --mode draft|publish --account ACCOUNT_ID --wiki WIKI_ID`로 명시적으로 기록한다. 전송 중이었거나 결과가 불확실한 행은 migration 뒤에도 `needs_review`이며 다시 전송하지 않는다. 검토 GUI는 고정 모드·계정·wiki와 prompt version을 표시한다.
+
 ## 검토 GUI
 
 로컬 실행 기록을 읽기 전용으로 보려면 다음을 실행하고 `http://127.0.0.1:8766/`을 연다.
@@ -92,3 +94,9 @@ node --test mac-chat-runner/tests/*.test.cjs
 ```
 
 HTTP 테스트는 loopback 임시 포트 권한이 필요하다. 자동화 로직은 `ledger.py`, 프롬프트는 `prompts.py`, 통신은 `transport.py`, 실행 옵션은 `runner.py`에 있다.
+
+
+Codex 구독 CLI 병렬 실행은 [실행기 문서](../docs/codex-collection-runner.md)를 따른다.
+새 실행의 `--mode draft|publish`는 필수이며 승인된 수집·게시 요청은 `--mode publish`다.
+작업 모델은 `gpt-6.1-sol`로 고정하고 체크포인트에 기록한다. 별도 유료 모델 API나 예약 작업은 만들지 않는다.
+불확실한 쓰기는 읽기 전용 `get_product_submission`으로 확인하고 다른 실행 폴더에서도 제품 hold를 유지한다.

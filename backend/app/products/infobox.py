@@ -4,11 +4,12 @@ Callers own validation and escaping. This module never turns an extract into a R
 """
 
 from app.products.schema import CATEGORIES
+from app.products.values import render
 
 GPU_COMPOSITE_PARAMS = ("크기", "메모리")
 # These parameters are identities, an image action, or generated filter metadata.
 # They are not specifications to search for on a manufacturer's product page.
-NON_SPEC_PARAMS = frozenset({"이름", "제조사", "사진", "SKU 사양"})
+NON_SPEC_PARAMS = frozenset({"이름", "제조사", "사진", "SKU 사양", "정규화 사양", "문서 상태"})
 
 
 def category_for_template(template_name: str) -> str | None:
@@ -39,6 +40,7 @@ def template_params(category: str) -> list[str]:
         params.append("읽기/쓰기 속도")
     if category == "ram":
         params.append("SKU 사양")
+    params.extend(["정규화 사양", "문서 상태"])
     return params
 
 
@@ -118,3 +120,45 @@ def rendered_infobox(category: str, fields: dict[str, str]) -> dict[str, str]:
         if speeds:
             result["읽기/쓰기 속도"] = " / ".join(speeds)
     return result
+
+
+_VOLUME_METHOD = {
+    "external_box": "외형 기준",
+    "internal": "내부 기준",
+    "manufacturer_stated": "제조사 표기",
+}
+
+
+def _configuration_text(configs: list[dict], keys: tuple[str, ...], labels: dict) -> str | None:
+    rows = []
+    for config in configs:
+        values = [
+            f"{labels[key]} {render({'kind':'quantity','unit':config[key]['unit']}, config[key])}"
+            for key in keys
+            if isinstance(config.get(key), dict) and "value" in config[key]
+        ]
+        if values:
+            context = f" ({config['condition']})" if config.get("condition") else ""
+            rows.append(f"{config['name']}{context}: {', '.join(values)}")
+    return "; ".join(rows) or None
+
+
+def conditional_infobox_fields(category: str, fields: dict, configs: list[dict]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if category == "case":
+        if isinstance(fields.get("volume"), dict) and "value" in fields["volume"]:
+            method = (fields.get("volume_method") or {}).get("value")
+            text = render({"kind": "quantity", "unit": "L"}, fields["volume"])
+            out["부피"] = f"{text} ({_VOLUME_METHOD[method]})" if method in _VOLUME_METHOD else text
+        if cpu := _configuration_text(
+            configs, ("cpu_cooler_max_height",), {"cpu_cooler_max_height": "최대"}
+        ):
+            out["CPU 높이"] = cpu
+        gpu = _configuration_text(
+            configs,
+            ("gpu_max_length", "gpu_max_thickness"),
+            {"gpu_max_length": "길이", "gpu_max_thickness": "두께"},
+        )
+        if gpu:
+            out["GPU 크기"] = gpu
+    return out

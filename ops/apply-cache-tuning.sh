@@ -2,17 +2,23 @@
 # Apply 24GB cache profile (wiki + AI/filter extensions).
 set -euo pipefail
 
-if [[ "$(id -u)" -ne 0 ]]; then
-  echo "Run as root: sudo $0"
-  exit 1
-fi
-
 OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
-source "$(cd "${OPS_DIR}/../../lib" && pwd)/paths.sh"
+source "${OPS_DIR}/common.sh"
 TARGET_FILE="${OPS_DIR}/utilization-target.conf"
 # shellcheck disable=SC1090
 source "${TARGET_FILE}"
+ops_require_root
+if [[ "${SFFWIKI_DRY_RUN:-0}" == 1 ]]; then
+  ops_wiki up -d mariadb opensearch sffwiki
+  if [[ "${SFFWIKI_PROFILE}" == full ]]; then
+    ops_start_ai
+  else
+    ops_ai stop -t 20 api plugin registration_worker beat redis
+  fi
+  exit 0
+fi
+
 
 log() { echo "[apply-cache-tuning] $*"; }
 
@@ -186,8 +192,7 @@ for _ in $(seq 1 45); do
 done
 
 log "Recreating extension stacks (Redis + API; retired AI document worker excluded)"
-cd "${AI_EXTENSION_DIR}"
-docker compose up -d --force-recreate redis api
+if [[ "${SFFWIKI_PROFILE}" == full ]]; then ops_start_ai; fi
 cd "${FILTER_EXTENSION_DIR}"
 docker compose up -d --force-recreate redis filter_api
 cd "${REFURB_EXTENSION_DIR}"

@@ -3,8 +3,20 @@
 from __future__ import annotations
 
 import time
+import logging
 
-from cache import cache_delete, cache_get, cache_set
+from cache import cache_get, cache_set
+from build_guard import BuildBusy, distributed_build
+from projection import (
+    HIDDEN_FIELDS,
+    read_projection,
+    CONTRACT,
+    is_test_document,
+    public_product_document,
+)
+import hashlib
+import threading
+from contextlib import contextmanager
 from config import settings
 from facets import (
     NAME_PARAMS,
@@ -15,6 +27,7 @@ from facets import (
     item_attributes,
 )
 from mediawiki_read import (
+    IncompleteWikiResponse,
     build_page_url,
     count_ns0_transclusions,
     fetch_wikitext_batch,
@@ -30,11 +43,40 @@ from memory_specs import SKU_FIELDS, enrich_fields, sku_attributes
 from overrides_loader import load_override
 from template_parse import parse_template_fields
 
-_GROUPS_KEY = "filter:v2:groups"
+_LOGGER = logging.getLogger(__name__)
+_GROUPS_KEY = "filter:v4:groups"
+# Fixed-size lock table and bounded worker slots avoid unbounded per-title state.
+_BUILD_LOCKS = [threading.Lock() for _ in range(32)]
+_BUILD_SLOTS = threading.BoundedSemaphore(2)
+_GROUPS_LOCK = threading.Lock()
+
+
+@contextmanager
+def _build_slot():
+    if not _BUILD_SLOTS.acquire(timeout=1):
+        raise BuildBusy("필터 빌드가 진행 중입니다. 잠시 후 다시 시도하세요.")
+    try:
+        yield
+    finally:
+        _BUILD_SLOTS.release()
+
+
+def _stale(cached, reason=None):
+    return {
+        **cached,
+        "stale": True,
+        "refresh_error": getattr(reason, "code", "WIKI_ERROR"),
+        **(
+            {"refresh_error_detail": str(reason)}
+            if isinstance(reason, IncompleteWikiResponse)
+            else {}
+        ),
+        "age_seconds": max(0, int(time.time()) - cached.get("built_at", 0)),
+    }
 
 
 def _group_key(template: str) -> str:
-    return f"filter:v2:group:{template}"
+    return f"filter:v4:group:{template}"
 
 
 # ---------------------------------------------------------------------------
@@ -46,7 +88,7 @@ def _has_image_param(td: dict | None) -> bool:
     return find_image_field(td, set()) is not None
 
 
-def list_part_groups(force: bool = False) -> list[dict]:
+def _list_part_groups(force: bool = False) -> list[dict]:
     """부품군(틀) 목록을 반환한다. 캐시 우선."""
     if not force:
         cached = cache_get(_GROUPS_KEY)
@@ -83,7 +125,21 @@ def list_part_groups(force: bool = False) -> list[dict]:
 
     groups.sort(key=lambda g: g["label"].casefold())
     cache_set(_GROUPS_KEY, {"groups": groups, "built_at": int(time.time())})
+    cache_set(
+        _GROUPS_KEY + ":lastgood", {"groups": groups}, ttl=settings.STALE_CACHE_TTL_SEC
+    )
     return groups
+
+
+def list_part_groups(force: bool = False) -> list[dict]:
+    with _GROUPS_LOCK:
+        try:
+            return _list_part_groups(force)
+        except Exception:
+            cached = cache_get(_GROUPS_KEY + ":lastgood")
+            if cached and not force:
+                return cached["groups"]
+            raise
 
 
 # ---------------------------------------------------------------------------
@@ -94,14 +150,40 @@ def list_part_groups(force: bool = False) -> list[dict]:
 def _gather_titles(template: str, accepted: set[str]) -> list[str]:
     titles: list[str] = []
     seen: set[str] = set()
-    for name in [template, *(accepted - {template})]:
-        for title in list_pages_using_template(name, settings.MAX_PAGES_PER_GROUP):
+    names = [template, *sorted(accepted - {template})]
+    limit = settings.MAX_PAGES_PER_GROUP
+    for position, name in enumerate(names):
+        for title in list_pages_using_template(name, limit):
             if title not in seen:
                 seen.add(title)
                 titles.append(title)
-        if len(titles) >= settings.MAX_PAGES_PER_GROUP:
-            break
-    return titles[: settings.MAX_PAGES_PER_GROUP]
+                if len(titles) > limit:
+                    raise IncompleteWikiResponse(
+                        f"Group {template!r} exceeds the {limit} page limit across aliases"
+                    )
+        if len(titles) == limit and position < len(names) - 1:
+            raise IncompleteWikiResponse(
+                f"Group {template!r} reached the {limit} page limit with unread template aliases"
+            )
+    return titles
+
+
+def _default_currency(items):
+    from collections import Counter
+
+    counts = Counter(
+        m["currency"]
+        for item in items
+        for m in item["money"].values()
+        if m["currency"] != "UNKNOWN"
+    )
+    if "KRW" in counts:
+        return "KRW"
+    return (
+        min(counts, key=lambda currency: (-counts[currency], currency))
+        if counts
+        else None
+    )
 
 
 def build_group_index(template: str) -> dict:
@@ -116,10 +198,15 @@ def build_group_index(template: str) -> dict:
     raw_items: list[dict] = []
     for title in titles:
         wt = wikitext_map.get(title)
+        if wt is None:
+            raise RuntimeError(f"Partial wiki response: missing page {title}")
         if not wt:
             continue
         fields = parse_template_fields(wt, accepted)
         if fields is None:
+            continue
+        # Explicit fixtures only: never hide a real model merely containing "test".
+        if not public_product_document(title, wt) or is_test_document(fields, wt):
             continue
         skus, sku_status = (
             sku_attributes(fields) if template.casefold() == "dram" else ([], None)
@@ -154,7 +241,7 @@ def build_group_index(template: str) -> dict:
     td_params = (td or {}).get("params", {})
     spec_fields: list[dict] = []
     for field in _candidate_fields(td, raw_items):
-        if field == image_field or field in NAME_PARAMS:
+        if field == image_field or field in NAME_PARAMS or field in HIDDEN_FIELDS:
             continue
         if ov_fields.get(field, {}).get("widget") == "hidden":
             continue
@@ -190,6 +277,8 @@ def build_group_index(template: str) -> dict:
                 "num": attrs["num"],
                 "tags": attrs["tags"],
                 "values": attrs["values"],
+                "money": attrs["money"],
+                "configurations": attrs["configurations"],
                 "spec": spec,
                 **(
                     {"skus": it["skus"], "sku_status": it["sku_status"]}
@@ -216,24 +305,70 @@ def build_group_index(template: str) -> dict:
         "items": items,
         "total": len(items),
         "card": card,
-        "built_at": int(time.time()),
-        "format_version": 2,
+        "built_at": time.time(),
+        "format_version": 3,
+        "stale": False,
+        "fresh_for_seconds": settings.CACHE_TTL_SEC,
+        "stale_for_seconds": settings.STALE_CACHE_TTL_SEC,
+        "price_currencies": sorted(
+            {
+                m["currency"]
+                for item in items
+                for m in item["money"].values()
+                if m["currency"] != "UNKNOWN"
+            }
+        ),
+        "default_currency": _default_currency(items),
+        "configuration_fields": sorted(
+            {
+                definition["param"] + "." + axis
+                if definition["kind"] == "dimensions"
+                else definition["param"]
+                for it in raw_items
+                if (data := read_projection(it["fields"]))
+                for definition in CONTRACT["categories"][data["category"]][
+                    "configurations"
+                ].values()
+                if definition.get("param")
+                for axis in (definition.get("axes") or [""])
+            }
+        ),
         "sku_fields": list(SKU_FIELDS) if template.casefold() == "dram" else [],
     }
 
 
 def get_group_index(template: str, force: bool = False) -> dict:
-    """부품군 인덱스를 캐시 우선으로 반환한다."""
+    """Singleflight builds publish a complete replacement and preserve last good."""
     key = _group_key(template)
     if not force:
         cached = cache_get(key)
         if cached:
             return cached
-    index = build_group_index(template)
-    cache_set(key, index)
-    return index
+    lock = _BUILD_LOCKS[
+        int(hashlib.sha256(template.encode()).hexdigest(), 16) % len(_BUILD_LOCKS)
+    ]
+    started = time.time()
+    with lock:
+        # Concurrent refresh callers reuse the build that just completed.
+        cached = cache_get(key)
+        if cached and (not force or cached.get("built_at", 0) >= started):
+            return cached
+        try:
+            with _build_slot(), distributed_build(template) as verify_lease:
+                index = build_group_index(template)
+                verify_lease()
+                cache_set(key + ":lastgood", index, ttl=settings.STALE_CACHE_TTL_SEC)
+                cache_set(key, index)
+                return index
+        except Exception as exc:
+            if isinstance(exc, IncompleteWikiResponse):
+                _LOGGER.warning("Filter group %r build rejected: %s", template, exc)
+            cached = cached or cache_get(key + ":lastgood")
+            if cached and not force:
+                return _stale(cached, exc)
+            raise
 
 
 def refresh_group(template: str) -> dict:
-    cache_delete(_group_key(template))
+    # Never delete the old snapshot before a replacement has succeeded.
     return get_group_index(template, force=True)

@@ -1,0 +1,18 @@
+# 운영 프로필과 상태 점검
+
+모든 lifecycle·백업 스크립트는 `ops/common.sh`와 선택적 `/etc/sffwiki/operations.conf`를 사용합니다. `operations.conf.example`을 기준으로 경로를 지정하고 소유자 root, 모드 0600으로 보호하세요. 현재 운영의 가입 승인은 비활성 상태이며 기본값 `AUTO_APPROVAL_ENABLED=false`를 유지합니다. Compose의 `registration` 프로필도 기본 기동에서 제외됩니다.
+
+기본 `SFFWIKI_PROFILE=full`은 위키와 API·MCP·Redis 및 필터 API·Redis를 유지합니다. `startup-prep.sh`는 두 Extension 스택의 필요한 서비스를 다시 시작한 뒤 readiness를 확인하며, 실패하면 성공으로 보고하지 않습니다. AI의 `COMPOSE_PROJECT_NAME` 기본값은 `wiki_ai_extension`, 필터의 독립된 `FILTER_COMPOSE_PROJECT_NAME` 기본값은 `wiki_filter_extension`입니다. 기존 필터 배포에서 다른 프로젝트 이름을 사용했다면 operations.conf에 그 이름을 지정하세요. `wiki-only`는 두 Extension 스택을 기동하지 않는 명시적 위키 전용 유지보수 모드입니다. 튜닝 설치기는 이 모드에서만 AI 서비스를 중지하며 restart policy를 `no`로 바꾸지 않습니다. 가입 승인 worker·beat는 `AUTO_APPROVAL_ENABLED=true`를 명시한 경우에만 기동·필수 상태 점검에 포함합니다. 애플리케이션의 실제 승인 기능 `.env` 변경도 별도 승인한 rollout에서 수행하세요.
+
+```bash
+SFFWIKI_DRY_RUN=1 bash ops/startup-prep.sh
+SFFWIKI_PROFILE=wiki-only SFFWIKI_DRY_RUN=1 bash ops/install-server-tuning.sh
+```
+
+배포 경로는 `/opt/sffwiki/current` 하나로 통일합니다. 배포할 release 디렉터리에서 `sudo bash ops/install-release-path.sh`를 실행하면 이 링크만 원자적으로 교체합니다. cron·systemd·통합 백업 설정은 이 경로를 사용합니다. 저장소 밖 `lib/paths.sh`는 필요하지 않습니다. 기존 cron 주기와 timer의 실행 시각은 유지하며 새로운 스케줄은 추가하지 않습니다. 운영에 이미 맞춤화된 cron·timer가 있다면 주기는 보존하고 실행 경로만 current로 갱신하세요. `install-release-path.sh` 자체는 스케줄이나 컨테이너를 변경하지 않습니다.
+
+`/livez`는 프로세스 응답만 확인합니다. API·MCP `/readyz`는 Redis ping, 읽기 전용 SQLite 필수 테이블·마이그레이션, URL 설정을 확인하고 준비되지 않으면 HTTP 503을 반환합니다. 위키·모델 호출이나 DB 생성·마이그레이션은 하지 않습니다. 신규 볼륨은 승인된 배포 과정에서 먼저 기존 schema 초기화·마이그레이션을 수행해야 합니다. Compose와 `health-check.sh`는 readyz를 사용하며 필수 컨테이너 부재·중지와 HTTP 실패를 실패 처리합니다. 필터 `/readyz` 역시 Redis·위키 설정을 확인합니다.
+
+필터 갱신은 loopback의 `POST /api/refresh`에만 보냅니다. 보호된 operations.conf의 `FILTER_REFRESH_TOKEN`을 필터 backend `.env`와 일치시키세요. `filter-refresh.sh`는 권한 0600 임시 curl 설정 파일로 Bearer 토큰을 전달하므로 argv·로그에 토큰을 넣지 않습니다. 일부 그룹 실패 또는 완료 수 불일치는 exit 1입니다. 기존 분당 cron과 서버 측 갱신 제한은 유지합니다.
+
+`nginx-main-routes.conf.example`은 기존 위키 server 블록 안에 넣을 경로 예시입니다. 공개 필터 refresh를 차단하고 일반 로그인 본문을 16KiB로 제한합니다. 전용 MCP 호스트에는 `nginx-chatgpt-plugin.conf.example`의 OAuth 로그인 16KiB 제한과 스트리밍 프록시 설정을 적용합니다. 실제 nginx 설정 검사·서비스 reload·배포는 별도 운영 작업입니다.

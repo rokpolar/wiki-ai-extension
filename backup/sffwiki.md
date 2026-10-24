@@ -12,13 +12,13 @@
 | 파일 시스템 | `filesystem.tar.gz` — `LocalSettings.php`, `images/`, `extensions/` |
 | (선택) XML | `wiki.xml.gz` — `dumpBackup.php --full` (`WITH_XML_DUMP=1`) |
 
-저장 위치 기본값: `/var/backups/sffwiki/YYYY-MM-DD_HHMM/`
+저장 위치 기본값: `/var/backups/sffwiki/YYYY-MM-DD_HHMMSS.random/`
 
 ## 1. 설정
 
 ```bash
 cd /home/ubuntu/projects/sffwiki_docker
-cp /home/ubuntu/projects/wiki_ai_extension/backup/sffwiki.env.example backup.env
+cp /opt/sffwiki/current/backup/sffwiki.env.example backup.env
 chmod 600 backup.env
 # backup.env 에서 MYSQL_PASSWORD 등 확인 (docker-compose.yml 과 동일)
 ```
@@ -27,7 +27,7 @@ chmod 600 backup.env
 
 ```bash
 docker compose up -d
-sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/wiki-backup.sh
+sudo /opt/sffwiki/current/backup/scripts/wiki-backup.sh
 ls -la /var/backups/sffwiki/latest/
 ```
 
@@ -36,7 +36,7 @@ ls -la /var/backups/sffwiki/latest/
 **권장 (MediaWiki + AI Extension 통합):**
 
 ```bash
-sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/install-daily-backup.sh
+sudo /opt/sffwiki/current/backup/scripts/install-daily-backup.sh
 ```
 
 - 타이머: 매일 05:10 (±10분 랜덤 지연)
@@ -47,7 +47,7 @@ sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/install-daily-backup
 **위키만 단독 (레거시):**
 
 ```bash
-sudo /home/ubuntu/projects/wiki_ai_extension/backup/scripts/install-backup-timer.sh
+sudo /opt/sffwiki/current/backup/scripts/install-backup-timer.sh
 ```
 
 ## 4. 복원 요약

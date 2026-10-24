@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -81,6 +83,19 @@ class ApprovalState:
                     created_at REAL NOT NULL,
                     FOREIGN KEY(post_no) REFERENCES approval_posts(post_no)
                 );
+                CREATE TABLE IF NOT EXISTS approval_attempts (
+                    attempt_id TEXT PRIMARY KEY, post_no INTEGER NOT NULL,
+                    username TEXT NOT NULL, prior_groups TEXT NOT NULL,
+                    status TEXT NOT NULL, detail_json TEXT NOT NULL,
+                    created_at REAL NOT NULL, updated_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS approval_attempt_post
+                    ON approval_attempts(post_no, created_at);
+                CREATE TABLE IF NOT EXISTS approval_events (
+                    event_id INTEGER PRIMARY KEY, post_no INTEGER NOT NULL,
+                    action TEXT NOT NULL, operator TEXT NOT NULL,
+                    detail_json TEXT NOT NULL, created_at REAL NOT NULL
+                );
                 """
             )
 
@@ -96,7 +111,7 @@ class ApprovalState:
             connection.execute(
                 """
                 INSERT INTO metadata(key, value) VALUES('gallery_cursor', ?)
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                ON CONFLICT(key) DO UPDATE SET value = CAST(MAX(CAST(metadata.value AS INTEGER),CAST(excluded.value AS INTEGER)) AS TEXT)
                 """,
                 (str(post_no),),
             )
@@ -145,7 +160,7 @@ class ApprovalState:
                 SET status = 'queued', next_retry_at = NULL, updated_at = ?
                 WHERE post_no = ?
                   AND (
-                    status = 'discovered'
+                    status IN ('discovered', 'uncertain')
                     OR (status = 'retry' AND next_retry_at <= ?)
                   )
                 """,
@@ -159,7 +174,7 @@ class ApprovalState:
             rows = connection.execute(
                 """
                 SELECT post_no FROM approval_posts
-                WHERE status = 'discovered'
+                WHERE status IN ('discovered', 'uncertain')
                    OR (status = 'retry' AND next_retry_at <= ?)
                 ORDER BY post_no ASC LIMIT ?
                 """,
@@ -173,7 +188,7 @@ class ApprovalState:
                 """
                 UPDATE approval_posts
                 SET status = 'running', attempts = attempts + 1, updated_at = ?
-                WHERE post_no = ? AND status IN ('queued', 'discovered', 'retry')
+                WHERE post_no = ? AND status IN ('queued', 'discovered', 'retry', 'uncertain')
                 """,
                 (time.time(), post_no),
             )
@@ -199,7 +214,15 @@ class ApprovalState:
         *,
         wiki_username: str | None = None,
     ) -> None:
-        if status not in {"rejected", "private", "dry_run", "approved", "failed"}:
+        if status not in {
+            "rejected",
+            "private",
+            "dry_run",
+            "approved",
+            "failed",
+            "uncertain",
+            "needs_review",
+        }:
             raise ValueError(f"unsupported terminal status: {status}")
         with self._connection() as connection:
             connection.execute(
@@ -246,6 +269,106 @@ class ApprovalState:
                 (post_no,),
             ).fetchone()
             return (row["dc_uid"], row["wiki_username"]) if row else None
+
+    def begin_attempt(self, post_no: int, username: str, groups) -> dict:
+        now = time.time()
+        attempt_id = "approval_" + uuid.uuid4().hex
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            existing = connection.execute(
+                "SELECT * FROM approval_attempts WHERE post_no=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                (post_no,),
+            ).fetchone()
+            if existing and existing["status"] in {"writing", "uncertain", "confirmed"}:
+                return dict(existing)
+            connection.execute(
+                "INSERT INTO approval_attempts VALUES (?,?,?,?,?,?,?,?)",
+                (
+                    attempt_id,
+                    post_no,
+                    username,
+                    json.dumps(list(groups)),
+                    "writing",
+                    "{}",
+                    now,
+                    now,
+                ),
+            )
+        return {
+            "attempt_id": attempt_id,
+            "post_no": post_no,
+            "username": username,
+            "prior_groups": json.dumps(list(groups)),
+            "status": "writing",
+            "created_at": now,
+        }
+
+    def latest_attempt(self, post_no: int) -> dict | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM approval_attempts WHERE post_no=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                (post_no,),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def update_attempt(self, attempt_id: str, status: str, detail: dict) -> None:
+        if status not in {"uncertain", "confirmed", "needs_review"}:
+            raise ValueError("invalid_approval_attempt_status")
+        with self._connection() as connection:
+            connection.execute(
+                "UPDATE approval_attempts SET status=?,detail_json=?,updated_at=? WHERE attempt_id=?",
+                (status, json.dumps(detail, ensure_ascii=False), time.time(), attempt_id),
+            )
+
+    def promote_dry_run(self, post_no: int, *, operator: str, reason: str) -> bool:
+        if not operator.strip() or not reason.strip():
+            raise ValueError("operator_and_reason_required")
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT status FROM approval_posts WHERE post_no=?", (post_no,)
+            ).fetchone()
+            if row is None:
+                raise ValueError("approval_post_not_found")
+            if row[0] != "dry_run":
+                if connection.execute(
+                    "SELECT 1 FROM approval_events WHERE post_no=? AND action='promote_dry_run'",
+                    (post_no,),
+                ).fetchone():
+                    return False
+                raise ValueError("dry_run_required")
+            connection.execute(
+                "INSERT INTO approval_events(post_no,action,operator,detail_json,created_at) VALUES (?,?,?,?,?)",
+                (
+                    post_no,
+                    "promote_dry_run",
+                    operator,
+                    json.dumps({"reason": reason, "previous_status": "dry_run"}),
+                    time.time(),
+                ),
+            )
+            connection.execute(
+                "UPDATE approval_posts SET status='discovered',next_retry_at=NULL,updated_at=? WHERE post_no=?",
+                (time.time(), post_no),
+            )
+            return True
+
+    def scan_checkpoint(self) -> dict | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT value FROM metadata WHERE key='gallery_scan'"
+            ).fetchone()
+            return json.loads(row[0]) if row else None
+
+    def save_scan(self, value: dict | None) -> None:
+        with self._connection() as connection:
+            if value is None:
+                connection.execute("DELETE FROM metadata WHERE key='gallery_scan'")
+            else:
+                connection.execute(
+                    "INSERT INTO metadata VALUES ('gallery_scan',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (json.dumps(value),),
+                )
 
     def recover_stale(self, stale_after_seconds: int = 900) -> int:
         cutoff = time.time() - stale_after_seconds

@@ -16,6 +16,7 @@
   "get_photo_backfill": "220cb7d26ca6dc2272079e77b6d4ceec4f42e6a0ed45c335dbaf6022999971c4",
   "get_product_draft_status": "bb4a530a6154c76c86835002255fc61ce5bfb431f9ad2cc77e0774ba67f1d4d5",
   "get_product_schema": "523191a765f59e7902b105c71309d38b50cfa854071ce76d8d2c1fecbcf62e8a",
+  "get_product_submission": "d617925761cbe8c4d4c67ae0fafffc0e7802cb235cf6285a7f5ae5af956c7540",
   "get_profile": "ca43f67e8a79c56413c2932a924f9ee29820806d01c5848d7ec0ccf1219c77d0",
   "get_single_product_workflow": "8896a7e6da27258019faeda77be4c6752ef1a339d4f02a7b97915bc43394951a",
   "get_templatedata_proposal": "c65c05bdc7a96637e6716b08b8115a8dcea9cfb40cbfa24e4a422cc1d4b5f344",

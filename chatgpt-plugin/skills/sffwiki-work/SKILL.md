@@ -37,7 +37,7 @@ provisioned before publishing HDD documents.
    for the explicit product. Set publication_intent="publish" for an authorized collection
    run or "draft" for an explicit draft request; keep that value on every retry/resume. Reuse one run_key across this invocation and retain preparation_id.
    It returns account, duplicate matches, the current wiki text/revision, saved
-   checkpoints and contract `2026-10-23.1`. Policy is included once per run, schema
+   checkpoints and contract `2026-10-24.1`. Policy is included once per run, schema
    once per category. Do not separately call get_profile, workflow, policy, schema,
    matching or status tools when the response already contains that information.
    A lost preparation response uses the same arguments; include_contract=true only

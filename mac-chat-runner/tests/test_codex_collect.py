@@ -3,6 +3,7 @@
 import fcntl
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -11,12 +12,14 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("codex_collect", ROOT / "codex_collect.py")
+SPEC = importlib.util.spec_from_file_location(
+    "codex_collect", ROOT / "codex_collect.py"
+)
 collect = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(collect)
 
 
-def tool(name, payload):
+def tool(name, payload, arguments=None):
     return {
         "type": "item.completed",
         "item": {
@@ -24,14 +27,16 @@ def tool(name, payload):
             "server": "sffwiki",
             "tool": name,
             "status": "completed",
-            "arguments": {"idempotency_key": "exact-key"},
+            "arguments": arguments or {},
             "result": {"content": [{"type": "text", "text": json.dumps(payload)}]},
         },
     }
 
 
 class FakeEngine:
-    def __init__(self, *, credit=False, malformed=False, draft=False, no_revision=False):
+    def __init__(
+        self, *, credit=False, malformed=False, draft=False, no_revision=False
+    ):
         self.credit = credit
         self.malformed = malformed
         self.draft = draft
@@ -44,10 +49,21 @@ class FakeEngine:
     def local_preflight(self):
         return {"codex_login": "chatgpt"}
 
-    def invoke(self, directory, prompt, session_id, on_event, *, preflight=False):
+    def invoke(
+        self, directory, prompt, session_id, on_event, *, preflight=False, deadline=None
+    ):
         directory.mkdir(parents=True, exist_ok=True)
         if preflight:
-            on_event(tool("get_profile", {"username": "TestUser"}))
+            on_event(
+                tool(
+                    "get_profile",
+                    {
+                        "username": "TestUser",
+                        "account_id": "account-1",
+                        "wiki_id": "https://wiki.test",
+                    },
+                )
+            )
             collect.atomic_json(
                 directory / "final.json",
                 {
@@ -62,17 +78,69 @@ class FakeEngine:
             self.calls.append((directory, prompt, session_id))
             self.active += 1
             self.max_active = max(self.max_active, self.active)
-        on_event({"type": "thread.started", "thread_id": session_id or f"session-{index}"})
+        on_event(
+            {"type": "thread.started", "thread_id": session_id or f"session-{index}"}
+        )
         try:
             if self.credit:
                 self.barrier.wait(timeout=2)
                 if index == 0:
-                    on_event({"type": "error", "message": "Workspace credits exhausted"})
+                    on_event(
+                        {"type": "error", "message": "Workspace credits exhausted"}
+                    )
                     return 1
                 time.sleep(0.08)
             else:
                 time.sleep(0.02)
+            if prompt.startswith("RECOVERY ONLY"):
+                collect.atomic_json(
+                    directory / "final.json",
+                    {
+                        "outcome": "blocked",
+                        "reason": "Unknown write requires inspection",
+                        "photo_status": "pending",
+                    },
+                )
+                return 0
+            product = json.loads(
+                re.search(r"Process exactly ONE product: (.+)\.", prompt)[1]
+            )
+            run_key, mode = re.search(
+                r"Run key: ([^;]+); immutable publication intent/mode: (\w+)", prompt
+            ).groups()
+            preparation = {
+                "product_id": f"product-{index}",
+                "preparation_id": f"prep-{index}",
+                "account_id": "account-1",
+                "wiki_id": "https://wiki.test",
+                "run_key": run_key,
+                "publication_intent": mode,
+                "product": {**product, "product_id": f"product-{index}"},
+                "contract_version": collect.CONTRACT,
+                "policy_hash": "policy-hash",
+                "schema_hash": "schema-hash",
+            }
+            on_event(
+                tool(
+                    "prepare_product",
+                    preparation,
+                    {**product, "run_key": run_key, "publication_intent": mode},
+                )
+            )
+            submission_args = {
+                "preparation_id": preparation["preparation_id"],
+                "idempotency_key": "exact-key",
+                "mode": mode,
+            }
+            receipt = {
+                **{k: v for k, v in preparation.items() if k != "product"},
+                "request_hash": collect.request_hash(submission_args),
+                "mode": mode,
+                "idempotency_key": "exact-key",
+                "revision_id": None if self.no_revision or self.draft else index + 1,
+            }
             payload = {
+                "receipt": receipt,
                 "product_id": f"product-{index}",
                 "draft_id": f"draft-{index}",
                 "content_action": "created",
@@ -82,8 +150,10 @@ class FakeEngine:
             if self.draft:
                 payload["outcome"] = "draft_reported"
             else:
-                payload.update(published=True, revision_id=None if self.no_revision else index + 1)
-            on_event(tool("submit_product", payload))
+                payload.update(
+                    published=True, revision_id=None if self.no_revision else index + 1
+                )
+            on_event(tool("submit_product", payload, submission_args))
             if self.malformed:
                 (directory / "final.json").write_text("I published everything!")
             else:
@@ -101,6 +171,89 @@ class FakeEngine:
                 self.active -= 1
 
 
+class MultipleDeliveries(FakeEngine):
+    """An old confirmed response must not settle a newer uncertain delivery."""
+
+    def __init__(self, *, recover_second=False):
+        super().__init__()
+        self.recover_second = recover_second
+        self.recoveries = 0
+
+    def invoke(self, directory, prompt, session_id, on_event, **kwargs):
+        if prompt.startswith("RECOVERY ONLY"):
+            self.recoveries += 1
+            directory.mkdir(parents=True, exist_ok=True)
+            self.recovery_prompt = prompt
+            on_event(
+                tool(
+                    "get_product_submission",
+                    self.first_result,
+                    {
+                        k: self.first_args[k]
+                        for k in ("preparation_id", "idempotency_key")
+                    },
+                )
+            )
+            if self.recover_second:
+                on_event(
+                    tool(
+                        "get_product_submission",
+                        self.second_result,
+                        {
+                            k: self.second_args[k]
+                            for k in ("preparation_id", "idempotency_key")
+                        },
+                    )
+                )
+                # Out-of-order A after B must preserve B's photo/content counters.
+                on_event(
+                    tool(
+                        "get_product_submission",
+                        self.first_result,
+                        {
+                            k: self.first_args[k]
+                            for k in ("preparation_id", "idempotency_key")
+                        },
+                    )
+                )
+            collect.atomic_json(
+                directory / "final.json",
+                {"outcome": "published", "reason": "", "photo_status": "included"},
+            )
+            return 0
+
+        def split(event):
+            on_event(event)
+            if event.get("item", {}).get("tool") != "submit_product":
+                return
+            self.first_result = collect.tool_payload(event["item"])
+            self.first_args = event["item"]["arguments"]
+            self.second_args = {
+                **self.first_args,
+                "idempotency_key": "second-key",
+                "body_wikitext": "enriched body",
+            }
+            self.second_result = {
+                **self.first_result,
+                "revision_id": 2,
+                "receipt": {
+                    **self.first_result["receipt"],
+                    "revision_id": 2,
+                    "idempotency_key": "second-key",
+                    "request_hash": collect.request_hash(self.second_args),
+                },
+                "content_action": "enriched",
+                "photo": {"included": False, "verified": True},
+            }
+            started = tool("submit_product", {}, self.second_args)
+            started["type"] = "item.started"
+            started["item"]["status"] = "in_progress"
+            on_event(started)
+            on_event(event)  # Duplicate completion of A, after B's write began.
+
+        return super().invoke(directory, prompt, session_id, split, **kwargs)
+
+
 class CollectionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -108,7 +261,8 @@ class CollectionTests(unittest.TestCase):
         self.workspace = Path(self.temp.name)
         self.run_dir = self.workspace / "run"
         self.products = [
-            {"category": "cpu", "manufacturer": "AMD", "model": f"CPU {i}"} for i in range(8)
+            {"category": "cpu", "manufacturer": "AMD", "model": f"CPU {i}"}
+            for i in range(8)
         ]
 
     def runner(self, engine, **kwargs):
@@ -126,7 +280,9 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(report["data_saved"], 8)
         self.assertEqual(report["content_actions"]["created"], 8)
         self.assertEqual(len({x[0].parent.name for x in engine.calls}), 8)
-        self.assertTrue(all("publication intent/mode: publish" in x[1] for x in engine.calls))
+        self.assertTrue(
+            all("publication intent/mode: publish" in x[1] for x in engine.calls)
+        )
         for directory, _, _ in engine.calls:
             self.assertTrue((directory / "submission-input.json").exists())
 
@@ -138,7 +294,9 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(len(engine.calls), 3)  # no queued new subprocess after fatal
         self.assertEqual(report["published_with_revision"], 2)
         self.assertIn("Workspace", report["halt_reason"])
-        interrupted = [j for j in runner.state["jobs"].values() if j["status"] == "interrupted"]
+        interrupted = [
+            j for j in runner.state["jobs"].values() if j["status"] == "interrupted"
+        ]
         self.assertEqual(len(interrupted), 1)
         session = interrupted[0]["session_id"]
         next_engine = FakeEngine()
@@ -147,7 +305,8 @@ class CollectionTests(unittest.TestCase):
         done = resumed.run()
         self.assertEqual(len(next_engine.calls), 6)
         self.assertEqual(sum(call[2] == session for call in next_engine.calls), 1)
-        self.assertEqual(done["published_with_revision"], 8)
+        self.assertEqual(done["published_with_revision"], 7)
+        self.assertEqual(done["counts"]["blocked"], 1)
         self.assertEqual(resumed.state["mode"], "publish")
 
     def test_resume_cannot_change_intent_or_original_product_input(self):
@@ -179,8 +338,9 @@ class CollectionTests(unittest.TestCase):
         engine = FakeEngine(malformed=True)
         runner = self.runner(engine)
         runner.setup(resume=True)
-        self.assertEqual(runner.run()["published_with_revision"], 1)
+        self.assertEqual(runner.run()["published_with_revision"], 0)
         self.assertEqual(engine.calls[0][2], "session-0")
+        self.assertTrue(engine.calls[0][1].startswith("RECOVERY ONLY"))
 
     def test_no_session_unknown_outcome_is_not_relaunched(self):
         runner = self.runner(FakeEngine())
@@ -248,7 +408,9 @@ class CollectionTests(unittest.TestCase):
         self.assertTrue(engine.local_preflight()["sffwiki_configured"])
         seen = []
         directory = self.workspace / "attempt"
-        self.assertEqual(engine.invoke(directory, "exact prompt", "saved-session", seen.append), 0)
+        self.assertEqual(
+            engine.invoke(directory, "exact prompt", "saved-session", seen.append), 0
+        )
         command = json.loads((directory / "command.json").read_text())
         self.assertIn("resume", command)
         self.assertIn("saved-session", command)
@@ -275,6 +437,607 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(selected, [product])
         with self.assertRaises(ValueError):
             collect.read_products(path, limit=0)
+
+    def test_receipts_from_other_assignments_and_unprepared_calls_are_rejected(self):
+        for field in (
+            "product_id",
+            "preparation_id",
+            "idempotency_key",
+            "run_key",
+            "mode",
+            "account_id",
+            "wiki_id",
+            "publication_intent",
+            "request_hash",
+            "policy_hash",
+            "schema_hash",
+            "contract_version",
+        ):
+            with self.subTest(field=field):
+
+                class Wrong(FakeEngine):
+                    def invoke(
+                        inner, directory, prompt, session_id, on_event, **kwargs
+                    ):
+                        def corrupt(event):
+                            item = event.get("item", {})
+                            if item.get("tool") == "submit_product":
+                                payload = collect.tool_payload(item)
+                                payload["receipt"][field] = "other"
+                                event = tool(
+                                    "submit_product", payload, item["arguments"]
+                                )
+                            on_event(event)
+
+                        return super(Wrong, inner).invoke(
+                            directory, prompt, session_id, corrupt, **kwargs
+                        )
+
+                runner = self.runner(Wrong())
+                runner.root = self.workspace / field
+                runner.workspace = runner.root
+                runner.setup(self.products[:1])
+                self.assertEqual(runner.run()["published_with_revision"], 0)
+                self.assertIn(
+                    "receipt",
+                    next(iter(runner.state["jobs"].values()))["evidence_error"],
+                )
+
+    def test_resume_refuses_changed_profile_before_dispatch(self):
+        runner = self.runner(FakeEngine())
+        runner.setup(self.products[:1])
+        runner.run()
+
+        class Changed(FakeEngine):
+            def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
+                def change(event):
+                    if event.get("item", {}).get("tool") == "get_profile":
+                        event = tool(
+                            "get_profile",
+                            {"account_id": "other", "wiki_id": "https://wiki.test"},
+                        )
+                    on_event(event)
+
+                return super(Changed, inner).invoke(
+                    directory, prompt, session_id, change, **kwargs
+                )
+
+        resumed = self.runner(Changed())
+        resumed.setup(resume=True)
+        self.assertIn("account/wiki", resumed.run()["halt_reason"])
+        self.assertEqual(resumed.engine.calls, [])
+
+    def test_child_partial_stdout_and_term_ignoring_descendant_are_bounded(self):
+        executable = self.workspace / "hung-codex"
+        executable.write_text(
+            f"#!{sys.executable}\n" + "import os, signal, subprocess, sys, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "child=subprocess.Popen([sys.executable, '-c', 'import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(60)'])\n"
+            "print('partial', end='', flush=True)\n"
+            "time.sleep(60)\n"
+        )
+        executable.chmod(0o700)
+        engine = collect.CodexEngine(
+            self.workspace,
+            str(executable),
+            product_timeout=0.4,
+            idle_timeout=0.2,
+            term_timeout=0.1,
+            kill_timeout=0.1,
+        )
+        started = time.monotonic()
+        directory = self.workspace / "hung"
+        with self.assertRaises(collect.InvocationTimeout):
+            engine.invoke(directory, "prompt", None, lambda event: None)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertEqual(
+            json.loads((directory / "interruption.json").read_text())["write_outcome"],
+            "unknown",
+        )
+        self.assertFalse(engine.processes)
+
+    def test_local_preflight_commands_have_finite_deadline(self):
+        executable = self.workspace / "hung-local"
+        executable.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(60)\n")
+        executable.chmod(0o700)
+        engine = collect.CodexEngine(
+            self.workspace,
+            str(executable),
+            local_timeout=0.1,
+            term_timeout=0.1,
+            kill_timeout=0.1,
+        )
+        import subprocess
+
+        with self.assertRaises(subprocess.TimeoutExpired):
+            engine.local_preflight()
+
+    def test_uncertain_delivery_holds_product_across_separate_run_directories(self):
+        class Lost(FakeEngine):
+            def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
+                def lose(event):
+                    if event.get("item", {}).get("tool") == "submit_product":
+                        item = dict(event["item"], status="in_progress", result={})
+                        on_event({"type": "item.started", "item": item})
+                        raise collect.InvocationTimeout("response_lost")
+                    on_event(event)
+
+                return super(Lost, inner).invoke(
+                    directory, prompt, session_id, lose, **kwargs
+                )
+
+        runner = self.runner(Lost())
+        runner.setup(self.products[:1])
+        self.assertEqual(runner.run()["counts"], {"unknown": 1})
+        other = self.runner(FakeEngine())
+        other.root = self.workspace / "different-run"
+        other.setup(self.products[:1])
+        self.assertEqual(other.run()["counts"], {"blocked": 1})
+        self.assertEqual(other.engine.calls, [])
+        held = json.loads(
+            runner._hold_path(collect.key_for(self.products[0])).read_text()
+        )
+        self.assertEqual(held["run_key"], runner.state["run_key"])
+        self.assertEqual(list(held["submission_keys"]), ["exact-key"])
+
+    def test_recovery_read_restores_exact_receipt_without_any_submit_replay(self):
+        class Recover(FakeEngine):
+            def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
+                if prompt.startswith("RECOVERY ONLY"):
+                    inner.recovery_prompt = prompt
+                    directory.mkdir(parents=True, exist_ok=True)
+                    on_event(
+                        tool(
+                            "get_product_submission",
+                            inner.original,
+                            {
+                                "preparation_id": inner.args["preparation_id"],
+                                "idempotency_key": inner.args["idempotency_key"],
+                            },
+                        )
+                    )
+                    collect.atomic_json(
+                        directory / "final.json",
+                        {
+                            "outcome": "published",
+                            "reason": "",
+                            "photo_status": "included",
+                        },
+                    )
+                    return 0
+
+                def underspecify(event):
+                    if event.get("item", {}).get("tool") == "submit_product":
+                        inner.original = collect.tool_payload(event["item"])
+                        inner.args = event["item"]["arguments"]
+                        old = {
+                            k: v for k, v in inner.original.items() if k != "receipt"
+                        }
+                        on_event(tool("submit_product", old, inner.args))
+                        return
+                    on_event(event)
+
+                return super(Recover, inner).invoke(
+                    directory, prompt, session_id, underspecify, **kwargs
+                )
+
+        runner = self.runner(Recover())
+        runner.setup(self.products[:1])
+        report = runner.run()
+        self.assertEqual(report["published_with_revision"], 1)
+        self.assertEqual(report["data_saved"], 1)
+        self.assertEqual(report["photo_inclusion_verified"], 1)
+        self.assertEqual(len(runner.engine.calls), 1)
+        self.assertIn("get_product_submission", runner.engine.recovery_prompt)
+        self.assertFalse(runner._hold_path(collect.key_for(self.products[0])).exists())
+
+    def test_duplicate_completion_event_is_counted_once(self):
+        class Duplicate(FakeEngine):
+            def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
+                def duplicate(event):
+                    on_event(event)
+                    if event.get("item", {}).get("tool") == "submit_product":
+                        on_event(event)
+
+                return super(Duplicate, inner).invoke(
+                    directory, prompt, session_id, duplicate, **kwargs
+                )
+
+        runner = self.runner(Duplicate())
+        runner.setup(self.products[:1])
+        report = runner.run()
+        self.assertEqual(report["published_with_revision"], 1)
+        self.assertEqual(report["photo_inclusion_verified"], 1)
+        self.assertEqual(
+            len(next(iter(runner.state["jobs"].values()))["submissions"]), 1
+        )
+
+    def test_invalid_revisions_cannot_inflate_any_verified_counter(self):
+        for revision in (True, False, 0, -1, "1", 1.0):
+            with self.subTest(revision=revision):
+
+                class Invalid(FakeEngine):
+                    def invoke(
+                        inner, directory, prompt, session_id, on_event, **kwargs
+                    ):
+                        def invalid(event):
+                            if event.get("item", {}).get("tool") == "submit_product":
+                                payload = collect.tool_payload(event["item"])
+                                payload["revision_id"] = payload["receipt"][
+                                    "revision_id"
+                                ] = revision
+                                event = tool(
+                                    "submit_product",
+                                    payload,
+                                    event["item"]["arguments"],
+                                )
+                            on_event(event)
+
+                        return super(Invalid, inner).invoke(
+                            directory, prompt, session_id, invalid, **kwargs
+                        )
+
+                runner = self.runner(Invalid())
+                runner.root = (
+                    self.workspace / f"revision-{type(revision).__name__}-{revision}"
+                )
+                runner.workspace = runner.root
+                runner.setup(self.products[:1])
+                report = runner.run()
+                self.assertEqual(
+                    (
+                        report["published_with_revision"],
+                        report["photo_inclusion_verified"],
+                        report["data_saved"],
+                    ),
+                    (0, 0, 0),
+                )
+
+    def test_draft_mode_rejects_even_self_consistent_publication_receipt(self):
+        runner = self.runner(FakeEngine())
+        runner.setup(self.products[:1], mode="draft")
+        report = runner.run()
+        self.assertEqual(report["published_with_revision"], 0)
+        self.assertEqual(report["data_saved"], 0)
+        self.assertEqual(report["photo_inclusion_verified"], 0)
+
+    def test_verified_success_survives_child_timeout_after_receipt(self):
+        class TimeoutAfterSuccess(FakeEngine):
+            def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
+                code = super(TimeoutAfterSuccess, inner).invoke(
+                    directory, prompt, session_id, on_event, **kwargs
+                )
+                if not kwargs.get("preflight"):
+                    raise collect.InvocationTimeout("wall_deadline")
+                return code
+
+        runner = self.runner(TimeoutAfterSuccess())
+        runner.setup(self.products[:1])
+        report = runner.run()
+        self.assertEqual(report["published_with_revision"], 1)
+        self.assertEqual(report["data_saved"], 1)
+        self.assertFalse(runner._hold_path(collect.key_for(self.products[0])).exists())
+
+    def test_frozen_prompt_and_model_survive_runner_upgrade(self):
+        runner = self.runner(FakeEngine())
+        runner.setup(self.products[:1])
+        runner.run()
+        key, job = next(iter(runner.state["jobs"].items()))
+        original = job["prompt"]
+        runner._new_prompt = lambda *args: "NEW UNAPPROVED INSTRUCTIONS"
+        self.assertEqual(runner.prompt(key, job), original)
+        self.assertEqual(runner.state["model"], "gpt-6.1-sol")
+        job["prompt"] += "changed"
+        with self.assertRaisesRegex(ValueError, "hash mismatch"):
+            runner.prompt(key, job)
+        runner.state["model"] = "gpt-5.6-sol"
+        runner.save()
+        with self.assertRaisesRegex(ValueError, "worker model"):
+            self.runner(FakeEngine()).setup(resume=True)
+
+    def test_no_output_continuous_output_and_closed_stdout_hangs_are_bounded(self):
+        modes = {
+            "silent": "time.sleep(60)",
+            "continuous": "while True: print('noise', flush=True); time.sleep(0.005)",
+            "closed": "os.close(1); time.sleep(60)",
+        }
+        for name, body in modes.items():
+            with self.subTest(name=name):
+                executable = self.workspace / f"hang-{name}"
+                executable.write_text(
+                    f"#!{sys.executable}\nimport os,time\n" + body + "\n"
+                )
+                executable.chmod(0o700)
+                engine = collect.CodexEngine(
+                    self.workspace,
+                    str(executable),
+                    product_timeout=0.3,
+                    idle_timeout=10 if name == "continuous" else 0.12,
+                    term_timeout=0.05,
+                    kill_timeout=0.05,
+                )
+                started = time.monotonic()
+                directory = self.workspace / f"hang-output-{name}"
+                with self.assertRaises(collect.InvocationTimeout):
+                    engine.invoke(directory, "prompt", None, lambda event: None)
+                self.assertLess(time.monotonic() - started, 1.5)
+                interruption = json.loads((directory / "interruption.json").read_text())
+                if name == "continuous":
+                    self.assertEqual(interruption["reason"], "wall_deadline")
+                self.assertFalse(engine.processes)
+
+    def test_preflight_has_own_total_deadline(self):
+        executable = self.workspace / "hang-preflight"
+        executable.write_text(
+            f"#!{sys.executable}\nimport time\nwhile True: print('noise',flush=True); time.sleep(0.005)\n"
+        )
+        executable.chmod(0o700)
+        engine = collect.CodexEngine(
+            self.workspace,
+            str(executable),
+            preflight_timeout=0.15,
+            product_timeout=10,
+            idle_timeout=10,
+            term_timeout=0.05,
+            kill_timeout=0.05,
+        )
+        started = time.monotonic()
+        with self.assertRaises(collect.InvocationTimeout):
+            engine.invoke(
+                self.workspace / "preflight-hung",
+                "prompt",
+                None,
+                lambda event: None,
+                preflight=True,
+            )
+        self.assertLess(time.monotonic() - started, 1)
+
+    def test_complete_final_json_event_without_newline_is_drained(self):
+        executable = self.workspace / "final-event"
+        executable.write_text(
+            f"#!{sys.executable}\nimport json,time\nprint(json.dumps({{'type':'thread.started','thread_id':'last-event'}}), end='',flush=True)\n"
+        )
+        executable.chmod(0o700)
+        seen = []
+        engine = collect.CodexEngine(self.workspace, str(executable))
+        self.assertEqual(
+            engine.invoke(self.workspace / "last", "prompt", None, seen.append), 0
+        )
+        self.assertEqual(seen, [{"type": "thread.started", "thread_id": "last-event"}])
+
+    def test_legacy_completed_checkpoint_is_reconciled_and_never_blindly_counted(self):
+        runner = self.runner(FakeEngine())
+        runner.setup(self.products[:1])
+        key, job = next(iter(runner.state["jobs"].items()))
+        job.update(
+            status="published",
+            published=True,
+            revision_id=123,
+            data_saved=True,
+            photo_verified=True,
+            content_action="created",
+            session_id="legacy-session",
+            submissions=[{"published": True, "revision_id": 123}],
+        )
+        runner.save()
+        resumed = self.runner(FakeEngine())
+        resumed.setup(resume=True)
+        report = resumed.run()
+        self.assertEqual(report["published_with_revision"], 0)
+        self.assertEqual(report["data_saved"], 0)
+        self.assertEqual(report["photo_inclusion_verified"], 0)
+        self.assertTrue(resumed.engine.calls[0][1].startswith("RECOVERY ONLY"))
+        self.assertEqual(resumed.engine.calls[0][2], "legacy-session")
+        self.assertTrue(resumed._hold_path(key).exists())
+
+    def test_wrong_canonical_prepared_identity_and_unprepared_submission_are_rejected(
+        self,
+    ):
+        for skip in (False, True):
+            with self.subTest(skip=skip):
+
+                class InvalidPreparation(FakeEngine):
+                    def invoke(
+                        inner, directory, prompt, session_id, on_event, **kwargs
+                    ):
+                        def invalid(event):
+                            if event.get("item", {}).get("tool") == "prepare_product":
+                                if skip:
+                                    return
+                                payload = collect.tool_payload(event["item"])
+                                payload["product"]["model"] = "other model"
+                                event = tool(
+                                    "prepare_product",
+                                    payload,
+                                    event["item"]["arguments"],
+                                )
+                            on_event(event)
+
+                        return super(InvalidPreparation, inner).invoke(
+                            directory, prompt, session_id, invalid, **kwargs
+                        )
+
+                runner = self.runner(InvalidPreparation())
+                runner.root = self.workspace / f"bad-preparation-{skip}"
+                runner.workspace = runner.root
+                runner.setup(self.products[:1])
+                report = runner.run()
+                self.assertEqual(report["published_with_revision"], 0)
+                self.assertEqual(report["data_saved"], 0)
+
+    def test_real_child_success_just_before_deadline_is_durable(self):
+        executable = self.workspace / "success-then-hang"
+        event = {
+            "type": "item.completed",
+            "item": {"type": "message", "text": "server event captured"},
+        }
+        executable.write_text(
+            f"#!{sys.executable}\nimport time,json\ntime.sleep(0.15)\nprint({json.dumps(json.dumps(event))}, flush=True)\ntime.sleep(60)\n"
+        )
+        executable.chmod(0o700)
+        engine = collect.CodexEngine(
+            self.workspace,
+            str(executable),
+            product_timeout=1.0,
+            idle_timeout=10,
+            term_timeout=0.05,
+            kill_timeout=0.05,
+        )
+        seen = []
+        directory = self.workspace / "just-before"
+        with self.assertRaises(collect.InvocationTimeout):
+            engine.invoke(directory, "prompt", None, seen.append)
+        self.assertEqual(seen, [event])
+        self.assertIn("server event captured", (directory / "events.jsonl").read_text())
+
+    def test_confirmed_old_key_cannot_clear_new_uncertain_delivery_hold_or_counters(
+        self,
+    ):
+        engine = MultipleDeliveries()
+        runner = self.runner(engine)
+        runner.setup(self.products[:1])
+        report = runner.run()
+        self.assertEqual(report["counts"], {"unknown": 1})
+        self.assertEqual(
+            (
+                report["published_with_revision"],
+                report["data_saved"],
+                report["photo_inclusion_verified"],
+            ),
+            (0, 0, 0),
+        )
+        self.assertEqual(engine.recoveries, 1)
+        self.assertIn("second-key", engine.recovery_prompt)
+        job = next(iter(runner.state["jobs"].values()))
+        self.assertEqual(len(job["unresolved_submissions"]), 1)
+        self.assertEqual(
+            next(iter(job["unresolved_submissions"].values()))["idempotency_key"],
+            "second-key",
+        )
+        hold = runner._hold_path(collect.key_for(self.products[0]))
+        self.assertTrue(hold.exists())
+        self.assertEqual(
+            json.loads(hold.read_text())["unresolved_submissions"],
+            job["unresolved_submissions"],
+        )
+        other = self.runner(FakeEngine())
+        other.root = self.workspace / "other-run"
+        other.setup(self.products[:1])
+        self.assertEqual(other.run()["counts"], {"blocked": 1})
+        self.assertEqual(other.engine.calls, [])
+
+    def test_all_keys_must_reconcile_and_late_old_response_keeps_newest_counters(self):
+        engine = MultipleDeliveries(recover_second=True)
+        runner = self.runner(engine)
+        runner.setup(self.products[:1])
+        report = runner.run()
+        self.assertEqual(report["published_with_revision"], 1)
+        self.assertEqual(report["data_saved"], 1)
+        self.assertEqual(report["photo_inclusion_verified"], 0)
+        self.assertEqual(report["content_actions"]["enriched"], 1)
+        job = next(iter(runner.state["jobs"].values()))
+        self.assertEqual(job["revision_id"], 2)
+        self.assertEqual(job["unresolved_submissions"], {})
+        self.assertEqual(len(job["submissions"]), 2)
+        self.assertFalse(runner._hold_path(collect.key_for(self.products[0])).exists())
+
+    def test_legacy_global_confirmation_cannot_hide_an_unresolved_second_key(self):
+        runner = self.runner(MultipleDeliveries())
+        runner.setup(self.products[:1])
+        runner.run()
+        job = next(iter(runner.state["jobs"].values()))
+        for field in (
+            "unresolved_submissions",
+            "confirmed_deliveries",
+            "submission_sequence",
+        ):
+            job.pop(field, None)
+        job.update(status="published", published=True, write_outcome="confirmed")
+        runner.save()
+        resumed = self.runner(FakeEngine())
+        resumed.setup(resume=True)
+        report = resumed.run()
+        self.assertEqual(report["published_with_revision"], 0)
+        restored = next(iter(resumed.state["jobs"].values()))
+        self.assertEqual(len(restored["unresolved_submissions"]), 1)
+        self.assertEqual(
+            next(iter(restored["unresolved_submissions"].values()))["idempotency_key"],
+            "second-key",
+        )
+        self.assertTrue(resumed._hold_path(collect.key_for(self.products[0])).exists())
+
+    def test_product_and_real_reconciliation_child_share_one_absolute_deadline(self):
+        executable = self.workspace / "noisy-reconciliation"
+        executable.write_text(
+            f"#!{sys.executable}\nimport time\nwhile True: print('noise',flush=True); time.sleep(0.005)\n"
+        )
+        executable.chmod(0o700)
+        real_engine = collect.CodexEngine(
+            self.workspace,
+            str(executable),
+            product_timeout=0.8,
+            idle_timeout=10,
+            term_timeout=0.05,
+            kill_timeout=0.05,
+        )
+
+        class Partial(FakeEngine):
+            product_timeout = 0.8
+
+            def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
+                if kwargs.get("preflight"):
+                    self.assertNotIn("deadline", kwargs)
+                    return super(Partial, inner).invoke(
+                        directory, prompt, session_id, on_event, **kwargs
+                    )
+                inner.deadlines = getattr(inner, "deadlines", []) + [kwargs["deadline"]]
+                if prompt.startswith("RECOVERY ONLY"):
+                    return real_engine.invoke(
+                        directory, prompt, session_id, on_event, **kwargs
+                    )
+                time.sleep(0.4)
+
+                def underspecify(event):
+                    if event.get("item", {}).get("tool") == "submit_product":
+                        payload = collect.tool_payload(event["item"])
+                        payload.pop("receipt")
+                        event = tool(
+                            "submit_product", payload, event["item"]["arguments"]
+                        )
+                    on_event(event)
+
+                return super(Partial, inner).invoke(
+                    directory, prompt, session_id, underspecify, **kwargs
+                )
+
+        runner = self.runner(Partial())
+        runner.setup(self.products[:1])
+        started = time.monotonic()
+        report = runner.run()
+        elapsed = time.monotonic() - started
+        self.assertEqual(runner.engine.deadlines[0], runner.engine.deadlines[1])
+        self.assertGreater(elapsed, 0.75)
+        self.assertLess(elapsed, 1.1)  # Two fresh budgets would take >1.2 seconds.
+        self.assertEqual(report["counts"], {"unknown": 1})
+        self.assertTrue(runner._hold_path(collect.key_for(self.products[0])).exists())
+
+    def test_expired_product_deadline_does_not_start_reconciliation_process(self):
+        executable = self.workspace / "must-not-start"
+        marker = self.workspace / "spawned"
+        executable.write_text(
+            f"#!{sys.executable}\nfrom pathlib import Path\nPath({str(marker)!r}).touch()\n"
+        )
+        executable.chmod(0o700)
+        engine = collect.CodexEngine(self.workspace, str(executable))
+        with self.assertRaises(collect.InvocationTimeout):
+            engine.invoke(
+                self.workspace / "expired",
+                "prompt",
+                None,
+                lambda event: None,
+                deadline=time.monotonic() - 1,
+            )
+        self.assertFalse(marker.exists())
 
 
 if __name__ == "__main__":

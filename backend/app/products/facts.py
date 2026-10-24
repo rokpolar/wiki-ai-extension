@@ -1,0 +1,111 @@
+"""Validate source identity and provenance without rendering or changing facts."""
+
+from __future__ import annotations
+
+from app.products.contract import source_errors
+from app.products.values import UNKNOWN
+
+
+def _issue(code: str, message: str, **extra) -> dict:
+    return {"code": code, "message": message, **extra}
+
+
+def _is_unknown(value) -> bool:
+    return value is None or (isinstance(value, dict) and value.get("state") == UNKNOWN)
+
+
+def check_sources(record: dict) -> tuple[dict, list[dict]]:
+    errors, sources = [], {}
+    for index, source in enumerate(record.get("sources", [])):
+        path = f"$.sources[{index}]"
+        errors.extend(source_errors(source, path))
+        if source["source_id"] in sources:
+            errors.append(
+                _issue(
+                    "duplicate_source",
+                    "출처 ID가 중복됩니다.",
+                    path=path + ".source_id",
+                    expected="unique source_id",
+                )
+            )
+        else:
+            sources[source["source_id"]] = source
+    return sources, errors
+
+
+def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> list[dict]:
+    if _is_unknown(value):
+        return []
+    path = "$" + (name if name.startswith("[") else "." + name)
+    ids = value.get("source_ids", [])
+    if spec.get("major") and not ids:
+        return [
+            _issue(
+                "missing_source",
+                f"'{name}'에 출처 ID가 없음",
+                field=name,
+                path=path + ".source_ids",
+                expected="non-empty source_ids",
+            )
+        ]
+    problems = []
+    from app.products.normalize import identity_key
+
+    for source_id in ids:
+        source = sources.get(source_id)
+        if source is None:
+            problems.append(
+                _issue(
+                    "unknown_source",
+                    f"출처 {source_id}가 sources에 없음",
+                    field=name,
+                    path=path + ".source_ids",
+                    expected="existing source_id",
+                )
+            )
+            continue
+        target = source["applies_to"]
+        if identity_key(target["model"]) != identity_key(record["model"]):
+            problems.append(
+                _issue(
+                    "model_conflict",
+                    "출처의 적용 모델이 기록과 다릅니다.",
+                    path=path,
+                    expected=record["model"],
+                    source_id=source_id,
+                )
+            )
+        for key in ("hardware_revision", "variant"):
+            if target.get(key) and identity_key(target[key]) != identity_key(record.get(key) or ""):
+                problems.append(
+                    _issue(
+                        "revision_conflict",
+                        "출처의 제품 버전/변형이 기록과 다릅니다.",
+                        path=path,
+                        expected=record.get(key),
+                        source_id=source_id,
+                        field=name,
+                    )
+                )
+        if source.get("read_status") == "failed":
+            problems.append(
+                _issue(
+                    "source_read_failed",
+                    "실패한 조회를 사실 근거로 사용할 수 없습니다.",
+                    path=path,
+                    expected="observed or client_reported source",
+                )
+            )
+    if spec["kind"] == "list":
+        for index, item in enumerate(value.get("items", [])):
+            if isinstance(item, dict):
+                problems.extend(
+                    check_fact(
+                        f"{name}.items[{index}]",
+                        spec["item"],
+                        {"source_ids": ids, **item},
+                        sources,
+                        record,
+                    )
+                )
+    return problems

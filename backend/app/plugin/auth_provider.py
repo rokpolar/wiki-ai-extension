@@ -28,6 +28,7 @@ from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyUrl
 
 from app.core import keys
+from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.redis import get_redis
 from app.plugin.request_log import note
@@ -91,7 +92,7 @@ class WikiOAuthProvider(
     # ─── 클라이언트 ─────────────────────────────────────────────────────
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
-        raw = get_redis().get(keys.plugin_oauth_client(_digest(client_id)))
+        raw = await run_sync(get_redis().get, keys.plugin_oauth_client(_digest(client_id)))
         if not raw:
             return None
         if isinstance(raw, bytes):
@@ -99,6 +100,9 @@ class WikiOAuthProvider(
         return OAuthClientInformationFull.model_validate_json(raw)
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
+        await run_sync(self._register_client, client_info)
+
+    def _register_client(self, client_info: OAuthClientInformationFull) -> None:
         # 인증 없이 누구나 부를 수 있다 — IP 빈도·전체 개수는 RegistrationLimitMiddleware가 막고,
         # 여기서는 토큰을 받지 않은 클라이언트가 PLUGIN_UNUSED_CLIENT_TTL_SEC 뒤 사라지게 한다.
         if not client_info.client_id:
@@ -156,11 +160,13 @@ class WikiOAuthProvider(
             )
 
         transaction = secrets.token_urlsafe(32)
-        _put(
+        await run_sync(
+            _put,
             keys.plugin_oauth_transaction(_digest(transaction)),
             settings.PLUGIN_AUTH_TRANSACTION_TTL_SEC,
             {
                 "client_id": client.client_id,
+                "client_name": client.client_name or client.client_id,
                 "state": params.state,
                 "scopes": requested,
                 "code_challenge": params.code_challenge,
@@ -174,6 +180,17 @@ class WikiOAuthProvider(
 
     def has_login_transaction(self, transaction: str) -> bool:
         return bool(get_redis().exists(keys.plugin_oauth_transaction(_digest(transaction))))
+
+    def login_transaction(self, transaction: str) -> dict | None:
+        return _get(keys.plugin_oauth_transaction(_digest(transaction)))
+
+    def cancel_login(self, transaction: str) -> str:
+        payload = _take(keys.plugin_oauth_transaction(_digest(transaction)))
+        if not payload:
+            raise ValueError(LOGIN_EXPIRED_MESSAGE)
+        return construct_redirect_uri(
+            payload["redirect_uri"], error="access_denied", state=payload.get("state")
+        )
 
     def complete_wiki_login(self, transaction: str, username: str, password: str) -> str:
         """위키 로그인에 성공하면 authorization code를 만들고 ChatGPT로 돌아갈 주소를 반환한다."""
@@ -221,7 +238,7 @@ class WikiOAuthProvider(
     async def load_authorization_code(
         self, client: OAuthClientInformationFull, authorization_code: str
     ) -> AuthorizationCode | None:
-        payload = _get(keys.plugin_oauth_code(_digest(authorization_code)))
+        payload = await run_sync(_get, keys.plugin_oauth_code(_digest(authorization_code)))
         if not payload:
             return None
         code = AuthorizationCode.model_validate(payload["code"])
@@ -271,12 +288,12 @@ class WikiOAuthProvider(
         wiki_cookies: dict,
     ) -> tuple[str, RefreshToken]:
         token = "sff_rt_" + secrets.token_urlsafe(32)
-        # mcp 2.0.1 RefreshToken에는 resource 필드가 없다. 리소스는 payload에 따로 둔다.
         refresh = RefreshToken(
             token=token,
             client_id=client_id,
             scopes=scopes,
             expires_at=_now() + settings.PLUGIN_REFRESH_TOKEN_TTL_SEC,
+            resource=resource or settings.plugin_resource_url,
             subject=subject,
         )
         _put(
@@ -327,7 +344,7 @@ class WikiOAuthProvider(
                 error="invalid_grant",
                 error_description="authorization code belongs to another client",
             )
-        payload = _take(keys.plugin_oauth_code(_digest(authorization_code.code)))
+        payload = await run_sync(_take, keys.plugin_oauth_code(_digest(authorization_code.code)))
         if not payload:
             raise TokenError(error="invalid_grant", error_description="authorization code expired")
         if authorization_code.resource and not _same_resource(authorization_code.resource):
@@ -338,18 +355,20 @@ class WikiOAuthProvider(
         cookies = payload["wiki_cookies"]
         await _require_live_session(username, cookies)
 
-        return self._issue_token_pair(
-            client_id=authorization_code.client_id,
-            scopes=authorization_code.scopes,
-            resource=authorization_code.resource,
-            subject=username,
-            wiki_cookies=cookies,
+        return await run_sync(
+            lambda: self._issue_token_pair(
+                client_id=authorization_code.client_id,
+                scopes=authorization_code.scopes,
+                resource=authorization_code.resource,
+                subject=username,
+                wiki_cookies=cookies,
+            )
         )
 
     async def load_refresh_token(
         self, client: OAuthClientInformationFull, refresh_token: str
     ) -> RefreshToken | None:
-        payload = _get(keys.plugin_oauth_refresh(_digest(refresh_token)))
+        payload = await run_sync(_get, keys.plugin_oauth_refresh(_digest(refresh_token)))
         if not payload:
             return None
         refresh = RefreshToken.model_validate(payload["refresh"])
@@ -366,7 +385,7 @@ class WikiOAuthProvider(
         scopes: list[str],
     ) -> OAuthToken:
         client_id = client.client_id or refresh_token.client_id
-        payload = _take(keys.plugin_oauth_refresh(_digest(refresh_token.token)))
+        payload = await run_sync(_take, keys.plugin_oauth_refresh(_digest(refresh_token.token)))
         if not payload:
             raise TokenError(error="invalid_grant", error_description="refresh token expired")
         if payload.get("refresh", {}).get("client_id") != client_id:
@@ -388,19 +407,21 @@ class WikiOAuthProvider(
         cookies = payload["wiki_cookies"]
         await _require_live_session(username, cookies)
 
-        return self._issue_token_pair(
-            client_id=client_id,
-            scopes=final_scopes,
-            resource=resource,
-            subject=username,
-            wiki_cookies=cookies,
+        return await run_sync(
+            lambda: self._issue_token_pair(
+                client_id=client_id,
+                scopes=final_scopes,
+                resource=resource,
+                subject=username,
+                wiki_cookies=cookies,
+            )
         )
 
     # ─── 토큰 검증·폐기 ─────────────────────────────────────────────────
 
     async def load_access_token(self, token: str) -> AccessToken | None:
         key = keys.plugin_oauth_access(_digest(token))
-        payload = _get(key)
+        payload = await run_sync(_get, key)
         if not payload:
             note("access_token", result="unknown_or_expired")
             return None
@@ -419,7 +440,7 @@ class WikiOAuthProvider(
         try:
             await live_wiki_groups_async(payload["wiki_username"], payload["wiki_cookies"])
         except WikiSessionRejected as exc:
-            get_redis().delete(key)
+            await run_sync(get_redis().delete, key)
             note("access_token", result="wiki_rejected", subject=access.subject, reason=str(exc))
             return None
         note("access_token", result="ok", subject=access.subject, scopes=access.scopes)
@@ -427,9 +448,9 @@ class WikiOAuthProvider(
 
     async def revoke_token(self, token: AccessToken | RefreshToken) -> None:
         if isinstance(token, RefreshToken):
-            get_redis().delete(keys.plugin_oauth_refresh(_digest(token.token)))
+            await run_sync(get_redis().delete, keys.plugin_oauth_refresh(_digest(token.token)))
         else:
-            get_redis().delete(keys.plugin_oauth_access(_digest(token.token)))
+            await run_sync(get_redis().delete, keys.plugin_oauth_access(_digest(token.token)))
 
     def wiki_session_for_access_token(self, token: str) -> dict | None:
         payload = _get(keys.plugin_oauth_access(_digest(token)))

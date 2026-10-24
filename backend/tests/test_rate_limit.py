@@ -8,6 +8,7 @@ import redis
 from app.core.errors import ApiError
 from app.services import rate_limit
 from app.services.auth import WikiLogin
+from tests.login_helpers import login_request
 
 
 @pytest.fixture
@@ -54,11 +55,8 @@ def test_login_is_limited_per_account_case_insensitively(client, limits, monkeyp
     monkeypatch.setattr("app.api.auth.wiki_clientlogin", lambda u, p: WikiLogin("Kim", {}))
     monkeypatch.setattr("app.api.auth.user_auth_info", lambda session: {"username": "Kim"})
     for name in ("kim", "KIM "):
-        assert (
-            client.post("/api/auth/login", data={"username": name, "password": "pw"}).status_code
-            == 200
-        )
-    response = client.post("/api/auth/login", data={"username": "Kim", "password": "pw"})
+        assert login_request(client, data={"username": name, "password": "pw"}).status_code == 200
+    response = login_request(client, data={"username": "Kim", "password": "pw"})
     assert response.status_code == 429
     assert response.json()["code"] == "RATE_LIMITED"
 
@@ -70,16 +68,14 @@ def test_login_is_limited_per_real_ip(client, limits, monkeypatch):
     )
     headers = {"X-Real-IP": "203.0.113.9"}
     for i in range(3):
-        response = client.post(
-            "/api/auth/login", data={"username": f"u{i}", "password": "pw"}, headers=headers
+        response = login_request(
+            client, data={"username": f"u{i}", "password": "pw"}, headers=headers
         )
         assert response.status_code == 200
-    blocked = client.post(
-        "/api/auth/login", data={"username": "u9", "password": "pw"}, headers=headers
-    )
+    blocked = login_request(client, data={"username": "u9", "password": "pw"}, headers=headers)
     assert blocked.status_code == 429
-    other_ip = client.post(
-        "/api/auth/login",
+    other_ip = login_request(
+        client,
         data={"username": "u9", "password": "pw"},
         headers={"X-Real-IP": "198.51.100.1"},
     )

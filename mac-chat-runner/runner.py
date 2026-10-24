@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parent
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Mac Firefox 일반 Chat 초안 실행기")
+    parser = argparse.ArgumentParser(
+        description="Mac Firefox 일반 Chat draft/publish 실행기"
+    )
     parser.add_argument("--state", type=Path, default=ROOT / "var" / "run.json")
     parser.add_argument(
         "--seed",
@@ -34,14 +36,44 @@ def main():
         help="서버 재시작 때 확장 기능 연결 토큰을 유지 (기본값: 매번 새로 생성)",
     )
     parser.add_argument("--status", action="store_true", help="로컬 실행 기록만 확인")
+    parser.add_argument(
+        "--mode", choices=["draft", "publish"], help="새 실행의 필수 고정 모드"
+    )
+    parser.add_argument("--account", help="고정 SFFWiki 계정")
+    parser.add_argument("--wiki", help="고정 wiki URL/ID")
+    parser.add_argument(
+        "--migrate-legacy",
+        action="store_true",
+        help="과거 원장에 명시적 의도 기록; 불확실한 행은 재전송하지 않음",
+    )
     args = parser.parse_args()
     if args.status:
-        print(args.state.read_text(encoding="utf-8") if args.state.exists() else "실행 기록 없음")
+        print(
+            args.state.read_text(encoding="utf-8")
+            if args.state.exists()
+            else "실행 기록 없음"
+        )
         return
-    if args.seed is None:
-        parser.error("--seed가 필요합니다. 갤러리 자동 실행은 archive에 보관되었습니다.")
-    seed = load_seed(args.seed)
-    ledger = Ledger(args.state, len(seed["products"]), seed=seed)
+    if args.seed is None and not args.state.exists():
+        parser.error(
+            "--seed가 필요합니다. 갤러리 자동 실행은 archive에 보관되었습니다."
+        )
+    seed = load_seed(args.seed) if args.seed else None
+    if (not args.state.exists() or args.migrate_legacy) and not (
+        args.mode and args.account and args.wiki
+    ):
+        parser.error(
+            "새 실행/명시적 migration에는 --mode --account --wiki가 필요합니다."
+        )
+    ledger = Ledger(
+        args.state,
+        len(seed["products"]) if seed else 0,
+        seed=seed,
+        mode=args.mode,
+        account=args.account,
+        wiki=args.wiki,
+        migrate_legacy=args.migrate_legacy,
+    )
     if args.prepare_only:
         print(
             json.dumps(

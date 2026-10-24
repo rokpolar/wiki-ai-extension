@@ -14,7 +14,7 @@ ai-extension과 동일한 구조(FastAPI 백엔드 + Svelte 프런트 + nginx �
    - `PART_TEMPLATE_DENYLIST`(후기/부품링크 등)로 제외, `PART_TEMPLATE_ALLOWLIST`로 한정 가능.
 2. `/api/group/{template}` — 선택한 부품군의 `{facets, items}` 인덱스(Redis 캐시).
    - `list=embeddedin`으로 문서 열거 → wikitext 배치 조회 → `mwparserfromhell`로 틀 파싱.
-   - `normalize.py`가 숫자/단위/치수를 추출(`"599,000원"→599000`, `"300 x 130 x 60"→[300,130,60]`).
+   - `정규화 사양` JSON의 축·단위·통화·구성 조건을 사용한다. 없는 문서는 단위가 일치하는 명백한 단일 수치만 읽고 모호한 원문은 표시만 한다.
    - `facets.py`가 TemplateData 타입 + 관측값으로 패싯을 도출(수치→range, 소수 distinct→tags).
    - 비교 가치가 없는 단발성 필드(1개 제품에만 있는 값)는 자동 패싯에서 제외.
    - 썸네일은 인포박스 `사진` 파일명을 `imageinfo`로 해석, 비면 PageImages로 폴백.
@@ -56,11 +56,13 @@ bash scripts/deploy-filter-extension-ui.sh
 
 ```bash
 # 부품군 하나
-curl -X POST https://sffwiki.org/filter-extension/api/group/Case/refresh
+curl -X POST -H "Authorization: Bearer $FILTER_REFRESH_TOKEN" http://127.0.0.1:49216/api/group/Case/refresh
 
 # 전체 (cron이 1분마다 호출)
-curl -X POST https://sffwiki.org/filter-extension/api/refresh
+curl -X POST -H "Authorization: Bearer $FILTER_REFRESH_TOKEN" http://127.0.0.1:49216/api/refresh
 ```
+
+갱신 API는 `FILTER_REFRESH_TOKEN`이 비어 있으면 거부한다. 운영 프록시는 외부 POST를 차단하고 내부 cron만 토큰을 사용한다. 전체·개별 갱신에 동일한 최소 60초 간격과 Redis 분산 빌드 한도(동시 2개)를 적용한다. 그룹별 중복 빌드는 합치고 실패 시 기존 성공 캐시를 보존한다.
 
 `CACHE_TTL_SEC` 기본값은 **60초(1분)**. 운영 서버는 cron(`ops/filter-refresh.sh`)으로 1분마다
 `/api/refresh`를 호출해 위키 신규 문서가 filter-extension에 빠르게 반영되게 한다.
@@ -99,3 +101,13 @@ npm run check
 npm test
 npm run build
 ```
+
+## 비교 데이터 계약과 상태
+
+`../shared/product_projection.json`이 생산자·소비자 계약 원본이다. `python scripts/check-product-projection.py`로 복사본과 공개 문서 정책의 일치를 확인한다. JSON은 `정규화 사양` nowiki 파라미터로 전달하며 사람이 표시 필드를 수정하면 해시 불일치로 폐기한다. 길이·두께·슬롯은 독립 축이고 서로 다른 구성의 GPU/쿨러 값을 공통 최댓값으로 만들지 않는다. 조합 조건은 같은 구성/SKU에서 모두 일치해야 한다.
+
+가격은 amount/currency/price_kind로 구분한다. 환산하지 않으며 통화 미상은 수치 축에서 제외한다. 기본 통화는 KRW가 있으면 KRW, 아니면 제품 수가 많은 통화(동률은 코드순)다. 화면에서 통화를 전환할 수 있다. 원문과 제조사·메모리 canonical 태그는 각각 보존한다. MHz는 MT/s로 바꾸지 않는다.
+
+공개 제품은 ns0이고 `문서 상태=production`이 기본이다. `test`/`시험` 등 명시 상태와 샌드박스 namespace는 제외하며 제목에 Test가 포함된 실제 제품은 유지한다. 기존 시험 문서의 이동과 정리는 별도 운영 검토가 필요하다.
+
+성공 스냅샷은 60초 동안 fresh, 오류 시 최대 24시간 last-good을 제공하며 `stale`, `built_at`, `age_seconds`, `refresh_error`를 반환한다. API 오류·불완전 배치는 성공 캐시를 교체하지 않는다. `/livez`는 프로세스 생존, `/readyz`와 `/api/health`는 구성·Redis 준비 상태를 반환한다. 운영 Redis 장애 시 준비 상태는 503이며 메모리 대체는 mock 모드에만 허용한다.

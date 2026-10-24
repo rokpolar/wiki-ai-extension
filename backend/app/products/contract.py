@@ -116,7 +116,13 @@ def fact_schema(spec, require_sources=True):
         props["value"] = {"type": "string"}
     elif kind == "price":
         required = ["amount", "currency", "region", "as_of"]
-        props.update(amount=deepcopy(NUMBER), currency=TEXT, region=TEXT, as_of=TEXT)
+        props.update(
+            amount=deepcopy(NUMBER),
+            currency=TEXT,
+            region=TEXT,
+            as_of=TEXT,
+            price_kind={"enum": ["launch", "retail", "street", "msrp", "unspecified"]},
+        )
     elif kind == "warranty":
         required = ["years"]
         props.update(years=deepcopy(NUMBER), region={"type": ["string", "null"]})
@@ -184,6 +190,7 @@ def record_schema(category):
             "aliases": {"type": "array", "items": TEXT},
             "notes": {"type": ["string", "array", "null"]},
             "schema_version": TEXT,
+            "document_status": {"enum": ["production", "test"]},
             "fields": fields,
             "configurations": {
                 "type": "array",

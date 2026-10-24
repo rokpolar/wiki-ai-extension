@@ -1,0 +1,14 @@
+# Include INSIDE the existing main wiki server block, before generic SPA proxy routes.
+location = /filter-extension/api/refresh { return 403; }
+# Server-level return also applies when an existing ^~ group proxy is present.
+if ($uri ~ ^/filter-extension/api/group/[^/]+/refresh$) { return 403; }
+location = /ai-extension/api/auth/login {
+    client_max_body_size 16k;
+    proxy_pass http://127.0.0.1:49215/api/auth/login;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    add_header Referrer-Policy no-referrer always;
+    add_header Cache-Control no-store always;
+}

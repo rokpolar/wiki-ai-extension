@@ -12,7 +12,7 @@ from app.plugin import store
 from app.products.normalize import identity_key
 from app.storage.pipeline import connect
 
-CONTRACT_VERSION = "2026-10-23.1"
+CONTRACT_VERSION = "2026-10-24.1"
 SETTLED = {"published", "done", "awaiting_approval", "blocked"}
 
 
@@ -51,6 +51,14 @@ def start(owner, request_key, limit=1, product_keys=None):
             " AND product_key IN (" + ",".join("?" for _ in product_keys) + ")"
             if product_keys is not None
             else ""
+        )
+        conn.execute(
+            "UPDATE work_items SET state='blocked',blocked_reason='max_attempts',"
+            "lease_owner=NULL,lease_expires_at=NULL,updated_at=? "
+            "WHERE state NOT IN ('published','done','awaiting_approval','blocked') "
+            "AND (owner IS NULL OR owner=?) AND (lease_owner IS NULL OR lease_expires_at<=?) "
+            "AND attempts>=?" + scope,
+            (now, owner, now, settings.WORK_MAX_ATTEMPTS, *(product_keys or [])),
         )
         rows = conn.execute(
             "SELECT * FROM work_items WHERE state NOT IN ('published','done','awaiting_approval','blocked') "

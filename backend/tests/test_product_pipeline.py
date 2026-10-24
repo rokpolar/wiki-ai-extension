@@ -79,6 +79,14 @@ def test_two_calls_finish_private_draft_and_retry_without_more_saves(monkeypatch
     assert "schema" not in prepare() and "policy" not in prepare()
     result = submit(p)
     assert result["outcome"] == "draft_reported", result
+    receipt = result["receipt"]
+    assert receipt["product_id"] == p["product_id"]
+    assert receipt["account_id"] == p["account_id"]
+    assert receipt["wiki_id"] == p["wiki_id"]
+    assert receipt["policy_hash"] == p["policy_hash"]
+    assert receipt["schema_hash"] == p["schema_hash"]
+    assert len(receipt["request_hash"]) == 64
+    assert _fn("get_product_submission")(p["preparation_id"], "submission")["receipt"] == receipt
     assert result["item"]["state"] == "awaiting_approval"
     assert result["item"]["lease_owner"] is None
     assert result["preview"]["validation"]["warnings"]
@@ -388,7 +396,7 @@ def test_example_pages_do_not_become_exact_product_matches(monkeypatch, title):
         search,
         "get_pages_wikitext",
         lambda names: {
-            title: "{{CPU쿨러|이름=Noctua NH-L12S|제조사=Noctua}}"
+            title: "{{CPU쿨러|이름=Noctua NH-L12S|제조사=Noctua|문서 상태=시험}}"
             if title.startswith("Test")
             else None
             for title in names

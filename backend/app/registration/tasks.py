@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import time
 from functools import lru_cache
 
 from app.celery_app import QUEUE_REGISTRATION, celery_app
@@ -20,7 +21,9 @@ from app.registration.state import ApprovalPost, ApprovalState, BindingConflict
 from app.registration.wiki_approval import WikiApprovalClient, WikiApprovalError
 from app.storage.admin_logs import append_admin_log
 
-FINAL_STATUSES = frozenset({"rejected", "private", "dry_run", "approved", "failed"})
+FINAL_STATUSES = frozenset({"rejected", "private", "dry_run", "approved", "failed", "needs_review"})
+DISCOVERY_MAX_PAGES = 20
+DISCOVERY_DEADLINE_SEC = 30
 
 
 @lru_cache(maxsize=4)
@@ -74,36 +77,63 @@ def _watch(monitor: ParseFailureMonitor, parser_name: str, fn, *args, **kwargs):
 
 
 def _discover_and_enqueue(state: ApprovalState, monitor: ParseFailureMonitor) -> dict:
+    dc = RegistrationDcClient()
+    checkpoint = state.scan_checkpoint()
+    cursor = state.get_cursor()
+    started = time.monotonic()
+    page = max(1, (checkpoint or {}).get("next_page", 1) - 1)
+    scanned = discovered = 0
+    upper = (checkpoint or {}).get("upper")
     try:
-        posts = _watch(
-            monitor,
-            "gallery_list",
-            RegistrationDcClient().fetch_gallery_list,
-            settings.AUTO_APPROVAL_GALLERY_ID,
-        )
+        while scanned < DISCOVERY_MAX_PAGES and time.monotonic() - started < DISCOVERY_DEADLINE_SEC:
+            posts = _watch(
+                monitor,
+                "gallery_list",
+                dc.fetch_gallery_list,
+                settings.AUTO_APPROVAL_GALLERY_ID,
+                page=page,
+            )
+            scanned += 1
+            if not posts:
+                if upper is not None:
+                    state.set_cursor(upper)
+                state.save_scan(None)
+                break
+            latest = max(post.post_no for post in posts)
+            if cursor is None:
+                state.set_cursor(latest)
+                return {"status": "initialized", "cursor": latest}
+            if upper is None:
+                upper = latest
+            prior_boundary = (checkpoint or {}).get("boundary")
+            if checkpoint and page == checkpoint.get("next_page", 1) - 1:
+                if prior_boundary and prior_boundary not in {p.post_no for p in posts}:
+                    state.save_scan({"upper": upper, "next_page": 1, "boundary": None})
+                    return {"status": "scan_restarted", "cursor": cursor}
+            discovered += sum(
+                state.register_post(post)
+                for post in sorted(posts, key=lambda p: p.post_no)
+                if cursor < post.post_no <= upper
+            )
+            if min(post.post_no for post in posts) <= cursor:
+                state.set_cursor(upper)
+                state.save_scan(None)
+                break
+            page += 1
+            state.save_scan(
+                {"upper": upper, "next_page": page, "boundary": min(post.post_no for post in posts)}
+            )
+        else:
+            state.save_scan(
+                {
+                    "upper": upper,
+                    "next_page": page,
+                    "boundary": min(post.post_no for post in posts) if posts else None,
+                }
+            )
     except DcError as exc:
         _log(f"가입 신청 갤러리 목록 확인 실패: {exc}", level="error", step="gallery_list")
         raise
-
-    latest = max(post.post_no for post in posts)
-    cursor = state.get_cursor()
-    if cursor is None:
-        # 첫 실행에서는 과거 글을 처리하지 않도록 최신 글 번호부터 시작한다
-        state.set_cursor(latest)
-        _log(
-            f"자동가입 최초 cursor를 최신 글 #{latest}로 초기화했습니다.",
-            step="cursor_init",
-            post_no=latest,
-        )
-        return {"status": "initialized", "cursor": latest}
-
-    discovered = sum(
-        1
-        for post in sorted(posts, key=lambda p: p.post_no)
-        if post.post_no > cursor and state.register_post(post)
-    )
-    if latest > cursor:
-        state.set_cursor(latest)
 
     enqueued = 0
     for post_no in state.list_enqueueable():
@@ -117,9 +147,10 @@ def _discover_and_enqueue(state: ApprovalState, monitor: ParseFailureMonitor) ->
         enqueued += 1
     return {
         "status": "ok",
-        "cursor": max(cursor, latest),
+        "cursor": state.get_cursor(),
         "discovered": discovered,
         "enqueued": enqueued,
+        "scan_pending": state.scan_checkpoint() is not None,
     }
 
 
@@ -131,7 +162,7 @@ def tick_check() -> dict:
     client = get_redis()
     lock = client.lock(
         keys.REGISTRATION_TICK_LOCK,
-        timeout=max(25, settings.AUTO_APPROVAL_INTERVAL_SEC - 2),
+        timeout=max(120, settings.AUTO_APPROVAL_INTERVAL_SEC - 2),
         blocking_timeout=0,
     )
     if not lock.acquire(blocking=False):
@@ -246,6 +277,26 @@ def _check_activity(state, post_no, post, username, dc, monitor) -> GallogActivi
 
 def _verify(state: ApprovalState, record: ApprovalPost) -> dict:
     post_no = record.post_no
+    previous = state.latest_attempt(post_no)
+    if previous and previous["status"] in {"writing", "uncertain", "confirmed"}:
+        reconciled = WikiApprovalClient().reconcile_attempt(previous)
+        if reconciled["status"] == "confirmed":
+            state.update_attempt(previous["attempt_id"], "confirmed", reconciled)
+            state.finish(
+                post_no,
+                "approved",
+                "권한 변경 로그와 현재 그룹으로 승인 확인",
+                wiki_username=previous["username"],
+            )
+            return {"status": "approved", "username": previous["username"], "reconciled": True}
+        state.update_attempt(previous["attempt_id"], "needs_review", reconciled)
+        state.finish(
+            post_no,
+            "needs_review",
+            "불확실한 권한 변경은 운영자 확인 필요",
+            wiki_username=previous["username"],
+        )
+        return {"status": "needs_review", "reason": reconciled["status"]}
     dc = RegistrationDcClient()
     monitor = ParseFailureMonitor()
 
@@ -282,9 +333,18 @@ def _verify(state: ApprovalState, record: ApprovalPost) -> dict:
             result={"username": username},
         )
 
-    result = WikiApprovalClient().remove_pending(
-        username, reason=f"upza 자동가입 승인: 글 #{post_no}, data-uid={post.author_uid}"
-    )
+    wiki = WikiApprovalClient()
+    _, groups = wiki.user_groups(username)
+    attempt = state.begin_attempt(post_no, username, groups)
+    try:
+        result = wiki.remove_pending(
+            username, reason=f"upza 자동가입 승인: 글 #{post_no}, attempt={attempt['attempt_id']}"
+        )
+    except Exception as exc:
+        state.update_attempt(attempt["attempt_id"], "uncertain", {"error": type(exc).__name__})
+        state.finish(post_no, "uncertain", "권한 변경 결과 확인 필요", wiki_username=username)
+        raise
+    state.update_attempt(attempt["attempt_id"], "confirmed", {"groups": list(result.final_groups)})
     detail = f"pending 제거 및 그룹 재검증 완료: {','.join(result.final_groups)}"
     state.finish(post_no, "approved", detail, wiki_username=result.username)
     _log(detail, step="approved", post_no=post_no, username=result.username)
@@ -312,6 +372,9 @@ def verify_post(self, post_no: int) -> dict:
     except _Finished as finished:
         return finished.result
     except (DcError, WikiApprovalError) as exc:
+        attempt = state.latest_attempt(post_no)
+        if attempt and attempt["status"] == "uncertain":
+            return {"status": "uncertain", "post_no": post_no, "reason": "reconcile_required"}
         source = "디시 검증" if isinstance(exc, DcError) else "MediaWiki 승인"
         retryable = getattr(exc, "retryable", True)
         if not retryable or record.attempts + 1 >= settings.AUTO_APPROVAL_MAX_RETRIES:

@@ -35,3 +35,21 @@ describe("memory SKU matching",()=>{
     expect(matchesFilters({...item,skus:[row(16,6000,"CL30"),{tags:{"동작 클럭":["5600"]},values:{"동작 클럭":[5600]}}]},{"용량":["32"],"동작 클럭":["5600"]},{},fields)).toBe(false);
   });
 });
+
+describe("configuration matching", () => {
+  const conditional = {configurations: [
+    {name: "3 slots", num: {cpu: 73, gpu: 332, thickness: 60}},
+    {name: "4 slots", num: {cpu: 53, gpu: 336, thickness: 80}}
+  ]};
+  const configFields = ["cpu", "gpu", "thickness"];
+  it("matches all conditions in the same physical configuration", () => {
+    expect(matchesFilters(conditional, {}, {cpu: {min: 70}, gpu: {min: 335}}, [], configFields)).toBe(false);
+    expect(matchesFilters(conditional, {}, {cpu: {min: 50}, gpu: {min: 335}, thickness: {min: 75}}, [], configFields)).toBe(true);
+  });
+  it("does not fill a missing conditional fact from an aggregate", () => {
+    expect(matchesFilters({num: {cpu: 73}, configurations: [{num: {gpu: 336}}]}, {}, {cpu: {min: 70}, gpu: {min: 335}}, [], configFields)).toBe(false);
+  });
+  it("allows an unambiguous legacy scalar", () => {
+    expect(matchesFilters({num: {cpu: 73}}, {}, {cpu: {min: 70}}, [], configFields)).toBe(true);
+  });
+});

@@ -60,6 +60,11 @@
     {#each card?.card_fields || [] as field}
       {#if item.display?.[field]}<p class="card-spec-row"><strong>{field}</strong> {item.display[field]}</p>{/if}
     {/each}
+    {#each card?.spec_bars || [] as bar}
+      {#if item.num?.[bar.field] == null && item.display?.[bar.field]}
+        <p class="card-spec-row"><strong>{bar.label || bar.field}</strong> {item.display[bar.field]}</p>
+      {/if}
+    {/each}
     {#if item.skus?.length}
       <details class="sku-details"><summary>{t("skuCount", { count: item.skus.length })}</summary>
         <ul>{#each item.skus as sku}<li><strong>{sku.sku}</strong><br />

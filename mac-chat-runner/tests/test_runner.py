@@ -40,7 +40,7 @@ def test_single_claim_under_concurrent_tabs(tmp_path):
     job = next(value["job"] for value in results if value["job"])
     assert "prepare_product" in job["prompt"]
     assert job["nonce"] in job["prompt"]
-    assert "신규·기존 문서 모두 publish" in job["prompt"]
+    assert "mode=publish" in job["prompt"]
     assert "publication_intent=publish" in job["prompt"]
     assert "representative_image_filename=" in job["prompt"]
 
@@ -76,6 +76,8 @@ def test_status_summary_is_small_and_reads_do_not_rewrite_ledger(tmp_path, monke
     status = ledger.rpc({"action": "status", "summary": True})
     assert status == {
         "paused": False,
+        "intent": ledger.data["intent"],
+        "intent_migration_required": False,
         "active": False,
         "pending_count": 3,
         "needs_review_count": 0,
@@ -216,7 +218,14 @@ def test_seed_allowlist_never_uses_gallery_queue_and_binds_result(tmp_path):
         "sheet": "Seed products",
         "products": products,
     }
-    ledger = runner.Ledger(tmp_path / "seed.json", 1, seed=seed)
+    ledger = runner.Ledger(
+        tmp_path / "seed.json",
+        1,
+        seed=seed,
+        mode="publish",
+        account="account-1",
+        wiki="https://wiki.test",
+    )
     assert len(ledger.data["jobs"]) == 105
     job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
     assert job["seed"] == products[0]
@@ -304,4 +313,122 @@ def seed_ledger(path, count):
             for number in range(count)
         ],
     }
-    return runner.Ledger(path, count, seed=seed)
+    return runner.Ledger(
+        path,
+        count,
+        seed=seed,
+        mode="publish",
+        account="account-1",
+        wiki="https://wiki.test",
+    )
+
+
+def test_intent_and_prompt_are_frozen_across_resume_and_prompt_upgrade(
+    tmp_path, monkeypatch
+):
+    ledger = seed_ledger(tmp_path / "state.json", 1)
+    original = dict(ledger.data["jobs"][0])
+    import prompts
+
+    monkeypatch.setattr(prompts, "PROMPT_VERSION", "future")
+    resumed = runner.Ledger(ledger.path, 1)
+    claimed = resumed.rpc({"action": "claim", "client": "client-one"})["job"]
+    assert claimed["prompt"] == original["prompt"]
+    assert claimed["prompt_sha256"] == original["prompt_sha256"]
+    with pytest.raises(ValueError, match="immutable_run_intent"):
+        runner.Ledger(ledger.path, 1, mode="draft")
+
+
+def test_legacy_requires_explicit_intent_migration_without_replaying_uncertain_job(
+    tmp_path,
+):
+    path = tmp_path / "legacy.json"
+    ledger = seed_ledger(path, 2)
+    job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
+    del ledger.data["intent"]
+    for row in ledger.data["jobs"]:
+        for name in ("intent", "prompt", "prompt_sha256", "prompt_template"):
+            row.pop(name, None)
+    ledger.save()
+    legacy = runner.Ledger(path, 2)
+    with pytest.raises(ValueError, match="migration_required"):
+        legacy.rpc({"action": "claim", "client": "client-two"})
+    migrated = runner.Ledger(
+        path,
+        2,
+        migrate_legacy=True,
+        mode="draft",
+        account="account-1",
+        wiki="https://wiki.test",
+    )
+    assert migrated.data["jobs"][0]["nonce"] == job["nonce"]
+    assert migrated.data["jobs"][0]["state"] == "needs_review"
+    assert migrated.data["paused"]
+    assert "mode=draft" in migrated.data["jobs"][1]["prompt"]
+
+
+def test_draft_intent_rejects_published_report(tmp_path):
+    ledger = seed_ledger(tmp_path / "state.json", 1)
+    # Create a separate explicitly draft run from the same source.
+    draft = runner.Ledger(
+        tmp_path / "draft.json",
+        1,
+        seed={
+            **ledger.data["seed_source"],
+            "products": [ledger.data["jobs"][0]["seed"]],
+        },
+        mode="draft",
+        account="account-1",
+        wiki="https://wiki.test",
+    )
+    job = draft.rpc({"action": "claim", "client": "client-one"})["job"]
+    with pytest.raises(ValueError, match="draft_intent"):
+        draft.rpc(
+            {
+                "action": "result",
+                "client": "client-one",
+                "nonce": job["nonce"],
+                "result": {**report(job, "published"), "revision_id": 123},
+            }
+        )
+
+
+def test_resume_uses_frozen_prompt_even_if_current_template_is_missing(
+    tmp_path, monkeypatch
+):
+    ledger = seed_ledger(tmp_path / "state.json", 1)
+    import ledger as ledger_module
+
+    monkeypatch.setattr(ledger_module, "ROOT", tmp_path / "missing-template-directory")
+    resumed = runner.Ledger(ledger.path, 1)
+    job = resumed.rpc({"action": "claim", "client": "client-one"})["job"]
+    assert job["prompt"] == ledger.data["jobs"][0]["prompt"]
+    assert job["intent"]["policy_version"] == "2026-10-24.1"
+    assert job["intent"]["schema_version"] == "2026-10-24.1"
+
+
+def test_claim_rejects_changed_frozen_prompt(tmp_path):
+    ledger = seed_ledger(tmp_path / "state.json", 1)
+    ledger.data["jobs"][0]["prompt"] += "unexpected publication instruction"
+    with pytest.raises(ValueError, match="frozen_prompt_hash_mismatch"):
+        ledger.rpc({"action": "claim", "client": "client-one"})
+    assert ledger.data["jobs"][0]["state"] == "pending"
+
+
+def test_v2_ledger_missing_prompt_requires_explicit_migration(tmp_path):
+    ledger = seed_ledger(tmp_path / "state.json", 1)
+    ledger.data["jobs"][0].pop("prompt")
+    ledger.save()
+    with pytest.raises(ValueError, match="explicit_migration"):
+        runner.Ledger(ledger.path, 1)
+
+
+def test_partial_old_intent_with_unknown_policy_requires_migration(tmp_path):
+    ledger = seed_ledger(tmp_path / "state.json", 1)
+    ledger.data["intent"].pop("policy_version")
+    ledger.save()
+    resumed = runner.Ledger(ledger.path, 1)
+    assert resumed.data["paused"]
+    assert resumed.data["intent_migration_required"]
+    with pytest.raises(ValueError, match="migration_required"):
+        resumed.rpc({"action": "claim", "client": "client-one"})

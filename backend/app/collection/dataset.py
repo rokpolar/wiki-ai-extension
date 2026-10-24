@@ -12,7 +12,6 @@ import hashlib
 import json
 import re
 import time
-from collections import Counter
 from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -31,11 +30,13 @@ _TABLES = (
         result_json TEXT NOT NULL, photo_json TEXT NOT NULL, created_at REAL NOT NULL)""",
     """CREATE INDEX IF NOT EXISTS dataset_outcome_snapshot
         ON dataset_outcomes(owner, snapshot_id, created_at)""",
+    """CREATE INDEX IF NOT EXISTS dataset_outcome_owner ON dataset_outcomes(owner)""",
     """CREATE TABLE IF NOT EXISTS photo_backfill (
         owner TEXT NOT NULL, product_id TEXT NOT NULL, snapshot_id TEXT NOT NULL,
         status TEXT NOT NULL, reason TEXT NOT NULL, detail_json TEXT NOT NULL,
         created_at REAL NOT NULL, updated_at REAL NOT NULL,
         PRIMARY KEY(owner, product_id))""",
+    """CREATE INDEX IF NOT EXISTS photo_backfill_queue ON photo_backfill(owner,status,updated_at,product_id)""",
 )
 
 
@@ -82,7 +83,8 @@ def capture(owner, product_id, record, body_wikitext="", metadata=None):
             ),
         )
         row = conn.execute(
-            "SELECT * FROM dataset_snapshots WHERE snapshot_id=? AND owner=?", (snapshot_id, owner)
+            "SELECT created_at FROM dataset_snapshots WHERE snapshot_id=? AND owner=?",
+            (snapshot_id, owner),
         ).fetchone()
     return {
         "snapshot_id": snapshot_id,
@@ -92,55 +94,36 @@ def capture(owner, product_id, record, body_wikitext="", metadata=None):
     }
 
 
-def finish(owner, snapshot_id, result, *, photo=None):
-    """Append an idempotent outcome; only actual published+revision counts as published.
+def _positive_revision(value):
+    return value if type(value) is int and value > 0 else 0
 
-    ``photo``: included (bool), verified (bool), filename, reason and provenance.
-    Only a verified image actually present in the saved/rendered document resolves
-    backfill. Merely discovering or uploading a candidate is insufficient.
-    """
-    if not isinstance(result, dict):
-        raise ValueError("dataset_invalid_result")
-    photo = dict(photo or {})
-    revision = (
-        result.get("revision_id")
-        or result.get("wiki_revision_id")
-        or result.get("published_revision_id")
-    )
-    published = (
-        result.get("published") is True
-        and isinstance(revision, int)
-        and not isinstance(revision, bool)
-        and revision > 0
-    )
-    result = {**result, "publication_verified": published}
-    included = photo.get("included") is True and photo.get("verified") is True
-    photo["included_verified"] = included
-    outcome_id = _id("outcome", owner, snapshot_id, result, photo)
-    now = time.time()
-    with connect() as conn:
-        _initialize(conn)
-        snapshot = conn.execute(
-            "SELECT product_id FROM dataset_snapshots WHERE owner=? AND snapshot_id=?",
-            (owner, snapshot_id),
-        ).fetchone()
-        if snapshot is None:
-            raise ValueError("dataset_snapshot_not_found")
-        conn.execute(
-            "INSERT OR IGNORE INTO dataset_outcomes VALUES (?,?,?,?,?,?)",
-            (outcome_id, owner, snapshot_id, _json(result), _json(photo), now),
-        )
-        latest = conn.execute(
-            "SELECT snapshot_id FROM dataset_snapshots WHERE owner=? AND product_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
-            (owner, snapshot["product_id"]),
-        ).fetchone()
-        if latest["snapshot_id"] != snapshot_id:
-            return {
-                "outcome_id": outcome_id,
-                "snapshot_id": snapshot_id,
-                "publication_verified": published,
-                "photo_pending": not included,
-            }
+
+def _photo_projection(current, photo, *, latest):
+    """Only newer observed document evidence can reverse a verified photo state."""
+    included = photo.get("included_verified") is True
+    previous = json.loads(current["detail_json"]) if current else {}
+    revision = _positive_revision(photo.get("checked_revision_id"))
+    prior_revision = _positive_revision(previous.get("checked_revision_id"))
+    absence = photo.get("absence_verified") is True and revision > 0
+    if current:
+        if current["status"] == "complete" and not included:
+            return absence and revision > prior_revision
+        if (included or absence) and prior_revision and revision <= prior_revision:
+            return False
+        if not included and not absence and (current["status"] == "complete" or not latest):
+            return False
+    elif not included and not latest:
+        return False
+    return True
+
+
+def _write_photo_projection(conn, owner, product_id, snapshot_id, photo, now, *, latest):
+    current = conn.execute(
+        "SELECT status,detail_json FROM photo_backfill WHERE owner=? AND product_id=?",
+        (owner, product_id),
+    ).fetchone()
+    if _photo_projection(current, photo, latest=latest):
+        included = photo.get("included_verified") is True
         conn.execute(
             """INSERT INTO photo_backfill VALUES (?,?,?,?,?,?,?,?)
                ON CONFLICT(owner, product_id) DO UPDATE SET
@@ -148,7 +131,7 @@ def finish(owner, snapshot_id, result, *, photo=None):
                reason=excluded.reason, detail_json=excluded.detail_json, updated_at=excluded.updated_at""",
             (
                 owner,
-                snapshot["product_id"],
+                product_id,
                 snapshot_id,
                 "complete" if included else "pending",
                 "" if included else photo.get("reason") or "representative_photo_unavailable",
@@ -157,11 +140,132 @@ def finish(owner, snapshot_id, result, *, photo=None):
                 now,
             ),
         )
+        return not included
+    return bool(current and current["status"] == "pending")
+
+
+def finish(owner, snapshot_id, result, *, photo=None):
+    """Append immutable idempotent outcomes; monotonically project observed photos."""
+    if not isinstance(result, dict):
+        raise ValueError("dataset_invalid_result")
+    photo = dict(photo or {})
+    revision = next(
+        (
+            _positive_revision(result.get(k))
+            for k in ("revision_id", "wiki_revision_id", "published_revision_id")
+            if _positive_revision(result.get(k))
+        ),
+        0,
+    )
+    published = result.get("published") is True and revision > 0
+    result = {**result, "publication_verified": published}
+    included = photo.get("included") is True and photo.get("verified") is True
+    photo["included_verified"] = included
+    # Keep outcome identities stable across upgrades; enrich only derived projection data.
+    projected_photo = dict(photo)
+    if not _positive_revision(projected_photo.get("checked_revision_id")) and published:
+        projected_photo["checked_revision_id"] = revision
+    outcome_id = _id("outcome", owner, snapshot_id, result, photo)
+    now = time.time()
+    with connect() as conn:
+        _initialize(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        snapshot = conn.execute(
+            "SELECT product_id FROM dataset_snapshots WHERE owner=? AND snapshot_id=?",
+            (owner, snapshot_id),
+        ).fetchone()
+        if snapshot is None:
+            raise ValueError("dataset_snapshot_not_found")
+        inserted = conn.execute(
+            "INSERT OR IGNORE INTO dataset_outcomes VALUES (?,?,?,?,?,?)",
+            (outcome_id, owner, snapshot_id, _json(result), _json(photo), now),
+        ).rowcount
+        if inserted:
+            latest = conn.execute(
+                "SELECT snapshot_id FROM dataset_snapshots WHERE owner=? AND product_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                (owner, snapshot["product_id"]),
+            ).fetchone()[0]
+            pending = _write_photo_projection(
+                conn,
+                owner,
+                snapshot["product_id"],
+                snapshot_id,
+                projected_photo,
+                now,
+                latest=latest == snapshot_id,
+            )
+        else:
+            current = conn.execute(
+                "SELECT status FROM photo_backfill WHERE owner=? AND product_id=?",
+                (owner, snapshot["product_id"]),
+            ).fetchone()
+            pending = bool(current and current[0] == "pending")
     return {
         "outcome_id": outcome_id,
         "snapshot_id": snapshot_id,
         "publication_verified": published,
-        "photo_pending": not included,
+        "photo_pending": pending,
+    }
+
+
+def repair_photo_backfill(owner, *, dry_run=False):
+    """Explicitly rebuild the derived queue, preserving all immutable outcome rows.
+
+    This fixes queues changed by old duplicate delivery behavior. Re-running is
+    deterministic, including timestamp ties (rowid), and never writes wiki data.
+    """
+    with connect() as conn:
+        _initialize(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("DELETE FROM photo_backfill WHERE owner=?", (owner,))
+        rows = conn.execute(
+            "SELECT s.product_id,s.snapshot_id,o.result_json,o.photo_json,o.created_at,"
+            "s.rowid=(SELECT n.rowid FROM dataset_snapshots n WHERE n.owner=s.owner AND n.product_id=s.product_id "
+            "ORDER BY n.created_at DESC,n.rowid DESC LIMIT 1) AS latest "
+            "FROM dataset_outcomes o JOIN dataset_snapshots s ON s.owner=o.owner AND s.snapshot_id=o.snapshot_id "
+            "WHERE o.owner=? ORDER BY o.created_at,o.rowid",
+            (owner,),
+        )
+        count = 0
+        for row in rows:
+            photo, result = json.loads(row["photo_json"]), json.loads(row["result_json"])
+            photo["included_verified"] = (
+                photo.get("included") is True and photo.get("verified") is True
+            )
+            revision = next(
+                (
+                    _positive_revision(result.get(k))
+                    for k in ("revision_id", "wiki_revision_id", "published_revision_id")
+                    if _positive_revision(result.get(k))
+                ),
+                0,
+            )
+            if not _positive_revision(photo.get("checked_revision_id")) and result.get(
+                "publication_verified"
+            ):
+                photo["checked_revision_id"] = revision
+            _write_photo_projection(
+                conn,
+                owner,
+                row["product_id"],
+                row["snapshot_id"],
+                photo,
+                row["created_at"],
+                latest=bool(row["latest"]),
+            )
+            count += 1
+        states = {
+            row[0]: row[1]
+            for row in conn.execute(
+                "SELECT status,COUNT(*) FROM photo_backfill WHERE owner=? GROUP BY status", (owner,)
+            )
+        }
+        if dry_run:
+            conn.rollback()
+    return {
+        "outcomes_preserved": count,
+        "photo_complete": states.get("complete", 0),
+        "photo_pending": states.get("pending", 0),
     }
 
 
@@ -294,22 +398,77 @@ def _paragraphs(body):
                 ordinal += 1
 
 
+def _snapshot_selection(owner, product_ids=None, latest_only=True, *, payload=True):
+    columns = "s.*" if payload else "s.owner,s.product_id,s.snapshot_id,s.created_at"
+    if product_ids is not None:
+        selected = sorted(set(product_ids))
+        if not selected:
+            return f"SELECT s.rowid AS sequence,{columns} FROM dataset_snapshots s WHERE 0", []
+    else:
+        selected = None
+    if latest_only:
+        # Find one indexed rowid per requested product before touching payload pages.
+        # A correlated predicate on every history row still scales with history size.
+        if selected is not None:
+            products = " UNION ALL ".join("SELECT ? AS product_id" for _ in selected)
+            params = [owner, *selected]
+        else:
+            products = "SELECT DISTINCT product_id FROM dataset_snapshots WHERE owner=?"
+            params = [owner, owner]
+        sql = (
+            f"SELECT s.rowid AS sequence,{columns} FROM dataset_snapshots s WHERE s.rowid IN ("
+            "SELECT (SELECT n.rowid FROM dataset_snapshots n WHERE n.owner=? AND n.product_id=p.product_id "
+            "ORDER BY n.created_at DESC,n.rowid DESC LIMIT 1) FROM (" + products + ") p)"
+        )
+        return sql, params
+    where, params = "s.owner=?", [owner]
+    if selected is not None:
+        where += " AND s.product_id IN (" + ",".join("?" for _ in selected) + ")"
+        params.extend(selected)
+    return f"SELECT s.rowid AS sequence,{columns} FROM dataset_snapshots s WHERE " + where, params
+
+
+def _selected_rows(owner, snapshots):
+    snapshots = [dict(row) for row in snapshots]
+    outcomes = []
+    with connect() as conn:
+        for offset in range(0, len(snapshots), 200):
+            ids = [s["snapshot_id"] for s in snapshots[offset : offset + 200]]
+            if ids:
+                outcomes.extend(
+                    conn.execute(
+                        "SELECT o.rowid AS sequence,o.* FROM dataset_outcomes o WHERE o.owner=? AND o.snapshot_id IN ("
+                        + ",".join("?" for _ in ids)
+                        + ") ORDER BY o.created_at,o.rowid",
+                        [owner, *ids],
+                    ).fetchall()
+                )
+    outcomes.sort(key=lambda row: (row["created_at"], row["sequence"]))
+    return _entity_rows(snapshots, outcomes)
+
+
 def export_rows(owner, *, product_ids=None, latest_only=True):
-    """Return six lossless, linked entity tables. Never reads another owner's data."""
-    wanted = None if product_ids is None else set(product_ids)
+    """Six lossless linked tables; scope products before payload reads/decodes."""
+    selected = sorted(set(product_ids)) if product_ids is not None else None
+    if selected is not None and len(selected) > 200:
+        rows = {name: [] for name in ("products", "facts", "body", "sources", "images", "results")}
+        for offset in range(0, len(selected), 200):
+            batch = export_rows(
+                owner, product_ids=selected[offset : offset + 200], latest_only=latest_only
+            )
+            for name in rows:
+                rows[name].extend(batch[name])
+        return rows
+    selection, parameters = _snapshot_selection(owner, selected, latest_only)
     with connect() as conn:
         _initialize(conn)
         snapshots = conn.execute(
-            "SELECT rowid AS sequence,* FROM dataset_snapshots WHERE owner=? ORDER BY created_at, sequence",
-            (owner,),
+            selection + " ORDER BY s.created_at,s.rowid", parameters
         ).fetchall()
-        outcomes = conn.execute(
-            "SELECT rowid AS sequence,* FROM dataset_outcomes WHERE owner=? ORDER BY created_at, sequence",
-            (owner,),
-        ).fetchall()
-    snapshots = [dict(s) for s in snapshots if wanted is None or s["product_id"] in wanted]
-    if latest_only:
-        snapshots = list({s["product_id"]: s for s in snapshots}.values())
+    return _selected_rows(owner, snapshots)
+
+
+def _entity_rows(snapshots, outcomes):
     rows = {name: [] for name in ("products", "facts", "body", "sources", "images", "results")}
     selected = {s["snapshot_id"] for s in snapshots}
     for snapshot in snapshots:
@@ -409,64 +568,74 @@ def export_rows(owner, *, product_ids=None, latest_only=True):
 
 
 def status(owner):
-    """Counts describe latest product state, never count revalidation as new creation."""
-    rows = export_rows(owner)
-    latest = {r["product_id"]: r for r in rows["results"]}
-    photos = {r["product_id"]: r for r in rows["images"]}
-    counts = Counter()
-    for product in rows["products"]:
-        pid = product["product_id"]
-        result = latest.get(pid, {})
-        counts["published" if result.get("publication_verified") else "data_only"] += 1
-        if result.get("draft_id"):
-            counts["draft_saved"] += 1
-        if (
-            result.get("no_change")
-            or result.get("outcome") in {"unchanged", "no_change"}
-            or result.get("content_action") == "unchanged"
-        ):
-            counts["unchanged"] += 1
-        if result.get("draft_id") and result.get("content_action") in {"created", "enriched"}:
-            counts["document_" + result["content_action"]] += 1
-        if result.get("error_code"):
-            counts["blocked"] += 1
-        if photos.get(pid, {}).get("included_verified"):
-            counts["photo_included"] += 1
+    """Aggregate scalar result fields without reading Record or body payloads."""
     with connect() as conn:
         _initialize(conn)
-        snapshots = conn.execute(
+        selection, parameters = _snapshot_selection(owner, payload=False)
+        result = conn.execute(
+            "WITH selected AS ("
+            + selection
+            + """), latest AS (
+              SELECT s.product_id,o.result_json,o.photo_json FROM selected s
+              LEFT JOIN dataset_outcomes o ON o.owner=s.owner AND o.snapshot_id=s.snapshot_id
+                AND o.rowid=(SELECT n.rowid FROM dataset_outcomes n
+                  WHERE n.owner=s.owner AND n.snapshot_id=s.snapshot_id
+                  ORDER BY n.created_at DESC,n.rowid DESC LIMIT 1))
+            SELECT COUNT(*) AS products,
+              COALESCE(SUM(json_extract(result_json,'$.publication_verified')=1),0) AS published,
+              COALESCE(SUM(COALESCE(json_extract(result_json,'$.publication_verified'),0)!=1),0) AS data_only,
+              COALESCE(SUM(COALESCE(json_extract(result_json,'$.draft_id'),'')!=''),0) AS draft_saved,
+              COALESCE(SUM(COALESCE(json_extract(result_json,'$.draft_id'),'')!='' AND json_extract(result_json,'$.content_action')='created'),0) AS document_created,
+              COALESCE(SUM(COALESCE(json_extract(result_json,'$.draft_id'),'')!='' AND json_extract(result_json,'$.content_action')='enriched'),0) AS document_enriched,
+              COALESCE(SUM(json_extract(result_json,'$.no_change')=1 OR json_extract(result_json,'$.content_action')='unchanged' OR json_extract(result_json,'$.outcome') IN ('unchanged','no_change')),0) AS unchanged,
+              COALESCE(SUM(COALESCE(json_extract(result_json,'$.error_code'),'')!=''),0) AS blocked
+            FROM latest""",
+            parameters,
+        ).fetchone()
+        counts = dict(result)
+        counts["snapshots"] = conn.execute(
             "SELECT COUNT(*) FROM dataset_snapshots WHERE owner=?", (owner,)
         ).fetchone()[0]
-        pending = conn.execute(
+        counts["photo_included"] = conn.execute(
+            "SELECT COUNT(*) FROM photo_backfill WHERE owner=? AND status='complete'",
+            (owner,),
+        ).fetchone()[0]
+        counts["photo_pending"] = conn.execute(
             "SELECT COUNT(*) FROM photo_backfill WHERE owner=? AND status='pending'", (owner,)
         ).fetchone()[0]
-    return {
-        "products": len(rows["products"]),
-        "snapshots": snapshots,
-        **{
-            k: counts[k]
-            for k in (
-                "published",
-                "data_only",
-                "draft_saved",
-                "document_created",
-                "document_enriched",
-                "unchanged",
-                "photo_included",
-                "blocked",
-            )
-        },
-        "photo_pending": pending,
-    }
+    return counts
 
 
 def export_jsonl(owner, path, *, product_ids=None, latest_only=True):
-    rows = export_rows(owner, product_ids=product_ids, latest_only=latest_only)
+    """Stream snapshot batches instead of materializing the owner's full corpus."""
+    counts = dict.fromkeys(("products", "facts", "body", "sources", "images", "results"), 0)
+    selected = sorted(set(product_ids)) if product_ids is not None else None
+    groups = (
+        [selected[i : i + 200] for i in range(0, len(selected), 200)]
+        if selected is not None
+        else [None]
+    )
     with Path(path).open("w", encoding="utf-8") as file:
-        for entity, values in rows.items():
-            for value in values:
-                file.write(_json({"entity": entity, **value}) + "\n")
-    return {name: len(values) for name, values in rows.items()}
+        for products in groups:
+            selection, parameters = _snapshot_selection(owner, products, latest_only)
+            last = None
+            while True:
+                suffix = " AND (s.created_at>? OR (s.created_at=? AND s.rowid>?))" if last else ""
+                args = [*parameters, *([last[0], last[0], last[1]] if last else []), 100]
+                with connect() as conn:
+                    _initialize(conn)
+                    snapshots = conn.execute(
+                        selection + suffix + " ORDER BY s.created_at,s.rowid LIMIT ?", args
+                    ).fetchall()
+                if not snapshots:
+                    break
+                rows = _selected_rows(owner, snapshots)
+                for entity, values in rows.items():
+                    counts[entity] += len(values)
+                    for value in values:
+                        file.write(_json({"entity": entity, **value}) + "\n")
+                last = snapshots[-1]["created_at"], snapshots[-1]["sequence"]
+    return counts
 
 
 _NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"

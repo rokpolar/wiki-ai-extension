@@ -7,6 +7,16 @@ from collections import Counter
 
 from normalize import clean_text, distinct_values, numeric_ratio, parse_number
 from memory_specs import number_set
+from projection import (
+    HIDDEN_FIELDS,
+    read_projection,
+    typed_numbers,
+    numeric_definitions,
+    canonical_tags,
+    price_fact,
+    legacy_quantity,
+    legacy_dimensions,
+)
 
 TAG_MAX = 30  # tag 패싯으로 만들 최대 distinct 수
 NUMERIC_THRESHOLD = 0.6  # 수치 비율 임계
@@ -74,7 +84,7 @@ def build_field_plan(
 
     plan: list[dict] = []
     for field in _candidate_fields(td, items):
-        if field == image_field or field in NAME_PARAMS:
+        if field == image_field or field in NAME_PARAMS or field in HIDDEN_FIELDS:
             continue
 
         ov = ov_fields.get(field, {})
@@ -91,7 +101,9 @@ def build_field_plan(
 
         if not widget:
             td_type = td_params.get(field, {}).get("type", "unknown")
-            if td_type == "number" or numeric_ratio(values) >= NUMERIC_THRESHOLD:
+            if any(canonical_tags(field, clean_text(value)) for value in non_empty):
+                widget = "tags"
+            elif td_type == "number" or numeric_ratio(values) >= NUMERIC_THRESHOLD:
                 widget = "range"
             else:
                 distinct = distinct_values(values)
@@ -100,7 +112,11 @@ def build_field_plan(
         if widget == "hidden":
             continue  # override로 명시적으로 숨긴 필드(패싯/표시/검색 모두 제외)
 
-        multi = bool(ov.get("multi")) or widget == "tags" and _looks_multi(non_empty)
+        multi = (
+            bool(ov["multi"])
+            if "multi" in ov
+            else widget == "tags" and _looks_multi(non_empty)
+        )
         plan.append(
             {
                 "field": field,
@@ -111,7 +127,94 @@ def build_field_plan(
                 "number_set": bool(ov.get("number_set")),
             }
         )
-    return plan
+    # Price axes are currency-specific. The original display field stays intact.
+    expanded = []
+    for spec in plan:
+        field = spec["field"]
+        if "가격" in field or "price" in field.casefold():
+            axes = sorted(
+                {
+                    (p["currency"], p["price_kind"])
+                    for item in items
+                    if (p := price_fact(item.get("fields", {}), field))
+                    and p["currency"] != "UNKNOWN"
+                }
+            )
+            for currency, kind in axes:
+                expanded.append(
+                    {
+                        **spec,
+                        "field": field + "." + currency + "." + kind,
+                        "source_field": field,
+                        "widget": "range",
+                        "currency": currency,
+                        "price_kind": kind,
+                        "unit": currency,
+                        "label": spec["label"]
+                        + " ("
+                        + currency
+                        + ", "
+                        + {
+                            "launch": "출시가",
+                            "retail": "판매가",
+                            "street": "시중가",
+                            "msrp": "권장가",
+                            "unspecified": "종류 미상",
+                        }.get(kind, kind)
+                        + ")",
+                    }
+                )
+        elif spec["widget"] == "dimensions":
+            axes = sorted(
+                {
+                    axis
+                    for raw in _values_for(field, items)
+                    for axis in legacy_dimensions(raw)
+                }
+            )
+            for item in items:
+                data = read_projection(item.get("fields", {}))
+                axes += [
+                    key[len(field) + 1 :]
+                    for key in numeric_definitions(data)
+                    if key.startswith(field + ".")
+                ]
+            for axis in dict.fromkeys(axes):
+                expanded.append(
+                    {
+                        **spec,
+                        "field": field + "." + axis,
+                        "source_field": field,
+                        "widget": "range",
+                        "axis": axis,
+                        "label": spec["label"] + " " + axis,
+                    }
+                )
+        else:
+            expanded.append(spec)
+    existing = {s["field"] for s in expanded}
+    # Fields absent from legacy TemplateData (GPU thickness, conditional limits)
+    # are still discoverable when typed facts supply them.
+    for item in items:
+        data = read_projection(item.get("fields", {}))
+        common, configs = typed_numbers(data)
+        observed_numbers = {
+            **common,
+            **{key: value for row in configs for key, value in row["num"].items()},
+        }
+        for field, definition in numeric_definitions(data).items():
+            if field not in existing and field in observed_numbers:
+                expanded.append(
+                    {
+                        "field": field,
+                        "widget": "range",
+                        "multi": False,
+                        "number_set": False,
+                        **definition,
+                    }
+                )
+                existing.add(field)
+    return expanded
 
 
 def _looks_multi(values: list[str]) -> bool:
@@ -121,31 +224,74 @@ def _looks_multi(values: list[str]) -> bool:
 
 
 def item_attributes(plan: list[dict], fields: dict) -> dict:
-    """한 제품의 표시문자열/수치/태그를 계획에 따라 계산한다."""
-    display: dict[str, str] = {}
-    num: dict[str, float] = {}
-    tags: dict[str, list[str]] = {}
-    values = {}
+    """Separate useful display text from typed comparable facts."""
+    display = {
+        key: clean_text(raw)
+        for key, raw in fields.items()
+        if key not in HIDDEN_FIELDS and raw and raw.strip()
+    }
+    num, tags, values, money = {}, {}, {}, {}
+    for field in fields:
+        if "가격" in field or "price" in field.casefold():
+            if price := price_fact(fields, field):
+                money[field] = price
+    data = read_projection(fields)
+    typed, configurations = typed_numbers(data)
     for spec in plan:
         field = spec["field"]
-        raw = fields.get(field, "")
-        if not raw or not raw.strip():
+        source = spec.get("source_field", field)
+        raw = fields.get(source, "")
+        if raw and raw.strip():
+            display[source] = clean_text(raw)
+        if spec.get("currency"):
+            price = price_fact(fields, source)
+            if price:
+                money[source] = price
+                if (
+                    price["currency"] == spec["currency"]
+                    and price["price_kind"] == spec["price_kind"]
+                ):
+                    num[field] = price["amount"]
             continue
-        text = clean_text(raw)
-        display[field] = text
-        widget = spec["widget"]
-        if spec.get("number_set"):
+        candidates = [
+            row["num"][field] for row in configurations if field in row["num"]
+        ]
+        if field in typed:
+            candidates.append(typed[field])
+        if candidates:
+            values[field] = sorted(set(candidates))
+            # Conditional facts stay in their rows; no synthetic common maximum.
+            if field in typed:
+                num[field] = typed[field]
+        elif data and field in numeric_definitions(data):
+            # Typed unknowns may not be replaced by a number guessed from text.
+            continue
+        elif spec.get("axis"):
+            n = legacy_dimensions(raw).get(spec["axis"])
+            if n is not None:
+                num[field] = n
+        elif spec.get("number_set"):
             values[field] = number_set(raw, spec["unit"])
             tags[field] = [str(n) for n in values[field]]
             if values[field]:
                 num[field] = max(values[field])
-        elif widget in ("range", "dimensions"):
-            n, _ = parse_number(raw)
+        elif spec["widget"] in ("range", "dimensions"):
+            n = legacy_quantity(raw, spec.get("unit"))
             if n is not None:
                 num[field] = n
-        elif widget == "tags":
-            tags[field] = _split_multi(raw) if spec.get("multi") else [text]
-    return {"display": display, "num": num, "tags": tags, "values": values}
+        elif spec["widget"] == "tags" and raw.strip():
+            text = clean_text(raw)
+            tags[field] = canonical_tags(field, text) or (
+                _split_multi(raw) if spec.get("multi") else [text]
+            )
+    return {
+        "display": display,
+        "num": num,
+        "tags": tags,
+        "values": values,
+        "money": money,
+        "configurations": configurations,
+    }
 
 
 def compute_facets(plan: list[dict], items: list[dict]) -> list[dict]:
@@ -163,9 +309,20 @@ def compute_facets(plan: list[dict], items: list[dict]) -> list[dict]:
             "widget": widget,
             "unit": spec.get("unit"),
             "number_set": spec.get("number_set", False),
+            **(
+                {"currency": spec["currency"], "price_kind": spec["price_kind"]}
+                if spec.get("currency")
+                else {}
+            ),
         }
         if widget in ("range", "dimensions"):
-            nums = [a["num"][field] for a in attrs if field in a["num"]]
+            nums = [
+                n
+                for a in attrs
+                for n in a["values"].get(
+                    field, [a["num"][field]] if field in a["num"] else []
+                )
+            ]
             if not nums:
                 continue
             facet["min"] = min(nums)

@@ -15,6 +15,7 @@ from app.services.auth import (
     require_admin,
     require_approved_session,
 )
+from tests.login_helpers import login_request
 
 
 class FakeWikiApi:
@@ -162,12 +163,29 @@ def test_auth_me_uses_existing_session(client, wiki):
     assert response.json()["is_approved"] is False
 
 
+def test_auth_me_reports_browser_account_mismatch_without_switching_session(client, wiki):
+    sid = create_session(WikiLogin("ExtensionUser", {"wikisession": "old"}))
+    client.cookies.set("ai_extension_session", sid)
+    client.cookies.set("wikisession", "browser")
+    wiki.responses = [_userinfo(name="WikiUser"), _userinfo(name="ExtensionUser")]
+    response = client.get("/api/auth/me")
+    assert response.status_code == 200
+    assert response.json() == {
+        "username": "ExtensionUser",
+        "is_approved": True,
+        "is_admin": False,
+        "wiki_username": "WikiUser",
+        "account_mismatch": True,
+    }
+    assert auth.get_session(sid)["username"] == "ExtensionUser"
+
+
 def test_login_success_sets_cookie(client, monkeypatch, wiki):
     monkeypatch.setattr(
         "app.api.auth.wiki_clientlogin", lambda u, p: WikiLogin("Kim", {"wikisession": "k"})
     )
     wiki.responses = [_userinfo(name="Kim")]
-    response = client.post("/api/auth/login", data={"username": "kim", "password": "pw"})
+    response = login_request(client, data={"username": "kim", "password": "pw"})
     assert response.status_code == 200
     assert response.json()["username"] == "Kim"
     assert "ai_extension_session" in response.cookies
@@ -178,7 +196,7 @@ def test_login_failure_returns_401(client, monkeypatch):
         raise auth.WikiAuthError("비밀번호가 틀렸습니다.")
 
     monkeypatch.setattr("app.api.auth.wiki_clientlogin", _fail)
-    response = client.post("/api/auth/login", data={"username": "kim", "password": "bad"})
+    response = login_request(client, data={"username": "kim", "password": "bad"})
     assert response.status_code == 401
     assert response.json() == {"error": "비밀번호가 틀렸습니다.", "code": "LOGIN_FAILED"}
 

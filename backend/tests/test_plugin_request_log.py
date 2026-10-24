@@ -26,7 +26,7 @@ def log_path(tmp_path, monkeypatch):
 def plugin_client(log_path):
     from app.plugin.main import create_app
 
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(), base_url=settings.plugin_public_url) as client:
         client.headers.update({"User-Agent": CHATGPT_UA, "X-Real-IP": PUBLIC_IP})
         yield client
 
@@ -168,19 +168,24 @@ def test_login_form_never_logs_the_password(plugin_client, log_path, monkeypatch
         raise ValueError("로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.")
 
     monkeypatch.setattr("app.plugin.auth_provider.provider.complete_wiki_login", reject)
+    from tests.test_login_security import oauth_form, oauth_transaction
+
+    transaction, _ = oauth_transaction(plugin_client)
+    form = oauth_form(plugin_client, transaction)
     plugin_client.post(
         "/oauth/wiki-login",
-        data={"transaction": "tx-secret-value", "username": "alice", "password": "hunter2-pw"},
+        data={**form, "username": "alice", "password": "hunter2-pw"},
+        headers={"Origin": settings.plugin_public_url},
     )
 
     raw = log_path.read_text(encoding="utf-8")
     assert "hunter2-pw" not in raw
-    assert "tx-secret-value" not in raw
+    assert transaction not in raw
     record = _records(log_path)[-1]
     form = record["request"]["body"]["form"]
     assert form["password"] == "[redacted]"
     assert form["username"] == "alice"
-    assert form["transaction"] == fingerprint("tx-secret-value")
+    assert form["transaction"] == fingerprint(transaction)
     assert record["response"]["body"]["error"].startswith("로그인 요청이 만료")
     assert record["notes"][0] == {
         "event": "wiki_login",
@@ -189,6 +194,53 @@ def test_login_form_never_logs_the_password(plugin_client, log_path, monkeypatch
         "error_type": "ValueError",
         "error": "로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.",
     }
+
+
+@pytest.mark.parametrize("succeeds", [False, True])
+def test_login_emit_masks_referer_and_location_secrets(
+    plugin_client, log_path, monkeypatch, succeeds
+):
+    from tests.test_login_security import oauth_form, oauth_transaction
+
+    transaction, _ = oauth_transaction(plugin_client)
+    form = oauth_form(plugin_client, transaction)
+    sentinel = "authorization-code-sentinel"
+
+    def complete(*_):
+        if not succeeds:
+            raise ValueError("Login rejected")
+        return f"https://other.test/callback?code={sentinel}&state=kept"
+
+    monkeypatch.setattr("app.plugin.auth_provider.provider.complete_wiki_login", complete)
+    response = plugin_client.post(
+        "/oauth/wiki-login",
+        data={**form, "username": "alice", "password": "private-password"},
+        headers={
+            "Origin": settings.plugin_public_url,
+            "Referer": (
+                f"{settings.plugin_public_url}/oauth/wiki-login?transaction={transaction}"
+                "&access_token=referer-access-secret#refresh_token=fragment-refresh-secret"
+            ),
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == (302 if succeeds else 400)
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["cache-control"] == "no-store"
+    raw = log_path.read_text()
+    for secret in (
+        transaction,
+        sentinel,
+        "referer-access-secret",
+        "fragment-refresh-secret",
+        "private-password",
+        form["csrf_token"],
+    ):
+        assert secret not in raw
+    record = _records(log_path)[-1]
+    assert "[sha256:" in record["request"]["headers"]["referer"]
+    if succeeds:
+        assert "[sha256:" in record["response"]["headers"]["location"]
 
 
 def test_token_request_masks_code_verifier_secret_and_tokens(plugin_client, log_path):

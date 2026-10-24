@@ -1,10 +1,16 @@
-"""Shared public-page extraction. Fetch success is distinct from claim verification."""
+"""Bounded public-page extraction. Fetch success is distinct from verification."""
 
+import json
 import re
 from datetime import UTC, datetime
 from urllib.parse import urljoin, urlsplit
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString, Tag
+
+OUTPUT_MAX_BYTES = 256 * 1024
+TABLE_MAX_BYTES = 96 * 1024
+DOWNLOAD_MAX_BYTES = 32 * 1024
+URL_MAX_CHARS = 4096
 
 
 def source_url(value):
@@ -15,7 +21,8 @@ def source_url(value):
     try:
         parts = urlsplit(text)
         if (
-            parts.scheme not in {"http", "https"}
+            len(text) > URL_MAX_CHARS
+            or parts.scheme not in {"http", "https"}
             or not parts.hostname
             or parts.username
             or parts.password
@@ -26,33 +33,166 @@ def source_url(value):
     return text
 
 
+def serialized_size(value):
+    return len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+
+
+def _limited_text(node, cap, separator=" ", *, exclude_tables=False, own_table=None):
+    """Stop consuming DOM strings at the cap; do not build unrestricted get_text()."""
+    parts, used, truncated = [], 0, False
+    for piece in node.descendants:
+        if not isinstance(piece, NavigableString) or piece.parent.name in {"script", "style"}:
+            continue
+        parent_table = piece.find_parent("table")
+        if exclude_tables and parent_table is not None:
+            continue
+        if own_table is not None and parent_table is not own_table:
+            continue
+        value = piece.strip()
+        if not value:
+            continue
+        room = cap - used - (len(separator) if parts else 0)
+        if room <= 0:
+            truncated = True
+            break
+        clipped = value[:room]
+        parts.append(clipped)
+        used += len(clipped) + (len(separator) if len(parts) > 1 else 0)
+        if len(clipped) != len(value):
+            truncated = True
+            break
+    return separator.join(parts), truncated
+
+
+def bound_result(result, max_bytes=OUTPUT_MAX_BYTES):
+    """Apply the cap after the complete source-tool envelope has been assembled.
+
+    URLs/status/read provenance survive trimming. Locators identify discarded
+    optional extraction output; callers can follow the original URL for more.
+    """
+    cuts = result.setdefault("truncations", [])
+
+    # Strings in metadata/error/JSON-LD fields must not defeat the output cap.
+    def clip(value, path=""):
+        if isinstance(value, str):
+            key = path.rsplit(".", 1)[-1]
+            cap = (
+                60000
+                if key in {"text", "body_text"}
+                else 4000
+                if key in {"clean_text", "raw_text"}
+                else 4096
+            )
+            if len(value) > cap:
+                if len(cuts) < 100:
+                    cuts.append(path[:512])
+                return value[:cap]
+            return value
+        if isinstance(value, dict):
+            return {str(k)[:1024]: clip(v, f"{path}.{k}".strip(".")) for k, v in value.items()}
+        if isinstance(value, list):
+            return [clip(v, f"{path}[{i}]") for i, v in enumerate(list(value))]
+        return value
+
+    result = clip(result)
+    cuts = result["truncations"]
+    while serialized_size(result) > max_bytes:
+        locator = None
+        if result.get("extra_specs"):
+            key = next(reversed(result["extra_specs"]))
+            del result["extra_specs"][key]
+            locator = "extra_specs:output_budget"
+        elif result.get("tables"):
+            table_index = len(result["tables"]) - 1
+            rows = result["tables"][-1].get("rows", [])
+            if rows:
+                rows.pop()
+                locator = f"tables[{table_index}].rows[{len(rows)}:]:output_budget"
+            else:
+                result["tables"].pop()
+                locator = f"tables[{table_index}:]:output_budget"
+            result["tables_truncated"] = True
+        elif result.get("downloads"):
+            result["downloads"].pop()
+            result["downloads_truncated"] = True
+            locator = "downloads:output_budget"
+        else:
+            for key in (
+                "raw_text",
+                "clean_text",
+                "text",
+                "body_text",
+                "warnings",
+                "link_errors",
+                "images",
+                "specs",
+            ):
+                value = result.get(key)
+                if value:
+                    result[key] = value[: len(value) // 2] if isinstance(value, (str, list)) else {}
+                    locator = key + ":output_budget"
+                    break
+            if locator is None:
+                # Only bounded scalar metadata should remain; protect future envelopes too.
+                protected = {
+                    "success",
+                    "source_url",
+                    "requested_url",
+                    "final_url",
+                    "canonical_url",
+                    "status",
+                    "checked_at",
+                    "read_method",
+                    "claim_verification",
+                    "error_type",
+                    "retryable",
+                }
+                removable = next(
+                    (
+                        key
+                        for key in reversed(result)
+                        if key not in protected and key != "truncations"
+                    ),
+                    None,
+                )
+                if removable is None:
+                    break
+                del result[removable]
+                locator = removable + ":output_budget"
+        if locator not in cuts and len(cuts) < 100:
+            cuts.append(locator)
+        result["truncated"] = True
+    return result
+
+
 def extract_readable(html, url, max_chars=30000):
     soup = BeautifulSoup(html, "html.parser")
-    link_errors = []
+    errors, downloads, cuts = [], [], []
 
-    def resolve_link(href):
-        if not href:
-            return None
+    def resolve(href):
         try:
-            return source_url(urljoin(url, href))
+            return source_url(urljoin(url, href)) if href else None
         except ValueError:
-            # A bad optional link must not discard readable product facts.
-            if len(link_errors) < 100:
-                link_errors.append({"code": "invalid_link", "href": str(href)[:500]})
+            if len(errors) < 20:
+                errors.append({"code": "invalid_link", "href": str(href)[:500]})
             return None
 
     canonical = soup.find("link", rel="canonical")
-    canonical_url = resolve_link(canonical.get("href", "")) if canonical else None
-    title = soup.title.get_text(" ", strip=True) if soup.title else ""
-    downloads = []
-    for link in soup.find_all("a", href=True):
-        href = resolve_link(link["href"])
-        label = link.get_text(" ", strip=True)
-        if not href:
+    canonical_url = resolve(canonical.get("href", "")) if canonical else None
+    title = _limited_text(soup.title, 1000)[0] if soup.title else ""
+    download_cut, download_bytes = False, 0
+    seen_downloads = set()
+    for link in soup.descendants:
+        if not isinstance(link, Tag) or link.name != "a" or not link.get("href"):
             continue
-        if re.search(
-            r"\.pdf(?:[?#]|$)|manual|download|매뉴얼|설명서|다운로드", href + " " + label, re.I
-        ) or link.has_attr("download"):
+        href = resolve(link["href"])
+        label, _ = _limited_text(link, 200)
+        if href and (
+            re.search(
+                r"\.pdf(?:[?#]|$)|manual|download|매뉴얼|설명서|다운로드", href + " " + label, re.I
+            )
+            or link.has_attr("download")
+        ):
             item = {
                 "label": label,
                 "url": href,
@@ -60,39 +200,104 @@ def extract_readable(html, url, max_chars=30000):
                 if re.search(r"manual|매뉴얼|설명서|\.pdf", href + " " + label, re.I)
                 else "download",
             }
-            if item not in downloads:
-                downloads.append(item)
+            if href in seen_downloads:
+                continue
+            cost = serialized_size(item) + 2
+            if len(downloads) >= 50 or download_bytes + cost > DOWNLOAD_MAX_BYTES:
+                download_cut = True
+                cuts.append(f"downloads[{len(downloads)}:]")
+                break
+            downloads.append(item)
+            seen_downloads.add(href)
+            download_bytes += cost
     for node in soup(["script", "style", "noscript", "svg", "header", "footer", "nav"]):
         node.decompose()
     for node in soup.select('[role="navigation"], [role="banner"], [role="contentinfo"]'):
         node.decompose()
-    tables = []
-    for table in soup.find_all("table"):
-        rows = [
-            [cell.get_text(" ", strip=True) for cell in row.find_all(["th", "td"])]
-            for row in table.find_all("tr")
-        ]
-        tables.append({"rows": [row for row in rows if row]})
     root = soup.find("main") or soup.find("article") or soup.body or soup
-    text = "\n".join(line.strip() for line in root.get_text("\n").splitlines() if line.strip())
     cap = max(1000, min(int(max_chars), 60000))
-    return {
-        "title": title,
-        "text": text[:cap],
-        "truncated": len(text) > cap,
-        "tables": tables[:100],
-        "tables_truncated": len(tables) > 100,
-        "downloads": downloads[:100],
-        "downloads_truncated": len(downloads) > 100,
-        "canonical_url": canonical_url,
-        "link_errors": link_errors,
-    }
+    # Table content has one representation: tables, rather than duplicated body text.
+    text, text_cut = _limited_text(root, cap, "\n", exclude_tables=True)
+    if text_cut:
+        cuts.append(f"text[{len(text)}:]")
+    tables, tables_cut, table_bytes, exhausted = [], False, 0, False
+    table_nodes = (
+        node for node in root.descendants if isinstance(node, Tag) and node.name == "table"
+    )
+    for ti, table in enumerate(table_nodes):
+        if ti >= 20:
+            tables_cut = True
+            cuts.append("tables[20:]")
+            break
+        rows = []
+        row_nodes = (
+            node
+            for node in table.descendants
+            if isinstance(node, Tag) and node.name == "tr" and node.find_parent("table") is table
+        )
+        for ri, row in enumerate(row_nodes):
+            if ri >= 100:
+                tables_cut = True
+                cuts.append(f"tables[{ti}].rows[100:]")
+                break
+            cells = []
+            cell_nodes = (
+                node for node in row.children if isinstance(node, Tag) and node.name in {"th", "td"}
+            )
+            for ci, cell in enumerate(cell_nodes):
+                if ci >= 30:
+                    tables_cut = True
+                    cuts.append(f"tables[{ti}].rows[{ri}].cells[30:]")
+                    break
+                value, cut = _limited_text(cell, 1024, own_table=table)
+                cost = serialized_size(value) + 2
+                if table_bytes + cost + 32 > TABLE_MAX_BYTES:
+                    tables_cut, exhausted = True, True
+                    cuts.append(f"tables[{ti}].rows[{ri}].cells[{ci}:]:output_budget")
+                    break
+                cells.append(value)
+                table_bytes += cost
+                if cut:
+                    tables_cut = True
+                    if len(cuts) < 100:
+                        cuts.append(f"tables[{ti}].rows[{ri}].cells[{ci}][{len(value)}:]")
+            if cells:
+                rows.append(cells)
+                table_bytes += 4
+            if exhausted:
+                break
+        tables.append({"rows": rows})
+        table_bytes += 16
+        if exhausted:
+            break
+    return bound_result(
+        {
+            "title": title,
+            "text": text,
+            "truncated": text_cut,
+            "tables": tables,
+            "tables_truncated": tables_cut,
+            "downloads": downloads,
+            "downloads_truncated": download_cut,
+            "canonical_url": canonical_url,
+            "link_errors": errors,
+            "truncations": cuts[:100],
+            "source_url": str(url)[:URL_MAX_CHARS],
+            "limits": {
+                "output_bytes": OUTPUT_MAX_BYTES,
+                "tables": 20,
+                "rows": 100,
+                "cells": 30,
+                "cell_chars": 1024,
+            },
+        }
+    )
 
 
 def fetch_metadata(requested, result):
     return {
-        "requested_url": requested,
-        "final_url": (result.url or requested) if result else None,
+        "requested_url": requested[:URL_MAX_CHARS],
+        "final_url": ((result.url or requested) if result else "")[:URL_MAX_CHARS] or None,
         "status": result.status if result else None,
         "canonical_url": None,
         "checked_at": datetime.now(UTC).isoformat(),

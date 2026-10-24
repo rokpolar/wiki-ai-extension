@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MW_PLACEHOLDER_MARKERS = ("your-wiki-site.com",)
@@ -20,6 +21,9 @@ class Settings(BaseSettings):
     # 캐시
     REDIS_URL: str = "redis://localhost:6379/0"
     CACHE_TTL_SEC: int = 60
+    STALE_CACHE_TTL_SEC: int = 86400
+    FILTER_REFRESH_TOKEN: str = ""
+    FILTER_REFRESH_MIN_INTERVAL_SEC: int = 60
 
     # 부품군(틀) 식별 휴리스틱
     # 쉼표 구분. 부품군에서 제외할 틀 (후기=빌드, 부품링크=헬퍼 등)
@@ -36,7 +40,7 @@ class Settings(BaseSettings):
     REQUEST_TIMEOUT: int = 20
     API_MAXLAG: int = 5
     THUMB_WIDTH: int = 400
-    MAX_PAGES_PER_GROUP: int = 1000
+    MAX_PAGES_PER_GROUP: int = Field(default=10000, ge=1, le=10000)
 
     MOCK_MODE: bool = False
 
@@ -48,9 +52,7 @@ class Settings(BaseSettings):
 
     @property
     def is_mediawiki_mock(self) -> bool:
-        if self.MOCK_MODE:
-            return True
-        return not self.has_valid_mediawiki_config
+        return self.MOCK_MODE
 
     @property
     def filter_base_path(self) -> str:

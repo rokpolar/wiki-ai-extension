@@ -3,11 +3,13 @@
 set -euo pipefail
 
 # shellcheck disable=SC1091
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../lib" && pwd)/paths.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/ops/common.sh"
 WIKI_DIR="${SFFWIKI_DIR}"
 AI_DIR="${AI_EXTENSION_DIR}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+"${AI_EXTENSION_DIR}/ops/install-release-path.sh"
+BACKUP_DIR="${SFFWIKI_CURRENT_RELEASE}/backup"
 
 if [[ "$(id -u)" -ne 0 ]]; then
   echo "Run as root: sudo ${SCRIPT_DIR}/install-daily-backup.sh"
@@ -48,7 +50,7 @@ fi
 
 install -d -m 750 -g "${BACKUP_GROUP}" /var/backups/sffwiki
 install -d -m 750 -g "${BACKUP_GROUP}" /var/backups/ai-extension
-install -d -m 755 /var/backups/export
+install -d -m 750 -g "${BACKUP_GROUP}" /var/backups/export
 
 cat > /var/backups/backup.conf <<EOF
 # Managed by install-daily-backup.sh — paths for daily-backup.sh
@@ -61,7 +63,7 @@ EOF
 chmod 644 /var/backups/backup.conf
 
 install -m 644 "${BACKUP_DIR}/systemd/daily-backup.service" /etc/systemd/system/daily-backup.service
-install -m 644 "${BACKUP_DIR}/systemd/daily-backup.timer" /etc/systemd/system/daily-backup.timer
+ops_install_schedule "${BACKUP_DIR}/systemd/daily-backup.timer" /etc/systemd/system/daily-backup.timer
 
 systemctl daemon-reload
 systemctl enable --now daily-backup.timer

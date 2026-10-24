@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import time
+import secrets
+import threading
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from config import settings
-from index_builder import get_group_index, list_part_groups, refresh_group
+from cache import required_client
+from index_builder import get_group_index, list_part_groups, refresh_group, BuildBusy
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -18,7 +21,7 @@ app = FastAPI(
     title="Wiki Filter Extension API",
     description="위키 부품을 부품군(틀)별로 비교/필터하는 읽기 전용 API",
 )
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 
 
 def _serve_html(filename: str) -> HTMLResponse:
@@ -33,18 +36,35 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 
 
 @app.get("/")
-async def serve_ui():
+def serve_ui():
     """필터 UI HTML."""
     return _serve_html("index.html")
 
 
+@app.get("/livez")
+def livez():
+    return {"status": "ok"}
+
+
 @app.get("/api/health")
-async def health():
-    return {"status": "ok", "mock": settings.is_mediawiki_mock}
+@app.get("/readyz")
+def health():
+    mock = settings.is_mediawiki_mock
+    try:
+        if not mock:
+            if not settings.has_valid_mediawiki_config:
+                raise RuntimeError("MediaWiki configuration missing")
+            required_client().ping()
+        return {"status": "ok", "ready": True, "mock": mock}
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unavailable", "ready": False, "mock": mock},
+        )
 
 
 @app.get("/api/templates")
-async def api_templates():
+def api_templates():
     """부품군 목록."""
     try:
         return {"groups": list_part_groups()}
@@ -57,35 +77,90 @@ def _is_allowed_group(template: str) -> bool:
 
 
 @app.get("/api/group/{template}")
-async def api_group(template: str):
+def api_group(template: str):
     """선택한 부품군의 패싯 + 제품 목록."""
-    if template in settings.denylist:
-        return _error(404, "NOT_FOUND", f"'{template}' 부품군을 찾을 수 없습니다.")
     try:
+        if template in settings.denylist or not _is_allowed_group(template):
+            return _error(404, "NOT_FOUND", f"'{template}' 부품군을 찾을 수 없습니다.")
         return get_group_index(template)
+    except BuildBusy as exc:
+        return _error(503, "BUILD_BUSY", str(exc))
     except Exception as exc:
         return _error(502, "WIKI_ERROR", f"부품군 인덱스 빌드 실패: {exc}")
 
 
-@app.post("/api/group/{template}/refresh")
-async def api_group_refresh(template: str):
-    """부품군 캐시를 재빌드한다."""
-    if template in settings.denylist:
-        return _error(404, "NOT_FOUND", f"'{template}' 부품군을 찾을 수 없습니다.")
+_REFRESH_LOCK = threading.Lock()
+_last_refresh: float | None = None
+
+
+def _require_refresh_auth(request: Request):
+    token = settings.FILTER_REFRESH_TOKEN
+    supplied = request.headers.get("authorization", "")
+    if (
+        not token
+        or not supplied.startswith("Bearer ")
+        or not secrets.compare_digest(supplied[7:], token)
+    ):
+        raise HTTPException(
+            401,
+            "Refresh authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+def _reserve_refresh():
+    global _last_refresh
+    if not settings.is_mediawiki_mock:
+        interval = max(60, settings.FILTER_REFRESH_MIN_INTERVAL_SEC)
+        client = required_client()
+        if not client.set("filter:refresh:interval", "1", nx=True, ex=interval):
+            raise HTTPException(
+                429,
+                "Refresh rate limit",
+                headers={
+                    "Retry-After": str(max(1, client.ttl("filter:refresh:interval")))
+                },
+            )
+        return
+    now = time.monotonic()
+    with _REFRESH_LOCK:
+        interval = max(60, settings.FILTER_REFRESH_MIN_INTERVAL_SEC)
+        if _last_refresh is not None and now - _last_refresh < interval:
+            raise HTTPException(
+                429,
+                "Refresh rate limit",
+                headers={
+                    "Retry-After": str(max(1, int(interval - (now - _last_refresh))))
+                },
+            )
+        _last_refresh = now
+
+
+@app.post(
+    "/api/group/{template}/refresh", dependencies=[Depends(_require_refresh_auth)]
+)
+def api_group_refresh(template: str):
+    """Authenticated, allowed-group-only refresh; failed builds retain last good."""
     try:
-        list_part_groups(force=True)
+        if template in settings.denylist or not _is_allowed_group(template):
+            return _error(404, "NOT_FOUND", f"'{template}' 부품군을 찾을 수 없습니다.")
+        _reserve_refresh()
         return refresh_group(template)
+    except HTTPException:
+        raise
+    except BuildBusy as exc:
+        return _error(503, "BUILD_BUSY", str(exc))
     except Exception as exc:
         return _error(502, "WIKI_ERROR", f"부품군 재빌드 실패: {exc}")
 
 
-@app.post("/api/refresh")
-async def api_refresh_all():
-    """부품군 목록과 모든 부품군 인덱스 캐시를 재빌드한다."""
+@app.post("/api/refresh", dependencies=[Depends(_require_refresh_auth)])
+def api_refresh_all():
+    """Refresh only discovered/allowed groups with a global 60s minimum interval."""
     try:
+        _reserve_refresh()
         groups = list_part_groups(force=True)
-        refreshed: list[str] = []
-        failed: list[dict] = []
+        refreshed, failed = [], []
         for group in groups:
             name = group["name"]
             if name in settings.denylist:
@@ -95,11 +170,14 @@ async def api_refresh_all():
                 refreshed.append(name)
             except Exception as exc:
                 failed.append({"template": name, "error": str(exc)})
-        return {
+        payload = {
             "refreshed": len(refreshed),
             "total": len(groups),
             "failed": failed,
             "built_at": int(time.time()),
         }
+        return JSONResponse(status_code=502 if failed else 200, content=payload)
+    except HTTPException:
+        raise
     except Exception as exc:
         return _error(502, "WIKI_ERROR", f"전체 재빌드 실패: {exc}")

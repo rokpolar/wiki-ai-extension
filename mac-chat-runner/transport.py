@@ -42,7 +42,9 @@ def handler_for(ledger: Ledger, token: str):
                 return
             requested_headers = {
                 value.strip().lower()
-                for value in self.headers.get("Access-Control-Request-Headers", "").split(",")
+                for value in self.headers.get(
+                    "Access-Control-Request-Headers", ""
+                ).split(",")
                 if value.strip()
             }
             if self.headers.get(
@@ -53,7 +55,9 @@ def handler_for(ledger: Ledger, token: str):
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header(
+                "Access-Control-Allow-Headers", "Authorization, Content-Type"
+            )
             self.send_header("Access-Control-Max-Age", "600")
             self.send_header("Vary", "Origin")
             self.end_headers()
@@ -66,7 +70,9 @@ def handler_for(ledger: Ledger, token: str):
             if origin and not origin.startswith("moz-extension://"):
                 self.reply(403, {"error": "extension_only"})
                 return
-            if not secrets.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}"):
+            if not secrets.compare_digest(
+                self.headers.get("Authorization", ""), f"Bearer {token}"
+            ):
                 self.reply(401, {"error": "invalid_token"})
                 return
             try:

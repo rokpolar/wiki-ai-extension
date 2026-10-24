@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from app.core.config import settings
 from app.integrations.mediawiki import WikiApi, WikiApiError
+from app.registration.matcher import normalize_wiki_username
 
 PENDING_GROUP = "pending"
 
@@ -117,3 +119,52 @@ class WikiApprovalClient:
         if PENDING_GROUP in final_groups:
             raise WikiApprovalError("승인 API 성공 후에도 pending 그룹이 남아 있습니다.")
         return ApprovalResult(final_name, removed, final_groups)
+
+    def reconcile_attempt(self, attempt: dict) -> dict:
+        """Require our unique rights-log entry; pending absence alone proves nothing."""
+        self.login()
+        canonical, groups = self.user_groups(attempt["username"])
+        started = datetime.fromtimestamp(attempt["created_at"] - 5, UTC).isoformat()
+        continuation = {}
+        actor = normalize_wiki_username(self.username.split("@", 1)[0])
+        marker = "attempt=" + attempt["attempt_id"]
+        matches = []
+        for _ in range(10):
+            payload = self._call(
+                "GET",
+                action="query",
+                list="logevents",
+                letype="rights",
+                letitle="User:" + canonical,
+                leprop="ids|title|type|user|timestamp|comment|details",
+                lestart=started,
+                ledir="newer",
+                lelimit=100,
+                **continuation,
+            )
+            for event in payload.get("query", {}).get("logevents", []):
+                details = event.get("params", {})
+                if (
+                    marker in event.get("comment", "")
+                    and normalize_wiki_username(event.get("user", "")) == actor
+                    and PENDING_GROUP in details.get("oldgroups", [])
+                    and PENDING_GROUP not in details.get("newgroups", [])
+                ):
+                    matches.append(event)
+            if "continue" not in payload:
+                break
+            continuation = payload["continue"]
+        else:
+            return {"status": "uncertain", "reason": "rights_log_limit"}
+        if len(matches) == 1 and PENDING_GROUP not in groups:
+            return {
+                "status": "confirmed",
+                "log_id": matches[0].get("logid"),
+                "username": canonical,
+                "groups": list(groups),
+            }
+        return {
+            "status": "external_change" if PENDING_GROUP not in groups else "uncertain",
+            "matching_logs": len(matches),
+            "groups": list(groups),
+        }

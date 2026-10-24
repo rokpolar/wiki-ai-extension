@@ -19,9 +19,7 @@ from app.collection import work as work_service
 from app.collection.collector import mention_rows
 from app.collection.mentions import score as score_mentions
 from app.content.patches import section_spans
-from app.content.template_fields import filter_ai_fields
 from app.content.wikitext import (
-    generate_wikitext,
     list_templates,
 )
 from app.core.async_io import run_sync
@@ -51,6 +49,7 @@ from app.integrations.mediawiki.uploads import (
 )
 from app.plugin import (
     automation,
+    direct_creation,
     draft_listing,
     draft_management,
     photo_flow,
@@ -483,166 +482,28 @@ def register_tools(mcp: MCPServer) -> None:
         image_policy=required saves the page only when a representative image is verified on
         the wiki. Image validation/upload failures remain separate from host confirmation.
         """
-        session = _write_session()
+        session = await run_sync(_write_session)
         title = _required_title(page_title)
         template = _allowed_template(template_name)
 
-        templatedata = get_template_data(template)
-        clean_fields = filter_ai_fields(fields or {}, templatedata)
-        image_param = find_representative_image_param(templatedata)
-        if image_param in clean_fields:
-            given = normalize_file_name(clean_fields[image_param])
-            if not given:
-                raise ValueError(
-                    f"'{image_param}' 칸에는 위키 파일명만 넣을 수 있습니다. URL이나 [[파일:]] 문법은 안 됩니다."
-                )
-            clean_fields[image_param] = given
-
-        pre_validation = validate_draft(
-            generate_wikitext(template, clean_fields, body_wikitext.strip()),
-            template_name=template,
-            image_param=image_param,
-            templatedata=templatedata,
-            fields=fields or {},
+        return await direct_creation.create_direct_page(
+            session=session,
+            title=title,
+            template=template,
+            fields=fields,
+            body_wikitext=body_wikitext,
+            edit_summary=edit_summary,
+            representative_image=representative_image,
+            existing_image_filename=existing_image_filename,
+            image_policy=image_policy,
+            ctx=ctx,
+            read_template=get_template_data,
+            read_page=get_page_snapshot,
+            write_page=create_page,
+            validate_content=validate_draft,
+            snapshot_result=_snapshot_dict,
+            verify_file=verify_wiki_file,
         )
-        if not pre_validation["ok"]:
-            return {"saved": False, "page_title": title, "validation": pre_validation}
-
-        # 업로드 전에 실패할 수 있는 검사를 먼저 끝낸다 — 문서가 이미 있으면 파일을 하나도 올리지 않는다.
-        if get_page_snapshot(title, wiki_cookies=session.wiki_cookies).exists:
-            raise ValueError(
-                f"문서 '{title}'가 이미 있습니다. 기존 문서는 get_wiki_page와 "
-                "update_wiki_page로 수정하세요."
-            )
-
-        image_reports: list[dict] = []
-        existing = existing_image_filename.strip()
-        representative_name: str | None = None
-        if existing:
-            checked = verify_wiki_file(existing)
-            image_reports.append({"source": "wiki_file", **checked})
-            if checked["status"] == "verified":
-                representative_name = normalize_file_name(checked["filename"])
-
-        attachments = [representative_image] if representative_image else []
-        photo = photo_flow.decision("skip", correlation_id=None)
-        if attachments:
-            photo = await photo_flow.ask_photo_approval(
-                ctx,
-                owner=session.username,
-                count=len(attachments),
-                placement="대표 이미지로 사용합니다.",
-            )
-
-        def _not_saved(message: str) -> dict:
-            return {
-                "saved": False,
-                "page_title": title,
-                "photos_included": False,
-                "photo_decision": photo["decision"],
-                "error_code": photo["error_code"],
-                "correlation_id": photo.get("correlation_id"),
-                "images": image_reports,
-                "message": message,
-            }
-
-        if (
-            image_policy == "required"
-            and not representative_name
-            and photo["decision"] not in photo_flow.ALLOWED
-        ):
-            return _not_saved("대표 사진을 확인하지 못해 문서를 저장하지 않았습니다.")
-
-        rep_payload = None
-        if photo["decision"] in photo_flow.ALLOWED:
-            if representative_image and not representative_name:
-                rep_payload, rep_report = photo_flow.prepare_attachment(
-                    representative_image.model_dump()
-                )
-                if rep_payload is None:
-                    image_reports.append(rep_report)
-            else:
-                rep_report = None
-            if image_policy == "required" and not representative_name and rep_payload is None:
-                return _not_saved(
-                    "대표 사진이 이미지 검사를 통과하지 못해 문서를 저장하지 않았습니다."
-                )
-
-        upload_kwargs = {
-            "page_title": title,
-            "task_id": UPLOAD_TASK_ID,
-            "wiki_cookies": session.wiki_cookies,
-            "wiki_username": session.username,
-        }
-        uploaded_files: list[str] = []
-        if rep_payload is not None:
-            result = photo_flow.upload_and_verify(rep_payload, rep_report, **upload_kwargs)
-            image_reports.append(result)
-            if result.get("filename"):
-                uploaded_files.append(result["filename"])
-            if result["status"] == "verified":
-                representative_name = result["filename"]
-            elif image_policy == "required":
-                if uploaded_files:
-                    store.record_orphan_upload(
-                        session.username, title, uploaded_files, "대표 사진 확인 실패로 문서 미생성"
-                    )
-                return _not_saved("대표 사진이 위키에서 확인되지 않아 문서를 저장하지 않았습니다.")
-        if representative_name:
-            clean_fields[image_param] = representative_name
-        body = body_wikitext.strip()
-        wikitext = generate_wikitext(template, clean_fields, body)
-        validation = validate_draft(
-            wikitext,
-            template_name=template,
-            image_param=image_param,
-            templatedata=templatedata,
-            fields=fields or {},
-            image_status={"representative": representative_name},
-        )
-        if not validation["ok"]:
-            if uploaded_files:
-                store.record_orphan_upload(
-                    session.username, title, uploaded_files, "최종 검증 실패로 문서 미생성"
-                )
-            return {
-                "saved": False,
-                "page_title": title,
-                "validation": validation,
-                "images": image_reports,
-            }
-        try:
-            snapshot = create_page(
-                title,
-                wikitext,
-                summary=edit_summary.strip() or "ChatGPT 문서 생성",
-                wiki_cookies=session.wiki_cookies,
-                wiki_username=session.username,
-            )
-        except Exception as exc:
-            # 파일 업로드와 문서 저장은 한 트랜잭션이 아니다. 파일은 지우지 않고 기록만 남긴다.
-            if uploaded_files:
-                store.record_orphan_upload(session.username, title, uploaded_files, str(exc))
-            raise
-        reference_ok = (
-            infobox_references_file(
-                snapshot.wikitext or wikitext, template, image_param, representative_name
-            )
-            if representative_name
-            else None
-        )
-        return {
-            **_snapshot_dict(snapshot),
-            "saved": True,
-            "representative_image": representative_name,
-            "images": image_reports,
-            "infobox_image_referenced": reference_ok,
-            "validation": validation,
-            "photos_included": bool(representative_name),
-            "photo_decision": photo["decision"],
-            "error_code": photo["error_code"],
-            "correlation_id": photo.get("correlation_id"),
-        }
 
     @mcp.tool(
         title="Upload SFFWiki images",
@@ -658,7 +519,7 @@ def register_tools(mcp: MCPServer) -> None:
         write-action confirmation according to app permissions. External URLs use
         register_external_image. The files list includes each image's status and error_code.
         """
-        session = _write_session()
+        session = await run_sync(_write_session)
         title = _required_title(page_title)
         photo = photo_flow.decision("skip", correlation_id=None)
         if images:
@@ -670,16 +531,18 @@ def register_tools(mcp: MCPServer) -> None:
             )
         reports: list[dict] = []
         if photo["decision"] in photo_flow.ALLOWED:
-            payloads, prepared = _prepare_attachments(images)
+            payloads, prepared = await run_sync(_prepare_attachments, images)
             reports.extend(item for item in prepared if item["status"] == "failed")
             reports.extend(
-                photo_flow.verify_gallery_reports(
-                    upload_gallery_reports(
-                        payloads,
-                        page_title=title,
-                        task_id=UPLOAD_TASK_ID,
-                        wiki_cookies=session.wiki_cookies,
-                        wiki_username=session.username,
+                await run_sync(
+                    lambda: photo_flow.verify_gallery_reports(
+                        upload_gallery_reports(
+                            payloads,
+                            page_title=title,
+                            task_id=UPLOAD_TASK_ID,
+                            wiki_cookies=session.wiki_cookies,
+                            wiki_username=session.username,
+                        )
                     )
                 )
             )
@@ -756,8 +619,10 @@ def register_tools(mcp: MCPServer) -> None:
         lacks elicitation, re-register with published evidence or attach a user-owned image.
         A rights-verified candidate can upload without calling this tool.
         """
-        session = _write_session()
-        candidate = store.get_image_candidate(candidate_id.strip(), session.username)
+        session = await run_sync(_write_session)
+        candidate = await run_sync(
+            store.get_image_candidate, candidate_id.strip(), session.username
+        )
         if not candidate:
             raise ValueError("이미지 후보를 찾을 수 없습니다.")
         if not candidate.get("sha256"):
@@ -821,13 +686,14 @@ def register_tools(mcp: MCPServer) -> None:
                 "rights_evidence": f"User declaration by {session.username}: {statement}",
             }
         else:
-            rights = assess_rights(merged)
+            rights = await run_sync(assess_rights, merged)
         status = (
             "validated"
             if candidate.get("sha256") and rights["rights_status"] == "verified"
             else "rights_review_required"
         )
-        store.update_image_candidate(
+        await run_sync(
+            store.update_image_candidate,
             candidate_id,
             **fields,
             **rights,
@@ -847,9 +713,11 @@ def register_tools(mcp: MCPServer) -> None:
         verified reuse rights, byte/hash inspection and imageinfo checks remain mandatory.
         Use the verified filename with update_wiki_page only for an empty infobox photo.
         """
-        session = _write_session()
+        session = await run_sync(_write_session)
         title = _required_title(page_title)
-        candidate = store.get_image_candidate(candidate_id.strip(), session.username)
+        candidate = await run_sync(
+            store.get_image_candidate, candidate_id.strip(), session.username
+        )
         if not candidate:
             raise ValueError("이미지 후보를 찾을 수 없습니다.")
         if candidate["status"] == "failed" and not candidate.get("wiki_filename"):
@@ -873,13 +741,17 @@ def register_tools(mcp: MCPServer) -> None:
                 "status": "failed",
                 "error_code": candidate["error_code"] or "invalid_image",
             }
-        payload, check = candidate_payload(candidate)
+        payload, check = await run_sync(candidate_payload, candidate)
         if payload is None:
-            store.update_image_candidate(
-                candidate_id, status="failed", error_code=check["error_code"]
+            await run_sync(
+                store.update_image_candidate,
+                candidate_id,
+                status="failed",
+                error_code=check["error_code"],
             )
             return {"candidate_id": candidate_id, **check}
-        result = photo_flow.upload_and_verify(
+        result = await run_sync(
+            photo_flow.upload_and_verify,
             payload,
             {
                 "source": "external",
@@ -894,7 +766,8 @@ def register_tools(mcp: MCPServer) -> None:
             wiki_username=session.username,
             provenance=candidate,
         )
-        store.update_image_candidate(
+        await run_sync(
+            store.update_image_candidate,
             candidate_id,
             status=result["status"],
             error_code=result.get("error_code"),
@@ -914,7 +787,7 @@ def register_tools(mcp: MCPServer) -> None:
         and can be revoked by ID. Use upload_wiki_images with host write approval;
         an old upload grant cannot bypass it. Publish preapproval is separate.
         """
-        _session(WRITE_SCOPE)
+        await run_sync(_session, WRITE_SCOPE)
         return {
             "created": False,
             "deprecated": True,
@@ -1167,7 +1040,7 @@ def register_tools(mcp: MCPServer) -> None:
 
         Edits to existing pages are never pre-approved. The user must accept the dialog.
         """
-        session = _write_session()
+        session = await run_sync(_write_session)
         pages = _clamp(max_pages, 1, settings.PLUGIN_PREAPPROVAL_MAX_FILES)
         ttl = _clamp(ttl_hours * 3600, 3600, settings.PLUGIN_PREAPPROVAL_MAX_TTL_SEC)
         summary = (
@@ -1176,7 +1049,8 @@ def register_tools(mcp: MCPServer) -> None:
         )
         if not await photo_flow.ask_preapproval(ctx, summary):
             return {"created": False, "error_code": "approval_unavailable_or_declined"}
-        row = store.create_preapproval(
+        row = await run_sync(
+            store.create_preapproval,
             session.username,
             scope={"sources": ["publish:new"], "namespaces": [0]},
             max_files=pages,
@@ -1428,6 +1302,17 @@ def register_tools(mcp: MCPServer) -> None:
                 else "storage_error",
                 "preparation_id": preparation_id,
             }
+
+    @mcp.tool(title="Read a product submission checkpoint", annotations=READ_ONLY)
+    def get_product_submission(preparation_id: str, idempotency_key: str) -> dict:
+        """Read the stored result of the SAME submission after an uncertain delivery.
+
+        Owner/account scoped; never submits, renews a lease or creates a draft.
+        A missing result is not proof that a remote wiki write did not occur.
+        """
+        session = _session()
+        principal = _draft_principal(session)
+        return product_pipeline.submission_result(principal, preparation_id, idempotency_key)
 
     @mcp.tool(title="Read collected product data", annotations=READ_ONLY)
     def get_collection_dataset(product_ids: list[str], latest_only: bool = True) -> dict:

@@ -14,6 +14,13 @@ import requests
 from config import settings
 
 
+class IncompleteWikiResponse(RuntimeError):
+    code = "WIKI_INCOMPLETE"
+
+    def __init__(self, reason):
+        super().__init__(f"{self.code}: {reason}")
+
+
 def _api_url() -> str:
     """MW_SITE_URL 기준 api.php 절대 URL."""
     base = settings.MW_SITE_URL
@@ -33,28 +40,47 @@ def _api_get(params: dict, *, _retries: int = 3) -> dict:
         resp = _session.get(_api_url(), params=query, timeout=settings.REQUEST_TIMEOUT)
         resp.raise_for_status()
         data = resp.json()
+        if not isinstance(data, dict):
+            raise RuntimeError("Invalid MediaWiki API response")
         err = data.get("error", {})
         if err.get("code") == "maxlag" and attempt < _retries - 1:
             time.sleep(min(5, settings.API_MAXLAG) * (attempt + 1))
             continue
+        if err:
+            raise RuntimeError(f"MediaWiki API error: {err.get('code', 'unknown')}")
+        if not isinstance(data, dict) or ("query" not in data and "pages" not in data):
+            raise RuntimeError("Incomplete MediaWiki API response")
         return data
-    return {}
+    raise RuntimeError("MediaWiki retry limit exhausted")
 
 
 def _paged(params: dict, container_key: str, continue_keys: list[str], limit: int):
     """list= 계열 API의 continue를 처리하며 항목을 누적 반환한다."""
     out: list[dict] = []
     cont: dict = {}
+    seen_continuations = set()
     while len(out) < limit:
         data = _api_get({**params, **cont})
         query = data.get("query", {})
-        out.extend(query.get(container_key, []))
+        if not isinstance(query, dict) or not isinstance(
+            query.get(container_key), list
+        ):
+            raise RuntimeError("Incomplete MediaWiki list response")
+        out.extend(query[container_key])
         cont_block = data.get("continue")
+        if len(out) > limit or (len(out) >= limit and cont_block):
+            raise IncompleteWikiResponse(
+                f"{container_key} limit {limit} reached before the complete list was read"
+            )
         if not cont_block:
             break
         cont = {k: cont_block[k] for k in continue_keys if k in cont_block}
         if not cont:
             cont = dict(cont_block)
+        token = tuple(sorted(cont.items()))
+        if token in seen_continuations:
+            raise RuntimeError("Repeated MediaWiki continuation")
+        seen_continuations.add(token)
     return out[:limit]
 
 
@@ -128,8 +154,8 @@ def get_template_data(template_name: str) -> dict | None:
         }
     )
     pages = data.get("pages")
-    if not pages:
-        return None
+    if not isinstance(pages, dict) or not pages:
+        raise RuntimeError("Incomplete TemplateData response")
     page = next(iter(pages.values()))
     if page.get("missing") or not page.get("params"):
         return None
@@ -162,8 +188,13 @@ def get_template_redirect_names(template_name: str) -> set[str]:
             "rdlimit": 500,
         }
     )
+    if data.get("continue"):
+        raise IncompleteWikiResponse("Template redirect list has unread continuation")
     names: set[str] = set()
-    for page in data.get("query", {}).get("pages", {}).values():
+    pages = data.get("query", {}).get("pages")
+    if not isinstance(pages, dict) or not pages:
+        raise RuntimeError("Incomplete template redirects response")
+    for page in pages.values():
         for rd in page.get("redirects", []) or []:
             names.add(_strip_ns(rd["title"]))
     return names
@@ -182,7 +213,10 @@ def count_ns0_transclusions(template_name: str, cap: int = 5) -> int:
             "eilimit": cap,
         }
     )
-    return len(data.get("query", {}).get("embeddedin", []))
+    values = data.get("query", {}).get("embeddedin")
+    if not isinstance(values, list):
+        raise RuntimeError("Incomplete transclusion response")
+    return len(values)
 
 
 def list_pages_using_template(template_name: str, limit: int) -> list[str]:
@@ -201,7 +235,7 @@ def list_pages_using_template(template_name: str, limit: int) -> list[str]:
         ["eicontinue"],
         limit,
     )
-    return [p["title"] for p in pages]
+    return [p["title"] for p in pages if p.get("ns", 0) == 0]
 
 
 # ---------------------------------------------------------------------------
@@ -231,19 +265,34 @@ def fetch_wikitext_batch(titles: list[str]) -> tuple[dict[str, str], dict[str, s
                 "titles": "|".join(chunk),
             }
         )
-        pages = data.get("query", {}).get("pages", {})
+        pages = data.get("query", {}).get("pages")
+        if not isinstance(pages, dict) or not pages:
+            raise RuntimeError("Incomplete page batch")
+        seen = set()
         for page in pages.values():
+            seen.add(page.get("title"))
             if "missing" in page:
+                raise RuntimeError("Page disappeared during filter build")
+            if page.get("ns", 0) != 0:
                 continue
             revs = page.get("revisions")
             if revs:
                 slot = revs[0].get("slots", {}).get("main", {})
-                text = slot.get("*") or revs[0].get("*")
+                text = slot["*"] if "*" in slot else revs[0].get("*")
                 if text is not None:
                     wikitext[page["title"]] = text
+            if page.get("title") not in wikitext:
+                raise RuntimeError("Partial revision batch")
             thumb = page.get("thumbnail", {}).get("source")
             if thumb:
                 thumbs[page["title"]] = thumb
+        # Normalize API title aliases before checking batch completeness.
+        for mapping in data.get("query", {}).get("normalized", []):
+            if mapping.get("to") in wikitext:
+                wikitext[mapping["from"]] = wikitext[mapping["to"]]
+                seen.add(mapping["from"])
+        if not set(chunk).issubset(seen):
+            raise RuntimeError("Partial page batch")
     return wikitext, thumbs
 
 
@@ -264,7 +313,10 @@ def resolve_thumb_urls(filenames: list[str]) -> dict[str, str]:
                 "titles": "|".join(chunk),
             }
         )
-        for page in data.get("query", {}).get("pages", {}).values():
+        pages = data.get("query", {}).get("pages")
+        if not isinstance(pages, dict) or not pages:
+            raise RuntimeError("Incomplete thumbnail response")
+        for page in pages.values():
             if "missing" in page:
                 continue
             info = (page.get("imageinfo") or [{}])[0]

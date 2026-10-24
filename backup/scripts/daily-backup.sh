@@ -1,86 +1,33 @@
 #!/usr/bin/env bash
-# Run MediaWiki + AI Extension backups and refresh /var/backups/export for local rsync pull.
-# See backup/README.md
-
 set -euo pipefail
-
-PATH=/bin:/sbin:/usr/bin:/usr/sbin
-export PATH
-
+umask 077
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-CONF_FILE="/var/backups/backup.conf"
-
-if [[ -f "${CONF_FILE}" ]]; then
-  # shellcheck disable=SC1090
-  source "${CONF_FILE}"
-fi
-
-: "${SFFWIKI_BACKUP_SCRIPT:=${REPO_DIR}/backup/scripts/wiki-backup.sh}"
-: "${AI_EXTENSION_BACKUP_SCRIPT:=${REPO_DIR}/backup/scripts/ai-extension-backup.sh}"
+source "${SCRIPT_DIR}/../../ops/common.sh"
+CONF_FILE="${SFFWIKI_BACKUP_CONFIG:-/var/backups/backup.conf}"
+if [[ -f "${CONF_FILE}" ]]; then source "${CONF_FILE}"; fi
+: "${SFFWIKI_BACKUP_SCRIPT:=${AI_EXTENSION_DIR}/backup/scripts/wiki-backup.sh}"
+: "${AI_EXTENSION_BACKUP_SCRIPT:=${AI_EXTENSION_DIR}/backup/scripts/ai-extension-backup.sh}"
 : "${EXPORT_ROOT:=/var/backups/export}"
+export EXPORT_ROOT  # Child component retention must protect this exact manifest.
 : "${SFFWIKI_BACKUP_ROOT:=/var/backups/sffwiki}"
 : "${AI_EXTENSION_BACKUP_ROOT:=/var/backups/ai-extension}"
-
-log() {
-  printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
-}
-
-die() {
-  log "ERROR: $*"
-  exit 1
-}
-
-require_executable() {
-  local path="$1"
-  [[ -x "${path}" ]] || die "Backup script not executable: ${path}"
-}
-
-run_backup() {
-  local label="$1"
-  local script="$2"
-  log "=== Starting ${label} backup ==="
-  require_executable "${script}"
-  "${script}"
-  log "=== ${label} backup OK ==="
-}
-
-refresh_export() {
-  local stamp
-  stamp="$(date '+%Y-%m-%d_%H%M')"
-
-  mkdir -p "${EXPORT_ROOT}"
-
-  [[ -L "${SFFWIKI_BACKUP_ROOT}/latest" || -d "${SFFWIKI_BACKUP_ROOT}/latest" ]] \
-    || die "MediaWiki latest backup missing: ${SFFWIKI_BACKUP_ROOT}/latest"
-  [[ -L "${AI_EXTENSION_BACKUP_ROOT}/latest" || -d "${AI_EXTENSION_BACKUP_ROOT}/latest" ]] \
-    || die "AI Extension latest backup missing: ${AI_EXTENSION_BACKUP_ROOT}/latest"
-
-  ln -sfn "${SFFWIKI_BACKUP_ROOT}/latest" "${EXPORT_ROOT}/mediawiki"
-  ln -sfn "${AI_EXTENSION_BACKUP_ROOT}/latest" "${EXPORT_ROOT}/ai-extension"
-
-  cat > "${EXPORT_ROOT}/manifest.json" <<EOF
-{
-  "created_at": "$(date -Iseconds)",
-  "stamp": "${stamp}",
-  "hostname": "$(hostname -f 2>/dev/null || hostname)",
-  "components": {
-    "mediawiki": "${SFFWIKI_BACKUP_ROOT}/latest",
-    "ai_extension": "${AI_EXTENSION_BACKUP_ROOT}/latest"
-  }
-}
-EOF
-
-  printf '%s\n' "${stamp}" > "${EXPORT_ROOT}/latest.txt"
-  log "Export ready at ${EXPORT_ROOT}/ (mediawiki, ai-extension, manifest.json)"
-}
-
-main() {
-  log "Daily backup started"
-  run_backup "MediaWiki" "${SFFWIKI_BACKUP_SCRIPT}"
-  run_backup "AI Extension" "${AI_EXTENSION_BACKUP_SCRIPT}"
-  refresh_export
-  log "Daily backup finished successfully"
-}
-
-main "$@"
+: "${BACKUP_GROUP=backup-sync}"
+[[ -z "${BACKUP_GROUP}" ]] || getent group "${BACKUP_GROUP}" >/dev/null
+mkdir -p "${EXPORT_ROOT}"
+[[ ! -L "${EXPORT_ROOT}" ]] || { echo 'Export root must be a directory' >&2; exit 1; }
+if [[ -n "${BACKUP_GROUP}" ]]; then
+  chgrp "${BACKUP_GROUP}" "${EXPORT_ROOT}"
+  chmod 750 "${EXPORT_ROOT}"
+else
+  chmod 700 "${EXPORT_ROOT}"
+fi
+exec 8>"${EXPORT_ROOT}/.backup.lock"
+python3 -c 'import fcntl; fcntl.flock(8, fcntl.LOCK_EX | fcntl.LOCK_NB)' 8>&8
+"${SFFWIKI_BACKUP_SCRIPT}"
+components=("${SFFWIKI_BACKUP_ROOT}")
+if [[ "${SFFWIKI_PROFILE}" == full ]]; then
+  "${AI_EXTENSION_BACKUP_SCRIPT}"
+  components+=("${AI_EXTENSION_BACKUP_ROOT}")
+fi
+python3 "${SCRIPT_DIR}/export-backup.py" --group "${BACKUP_GROUP}" "${EXPORT_ROOT}/manifest.json" "${components[@]}"
+printf 'Verified immutable backup manifest published\n'

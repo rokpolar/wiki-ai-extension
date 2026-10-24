@@ -10,6 +10,15 @@ server {
 
     client_max_body_size 20m;
 
+    location = /oauth/wiki-login {
+        client_max_body_size 16k;
+        proxy_pass http://127.0.0.1:49218;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        add_header Referrer-Policy no-referrer always;
+        add_header Cache-Control no-store always;
+    }
     location / {
         proxy_pass http://127.0.0.1:49218;
         proxy_http_version 1.1;
@@ -24,3 +33,14 @@ server {
         proxy_read_timeout 300s;
     }
 }
+
+# Add these exact locations to the main wiki server as well.
+# Never expose force-rebuild externally; cron reaches the loopback API directly.
+# location = /filter-extension/api/refresh { return 403; }
+# location = /ai-extension/api/auth/login {
+#     client_max_body_size 16k;
+#     proxy_pass http://127.0.0.1:49215/api/auth/login;
+#     proxy_set_header Host $host;
+#     proxy_set_header X-Real-IP $remote_addr;
+#     proxy_set_header X-Forwarded-Proto $scheme;
+# }

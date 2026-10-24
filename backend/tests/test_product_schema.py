@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.products.infobox import research_targets, template_params
+from app.products.infobox import NON_SPEC_PARAMS, research_targets, template_params
 from app.products.linking import current_infobox, stale_status
 from app.products.match import match_products
 from app.products.migration import dry_run, templatedata_proposal
@@ -68,12 +68,7 @@ def test_exported_list_schema_preserves_nested_values_and_cannot_mutate_live_sch
 def test_research_checklist_covers_displayed_specs_with_valid_record_paths(category):
     spec = schema_document(category)["categories"][category]
     targets = spec["infobox_research"]["targets"]
-    assert {row["param"] for row in targets} == set(template_params(category)) - {
-        "이름",
-        "제조사",
-        "사진",
-        "SKU 사양",
-    }
+    assert {row["param"] for row in targets} == set(template_params(category)) - NON_SPEC_PARAMS
     for row in targets:
         assert row["record_paths"], row
         for path in row["record_paths"]:
@@ -368,7 +363,7 @@ def test_templatedata_proposal_keeps_existing_param_names():
         "메인보드 호환",
         "파워서플라이 호환",
     }
-    assert set(proposal["params"]) <= existing | {"제조사"}
+    assert set(proposal["params"]) == existing | {"제조사", "정규화 사양", "문서 상태"}
     assert proposal["apply"] == "manual_approval_required"
     assert "파일명만" in proposal["params"]["사진"]["description"]
 

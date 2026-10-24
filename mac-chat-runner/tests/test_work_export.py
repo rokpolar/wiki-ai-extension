@@ -66,7 +66,8 @@ def test_category_filter_precedes_offset_and_limit_and_preserves_pending_order()
 
 
 @pytest.mark.parametrize(
-    "selection", [{"categories": ["unsupported"]}, {"limit": 0}, {"limit": -1}, {"offset": -1}]
+    "selection",
+    [{"categories": ["unsupported"]}, {"limit": 0}, {"limit": -1}, {"offset": -1}],
 )
 def test_invalid_selection_never_exports_a_larger_unfiltered_list(selection):
     with pytest.raises(ValueError):

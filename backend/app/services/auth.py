@@ -191,8 +191,10 @@ def wiki_cookies_from_browser(request_cookies: dict) -> dict:
 def refresh_session_from_browser(sid: str, session: dict, request_cookies: dict) -> dict:
     """브라우저 위키 쿠키가 같은 사용자로 로그인 중이면 세션의 위키 쿠키를 새것으로 바꾼다."""
     login = resolve_wiki_login(wiki_cookies_from_browser(request_cookies))
-    if not login or login.username != session.get("username"):
+    if not login:
         return session
+    if login.username != session.get("username"):
+        return {**session, "wiki_username": login.username, "account_mismatch": True}
     updated = {**session, "wiki_cookies": login.cookies}
     save_session(sid, updated)
     return updated

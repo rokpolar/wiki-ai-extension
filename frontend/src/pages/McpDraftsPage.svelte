@@ -1,22 +1,63 @@
 <script>
   import { onMount } from "svelte";
   import { api, appUrl } from "../lib/api.js";
+  import { registerNavigationGuard } from "../lib/router.svelte.js";
   import { session } from "../lib/session.svelte.js";
   import { createDraftWorkspace } from "../lib/mcpDrafts.svelte.js";
   const workspace = createDraftWorkspace({ api, appUrl,
     getOwner: () => session.user?.username,
     initialDraftId: new URLSearchParams(window.location.search).get("draft_id") || "",
-    replaceUrl: (url) => history.replaceState(null, "", url) });
+    replaceUrl: (url) => history.replaceState(history.state, "", url) });
   const { loadList, load, nextPage, previousPage, formatDate, command, decide, revalidate, copyText } = workspace;
+  let categories = $state([]);
+  let categoryError = $state("");
+  let leaveChoice = $state(null);
+  let leaveBusy = $state(false);
+  function focusDialog(node) {
+    const previous = document.activeElement;
+    node.showModal();
+    node.querySelector("button")?.focus();
+    const cancel = (event) => { event.preventDefault(); resolveLeave("stay"); };
+    node.addEventListener("cancel", cancel);
+    return { destroy() { node.removeEventListener("cancel", cancel); node.close(); previous?.focus?.(); } };
+  }
+  async function loadCategories() {
+    try { categories = (await api.get("/mcp-drafts/metadata")).categories; categoryError = ""; }
+    catch { categoryError = "부품 목록을 불러오지 못했습니다. 다시 시도하세요."; }
+  }
+  async function resolveLeave(action) {
+    if (leaveBusy || !leaveChoice) return;
+    leaveBusy = true;
+    if (action === "save") { await workspace.saveEdits(); if (workspace.dirty) { leaveBusy = false; return; } }
+    const resolve = leaveChoice;
+    leaveChoice = null; leaveBusy = false;
+    resolve(action !== "stay");
+  }
   onMount(() => {
+    const removeGuard = registerNavigationGuard(() => !workspace.dirty || new Promise((resolve) => { leaveChoice = resolve; }));
+    loadCategories();
     loadList(); if (workspace.draftId) load();
     const protectEdits = (event) => { if (workspace.dirty) { event.preventDefault(); event.returnValue = ""; } };
     window.addEventListener("beforeunload", protectEdits);
-    return () => { window.removeEventListener("beforeunload", protectEdits); workspace.dispose(); };
+    return () => { removeGuard(); if (leaveChoice) leaveChoice(false); window.removeEventListener("beforeunload", protectEdits); workspace.dispose(); };
   });
 </script>
 
+{#if leaveChoice}
+  <div class="navigation-scrim">
+    <dialog class="navigation-dialog" use:focusDialog aria-labelledby="leave-title">
+      <h2 id="leave-title">저장하지 않은 수정 내용이 있습니다</h2>
+      <p>초안을 저장한 뒤 이동하거나 변경 내용을 버릴 수 있습니다.</p>
+      {#if session.expired}<p>세션이 만료되어 저장할 수 없습니다. 수정 내용을 복사하거나 계속 편집한 뒤 다시 로그인할 수 있습니다.</p><button onclick={() => copyText(workspace.editorText)}>수정 내용 복사</button>{/if}
+      {#if workspace.failure}<p role="alert">{workspace.failure}</p>{/if}
+      <button disabled={leaveBusy || session.expired} onclick={() => resolveLeave("save")}>초안 저장 후 이동</button>
+      <button disabled={leaveBusy} onclick={() => resolveLeave("discard")}>버리고 이동</button>
+      <button disabled={leaveBusy} onclick={() => resolveLeave("stay")}>계속 편집</button>
+    </dialog>
+  </div>
+{/if}
 <div class="mcp-drafts">
+  {#if categoryError}<p role="alert">{categoryError} <button onclick={loadCategories}>다시 시도</button></p>{/if}
   <p>연결 계정: {session.user?.username} · 이 화면의 초안은 비공개입니다.</p>
   <p>기존 작성 폼의 임시저장과 별개인 MCP 문서 초안입니다. 검토 완료는 공개 게시 완료가 아닙니다.</p>
   <section>
@@ -24,7 +65,7 @@
     <form class="filters" onsubmit={(event) => { event.preventDefault(); loadList("", true); }}>
       <label>제목 검색<input bind:value={workspace.filters.title} placeholder="Meshlicious" /></label>
       <label>상태<select bind:value={workspace.filters.status}><option value="">전체</option>{#each ["drafted", "validated", "preview_verified", "approval_required", "awaiting_approval", "approval_unavailable", "approval_rejected", "publishing", "published", "stale", "failed"] as value}<option value={value}>{value}</option>{/each}</select></label>
-      <label>카테고리<select bind:value={workspace.filters.category}><option value="">전체</option>{#each ["case", "motherboard", "cpu_cooler", "gpu", "fan", "psu", "cpu", "ram", "ssd", "accessory"] as value}<option value={value}>{value}</option>{/each}</select></label>
+      <label>카테고리<select bind:value={workspace.filters.category}><option value="">전체</option>{#each categories as category}<option value={category.id}>{category.label}</option>{/each}</select></label>
       <label>문서 유형<select bind:value={workspace.filters.mode}><option value="">전체</option><option value="new">신규</option><option value="edit">수정</option></select></label>
       <label>공개 게시<select bind:value={workspace.filters.completed}><option value="">전체</option><option value="true">게시 완료</option><option value="false">미게시</option></select></label>
       <label>정렬<select bind:value={workspace.filters.sort}><option value="updated_desc">최근 수정</option><option value="updated_asc">오래된 수정</option><option value="created_desc">최근 생성</option><option value="created_asc">오래된 생성</option><option value="title_asc">제목 오름차순</option><option value="title_desc">제목 내림차순</option></select></label>

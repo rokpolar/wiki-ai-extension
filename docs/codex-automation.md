@@ -27,7 +27,7 @@ codex mcp add sffwiki --url https://sffwiki.org/mcp
 ```
 
 서버 도구가 준비되면 `prepare_product` 응답에서 작업 계약 버전을 확인한다. 현재 계약은
-`2026-10-23.1`이다. 같은 계정의 Work/Firefox 실행과 같은 제품을 동시에 처리하지 않는다.
+`2026-10-24.1`이다. 같은 계정의 Work/Firefox 실행과 같은 제품을 동시에 처리하지 않는다.
 
 ## Excel에서 지정한 분류만 선택
 
@@ -103,3 +103,10 @@ python -m app.cli.export_dataset --owner 계정명 --format xlsx --output /tmp/p
 ```
 
 기본은 제품별 최신 스냅샷이며 --history로 이력을 포함한다. 출처·조건·미확인·충돌값을 보존한다. 엑셀은 서버용 OOXML 작성기로 생성하여 별도 데스크톱 런타임을 요구하지 않는다.
+
+
+비대화형 구독 실행은 [병렬 수집 실행기](codex-collection-runner.md)를 사용한다.
+새 실행은 `--mode publish` 또는 `--mode draft`를 명시하고 모델은 `gpt-6.1-sol`로 고정한다.
+모드·제품·프로필·프롬프트 본문/해시/버전과 서버 policy/schema/request 해시를 유지한다.
+과거 모드 미확인 Firefox 원장은 `runner.py --migrate-legacy --mode ... --account ... --wiki ...`로 명시적으로 이관한다.
+기존 전송의 결과가 불확실하면 재전송하지 않으며 구독 CLI도 같은 submission의 읽기 전용 확인만 수행한다.

@@ -37,7 +37,9 @@ def public_state(path: Path) -> dict:
             {
                 # Keep nonces/client identifiers private, including on legacy
                 # seedless rows. Index disambiguates absent/duplicate nonces.
-                "job_id": hashlib.sha256(f"{index}:{job.get('nonce', '')}".encode()).hexdigest(),
+                "job_id": hashlib.sha256(
+                    f"{index}:{job.get('nonce', '')}".encode()
+                ).hexdigest(),
                 "row": seed.get("source_row"),
                 "seed_id": seed.get("seed_id", ""),
                 "category": seed.get("category", ""),
@@ -48,6 +50,8 @@ def public_state(path: Path) -> dict:
                 "wiki_status": seed.get("wiki_status", ""),
                 "wiki_match_title": seed.get("wiki_match_title", ""),
                 "note": seed.get("note", ""),
+                "prompt_sha256": job.get("prompt_sha256", ""),
+                "prompt_version": (job.get("intent") or {}).get("prompt_version", ""),
                 "state": job.get("state", "unknown"),
                 "reason": job.get("reason", ""),
                 "outcome": result.get("outcome", ""),
@@ -67,6 +71,8 @@ def public_state(path: Path) -> dict:
             }
         )
     return {
+        "intent": data.get("intent"),
+        "intent_migration_required": bool(data.get("intent_migration_required")),
         "paused": bool(data.get("paused")),
         "state_path": str(path.resolve()),
         "jobs": jobs,

@@ -41,8 +41,8 @@ def consume(bucket: str, *, limit: int, window_sec: int, message: str) -> None:
         raise ApiError(429, "RATE_LIMITED", message)
 
 
-def check_login(request: Request, username: str) -> None:
-    """로그인 시도를 IP별·계정별로 제한한다 (위키는 이 서버 IP만 보므로 여기서 막는다)."""
+def check_login_ip(request: Request) -> None:
+    """본문 파싱 전에 IP별 요청량을 제한한다."""
     message = "로그인 시도가 너무 많습니다. 잠시 후 다시 시도하세요."
     window = settings.LOGIN_RATE_WINDOW_SEC
     consume(
@@ -51,12 +51,22 @@ def check_login(request: Request, username: str) -> None:
         window_sec=window,
         message=message,
     )
+
+
+def check_login_account(username: str) -> None:
+    """크기 검증을 통과한 계정의 로그인 시도만 센다."""
     consume(
         f"login:user:{username.strip().lower()}",
         limit=settings.LOGIN_ACCOUNT_RATE_LIMIT,
-        window_sec=window,
-        message=message,
+        window_sec=settings.LOGIN_RATE_WINDOW_SEC,
+        message="로그인 시도가 너무 많습니다. 잠시 후 다시 시도하세요.",
     )
+
+
+def check_login(request: Request, username: str) -> None:
+    """동기 호출자의 호환 경로. HTTP 로그인은 파싱 전·후로 나누어 호출한다."""
+    check_login_ip(request)
+    check_login_account(username)
 
 
 def check_job(session: dict) -> None:

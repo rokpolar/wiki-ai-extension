@@ -5,8 +5,11 @@ from __future__ import annotations
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.bearer_auth import RequireAuthMiddleware
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
+from starlette.responses import JSONResponse
 
+from app.core.async_io import run_sync
 from app.core.config import settings
+from app.core.health import readiness
 from app.core.versions import SERVER_VERSION
 from app.plugin.auth_provider import READ_SCOPE, SCOPES, provider
 from app.plugin.client_registration import RegistrationLimitMiddleware
@@ -82,6 +85,7 @@ auth = AuthSettings(
     # 문자열이면 issuer·authorization_servers가 설정값("https://sffwiki.org")과 정확히 같아진다.
     issuer_url=settings.plugin_public_url,
     resource_server_url=settings.plugin_resource_url,
+    validate_token_resource=True,
     required_scopes=SCOPES,
     client_registration_options=ClientRegistrationOptions(
         enabled=True,
@@ -101,6 +105,17 @@ mcp = MCPServer(
 )
 register_tools(mcp)
 register_login_routes(mcp)
+
+
+@mcp.custom_route("/livez", methods=["GET"])
+async def livez(request):
+    return JSONResponse({"alive": True})
+
+
+@mcp.custom_route("/readyz", methods=["GET"])
+async def readyz(request):
+    result = await run_sync(readiness)
+    return JSONResponse(result, status_code=200 if result["ready"] else 503)
 
 
 def _require_read_scope_only(starlette_app) -> None:
@@ -128,6 +143,9 @@ def create_app():
         streamable_http_path="/mcp",
         json_response=False,
         stateless_http=False,
+        session_idle_timeout=1800,
+        max_sessions=128,
+        max_request_body_size=4 * 1024 * 1024,
         host="0.0.0.0",
     )
     _require_read_scope_only(starlette_app)

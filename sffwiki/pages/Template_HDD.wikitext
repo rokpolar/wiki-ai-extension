@@ -39,6 +39,7 @@
 ! 출시가격
 | {{{출시가격|}}}
 |}
+{{#if:{{{정규화 사양|}}}{{{문서 상태|}}}|}}
 [[분류:HDD]]
 </includeonly><noinclude>
 == 사용법 ==
@@ -58,6 +59,8 @@ HDD 전용 틀입니다. 용량은 GB 기준으로 입력하고 제조사 모델
 |연간 작업 부하 =
 |보증기간 =
 |출시일 =
+|정규화 사양 =
+|문서 상태 = production
 |출시가격 =
 }}
 </pre>
@@ -142,7 +145,9 @@ HDD 전용 틀입니다. 용량은 GB 기준으로 입력하고 제조사 모델
     },
     "제조사": {
       "type": "string"
-    }
+    },
+    "정규화 사양": {"type": "string", "description": "생성기가 제공하는 nowiki JSON. 표시 사양을 수정하면 다시 생성해야 합니다."},
+    "문서 상태": {"type": "string", "description": "production 또는 test. 시험 문서는 공개 제품 인덱스에서 제외합니다.", "default": "production"}
   }
 }
 </templatedata>

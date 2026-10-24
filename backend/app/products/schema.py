@@ -11,19 +11,19 @@ from copy import deepcopy
 from app.core.versions import PRODUCT_SCHEMA_VERSION
 
 
-def q(unit: str, param: str | None = None, *, major: bool = True) -> dict:
+def quantity(unit: str, param: str | None = None, *, major: bool = True) -> dict:
     return {"kind": "quantity", "unit": unit, "param": param, "major": major}
 
 
-def i(unit: str = "", param: str | None = None, *, major: bool = True) -> dict:
+def integer(unit: str = "", param: str | None = None, *, major: bool = True) -> dict:
     return {"kind": "integer", "unit": unit, "param": param, "major": major}
 
 
-def t(param: str | None = None, *, major: bool = False) -> dict:
+def text(param: str | None = None, *, major: bool = False) -> dict:
     return {"kind": "text", "param": param, "major": major}
 
 
-def e(
+def enumeration(
     choices: tuple, param: str | None = None, *, labels: dict | None = None, major: bool = True
 ) -> dict:
     return {
@@ -35,7 +35,7 @@ def e(
     }
 
 
-def lst(item: dict, param: str | None = None, *, major: bool = True) -> dict:
+def list_of(item: dict, param: str | None = None, *, major: bool = True) -> dict:
     return {"kind": "list", "item": item, "param": param, "major": major}
 
 
@@ -80,16 +80,16 @@ CATEGORIES: dict[str, dict] = {
                 "param": "사이즈",
                 "major": True,
             },
-            "volume": q("L", "부피"),
-            "volume_method": e(
+            "volume": quantity("L", "부피"),
+            "volume_method": enumeration(
                 ("external_box", "internal", "manufacturer_stated"), None, major=False
             ),
-            "material": lst(t(), "재질", major=False),
+            "material": list_of(text(), "재질", major=False),
             "release_date": DATE,
-            "radiator_support": t("수냉"),
-            "pcie_slots": i("슬롯", "PCIe 슬롯"),
-            "motherboard_support": lst(
-                e(
+            "radiator_support": text("수냉"),
+            "pcie_slots": integer("슬롯", "PCIe 슬롯"),
+            "motherboard_support": list_of(
+                enumeration(
                     ("mini_itx", "mini_dtx", "micro_atx", "atx"),
                     labels={
                         "mini_itx": "Mini-ITX",
@@ -100,15 +100,17 @@ CATEGORIES: dict[str, dict] = {
                 ),
                 "메인보드 호환",
             ),
-            "psu_support": lst(e(("sfx", "sfx_l", "atx", "flex", "external")), "파워서플라이 호환"),
+            "psu_support": list_of(
+                enumeration(("sfx", "sfx_l", "atx", "flex", "external")), "파워서플라이 호환"
+            ),
         },
         # 배치별 허용 공간은 같은 configuration 안에서만 짝을 맞춘다
         "configurations": {
-            "cpu_cooler_max_height": q("mm", "CPU 높이"),
-            "gpu_max_length": q("mm", "GPU 크기"),
-            "gpu_max_thickness": q("mm", "GPU 크기"),
-            "gpu_max_height": q("mm"),
-            "psu_max_length": q("mm"),
+            "cpu_cooler_max_height": quantity("mm", "CPU 높이"),
+            "gpu_max_length": quantity("mm", "GPU 크기"),
+            "gpu_max_thickness": quantity("mm", "GPU 크기"),
+            "gpu_max_height": quantity("mm"),
+            "psu_max_length": quantity("mm"),
             "dimensions": {
                 "kind": "dimensions",
                 "axes": ("W", "D", "H"),
@@ -116,20 +118,22 @@ CATEGORIES: dict[str, dict] = {
                 "param": None,
                 "major": True,
             },
-            "volume": q("L"),
-            "radiator_mounts": lst({"kind": "mount", "unit": "mm", "param": None, "major": True}),
-            "fan_mounts": lst({"kind": "mount", "unit": "mm", "param": None, "major": True}),
+            "volume": quantity("L"),
+            "radiator_mounts": list_of(
+                {"kind": "mount", "unit": "mm", "param": None, "major": True}
+            ),
+            "fan_mounts": list_of({"kind": "mount", "unit": "mm", "param": None, "major": True}),
         },
     },
     "motherboard": {
         "template": "Motherboard",
         "fields": {
-            "socket": t("소켓", major=True),
-            "chipset": t("칩셋", major=True),
-            "memory_type": e(("DDR4", "DDR5", "LPDDR5", "LPDDR5X"), "DDR 버전"),
-            "memory_slots": i("슬롯", None),
-            "memory_max_capacity": q("GB", None),
-            "form_factor": e(
+            "socket": text("소켓", major=True),
+            "chipset": text("칩셋", major=True),
+            "memory_type": enumeration(("DDR4", "DDR5", "LPDDR5", "LPDDR5X"), "DDR 버전"),
+            "memory_slots": integer("슬롯", None),
+            "memory_max_capacity": quantity("GB", None),
+            "form_factor": enumeration(
                 ("mini_itx", "mini_dtx", "micro_atx", "atx", "thin_mini_itx"),
                 "사이즈",
                 labels={
@@ -147,8 +151,8 @@ CATEGORIES: dict[str, dict] = {
                 "param": None,
                 "major": True,
             },
-            "vrm": t("전원부", major=True),
-            "m2_slots": lst(t(), "M.2"),
+            "vrm": text("전원부", major=True),
+            "m2_slots": list_of(text(), "M.2"),
             "release_date": DATE,
             "price": {**PRICE, "param": "가격"},
         },
@@ -156,23 +160,23 @@ CATEGORIES: dict[str, dict] = {
     "cpu_cooler": {
         "template": "CPU쿨러",
         "fields": {
-            "cooling_type": e(
+            "cooling_type": enumeration(
                 ("air", "aio", "custom_loop"),
                 "냉각 방식",
                 labels={"air": "공랭", "aio": "일체형 수랭", "custom_loop": "커스텀 수랭"},
             ),
-            "sockets": lst(t(), "CPU소켓"),
-            "total_height": q("mm", "높이"),
-            "heatsink_height": q("mm", None),
-            "fan_thickness": q("mm", None),
-            "fan_size": q("mm"),
-            "fan_count": i(),
-            "heatpipe_count": i(),
-            "heatpipe_diameter": q("mm"),
-            "radiator_size": q("mm", "라디에이터크기"),
-            "fans": t("팬 크기/개수", major=True),
-            "max_fan_speed": q("RPM", "최대 팬속"),
-            "rated_tdp": q("W", "TDP"),
+            "sockets": list_of(text(), "CPU소켓"),
+            "total_height": quantity("mm", "높이"),
+            "heatsink_height": quantity("mm", None),
+            "fan_thickness": quantity("mm", None),
+            "fan_size": quantity("mm"),
+            "fan_count": integer(),
+            "heatpipe_count": integer(),
+            "heatpipe_diameter": quantity("mm"),
+            "radiator_size": quantity("mm", "라디에이터크기"),
+            "fans": text("팬 크기/개수", major=True),
+            "max_fan_speed": quantity("RPM", "최대 팬속"),
+            "rated_tdp": quantity("W", "TDP"),
             "warranty": WARRANTY,
             "release_date": DATE,
             "price": PRICE,
@@ -181,18 +185,18 @@ CATEGORIES: dict[str, dict] = {
     "fan": {
         "template": "Fan",
         "fields": {
-            "size": q("mm", "팬 크기"),
-            "thickness": q("mm", None),
-            "bearing": t("베어링", major=True),
-            "speed_modes": lst(q("RPM"), "팬속도"),
-            "max_airflow": lst(q("CFM"), "최대풍량"),
-            "max_pressure": lst(q("mmH2O"), "최대풍압"),
-            "max_noise": lst(q("dBA"), "최대 소음도"),
-            "connector": e(
+            "size": quantity("mm", "팬 크기"),
+            "thickness": quantity("mm", None),
+            "bearing": text("베어링", major=True),
+            "speed_modes": list_of(quantity("RPM"), "팬속도"),
+            "max_airflow": list_of(quantity("CFM"), "최대풍량"),
+            "max_pressure": list_of(quantity("mmH2O"), "최대풍압"),
+            "max_noise": list_of(quantity("dBA"), "최대 소음도"),
+            "connector": enumeration(
                 ("3pin", "4pin_pwm"), "커넥터 핀", labels={"3pin": "3핀", "4pin_pwm": "4핀 PWM"}
             ),
             "rgb": {"kind": "bool", "param": "LED 지원", "major": True},
-            "daisy_chain": t("팬 연결 방식"),
+            "daisy_chain": text("팬 연결 방식"),
             "warranty": WARRANTY,
             "release_date": DATE,
             "price": PRICE,
@@ -201,8 +205,8 @@ CATEGORIES: dict[str, dict] = {
     "psu": {
         "template": "PSU",
         "fields": {
-            "rated_output": q("W", "정격 출력"),
-            "form_factor": e(
+            "rated_output": quantity("W", "정격 출력"),
+            "form_factor": enumeration(
                 ("sfx", "sfx_l", "atx", "flex", "tfx"),
                 "폼팩터",
                 labels={
@@ -220,10 +224,10 @@ CATEGORIES: dict[str, dict] = {
                 "param": "크기",
                 "major": True,
             },
-            "efficiency": e(
+            "efficiency": enumeration(
                 ("standard", "bronze", "silver", "gold", "platinum", "titanium"), "80PLUS"
             ),
-            "modularity": e(
+            "modularity": enumeration(
                 ("non_modular", "semi_modular", "full_modular"),
                 "케이블 방식",
                 labels={
@@ -232,8 +236,8 @@ CATEGORIES: dict[str, dict] = {
                     "full_modular": "풀 모듈러",
                 },
             ),
-            "connectors": lst(t(), "커넥터"),
-            "fan": t("냉각팬/베어링", major=True),
+            "connectors": list_of(text(), "커넥터"),
+            "fan": text("냉각팬/베어링", major=True),
             "warranty": WARRANTY,
             "release_date": DATE,
             "price": PRICE,
@@ -242,21 +246,21 @@ CATEGORIES: dict[str, dict] = {
     "gpu": {
         "template": "GPU",
         "fields": {
-            "chipset_vendor": e(("NVIDIA", "AMD", "Intel"), "칩셋제조사"),
-            "chipset": t("칩셋명", major=True),
-            "boost_clock": q("MHz", "클럭"),
-            "cores": i("개", "코어 수"),
-            "memory_type": t(None, major=True),
-            "memory_size": q("GB", None),
-            "memory_bus": i("bit", "메모리 버스"),
-            "interface": t("인터페이스", major=True),
-            "length": q("mm", None),
-            "height": q("mm", None),
-            "thickness": q("mm", None),
-            "slot_width": q("슬롯", None),
-            "board_power": q("W", "TDP"),
-            "chip_tdp": q("W", None),
-            "recommended_psu": q("W", "권장 파워"),
+            "chipset_vendor": enumeration(("NVIDIA", "AMD", "Intel"), "칩셋제조사"),
+            "chipset": text("칩셋명", major=True),
+            "boost_clock": quantity("MHz", "클럭"),
+            "cores": integer("개", "코어 수"),
+            "memory_type": text(None, major=True),
+            "memory_size": quantity("GB", None),
+            "memory_bus": integer("bit", "메모리 버스"),
+            "interface": text("인터페이스", major=True),
+            "length": quantity("mm", None),
+            "height": quantity("mm", None),
+            "thickness": quantity("mm", None),
+            "slot_width": quantity("슬롯", None),
+            "board_power": quantity("W", "TDP"),
+            "chip_tdp": quantity("W", None),
+            "recommended_psu": quantity("W", "권장 파워"),
             "release_date": DATE,
             "price": PRICE,
         },
@@ -264,16 +268,16 @@ CATEGORIES: dict[str, dict] = {
     "cpu": {
         "template": "CPU",
         "fields": {
-            "socket": t("소켓 규격", major=True),
-            "cores": i("코어"),
-            "threads": i("스레드"),
-            "base_clock": q("GHz", "기본클럭"),
-            "boost_clock": q("GHz", "최대클럭"),
-            "l3_cache": q("MB", "L3캐시"),
-            "rated_tdp": q("W", "TDP"),
-            "process": t("공정", major=True),
-            "integrated_graphics": t("내장그래픽", major=True),
-            "memory_support": lst(t(), "메모리 호환"),
+            "socket": text("소켓 규격", major=True),
+            "cores": integer("코어"),
+            "threads": integer("스레드"),
+            "base_clock": quantity("GHz", "기본클럭"),
+            "boost_clock": quantity("GHz", "최대클럭"),
+            "l3_cache": quantity("MB", "L3캐시"),
+            "rated_tdp": quantity("W", "TDP"),
+            "process": text("공정", major=True),
+            "integrated_graphics": text("내장그래픽", major=True),
+            "memory_support": list_of(text(), "메모리 호환"),
             "release_date": DATE,
             "price": PRICE,
         },
@@ -281,19 +285,19 @@ CATEGORIES: dict[str, dict] = {
     "ram": {
         "template": "DRAM",
         "fields": {
-            "memory_type": e(
+            "memory_type": enumeration(
                 ("DDR3", "DDR4", "DDR5", "LPDDR4X", "LPDDR5", "LPDDR5X"), "메모리 규격"
             ),
-            "form_factor": t("폼팩터", major=True),
-            "capacity": q("GB", "용량"),
-            "module_count": i("개"),
-            "capacity_per_module": q("GB"),
-            "speed": q("MT/s", "동작 클럭"),
+            "form_factor": text("폼팩터", major=True),
+            "capacity": quantity("GB", "용량"),
+            "module_count": integer("개"),
+            "capacity_per_module": quantity("GB"),
+            "speed": quantity("MT/s", "동작 클럭"),
             "capacity_gb": number_set("GB", "용량"),
             "speed_mts": number_set("MT/s", "동작 클럭", integer=True),
-            "timings": t("램 타이밍", major=True),
-            "voltage": q("V", "동작 전압"),
-            "overclock_profiles": lst(t(), "오버클럭 지원"),
+            "timings": text("램 타이밍", major=True),
+            "voltage": quantity("V", "동작 전압"),
+            "overclock_profiles": list_of(text(), "오버클럭 지원"),
             "heatsink": {"kind": "bool", "param": "방열판", "major": True},
             "release_date": DATE,
             "price": PRICE,
@@ -302,17 +306,17 @@ CATEGORIES: dict[str, dict] = {
     "ssd": {
         "template": "SSD",
         "fields": {
-            "capacity": q("GB", "용량"),
-            "form_factor": t("폼팩터", major=True),
-            "interface": t("인터페이스", major=True),
-            "protocol": t("프로토콜", major=True),
-            "controller": t("컨트롤러", major=True),
+            "capacity": quantity("GB", "용량"),
+            "form_factor": text("폼팩터", major=True),
+            "interface": text("인터페이스", major=True),
+            "protocol": text("프로토콜", major=True),
+            "controller": text("컨트롤러", major=True),
             "dram": {"kind": "bool", "param": "DRAM 여부", "major": True},
-            "read_speed": q("MB/s"),
-            "write_speed": q("MB/s"),
+            "read_speed": quantity("MB/s"),
+            "write_speed": quantity("MB/s"),
             "heatsink": {"kind": "bool", "param": "방열판 여부", "major": True},
-            "endurance": q("TBW", "내구성"),
-            "nand": t(None, major=True),
+            "endurance": quantity("TBW", "내구성"),
+            "nand": text(None, major=True),
             "warranty": WARRANTY,
             "release_date": DATE,
             "price": PRICE,
@@ -321,14 +325,14 @@ CATEGORIES: dict[str, dict] = {
     "hdd": {
         "template": "HDD",
         "fields": {
-            "capacity": q("GB", "용량"),
-            "form_factor": t("폼팩터", major=True),
-            "interface": t("인터페이스", major=True),
-            "rotation_speed": i("RPM", "회전 속도"),
-            "cache": q("MB", "캐시"),
-            "recording_method": e(("CMR", "SMR", "HAMR", "MAMR"), "기록 방식"),
-            "read_speed": q("MB/s", "전송 속도"),
-            "workload": q("TB/year", "연간 작업 부하"),
+            "capacity": quantity("GB", "용량"),
+            "form_factor": text("폼팩터", major=True),
+            "interface": text("인터페이스", major=True),
+            "rotation_speed": integer("RPM", "회전 속도"),
+            "cache": quantity("MB", "캐시"),
+            "recording_method": enumeration(("CMR", "SMR", "HAMR", "MAMR"), "기록 방식"),
+            "read_speed": quantity("MB/s", "전송 속도"),
+            "workload": quantity("TB/year", "연간 작업 부하"),
             "warranty": WARRANTY,
             "release_date": DATE,
             "price": PRICE,
@@ -338,19 +342,19 @@ CATEGORIES: dict[str, dict] = {
         "template": "잡템",
         "photo": False,
         "fields": {
-            "accessory_type": t("종류", major=True),
-            "interface": t("설명1", major=True),
-            "compatibility": lst(t(), "설명2"),
-            "length": q("mm"),
+            "accessory_type": text("종류", major=True),
+            "interface": text("설명1", major=True),
+            "compatibility": list_of(text(), "설명2"),
+            "length": quantity("mm"),
             "dimensions": {
                 "kind": "dimensions",
                 "axes": ("W", "D", "H"),
                 "unit": "mm",
                 "major": True,
             },
-            "connector_orientation": t(None, major=True),
-            "contents": lst(t()),
-            "material": lst(t()),
+            "connector_orientation": text(None, major=True),
+            "contents": list_of(text()),
+            "material": list_of(text()),
             "release_date": {**DATE, "param": None},
             "price": {**PRICE, "param": None},
         },

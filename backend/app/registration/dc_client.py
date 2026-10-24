@@ -85,9 +85,9 @@ class RegistrationDcClient:
         )
         self.dc = DcClient(session=session, throttle=RedisRequestGate(self.redis, delay))
 
-    def fetch_gallery_list(self, gallery_id: str) -> list[GalleryPost]:
+    def fetch_gallery_list(self, gallery_id: str, page: int = 1) -> list[GalleryPost]:
         html = self.dc.get_html(
-            f"{GALLERY_BASE_URL}/mgallery/board/lists/", params={"id": gallery_id}
+            f"{GALLERY_BASE_URL}/mgallery/board/lists/", params={"id": gallery_id, "page": page}
         )
         return parse_gallery_list(html)
 

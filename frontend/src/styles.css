@@ -686,9 +686,12 @@ textarea:focus {
     display: none;
   }
 
-  /* Side nav hidden on mobile — bottom nav takes over */
+  /* The same navigation remains available on small screens. */
   .side-nav {
-    display: none !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    overflow-x: auto;
   }
 
   .workspace {
@@ -793,3 +796,7 @@ textarea:focus {
     width: 28px;
   }
 }
+
+.navigation-scrim { position: fixed; inset: 0; z-index: 10000; background: #0008; display: grid; place-items: center; padding: 1rem; }
+.navigation-dialog { max-width: 36rem; padding: 1.5rem; border-radius: .5rem; background: var(--bg, white); color: var(--text, #182331); }
+.navigation-dialog button { margin: .25rem; }

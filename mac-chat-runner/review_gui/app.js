@@ -34,7 +34,8 @@
     const pill = $("#runner-state");
     pill.textContent = data.paused ? "일시 정지" : "실행 중";
     pill.className = `state-pill ${data.paused ? "paused" : "running"}`;
-    $("#state-path").textContent = data.state_path;
+    const intent = data.intent_migration_required ? null : data.intent;
+    $("#state-path").textContent = `${data.state_path} · ${intent ? `mode=${intent.mode} · account=${intent.account} · wiki=${intent.wiki} · policy=${intent.policy_version || "미확인"} · schema=${intent.schema_version || "미확인"} · prompt=${intent.prompt_version}` : "과거 실행: 모드 미확인 · 명시적 migration 필요"}`;
   }
   function matchesFilter(job, value) {
     if (value === "all") return true;
@@ -125,7 +126,8 @@
     const grid = document.createElement("div"); grid.className = "detail-section detail-grid";
     grid.append(field("처리 상태", labelFor(job)), field("실행 결과", job.outcome || stateLabels[job.state] || job.state),
       field("Draft ID", job.draft_id), field("게시 revision", job.revision_id), field("Item ID", job.item_id),
-      field("기존 문서", job.wiki_match_title), field("Seed ID", job.seed_id));
+      field("기존 문서", job.wiki_match_title), field("Seed ID", job.seed_id),
+      field("Prompt version", job.prompt_version), field("Prompt SHA-256", job.prompt_sha256));
     panel.append(grid);
     const reason = job.result_reason || job.reason;
     const reasonSection = section(job.state === "reported" ? "검토 사유 / 결과" : "상태 사유", reason);

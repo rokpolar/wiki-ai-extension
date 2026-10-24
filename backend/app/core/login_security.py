@@ -22,6 +22,7 @@ LOGIN_MAX_PASSWORD_BYTES = 4096
 LOGIN_MAX_IDENTITY_BYTES = 512
 CSRF_TTL_SEC = 600
 LOGIN_RESPONSE_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+OAUTH_LOGIN_FORM_HEADERS = {**LOGIN_RESPONSE_HEADERS, "Referrer-Policy": "strict-origin"}
 
 
 def require_login_origin(request: Request, *, oauth: bool = False) -> None:

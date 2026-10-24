@@ -2,6 +2,17 @@
 location = /filter-extension/api/refresh { return 403; }
 # Server-level return also applies when an existing ^~ group proxy is present.
 if ($uri ~ ^/filter-extension/api/group/[^/]+/refresh$) { return 403; }
+location = /oauth/wiki-login {
+    client_max_body_size 16k;
+    proxy_pass http://127.0.0.1:49218;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # Preserve the app's strict-origin form / no-referrer error and redirect policy.
+    proxy_cache off;
+    add_header Cache-Control no-store always;
+}
 location = /ai-extension/api/auth/login {
     client_max_body_size 16k;
     proxy_pass http://127.0.0.1:49215/api/auth/login;

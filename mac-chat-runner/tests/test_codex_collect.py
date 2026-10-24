@@ -3,6 +3,7 @@
 import fcntl
 import importlib.util
 import json
+import os
 import re
 import sys
 import tempfile
@@ -10,6 +11,8 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -1038,6 +1041,137 @@ class CollectionTests(unittest.TestCase):
                 deadline=time.monotonic() - 1,
             )
         self.assertFalse(marker.exists())
+
+    def test_noisy_stdout_has_constant_sync_count_and_receipt_is_durable_before_callback(
+        self,
+    ):
+        directory = self.workspace / "slow-event-disk"
+        executable = self.workspace / "noisy-with-receipt"
+        receipt_event = tool(
+            "submit_product",
+            {"receipt": {"revision_id": 42}},
+            {"idempotency_key": "durable-key"},
+        )
+        receipt_line = json.dumps(receipt_event)
+        progress = json.dumps(
+            {
+                "type": "item.completed",
+                "item": {"type": "agent_message", "text": "progress"},
+            }
+        )
+        executable.write_text(
+            f"#!{sys.executable}\nimport sys,time\n"
+            + f"print({receipt_line!r}, flush=True)\n"
+            + f"sys.stdout.write(('noise\\n' * 5000) + ({progress!r} + '\\n') * 500 + ({receipt_line!r} + '\\n') * 100);sys.stdout.flush()\n"
+            + "while True: print('noise',flush=True);time.sleep(0.001)\n"
+        )
+        executable.chmod(0o700)
+        real_sync, barriers, callbacks = collect.os.fsync, [], []
+
+        def slow_sync(fd):
+            event_file = directory / "events.jsonl"
+            if event_file.exists() and os.fstat(fd).st_ino == event_file.stat().st_ino:
+                barriers.append(time.monotonic())
+                time.sleep(0.02)  # A line-by-line barrier would add >100 seconds.
+            real_sync(fd)
+
+        def observe(event):
+            if event.get("item", {}).get("tool") == "submit_product":
+                self.assertTrue(barriers)
+                self.assertIn("durable-key", (directory / "events.jsonl").read_text())
+                callbacks.append(event)
+
+        engine = collect.CodexEngine(
+            self.workspace,
+            str(executable),
+            product_timeout=0.45,
+            idle_timeout=10,
+            term_timeout=0.05,
+            kill_timeout=0.05,
+        )
+        started = time.monotonic()
+        with patch.object(collect.os, "fsync", slow_sync):
+            with self.assertRaises(collect.InvocationTimeout):
+                engine.invoke(directory, "prompt", None, observe)
+        self.assertLess(time.monotonic() - started, 1.1)
+        self.assertEqual(callbacks, [receipt_event])
+        self.assertLessEqual(len(barriers), 2)
+        self.assertIn("noise", (directory / "events.jsonl").read_text())
+        self.assertFalse(engine.processes)
+
+    def test_dense_durable_events_cannot_extend_deadline_with_slow_fsync(self):
+        directory = self.workspace / "bounded-durable-drain"
+        executable = self.workspace / "dense-tool-events"
+        executable.write_text(
+            f"#!{sys.executable}\nimport json,time\n"
+            + "for index in range(100): print(json.dumps({'type':'item.completed','item':{'type':'mcp_tool_call','server':'sffwiki','tool':'get_profile','id':index}}),flush=True)\n"
+            + "time.sleep(2)\n"
+        )
+        executable.chmod(0o700)
+        clock, barriers, seen = [0.0], [], []
+        real_sync = collect.os.fsync
+
+        def costly_sync(fd):
+            event_file = directory / "events.jsonl"
+            if event_file.exists() and os.fstat(fd).st_ino == event_file.stat().st_ino:
+                barriers.append(clock[0])
+                clock[0] += (
+                    0.02  # Deterministic storage latency, independent of CI scheduling.
+                )
+            real_sync(fd)
+
+        engine = collect.CodexEngine(
+            self.workspace,
+            str(executable),
+            product_timeout=0.1,
+            idle_timeout=10,
+            term_timeout=0.05,
+            kill_timeout=0.05,
+        )
+
+        def durable_callback(event):
+            seen.append(event)
+            # A real runner callback also fsyncs its checkpoint/hold. Charge that
+            # deterministic cost even when several event lines share one log fsync.
+            clock[0] += 0.02
+
+        fake_time = SimpleNamespace(monotonic=lambda: clock[0], sleep=time.sleep)
+        with patch.object(collect, "time", fake_time), patch.object(
+            collect.os, "fsync", costly_sync
+        ):
+            with self.assertRaises(collect.InvocationTimeout):
+                engine.invoke(directory, "prompt", None, durable_callback)
+        self.assertGreater(len(seen), 0)
+        self.assertLess(len(seen), 100)
+        self.assertLessEqual(
+            len(barriers), 9
+        )  # 100ms budget + 50ms drain + one final sync.
+        self.assertLessEqual(round(clock[0], 6), 0.18)
+        self.assertFalse(engine.processes)
+
+    def test_progress_json_does_not_rewrite_durable_checkpoint(self):
+        runner = self.runner(FakeEngine())
+        runner.setup(self.products[:1])
+        job = next(iter(runner.state["jobs"].values()))
+        directory = self.workspace / "progress"
+        with patch.object(runner, "save") as saved:
+            for index in range(1000):
+                runner._event(
+                    job,
+                    directory,
+                    {
+                        "type": "item.completed",
+                        "item": {"type": "agent_message", "text": str(index)},
+                    },
+                )
+            saved.assert_not_called()
+            runner._event(
+                job,
+                directory,
+                {"type": "thread.started", "thread_id": "durable-session"},
+            )
+            saved.assert_called_once()
+        self.assertEqual(job["session_id"], "durable-session")
 
 
 if __name__ == "__main__":

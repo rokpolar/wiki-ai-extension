@@ -5,6 +5,7 @@ import re
 import threading
 from contextvars import ContextVar
 from html import unescape
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import anyio
@@ -19,7 +20,7 @@ from app.core.login_security import (
     LOGIN_MAX_USERNAME_BYTES,
     bounded_login_form,
 )
-from app.plugin.auth_provider import provider
+from app.plugin.auth_provider import LOGIN_PATH, provider
 from app.services.auth import WikiLogin
 from tests.login_helpers import login_request
 
@@ -119,6 +120,7 @@ def test_login_csrf_is_browser_bound_and_expires(client, monkeypatch, fake_redis
     assert "HttpOnly" in response.headers["set-cookie"]
     assert "Secure" in response.headers["set-cookie"]
     assert response.headers["cache-control"] == "no-store"
+    assert response.headers["referrer-policy"] == "no-referrer"
     headers = {"Origin": "https://wiki.test", "X-CSRF-Token": token}
     body = {"username": "u", "password": "pw"}
     with TestClient(app, base_url="https://wiki.test") as other:
@@ -178,7 +180,72 @@ def test_oauth_consent_shows_actual_unverified_client_and_scopes(oauth_client, s
     assert "wiki:read" in response.text
     assert ("wiki:write" in response.text) == ("wiki:write" in scopes)
     assert 'value="cancel"' in response.text
-    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["referrer-policy"] == "strict-origin"
+
+
+def test_native_oauth_form_and_retry_keep_origin_without_exposing_query(oauth_client, monkeypatch):
+    transaction, _ = oauth_transaction(oauth_client)
+    response = oauth_client.get(LOGIN_PATH, params={"transaction": transaction})
+    assert response.headers.get_list("referrer-policy") == ["strict-origin"]
+    assert response.headers["cache-control"] == "no-store"
+    assert f'<form method="post" action="{LOGIN_PATH}">' in response.text
+    assert 'name="referrer"' not in response.text
+    form = oauth_form(oauth_client, transaction)
+    monkeypatch.setattr(
+        "app.plugin.auth_provider.wiki_clientlogin",
+        lambda *_: pytest.fail("empty form must not authenticate"),
+    )
+    retry = oauth_client.post(
+        LOGIN_PATH,
+        data={**form, "username": "", "password": ""},
+        headers={"Origin": settings.plugin_public_url, "Sec-Fetch-Site": "same-origin"},
+    )
+    assert retry.status_code == 400
+    assert retry.headers.get_list("referrer-policy") == ["strict-origin"]
+    assert retry.headers["cache-control"] == "no-store"
+    assert f'<form method="post" action="{LOGIN_PATH}">' in retry.text
+    assert provider.has_login_transaction(transaction)
+
+
+@pytest.mark.parametrize("origin", [None, "null", "https://other.test"])
+def test_invalid_oauth_origin_stays_rejected_with_no_referrer(oauth_client, monkeypatch, origin):
+    transaction, _ = oauth_transaction(oauth_client)
+    form = oauth_form(oauth_client, transaction)
+    monkeypatch.setattr(
+        "app.plugin.auth_provider.wiki_clientlogin",
+        lambda *_: pytest.fail("invalid Origin must not authenticate"),
+    )
+    response = oauth_client.post(
+        LOGIN_PATH,
+        data={**form, "username": "Alice", "password": "pw"},
+        headers={"Origin": origin} if origin is not None else {},
+    )
+    assert response.status_code == 403
+    assert response.headers.get_list("referrer-policy") == ["no-referrer"]
+    assert response.headers["cache-control"] == "no-store"
+    assert "<form" not in response.text
+    assert provider.has_login_transaction(transaction)
+
+
+def test_expired_oauth_page_keeps_no_referrer(oauth_client):
+    response = oauth_client.get(LOGIN_PATH, params={"transaction": "expired"})
+    assert response.status_code == 400
+    assert response.headers.get_list("referrer-policy") == ["no-referrer"]
+    assert response.headers["cache-control"] == "no-store"
+    assert "<form" not in response.text
+
+
+@pytest.mark.parametrize(
+    "name", ["nginx-chatgpt-plugin.conf.example", "nginx-main-routes.conf.example"]
+)
+def test_nginx_oauth_location_bounds_actual_form_route_and_preserves_app_policy(name):
+    text = (Path(__file__).resolve().parents[2] / "ops" / name).read_text()
+    block = re.search(r"location\s*=\s*" + re.escape(LOGIN_PATH) + r"\s*\{([^}]+)\}", text)
+    assert block is not None
+    assert re.search(r"client_max_body_size\s+16k\s*;", block[1])
+    assert "proxy_pass http://127.0.0.1:49218;" in block[1]
+    assert not re.search(r"(?:add_header|proxy_hide_header)\s+Referrer-Policy", block[1])
+    assert "location = /oauth/login" not in text
 
 
 def test_oauth_cancel_consumes_transaction_without_credentials(oauth_client, monkeypatch):
@@ -195,6 +262,8 @@ def test_oauth_cancel_consumes_transaction_without_credentials(oauth_client, mon
         follow_redirects=False,
     )
     assert response.status_code == 302
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["cache-control"] == "no-store"
     redirect = urlsplit(response.headers["location"])
     assert redirect.hostname == "other.test"
     assert parse_qs(redirect.query) == {"error": ["access_denied"], "state": ["kept-state"]}
@@ -216,6 +285,7 @@ def test_oauth_requires_origin_and_browser_csrf_and_preserves_pkce(oauth_client,
     for headers, changes in [
         ({}, {}),
         ({"Origin": "https://other.test"}, {}),
+        ({"Origin": "null"}, {}),
         ({"Origin": settings.plugin_public_url}, {"csrf_token": "wrong"}),
         ({"Origin": settings.plugin_public_url}, {"csrf_token": "비밀값"}),
     ]:

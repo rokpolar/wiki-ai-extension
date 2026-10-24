@@ -225,7 +225,7 @@ def test_login_emit_masks_referer_and_location_secrets(
         follow_redirects=False,
     )
     assert response.status_code == (302 if succeeds else 400)
-    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["referrer-policy"] == ("no-referrer" if succeeds else "strict-origin")
     assert response.headers["cache-control"] == "no-store"
     raw = log_path.read_text()
     for secret in (

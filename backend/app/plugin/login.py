@@ -14,6 +14,7 @@ from app.core.errors import ApiError
 from app.core.login_security import (
     LOGIN_MAX_IDENTITY_BYTES,
     LOGIN_RESPONSE_HEADERS,
+    OAUTH_LOGIN_FORM_HEADERS,
     bounded_login_form,
     issue_login_csrf,
     require_login_csrf,
@@ -97,6 +98,9 @@ async def _page(
     csrf_token = await run_sync(
         issue_login_csrf, request, response, oauth=True, transaction=transaction
     )
+    # Native form POSTs under no-referrer serialize Origin as null (Fetch).
+    # Keep the exact Origin/CSRF checks, while withholding URL paths and queries.
+    response.headers.update(OAUTH_LOGIN_FORM_HEADERS)
     response.body = _login_html(transaction, error, details=details, csrf_token=csrf_token).encode(
         "utf-8"
     )

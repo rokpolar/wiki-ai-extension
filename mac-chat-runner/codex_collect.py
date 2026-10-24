@@ -319,16 +319,53 @@ class CodexEngine:
             selector = selectors.DefaultSelector()
             buffer = b""
 
-            def record_line(line):
-                line = line.decode("utf-8", errors="replace")
-                events.write(line + "\n")
-                events.flush()
-                os.fsync(events.fileno())
-                try:
-                    event = json.loads(line)
-                except ValueError:
+            unsynced_events = False
+            durable_events = set()
+            # A small finite drain can preserve a queued receipt without allowing
+            # stdout volume or slow durable callbacks to renew the deadline.
+            drain_deadline = start + budget + 0.05
+
+            def sync_events():
+                nonlocal unsynced_events
+                if unsynced_events:
+                    events.flush()
+                    os.fsync(events.fileno())
+                    unsynced_events = False
+
+            def record_block(block):
+                nonlocal unsynced_events
+                if not block:
                     return
-                if isinstance(event, dict):
+                # Write a whole read block once. Non-JSON chatter and ordinary
+                # model progress must not cause one synchronous disk barrier per line.
+                events.write(block.decode("utf-8", errors="replace"))
+                unsynced_events = True
+                for line in block.split(b"\n"):
+                    if time.monotonic() > drain_deadline:
+                        break
+                    if not line.lstrip().startswith(b"{"):
+                        continue
+                    try:
+                        event = json.loads(line)
+                    except (ValueError, UnicodeDecodeError):
+                        continue
+                    if not isinstance(event, dict):
+                        continue
+                    item = event.get("item") or {}
+                    important = (
+                        event.get("type") in {"thread.started", "error", "turn.failed"}
+                        or item.get("type") == "mcp_tool_call"
+                    )
+                    if important:
+                        identity = hashlib.sha256(line).digest()
+                        if identity in durable_events:
+                            continue
+                        # The actual server event must be durable before its
+                        # callback can release a hold or persist a success checkpoint.
+                        sync_events()
+                        if len(durable_events) >= 4096:
+                            durable_events.clear()
+                        durable_events.add(identity)
                     on_event(event)
 
             def consume(chunk):
@@ -336,9 +373,10 @@ class CodexEngine:
                 if chunk:
                     last_output = time.monotonic()
                     buffer += chunk
-                    while b"\n" in buffer:
-                        line, buffer = buffer.split(b"\n", 1)
-                        record_line(line)
+                    complete, separator, tail = buffer.rpartition(b"\n")
+                    if separator:
+                        record_block(complete + separator)
+                        buffer = tail
 
             try:
                 # Nonblocking stdin avoids an unresponsive child blocking prompt delivery.
@@ -359,18 +397,16 @@ class CodexEngine:
                         else None
                     )
                     if reason:
-                        # Preserve server success already in the pipe at the deadline.
-                        # A finite drain cannot be prolonged by continuously noisy children.
-                        for _ in range(16):
+                        # One nonblocking read and a finite time budget, rather
+                        # than draining a pipe that a noisy child keeps refilling.
+                        if time.monotonic() <= drain_deadline:
                             try:
                                 chunk = os.read(process.stdout.fileno(), 65536)
                             except BlockingIOError:
-                                break
-                            if not chunk:
-                                break
+                                chunk = b""
                             consume(chunk)
                         if buffer:
-                            record_line(buffer)
+                            record_block(buffer)
                             buffer = b""
                         atomic_json(
                             directory / "interruption.json",
@@ -407,7 +443,7 @@ class CodexEngine:
                             continue
                         consume(chunk)
                 if buffer:
-                    record_line(buffer)
+                    record_block(buffer)
                 wait_for = max(
                     0.01,
                     min(
@@ -428,12 +464,17 @@ class CodexEngine:
                 self._terminate(process)
                 raise
             finally:
-                selector.close()
-                process.stdout.close()
-                if not process.stdin.closed:
-                    process.stdin.close()
-                with self.process_lock:
-                    self.processes.discard(process)
+                try:
+                    # One final barrier preserves ordinary output too; its count is
+                    # independent of the number of noisy lines that arrived.
+                    sync_events()
+                finally:
+                    selector.close()
+                    process.stdout.close()
+                    if not process.stdin.closed:
+                        process.stdin.close()
+                    with self.process_lock:
+                        self.processes.discard(process)
         return code
 
 
@@ -669,10 +710,20 @@ class CollectionRunner:
         return True
 
     def _event(self, job, directory, event):
+        # Agent-message/progress JSON is already retained in events.jsonl. It
+        # changes no durable runner state and must not rewrite/fsync checkpoint
+        # for every noisy line.
+        item = event.get("item") or {}
+        reason = fatal_reason(event)
+        if not (
+            reason
+            or event.get("type") == "thread.started"
+            or (item.get("type") == "mcp_tool_call" and item.get("server") == "sffwiki")
+        ):
+            return
         with self.lock:
             if event.get("type") == "thread.started":
                 job["session_id"] = event.get("thread_id")
-            reason = fatal_reason(event)
             if reason:
                 self.stop.set()
                 self.state["halt_reason"] = reason

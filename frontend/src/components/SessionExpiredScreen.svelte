@@ -12,7 +12,7 @@
 <div class="login-page">
   <section class="login-panel">
     <BrandLogo />
-    <h1>AI Extension</h1>
+    <h1>SFFWiki 문서 작업실</h1>
     <p class="lede" role="alert">{message}</p>
     <button type="button" class="primary-action" onclick={onAction}>{actionLabel}</button>
   </section>

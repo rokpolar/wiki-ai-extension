@@ -21,7 +21,6 @@ import subprocess
 import threading
 import uuid
 from pathlib import Path
-from execution_contract import from_manifest
 
 CONTRACT = "2026-10-24.1"
 IDENTITY = ("category", "manufacturer", "model")
@@ -1302,6 +1301,8 @@ without actual server evidence. Once this product finishes or is blocked, stop.
 
 
 def main():
+    from execution_contract import from_manifest
+
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--input", type=Path, help="export_work products JSON")

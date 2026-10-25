@@ -25,10 +25,28 @@ def public_product_document(title, wikitext="", status=None, *, namespace=0):
         return False
     import mwparserfromhell
 
-    # These reserved document-status parameters also apply to template redirects.
-    # Do not require canonical names: discovery and publication may not yet have
-    # loaded the same alias set. Nowiki examples/comments remain excluded by AST.
-    for template in mwparserfromhell.parse(text).filter_templates(recursive=True):
+    # Inspect the first product infobox, including an alias inside a wrapper.
+    # Nested/body examples must not change the status of that infobox.
+    templates = mwparserfromhell.parse(text).filter_templates(recursive=True)
+    names = {spec["template"].casefold() for spec in CONTRACT["categories"].values()}
+    boxes = [
+        template
+        for template in templates
+        if str(template.name).strip().replace("_", " ").split(":")[-1].strip().casefold() in names
+        or any(str(p.name).strip() in {"이름", "제품명"} for p in template.params)
+    ]
+    if not boxes:
+        # An unknown redirect may expose only the reserved status parameters.
+        boxes = [
+            template
+            for template in templates
+            if any(
+                str(p.name).strip().casefold()
+                in {"문서 상태", "document_status", "테스트 문서", "filter_test"}
+                for p in template.params
+            )
+        ]
+    for template in boxes[:1]:
         for parameter in template.params:
             key = str(parameter.name).strip().casefold()
             value = str(parameter.value).strip().casefold()

@@ -17,6 +17,10 @@ def infobox_projection(
     configurations: list[dict],
     display: dict,
     document_status="production",
+    sources=None,
+    skus=None,
+    revisions=None,
+    identity=None,
 ) -> str:
     """Keep unit, axes, currency, conditions and each configuration together.
 
@@ -39,6 +43,10 @@ def infobox_projection(
             json.dumps(display, ensure_ascii=False, sort_keys=True).encode()
         ).hexdigest(),
         "category": category,
+        "identity": deepcopy(identity or {}),
+        "sources": deepcopy(sources or []),
+        "skus": deepcopy(skus or []),
+        "revisions": deepcopy(revisions or []),
         "fields": facts(fields),
         "configurations": [
             {"name": c["name"], "condition": c.get("condition", ""), "fields": facts(c)}

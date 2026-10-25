@@ -98,7 +98,15 @@ def bound_result(result, max_bytes=OUTPUT_MAX_BYTES):
     cuts = result["truncations"]
     while serialized_size(result) > max_bytes:
         locator = None
-        if result.get("extra_specs"):
+        if result.get("spec_candidates"):
+            result["spec_candidates"] = result["spec_candidates"][
+                : len(result["spec_candidates"]) // 2
+            ]
+            locator = "spec_candidates:output_budget"
+        elif result.get("spec_tables"):
+            result["spec_tables"] = result["spec_tables"][: len(result["spec_tables"]) // 2]
+            locator = "spec_tables:output_budget"
+        elif result.get("extra_specs"):
             key = next(reversed(result["extra_specs"]))
             del result["extra_specs"][key]
             locator = "extra_specs:output_budget"
@@ -270,11 +278,15 @@ def extract_readable(html, url, max_chars=30000):
         table_bytes += 16
         if exhausted:
             break
+    from app.sources.specifications import extract_specifications
+
+    evidence = extract_specifications(html, url)
     return bound_result(
         {
+            **evidence,
             "title": title,
             "text": text,
-            "truncated": text_cut,
+            "truncated": text_cut or evidence.get("truncated", False),
             "tables": tables,
             "tables_truncated": tables_cut,
             "downloads": downloads,

@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from prompts import PROMPT_VERSION, ROOT, make_prompt
 from protocol import validate_report
+from server_receipts import verify_submission
 
 
 class Ledger:
@@ -27,6 +28,8 @@ class Ledger:
         account=None,
         wiki=None,
         migrate_legacy=False,
+        run_key=None,
+        draft_backend=None,
     ):
         self.path = path
         self.lock = threading.Lock()
@@ -91,6 +94,8 @@ class Ledger:
                 ("mode", mode),
                 ("account", account),
                 ("wiki", wiki),
+                ("run_key", run_key),
+                ("draft_backend", draft_backend),
             ):
                 if supplied is not None and supplied != intent[field]:
                     raise ValueError(f"immutable_run_intent:{field}")
@@ -101,8 +106,9 @@ class Ledger:
                 "mode": mode,
                 "account": account,
                 "wiki": wiki,
-                "run_key": "firefox-" + secrets.token_hex(16),
+                "run_key": run_key or "firefox-" + secrets.token_hex(16),
                 "prompt_version": PROMPT_VERSION,
+                "draft_backend": draft_backend or "mediawiki",
                 "policy_version": "2026-10-24.1",
                 "schema_version": "2026-10-24.1",
             }
@@ -187,6 +193,22 @@ class Ledger:
             elif action == "stop":
                 self.data["paused"] = True
                 result = {"paused": True}
+            elif action == "reconcile":
+                verified = 0
+                for job in self.data["jobs"]:
+                    if job.get("result", {}).get("submission") and not job.get(
+                        "server_verified"
+                    ):
+                        try:
+                            job["server_receipt"] = verify_submission(
+                                self.data["intent"], job["seed"], job["result"]
+                            )
+                        except (ValueError, OSError, json.JSONDecodeError):
+                            continue
+                        job.update(state="reported", server_verified=True)
+                        job.pop("reason", None)
+                        verified += 1
+                result = {"verified": verified}
             elif action == "resume_pending":
                 # Continue unrelated seed rows while preserving already isolated
                 # approval-required rows for operator review. Never resume an
@@ -310,11 +332,15 @@ class Ledger:
                 )
                 if not job or job.get("client") != request.get("client"):
                     raise ValueError("wrong_job_or_client")
-                if action == "result" and job["state"] == "reported":
+                if (
+                    action == "result"
+                    and job["state"] in {"reported", "needs_review"}
+                    and job.get("result")
+                ):
                     # Lost HTTP acknowledgements can retry the same result, never the prompt.
                     if job["result"] != request.get("result"):
                         raise ValueError("result_conflict")
-                    result = {"accepted": True}
+                    result = {"accepted": True, "paused": self.data["paused"]}
                 elif job["state"] not in {"claimed", "submitted"}:
                     raise ValueError("job_not_active")
                 elif action == "submitted":
@@ -354,6 +380,25 @@ class Ledger:
                         conversation_url=url,
                         completed_at=time.time(),
                     )
+                    if self.data.get("intent", {}).get(
+                        "draft_backend"
+                    ) == "mediawiki" and report["outcome"] in {
+                        "published",
+                        "draft_reported",
+                        "done",
+                    }:
+                        try:
+                            job["server_receipt"] = verify_submission(
+                                self.data["intent"], job["seed"], report
+                            )
+                            job["server_verified"] = True
+                        except (ValueError, OSError, json.JSONDecodeError) as exc:
+                            job.update(
+                                state="needs_review",
+                                server_verified=False,
+                                reason=str(exc)[:200],
+                            )
+                            self.data["paused"] = True
                     if report["outcome"] in {"blocked", "empty"}:
                         self.data["paused"] = True
                     result = {"accepted": True, "paused": self.data["paused"]}

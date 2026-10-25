@@ -130,7 +130,7 @@ import sys
 import app.main, app.plugin.main
 from app.celery_app import celery_app
 celery_app.loader.import_default_modules()
-assert celery_app.conf.include == ['app.registration.tasks']
+assert celery_app.conf.include == ['app.registration.tasks', 'app.sources.tasks']
 assert not any(n.startswith(('app.ai', 'app.tasks', 'app.services.jobs', 'archive')) for n in sys.modules)
 assert 'OPENROUTER_API_KEY' not in app.main.settings.model_fields
 """

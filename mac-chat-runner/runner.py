@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import secrets
 from http.server import ThreadingHTTPServer
@@ -12,6 +13,7 @@ from ledger import Ledger  # noqa: F401
 from protocol import validate_report  # noqa: F401
 from seed import load_seed
 from transport import PORT, handler_for
+from execution_contract import from_manifest
 
 ROOT = Path(__file__).resolve().parent
 
@@ -21,6 +23,12 @@ def main():
         description="Mac Firefox 일반 Chat draft/publish 실행기"
     )
     parser.add_argument("--state", type=Path, default=ROOT / "var" / "run.json")
+    parser.add_argument("--input", type=Path, help="세 실행 경로가 공유하는 제품 JSON")
+    parser.add_argument(
+        "--reconcile",
+        action="store_true",
+        help="전송된 결과를 서버 원장과 읽기 전용 대조",
+    )
     parser.add_argument(
         "--seed",
         type=Path,
@@ -54,11 +62,52 @@ def main():
             else "실행 기록 없음"
         )
         return
-    if args.seed is None and not args.state.exists():
+    if args.seed and args.input:
+        parser.error("--seed와 --input 중 하나만 사용하세요.")
+    if args.seed is None and args.input is None and not args.state.exists():
         parser.error(
             "--seed가 필요합니다. 갤러리 자동 실행은 archive에 보관되었습니다."
         )
     seed = load_seed(args.seed) if args.seed else None
+    manifest = json.loads(args.input.read_text()) if args.input else {}
+    run_contract = {}
+    if args.input:
+        for field in ("account", "wiki"):
+            if (
+                getattr(args, field)
+                and manifest.get(field)
+                and getattr(args, field) != manifest[field]
+            ):
+                parser.error("immutable_manifest_" + field)
+        selected_mode = args.mode or manifest.get("mode")
+        run_contract = from_manifest(
+            manifest, selected_mode, "firefox-" + secrets.token_hex(16)
+        )
+        args.mode = selected_mode
+        args.account = args.account or manifest.get("account")
+        args.wiki = args.wiki or manifest.get("wiki")
+        if not isinstance(manifest.get("products"), list) or not manifest["products"]:
+            parser.error("구체적인 products 목록이 필요합니다.")
+        products = []
+        for i, product in enumerate(manifest["products"]):
+            if not all(
+                isinstance(product.get(k), str) and product[k].strip()
+                for k in ("category", "manufacturer", "model")
+            ):
+                parser.error("제품 category, manufacturer, model이 필요합니다.")
+            products.append(
+                {
+                    **product,
+                    "seed_id": product.get("seed_id") or f"product-{i}",
+                    "product_name": product.get("product_name") or product["model"],
+                }
+            )
+        seed = {
+            "path": str(args.input),
+            "sha256": hashlib.sha256(args.input.read_bytes()).hexdigest(),
+            "sheet": "products",
+            "products": products,
+        }
     if (not args.state.exists() or args.migrate_legacy) and not (
         args.mode and args.account and args.wiki
     ):
@@ -73,7 +122,12 @@ def main():
         account=args.account,
         wiki=args.wiki,
         migrate_legacy=args.migrate_legacy,
+        run_key=run_contract.get("run_key"),
+        draft_backend=run_contract.get("draft_backend"),
     )
+    if args.reconcile:
+        print(json.dumps(ledger.rpc({"action": "reconcile"})))
+        return
     if args.prepare_only:
         print(
             json.dumps(

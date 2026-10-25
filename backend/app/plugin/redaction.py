@@ -34,6 +34,7 @@ SECRET_FIELDS = frozenset(
         "download_url",
         "id_token",
         "refresh_token",
+        "receipt_token",
         "token",
         "transaction",
         "wiki_cookies",

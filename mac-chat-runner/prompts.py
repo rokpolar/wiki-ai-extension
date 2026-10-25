@@ -2,9 +2,10 @@
 
 import json
 from pathlib import Path
+from execution_contract import execution
 
 ROOT = Path(__file__).resolve().parent
-PROMPT_VERSION = "2026-10-24.1"
+PROMPT_VERSION = "2026-10-25.1"
 
 
 def make_prompt(job: dict) -> str:
@@ -13,8 +14,14 @@ def make_prompt(job: dict) -> str:
             encoding="utf-8"
         )
         intent = job["intent"]
+        contract = execution(
+            intent["mode"],
+            intent["run_key"],
+            draft_backend=intent.get("draft_backend", "legacy"),
+        )
         guide = (
             f"고정 실행: mode={intent['mode']}; account={intent['account']}; wiki={intent['wiki']}; run_key={intent['run_key']}; policy={intent['policy_version']}; schema={intent['schema_version']}. 다른 계정·위키·모드를 사용하지 않는다.\n"
+            + f"저장 계약: draft_backend={contract['draft_backend']}. prepare_product에 이 값을 명시한다. mediawiki이면 초안도 공개 위키 문서이며 기존 비공개 초안을 공개 이관하지 않는다.\n"
             + guide
         )
         if job.get("connection_name"):
@@ -40,6 +47,7 @@ def make_prompt(job: dict) -> str:
             .replace("{{SEED_ID}}", job["seed"]["seed_id"])
             .replace("{{NONCE}}", job["nonce"])
             .replace("{{MODE}}", intent["mode"])
+            .replace("{{DRAFT_BACKEND}}", contract["draft_backend"])
             .replace("{{RUN_KEY}}", intent["run_key"])
         )
     raise ValueError("gallery_runner_archived")

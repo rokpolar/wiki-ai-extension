@@ -39,7 +39,7 @@ def test_startup_only_starts_registration_when_explicitly_enabled(tmp_path):
         "startup-prep.sh", tmp_path, SFFWIKI_DRY_RUN="1", AUTO_APPROVAL_ENABLED="true"
     )
     assert result.returncode == 0
-    assert "up -d redis api plugin registration_worker beat" in result.stdout
+    assert "up -d redis api plugin source_worker registration_worker beat" in result.stdout
 
 
 def test_wiki_only_startup_excludes_ai(tmp_path):

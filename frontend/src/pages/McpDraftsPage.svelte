@@ -58,7 +58,7 @@
 {/if}
 <div class="mcp-drafts">
   {#if categoryError}<p role="alert">{categoryError} <button onclick={loadCategories}>다시 시도</button></p>{/if}
-  <p>연결 계정: {session.user?.username} · 이 화면의 초안은 비공개입니다.</p>
+  <p>연결 계정: {session.user?.username} · 기존 비공개 초안과 공용 위키 초안의 검증 기록입니다.</p>
   <p>기존 작성 폼의 임시저장과 별개인 MCP 문서 초안입니다. 검토 완료는 공개 게시 완료가 아닙니다.</p>
   <section>
     <h2>내 MCP 초안 목록</h2>
@@ -102,11 +102,16 @@
   {#if workspace.draft}
     <section>
       <h2>{workspace.draft.page_title}</h2>
+      {#if workspace.draft.native_draft}
+        <p>공개 공용 초안 · <a href={workspace.draft.native_draft.url} target="_blank" rel="noreferrer">위키에서 보기·편집·이력 확인</a> · revision {workspace.draft.native_draft.revision_id}</p>
+      {:else}<p>기존 비공개 초안</p>{/if}
       <p>{workspace.draft.mode === "new" ? "신규 문서" : "기존 문서 수정"} · 상태: {workspace.draft.status} · 승인: {workspace.draft.approval.status}</p>
       <p>정책 {workspace.draft.policy_version} · 스키마 {workspace.draft.schema_version} · 기준 revision {workspace.draft.base_revision_id ?? "없음"}</p>
       <p class="hash">Draft {workspace.draft.draft_id}<br />내용 hash {workspace.draft.content_hash}<br />Record hash {workspace.draft.record_hash || "연결 없음"}</p>
       {#if workspace.readiness.error_code}<div class="notice error">{workspace.readiness.error_code}{workspace.readiness.stale_reason ? `: ${workspace.readiness.stale_reason}` : ""}<br />다음 단계: {workspace.readiness.next_action}</div>{/if}
+      {#if !workspace.draft.native_draft}
       {#if workspace.readiness.automatic_edit_publication}<p>자동 수정이 허용된 계정의 기존 제품 문서입니다. 검증을 통과하면 개별 승인 없이 게시할 수 있습니다.</p>{:else}<p>‘문서 승인’은 승인 기록만 저장합니다. ‘승인된 초안 게시’를 눌러야 위키에 저장합니다.</p>{/if}
+      {/if}
       {#if workspace.recordChoices.length && (!workspace.draft.record_hash || workspace.selectedRecord?.record_hash !== workspace.draft.record_hash)}
         <details><summary>기존 Record 비교·명시적 연결</summary>
           <p>제목 후보만으로 같은 제품이라고 판단하지 않습니다. 원문 인포박스와 제조사·모델·리비전·출처를 직접 비교한 뒤 선택하세요. 승인과는 별개입니다.</p>
@@ -118,8 +123,9 @@
       {/if}
       {#if workspace.draft.publication_attempt?.error_code}<p>게시 시도: {workspace.draft.publication_attempt.status} · {workspace.draft.publication_attempt.error_code}. ‘게시 확인·재시도’는 먼저 실제 게시 이력을 확인합니다.</p>{/if}
       {#if workspace.draft.publication?.revision_id}<p><a href={workspace.draft.page_url} target="_blank" rel="noreferrer">게시된 문서 보기</a> · revision {workspace.draft.publication.revision_id}</p>{/if}
-      <p><a href={workspace.draft.edit_url} target="_blank" rel="noreferrer">MediaWiki 편집 화면 열기</a> · 원문을 복사해 직접 검토·게시할 수 있습니다.</p>
+      {#if !workspace.draft.native_draft}<p><a href={workspace.draft.edit_url} target="_blank" rel="noreferrer">MediaWiki 편집 화면 열기</a> · 원문을 복사해 직접 검토·게시할 수 있습니다.</p>{/if}
     </section>
+    {#if !workspace.draft.native_draft}
     <section class="review-workspace" aria-label="초안 미리보기와 수정">
       <div class="review-heading"><div><h2>위키 화면으로 검토·수정</h2>
         <p>실제 SFFWiki의 틀·스타일로 렌더링합니다. 미리보기와 초안 저장은 위키에 게시하지 않습니다.</p></div>
@@ -153,10 +159,13 @@
         </div>
       </div>
     </section>
-    <section><h2>버전 이력</h2><p>이전 초안은 삭제하거나 병합하지 않습니다. 각 버전의 승인은 별개입니다.</p>
+    {:else}
+      <section><h2>공용 초안 검토</h2><p><a href={workspace.draft.native_draft.url} target="_blank" rel="noreferrer">MediaWiki에서 초안과 변경 이력을 확인하세요.</a> 게시 실행은 MCP에서 검증한 revision을 사용합니다.</p><button class="secondary-action" disabled={workspace.busy || workspace.draft.status === "published"} onclick={revalidate}>최신 초안 revision 재검증</button></section>
+    {/if}
+    <section><h2>검증 기록</h2><p>기존 검증·승인 기록은 보존합니다. 공용 초안의 편집 이력은 위키에서 확인할 수 있습니다.</p>
       <ul>{#each workspace.draft.versions as version (version.draft_id)}<li><button class="secondary-action" disabled={workspace.busy || workspace.dirty || version.draft_id === workspace.draft.draft_id} onclick={() => load(version.draft_id)}>{version.draft_id}</button> · {version.status} · 정책 {version.policy_version} · {formatDate(version.updated_at)}{version.parent_draft_id ? ` · 이전 ${version.parent_draft_id}` : " · 최초 버전"}</li>{/each}</ul>
     </section>
-    <section><h2>현재 위키와 Diff</h2>{#if !workspace.previewCurrent && workspace.dirty}<p>마지막 미리보기 기준입니다. 수정 후 미리보기를 갱신하세요.</p>{/if}<pre>{workspace.preview?.diff || "차이가 없거나 Diff를 조회하지 못했습니다."}</pre></section>
+    {#if !workspace.draft.native_draft}<section><h2>현재 위키와 Diff</h2>{#if !workspace.previewCurrent && workspace.dirty}<p>마지막 미리보기 기준입니다. 수정 후 미리보기를 갱신하세요.</p>{/if}<pre>{workspace.preview?.diff || "차이가 없거나 Diff를 조회하지 못했습니다."}</pre></section>{/if}
     <details><summary>검증·Record·출처 정보</summary><pre>{JSON.stringify({ validation: workspace.draft.validation, readiness: workspace.readiness, record: workspace.draft.product_record, sources: workspace.draft.sources, completion: workspace.draft.completion }, null, 2)}</pre></details>
   {/if}
 </div>

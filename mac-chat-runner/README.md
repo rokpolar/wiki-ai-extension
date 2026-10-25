@@ -1,10 +1,12 @@
 # Mac Firefox seed draft/publish runner
 
+새 실행은 [Web·Work·Codex 공통 계약](../docs/automation-mediawiki-native.md)을 사용한다. `--input products.json`으로 동일 제품 목록과 run_key를 이관할 수 있다. 기존 장부는 원래 저장 방식을 유지한다.
+
 ChatGPT Work에서 실행하려면 [Work 자동화 안내](../docs/work-automation.md)를 따른다.
 `export_work.py --state ... --output ...`으로 기존 장부의 pending 제품만 옮길 수 있다.
 아래 Firefox 실행기는 일반 Chat용이며 Work 실행과 동시에 같은 제품을 처리하지 않는다.
 
-Firefox의 로그인된 ChatGPT와 연결된 SFFWiki MCP를 사용해 Excel seed를 한 제품씩 조사한다. 새 실행은 `--mode draft|publish --account ACCOUNT_ID --wiki WIKI_ID`를 명시한다. draft는 신규·기존 제품 모두 비공개 초안으로 저장하고, publish는 서버 정책이 허용한 신규·기존 문서를 게시한다.
+Firefox의 로그인된 ChatGPT와 연결된 SFFWiki MCP를 사용해 제품을 하나씩 조사한다. 새 실행은 `--mode draft|publish --account 실제_계정 --wiki https://sffwiki.org`를 명시한다. mediawiki의 draft는 공개 초안: 문서만 저장하고, publish는 신규·기존 최종 문서를 게시한다. 기존 legacy 초안은 비공개로 유지한다. 로컬 장부는 전송을 기록하고 서버 receipt로 성공 여부를 확인한다.
 
 ```text
 Python 실행기 (127.0.0.1:8765)
@@ -37,7 +39,7 @@ Python 실행기 (127.0.0.1:8765)
 먼저 실행 목록을 고정해 파일 경로, 행 수와 seed 파일 해시를 확인한다.
 
 ```sh
-python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/seed-run.json --mode draft --account ACCOUNT_ID --wiki WIKI_ID --prepare-only
+python3 mac-chat-runner/runner.py --seed /path/products.xlsx --state mac-chat-runner/var/seed-run.json --mode draft --account ACCOUNT_ID --wiki https://sffwiki.org --prepare-only
 ```
 
 목록을 확인한 뒤 같은 state 경로로 실행한다. mode·계정·wiki·run key·policy/schema version·prompt version과 각 행의 실제 prompt 및 SHA-256을 원장에 고정한다. 재개는 원장에 저장된 prompt를 사용하며 입력 모드·계정·wiki 변경은 거부한다. 이어서 실행할 때는 새 state 파일을 만들지 않는다.
@@ -69,7 +71,7 @@ python3 mac-chat-runner/runner.py --status --state mac-chat-runner/var/seed-run.
 - 저장 단계가 확인되면 `get_product_draft_status`로 서버 체크포인트를 대조하고 다음 단계부터 재개한다. 이미 저장된 Record/Draft를 중복 생성하지 않는다.
 - 확장 기능을 다시 로드한 뒤에는 이전에 선택한 탭과 실행 기록의 상태를 확인한다. 불확실한 전송 상태가 있으면 자동으로 재개하지 않는다.
 
-모드가 없는 과거 원장은 `intent_migration_required`로 정지한다. 의도와 계정·wiki를 확인한 뒤 `--state ... --migrate-legacy --mode draft|publish --account ACCOUNT_ID --wiki WIKI_ID`로 명시적으로 기록한다. 전송 중이었거나 결과가 불확실한 행은 migration 뒤에도 `needs_review`이며 다시 전송하지 않는다. 검토 GUI는 고정 모드·계정·wiki와 prompt version을 표시한다.
+모드가 없는 과거 원장은 `intent_migration_required`로 정지한다. 의도와 계정·wiki를 확인한 뒤 `--state ... --migrate-legacy --mode draft|publish --account ACCOUNT_ID --wiki https://sffwiki.org`로 명시적으로 기록한다. 전송 중이었거나 결과가 불확실한 행은 migration 뒤에도 `needs_review`이며 다시 전송하지 않는다. 검토 GUI는 고정 모드·계정·wiki와 prompt version을 표시한다.
 
 ## 검토 GUI
 

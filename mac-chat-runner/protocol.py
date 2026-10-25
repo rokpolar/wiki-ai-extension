@@ -13,6 +13,17 @@ def validate_report(report: object, nonce: str):
     }
     if isinstance(report, dict) and report.get("outcome") == "published":
         fields.add("revision_id")
+    if isinstance(report, dict) and "submission" in report:
+        fields.add("submission")
+        submission = report["submission"]
+        if (
+            not isinstance(submission, dict)
+            or set(submission) != {"preparation_id", "idempotency_key", "receipt_token"}
+            or not all(
+                isinstance(v, str) and 0 < len(v) <= 160 for v in submission.values()
+            )
+        ):
+            raise ValueError("invalid_submission_reference")
     if not isinstance(report, dict) or set(report) != fields:
         raise ValueError("invalid_report_fields")
     if report["nonce"] != nonce or report["outcome"] not in OUTCOMES:

@@ -19,7 +19,7 @@ if [[ "${SFFWIKI_DRY_RUN:-0}" == 1 ]]; then
   if [[ "${SFFWIKI_PROFILE}" == full ]]; then
     ops_start_ai
   else
-    ops_ai stop -t 20 api plugin registration_worker beat redis
+    ops_ai stop -t 20 api plugin source_worker registration_worker beat redis
   fi
   exit 0
 fi
@@ -97,7 +97,7 @@ fi
 
 if [[ "${SFFWIKI_PROFILE}" == wiki-only ]]; then
   log "Explicit wiki-only profile: stopping AI services"
-  ops_ai stop -t 20 api plugin registration_worker beat redis
+  ops_ai stop -t 20 api plugin source_worker registration_worker beat redis
 else
   log "Full profile: maintaining API, MCP and configured registration services"
   ops_start_ai

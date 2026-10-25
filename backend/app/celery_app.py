@@ -17,7 +17,7 @@ celery_app = Celery(
     "wiki_ai_extension",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=["app.registration.tasks"],
+    include=["app.registration.tasks", "app.sources.tasks"],
 )
 
 celery_app.conf.update(
@@ -25,7 +25,10 @@ celery_app.conf.update(
     task_time_limit=settings.CELERY_TASK_TIME_LIMIT,
     result_expires=settings.CELERY_RESULT_EXPIRES,
     task_default_queue=QUEUE_DEFAULT,
-    task_routes={"registration.*": {"queue": QUEUE_REGISTRATION}},
+    task_routes={
+        "registration.*": {"queue": QUEUE_REGISTRATION},
+        "sources.*": {"queue": "sources"},
+    },
     # 작업이 길고 워커 concurrency가 1이라 미리 가져오지 않는다 (다른 워커가 대신 처리할 수 있게)
     worker_prefetch_multiplier=1,
 )

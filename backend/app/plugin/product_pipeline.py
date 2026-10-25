@@ -1,15 +1,18 @@
 """Two-call product workflow. Durable checkpoints, short transactions, host-owned consent."""
 
 import json
+import logging
 import secrets
 import time
 import uuid
 
+from requests import RequestException
+
 from app.collection import dataset, queue, work
-from app.content.wikitext import generate_wikitext
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
+from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import get_page_snapshot
 from app.plugin import (
     automation,
@@ -26,6 +29,8 @@ from app.products.projection import public_product_document
 from app.products.schema import CATEGORIES, schema_document
 from app.products.search import find_product_pages, is_example_title
 from app.storage.pipeline import connect
+
+logger = logging.getLogger(__name__)
 
 
 def contract_key(category):
@@ -844,6 +849,8 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
                 or snapshot.revision_id != p["base_revision_id"]
             ):
                 return {"outcome": "review", "error_code": "wiki_revision_conflict"}
+        if p["page_mode"] == "edit" and not args["full"].strip():
+            raise ValueError("existing_product_requires_full_wikitext")
         await run_sync(_resume_private_draft, owner, p)
         await pulse()
         if not saved:
@@ -890,11 +897,14 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
                         if candidate_param and not fields.get(candidate_param):
                             param = candidate_param
                             fields[param] = checked["filename"]
+                except (WikiApiError, RequestException, ConnectionError, TimeoutError) as exc:
+                    logger.warning(
+                        "Representative image verification unavailable (%s)", type(exc).__name__
+                    )
                 except Exception:
-                    pass  # Photo discovery/verification cannot block a sourced document.
+                    # Photos are optional; retain unexpected failures for diagnosis.
+                    logger.exception("Unexpected representative image verification failure")
             full = args["full"]
-            if p["page_mode"] == "edit" and not full:
-                full = generate_wikitext(saved["template"], fields, args["body"].strip())
             if p["page_mode"] == "edit" and full and param:
                 import mwparserfromhell
 

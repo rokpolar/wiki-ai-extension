@@ -81,6 +81,21 @@ def test_publish_uses_confirmed_shared_revision_and_keeps_source(monkeypatch):
     assert wiki.saved[0] == pages["초안:SilverStone SG13"].wikitext
 
 
+@pytest.mark.parametrize("mode", ["draft", "publish"])
+def test_existing_native_target_without_full_text_does_not_create_public_draft(monkeypatch, mode):
+    from tests.test_product_pipeline import BODY
+
+    wiki, pages = environment(monkeypatch)
+    original = "{{Case|이름=SilverStone SG13}}\n" + BODY + "\n기존 편집자 문장이다."
+    wiki.page = PageSnapshot("SilverStone SG13", True, 5, "t", original, "u")
+    prepared = prepare_native(mode)
+    assert prepared["page_mode"] == "edit"
+    result = submit(prepared, mode, body_wikitext=BODY)
+    assert result["error_code"] == "existing_product_requires_full_wikitext", result
+    assert not pages and not wiki.saved and wiki.page.wikitext == original
+    assert store.get_product_record(prepared["product_id"], "alice") is None
+
+
 def test_manual_shared_edit_blocks_publication(monkeypatch):
     _, pages = environment(monkeypatch)
     p = prepare_native()

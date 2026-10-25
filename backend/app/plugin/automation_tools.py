@@ -31,6 +31,9 @@ def register_tools(mcp):
         follow up gaps with model-specific sources before submit_product. Unknowns stay empty.
         publication_intent persists the authorized collection mode per run_key.
         Reusing that run with a conflicting mode is rejected. No wiki write here.
+        draft_backend=legacy (default) stores private server drafts. Explicitly selecting
+        mediawiki uses publicly readable shared 초안:<title> pages, even in draft mode.
+        Choose mediawiki only when public collaborative drafts are intended.
         """
         try:
             session = adapter._session(adapter.WRITE_SCOPE)
@@ -87,8 +90,11 @@ def register_tools(mcp):
         Use mode=publish only for an explicit user request to write AND publish; mode=draft
         for draft-only requests. Host write confirmation applies; no extra server consent or
         preapproval. Each retry must retain preparation_id/idempotency_key and identical inputs.
-        For new pages provide record and body_wikitext; edits may supply full_wikitext preserving
-        untouched content. representative_image_filename accepts a verified wiki filename;
+        For new pages provide record and body_wikitext. Existing-page content submissions require
+        full_wikitext preserving untouched content; body_wikitext alone is rejected.
+        A preparation with draft_backend=mediawiki writes a publicly readable shared 초안:<title>
+        page even in mode=draft. The default legacy backend keeps drafts private on the server.
+        representative_image_filename accepts a verified wiki filename;
         failed image verification never blocks the document. To publish a saved checkpoint provide only draft_id and review evidence.
         source_review/reviews are optional audit notes; omission never blocks completion.
         SFF eligibility is not evaluated. Legacy sff_fit metadata is ignored.

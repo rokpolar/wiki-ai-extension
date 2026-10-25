@@ -66,6 +66,7 @@ install -m 644 "${BACKUP_DIR}/systemd/daily-backup.service" /etc/systemd/system/
 ops_install_schedule "${BACKUP_DIR}/systemd/daily-backup.timer" /etc/systemd/system/daily-backup.timer
 
 systemctl daemon-reload
+ops_verify_service_command daily-backup.service "${SFFWIKI_CURRENT_RELEASE}/backup/scripts/daily-backup.sh"
 systemctl enable --now daily-backup.timer
 
 if systemctl is-enabled wiki-backup.timer >/dev/null 2>&1; then

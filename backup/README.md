@@ -22,6 +22,8 @@ sudo /opt/sffwiki/current/backup/scripts/daily-backup.sh
 
 기존 `daily-backup.timer`는 매일 05:10, 최대 10분 랜덤 지연을 유지합니다. `install-daily-backup.sh`는 현재 배포 경로에 서비스 파일을 연결합니다. 이미 맞춤화된 timer·cron의 주기는 보존하세요. 이 변경에서 추가 스케줄은 만들지 않습니다. 확인은 `journalctl -u daily-backup.service -n 100 --no-pager`로 합니다.
 
+설치기는 daemon-reload 뒤 **실제로 로드된 ExecStart**가 canonical 경로인지 검사한 다음 timer를 활성화합니다. 기본 service 파일이 올바르더라도 기존 drop-in이 구형 스크립트를 실행할 수 있습니다. 불일치하면 `systemctl show daily-backup.service -p FragmentPath -p DropInPaths -p ExecStart`로 덮어쓰는 파일을 확인하고, 해당 실행 경로만 백업 후 수정하세요. 기존 timer의 주기·활성 상태나 다른 drop-in 설정은 보존합니다. 수정 후 실제 service 실행의 `Result=success`, `ExecMainStatus=0`과 version1 export manifest까지 확인해야 합니다.
+
 ## 오프사이트 수신
 
 통합 백업 성공 후 `/var/backups/export/manifest.json`은 각 구성 요소의 실제 불변 디렉터리 경로·ID와 checksums.json의 해시를 고정합니다. `latest`나 서버 절대 symlink만 복사하는 방식은 사용하지 않습니다. 기본 full 프로필은 위키와 AI를 포함하고 wiki-only는 위키만 포함합니다.

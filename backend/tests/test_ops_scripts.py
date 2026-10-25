@@ -231,6 +231,57 @@ def test_ops_and_schedules_have_one_canonical_release_path():
         assert "/home/ubuntu/projects/wiki_ai_extension" not in path.read_text()
 
 
+@pytest.mark.parametrize(
+    "loaded,accepted",
+    [
+        (
+            "{ path=/opt/sffwiki/current/backup/scripts/daily-backup.sh ; argv[]=/opt/sffwiki/current/backup/scripts/daily-backup.sh ; }",
+            True,
+        ),
+        (
+            "{ path=/old/release/backup/scripts/daily-backup.sh ; argv[]=/opt/sffwiki/current/backup/scripts/daily-backup.sh ; }",
+            False,
+        ),
+        (
+            "{ path=/bin/bash ; argv[]=/bin/bash /opt/sffwiki/current/backup/scripts/daily-backup.sh ; }",
+            False,
+        ),
+        (
+            "{ path=/opt/sffwiki/current/backup/scripts/daily-backup.sh ; } { path=/old/release/daily-backup.sh ; }",
+            False,
+        ),
+        ("", False),
+        ("malformed private-operator-value", False),
+    ],
+)
+def test_backup_installer_checks_loaded_command_including_dropin_overrides(
+    tmp_path, loaded, accepted
+):
+    command(tmp_path, "systemctl", 'printf "%s" "$MOCK_LOADED_EXEC"\n')
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            'source "$1"; ops_verify_service_command daily-backup.service /opt/sffwiki/current/backup/scripts/daily-backup.sh',
+            "test",
+            str(ROOT / "ops/common.sh"),
+        ],
+        env={
+            **os.environ,
+            "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "SFFWIKI_OPS_CONFIG": str(tmp_path / "absent"),
+            "MOCK_LOADED_EXEC": loaded,
+        },
+        text=True,
+        capture_output=True,
+        timeout=10,
+    )
+    assert (result.returncode == 0) == accepted, result.stdout + result.stderr
+    assert "private-operator-value" not in result.stdout + result.stderr
+    if not accepted:
+        assert "FragmentPath and DropInPaths" in result.stderr
+
+
 def test_updating_schedule_preserves_custom_calendar(tmp_path):
     target = tmp_path / "cron"
     target.write_text("17 3 * * 2 root /some/old/release/ops/health-check.sh --custom\n")

@@ -101,7 +101,15 @@ def prepare(
                 "error_code": "product_target_conflict",
                 "matches": matches,
             }
-        if not exact and matches["probable_matches"]:
+        # Related CPUs share family/tier tokens (e.g. Ryzen 7). Retain those
+        # candidates, but a proven different full model cannot block creation.
+        # Partial names, other categories and any uncertainty still need review.
+        unresolved_candidates = [
+            candidate
+            for candidate in matches["probable_matches"]
+            if category != "cpu" or candidate.get("distinct_cpu_model") is not True
+        ]
+        if not exact and unresolved_candidates:
             return {
                 "prepared": False,
                 "outcome": "review",

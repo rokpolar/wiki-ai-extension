@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import re
+
 import mwparserfromhell
 
 from app.products.normalize import identity_key, normalize_sku, query_recall
@@ -19,15 +21,50 @@ _NAME_FIELDS = ("이름", "제품명")
 _MAKER_FIELDS = ("제조사",)
 _SKU_FIELDS = ("모델번호", "모델명", "모델", "SKU", "제품코드", "제품 코드", "제조사 제품 코드")
 
+# Full desktop CPU names only. A family label, arbitrary number or partial
+# alias is not evidence that two pages describe different products.
+_CPU_MODELS = (
+    ("amd", "ryzen", r"(?:amd)?ryzen([3579])([1-9][0-9]{3}(?:x3d|xt|[xgf])?)"),
+    ("intel", "core", r"(?:intel)?corei([3579])([1-9][0-9]{2,4}(?:kf|ks|xe|[kftxs])?)"),
+    ("intel", "coreultra", r"(?:intel)?coreultra([3579])([1-9][0-9]{2}(?:kf|[kft])?)"),
+)
 
-def infobox_fields(wikitext: str) -> dict[str, str]:
-    """Read the first product infobox, including inline and multiline parameters."""
+
+def _cpu_model(name):
+    key = identity_key(name)
+    for maker, family, pattern in _CPU_MODELS:
+        if match := re.fullmatch(pattern, key):
+            return maker, family, *match.groups()
+    return None
+
+
+def _distinct_cpu_model(requested, manufacturer, title, page_name):
+    query = _cpu_model(requested)
+    title_model = _cpu_model(title)
+    body_model = _cpu_model(page_name)
+    # A contradictory or unrecognized infobox must remain unresolved. Preserve
+    # title/body exact-match precedence for repairing an existing article.
+    return bool(
+        query
+        and identity_key(manufacturer) == query[0]
+        and title_model
+        and title_model == body_model
+        and title_model[3] != query[3]
+    )
+
+
+def _infobox(wikitext: str) -> tuple[str, dict[str, str]]:
     allowed = {spec["template"].casefold() for spec in CATEGORIES.values()}
     for template in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
         name = str(template.name).strip().split(":")[-1].casefold()
         if name in allowed:
-            return {str(p.name).strip(): str(p.value).strip() for p in template.params}
-    return {}
+            return name, {str(p.name).strip(): str(p.value).strip() for p in template.params}
+    return "", {}
+
+
+def infobox_fields(wikitext: str) -> dict[str, str]:
+    """Read the first product infobox, including inline and multiline parameters."""
+    return _infobox(wikitext)[1]
 
 
 def _field(fields: dict[str, str], names: tuple[str, ...]) -> str:
@@ -53,7 +90,7 @@ def score_candidate(
 ) -> dict | None:
     """후보 문서 하나의 점수. 기준 미달이면 None."""
     title = candidate.get("page_title") or ""
-    fields = infobox_fields(candidate["wikitext"]) if candidate.get("wikitext") else {}
+    template_name, fields = _infobox(candidate.get("wikitext") or "")
     page_name = _field(fields, _NAME_FIELDS) or title
     page_maker = _field(fields, _MAKER_FIELDS)
     page_sku = normalize_sku(_field(fields, _SKU_FIELDS))
@@ -114,6 +151,10 @@ def score_candidate(
         "body_identity_conflict": body_conflict
         or (title_equal and bool(page_name) and model_key(product_name) != model_key(page_name)),
         "match_reason": "Full-title/infobox candidate; compare body and official sources before editing.",
+        "distinct_cpu_model": not exact
+        and not body_conflict
+        and template_name == "cpu"
+        and _distinct_cpu_model(product_name, manufacturer, title, _field(fields, _NAME_FIELDS)),
     }
 
 

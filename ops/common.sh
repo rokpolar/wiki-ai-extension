@@ -21,6 +21,18 @@ ops_run() {
 ops_require_root() {
   [[ "${SFFWIKI_DRY_RUN:-0}" == 1 || "$(id -u)" == 0 ]] || { echo 'Run as root' >&2; exit 1; }
 }
+ops_verify_service_command() {
+  local unit="$1" expected="$2" actual
+  actual="$(systemctl show "${unit}" --property=ExecStart --value)" || return 1
+  # Inspect the loaded command: a drop-in can override a correct base unit.
+  # Do not print argv, which may contain private operator configuration.
+  python3 -c '
+import re, sys
+commands = [path.strip() for path in re.findall(r"\{\s*path=([^;]+);", sys.stdin.read())]
+if commands != [sys.argv[2]]:
+    raise SystemExit(f"{sys.argv[1]}: loaded ExecStart differs from the canonical command; inspect FragmentPath and DropInPaths")
+' "${unit}" "${expected}" <<< "${actual}"
+}
 ai_services() {
   printf '%s\n' redis api plugin
   if [[ "${AUTO_APPROVAL_ENABLED}" == true ]]; then printf '%s\n' registration_worker beat; fi

@@ -84,6 +84,7 @@ install -m 644 "${OPS_DIR}/systemd/ollama-warm-refresh.service" /etc/systemd/sys
 ops_install_schedule "${OPS_DIR}/systemd/ollama-warm-refresh.timer" /etc/systemd/system/ollama-warm-refresh.timer
 
 systemctl daemon-reload
+ops_verify_service_command daily-backup.service "${SFFWIKI_CURRENT_RELEASE}/backup/scripts/daily-backup.sh"
 systemctl enable --now daily-backup.timer
 systemctl disable --now ollama-warm-refresh.timer 2>/dev/null || true
 

@@ -1,0 +1,76 @@
+name: automation_native_validation
+services:
+  db:
+    image: mariadb:latest
+    environment:
+      MARIADB_ROOT_PASSWORD: NativeDatabaseFixture123
+      MARIADB_DATABASE: nativecheck
+      MARIADB_USER: nativecheck
+      MARIADB_PASSWORD: NativeDatabaseFixture123
+    volumes:
+      - validation_database:/var/lib/mysql
+    mem_limit: 1g
+    cpus: 1
+  wiki:
+    image: sffwiki:1.45-serverops
+    ports:
+      - 127.0.0.1:49330:80
+    volumes:
+      - ./extensions/Cargo:/var/www/html/extensions/Cargo:ro
+      - ./extensions/PageForms:/var/www/html/extensions/PageForms:ro
+      - ./extensions/TemplateData:/var/www/html/extensions/TemplateData:ro
+      - ./extensions/ParserFunctions:/var/www/html/extensions/ParserFunctions:ro
+    depends_on:
+      - db
+    mem_limit: 1g
+    cpus: 1
+  redis:
+    image: redis:8-alpine
+    command: redis-server --save '' --appendonly no
+    mem_limit: 256m
+    cpus: 0.5
+  source_worker:
+    image: sffwiki-native-validation/sources:0.12
+    build:
+      context: ./src/backend
+      dockerfile: Dockerfile.sources
+    volumes:
+      - ./src:/workspace:ro
+      - ./src/backend:/app:ro
+      - validation_checkpoints:/data/plugin
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      PLUGIN_DB_PATH: /data/plugin/plugin.sqlite3
+      MW_SITE_URL: http://wiki/
+      MW_PUBLIC_URL: http://127.0.0.1:49330/
+      AUTO_APPROVAL_ENABLED: 'false'
+    depends_on:
+      - redis
+    mem_limit: 2g
+    cpus: 1
+  checks:
+    image: sffwiki-native-validation/checks:0.12
+    build:
+      context: ./src
+      dockerfile: tests/native-mediawiki/Dockerfile.checks
+    volumes:
+      - ./src:/workspace
+      - validation_checkpoints:/data/plugin
+    working_dir: /workspace/backend
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      PLUGIN_DB_PATH: /data/plugin/plugin.sqlite3
+      MW_SITE_URL: http://wiki/
+      MW_PUBLIC_URL: http://127.0.0.1:49330/
+      PLUGIN_PUBLIC_URL: http://127.0.0.1:49331
+      AUTO_APPROVAL_ENABLED: 'false'
+    ports:
+      - 127.0.0.1:49331:8001
+    command: uvicorn app.plugin.main:app --host 0.0.0.0 --port 8001 --workers 1 --no-access-log
+    depends_on:
+      - redis
+    mem_limit: 1g
+    cpus: 1
+volumes:
+  validation_database:
+  validation_checkpoints:

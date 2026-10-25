@@ -125,6 +125,8 @@ def save_edit(
     from app.plugin import saving
 
     parent = require_version(principal, draft_id, expected_hash)
+    if parent["refs"].get("native_draft"):
+        raise ValueError("edit_shared_draft_on_mediawiki")
     if not text.strip():
         raise ValueError("empty_draft")
     if parent["status"] == "published":

@@ -137,6 +137,27 @@ def test_login_csrf_is_browser_bound_and_expires(client, monkeypatch, fake_redis
     assert login_request(client, data=body).status_code == 200
 
 
+def test_web_login_csrf_survives_bad_password_but_is_consumed_on_success(client, monkeypatch):
+    from app.services.auth import WikiAuthError
+
+    client.base_url = "https://wiki.test"
+    token = client.get("/api/auth/csrf").json()["csrf_token"]
+    headers = {"Origin": "https://wiki.test", "X-CSRF-Token": token}
+    body = {"username": "u", "password": "pw"}
+
+    def rejected(*args):
+        raise WikiAuthError("wrong password")
+
+    monkeypatch.setattr("app.api.auth.wiki_clientlogin", rejected)
+    assert client.post("/api/auth/login", data=body, headers=headers).status_code == 401
+    assert client.get("/api/auth/csrf").json()["csrf_token"] == token
+    calls = _stub_login(monkeypatch)
+    assert client.post("/api/auth/login", data=body, headers=headers).status_code == 200
+    assert client.post("/api/auth/login", data=body, headers=headers).status_code == 403
+    assert len(calls) == 1
+    assert client.get("/api/auth/csrf").json()["csrf_token"] != token
+
+
 @pytest.mark.parametrize(
     "kind", ["declared", "streamed", "fields", "multipart_fields", "file", "duplicate"]
 )
@@ -268,6 +289,13 @@ def test_oauth_cancel_consumes_transaction_without_credentials(oauth_client, mon
     assert redirect.hostname == "other.test"
     assert parse_qs(redirect.query) == {"error": ["access_denied"], "state": ["kept-state"]}
     assert not provider.has_login_transaction(transaction)
+    replay = oauth_client.post(
+        LOGIN_PATH,
+        data={**form, "action": "cancel"},
+        headers={"Origin": settings.plugin_public_url},
+        follow_redirects=False,
+    )
+    assert replay.status_code == 403
     assert (
         oauth_client.get("/oauth/wiki-login", params={"transaction": transaction}).status_code
         == 400
@@ -311,6 +339,42 @@ def test_oauth_requires_origin_and_browser_csrf_and_preserves_pkce(oauth_client,
     assert str(code.redirect_uri) == "https://other.test/callback"
     assert redirect["state"] == ["kept-state"]
     assert not provider.has_login_transaction(transaction)
+    replay = oauth_client.post(
+        LOGIN_PATH,
+        data=body,
+        headers={"Origin": settings.plugin_public_url},
+        follow_redirects=False,
+    )
+    assert replay.status_code == 403
+
+
+def test_oauth_csrf_retry_and_other_transaction_survive_success(oauth_client, monkeypatch):
+    from app.services.auth import WikiAuthError
+
+    transaction, _ = oauth_transaction(oauth_client)
+    form = oauth_form(oauth_client, transaction)
+    other, _ = oauth_transaction(oauth_client)
+    other_form = oauth_form(oauth_client, other)
+    headers = {"Origin": settings.plugin_public_url}
+    body = {**form, "username": "Alice", "password": "pw"}
+
+    def rejected(*args):
+        raise WikiAuthError("wrong password")
+
+    monkeypatch.setattr("app.plugin.auth_provider.wiki_clientlogin", rejected)
+    assert oauth_client.post(LOGIN_PATH, data=body, headers=headers).status_code == 400
+    assert oauth_form(oauth_client, transaction)["csrf_token"] == form["csrf_token"]
+    monkeypatch.setattr(
+        "app.plugin.auth_provider.wiki_clientlogin", lambda *_: WikiLogin("Alice", {"s": "cookie"})
+    )
+    monkeypatch.setattr("app.plugin.auth_provider.fetch_user_groups", lambda *_: ["*", "user"])
+    success = oauth_client.post(LOGIN_PATH, data=body, headers=headers, follow_redirects=False)
+    assert success.status_code == 302
+    assert oauth_client.post(LOGIN_PATH, data=body, headers=headers).status_code == 403
+    cancelled = oauth_client.post(
+        LOGIN_PATH, data={**other_form, "action": "cancel"}, headers=headers, follow_redirects=False
+    )
+    assert cancelled.status_code == 302 and not provider.has_login_transaction(other)
 
 
 def test_oauth_form_limits_before_credentials(oauth_client, monkeypatch):

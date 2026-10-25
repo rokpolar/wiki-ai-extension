@@ -225,6 +225,7 @@ def test_seed_allowlist_never_uses_gallery_queue_and_binds_result(tmp_path):
         mode="publish",
         account="account-1",
         wiki="https://wiki.test",
+        draft_backend="legacy",  # Existing delivery tests also cover legacy ledger compatibility.
     )
     assert len(ledger.data["jobs"]) == 105
     job = ledger.rpc({"action": "claim", "client": "client-one"})["job"]
@@ -320,6 +321,7 @@ def seed_ledger(path, count):
         mode="publish",
         account="account-1",
         wiki="https://wiki.test",
+        draft_backend="legacy",
     )
 
 

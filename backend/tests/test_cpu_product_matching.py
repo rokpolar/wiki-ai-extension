@@ -90,6 +90,24 @@ def _cpu_search(monkeypatch, wiki, candidates, *, complete=True):
     wiki.page = PageSnapshot("AMD Ryzen 7 9700X", False, None, "t", "", "u")
 
 
+@pytest.mark.parametrize(
+    "maker,model,candidate",
+    [
+        ("AMD", "Ryzen Threadripper PRO 7995WX", "AMD Ryzen Threadripper PRO 7985WX"),
+        ("Intel", "Xeon Gold 6448Y", "Intel Xeon Gold 6430"),
+        ("Intel", "Pentium Gold G7400", "Intel Pentium Gold G6400"),
+    ],
+)
+def test_unrecognized_cpu_families_report_unresolved_identity(monkeypatch, maker, model, candidate):
+    wiki = configure(monkeypatch)
+    _cpu_search(monkeypatch, wiki, {candidate: "{{CPU|이름=" + candidate + "}}"})
+    result = _fn("prepare_product")("cpu", maker, model, "unrecognized-family")
+    assert not result["prepared"] and result["error_code"] == "product_match_unresolved"
+    match = result["matches"]["probable_matches"][0]
+    assert match["distinct_cpu_model"] is False and not match["auto_edit_allowed"]
+    assert not queue.list_items() and not wiki.saved
+
+
 @pytest.mark.parametrize("model", ["Ryzen 7 9700X", "Ryzen 7 9800X3D"])
 def test_prepare_new_cpu_preserves_distinct_candidates_and_never_edits_them(monkeypatch, model):
     wiki = configure(monkeypatch)

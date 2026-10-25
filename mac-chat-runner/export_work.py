@@ -31,6 +31,24 @@ def export_products(seed=None, state=None, *, categories=None, limit=None, offse
         products = [p for p in products if p["category"] in selected_categories]
     products = products[offset : None if limit is None else offset + limit]
     return {
+        **(
+            {
+                key: value
+                for key, value in state.get("intent", {}).items()
+                if key
+                in {
+                    "mode",
+                    "account",
+                    "wiki",
+                    "run_key",
+                    "draft_backend",
+                    "policy_version",
+                    "schema_version",
+                }
+            }
+            if state
+            else {}
+        ),
         "products": [
             {
                 key: p.get(key, "")

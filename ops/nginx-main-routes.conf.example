@@ -1,5 +1,14 @@
 # Include INSIDE the existing main wiki server block, before generic SPA proxy routes.
 location = /filter-extension/api/refresh { return 403; }
+
+# Read-only, per-preparation capability used by the Firefox delivery ledger.
+location = /automation/submission-receipt {
+    proxy_pass http://127.0.0.1:49218;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_cache off;
+    add_header Cache-Control no-store always;
+}
 # Server-level return also applies when an existing ^~ group proxy is present.
 if ($uri ~ ^/filter-extension/api/group/[^/]+/refresh$) { return 403; }
 location = /oauth/wiki-login {

@@ -1,14 +1,18 @@
 """Two-call product workflow. Durable checkpoints, short transactions, host-owned consent."""
 
 import json
+import logging
+import secrets
 import time
 import uuid
 
+from requests import RequestException
+
 from app.collection import dataset, queue, work
-from app.content.wikitext import generate_wikitext
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
+from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import get_page_snapshot
 from app.plugin import (
     automation,
@@ -25,6 +29,8 @@ from app.products.projection import public_product_document
 from app.products.schema import CATEGORIES, schema_document
 from app.products.search import find_product_pages, is_example_title
 from app.storage.pipeline import connect
+
+logger = logging.getLogger(__name__)
 
 
 def contract_key(category):
@@ -44,16 +50,36 @@ def prepare(
     run_id="",
     include_contract=False,
     publication_intent="",
+    draft_backend="legacy",
 ):
+    if draft_backend not in {"legacy", "mediawiki"}:
+        raise ValueError("invalid_draft_backend")
+    if draft_backend == "mediawiki":
+        from app.integrations.mediawiki.native import require_draft_namespace
+
+        require_draft_namespace(cookies)
     if category not in CATEGORIES or not identity_key(manufacturer) or not identity_key(model):
         raise ValueError("concrete_product_identity_required")
     if not run_key.strip() or len(run_key) > 160:
         raise ValueError("run_key_required")
     owner = principal.username
+    if draft_backend == "mediawiki" and not publication_intent:
+        raise ValueError("explicit_publication_intent_required")
     if publication_intent not in {"", "draft", "publish"}:
         raise ValueError("invalid_publication_intent")
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        contract = conn.execute(
+            "SELECT mode,draft_backend FROM automation_run_contracts WHERE owner=? AND run_key=?",
+            (owner, run_key),
+        ).fetchone()
+        if contract and contract["draft_backend"] != draft_backend:
+            raise ValueError("immutable_execution_contract")
+        if not contract and publication_intent:
+            conn.execute(
+                "INSERT INTO automation_run_contracts VALUES (?,?,?,?)",
+                (owner, run_key, publication_intent, draft_backend),
+            )
         intent = conn.execute(
             "SELECT mode FROM collection_intents WHERE owner=? AND run_key=?", (owner, run_key)
         ).fetchone()
@@ -77,6 +103,8 @@ def prepare(
         ).fetchone()
     if previous:
         payload = json.loads(previous["payload_json"])
+        if payload.get("draft_backend", "legacy") != draft_backend:
+            raise ValueError("draft_backend_conflict")
         if payload["account_id"] != principal.account_id:
             raise PermissionError("account_binding_changed")
     else:
@@ -177,6 +205,24 @@ def prepare(
             "policy_hash": store.digest(policy_document()),
             "schema_hash": store.digest(schema_document(category)),
         }
+        if draft_backend == "mediawiki":
+            from app.plugin import wiki_drafts
+            from app.products.wiki_record import read as read_wiki_record
+
+            native = get_page_snapshot(wiki_drafts.title_for(title), wiki_cookies=cookies)
+            payload.update(
+                draft_backend="mediawiki",
+                visibility="public",
+                native_draft=wiki_drafts.describe(native),
+                native_wikitext=native.wikitext,
+                research_snapshot=payload["existing_record"],
+                receipt_token=secrets.token_urlsafe(32),
+            )
+            if snapshot.exists:
+                payload["wiki_product"] = read_wiki_record(
+                    snapshot, {**target, "product_id": product_id}
+                )
+                payload["existing_record"] = payload["wiki_product"]["record"]
         with connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(
@@ -306,6 +352,14 @@ def submission_result(principal, preparation_id, idempotency_key):
 
 
 def _with_receipt(principal, prepared, mode, request_key, result, request_hash=None):
+    if prepared.get("draft_backend") == "mediawiki" and result.get("draft_id"):
+        checkpoint = store.get_draft(result["draft_id"], principal.username)
+        if checkpoint and checkpoint["refs"].get("native_draft"):
+            result.update(
+                native_draft=checkpoint["refs"]["native_draft"],
+                visibility="public",
+                draft_backend="mediawiki",
+            )
     previous_receipt = result.get("receipt") or {}
     receipt = {
         "run_key": prepared["run_key"],
@@ -313,7 +367,10 @@ def _with_receipt(principal, prepared, mode, request_key, result, request_hash=N
         "idempotency_key": request_key,
         "product_id": prepared["product"]["product_id"],
         "account_id": principal.account_id,
+        "username": principal.username,
         "wiki_id": principal.wiki_id,
+        "wiki_url": (settings.MW_PUBLIC_URL or settings.MW_SITE_URL).rstrip("/"),
+        "product": prepared["product"],
         "mode": mode,
         "publication_intent": prepared.get("publication_intent") or mode,
         "record_hash": result.get("record_hash", prepared.get("record_hash", "")),
@@ -324,6 +381,9 @@ def _with_receipt(principal, prepared, mode, request_key, result, request_hash=N
         "policy_hash": prepared.get("policy_hash"),
         "schema_hash": prepared.get("schema_hash"),
         "contract_version": prepared.get("contract_version"),
+        "draft_backend": prepared.get("draft_backend", "legacy"),
+        "visibility": "public" if prepared.get("draft_backend") == "mediawiki" else "private",
+        "native_draft": result.get("native_draft"),
     }
     result["receipt"] = receipt
     return result
@@ -740,6 +800,12 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
         if not parked:
             raise ValueError("saved_draft_cannot_be_combined_with_new_content")
         draft = await run_sync(publication_store.draft_for, principal, args["draft"])
+        if (
+            p.get("draft_backend") == "mediawiki"
+            and draft
+            and not draft["refs"].get("native_draft")
+        ):
+            raise ValueError("legacy_draft_public_migration_forbidden")
         link = await run_sync(store.draft_product, args["draft"], owner)
         if (
             not draft
@@ -783,6 +849,8 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
                 or snapshot.revision_id != p["base_revision_id"]
             ):
                 return {"outcome": "review", "error_code": "wiki_revision_conflict"}
+        if p["page_mode"] == "edit" and not args["full"].strip():
+            raise ValueError("existing_product_requires_full_wikitext")
         await run_sync(_resume_private_draft, owner, p)
         await pulse()
         if not saved:
@@ -829,11 +897,14 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
                         if candidate_param and not fields.get(candidate_param):
                             param = candidate_param
                             fields[param] = checked["filename"]
+                except (WikiApiError, RequestException, ConnectionError, TimeoutError) as exc:
+                    logger.warning(
+                        "Representative image verification unavailable (%s)", type(exc).__name__
+                    )
                 except Exception:
-                    pass  # Photo discovery/verification cannot block a sourced document.
+                    # Photos are optional; retain unexpected failures for diagnosis.
+                    logger.exception("Unexpected representative image verification failure")
             full = args["full"]
-            if p["page_mode"] == "edit" and not full:
-                full = generate_wikitext(saved["template"], fields, args["body"].strip())
             if p["page_mode"] == "edit" and full and param:
                 import mwparserfromhell
 
@@ -866,6 +937,11 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
             await run_sync(checkpoint, "submit_draft", draft)
     await pulse()
     stored_draft = await run_sync(store.get_draft, draft["draft_id"], owner)
+    native_reference = None
+    if p.get("draft_backend") == "mediawiki":
+        from app.plugin import wiki_drafts
+
+        native_reference = await run_sync(wiki_drafts.ensure, principal, cookies, p, stored_draft)
     if (
         stored_draft["policy_version"] != EDITORIAL_POLICY_VERSION
         or stored_draft["schema_version"] != PRODUCT_SCHEMA_VERSION
@@ -899,7 +975,19 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
         item = await run_sync(
             work.finish, owner, p["item_id"], p["run_id"], "draft_reported", draft["draft_id"]
         )
-        return {**completion, "item": item}
+        return {
+            **completion,
+            "item": item,
+            **(
+                {
+                    "native_draft": native_reference,
+                    "visibility": "public",
+                    "draft_backend": "mediawiki",
+                }
+                if native_reference
+                else {}
+            ),
+        }
     await pulse()
     published = await publication.publish(
         principal, draft["draft_id"], draft["content_hash"], cookies, host_action=True
@@ -909,4 +997,13 @@ async def _submit(principal, cookies, p, mode, args, step_key, key, token):
     item = await run_sync(
         work.finish, owner, p["item_id"], p["run_id"], "published", draft["draft_id"]
     )
-    return {**published, "item": item, "product_id": product_id}
+    return {
+        **published,
+        "item": item,
+        "product_id": product_id,
+        **(
+            {"native_draft": native_reference, "visibility": "public", "draft_backend": "mediawiki"}
+            if native_reference
+            else {}
+        ),
+    }

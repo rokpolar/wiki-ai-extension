@@ -22,6 +22,7 @@ from app.sources.readable import (
     fetch_metadata,
     source_url,
 )
+from app.sources.specifications import extract_specifications
 
 _CLEAN_TEXT_LIMIT = 4000
 _IMAGE_LIMIT = 8
@@ -260,19 +261,45 @@ def extract_generic(html: str, url: str, readable=None) -> dict:
             product["product_name"] = _text(heading)
     rows: list[tuple[str, str]] = []
     readable = readable or extract_readable(html, url)
-    for table in readable["tables"]:
-        for cells in table["rows"]:
-            if len(cells) < 2:
-                continue
-            label, value = cells[:2]
-            key = _DANAWA_LABELS.get(_label_key(label))
-            if not label or not value:
-                continue
-            rows.append((label, value))
-            if key:
-                _assign_spec(product, key, value)
-            else:
-                product.setdefault("extra_specs", {}).setdefault(label, value)
+    evidence = extract_specifications(html, url)
+    product.update({key: evidence[key] for key in ("spec_tables", "spec_candidates")})
+    product["warnings"].extend(evidence["warnings"])
+    aliases = {
+        "manufacturer": "manufacturer",
+        "brand": "manufacturer",
+        "model": "model_number",
+        "modelnumber": "model_number",
+        "length": "length",
+        "thickness": "thickness",
+        "tdp": "power",
+        "powerconsumption": "power",
+        "memorytype": "memory_type",
+        "memorycapacity": "memory_size",
+        "socket": "socket",
+        "weight": "weight",
+        "dimensions": "dimensions",
+        "height": "height",
+        "width": "width",
+    }
+    for candidate in evidence["spec_candidates"]:
+        if candidate["requires_review"]:
+            label = candidate["raw_label"]
+            if candidate.get("model_column"):
+                label += " / " + candidate["model_column"]
+            if candidate.get("scope_conflict"):
+                label += " / " + (candidate.get("table_title") or candidate["locator"]["table_id"])
+            product.setdefault("extra_specs", {}).setdefault(label, candidate["raw_value"])
+            continue
+        label, value = candidate["raw_label"], candidate["raw_value"]
+        key = _DANAWA_LABELS.get(_label_key(label))
+        key = key or aliases.get(_label_key(label))
+        if not label or not value:
+            continue
+        rows.append((label, value))
+        if key:
+            _assign_spec(product, key, value)
+        else:
+            product.setdefault("extra_specs", {}).setdefault(label, value)
     if readable["tables_truncated"]:
         product["warnings"].append("spec tables: extraction limit; follow source URL")
     _finish_memory(product)

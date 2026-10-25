@@ -28,6 +28,7 @@ class PageSnapshot:
     revision_timestamp: str | None
     wikitext: str
     url: str
+    page_id: int | None = None
 
 
 def get_page_snapshot(
@@ -64,6 +65,7 @@ def get_page_snapshot(
         revision_timestamp=revision.get("timestamp"),
         wikitext=content,
         url=page_url(title),
+        page_id=page.get("pageid"),
     )
 
 
@@ -105,6 +107,11 @@ def _edit(
     revision_id = result.get("newrevid") or (
         result.get("oldrevid") if "nochange" in result else None
     )
+    if revision_id is None and "nochange" in result:
+        # MediaWiki 1.45 may omit both revision keys for a successful no-op.
+        current = get_page_snapshot(page_title, wiki_cookies=wiki_cookies)
+        if current.exists and current.wikitext.strip() == str(params.get("text", "")).strip():
+            return current
     if not isinstance(revision_id, int) or revision_id <= 0:
         raise WikiApiError(
             "편집 응답에 확정 revision이 없습니다.", code="publication_unconfirmed", transient=True
@@ -160,6 +167,7 @@ def find_published_revision(
                         revision.get("timestamp"),
                         text,
                         page_url(page.get("title") or draft["page_title"]),
+                        page.get("pageid"),
                     )
         continuation = payload.get("continue") or {}
         if not continuation:

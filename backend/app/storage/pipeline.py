@@ -14,6 +14,20 @@ _LOCK = threading.RLock()
 _INITIALIZED = set()
 
 _SCHEMA = """
+CREATE TABLE IF NOT EXISTS automation_run_contracts (
+    owner TEXT NOT NULL, run_key TEXT NOT NULL, mode TEXT NOT NULL,
+    draft_backend TEXT NOT NULL, PRIMARY KEY(owner,run_key)
+);
+CREATE TABLE IF NOT EXISTS source_extractions (
+    job_id TEXT PRIMARY KEY, owner TEXT NOT NULL, request_key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL, input_json TEXT NOT NULL, status TEXT NOT NULL,
+    result_json TEXT, error TEXT, created_at REAL NOT NULL, updated_at REAL NOT NULL,
+    UNIQUE(owner,request_key)
+);
+CREATE TABLE IF NOT EXISTS wiki_draft_writes (
+    draft_id TEXT PRIMARY KEY, title TEXT NOT NULL, binding_json TEXT NOT NULL,
+    created_at REAL NOT NULL, status TEXT NOT NULL, revision_id INTEGER
+);
 CREATE TABLE IF NOT EXISTS image_candidates (
     candidate_id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,

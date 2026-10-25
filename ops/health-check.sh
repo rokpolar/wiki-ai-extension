@@ -25,6 +25,7 @@ if [[ "${SFFWIKI_PROFILE}" == full ]]; then
   require_container ai_extension_redis
   require_container ai_extension_api
   require_container ai_extension_plugin
+  require_container ai_extension_source_worker
   require_container filter_extension_redis
   require_container filter_extension_api
   ready_probe "${LOCAL_AI_EXTENSION_URL:-http://127.0.0.1:49215/readyz}"

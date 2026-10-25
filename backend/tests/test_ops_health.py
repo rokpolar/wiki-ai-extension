@@ -15,7 +15,14 @@ def ready_database():
     database = Path(settings.PLUGIN_DB_PATH)
     database.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(database) as conn:
-        for table in ("drafts", "product_preparations", "product_submissions"):
+        for table in (
+            "drafts",
+            "product_preparations",
+            "product_submissions",
+            "automation_run_contracts",
+            "wiki_draft_writes",
+            "source_extractions",
+        ):
             conn.execute(f"CREATE TABLE {table} (id TEXT)")
         conn.execute("CREATE TABLE pipeline_migrations (name TEXT)")
         conn.execute("INSERT INTO pipeline_migrations VALUES ('single-product-v1')")

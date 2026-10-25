@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     API_MAXLAG: int = 5
     THUMB_WIDTH: int = 400
     MAX_PAGES_PER_GROUP: int = Field(default=10000, ge=1, le=10000)
+    CARGO_PRODUCT_INDEX: bool = False
 
     MOCK_MODE: bool = False
 

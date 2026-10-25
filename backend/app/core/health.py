@@ -24,7 +24,14 @@ def readiness() -> dict:
         with closing(
             sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
         ) as conn:
-            required = {"product_preparations", "product_submissions", "drafts"}
+            required = {
+                "product_preparations",
+                "product_submissions",
+                "drafts",
+                "automation_run_contracts",
+                "wiki_draft_writes",
+                "source_extractions",
+            }
             tables = {
                 r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
             }

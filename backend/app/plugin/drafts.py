@@ -89,6 +89,10 @@ def build_and_validate(
 
 
 def preview(draft: dict, *, wiki_cookies: dict | None) -> dict:
+    if draft.get("refs", {}).get("native_draft"):
+        from app.plugin import wiki_drafts
+
+        return wiki_drafts.preview(draft, wiki_cookies)
     current = get_page_snapshot(draft["page_title"], wiki_cookies=wiki_cookies)
     diff = "\n".join(
         difflib.unified_diff(
@@ -200,6 +204,13 @@ def publish(
     marker = f"[SFFWiki {attempt['attempt_id']}]"
     prefix = summary.encode()[: 240 - len(marker.encode()) - 1].decode(errors="ignore")
     summary = f"{prefix} {marker}"
+    if draft.get("refs", {}).get("native_draft"):
+        from app.plugin import wiki_drafts
+
+        wiki_drafts.assert_current(draft, wiki_cookies)
+        source = draft["refs"]["native_draft"]
+        # Preserve a permanent pointer without moving/deleting the shared draft.
+        summary = f"초안 [[Special:PermanentLink/{source['revision_id']}]] {summary}"
     try:
         if draft["mode"] == "new":
             snapshot = create_page(

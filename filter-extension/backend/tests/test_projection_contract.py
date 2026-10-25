@@ -310,3 +310,18 @@ def test_nested_alias_status_uses_the_same_recursive_scope_as_filter_parsing():
     assert parse_template_fields(text, {"CaseAlias"})["문서 상태"] == "test"
     assert not producer.public_product_document("Fixture", text)
     assert not public_product_document("Fixture", text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{{CPU|이름=Real Product}}\n== 예시 ==\n{{CPU|문서 상태=test|이름=Example}}",
+        "{{CPU|이름=Real Product|설명={{Example|문서 상태=test}}}}",
+        "{{CaseAlias|이름=Real Product}}\n{{Example|문서 상태=test}}",
+        "{{Notice|문서 상태=test}}\n{{CPU|이름=Real Product}}",
+    ],
+)
+def test_body_and_non_product_templates_do_not_mark_the_product_as_test(text):
+    producer = __import__("app.products.projection", fromlist=["public_product_document"])
+    assert producer.public_product_document("Real Product", text)
+    assert public_product_document("Real Product", text)

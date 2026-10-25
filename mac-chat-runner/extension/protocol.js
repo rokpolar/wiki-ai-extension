@@ -11,7 +11,15 @@
       .replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")
       .replace(/^json\s*(?=\{)/i, "");
     const value = JSON.parse(raw);
-    const keys = value?.outcome === "published" ? "draft_id,item_id,nonce,outcome,reason,revision_id" : "draft_id,item_id,nonce,outcome,reason";
+    const fields = ["draft_id", "item_id", "nonce", "outcome", "reason"];
+    if (value?.outcome === "published") fields.push("revision_id");
+    if (value && Object.hasOwn(value, "submission")) {
+      fields.push("submission");
+      const ref = value.submission;
+      if (!ref || typeof ref !== "object" || Array.isArray(ref) || Object.keys(ref).sort().join(",") !== "idempotency_key,preparation_id,receipt_token" ||
+          !Object.values(ref).every(v => typeof v === "string" && v.length > 0 && v.length <= 160)) throw Error("invalid_submission_reference");
+    }
+    const keys = fields.sort().join(",");
     if (!value || Array.isArray(value) || typeof value !== "object" ||
         Object.keys(value).sort().join(",") !== keys ||
         value.nonce !== nonce || !outcomes.has(value.outcome)) throw Error("invalid_result");

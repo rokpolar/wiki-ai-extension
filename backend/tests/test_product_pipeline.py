@@ -464,6 +464,35 @@ def test_existing_page_can_publish_under_normal_wiki_permission(monkeypatch):
     assert result["approval_channel"] == "host_action" and len(wiki.saved) == 1
 
 
+@pytest.mark.parametrize("mode", ["draft", "publish"])
+@pytest.mark.parametrize("full", ["", " \n\t"])
+def test_existing_page_requires_full_text_before_saving_record_or_draft(monkeypatch, mode, full):
+    wiki = configure(monkeypatch, exists=True)
+    original = wiki.page.wikitext
+    p = prepare()
+    result = submit(p, mode, body_wikitext="== 추가 ==\n새 문단만 있다.", full_wikitext=full)
+    assert result["error_code"] == "existing_product_requires_full_wikitext", result
+    assert store.get_product_record(p["product_id"], "alice") is None
+    assert store.product_drafts(p["product_id"], "alice") == []
+    assert not wiki.saved and wiki.page.wikitext == original
+
+
+def test_existing_page_full_text_preserves_unmodified_body_and_parameters(monkeypatch):
+    from app.plugin import drafts
+
+    wiki = configure(monkeypatch, exists=True)
+    original = "{{Case|이름=SilverStone SG13|사용자 사양=보존}}\n" + BODY
+    original += "\n== 기존 기록 ==\n편집자가 작성한 문장이다.\n[[분류:소형 케이스]]"
+    wiki.page = PageSnapshot("SilverStone SG13", True, 5, "t", original, "u")
+    monkeypatch.setattr(drafts, "update_page", wiki.create)
+    p = prepare()
+    result = submit(p, "publish", full_wikitext=original + "\n== 추가 ==\n새 문장이다.")
+    assert result["published"], result
+    assert "편집자가 작성한 문장이다." in wiki.page.wikitext
+    assert "사용자 사양=보존" in wiki.page.wikitext
+    assert "[[분류:소형 케이스]]" in wiki.page.wikitext
+
+
 def test_same_condition_official_spec_conflict_blocks_integrated_publication(monkeypatch):
     wiki = configure(monkeypatch)
     p = prepare()
@@ -578,7 +607,12 @@ def test_authorized_collection_can_enrich_published_page(monkeypatch):
     p = _fn("prepare_product")(
         "case", "SilverStone", "SG13", "collection-update", publication_intent="publish"
     )
-    result = submit(p, "publish", body_wikitext=BODY + "\n추가 설명이다.", idempotency_key="update")
+    result = submit(
+        p,
+        "publish",
+        full_wikitext=wiki.page.wikitext + "\n추가 설명이다.",
+        idempotency_key="update",
+    )
     assert result["published"], result
     assert result["content_action"] == "enriched"
     assert result["content_hash"] != first["content_hash"]
@@ -603,7 +637,7 @@ def test_representative_photo_is_included_and_verified(monkeypatch):
     assert not dataset.photo_backfill("alice")
 
 
-def test_photo_verification_failure_cannot_erase_successful_publication(monkeypatch):
+def test_photo_verification_failure_cannot_erase_successful_publication(monkeypatch, caplog):
     from app.collection import dataset
     from app.integrations.mediawiki import fileinfo
 
@@ -616,6 +650,22 @@ def test_photo_verification_failure_cannot_erase_successful_publication(monkeypa
     result = submit(prepare(), "publish", representative_image_filename="Unavailable.jpg")
     assert result["published"], result
     assert dataset.photo_backfill("alice")
+    assert "Representative image verification unavailable" in caplog.text
+
+
+def test_unexpected_photo_error_is_logged_without_blocking_publication(monkeypatch, caplog):
+    from app.integrations.mediawiki import fileinfo
+
+    configure(monkeypatch)
+
+    def broken(filename):
+        raise TypeError("invalid image adapter result")
+
+    monkeypatch.setattr(fileinfo, "verify_wiki_file", broken)
+    result = submit(prepare(), "publish", representative_image_filename="Unavailable.jpg")
+    assert result["published"], result
+    assert "Unexpected representative image verification failure" in caplog.text
+    assert any(row.exc_info and row.levelname == "ERROR" for row in caplog.records)
 
 
 def test_stale_collection_edit_preserves_published_state(monkeypatch):

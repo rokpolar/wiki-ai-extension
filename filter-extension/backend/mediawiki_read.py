@@ -48,7 +48,9 @@ def _api_get(params: dict, *, _retries: int = 3) -> dict:
             continue
         if err:
             raise RuntimeError(f"MediaWiki API error: {err.get('code', 'unknown')}")
-        if not isinstance(data, dict) or ("query" not in data and "pages" not in data):
+        if not isinstance(data, dict) or not any(
+            key in data for key in ("query", "pages", "cargoquery")
+        ):
             raise RuntimeError("Incomplete MediaWiki API response")
         return data
     raise RuntimeError("MediaWiki retry limit exhausted")
@@ -223,6 +225,33 @@ def list_pages_using_template(template_name: str, limit: int) -> list[str]:
     """이 틀을 transclude하는 ns0 문서 제목 목록."""
     if settings.is_mediawiki_mock:
         return []
+    if settings.CARGO_PRODUCT_INDEX:
+        # Cargo supplies candidates, never facts. Current page text below remains
+        # authoritative, including when Cargo jobs lag behind a manual wiki edit.
+        if any(c in template_name for c in "'\";\\\n\r"):
+            raise ValueError("invalid_template_name")
+        titles, offset = [], 0
+        while True:
+            data = _api_get(
+                {
+                    "action": "cargoquery",
+                    "tables": "SFFProductIndex=I",
+                    "fields": "I._pageName=title",
+                    "where": f"I.Template='{template_name}' AND I._pageNamespace=0",
+                    "order_by": "I._pageName",
+                    "limit": 500,
+                    "offset": offset,
+                }
+            )
+            rows = data["cargoquery"]
+            if not isinstance(rows, list):
+                raise RuntimeError("Incomplete Cargo response")
+            titles.extend(row["title"]["title"] for row in rows)
+            if len(titles) > limit or len(titles) >= limit and len(rows) == 500:
+                raise IncompleteWikiResponse("Cargo page limit reached")
+            if len(rows) < 500:
+                break
+            offset += 500
     pages = _paged(
         {
             "action": "query",
@@ -235,7 +264,14 @@ def list_pages_using_template(template_name: str, limit: int) -> list[str]:
         ["eicontinue"],
         limit,
     )
-    return [p["title"] for p in pages if p.get("ns", 0) == 0]
+    native_titles = [p["title"] for p in pages if p.get("ns", 0) == 0]
+    # Keep newly published pages visible while Cargo jobs are pending.
+    combined = sorted(
+        set((titles if settings.CARGO_PRODUCT_INDEX else []) + native_titles)
+    )
+    if len(combined) > limit:
+        raise IncompleteWikiResponse("Combined product page limit reached")
+    return combined
 
 
 # ---------------------------------------------------------------------------

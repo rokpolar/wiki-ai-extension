@@ -24,7 +24,7 @@ from pathlib import Path
 
 CONTRACT = "2026-10-24.1"
 IDENTITY = ("category", "manufacturer", "model")
-PROMPT_VERSION = "2026-10-24.1"
+PROMPT_VERSION = "2026-10-25.1"
 MODEL = "gpt-6.1-sol"
 
 
@@ -493,16 +493,18 @@ class CollectionRunner:
     def save(self):
         atomic_json(self.root / "checkpoint.json", self.state)
 
-    def setup(self, products=None, mode=None, resume=False, context=None):
+    def setup(
+        self, products=None, mode=None, resume=False, context=None, run_contract=None
+    ):
         self.root.mkdir(parents=True, exist_ok=True)
         with (self.root / "runner.lock").open("a") as handle:
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 raise ValueError("This run is already active") from exc
-            return self._setup(products, mode, resume, context)
+            return self._setup(products, mode, resume, context, run_contract)
 
-    def _setup(self, products, mode, resume, context):
+    def _setup(self, products, mode, resume, context, run_contract):
         checkpoint = self.root / "checkpoint.json"
         if checkpoint.exists():
             if not resume:
@@ -521,6 +523,11 @@ class CollectionRunner:
                 raise ValueError("Publication mode is immutable on resume")
             if products is not None and self.state["products"] != products:
                 raise ValueError("Product inputs are immutable on resume")
+            if run_contract and any(
+                self.state.get(k) != run_contract.get(k)
+                for k in ("mode", "run_key", "draft_backend")
+            ):
+                raise ValueError("Execution contract is immutable on resume")
         else:
             if resume:
                 raise ValueError("No checkpoint to resume")
@@ -541,6 +548,7 @@ class CollectionRunner:
                 }
             self.state = {
                 "version": 2,
+                "draft_backend": "mediawiki",
                 "run_key": f"codex-collect-{uuid.uuid4().hex}",
                 "mode": mode or "publish",
                 "model": MODEL,
@@ -549,6 +557,7 @@ class CollectionRunner:
                 "context": context,
                 "preflight": None,
                 "halt_reason": None,
+                **(run_contract or {}),
             }
             self.save()
         return self.state
@@ -744,6 +753,7 @@ class CollectionRunner:
                     account, wiki = data.get("account_id"), data.get("wiki_id")
                     if account and wiki and not data.get("error"):
                         job["profile"] = {"account_id": account, "wiki_id": wiki}
+                        job["username"] = data.get("username")
                         job["profile_verified"] = True
                 if tool == "prepare_product" and completed and job.get("product"):
                     profile = (self.state.get("preflight") or {}).get("profile") or {}
@@ -761,6 +771,8 @@ class CollectionRunner:
                         policy_hash=data.get("policy_hash"),
                         schema_hash=data.get("schema_hash"),
                     )
+                    if self.state.get("draft_backend"):
+                        binding["draft_backend"] = self.state["draft_backend"]
                     valid = (
                         profile
                         and product_id
@@ -776,6 +788,12 @@ class CollectionRunner:
                         and all(args.get(k) == job["product"].get(k) for k in IDENTITY)
                         and args.get("run_key") == binding["run_key"]
                         and args.get("publication_intent") == binding["mode"]
+                        and (
+                            not self.state.get("draft_backend")
+                            or args.get("draft_backend")
+                            == self.state["draft_backend"]
+                            == data.get("draft_backend")
+                        )
                         and all(
                             data.get(k) == binding[k]
                             for k in (
@@ -866,6 +884,25 @@ class CollectionRunner:
             self.save()
             return False
         previous_profile = (self.state.get("preflight") or {}).get("profile")
+        expected_account, expected_wiki = (
+            self.state.get("account"),
+            self.state.get("wiki"),
+        )
+        if (
+            expected_account
+            and expected_account
+            not in {probe.get("username"), probe["profile"]["account_id"]}
+        ) or (
+            expected_wiki
+            and hashlib.sha256(expected_wiki.rstrip("/").encode()).hexdigest()[:24]
+            != probe["profile"]["wiki_id"]
+        ):
+            self.state["halt_reason"] = (
+                "Handoff account/wiki does not match the connected profile"
+            )
+            self.stop.set()
+            self.save()
+            return False
         if previous_profile and previous_profile != probe["profile"]:
             self.state["halt_reason"] = "Immutable account/wiki changed on resume"
             self.stop.set()
@@ -896,7 +933,8 @@ class CollectionRunner:
 Process exactly ONE product: {json.dumps(job['product'], ensure_ascii=False)}.
 Run key: {self.state['run_key']}; immutable publication intent/mode: {self.state['mode']}.
 Verify get_profile matches frozen profile {json.dumps((self.state.get("preflight") or {}).get("profile"))}.
-Call prepare_product with publication_intent={self.state['mode']} and the SAME run_key.
+Call prepare_product with publication_intent={self.state['mode']}, draft_backend={self.state.get('draft_backend', 'legacy')} and the SAME run_key.
+The mediawiki backend saves a PUBLIC shared draft in namespace 초안. Preserve existing private drafts.
 Required contract {CONTRACT}. Resolve identity and keep its returned product_id.
 Research manufacturer, retailers/distributors, comparisons, technical reviews, databases
 and relevant community evidence as applicable from the start. An official URL is a hint,
@@ -1263,6 +1301,8 @@ without actual server evidence. Once this product finishes or is blocked, stop.
 
 
 def main():
+    from execution_contract import from_manifest
+
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--input", type=Path, help="export_work products JSON")
@@ -1294,14 +1334,27 @@ def main():
             )
         elif not args.resume:
             raise ValueError("--input or --seed is required for a new run")
-        if not args.resume and args.mode is None:
+        manifest = json.loads(args.input.read_text()) if args.input else {}
+        if not args.resume and args.mode is None and not manifest.get("mode"):
             raise ValueError("--mode draft|publish is required for a new run")
         runner = CollectionRunner(args.run_dir, args.workspace, workers=args.workers)
+        selected_mode = args.mode or manifest.get("mode")
+        run_contract = (
+            {
+                **from_manifest(
+                    manifest, selected_mode, "codex-collect-" + uuid.uuid4().hex
+                ),
+                **{k: manifest[k] for k in ("account", "wiki") if manifest.get(k)},
+            }
+            if args.input and not args.resume
+            else None
+        )
         runner.setup(
             products,
-            args.mode,
+            selected_mode,
             args.resume,
             str(args.checkpoint_context.resolve()) if args.checkpoint_context else None,
+            run_contract=run_contract,
         )
         report = runner.run()
         print(

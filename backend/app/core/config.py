@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # 외부 페이지 fetch (디시인사이드)
     HTTP_FETCH_TIMEOUT: int = 15
     HTTP_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
+    SOURCE_MAX_BYTES: int = Field(default=20 * 1024 * 1024, gt=0)
+    SOURCE_PDF_PAGE_LIMIT: int = Field(default=10, ge=1, le=20)
 
     DC_MAX_IMAGES: int = 10
     DC_MAX_IMAGE_BYTES: int = 10 * 1024 * 1024

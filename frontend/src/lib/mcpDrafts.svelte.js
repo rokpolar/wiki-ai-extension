@@ -34,7 +34,7 @@ export function createDraftWorkspace({ api, getOwner, initialDraftId = "", appUr
   const selectedRecord = $derived(recordChoices.find((item) => item.product_id === selectedRecordId));
   const dirty = $derived(!!draft && editorText !== draft.wikitext);
   const previewCurrent = $derived(!!rendered && renderedText === editorText);
-  const editable = $derived(!!draft && draft.status !== "published" && !draft.publication_attempt);
+  const editable = $derived(!!draft && !draft.native_draft && draft.status !== "published" && !draft.publication_attempt);
 
   async function loadList(next = "", reset = false) {
     if (!active()) return;

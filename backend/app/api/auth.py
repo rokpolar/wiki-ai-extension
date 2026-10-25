@@ -11,6 +11,7 @@ from app.core.errors import ApiError
 from app.core.login_security import (
     LOGIN_RESPONSE_HEADERS,
     bounded_login_form,
+    clear_login_csrf,
     issue_login_csrf,
     require_login_csrf,
     require_login_origin,
@@ -77,6 +78,7 @@ def _login(request: Request, response: Response, username: str, password: str):
     session = {"username": wiki_login.username, "wiki_cookies": wiki_login.cookies}
     info = user_auth_info(session)
     set_session_cookie(response, create_session(wiki_login))
+    clear_login_csrf(request)
     return info
 
 

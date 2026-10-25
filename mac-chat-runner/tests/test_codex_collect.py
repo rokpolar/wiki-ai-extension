@@ -118,6 +118,7 @@ class FakeEngine:
                 "wiki_id": "https://wiki.test",
                 "run_key": run_key,
                 "publication_intent": mode,
+                "draft_backend": re.search(r"draft_backend=(\w+)", prompt)[1],
                 "product": {**product, "product_id": f"product-{index}"},
                 "contract_version": collect.CONTRACT,
                 "policy_hash": "policy-hash",
@@ -127,7 +128,12 @@ class FakeEngine:
                 tool(
                     "prepare_product",
                     preparation,
-                    {**product, "run_key": run_key, "publication_intent": mode},
+                    {
+                        **product,
+                        "run_key": run_key,
+                        "publication_intent": mode,
+                        "draft_backend": preparation["draft_backend"],
+                    },
                 )
             )
             submission_args = {

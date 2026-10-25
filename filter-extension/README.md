@@ -9,6 +9,8 @@ ai-extension과 동일한 구조(FastAPI 백엔드 + Svelte 프런트 + nginx �
 
 ## 동작 개요
 
+공용 초안과 Cargo 전환 후 `CARGO_PRODUCT_INDEX=true`로 설정하면 Cargo 색인과 기본 transclusion 목록에서 제품 후보를 합친다. 사양 값은 항상 최신 위키 본문에서 읽는다. `정규화 사양`의 표시 값 hash가 다르면 무효화하고 현재 값을 다시 해석한다. 초안 이름공간은 공개 제품 목록에서 제외한다. 기본 false는 기존 조회 경로를 유지한다.
+
 1. `/api/templates` — 부품군(틀) 목록을 자동 탐지한다.
    - 휴리스틱: TemplateData 보유 + `사진`류 이미지 파라미터 + ns0 transclusion ≥ `MIN_TRANSCLUSIONS`.
    - `PART_TEMPLATE_DENYLIST`(후기/부품링크 등)로 제외, `PART_TEMPLATE_ALLOWLIST`로 한정 가능.

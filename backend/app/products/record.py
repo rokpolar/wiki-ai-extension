@@ -357,6 +357,10 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
             valid_configs,
             infobox,
             record.get("document_status", "production"),
+            sources=record.get("sources"),
+            skus=record.get("skus"),
+            revisions=record.get("revisions"),
+            identity={key: record.get(key) for key in IDENTITY},
         )
     revision_sections = []
     names, scopes = set(), set()

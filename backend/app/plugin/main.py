@@ -15,6 +15,7 @@ from app.plugin.auth_provider import READ_SCOPE, SCOPES, provider
 from app.plugin.client_registration import RegistrationLimitMiddleware
 from app.plugin.login import register_login_routes
 from app.plugin.request_log import RequestLogMiddleware
+from app.plugin.submission_receipts import register as register_receipts
 from app.plugin.tools import register_tools
 from app.policy.editorial import instructions_text
 
@@ -43,7 +44,10 @@ Default document path:
 - Policy and category schema are included once per run_key. include_contract=true only recovers a missing contract response. SFF eligibility is not evaluated. source_review/reviews are optional audit notes; no per-issue explanation is required. Supported browser/MCP reads remain usable if server fetch fails; preserve the failed fetch separately and never claim independent server source verification.
 - Style, section headings/length/order, related-link evidence and author-note heuristics are nonblocking warnings. No SFF-fit evidence is required. Do not perform extra rewrite cycles merely to remove them. Auth/permissions, unresolved identity, unsourced core claims, unresolved core same-model/version/condition conflicts and revision conflicts block publishing.
 - Legacy save_wiki_draft/complete_product_draft/publish_wiki_draft remain available for existing clients. Their server account policy/document consent behavior is unchanged; use approval_url if that legacy path returns approval_required. Do not bypass it with direct writes or a Boolean.
-- A draft_reported result means private review completion, not publication. Only a confirmed wiki revision proves publication.
+- New automation runs explicitly prepare_product(draft_backend="mediawiki"). Draft-only runs create public 초안: pages. Frozen legacy runs retain private storage. Never migrate an old private draft automatically.
+- Published specifications come from the current wiki infobox. Research/audit snapshots cannot override a manual wiki edit. Use MediaWiki shared draft editing/history and PageForms; revalidate after an edit.
+- start_source_extraction/get_source_extraction provide bounded browser/PDF/OCR evidence through the separate source worker. Follow next_page; review uncertain model columns and OCR.
+- A draft_reported result means validated draft storage in the returned backend. Only a confirmed wiki revision proves publication.
 - Sharing a source alone does not authorize publication: find the target and prepare a private draft.
 - For a supplied product, prepare_product claims only that product. For an existing queue, claim one with work_start_run then pass its item_id/run_id to prepare_product. The unified submission mode follows the user's instruction; WORK_MODE supplies the legacy/default batch mode only. Never re-enqueue awaiting_approval, published, done or blocked items automatically. Recover publishing/uncertain attempts using the same submission/Draft.
 - Keep sourced revisions records for hardware differences in one overall-model page; headings are advisory. Preserve conflicting alternatives with sources. Core identity/spec conflicts require review; optional conflicts use severity=optional, exclude the uncertain asserted field and continue publication.
@@ -105,6 +109,7 @@ mcp = MCPServer(
 )
 register_tools(mcp)
 register_login_routes(mcp)
+register_receipts(mcp)
 
 
 @mcp.custom_route("/livez", methods=["GET"])

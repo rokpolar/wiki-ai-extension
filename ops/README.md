@@ -1,5 +1,7 @@
 # 운영 프로필과 상태 점검
 
+`0.12.0`의 full 프로필은 전용 `source_worker`도 기동·중단·상태 점검한다. 이 worker는 sources 큐만 소비하며 가입 승인 활성화와 예약 주기를 바꾸지 않는다. 공용 초안·Cargo 전환 순서는 [MediaWiki 자동화 전환](../docs/automation-mediawiki-native.md)을 따른다.
+
 모든 lifecycle·백업 스크립트는 `ops/common.sh`와 선택적 `/etc/sffwiki/operations.conf`를 사용합니다. `operations.conf.example`을 기준으로 경로를 지정하고 소유자 root, 모드 0600으로 보호하세요. 현재 운영의 가입 승인은 비활성 상태이며 기본값 `AUTO_APPROVAL_ENABLED=false`를 유지합니다. Compose의 `registration` 프로필도 기본 기동에서 제외됩니다.
 
 기본 `SFFWIKI_PROFILE=full`은 위키와 API·MCP·Redis 및 필터 API·Redis를 유지합니다. `startup-prep.sh`는 두 Extension 스택의 필요한 서비스를 다시 시작한 뒤 readiness를 확인하며, 실패하면 성공으로 보고하지 않습니다. AI의 `COMPOSE_PROJECT_NAME` 기본값은 `wiki_ai_extension`, 필터의 독립된 `FILTER_COMPOSE_PROJECT_NAME` 기본값은 `wiki_filter_extension`입니다. 기존 필터 배포에서 다른 프로젝트 이름을 사용했다면 operations.conf에 그 이름을 지정하세요. `wiki-only`는 두 Extension 스택을 기동하지 않는 명시적 위키 전용 유지보수 모드입니다. 튜닝 설치기는 이 모드에서만 AI 서비스를 중지하며 restart policy를 `no`로 바꾸지 않습니다. 가입 승인 worker·beat는 `AUTO_APPROVAL_ENABLED=true`를 명시한 경우에만 기동·필수 상태 점검에 포함합니다. 애플리케이션의 실제 승인 기능 `.env` 변경도 별도 승인한 rollout에서 수행하세요.

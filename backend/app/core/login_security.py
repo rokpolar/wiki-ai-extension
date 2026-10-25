@@ -94,6 +94,13 @@ def require_login_csrf(
         raise ApiError(403, "CSRF_INVALID", "로그인 화면을 새로고침한 뒤 다시 실행하세요.")
 
 
+def clear_login_csrf(request: Request, *, oauth: bool = False, transaction: str = "") -> None:
+    """Consume only the completed login's token; keep retries and other tabs intact."""
+    browser = request.cookies.get(_cookie_name(oauth), "")
+    if browser and len(browser) <= 100:
+        get_redis().delete(_csrf_key(browser, oauth, transaction))
+
+
 async def bounded_login_form(request: Request) -> FormData:
     """Bound actual streamed bytes before invoking either form parser (ignore claimed size)."""
     length = request.headers.get("content-length")

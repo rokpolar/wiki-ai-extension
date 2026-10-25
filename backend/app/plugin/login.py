@@ -16,6 +16,7 @@ from app.core.login_security import (
     LOGIN_RESPONSE_HEADERS,
     OAUTH_LOGIN_FORM_HEADERS,
     bounded_login_form,
+    clear_login_csrf,
     issue_login_csrf,
     require_login_csrf,
     require_login_origin,
@@ -148,6 +149,7 @@ async def wiki_login_post(request: Request) -> Response:
             redirect_uri = await run_sync(provider.cancel_login, transaction)
         except ValueError as exc:
             return _response(escape(str(exc)), 400)
+        await run_sync(clear_login_csrf, request, oauth=True, transaction=transaction)
         return RedirectResponse(
             redirect_uri,
             status_code=302,
@@ -169,6 +171,7 @@ async def wiki_login_post(request: Request) -> Response:
             error=str(exc),
         )
         return await _page(request, transaction, details, str(exc), 400)
+    await run_sync(clear_login_csrf, request, oauth=True, transaction=transaction)
     note("wiki_login", result="ok", username=username)
     return RedirectResponse(
         redirect_uri,

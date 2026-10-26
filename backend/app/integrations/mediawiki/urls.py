@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from urllib.parse import ParseResult, quote, urlparse
+from urllib.parse import ParseResult, parse_qsl, quote, urlencode, urlparse, urlsplit, urlunsplit
 
 from app.core.config import settings
 from app.integrations.mediawiki.errors import MediaWikiNotConfigured
@@ -49,9 +49,16 @@ def _public_parts() -> tuple[str, str, str]:
 def page_url(title: str) -> str:
     """브라우저에서 열 문서 보기 URL."""
     scheme, host, path = _public_parts()
-    return f"{scheme}://{host}{path}index.php?title={quote(title.replace(' ', '_'))}"
+    return f"{scheme}://{host}{path}index.php/{quote(title.replace(' ', '_'), safe=':')}"
+
+
+def with_query(url: str, **parameters) -> str:
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    query.update({k: str(v) for k, v in parameters.items() if v is not None})
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 def edit_url(title: str) -> str:
     """브라우저에서 열 편집 화면 URL."""
-    return f"{page_url(title)}&action=edit"
+    return with_query(page_url(title), action="edit")

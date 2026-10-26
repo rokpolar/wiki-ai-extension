@@ -32,3 +32,13 @@ location = /ai-extension/api/auth/login {
     add_header Referrer-Policy no-referrer always;
     add_header Cache-Control no-store always;
 }
+# Prevent nginx's /index.php/ prefix proxy from redirecting the script endpoint
+# to /index.php/?title=..., which MediaWiki treats as a different article path.
+# Keep the original URI and query, including title, action and oldid.
+location = /index.php {
+    proxy_pass http://sffwiki_wiki;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}

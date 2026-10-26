@@ -286,6 +286,31 @@ def _account_owner(session, *, write=False):
     return session.username
 
 
+def _capability_probe(mcp, tool, principal, mode, draft_backend):
+    if mode not in {"draft", "publish"} or draft_backend not in {"legacy", "mediawiki"}:
+        raise ValueError("execution_contract_required")
+    return {
+        "capability_probe": True,
+        "tool": tool,
+        "outcome": "ready",
+        "mutated": False,
+        **principal.profile(),
+        "mode": mode,
+        "draft_backend": draft_backend,
+        "visibility": "public" if draft_backend == "mediawiki" else "private",
+        "tool_contract_hash": _runtime_diagnostics(mcp)["tool_contract_hash"],
+    }
+
+
+def _permission_error_code():
+    access = get_access_token()
+    return (
+        "insufficient_scope"
+        if access and WRITE_SCOPE not in access.scopes
+        else "oauth_or_wiki_session_denied"
+    )
+
+
 # ─── 도구 ─────────────────────────────────────────────────────────────────
 
 
@@ -298,13 +323,25 @@ def register_tools(mcp: MCPServer) -> None:
     automation_tools.register_tools(mcp)
 
     @mcp.tool(title="SFFWiki profile", annotations=READ_ONLY, meta={"openai/profile": True})
-    def get_profile() -> dict:
-        """Return the connected SFFWiki username and plugin capabilities."""
+    def get_profile(
+        client_tools: list[str] | None = None,
+        expected_tool_contract_hash: str = "",
+        mode: Literal["", "draft", "publish"] = "",
+        draft_backend: Literal["", "legacy", "mediawiki"] = "",
+    ) -> dict:
+        """Read identity and contract. For preflight supply the current HOST tool inventory,
+        never the server's advertised tools. The inventory is client-reported; actual
+        capability_probe calls verify prepare/submit callability without saving data.
+        """
         session = _session()
         identity = _profile_identity(session)
         principal = DraftPrincipal(
             session.username, identity["wiki_id"], identity["user_id"], identity["account_id"]
         )
+        from app.plugin.diagnostics import capability_preflight
+
+        diagnostics = _runtime_diagnostics(mcp)
+        access = get_access_token()
         return {
             "username": session.username,
             "wiki": settings.MW_PUBLIC_URL or settings.MW_SITE_URL,
@@ -320,5 +357,14 @@ def register_tools(mcp: MCPServer) -> None:
             "draft_backends": ["legacy", "mediawiki"],
             "automation_contract": "2026-10-25.1",
             "tool_groups": ["wiki_read", "source_read", "document_write", "automation"],
-            **_runtime_diagnostics(mcp),
+            **diagnostics,
+            "preflight": capability_preflight(
+                diagnostics,
+                identity,
+                client_tools=client_tools,
+                expected_hash=expected_tool_contract_hash,
+                scopes=access.scopes if access else [],
+                mode=mode,
+                draft_backend=draft_backend,
+            ),
         }

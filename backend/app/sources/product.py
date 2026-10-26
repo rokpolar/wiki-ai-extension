@@ -18,6 +18,7 @@ from app.sources.errors import fetch_failure, http_failure
 from app.sources.readable import (
     _limited_text,
     bound_result,
+    check_wiki_target,
     extract_readable,
     fetch_metadata,
     source_url,
@@ -262,7 +263,17 @@ def extract_generic(html: str, url: str, readable=None) -> dict:
     rows: list[tuple[str, str]] = []
     readable = readable or extract_readable(html, url)
     evidence = extract_specifications(html, url)
-    product.update({key: evidence[key] for key in ("spec_tables", "spec_candidates")})
+    product.update(
+        {
+            key: evidence[key]
+            for key in (
+                "spec_tables",
+                "spec_candidates",
+                "structured_extraction_status",
+                "next_actions",
+            )
+        }
+    )
     product["warnings"].extend(evidence["warnings"])
     aliases = {
         "manufacturer": "manufacturer",
@@ -286,6 +297,8 @@ def extract_generic(html: str, url: str, readable=None) -> dict:
             label = candidate["raw_label"]
             if candidate.get("model_column"):
                 label += " / " + candidate["model_column"]
+            if candidate.get("raw_unit_cell"):
+                label += " / " + candidate["raw_unit_cell"]
             if candidate.get("scope_conflict"):
                 label += " / " + (candidate.get("table_title") or candidate["locator"]["table_id"])
             product.setdefault("extra_specs", {}).setdefault(label, candidate["raw_value"])
@@ -360,7 +373,9 @@ def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
     readable = extract_readable(result.text, result.url or target)
     product = extract_html(result.text, result.url or target, readable)
     product.update(fetch_metadata(target, result))
+    warnings = list(dict.fromkeys([*product.get("warnings", []), *readable.get("warnings", [])]))
     product.update(readable)
+    product["warnings"] = warnings
     product["extraction_status"] = (
         "complete"
         if product["product_name"]
@@ -369,4 +384,4 @@ def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
     )
     if include_raw:
         product["raw_text"] = result.text[:_CLEAN_TEXT_LIMIT]
-    return product
+    return check_wiki_target(target, product)

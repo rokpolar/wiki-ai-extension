@@ -4,6 +4,7 @@ SEED_DATA
 {{SEED_JSON}}
 END_SEED_DATA
 
+0. 호스트 세션마다 get_profile(client_tools=이 세션에 실제 노출된 SFFWiki 도구 이름, mode={{MODE}}, draft_backend={{DRAFT_BACKEND}})로 점검한다. 서버 tools 목록을 클라이언트 목록으로 복사하지 않는다. preflight.ready=false이면 오류를 보고하고 도구 정의 갱신/재연결 후 재개한다. prepare_product, submit_product, get_product_submission을 capability_probe=true로 실제 호출한다. 필수 식별자/키에는 빈 문자열을 쓰고 같은 mode/backend를 전달한다(prepare는 publication_intent 사용). 세 probe의 account_id/wiki_id/tool_contract_hash가 같을 때만 다음 단계로 간다. probe는 저장하지 않으며, mediawiki는 실제 초안 저장 시 draft 모드도 공개다.
 1. prepare_product(category=seed.category, manufacturer=seed.manufacturer, model=seed.model, run_key={{RUN_KEY}}, publication_intent={{MODE}}, draft_backend={{DRAFT_BACKEND}})를 호출한다. 같은 실행의 의도는 재시도·재개 시 유지한다. 반환한 preparation_id, product_id, 계정, 고정 실행의 정책·스키마 버전과 서버 해시, wiki revision과 저장 체크포인트를 유지한다. 이미 제공된 정책·문서·상태를 반복 읽지 않는다. 인증·한도·연결 오류는 blocked로 남기고 새 작업을 시작하지 않는다. HDD는 hdd 범주를 사용하며 SSD로 대체하지 않는다.
 2. 제품명·별칭으로 실제 모델을 확인한다. 대응되는 문서 제목이 있고 본문 모델만 틀렸다면 허용된 수정 정책에 따라 바로잡는다. 불완전 검색을 no_match로 바꾸지 않는다. 제품 식별 자체를 해결할 수 없을 때만 review다. SFF 적합성·갤러리 연관성·케이스 부피는 게시 전제조건이 아니다.
 3. infobox_research.targets를 조사 목록으로 삼아 제조사, 쇼핑몰·유통사, 가격비교, 전문 리뷰, 데이터베이스·커뮤니티를 처음부터 활용한다. 공식 자료나 일률적인 복수 출처는 필수가 아니다. 모델 일치와 각 주장의 근거를 판단하고 출처 URL·확인일·locator·적용 범위·종류와 source_ids를 보존한다. 측정값의 조건과 사용자 경험을 구분한다. 서버 조회 실패 후 브라우저가 읽었다면 client_reported와 실제 읽은 근거를 기록하고 실패 이력을 지우지 않는다. 접근 차단을 우회하거나 같은 실패 URL을 반복하지 않는다.

@@ -3,9 +3,10 @@
 import json
 import re
 from datetime import UTC, datetime
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4.element import CData, Comment, Declaration, Doctype, ProcessingInstruction
 
 OUTPUT_MAX_BYTES = 256 * 1024
 TABLE_MAX_BYTES = 96 * 1024
@@ -41,7 +42,11 @@ def _limited_text(node, cap, separator=" ", *, exclude_tables=False, own_table=N
     """Stop consuming DOM strings at the cap; do not build unrestricted get_text()."""
     parts, used, truncated = [], 0, False
     for piece in node.descendants:
-        if not isinstance(piece, NavigableString) or piece.parent.name in {"script", "style"}:
+        if (
+            not isinstance(piece, NavigableString)
+            or isinstance(piece, (Comment, Declaration, Doctype, ProcessingInstruction, CData))
+            or piece.find_parent(["script", "style", "noscript", "template", "svg"])
+        ):
             continue
         parent_table = piece.find_parent("table")
         if exclude_tables and parent_table is not None:
@@ -316,3 +321,39 @@ def fetch_metadata(requested, result):
         "read_method": "mcp",
         "claim_verification": "unverified",
     }
+
+
+def check_wiki_target(requested, result):
+    """A successful transport can still have returned another MediaWiki article."""
+
+    def title_from_url(url):
+        parts = urlsplit(url or "")
+        if parts.path.endswith("/index.php") and "title" in parse_qs(parts.query):
+            return parse_qs(parts.query)["title"][0]
+        if "/index.php/" in parts.path:
+            return unquote(parts.path.split("/index.php/", 1)[1]) or None
+        return None
+
+    expected = title_from_url(requested)
+    if not expected:
+        return result
+    actual_urls = [result.get("final_url"), result.get("canonical_url")]
+    actual_titles = [title_from_url(url) for url in actual_urls if url]
+
+    def normalize(value):
+        return " ".join(value.replace("_", " ").split())
+
+    if any(value and normalize(value) != normalize(expected) for value in actual_titles):
+        result.update(
+            success=False,
+            error_type="invalid_content",
+            retryable=False,
+            content_target_status="mismatch",
+            message="target_title_mismatch: 요청한 위키 문서와 반환된 문서 경로가 다릅니다. 정식 문서 URL을 확인하세요.",
+        )
+        result["warnings"] = list(
+            dict.fromkeys([*result.get("warnings", []), "target_title_mismatch"])
+        )
+    else:
+        result["content_target_status"] = "matched" if any(actual_titles) else "unverified"
+    return result

@@ -317,12 +317,24 @@ def _load(principal, preparation_id):
 def submission_result(principal, preparation_id, idempotency_key):
     """Read a persisted delivery without acquiring a write claim or replaying it."""
     with connect() as conn:
+        from app.plugin.publication_history import receipt_for
+
         row = conn.execute(
             "SELECT p.payload_json,s.result_json,s.claim_expires_at,s.fingerprint FROM product_preparations p "
             "LEFT JOIN product_submissions s ON s.preparation_id=p.preparation_id AND s.request_key=? "
             "WHERE p.preparation_id=? AND p.owner=?",
             (idempotency_key, preparation_id, principal.username),
         ).fetchone()
+        if row is None or not row["result_json"]:
+            archived = receipt_for(
+                conn,
+                preparation_id,
+                idempotency_key,
+                owner=principal.username,
+                account_id=principal.account_id,
+            )
+            if archived:
+                return archived
     if row is None:
         raise ValueError("preparation_not_found")
     prepared = json.loads(row["payload_json"])
@@ -476,7 +488,7 @@ def _release(preparation_id, key, token, result):
             "DELETE FROM product_write_locks WHERE preparation_id=? AND request_key=? AND token=?",
             (preparation_id, key, token),
         )
-        conn.execute(
+        updated = conn.execute(
             "UPDATE product_submissions SET claim_token=NULL,claim_expires_at=NULL,result_json=? WHERE preparation_id=? AND request_key=? AND claim_token=?",
             (
                 json.dumps(result, ensure_ascii=False)
@@ -487,6 +499,15 @@ def _release(preparation_id, key, token, result):
                 token,
             ),
         )
+        if updated.rowcount and result:
+            from app.plugin.publication_history import archive_receipt
+
+            prepared = conn.execute(
+                "SELECT payload_json FROM product_preparations WHERE preparation_id=?",
+                (preparation_id,),
+            ).fetchone()
+            if prepared:
+                archive_receipt(conn, json.loads(prepared[0]), key, result)
 
 
 def _resume_private_draft(owner, p):

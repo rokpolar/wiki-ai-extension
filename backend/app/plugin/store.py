@@ -406,6 +406,13 @@ def record_publication(draft: dict, revision_id: int | None, approval_source: st
             ":page_title, :content_hash, :revision_id, :approval_source, :published_at)",
             row,
         )
+        from app.plugin.publication_history import remember
+
+        link = conn.execute(
+            "SELECT product_id,record_hash FROM draft_products WHERE draft_id=? AND owner=?",
+            (draft["draft_id"], draft["owner"]),
+        ).fetchone()
+        remember(conn, draft["draft_id"], draft["owner"], dict(link) if link else {}, revision_id)
     mark_draft(draft["draft_id"], status="published", published_revision_id=revision_id)
     return get_publication(draft["draft_id"]) or row
 

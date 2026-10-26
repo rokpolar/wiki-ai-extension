@@ -20,6 +20,7 @@ def register_tools(mcp):
         include_contract: bool = False,
         publication_intent: Literal["", "draft", "publish"] = "",
         draft_backend: Literal["legacy", "mediawiki"] = "legacy",
+        capability_probe: bool = False,
     ) -> dict:
         """Prepare one explicit product: account, contract, duplicate search, current page and checkpoints.
 
@@ -34,10 +35,17 @@ def register_tools(mcp):
         draft_backend=legacy (default) stores private server drafts. Explicitly selecting
         mediawiki uses publicly readable shared 초안:<title> pages, even in draft mode.
         Choose mediawiki only when public collaborative drafts are intended.
+        capability_probe=true checks this actual tool, auth and contract without saving,
+        claiming products or writing to the wiki. Supply empty identity/run strings,
+        the intended publication_intent and draft_backend for this probe.
         """
         try:
             session = adapter._session(adapter.WRITE_SCOPE)
             principal = adapter._draft_principal(session)
+            if capability_probe:
+                return adapter._capability_probe(
+                    mcp, "prepare_product", principal, publication_intent, draft_backend
+                )
             return adapter.product_pipeline.prepare(
                 principal,
                 session.wiki_cookies,
@@ -58,7 +66,7 @@ def register_tools(mcp):
             return {
                 "prepared": False,
                 "outcome": "permission_denied",
-                "error_code": "oauth_or_wiki_session_denied",
+                "error_code": adapter._permission_error_code(),
             }
         except (adapter.WikiApiError, adapter.ApiError, adapter.sqlite3.Error) as exc:
             return {
@@ -84,6 +92,8 @@ def register_tools(mcp):
         reviews: list[dict] | None = None,
         related: list[dict] | None = None,
         representative_image_filename: str = "",
+        capability_probe: bool = False,
+        draft_backend: Literal["legacy", "mediawiki"] = "legacy",
     ) -> dict:
         """Save Record/Draft, Preview, validate, optionally publish, and complete Work in one call.
 
@@ -103,10 +113,21 @@ def register_tools(mcp):
         Nonblocking warnings pass. Auth, identity, missing core sources, official conflicts and
         revision conflicts block publication. Only published=true with a positive revision proves
         publication; in_progress/uncertain must recover the same submission, never a new draft.
+        capability_probe=true checks callability without saving or publishing; pass empty
+        preparation_id/idempotency_key and the intended mode/draft_backend. The backend
+        argument is used only for probes; normal submissions use the prepared backend.
         """
         try:
-            session = await adapter.run_sync(adapter._write_session)
+            session = (
+                await adapter.run_sync(adapter._session, adapter.WRITE_SCOPE)
+                if capability_probe
+                else await adapter.run_sync(adapter._write_session)
+            )
             principal = await adapter.run_sync(adapter._draft_principal, session)
+            if capability_probe:
+                return adapter._capability_probe(
+                    mcp, "submit_product", principal, mode, draft_backend
+                )
             return await adapter.product_pipeline.submit(
                 principal,
                 session.wiki_cookies,
@@ -133,7 +154,7 @@ def register_tools(mcp):
             return {
                 "published": False,
                 "outcome": "permission_denied",
-                "error_code": "oauth_or_wiki_session_denied",
+                "error_code": adapter._permission_error_code(),
                 "preparation_id": preparation_id,
             }
         except (adapter.WikiApiError, adapter.ApiError, adapter.sqlite3.Error) as exc:
@@ -149,14 +170,26 @@ def register_tools(mcp):
             }
 
     @mcp.tool(title="Read a product submission checkpoint", annotations=adapter.READ_ONLY)
-    def get_product_submission(preparation_id: str, idempotency_key: str) -> dict:
+    def get_product_submission(
+        preparation_id: str,
+        idempotency_key: str,
+        capability_probe: bool = False,
+        mode: Literal["draft", "publish"] = "draft",
+        draft_backend: Literal["legacy", "mediawiki"] = "legacy",
+    ) -> dict:
         """Read the stored result of the SAME submission after an uncertain delivery.
 
         Owner/account scoped; never submits, renews a lease or creates a draft.
         A missing result is not proof that a remote wiki write did not occur.
+        capability_probe=true reads identity/contract without looking up a submission;
+        use empty preparation_id/idempotency_key and the intended mode/backend.
         """
         session = adapter._session()
         principal = adapter._draft_principal(session)
+        if capability_probe:
+            return adapter._capability_probe(
+                mcp, "get_product_submission", principal, mode, draft_backend
+            )
         return adapter.product_pipeline.submission_result(
             principal, preparation_id, idempotency_key
         )
@@ -234,6 +267,8 @@ def register_tools(mcp):
         """
         session = adapter._session()
         principal = adapter._draft_principal(session)
+        from app.plugin.diagnostics import REQUIRED_AUTOMATION_TOOLS
+
         return {
             **adapter._runtime_diagnostics(mcp),
             "work_contract_version": adapter.work_service.CONTRACT_VERSION,
@@ -242,7 +277,8 @@ def register_tools(mcp):
             "profile": {"username": session.username, **principal.profile()},
             "max_items_per_run": adapter.settings.WORK_MAX_ITEMS_PER_RUN,
             "lease_seconds": adapter.settings.WORK_LEASE_SEC,
-            "required_tools": ["prepare_product", "submit_product"],
+            "required_tools": REQUIRED_AUTOMATION_TOOLS,
+            "preflight": "Once per host session call get_profile with the host's actual tool inventory, mode and draft_backend; then capability_probe=true on every required tool. Stop on mismatch or insufficient_scope; refresh definitions/reconnect. Never infer callability from this server list.",
             "steps": [
                 "prepare_product for the explicit product; reuse run_key after a lost response",
                 "research every applicable schema infobox_research target, follow up gaps, and write; reuse checkpoints",

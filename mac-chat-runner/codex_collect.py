@@ -25,6 +25,7 @@ from pathlib import Path
 CONTRACT = "2026-10-24.1"
 IDENTITY = ("category", "manufacturer", "model")
 PROMPT_VERSION = "2026-10-25.1"
+REQUIRED_TOOLS = ("prepare_product", "submit_product", "get_product_submission")
 MODEL = "gpt-6.1-sol"
 
 
@@ -755,6 +756,13 @@ class CollectionRunner:
                         job["profile"] = {"account_id": account, "wiki_id": wiki}
                         job["username"] = data.get("username")
                         job["profile_verified"] = True
+                        job["capability_preflight"] = data.get("preflight")
+                        job["tool_contract_hash"] = data.get("tool_contract_hash")
+                if args.get("capability_probe") is True:
+                    if completed and tool in REQUIRED_TOOLS:
+                        job.setdefault("capability_probes", {})[tool] = data
+                    self.save()
+                    return
                 if tool == "prepare_product" and completed and job.get("product"):
                     profile = (self.state.get("preflight") or {}).get("profile") or {}
                     product_id = data.get("product_id") or (
@@ -860,13 +868,24 @@ class CollectionRunner:
         local = self.engine.local_preflight()
         probe = {"session_id": None, "submissions": []}
         directory = self.root / "preflight" / str(uuid.uuid4())
+        contract = {
+            "mode": self.state["mode"],
+            "draft_backend": self.state.get("draft_backend") or "legacy",
+        }
         prompt = (
+            f"PREFLIGHT_CONTRACT={json.dumps(contract)}\n"
             "Preflight only. Do not modify repository or wiki data. Call the connected "
-            "sffwiki get_profile read tool to verify authenticated wiki access, including account_id and wiki_id. Confirm "
-            "prepare_product and submit_product are available. Do not research products, "
-            "prepare, submit, publish, use schedules or other agents. Return JSON outcome "
-            "'ready' only when account is authenticated and tools are available; otherwise "
-            "'blocked', reason with concrete issue, photo_status='not_applicable'."
+            "sffwiki get_profile with client_tools equal to the SFFWiki names ACTUALLY exposed "
+            "by this host session, plus the mode/draft_backend above. Never copy the server tools "
+            "list as client inventory. If preflight.ready is false, stop and report its errors. "
+            "Then actually call prepare_product, submit_product and get_product_submission with "
+            "capability_probe=true. These probes perform no storage or publication. For prepare "
+            "use empty category/manufacturer/model/run_key and publication_intent=mode; for the "
+            "other two use empty preparation_id/idempotency_key and mode=mode. Every probe must "
+            "use draft_backend above. No non-probe prepare/submit, research, schedules or agents. "
+            "Return JSON outcome 'ready' only after all probes succeed with the same account, "
+            "wiki, tool_contract_hash, mode and backend; otherwise 'blocked', concrete reason, "
+            "photo_status='not_applicable'."
         )
         code = self.engine.invoke(
             directory,
@@ -876,9 +895,45 @@ class CollectionRunner:
             preflight=True,
         )
         final = self._final(directory)
-        if code or not probe.get("profile_verified") or final.get("outcome") != "ready":
+        preflight = probe.get("capability_preflight") or {}
+        probes = probe.get("capability_probes") or {}
+        expected = {
+            **(probe.get("profile") or {}),
+            **contract,
+            "tool_contract_hash": probe.get("tool_contract_hash"),
+            "capability_probe": True,
+            "mutated": False,
+            "outcome": "ready",
+        }
+        verified = (
+            preflight.get("ready") is True
+            and isinstance(expected["tool_contract_hash"], str)
+            and len(expected["tool_contract_hash"]) == 64
+            and all(
+                preflight.get(k) == expected[k]
+                for k in (
+                    "account_id",
+                    "wiki_id",
+                    "mode",
+                    "draft_backend",
+                    "tool_contract_hash",
+                )
+            )
+            and all(
+                probes.get(tool, {}).get("tool") == tool
+                and all(probes[tool].get(k) == v for k, v in expected.items())
+                for tool in REQUIRED_TOOLS
+            )
+        )
+        if (
+            code
+            or not probe.get("profile_verified")
+            or not verified
+            or final.get("outcome") != "ready"
+        ):
             self.state["halt_reason"] = self.state["halt_reason"] or (
-                f"Preflight failed (exit={code}): {final.get('reason', 'no verified MCP profile')}"
+                f"Preflight failed (exit={code}; errors={preflight.get('error_codes', [])}): "
+                f"{final.get('reason') or 'tool_definition_mismatch: actual capability probes required; refresh definitions/reconnect SFFWiki'}"
             )
             self.stop.set()
             self.save()
@@ -911,6 +966,9 @@ class CollectionRunner:
         self.state["preflight"] = local | {
             "wiki_profile_verified": True,
             "profile": probe["profile"],
+            "capability_probes_verified": True,
+            "tool_contract_hash": expected["tool_contract_hash"],
+            **contract,
         }
         self.save()
         return True

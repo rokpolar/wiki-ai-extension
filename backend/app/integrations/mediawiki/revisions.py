@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
-from app.integrations.mediawiki.urls import page_url
+from app.integrations.mediawiki.urls import page_url, with_query
 
 # 위키 세션이 만료됐거나 다른 계정으로 바뀌었을 때 MediaWiki가 돌려주는 오류 코드
 _ASSERT_FAILURES = frozenset({"assertuserfailed", "assertnameduserfailed"})
@@ -38,7 +38,8 @@ def get_page_snapshot(
     target = {"revids": revision_id} if revision_id is not None else {"titles": page_title}
     payload = api.get(
         action="query",
-        prop="revisions",
+        prop="revisions|info",
+        inprop="url",
         **target,
         rvprop="ids|timestamp|content",
         rvslots="main",
@@ -64,7 +65,7 @@ def get_page_snapshot(
         revision_id=int(revision["revid"]) if revision.get("revid") is not None else None,
         revision_timestamp=revision.get("timestamp"),
         wikitext=content,
-        url=page_url(title),
+        url=with_query(page.get("fullurl") or page_url(title), oldid=revision_id),
         page_id=page.get("pageid"),
     )
 
@@ -166,7 +167,10 @@ def find_published_revision(
                         revision["revid"],
                         revision.get("timestamp"),
                         text,
-                        page_url(page.get("title") or draft["page_title"]),
+                        with_query(
+                            page_url(page.get("title") or draft["page_title"]),
+                            oldid=revision["revid"],
+                        ),
                         page.get("pageid"),
                     )
         continuation = payload.get("continue") or {}

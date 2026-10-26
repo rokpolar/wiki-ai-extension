@@ -467,4 +467,7 @@ def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) 
                         (bound["product_id"], draft["owner"]),
                     ).fetchone(),
                 )
+        from app.plugin.publication_history import remember
+
+        remember(conn, draft["draft_id"], draft["owner"], bound, revision_id)
     return publication

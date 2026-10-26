@@ -232,6 +232,7 @@ _IMAGE_COLUMNS = {
 
 
 def initialize(conn):
+    from app.plugin import publication_history
     from app.plugin.publication_store import initialize as initialize_publication
     from app.plugin.store import _migrate_pipeline
 
@@ -255,6 +256,7 @@ def initialize(conn):
     )
     _migrate_pipeline(conn)
     initialize_publication(conn)
+    publication_history.initialize(conn)
     conn.commit()
 
 

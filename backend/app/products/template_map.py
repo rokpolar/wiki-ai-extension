@@ -59,9 +59,9 @@ def extra_facts(product: dict) -> list[dict[str, str]]:
     if product.get("model_number"):
         facts.append({"name": "모델번호", "value": product["model_number"]})
     extra = product.get("extra_specs") or {}
-    for name in ("power_connector", "outputs", "fans", "slot_width", "memory_clock", "thickness"):
-        if extra.get(name):
-            facts.append({"name": name, "value": extra[name]})
+    for name, value in extra.items():
+        if value:
+            facts.append({"name": name, "value": value})
     return facts
 
 
@@ -87,6 +87,8 @@ def map_product_to_template(product: dict, template_name: str) -> dict:
         missing = [
             name for name in template_params(category) if name != "사진" and name not in fields
         ]
+    if not any(key not in {"이름", "제조사"} for key in fields) and not extra_facts(product):
+        warnings.append("no_mapped_specs: 이름 등 제품 식별 정보만 추출됨; 원문 사양을 확인하세요.")
     return {
         "title": product.get("product_name"),
         "template_name": template_name,
@@ -96,4 +98,8 @@ def map_product_to_template(product: dict, template_name: str) -> dict:
         "warnings": warnings,
         "source_urls": [product.get("source_url")] if product.get("source_url") else [],
         "image_candidates": list(product.get("images") or []),
+        "extraction_status": product.get("extraction_status", "partial"),
+        "structured_extraction_status": product.get("structured_extraction_status", "unknown"),
+        "spec_candidates": product.get("spec_candidates", []),
+        "next_actions": product.get("next_actions", []),
     }

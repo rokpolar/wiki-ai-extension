@@ -57,6 +57,9 @@ class FakeEngine:
     ):
         directory.mkdir(parents=True, exist_ok=True)
         if preflight:
+            contract = json.loads(prompt.split("\n", 1)[0].split("=", 1)[1])
+            identity = {"account_id": "account-1", "wiki_id": "https://wiki.test"}
+            checked = {**identity, **contract, "tool_contract_hash": "a" * 64}
             on_event(
                 tool(
                     "get_profile",
@@ -64,9 +67,25 @@ class FakeEngine:
                         "username": "TestUser",
                         "account_id": "account-1",
                         "wiki_id": "https://wiki.test",
+                        "tool_contract_hash": "a" * 64,
+                        "preflight": {**checked, "ready": True},
                     },
                 )
             )
+            for name in collect.REQUIRED_TOOLS:
+                on_event(
+                    tool(
+                        name,
+                        {
+                            **checked,
+                            "tool": name,
+                            "capability_probe": True,
+                            "mutated": False,
+                            "outcome": "ready",
+                        },
+                        {"capability_probe": True},
+                    )
+                )
             collect.atomic_json(
                 directory / "final.json",
                 {
@@ -233,7 +252,9 @@ class MultipleDeliveries(FakeEngine):
 
         def split(event):
             on_event(event)
-            if event.get("item", {}).get("tool") != "submit_product":
+            if event.get("item", {}).get("tool") != "submit_product" or event.get(
+                "item", {}
+            ).get("arguments", {}).get("capability_probe"):
                 return
             self.first_result = collect.tool_payload(event["item"])
             self.first_args = event["item"]["arguments"]
@@ -375,6 +396,39 @@ class CollectionTests(unittest.TestCase):
         self.assertIn("not authenticated", report["halt_reason"])
         self.assertFalse(runner.engine.calls)
 
+    def test_preflight_requires_actual_matching_probes_even_when_model_says_ready(self):
+        for fault in ("missing", "mode", "tool_contract_hash", "account_id"):
+            with self.subTest(fault=fault):
+
+                class InvalidProbe(FakeEngine):
+                    def invoke(
+                        inner, directory, prompt, session_id, on_event, **kwargs
+                    ):
+                        def corrupt(event):
+                            item = event.get("item", {})
+                            if (
+                                kwargs.get("preflight")
+                                and item.get("tool") == "submit_product"
+                            ):
+                                if fault == "missing":
+                                    return
+                                payload = collect.tool_payload(item)
+                                payload[fault] = "other"
+                                event = tool(item["tool"], payload, item["arguments"])
+                            on_event(event)
+
+                        return super().invoke(
+                            directory, prompt, session_id, corrupt, **kwargs
+                        )
+
+                runner = self.runner(InvalidProbe())
+                runner.root = self.workspace / fault
+                runner.setup(self.products[:1])
+                report = runner.run()
+                self.assertEqual(report["counts"], {"pending": 1})
+                self.assertFalse(runner.engine.calls)
+                self.assertIn("tool_definition_mismatch", report["halt_reason"])
+
     def test_server_auth_failure_detected_but_source_text_is_not_an_error(self):
         bad = {
             "type": "item.completed",
@@ -470,7 +524,9 @@ class CollectionTests(unittest.TestCase):
                     ):
                         def corrupt(event):
                             item = event.get("item", {})
-                            if item.get("tool") == "submit_product":
+                            if item.get("tool") == "submit_product" and not item.get(
+                                "arguments", {}
+                            ).get("capability_probe"):
                                 payload = collect.tool_payload(item)
                                 payload["receipt"][field] = "other"
                                 event = tool(
@@ -501,9 +557,23 @@ class CollectionTests(unittest.TestCase):
             def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
                 def change(event):
                     if event.get("item", {}).get("tool") == "get_profile":
+                        payload = collect.tool_payload(event["item"])
+                        payload["account_id"] = payload["preflight"]["account_id"] = (
+                            "other"
+                        )
                         event = tool(
                             "get_profile",
-                            {"account_id": "other", "wiki_id": "https://wiki.test"},
+                            payload,
+                        )
+                    elif (
+                        event.get("item", {})
+                        .get("arguments", {})
+                        .get("capability_probe")
+                    ):
+                        payload = collect.tool_payload(event["item"])
+                        payload["account_id"] = "other"
+                        event = tool(
+                            event["item"]["tool"], payload, event["item"]["arguments"]
                         )
                     on_event(event)
 
@@ -565,7 +635,11 @@ class CollectionTests(unittest.TestCase):
         class Lost(FakeEngine):
             def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
                 def lose(event):
-                    if event.get("item", {}).get("tool") == "submit_product":
+                    if event.get("item", {}).get(
+                        "tool"
+                    ) == "submit_product" and not event.get("item", {}).get(
+                        "arguments", {}
+                    ).get("capability_probe"):
                         item = dict(event["item"], status="in_progress", result={})
                         on_event({"type": "item.started", "item": item})
                         raise collect.InvocationTimeout("response_lost")
@@ -616,7 +690,11 @@ class CollectionTests(unittest.TestCase):
                     return 0
 
                 def underspecify(event):
-                    if event.get("item", {}).get("tool") == "submit_product":
+                    if event.get("item", {}).get(
+                        "tool"
+                    ) == "submit_product" and not event.get("item", {}).get(
+                        "arguments", {}
+                    ).get("capability_probe"):
                         inner.original = collect.tool_payload(event["item"])
                         inner.args = event["item"]["arguments"]
                         old = {
@@ -645,7 +723,11 @@ class CollectionTests(unittest.TestCase):
             def invoke(inner, directory, prompt, session_id, on_event, **kwargs):
                 def duplicate(event):
                     on_event(event)
-                    if event.get("item", {}).get("tool") == "submit_product":
+                    if event.get("item", {}).get(
+                        "tool"
+                    ) == "submit_product" and not event.get("item", {}).get(
+                        "arguments", {}
+                    ).get("capability_probe"):
                         on_event(event)
 
                 return super(Duplicate, inner).invoke(
@@ -670,7 +752,11 @@ class CollectionTests(unittest.TestCase):
                         inner, directory, prompt, session_id, on_event, **kwargs
                     ):
                         def invalid(event):
-                            if event.get("item", {}).get("tool") == "submit_product":
+                            if event.get("item", {}).get(
+                                "tool"
+                            ) == "submit_product" and not event.get("item", {}).get(
+                                "arguments", {}
+                            ).get("capability_probe"):
                                 payload = collect.tool_payload(event["item"])
                                 payload["revision_id"] = payload["receipt"][
                                     "revision_id"
@@ -850,7 +936,11 @@ class CollectionTests(unittest.TestCase):
                         inner, directory, prompt, session_id, on_event, **kwargs
                     ):
                         def invalid(event):
-                            if event.get("item", {}).get("tool") == "prepare_product":
+                            if event.get("item", {}).get(
+                                "tool"
+                            ) == "prepare_product" and not event.get("item", {}).get(
+                                "arguments", {}
+                            ).get("capability_probe"):
                                 if skip:
                                     return
                                 payload = collect.tool_payload(event["item"])
@@ -1007,7 +1097,11 @@ class CollectionTests(unittest.TestCase):
                 time.sleep(0.4)
 
                 def underspecify(event):
-                    if event.get("item", {}).get("tool") == "submit_product":
+                    if event.get("item", {}).get(
+                        "tool"
+                    ) == "submit_product" and not event.get("item", {}).get(
+                        "arguments", {}
+                    ).get("capability_probe"):
                         payload = collect.tool_payload(event["item"])
                         payload.pop("receipt")
                         event = tool(
@@ -1082,7 +1176,9 @@ class CollectionTests(unittest.TestCase):
             real_sync(fd)
 
         def observe(event):
-            if event.get("item", {}).get("tool") == "submit_product":
+            if event.get("item", {}).get("tool") == "submit_product" and not event.get(
+                "item", {}
+            ).get("arguments", {}).get("capability_probe"):
                 self.assertTrue(barriers)
                 self.assertIn("durable-key", (directory / "events.jsonl").read_text())
                 callbacks.append(event)

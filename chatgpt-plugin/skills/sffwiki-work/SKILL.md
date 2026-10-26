@@ -36,6 +36,16 @@ provisioned before publishing HDD documents.
 
 ## Two-call product flow
 
+0. Once per host session, call `get_profile(client_tools=<the actual host-exposed
+   SFFWiki tool names>, mode=<fixed draft/publish>, draft_backend=<fixed backend>)`.
+   Never copy `get_profile.tools` into the client inventory. If `preflight.ready`
+   is false, stop and report its error codes; refresh tool definitions or reconnect
+   with read/write scope as indicated. Then actually call `prepare_product`,
+   `submit_product`, and `get_product_submission` with `capability_probe=true`.
+   Supply empty required identity/keys, the same mode/backend (prepare uses
+   `publication_intent`). These probes save nothing. Require matching account,
+   wiki and `tool_contract_hash` in all successful responses before starting work.
+   Model prose or a server-advertised tool list alone does not establish callability.
 1. Call `prepare_product(category, manufacturer, model, run_key, publication_intent, draft_backend="mediawiki")`
    for the explicit product. Set publication_intent="publish" for an authorized collection
    run or "draft" for an explicit draft request; keep that value on every retry/resume. Reuse one run_key across this invocation and retain preparation_id.
@@ -45,7 +55,7 @@ provisioned before publishing HDD documents.
    researched Record/body content instead.
    It returns account, duplicate matches, the current wiki text/revision, saved
    checkpoints and contract `2026-10-24.1`. Policy is included once per run, schema
-   once per category. Do not separately call get_profile, workflow, policy, schema,
+   once per category. After the session preflight, do not separately repeat get_profile, workflow, policy, schema,
    matching or status tools when the response already contains that information.
    A lost preparation response uses the same arguments; include_contract=true only
    if the contract itself was lost. If the required tools/contract are missing,

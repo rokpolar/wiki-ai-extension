@@ -22,3 +22,5 @@ OpenSearch는 기본적으로 `docker exec opensearch curl`로 컨테이너 내�
 필터 갱신은 loopback의 `POST /api/refresh`에만 보냅니다. 보호된 operations.conf의 `FILTER_REFRESH_TOKEN`을 필터 backend `.env`와 일치시키세요. `filter-refresh.sh`는 권한 0600 임시 curl 설정 파일로 Bearer 토큰을 전달하므로 argv·로그에 토큰을 넣지 않습니다. 일부 그룹 실패 또는 완료 수 불일치는 exit 1입니다. 기존 분당 cron과 서버 측 갱신 제한은 유지합니다.
 
 `nginx-main-routes.conf.example`은 기존 위키 server 블록 안에 넣을 경로 예시입니다. 공개 필터 refresh를 차단하고 일반 로그인 본문을 16KiB로 제한합니다. 전용 MCP 호스트에는 `nginx-chatgpt-plugin.conf.example`의 OAuth 로그인 16KiB 제한과 스트리밍 프록시 설정을 적용합니다. 실제 nginx 설정 검사·서비스 reload·배포는 별도 운영 작업입니다.
+
+같은 예시의 `location = /index.php`는 기존 `/index.php/` prefix 프록시의 자동 슬래시 redirect를 막습니다. 위키 upstream 이름은 운영 설정에 맞추고, `proxy_pass`에 URI를 덧붙이지 않아 `title`, `action`, `oldid` 쿼리를 그대로 전달합니다. 적용 후 한글·공백·괄호·이름공간과 지정 revision 링크를 확인합니다.

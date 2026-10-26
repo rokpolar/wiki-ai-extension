@@ -127,9 +127,14 @@ def context(owner, item_id, run_id):
         "draft": draft,
         "product_link": store.draft_product(row["draft_id"], owner) if draft else None,
         "completion": store.get_completion(row["draft_id"], owner) if draft else None,
-        "publication": store.get_publication(row["draft_id"]) if draft else None,
+        "publication": _publication(owner, row["draft_id"]),
         "publish_attempt": dict(attempts) if attempts else None,
     }
+
+
+def _publication(owner, draft_id):
+    publication = store.get_publication(draft_id) if draft_id else None
+    return publication if publication and publication["owner"] == owner else None
 
 
 def _next_states(row):

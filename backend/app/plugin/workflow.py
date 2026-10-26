@@ -90,16 +90,18 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
         ],
         "next_actions": ["complete_product_draft"] if candidates else ["save_wiki_draft"],
     }
-    published = [d for d in drafts if d["status"] == "published" and d["published_revision_id"]]
-    result["publications"] = [
-        {
-            "draft_id": d["draft_id"],
-            "content_hash": d["content_hash"],
-            "record_hash": d["record_hash"],
-            "published_revision_id": d["published_revision_id"],
-        }
-        for d in published
-    ]
+    from app.plugin.publication_history import for_product
+
+    published = for_product(owner, product_id)
+    result["publications"] = published
+    current_publication = next(
+        (
+            p
+            for p in published
+            if record["record_hash"] in {p["record_hash"], p["settled_record_hash"]}
+        ),
+        None,
+    )
     if len(candidates) > 1:
         result.update(
             state="ambiguous",
@@ -107,12 +109,12 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
             candidate_draft_ids=[d["draft_id"] for d in candidates],
         )
         return result
-    if not candidates and published:
+    if not candidates and current_publication:
         result.update(
             state="published",
             last_successful_step="published",
             outcome="published",
-            publication=store.get_publication(published[0]["draft_id"]),
+            publication=current_publication,
             next_actions=["get_wiki_page before preparing another edit"],
         )
         return result

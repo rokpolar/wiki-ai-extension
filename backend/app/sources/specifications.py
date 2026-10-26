@@ -13,6 +13,23 @@ from app.sources.readable import _limited_text
 MAX_ROWS = 200
 MAX_TABLES = 40
 
+_ALIASES = {
+    "fan": {
+        "size": ["Frame Size", "Fan Size"],
+        "bearing": ["Bearing Type"],
+        "speed_modes": ["Speed", "Max. Speed", "Fan Speed"],
+        "max_airflow": ["Max. Airflow", "Air Flow"],
+        "max_pressure": ["Max. Static Pressure", "Max. Air Pressure", "Static Pressure"],
+        "max_noise": ["Max. Noise Level", "Max. Sound Level", "Noise Level"],
+        "connector": ["PWM Connector"],
+    },
+}
+_UNITS = re.compile(
+    r"(?<![A-Za-z])(?:mm\s*H\s*[₂2]\s*O|(?:Inch|in)\s*H\s*[₂2]\s*O|"
+    r"[mM][³3]/[hH]|dB\(A\)|dBA|RPM|CFM|MT/s|Gbps|Mbps|MHz|GHz|mAh|Wh|"
+    r"mm|cm|kg|mg|GB|TB|MB|°C|℃|W|V|A|L|g)(?![A-Za-z])"
+)
+
 
 @lru_cache(maxsize=1)
 def _field_index():
@@ -22,7 +39,7 @@ def _field_index():
     for category, definition in CATEGORIES.items():
         for section in ("fields", "configurations"):
             for name, spec in definition.get(section, {}).items():
-                names = [name, spec.get("param") or ""]
+                names = [name, spec.get("param") or "", *_ALIASES.get(category, {}).get(name, [])]
                 for label in names:
                     key = re.sub(r"[^a-z0-9가-힣]", "", label.casefold())
                     if key:
@@ -38,10 +55,7 @@ def _field_suggestions(label):
 
 def candidate_metadata(label, value):
     """Keep a literal unit token; this is evidence, never a converted fact."""
-    units = re.findall(
-        r"(?<![A-Za-z])(?:mm|cm|kg|mg|MHz|GHz|MT/s|Gbps|Mbps|mAh|Wh|W|V|A|GB|TB|MB|L|g|°C|℃)(?![A-Za-z])",
-        value,
-    )
+    units = _UNITS.findall(value)
     return {"field_suggestions": _field_suggestions(label), "raw_units": list(dict.fromkeys(units))}
 
 
@@ -90,12 +104,56 @@ def _title(node):
     return _text(heading) if heading else ""
 
 
+def _block_rows(parent):
+    """Read repeated label/value columns, including a unit widget in the label cell."""
+    cells = [c for c in parent.find_all(recursive=False)[: MAX_ROWS * 5] if _text(c)]
+    if len(cells) < 2:
+        return None
+    headings = [c if c.name in {"h3", "h4", "h5"} else c.find(["h3", "h4", "h5"]) for c in cells]
+    if not any(headings) or any(len(c.find_all(["h3", "h4", "h5"])) > 1 for c in cells):
+        return None
+    rows, units, headers = [], [], []
+    i = 0
+    while i < len(cells) and headings[i] and _text(cells[i]) == _text(headings[i]):
+        headers.append(_text(headings[i]))
+        i += 1
+    # Multiple consecutive headings describe columns; a single heading starts a key/value row.
+    if len(headers) > 1:
+        rows.append(["", *headers])
+        units.append("")
+    else:
+        i = 0
+    while i < len(cells):
+        if not headings[i]:
+            return None
+        label = _text(headings[i])
+        literal = _limited_text(cells[i], 2048, separator="")[0]
+        unit = literal[len(label) :].strip() if literal.startswith(label) else ""
+        # Extra non-unit text in the label cell is ambiguous, not a unit.
+        if unit and not _UNITS.fullmatch(unit):
+            return None
+        i += 1
+        values = []
+        while i < len(cells) and not headings[i]:
+            values.append(_text(cells[i]))
+            i += 1
+        if (
+            not values
+            or (len(values) == 1 and _UNITS.fullmatch(values[0]))
+            or (len(headers) > 1 and len(values) != len(headers))
+        ):
+            return None
+        rows.append([label, *values])
+        units.append(unit)
+    return (rows, units, len(headers) > 1) if rows else None
+
+
 def extract_specifications(html: str, url: str) -> dict:
     soup = BeautifulSoup(html, "html.parser")
     tables, candidates, warnings = [], [], []
     truncated = False
 
-    def add(rows, title, kind, grid=None, properties=None):
+    def add(rows, title, kind, grid=None, properties=None, units=None, column_headers=False):
         nonlocal truncated
         if len(tables) >= MAX_TABLES:
             truncated = True
@@ -106,6 +164,9 @@ def extract_specifications(html: str, url: str) -> dict:
         )
         headers = []
         for ri, row in enumerate(rows):
+            if column_headers and ri == 0:
+                headers = row
+                continue
             if len(row) < 2 or not row[0]:
                 continue
             if grid and all(cell["header"] for cell in grid[ri]):
@@ -118,6 +179,9 @@ def extract_specifications(html: str, url: str) -> dict:
             for ci, value in enumerate(row[1:], 1):
                 if not value:
                     continue
+                unit = units[ri] if units else ""
+                column = headers[ci] if ci < len(headers) else None
+                mode = bool(column and re.search(r"profile|mode|모드", title, re.I))
                 candidates.append(
                     {
                         "raw_label": row[0],
@@ -128,8 +192,15 @@ def extract_specifications(html: str, url: str) -> dict:
                             if properties and ri < len(properties)
                             else {}
                         ),
-                        **candidate_metadata(row[0], value),
-                        "model_column": headers[ci] if ci < len(headers) else None,
+                        **candidate_metadata(row[0], value + (" " + unit if unit else "")),
+                        "raw_unit_cell": unit or None,
+                        "model_column": column,
+                        "scope": {
+                            "kind": "mode" if mode else "model_or_configuration",
+                            "name": column,
+                        }
+                        if column
+                        else None,
                         "requires_review": len(row) > 2,
                         "locator": {"url": url, "table_id": tid, "row": ri, "column": ci},
                         "method": kind,
@@ -155,13 +226,35 @@ def extract_specifications(html: str, url: str) -> dict:
                 rows.append([_text(dt), _text(dd)])
         if rows:
             add(rows, _title(dl), "definition_list")
-    for parent in soup.select('[class*="spec"], [class*="attribute"], [role="table"]')[:MAX_TABLES]:
+    block_parents = {}
+    for marker in soup.select('[class*="spec"], [class*="attribute"], [role="table"]')[:400]:
+        # A nested label widget may be several wrappers below the repeated columns.
+        for parent in [marker, *list(marker.parents)[:4]]:
+            if parent.name in {"div", "section", "article"}:
+                block_parents[id(parent)] = parent
+    recognized = []
+    for parent in block_parents.values():
+        if parent.name in {"table", "dl"} or parent.find(["table", "dl"]):
+            continue
+        blocks = _block_rows(parent)
+        if blocks:
+            recognized.append(parent)
+            rows, units, headers = blocks
+            add(rows, _title(parent), "key_value_blocks", units=units, column_headers=headers)
+    recognized_ids = {id(p) for p in recognized}
+    for parent in block_parents.values():
+        if id(parent) in recognized_ids or any(id(p) in recognized_ids for p in parent.parents):
+            continue
         if parent.name in {"table", "dl"} or parent.find(["table", "dl"]):
             continue
         rows = []
         for row in parent.find_all(recursive=False)[:MAX_ROWS]:
             cells = row.find_all(recursive=False)
-            if len(cells) == 2 and all(_text(c) for c in cells):
+            if (
+                len(cells) == 2
+                and all(_text(c) for c in cells)
+                and not _UNITS.fullmatch(_text(cells[1]))
+            ):
                 rows.append([_text(c) for c in cells])
         if rows:
             add(rows, _title(parent), "key_value_blocks")
@@ -295,10 +388,18 @@ def extract_specifications(html: str, url: str) -> dict:
     truncated = truncated or len(candidates) > 2000
     if truncated:
         warnings.append("specification_limits_reached")
+    if not candidates:
+        warnings.append("no_structured_specs")
     return {
         "spec_tables": tables,
         "spec_candidates": candidates[:2000],
         "warnings": warnings,
         "claim_verification": "unverified",
         "truncated": truncated,
+        "structured_extraction_status": "candidates_found" if candidates else "empty",
+        "next_actions": []
+        if candidates
+        else [
+            "inspect source text or use start_source_extraction for rendered HTML/PDF/image evidence"
+        ],
     }

@@ -27,7 +27,7 @@ python3 automation/run.py codex --run-dir outputs/codex-trial --resume
 
 Web는 `--seed` Excel도 지원한다. 경로를 바꾸기 전 전송 중인 작업을 중단하고 서버 결과를 확인한다. Web 장부의 pending 제품은 `mac-chat-runner/export_work.py --state ... --output ...`으로 이관한다. 이 파일은 원래 mode·run_key·계정·저장 방식을 유지한다. 불확실한 전송은 다른 실행기로 새 작업을 만들지 않는다. 같은 제품·run_key의 `prepare_product`는 기존 서버 preparation을 반환한다.
 
-`prepare_product(..., publication_intent="draft"|"publish", draft_backend="mediawiki") → submit_product`가 공통 계약이다. 모드와 저장 방식은 실행 중에 바꿀 수 없다. 원격 MCP 서버는 하나이며 등록 모듈은 `wiki_read_tools`, `source_tools`, `document_tools`, `automation_tools`로 나눈다. 기존 도구 이름·입력은 유지한다. prepare에만 선택 입력 draft_backend를 추가했다.
+`prepare_product(..., publication_intent="draft"|"publish", draft_backend="mediawiki") → submit_product`가 공통 계약이다. 모드와 저장 방식은 실행 중에 바꿀 수 없다. 원격 MCP 서버는 하나이며 등록 모듈은 `wiki_read_tools`, `source_tools`, `document_tools`, `automation_tools`로 나눈다. 기존 도구 이름·입력은 호환되며 새 사전 점검 입력은 선택 사항이다.
 
 Firefox는 final marker의 submission 참조로 읽기 전용 `/automation/submission-receipt`를 호출한다. prepare가 발급한 불투명 토큰은 해당 preparation의 제출 결과만 읽는다. 계정·제품·모드·run_key·게시 revision을 대조하며 본문·출처·다른 초안 조회나 쓰기는 허용하지 않는다. 토큰은 진단 로그에서 가린다. 이 경로는 nginx에서도 MCP 프로세스로 연결해야 한다.
 
@@ -71,3 +71,16 @@ docker compose up -d source_worker
 7. 필터의 CARGO_PRODUCT_INDEX=true를 활성화한다. 문제가 있으면 false로 기본 위키 목록 조회를 유지한다. 기존 DB·초안·이력과 검증 자료를 삭제하지 않는다.
 
 이 변경은 새 예약과 유료 모델 API를 추가하지 않는다.
+
+## 0.12.0 감사 후속 수정
+
+- 호스트 세션 시작 시 `get_profile(client_tools=실제 노출 목록, mode=고정 모드, draft_backend=고정 저장 방식)`을 호출한다. `expected_tool_contract_hash`로 저장된 정의와 비교할 수 있다. `tool_definition_mismatch`, `insufficient_scope`, 실행 계약 누락을 구분한다. 서버 광고 목록은 클라이언트 노출 증거로 사용하지 않는다. 수집 worker·위키 제품 조회 도구의 노출 여부도 별도로 반환한다.
+- `prepare_product`, `submit_product`, `get_product_submission`의 `capability_probe=true`를 실제 호출해 같은 계정·위키·모드·저장 방식·도구 계약 hash를 확인한다. 필수 식별자/키는 빈 문자열을 쓰고 prepare의 모드는 `publication_intent`로 전달한다. probe는 제품 배정·저장·게시를 하지 않는다. Codex 실행기는 세 호출의 도구 이벤트를 검사한다. Web·Work 지침도 같은 절차를 사용한다. 호스트 허용 목록·저장된 정의 자체는 서버 코드로 강제 갱신할 수 없으므로 재연결 후 실제 세션 확인이 필요하다.
+- `publication_products`는 게시 시점과 게시 직후 Record hash를 보관한다. 기존 게시 건은 일치하는 확정 attempt 또는 소유자 일치 초안 연결에서 이관하며, Record 본문과 게시 revision이 일치하는 과거 스냅샷이 있을 때만 게시 직후 hash를 복구한다. 제품/Work 조회는 삭제된 초안 본문에 의존하지 않는다. 새 Record 변경이나 새 초안은 과거 게시 이력과 구분한다.
+- `published_submission_receipts`는 확정 게시의 최소 receipt를 독립 보관한다. 본문·Preview·조사 자료는 복사하지 않는다. 기존 preparation/제출이 남아 있으면 원래 응답을 우선하고, 정리 후에는 보존 receipt를 계정 또는 기존 불투명 토큰으로 조회한다. 토큰은 hash만 보관한다. 정리 시 두 게시 메타데이터 표와 기존 publications/confirmed attempt를 보존해야 한다. 이미 삭제된 preparation/제출 키·토큰을 추측해 복원하지 않는다. 따라서 과거에 모두 삭제된 receipt 참조까지 새로 만들지는 않는다.
+- 문서 snapshot은 MediaWiki `info.fullurl`을 사용하고 지정 revision에는 `oldid`를 붙인다. 로컬 링크 fallback은 경로형이며 편집 URL은 쿼리를 별도 조립한다. `ops/nginx-main-routes.conf.example`의 정확한 `/index.php` 프록시를 운영에 적용해야 기존 쿼리형 링크도 고쳐진다. HTTP 200이어도 요청/최종/정식 URL의 MediaWiki 문서 제목이 다르면 자료 조회는 `target_title_mismatch`로 반환한다. 제목 변경/넘겨주기도 자동으로 같은 제품이라고 확정하지 않는다.
+- 실제 T30 제조사 HTML을 줄인 고정 fixture로 반복 div, 빈 머리글 칸, 단위 전용 위젯과 Advanced/Performance/Hybrid 열을 검사한다. 후보는 원문 값·단위·행·열과 mode scope를 유지한다. 범주 매핑 제안과 매핑되지 않은 사실도 반환하며 자동으로 모드별 최댓값을 합치지 않는다. 후보가 없으면 `no_structured_specs`와 다음 수집 경로를 반환하고, HTTP 성공·구조화 상태·템플릿 매핑 상태를 구분한다. JSON-LD 경고를 readable 결과로 덮어쓰지 않는다. 복합 단위를 먼저 인식하고 HTML 주석·비본문 노드는 작성 근거 텍스트에서 제외한다.
+
+이 수정의 로컬 회귀 검사는 운영 배포, nginx reload, 과거 DB 전체 감사 또는 세 호스트의 실제 모델 세션 검증을 대신하지 않는다. 해당 운영 수용 조건은 기존 이슈 #23에서 이어 확인한다.
+
+2026-10-26 검증: 감사 회귀·제품 제출·공용 초안·프로필·자료 추출·Codex 실행기 관련 7개 테스트 파일에서 157개 테스트와 29개 하위 사례가 통과했다. 변경 Python 파일의 Ruff 검사와 diff 공백 검사도 통과했다. 저장소 전체 테스트는 실행하지 않았다. 다운로드한 실제 제조사 HTML에서는 사양 후보 55개, 이 중 세 모드에 속하는 후보 24개를 반환했다. 이 수치는 제품 사실의 독립 검증이나 실제 모델 세션 실행 결과가 아니다.

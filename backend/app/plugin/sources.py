@@ -6,7 +6,13 @@ from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
 from app.sources.errors import fetch_failure, http_failure
-from app.sources.readable import bound_result, extract_readable, fetch_metadata, source_url
+from app.sources.readable import (
+    bound_result,
+    check_wiki_target,
+    extract_readable,
+    fetch_metadata,
+    source_url,
+)
 
 MIN_CHARS = 1000
 MAX_CHARS = 60000
@@ -73,8 +79,11 @@ def _fetch_page_text(url: str, max_chars: int = 30000) -> dict:
             "message": "PDF 링크입니다. HTML 본문으로 해석하지 않았습니다.",
             "retryable": False,
         }
-    return {
-        "success": True,
-        **metadata,
-        **extract_readable(result.text, result.url or target, max_chars),
-    }
+    return check_wiki_target(
+        target,
+        {
+            "success": True,
+            **metadata,
+            **extract_readable(result.text, result.url or target, max_chars),
+        },
+    )

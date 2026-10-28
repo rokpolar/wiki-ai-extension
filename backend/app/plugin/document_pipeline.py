@@ -2,6 +2,7 @@
 
 import json
 import time
+from datetime import UTC, datetime
 
 import anyio
 from mcp.shared.exceptions import MCPError, NoBackChannelError
@@ -54,6 +55,7 @@ def prepare(
         page_mode="edit" if snapshot.exists else "new",
         base_revision_id=snapshot.revision_id,
         existing_wikitext=snapshot.wikitext,
+        evidence_date=datetime.now(UTC).date().isoformat(),
         contract_version=WEB_DOCUMENT_CONTRACT_VERSION,
     )
     if publication_intent == "draft" and draft_backend == "mediawiki":
@@ -124,7 +126,13 @@ def validate(
             next_action="Read current article and prepare with a new run_key; retain the same task context.",
         )
     result = candidates.validate(
-        title, wikitext, snapshot, product=product, sources=sources, conflicts=conflicts
+        title,
+        wikitext,
+        snapshot,
+        product=product,
+        sources=sources,
+        conflicts=conflicts,
+        evidence_date=prepared.get("evidence_date") if prepared else None,
     )
     result.update(
         preparation_id=preparation_id or None,
@@ -241,7 +249,11 @@ def read_submission(principal, preparation_id, key):
         submission_id=row["submission_id"],
         published=row["state"] == "published",
         next_action=None
-        if row["state"] == "published"
+        if row["state"] in {"published", "draft_saved"}
+        else "Ask the returned questions in this conversation, reflect the answers, validate_document, then submit changed input with a NEW key."
+        if row["state"] == "needs_user_input"
+        else "Revise and validate_document, then submit the changed candidate with a NEW key."
+        if row["state"] == "needs_revision"
         else "Retry the SAME submit_document arguments to inspect/recover this attempt.",
     )
 

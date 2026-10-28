@@ -4,6 +4,11 @@
 
 ## 실행 경로
 
+아래 세 실행기는 명시적 제품 목록·고정 모드의 자동화 계약이다. 일반 ChatGPT Web 대화의
+문서 생성·수정은 [Web 공개 게시 흐름](web-document-publication.md)을 사용하며,
+`prepare_document → validate_document → submit_document → get_document_submission`으로
+검토용 Draft 없이 완료한다. Firefox 배치 실행의 기존 고정 모드와 Record 계약은 유지한다.
+
 | 경로 | 실행기 | 시작·중단·복구 |
 |---|---|---|
 | GPT Web | `automation/run.py web` → Firefox 일반 Chat | 로컬 장부를 만들고 확장 기능에서 시작·중단한다. 전송 결과는 서버 receipt와 대조한다. 불확실한 행은 재전송하지 않고 `--reconcile`로 먼저 조회한다. |

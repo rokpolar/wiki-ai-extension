@@ -171,11 +171,30 @@ def finish(row, result, state):
         conn.execute("BEGIN IMMEDIATE")
         changed = conn.execute(
             "UPDATE document_submissions SET state=?,result_json=?,updated_at=? "
-            "WHERE submission_id=? AND state=?",
-            (state, json.dumps(result), time.time(), row["submission_id"], row["state"]),
+            "WHERE submission_id=? AND state=? AND attempt_json IS ?",
+            (
+                state,
+                json.dumps(result),
+                time.time(),
+                row["submission_id"],
+                row["state"],
+                row.get("attempt_json"),
+            ),
         )
         if changed.rowcount and state not in {"publishing", "uncertain"}:
             release_target(conn, row["submission_id"])
+        if not changed.rowcount:
+            current = conn.execute(
+                "SELECT * FROM document_submissions WHERE submission_id=?", (row["submission_id"],)
+            ).fetchone()
+            if current["result_json"]:
+                return json.loads(current["result_json"])
+            return dict(
+                outcome=current["state"],
+                published=current["state"] == "published",
+                submission_id=row["submission_id"],
+                next_action="Recover the SAME submission; a newer attempt owns its state.",
+            )
     return result
 
 

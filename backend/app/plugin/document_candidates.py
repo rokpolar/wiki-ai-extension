@@ -3,6 +3,7 @@
 import difflib
 import json
 import re
+from copy import deepcopy
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -14,7 +15,7 @@ from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.plugin import store
 from app.plugin.drafts import content_hash
 from app.policy.validate import validate_draft
-from app.products.infobox import NON_SPEC_PARAMS, category_for_template
+from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
 from app.products.normalize import identity_key
 from app.products.projection import PARAMETER, infobox_projection
 from app.products.record import CORE_FIELDS, normalize_record
@@ -63,6 +64,10 @@ SPLIT = [
         "확인되지 않은 값을 빼고 다시 검증합니다. 제외는 사실 증명이 아닙니다.",
         "omit_claim",
     ),
+]
+CORE_CONFLICT_CHOICES = [
+    SPLIT[0],
+    choice("근거를 더 확인", "모델·출처 충돌을 해결할 때까지 게시하지 않습니다.", "research_more"),
 ]
 COMPOSITE_PARAMS = {"메모리", "크기", "읽기/쓰기 속도", "코어/스레드"}
 
@@ -114,12 +119,10 @@ def _fact(text, spec):
         return {"value": text}
     condition = ""
     context = re.fullmatch(r"(.*?)\s+\(([^()]*)\)", text)
-    if context and kind not in {"dimensions", "price", "warranty"}:
+    if context and kind not in {"dimensions", "price", "warranty", "list"}:
         text, condition = context.groups()
     result = {}
     if kind in {"quantity", "integer"}:
-        if len(re.findall(NUMBER, text)) != 1:
-            raise ValueError("여러 값을 최댓값으로 합치지 않습니다. 조건이나 구성별로 나누세요.")
         m = re.fullmatch(rf"({NUMBER})\s*{re.escape(spec.get('unit', ''))}", text)
         if not m:
             raise ValueError("값과 정확한 단위를 써 주세요.")
@@ -194,7 +197,7 @@ def _fact(text, spec):
     return result
 
 
-def _sources(inputs, product):
+def _sources(inputs, product, evidence_date=None):
     sources, errors = [], []
     seen = set()
     for raw in inputs:
@@ -261,7 +264,7 @@ def _sources(inputs, product):
                     source_ids=[sid],
                 )
             )
-        source.setdefault("checked_at", datetime.now(UTC).date().isoformat())
+        source.setdefault("checked_at", evidence_date or datetime.now(UTC).date().isoformat())
         source.setdefault("locator", "사용자 제공 자료" if kind == "user_provided" else "본문 근거")
         source.setdefault("read_status", "client_reported")
         if product:
@@ -271,17 +274,35 @@ def _sources(inputs, product):
 
 
 def _ids(sources, target):
-    return [s["source_id"] for s in sources if target in s["targets"] or "document" in s["targets"]]
+    return [
+        s["source_id"]
+        for s in sources
+        if target in s.get("targets", []) or "document" in s.get("targets", [])
+    ]
 
 
 def _cited(fragment, sources):
     found = []
     for tag in fragment.filter_tags(matches=lambda node: str(node.tag).strip().casefold() == "ref"):
-        blob = f"{tag.contents} {tag.attributes}"
+        name = next(
+            (
+                str(attr.value).strip()
+                for attr in tag.attributes
+                if str(attr.name).strip().casefold() == "name"
+            ),
+            "",
+        )
+        content = str(tag.contents or "")
+        urls = {
+            str(link.url).strip()
+            for link in mwparserfromhell.parse(content).filter_external_links()
+        }
         for source in sources:
             evidence = source.get("evidence") or ""
             if source.get("source_id") and (
-                source["source_id"] in blob or (evidence and evidence in blob)
+                source["source_id"] == name
+                or (source.get("url") and source["url"] in urls)
+                or (evidence and evidence in content)
             ):
                 found.append(source["source_id"])
     return found
@@ -294,7 +315,46 @@ def _linked(sources, target, raw=""):
     return list(dict.fromkeys(ids))
 
 
-def _product(code, node, category, identity, sources, conflicts):
+def _public_sources(record, params):
+    """Publish citation identity, not raw user material or private research notes."""
+    used = set()
+
+    def collect(value):
+        if isinstance(value, dict):
+            used.update(value.get("source_ids", []))
+            for child in value.values():
+                collect(child)
+        elif isinstance(value, list):
+            for child in value:
+                collect(child)
+
+    for key in ("fields", "configurations", "skus", "revisions"):
+        collect(record.get(key, {}))
+    visible = "; ".join(
+        f"{key}: {_plain(value)}" for key, value in params.items() if key != PARAMETER
+    )
+    public = []
+    for source in record["sources"]:
+        if source["source_id"] not in used:
+            continue
+        entry = {
+            key: source[key] for key in ("source_id", "kind", "url", "checked_at") if key in source
+        }
+        entry["applies_to"] = {
+            key: value
+            for key, value in source["applies_to"].items()
+            if key in {"model", "hardware_revision", "variant"}
+        }
+        entry["locator"] = (
+            "사용자 제공 자료" if source["kind"] == "user_provided" else source["locator"]
+        )
+        if source["kind"] == "user_provided":
+            entry["evidence"] = visible
+        public.append(entry)
+    return public
+
+
+def _product(code, node, category, identity, sources, conflicts, baseline=None):
     errors, questions, warnings = [], [], []
     params = {str(p.name).strip(): str(p.value).strip() for p in node.params}
     if len({str(p.name).strip() for p in node.params}) != len(node.params):
@@ -468,7 +528,20 @@ def _product(code, node, category, identity, sources, conflicts):
                         )
                     )
                 else:
-                    configs[name] = config
+                    scope = (name, config["condition"])
+                    previous = configs.get(scope, {})
+                    for key in previous.keys() & config.keys() - {"name", "condition"}:
+                        if previous[key] != config[key]:
+                            questions.append(
+                                ask(
+                                    "configuration_spec_conflict",
+                                    "같은 구성·조건의 사양이 충돌합니다.",
+                                    "구성·조건 또는 출처를 어떻게 구분할까요?",
+                                    field=param,
+                                    choices=CORE_CONFLICT_CHOICES,
+                                )
+                            )
+                    configs[scope] = {**previous, **config}
             continue
         if not matches:
             if param in COMPOSITE_PARAMS:
@@ -502,7 +575,7 @@ def _product(code, node, category, identity, sources, conflicts):
                             "같은 사양의 값이 다릅니다.",
                             "출처의 모델·버전·조건 중 어떤 차이인지 확인해 주세요.",
                             field=param,
-                            choices=SPLIT,
+                            choices=CORE_CONFLICT_CHOICES,
                         )
                     )
                 fields[key] = fact
@@ -532,6 +605,83 @@ def _product(code, node, category, identity, sources, conflicts):
         "sources": sources,
         "source_conflicts": normalized_conflicts,
     }
+    if baseline:
+        # Only inherit typed data from the actual compared wiki revision, never from an
+        # arbitrary candidate's hidden JSON. Reparse every visible parameter above.
+        inherited = deepcopy(baseline)
+        visible_paths = {
+            path for target in research_targets(category) for path in target["record_paths"]
+        }
+        for key, fact in inherited["fields"].items():
+            if "fields." + key not in visible_paths:
+                record["fields"].setdefault(key, fact)
+        for old in inherited["configurations"]:
+            scope = (old["name"], old.get("condition", ""))
+            current = configs.get(scope)
+            if current:
+                for key, fact in old.items():
+                    if (
+                        key not in {"name", "condition"}
+                        and "configurations[]." + key not in visible_paths
+                    ):
+                        current.setdefault(key, fact)
+        from app.products.wiki_record import _json
+
+        proposed = _json(params.get(PARAMETER), {})
+        record["revisions"] = (
+            proposed.get("revisions", inherited.get("revisions", []))
+            if isinstance(proposed, dict)
+            else inherited.get("revisions", [])
+        )
+        if isinstance(record["revisions"], list):
+            retained = {
+                v.get("name")
+                for v in record["revisions"]
+                if isinstance(v, dict) and isinstance(v.get("name"), str)
+            }
+            for version in inherited.get("revisions", []):
+                if version["name"] not in retained and _section_text(code, version["name"]):
+                    errors.append(
+                        issue(
+                            "version_facts_removed",
+                            "본문에 남은 버전의 구조화 사양을 삭제하지 말고 함께 유지하세요.",
+                            field="section:" + version["name"],
+                        )
+                    )
+        # Root assertions must not collapse distinct version-specific values.
+        for key in record["fields"]:
+            alternatives = [
+                v["fields"][key]
+                for v in inherited.get("revisions", [])
+                if key in v.get("fields", {})
+            ]
+            if (
+                alternatives
+                and key not in inherited["fields"]
+                and any(f != alternatives[0] for f in alternatives[1:])
+            ):
+                questions.append(
+                    ask(
+                        "mixed_revision_infobox",
+                        "서로 다른 버전 사양을 공통 값으로 넣을 수 없습니다.",
+                        "공통 사양과 버전별 사양을 어떻게 구분할까요?",
+                        field=key,
+                        choices=CORE_CONFLICT_CHOICES,
+                    )
+                )
+        existing = {s["source_id"]: s for s in record["sources"]}
+        for source in inherited["sources"]:
+            current = existing.get(source["source_id"])
+            if current is None:
+                record["sources"].append(source)
+            elif any(current.get(key) != source.get(key) for key in ("kind", "url", "applies_to")):
+                errors.append(
+                    issue(
+                        "source_id_rebound",
+                        "기존 출처 ID를 다른 근거에 재사용하지 마세요.",
+                        source_ids=[source["source_id"]],
+                    )
+                )
     normalized = normalize_record(record)
     for error in normalized["errors"]:
         if error["code"] in {"official_spec_conflict", "model_conflict", "revision_conflict"}:
@@ -542,7 +692,7 @@ def _product(code, node, category, identity, sources, conflicts):
                     "출처의 모델·버전·조건과 서술 범위를 확인해 주세요.",
                     field=error.get("field", error.get("path", "")),
                     source_ids=error.get("source_ids", []),
-                    choices=SPLIT,
+                    choices=CORE_CONFLICT_CHOICES,
                 )
             )
         else:
@@ -558,15 +708,26 @@ def _product(code, node, category, identity, sources, conflicts):
                 clean["fields"],
                 clean["configurations"],
                 {k: v for k, v in params.items() if k != PARAMETER},
-                sources=clean["sources"],
+                sources=_public_sources(clean, params),
                 skus=skus,
+                revisions=clean.get("revisions", []),
                 identity=identity,
             ),
         )
     return record, errors, questions, warnings
 
 
-def validate(title, text, snapshot, *, product=None, sources=None, conflicts=None):
+def _section_text(parsed, title):
+    return [
+        str(section)
+        for section in parsed.get_sections(include_lead=False, flat=True)
+        if section.filter_headings() and str(section.filter_headings()[0].title).strip() == title
+    ]
+
+
+def validate(
+    title, text, snapshot, *, product=None, sources=None, conflicts=None, evidence_date=None
+):
     mainspace(snapshot, title)
     code = mwparserfromhell.parse(text or "")
     before = mwparserfromhell.parse(snapshot.wikitext or "")
@@ -620,8 +781,38 @@ def validate(title, text, snapshot, *, product=None, sources=None, conflicts=Non
         )
     is_product = bool(boxes or old_boxes or product)
     identity = product or {}
-    evidence, source_errors = _sources(sources or [], identity if is_product and identity else None)
+    evidence, source_errors = _sources(
+        sources or [], identity if is_product and identity else None, evidence_date
+    )
     errors.extend(source_errors)
+    if not is_product:
+        known_ids = {source["source_id"] for source in evidence}
+        for conflict in conflicts or []:
+            if (
+                not isinstance(conflict, dict)
+                or not isinstance(conflict.get("field"), str)
+                or not isinstance(conflict.get("details"), str)
+                or not isinstance(conflict.get("source_ids"), list)
+                or not conflict["source_ids"]
+                or any(
+                    not isinstance(sid, str) or sid not in known_ids
+                    for sid in conflict["source_ids"]
+                )
+            ):
+                errors.append(
+                    issue("invalid_conflict", "충돌 항목에 관련 필드와 실제 출처 ID를 연결하세요.")
+                )
+                continue
+            questions.append(
+                ask(
+                    "source_conflict",
+                    conflict["details"],
+                    "출처의 적용 조건과 서술 범위를 어떻게 구분할까요?",
+                    field=conflict["field"],
+                    source_ids=conflict["source_ids"],
+                    choices=CORE_CONFLICT_CHOICES,
+                )
+            )
     record = None
     template = image_param = templatedata = None
     if len(boxes) == 1:
@@ -629,7 +820,39 @@ def validate(title, text, snapshot, *, product=None, sources=None, conflicts=Non
         template = CATEGORIES[category]["template"]
         templatedata = get_template_data(template)
         image_param = find_representative_image_param(templatedata)
-        record, e, q, w = _product(code, node, category, identity, evidence, conflicts or [])
+        baseline = None
+        if len(old_boxes) == 1 and old_boxes[0][1] == category and identity:
+            from app.products.wiki_record import read
+
+            prior = read(snapshot, {**identity, "category": category})
+            if prior["projection_valid"]:
+                baseline = prior["record"]
+                # Reconcile changed version sections instead of retaining stale hidden facts.
+                for version in baseline.get("revisions", []):
+                    from app.products.wiki_record import _json
+
+                    proposed = _json(
+                        str(node.get(PARAMETER).value) if node.has(PARAMETER) else "", {}
+                    )
+                    unchanged_facts = (
+                        not isinstance(proposed, dict)
+                        or proposed.get("revisions", baseline["revisions"]) == baseline["revisions"]
+                    )
+                    if (
+                        _section_text(code, version["name"])
+                        != _section_text(before, version["name"])
+                        and unchanged_facts
+                    ):
+                        errors.append(
+                            issue(
+                                "version_facts_need_reconciliation",
+                                "변경한 버전 본문과 인포박스 정규화 사양.revisions를 근거에 맞춰 함께 갱신한 뒤 재검증하세요.",
+                                field="section:" + version["name"],
+                            )
+                        )
+        record, e, q, w = _product(
+            code, node, category, identity, evidence, conflicts or [], baseline
+        )
         errors.extend(e)
         questions.extend(q)
         warnings.extend(w)

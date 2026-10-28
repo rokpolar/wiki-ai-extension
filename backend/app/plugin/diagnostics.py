@@ -10,7 +10,12 @@ import hashlib
 import json
 import os
 
-from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION, SERVER_VERSION
+from app.core.versions import (
+    EDITORIAL_POLICY_VERSION,
+    PRODUCT_SCHEMA_VERSION,
+    SERVER_VERSION,
+    WEB_DOCUMENT_CONTRACT_VERSION,
+)
 
 REQUIRED_AUTOMATION_TOOLS = ["prepare_product", "submit_product", "get_product_submission"]
 
@@ -47,6 +52,7 @@ def capability_preflight(
         "error_codes": errors,
         "required_tools": required,
         "execution_path": execution_path,
+        **({"contract_version": WEB_DOCUMENT_CONTRACT_VERSION} if execution_path == "web" else {}),
         "missing_tools": missing if client_tools is not None else None,
         "optional_features": {
             feature: {
@@ -67,7 +73,9 @@ def capability_preflight(
         "wiki_id": identity["wiki_id"],
         "mode": mode,
         "draft_backend": draft_backend,
-        "visibility": "public" if draft_backend == "mediawiki" else "private",
+        "visibility": "public"
+        if draft_backend == "mediawiki" or execution_path == "web" and mode == "publish"
+        else "private",
         "next_actions": [
             "Refresh tool definitions; reconnect SFFWiki with wiki:read and wiki:write if definitions/scopes remain stale. Do not start product work until actual capability_probe calls succeed."
         ]
@@ -106,5 +114,6 @@ def runtime_diagnostics(tool_names: list[str], contracts: list[dict] | None = No
         ).hexdigest(),
         "editorial_policy_version": EDITORIAL_POLICY_VERSION,
         "product_schema_version": PRODUCT_SCHEMA_VERSION,
+        "web_document_contract_version": WEB_DOCUMENT_CONTRACT_VERSION,
         "tools": sorted(tool_names),
     }

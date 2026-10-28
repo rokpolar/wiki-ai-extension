@@ -173,6 +173,14 @@ class WikiSession(BaseModel):
     is_admin: bool = False
 
 
+class ConnectedProfile(BaseModel):
+    """ChatGPT connection identity; richer diagnostics remain in get_profile."""
+
+    model_config = {"extra": "forbid"}
+    id: str = Field(min_length=1, pattern=r"\S")
+    name: str
+
+
 # ─── 호출자 확인 ─────────────────────────────────────────────────────────────
 
 
@@ -322,7 +330,19 @@ def register_tools(mcp: MCPServer) -> None:
     document_tools.register_tools(mcp)
     automation_tools.register_tools(mcp)
 
-    @mcp.tool(title="SFFWiki profile", annotations=READ_ONLY, meta={"openai/profile": True})
+    @mcp.tool(
+        title="SFFWiki connected account", annotations=READ_ONLY, meta={"openai/profile": True}
+    )
+    def get_connected_profile() -> ConnectedProfile:
+        """Read the connected account's stable opaque profile ID. No credentials are returned.
+
+        This ID is unchanged across token refresh, reconnection and account display changes.
+        """
+        session = _session()
+        identity = _profile_identity(session)
+        return ConnectedProfile(id=identity["account_id"], name=session.username)
+
+    @mcp.tool(title="SFFWiki profile", annotations=READ_ONLY)
     def get_profile(
         client_tools: list[str] | None = None,
         expected_tool_contract_hash: str = "",

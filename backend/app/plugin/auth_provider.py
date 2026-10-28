@@ -13,7 +13,7 @@ import hashlib
 import json
 import secrets
 import time
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from mcp.server.auth.provider import (
     AccessToken,
@@ -31,6 +31,7 @@ from app.core import keys
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.redis import get_redis
+from app.plugin import oauth_sessions
 from app.plugin.request_log import note
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups_async
 from app.services.auth import fetch_user_groups, is_approved, wiki_clientlogin
@@ -202,9 +203,51 @@ class WikiOAuthProvider(
         groups = fetch_user_groups(login.username, login.cookies)
         if not is_approved(groups):
             raise PermissionError("승인된 SFFWiki 계정만 플러그인에 연결할 수 있습니다.")
+        pending = _get(tx_key)
+        if not pending:
+            raise ValueError(LOGIN_EXPIRED_MESSAGE)
+        session_id = oauth_sessions.create(
+            pending["client_id"],
+            login.username,
+            login.cookies,
+            scopes=pending["scopes"],
+            redirect_uri=pending["redirect_uri"],
+        )
+        return self._complete_login(transaction, login.username, session_id)
+
+    def complete_remembered_login(self, transaction: str, session_id: str) -> str | None:
+        """Reuse only this browser's prior consent to the SAME client/callback/scopes."""
+        pending = self.login_transaction(transaction)
+        if not pending or not session_id or len(session_id) > 128:
+            return None
+        payload = {"wiki_session_id": session_id, "wiki_username": ""}
+        raw = get_redis().get(oauth_sessions._key(session_id))
+        remembered = _load(raw)
+        if (
+            not remembered
+            or remembered.get("client_id") != pending["client_id"]
+            or remembered.get("redirect_uri") != pending["redirect_uri"]
+            or remembered.get("authorized_scopes") is None
+            or not set(pending["scopes"]).issubset(remembered["authorized_scopes"])
+        ):
+            return None
+        payload["wiki_username"] = remembered["username"]
+        try:
+            oauth_sessions.validate(payload, pending["client_id"])
+        except WikiSessionRejected:
+            return None
+        oauth_sessions.extend(session_id)
+        return self._complete_login(transaction, remembered["username"], session_id)
+
+    def browser_session_for_redirect(self, redirect_uri: str) -> str | None:
+        code = parse_qs(urlsplit(redirect_uri).query).get("code", [""])[0]
+        payload = _get(keys.plugin_oauth_code(_digest(code))) if code else None
+        return payload.get("wiki_session_id") if payload else None
+
+    def _complete_login(self, transaction: str, username: str, session_id: str) -> str:
         # 비밀번호를 틀리면 같은 화면에서 다시 시도할 수 있게, 로그인이 성공한 뒤에 소비한다.
         # 동시에 두 번 성공해도 authorization code는 하나만 만들어진다.
-        payload = _take(tx_key)
+        payload = _take(keys.plugin_oauth_transaction(_digest(transaction)))
         if not payload:
             raise ValueError(LOGIN_EXPIRED_MESSAGE)
 
@@ -218,15 +261,15 @@ class WikiOAuthProvider(
             redirect_uri=AnyUrl(payload["redirect_uri"]),
             redirect_uri_provided_explicitly=payload["redirect_uri_provided_explicitly"],
             resource=payload["resource"],
-            subject=login.username,
+            subject=username,
         )
         _put(
             keys.plugin_oauth_code(_digest(code_value)),
             settings.PLUGIN_AUTH_CODE_TTL_SEC,
             {
                 "code": code.model_dump(mode="json"),
-                "wiki_username": login.username,
-                "wiki_cookies": login.cookies,
+                "wiki_username": username,
+                "wiki_session_id": session_id,
             },
         )
         return construct_redirect_uri(
@@ -256,6 +299,7 @@ class WikiOAuthProvider(
         resource: str | None,
         subject: str,
         wiki_cookies: dict,
+        wiki_session_id: str = "",
     ) -> tuple[str, AccessToken]:
         token = "sff_at_" + secrets.token_urlsafe(32)
         access = AccessToken(
@@ -273,7 +317,11 @@ class WikiOAuthProvider(
             {
                 "access": access.model_dump(mode="json"),
                 "wiki_username": subject,
-                "wiki_cookies": wiki_cookies,
+                **(
+                    {"wiki_session_id": wiki_session_id}
+                    if wiki_session_id
+                    else {"wiki_cookies": wiki_cookies}
+                ),
             },
         )
         return token, access
@@ -286,6 +334,7 @@ class WikiOAuthProvider(
         resource: str | None,
         subject: str,
         wiki_cookies: dict,
+        wiki_session_id: str = "",
     ) -> tuple[str, RefreshToken]:
         token = "sff_rt_" + secrets.token_urlsafe(32)
         refresh = RefreshToken(
@@ -302,7 +351,11 @@ class WikiOAuthProvider(
             {
                 "refresh": refresh.model_dump(mode="json"),
                 "wiki_username": subject,
-                "wiki_cookies": wiki_cookies,
+                **(
+                    {"wiki_session_id": wiki_session_id}
+                    if wiki_session_id
+                    else {"wiki_cookies": wiki_cookies}
+                ),
                 "resource": resource or settings.plugin_resource_url,
             },
         )
@@ -316,15 +369,21 @@ class WikiOAuthProvider(
         resource: str | None,
         subject: str,
         wiki_cookies: dict,
+        wiki_session_id: str = "",
     ) -> OAuthToken:
         """같은 위키 세션에 묶인 access/refresh 토큰 쌍을 발급한다."""
         self._keep_client(client_id)
+        if wiki_session_id:
+            oauth_sessions.extend(wiki_session_id)
+        else:
+            wiki_session_id = oauth_sessions.create(client_id, subject, wiki_cookies)
         grant = {
             "client_id": client_id,
             "scopes": scopes,
             "resource": resource,
             "subject": subject,
             "wiki_cookies": wiki_cookies,
+            "wiki_session_id": wiki_session_id,
         }
         access_token, _ = self._mint_access_token(**grant)
         refresh_token, _ = self._mint_refresh_token(**grant)
@@ -351,9 +410,17 @@ class WikiOAuthProvider(
             raise TokenError(
                 error="invalid_target", error_description="authorization code resource mismatch"
             )
-        username = payload["wiki_username"]
-        cookies = payload["wiki_cookies"]
-        await _require_live_session(username, cookies)
+        if payload.get("wiki_session_id"):
+            try:
+                session = await run_sync(
+                    oauth_sessions.validate, payload, authorization_code.client_id
+                )
+            except WikiSessionRejected as exc:
+                raise TokenError(error="invalid_grant", error_description=str(exc)) from exc
+            username, cookies = session["username"], session["wiki_cookies"]
+        else:
+            username, cookies = payload["wiki_username"], payload["wiki_cookies"]
+            await _require_live_session(username, cookies)
 
         return await run_sync(
             lambda: self._issue_token_pair(
@@ -362,6 +429,7 @@ class WikiOAuthProvider(
                 resource=authorization_code.resource,
                 subject=username,
                 wiki_cookies=cookies,
+                wiki_session_id=payload.get("wiki_session_id", ""),
             )
         )
 
@@ -385,7 +453,8 @@ class WikiOAuthProvider(
         scopes: list[str],
     ) -> OAuthToken:
         client_id = client.client_id or refresh_token.client_id
-        payload = await run_sync(_take, keys.plugin_oauth_refresh(_digest(refresh_token.token)))
+        key = keys.plugin_oauth_refresh(_digest(refresh_token.token))
+        payload = await run_sync(_get, key)
         if not payload:
             raise TokenError(error="invalid_grant", error_description="refresh token expired")
         if payload.get("refresh", {}).get("client_id") != client_id:
@@ -393,8 +462,11 @@ class WikiOAuthProvider(
                 error="invalid_grant", error_description="refresh token belongs to another client"
             )
 
-        final_scopes = scopes or refresh_token.scopes
-        if any(scope not in refresh_token.scopes for scope in final_scopes):
+        stored_refresh = RefreshToken.model_validate(payload["refresh"])
+        if stored_refresh.expires_at and stored_refresh.expires_at <= _now():
+            raise TokenError(error="invalid_grant", error_description="refresh token expired")
+        final_scopes = scopes or stored_refresh.scopes
+        if any(scope not in stored_refresh.scopes for scope in final_scopes):
             raise TokenError(
                 error="invalid_scope", error_description="refresh token cannot gain new scopes"
             )
@@ -403,17 +475,25 @@ class WikiOAuthProvider(
             raise TokenError(
                 error="invalid_target", error_description="refresh token resource mismatch"
             )
-        username = payload["wiki_username"]
-        cookies = payload["wiki_cookies"]
-        await _require_live_session(username, cookies)
+        try:
+            session = await run_sync(oauth_sessions.validate, payload, client_id)
+        except WikiSessionRejected as exc:
+            await run_sync(get_redis().delete, key)
+            await run_sync(oauth_sessions.revoke, payload)
+            raise TokenError(error="invalid_grant", error_description=str(exc)) from exc
+        # Invalid scope/client requests or transient validation failures must not
+        # destroy a still-usable refresh credential. Consume only at rotation.
+        if not await run_sync(_take, key):
+            raise TokenError(error="invalid_grant", error_description="refresh token already used")
 
         return await run_sync(
             lambda: self._issue_token_pair(
                 client_id=client_id,
                 scopes=final_scopes,
                 resource=resource,
-                subject=username,
-                wiki_cookies=cookies,
+                subject=session["username"],
+                wiki_cookies=session["wiki_cookies"],
+                wiki_session_id=payload.get("wiki_session_id", ""),
             )
         )
 
@@ -438,28 +518,33 @@ class WikiOAuthProvider(
             )
             return None
         try:
-            await live_wiki_groups_async(payload["wiki_username"], payload["wiki_cookies"])
+            await run_sync(oauth_sessions.validate, payload, access.client_id)
         except WikiSessionRejected as exc:
             await run_sync(get_redis().delete, key)
+            await run_sync(oauth_sessions.revoke, payload)
             note("access_token", result="wiki_rejected", subject=access.subject, reason=str(exc))
             return None
         note("access_token", result="ok", subject=access.subject, scopes=access.scopes)
         return access
 
     async def revoke_token(self, token: AccessToken | RefreshToken) -> None:
-        if isinstance(token, RefreshToken):
-            await run_sync(get_redis().delete, keys.plugin_oauth_refresh(_digest(token.token)))
-        else:
-            await run_sync(get_redis().delete, keys.plugin_oauth_access(_digest(token.token)))
+        key = (
+            keys.plugin_oauth_refresh
+            if isinstance(token, RefreshToken)
+            else keys.plugin_oauth_access
+        )(_digest(token.token))
+        payload = await run_sync(_take, key)
+        if payload:
+            await run_sync(oauth_sessions.revoke, payload)
 
     def wiki_session_for_access_token(self, token: str) -> dict | None:
         payload = _get(keys.plugin_oauth_access(_digest(token)))
         if not payload:
             return None
-        return {
-            "username": payload["wiki_username"],
-            "wiki_cookies": payload["wiki_cookies"],
-        }
+        try:
+            return oauth_sessions.resolve(payload, payload["access"]["client_id"])
+        except WikiSessionRejected:
+            return None
 
 
 provider = WikiOAuthProvider()

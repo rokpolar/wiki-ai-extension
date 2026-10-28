@@ -73,7 +73,9 @@ def capability_preflight(
         ]
         if errors
         else [
-            "Call each required tool with capability_probe=true; confirm the same account, wiki, mode and tool_contract_hash."
+            "Call prepare_document, validate_document, submit_document and get_document_submission with capability_probe=true; confirm the same account, wiki, mode and tool_contract_hash."
+            if execution_path == "web"
+            else "Call prepare_product and submit_product with capability_probe=true; confirm the same account, mode, backend and tool_contract_hash."
         ],
     }
 

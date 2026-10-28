@@ -11,7 +11,7 @@
       "interface": {
         "displayName": "SFFWiki",
         "shortDescription": "Create and edit SFFWiki pages",
-        "longDescription": "Use the model running in ChatGPT or Codex to research and write SFFWiki articles. Ordinary Web writing publishes in the main namespace after unsaved validation. Explicit draft requests and frozen Work/Codex batch runs keep their existing draft or publish contract.",
+        "longDescription": "Use the model running in Codex or ChatGPT for research and drafting, then validate and save product drafts or requested publications through the connected user's SFFWiki account. Ordinary Web requests to create, write, or revise an article publish in namespace 0 after unsaved validation.",
         "developerName": "SFFWiki",
         "category": "Productivity",
         "capabilities": [
@@ -20,14 +20,15 @@
         ],
         "websiteURL": "https://sffwiki.org",
         "defaultPrompt": [
-          "Intel Core i5-12400 문서를 생성해줘.",
-          "이 안내 문서를 SFFWiki에 작성해줘.",
-          "이 문서를 검토만 해줘.",
-          "이 제품은 초안만 저장해줘.",
           "제품 목록을 병렬 조사하고 대표사진을 최대한 포함해 신규·기존 문서를 위키에 게시해줘.",
           "이 텍스트와 사진으로 SFFWiki 문서를 만들어줘.",
           "이 디시 글 링크로 SFFWiki 문서를 만들어줘.",
-          "이 디시 글의 내용을 기존 문서에서 맞는 섹션에 넣어줘."
+          "이 디시 글의 내용을 기존 문서에서 맞는 섹션에 넣어줘.",
+          "Intel Core i5-12400 문서를 생성해줘.",
+          "인텔 12세대 CPU들에 대해서 문서를 생성해봐.",
+          "이 안내 문서를 SFFWiki에 작성해줘.",
+          "이 문서는 초안만 저장해줘.",
+          "이 문서를 검토만 해줘."
         ]
       }
     }

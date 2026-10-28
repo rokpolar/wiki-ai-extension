@@ -26,7 +26,8 @@ def register_tools(mcp):
     ) -> dict:
         """Compatibility direct creation from infobox fields and MediaWiki wikitext.
 
-        Prefer save_wiki_draft and publish_wiki_draft for document work. Use this only
+        Web article writing uses prepare_document, validate_document and submit_document.
+        Existing Draft clients retain save_wiki_draft/publish_wiki_draft. Use this only
         for an explicitly requested direct write, never to publish a saved Draft or
         bypass its consent. This path does not complete any Draft or Work checkpoint.
 

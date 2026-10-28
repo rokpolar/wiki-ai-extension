@@ -28,6 +28,12 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
         if not wiki_title:
             raise ValueError("product_id or wiki_title is required")
         ids = store.product_ids_for_title(wiki_title, owner)
+        with store.connect() as conn:
+            web_ids = conn.execute(
+                "SELECT DISTINCT product_id FROM document_publications WHERE owner=? AND page_title=? AND product_id IS NOT NULL",
+                (owner, wiki_title),
+            ).fetchall()
+        ids = sorted(set(ids) | {row[0] for row in web_ids})
         if len(ids) != 1:
             return {
                 "state": "ambiguous" if ids else "not_started",
@@ -38,7 +44,21 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
             }
         product_id = ids[0]
     record = store.get_product_record(product_id, owner)
+    from app.plugin.publication_history import for_product
+
+    published = for_product(owner, product_id)
     if not record:
+        if published:
+            return dict(
+                product_id=product_id,
+                state="published",
+                outcome="published",
+                last_successful_step="published",
+                publications=published,
+                publication=published[0],
+                drafts=[],
+                next_actions=["get_wiki_page before preparing another edit"],
+            )
         return {
             "product_id": product_id,
             "state": "not_started",
@@ -90,15 +110,14 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
         ],
         "next_actions": ["complete_product_draft"] if candidates else ["save_wiki_draft"],
     }
-    from app.plugin.publication_history import for_product
-
-    published = for_product(owner, product_id)
     result["publications"] = published
     current_publication = next(
         (
             p
             for p in published
             if record["record_hash"] in {p["record_hash"], p["settled_record_hash"]}
+            or p.get("source") == "web_document"
+            and p["published_at"] >= record["updated_at"]
         ),
         None,
     )

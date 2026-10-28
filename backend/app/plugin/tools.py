@@ -323,6 +323,9 @@ def _permission_error_code():
 
 
 def register_tools(mcp: MCPServer) -> None:
+    from app.plugin import interactive_tools
+
+    interactive_tools.register_tools(mcp)
     from app.plugin import automation_tools, document_tools, source_tools, wiki_read_tools
 
     wiki_read_tools.register_tools(mcp)
@@ -348,10 +351,13 @@ def register_tools(mcp: MCPServer) -> None:
         expected_tool_contract_hash: str = "",
         mode: Literal["", "draft", "publish"] = "",
         draft_backend: Literal["", "legacy", "mediawiki"] = "",
+        execution_path: Literal["automation", "web"] = "automation",
     ) -> dict:
         """Read identity and contract. For preflight supply the current HOST tool inventory,
         never the server's advertised tools. The inventory is client-reported; actual
         capability_probe calls verify prepare/submit callability without saving data.
+        Web conversational article writing uses execution_path=web and its four document tools;
+        frozen Work/Codex/Firefox automation retains the default automation path and fixed mode.
         """
         session = _session()
         identity = _profile_identity(session)
@@ -386,5 +392,6 @@ def register_tools(mcp: MCPServer) -> None:
                 scopes=access.scopes if access else [],
                 mode=mode,
                 draft_backend=draft_backend,
+                execution_path=execution_path,
             ),
         }

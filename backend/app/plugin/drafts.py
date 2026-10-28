@@ -22,6 +22,38 @@ def content_hash(wikitext: str) -> str:
     return hashlib.sha256((wikitext or "").strip().encode()).hexdigest()
 
 
+def assess(
+    *,
+    owner: str,
+    wikitext: str,
+    template_name: str | None,
+    image_param: str | None,
+    mode: str,
+    base_wikitext: str,
+    templatedata: dict | None,
+    fields: dict | None,
+    related: list[dict] | None,
+    product_id: str = "",
+    edit_policy: str = "preserve",
+) -> dict:
+    """Validate a candidate without creating a Draft, Record, or wiki page."""
+    from app.products.linking import revision_document_warnings
+
+    record = store.get_product_record(product_id, owner) if product_id else None
+    return validate_draft(
+        wikitext,
+        template_name=template_name,
+        image_param=image_param,
+        mode=mode,
+        base_wikitext=base_wikitext,
+        related=related,
+        templatedata=templatedata,
+        fields=fields,
+        edit_policy=edit_policy,
+        extra_warnings=revision_document_warnings(wikitext, record["record"]) if record else None,
+    )
+
+
 def build_and_validate(
     *,
     owner: str,
@@ -45,20 +77,18 @@ def build_and_validate(
     expected_content_hash: str = "",
     edit_policy: str = "preserve",
 ) -> dict:
-    from app.products.linking import revision_document_warnings
-
-    record = store.get_product_record(product_id, owner) if product_id else None
-    validation = validate_draft(
-        wikitext,
+    validation = assess(
+        owner=owner,
+        wikitext=wikitext,
         template_name=template_name,
         image_param=image_param,
         mode=mode,
         base_wikitext=base_wikitext,
-        related=related,
         templatedata=templatedata,
         fields=fields,
+        related=related,
+        product_id=product_id,
         edit_policy=edit_policy,
-        extra_warnings=revision_document_warnings(wikitext, record["record"]) if record else None,
     )
     return store.save_draft(
         {
@@ -196,14 +226,10 @@ def publish(
     wiki_username: str,
     attempt: dict | None = None,
 ) -> dict:
-    from app.integrations.mediawiki.errors import WikiApiError
-    from app.plugin import publication_store
+    from app.plugin import publication_engine, publication_store
 
     if not attempt:
         raise ValueError("publication_attempt_required")
-    marker = f"[SFFWiki {attempt['attempt_id']}]"
-    prefix = summary.encode()[: 240 - len(marker.encode()) - 1].decode(errors="ignore")
-    summary = f"{prefix} {marker}"
     if draft.get("refs", {}).get("native_draft"):
         from app.plugin import wiki_drafts
 
@@ -211,36 +237,21 @@ def publish(
         source = draft["refs"]["native_draft"]
         # Preserve a permanent pointer without moving/deleting the shared draft.
         summary = f"초안 [[Special:PermanentLink/{source['revision_id']}]] {summary}"
-    try:
-        if draft["mode"] == "new":
-            snapshot = create_page(
-                draft["page_title"],
-                draft["wikitext"],
-                summary=summary,
-                wiki_cookies=wiki_cookies,
-                wiki_username=wiki_username,
-            )
-        else:
-            snapshot = update_page(
-                draft["page_title"],
-                draft["wikitext"],
-                base_revision_id=draft["base_revision_id"],
-                summary=summary,
-                wiki_cookies=wiki_cookies,
-                wiki_username=wiki_username,
-            )
-    except Exception:
-        # Only an approved attempt's exact revision can recover a lost response.
-        try:
-            reconciled = reconcile(draft, wiki_cookies=wiki_cookies, attempt=attempt)
-        except WikiApiError:
-            reconciled = None
-        if reconciled:
-            return reconciled
-        raise
-    if not snapshot.revision_id or content_hash(snapshot.wikitext) != draft["content_hash"]:
-        raise WikiApiError(
-            "게시 revision을 확인하지 못했습니다.", code="publication_unconfirmed", transient=True
+
+    def confirm(snapshot):
+        publication = publication_store.confirm(
+            draft, attempt, snapshot.revision_id, approval_source
         )
-    publication = publication_store.confirm(draft, attempt, snapshot.revision_id, approval_source)
-    return {"published": True, "already": False, **publication, "url": snapshot.url}
+        return {"published": True, "already": False, **publication, "url": snapshot.url}
+
+    return publication_engine.write_candidate(
+        draft,
+        attempt,
+        summary=summary,
+        cookies=wiki_cookies,
+        username=wiki_username,
+        confirm=confirm,
+        reconcile=lambda: reconcile(draft, wiki_cookies=wiki_cookies, attempt=attempt),
+        create=create_page,
+        update=update_page,
+    )

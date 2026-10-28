@@ -284,6 +284,8 @@ def active_attempt(draft_id: str, principal: DraftPrincipal) -> dict | None:
 
 
 def claim(draft: dict, principal: DraftPrincipal, approval: dict) -> tuple[dict, bool]:
+    from app.plugin.document_store import claim_target
+
     bound = binding(draft, principal)
     fingerprint = store.digest(bound)
     now = time.time()
@@ -297,6 +299,7 @@ def claim(draft: dict, principal: DraftPrincipal, approval: dict) -> tuple[dict,
             if old["account_id"] != principal.account_id or old["binding_hash"] != fingerprint:
                 raise ValueError("publication_binding_conflict")
             return dict(old), False
+        claim_target(conn, principal.wiki_id, draft["page_title"], draft["draft_id"])
         taken = conn.execute(
             "UPDATE draft_approvals SET status='consumed' WHERE approval_id=? AND account_id=? AND binding_hash=? AND status='approved' AND expires_at>?",
             (approval["approval_id"], principal.account_id, fingerprint, now),
@@ -374,8 +377,12 @@ def expire_claim(attempt: dict):
 
 
 def fail(attempt: dict, error_code: str, uncertain: bool):
+    from app.plugin.document_store import release_target
+
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        if not uncertain:
+            release_target(conn, attempt["draft_id"])
         conn.execute(
             "UPDATE draft_publish_attempts SET status=?,error_code=? WHERE attempt_id=? AND status!='confirmed'",
             ("uncertain" if uncertain else "failed", error_code, attempt["attempt_id"]),
@@ -394,6 +401,8 @@ def fail(attempt: dict, error_code: str, uncertain: bool):
 
 
 def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) -> dict:
+    from app.plugin.document_store import release_target
+
     if not isinstance(revision_id, int) or revision_id <= 0:
         raise ValueError("publication_unconfirmed")
     with store.connect() as conn:
@@ -470,4 +479,5 @@ def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) 
         from app.plugin.publication_history import remember
 
         remember(conn, draft["draft_id"], draft["owner"], bound, revision_id)
+        release_target(conn, draft["draft_id"])
     return publication

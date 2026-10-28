@@ -34,7 +34,14 @@ COMMON = {
 }
 SOURCE = {
     "type": "object",
-    "required": ["source_id", "url", "checked_at", "locator", "applies_to", "kind"],
+    "required": ["source_id", "checked_at", "locator", "applies_to", "kind"],
+    "allOf": [
+        {
+            "if": {"properties": {"kind": {"const": "user_provided"}}, "required": ["kind"]},
+            "then": {"required": ["evidence"], "properties": {"evidence": TEXT}},
+            "else": {"required": ["url"]},
+        }
+    ],
     "properties": {
         "source_id": TEXT,
         "url": TEXT,
@@ -397,8 +404,8 @@ def shape_errors(record, category):
 def source_errors(source, path):
     result = []
     try:
-        parsed = urlsplit(source["url"])
-        valid = (
+        parsed = urlsplit(source.get("url", ""))
+        valid = (source.get("kind") == "user_provided" and not source.get("url")) or (
             parsed.scheme in {"http", "https"}
             and parsed.hostname
             and not parsed.username

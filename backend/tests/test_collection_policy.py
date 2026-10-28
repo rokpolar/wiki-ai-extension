@@ -15,6 +15,9 @@ from app.products.schema import SOURCE_KINDS
 def test_sourced_cpu_does_not_require_official_or_sff_evidence(kind):
     record = example_record("cpu")
     record["sources"][0]["kind"] = kind
+    if kind == "user_provided":
+        record["sources"][0]["evidence"] = "사용자가 제공한 모델과 사양"
+        record["sources"][0].pop("url", None)
     result = normalize_record(record)
     assert result["ok"], result["errors"]
     assert result["infobox_fields"]["코어/스레드"] == "8 코어 / 16 스레드"

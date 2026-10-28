@@ -22,7 +22,9 @@ def register_tools(mcp):
         draft_backend: Literal["legacy", "mediawiki"] = "legacy",
         capability_probe: bool = False,
     ) -> dict:
-        """Prepare one explicit product: account, contract, duplicate search, current page and checkpoints.
+        """Prepare one explicit batch/Work/Codex product: account, contract, search, page and checkpoints.
+
+        Ordinary Web article requests use prepare_document and its unsaved validation flow instead.
 
         Prefer this over separate profile/policy/schema/matching/queue calls. Reuse run_key
         across this invocation; the policy and category schema are returned once per run.
@@ -97,8 +99,10 @@ def register_tools(mcp):
     ) -> dict:
         """Save Record/Draft, Preview, validate, optionally publish, and complete Work in one call.
 
-        Use mode=publish only for an explicit user request to write AND publish; mode=draft
-        for draft-only requests. Host write confirmation applies; no extra server consent or
+        This is the existing batch/Work/Codex contract; keep the run's explicit frozen mode.
+        Ordinary Web '문서를 생성/수정해줘' requests use prepare_document/validate_document/submit_document
+        with publish intent; no additional publish keyword is needed. Explicit drafts stay draft.
+        Host write confirmation applies; no extra server consent or
         preapproval. Each retry must retain preparation_id/idempotency_key and identical inputs.
         For new pages provide record and body_wikitext. Existing-page content submissions require
         full_wikitext preserving untouched content; body_wikitext alone is rejected.
@@ -282,7 +286,7 @@ def register_tools(mcp):
             "steps": [
                 "prepare_product for the explicit product; reuse run_key after a lost response",
                 "research every applicable schema infobox_research target, follow up gaps, and write; reuse checkpoints",
-                "submit_product(mode=publish) for an explicit publish request, otherwise mode=draft",
+                "use the frozen batch mode with submit_product; ordinary Web writing uses prepare_document/validate_document/submit_document",
                 "server saves, renews leases, advances states, verifies Preview, publishes and completes Work",
             ],
             "settled_states": sorted(adapter.work_service.SETTLED),

@@ -5,6 +5,40 @@ description: Process an explicitly supplied SFFWiki product list or existing ser
 
 # SFFWiki document work
 
+## Web conversational writing
+
+For ordinary ChatGPT Web requests, including “문서를 생성해줘”, “위키에 작성해줘”,
+“이 제품 문서를 만들어줘” and “이 문서를 수정해줘”, complete PUBLIC publication.
+An extra publish/public keyword is not required. Explicit “초안만/게시하지 마” means draft.
+Review, summary, source sharing, code changes and prompt-writing mean no storage/publication.
+Resolve ambiguous targets, model families, versions and counts in the current conversation;
+never pick a sample or subset without agreement.
+
+Preflight with get_profile(execution_path="web", client_tools=the ACTUAL host inventory,
+mode=the writing intent) and actually probe all four document tools. Use
+prepare_document(publication_intent="publish") → research/write complete infobox and body →
+validate_document without saving → fix errors or ask returned questions, choices and impacts in THIS conversation →
+revise/revalidate → submit_document(mode="publish") → get_document_submission.
+Keep the fixed intent/account/wiki/target through questions and retries. The article's infobox
+supplies product facts; no separate Product Record is required. General main-namespace articles
+use the same flow without product identity. Cargo is a derived post-publication index.
+Actual user-provided data is trusted evidence (kind=user_provided, actual supplied content,
+no invented URL); a user's narrative choice never verifies a product fact or image rights.
+
+ready/validation/HTTP success and draft_saved/draft_reported are not publication. Completion
+requires actual title/URL and positive revision in namespace 0. Publish must create no review
+Draft, public 초안: page or awaiting_approval item. Do not downgrade to draft on failure or send
+the user to a separate review screen. Host write confirmation and all source/image/revision
+checks remain. Ordinary edits preserve unrelated content. Content questions may use supported
+elicitation, otherwise normal chat; answers require a revised candidate and revalidation.
+Missing photos/optional specs/style warnings do not block. Recover uncertain writes with the SAME
+submission/key first; changed candidates use a new key after revalidation. Report each requested
+article as published, awaiting a concrete answer, or failed. Host evaluation must record real
+tool choices/arguments/questions/receipts; unit tests do not demonstrate model tool selection.
+
+The sections below apply to frozen automation jobs (including Firefox batch delivery),
+ChatGPT Work and Codex. Preserve their existing explicit modes and Record/Draft contracts.
+
 Use the connected SFFWiki remote MCP directly. The current Codex or Work model researches and writes; the server
 owns Record/Draft storage, Preview, queue progress, leases and publication evidence.
 GPT Web uses the Firefox adapter for ordinary Chat, GPT Work calls this MCP directly,

@@ -277,7 +277,7 @@ def prepare(
             "lease_seconds": settings.WORK_LEASE_SEC,
             "steps": [
                 "research every applicable schema infobox_research target, follow up missing specifications, then write",
-                "submit_product(mode=publish for an explicit publish request, otherwise draft)",
+                "submit_product with the frozen batch mode; ordinary Web writing uses prepare_document/validate_document/submit_document",
             ],
             "review_notes": "optional audit metadata; no SFF eligibility or per-issue explanation required",
         }

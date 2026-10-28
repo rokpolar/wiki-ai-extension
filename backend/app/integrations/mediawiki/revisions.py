@@ -29,6 +29,7 @@ class PageSnapshot:
     wikitext: str
     url: str
     page_id: int | None = None
+    namespace: int | None = 0
 
 
 def get_page_snapshot(
@@ -47,7 +48,15 @@ def get_page_snapshot(
     pages = payload.get("query", {}).get("pages", [])
     page = pages[0] if pages else {}
     if page.get("missing") is True or page.get("pageid") is None:
-        return PageSnapshot(page_title, False, None, None, "", page_url(page_title))
+        return PageSnapshot(
+            page.get("title") or page_title,
+            False,
+            None,
+            None,
+            "",
+            page_url(page_title),
+            namespace=page.get("ns"),
+        )
 
     revision = (page.get("revisions") or [{}])[0]
     if revision_id is not None and revision.get("revid") != revision_id:
@@ -67,6 +76,7 @@ def get_page_snapshot(
         wikitext=content,
         url=with_query(page.get("fullurl") or page_url(title), oldid=revision_id),
         page_id=page.get("pageid"),
+        namespace=page.get("ns"),
     )
 
 
@@ -127,7 +137,11 @@ def find_published_revision(
 ) -> PageSnapshot | None:
     """Recover only a revision carrying our approved attempt marker and verified author/content."""
     bound = json.loads(attempt["binding_json"])
-    if bound["draft_id"] != draft["draft_id"] or bound["content_hash"] != draft["content_hash"]:
+    if (
+        bound.get("subject_id", bound.get("draft_id"))
+        != draft.get("subject_id", draft.get("draft_id"))
+        or bound["content_hash"] != draft["content_hash"]
+    ):
         return None
     api = WikiApi(cookies=wiki_cookies, timeout=15)
     start = datetime.fromtimestamp(attempt["created_at"] - 2, UTC).isoformat()
@@ -172,6 +186,7 @@ def find_published_revision(
                             oldid=revision["revid"],
                         ),
                         page.get("pageid"),
+                        page.get("ns"),
                     )
         continuation = payload.get("continue") or {}
         if not continuation:

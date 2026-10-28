@@ -1,0 +1,227 @@
+"""ChatGPT Web article writing, separate from frozen automation contracts."""
+
+from typing import Literal
+
+from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
+from app.plugin import document_pipeline as pipeline
+from app.plugin import tools as adapter
+
+
+def failure(exc):
+    if isinstance(exc, PermissionError):
+        return dict(
+            outcome="permission_denied",
+            published=False,
+            error_code=adapter._permission_error_code(),
+        )
+    if isinstance(exc, (ValueError, KeyError, TypeError)):
+        return dict(
+            outcome="needs_revision",
+            published=False,
+            error_code=str(exc),
+            next_action="Correct the input or ask a concrete question in this conversation; never fall back to a draft.",
+        )
+    return dict(
+        outcome="blocked",
+        published=False,
+        error_code=exc.code.lower()
+        if isinstance(exc, adapter.ApiError)
+        else "wiki_unavailable"
+        if isinstance(exc, adapter.WikiApiError)
+        else "storage_error",
+    )
+
+
+def probe(mcp, principal, tool, mode):
+    return dict(
+        callable=True,
+        capability_probe=True,
+        tool=tool,
+        account_id=principal.account_id,
+        wiki_id=principal.wiki_id,
+        mode=mode,
+        contract_version=WEB_DOCUMENT_CONTRACT_VERSION,
+        tool_contract_hash=adapter._runtime_diagnostics(mcp)["tool_contract_hash"],
+        saved=False,
+        published=False,
+    )
+
+
+ERRORS = (
+    PermissionError,
+    ValueError,
+    KeyError,
+    TypeError,
+    adapter.ApiError,
+    adapter.WikiApiError,
+    adapter.sqlite3.Error,
+)
+
+
+def register_tools(mcp):
+    @mcp.tool(title="Prepare an interactive article", annotations=adapter.PREPARE_PRODUCT)
+    def prepare_document(
+        page_title: str,
+        run_key: str,
+        publication_intent: Literal["publish", "draft"],
+        product: dict | None = None,
+        draft_backend: Literal["legacy", "mediawiki"] = "legacy",
+        capability_probe: bool = False,
+    ) -> dict:
+        """Start Web article writing in main namespace (0), without creating a Draft or Work item.
+
+        In an ordinary Web conversation, '문서를 생성/작성/수정해줘' means publication_intent=publish;
+        no extra 'publish/공개' word is required. Explicit '초안만/게시하지 마' means draft.
+        Do NOT call for review, summary, source sharing, code changes or prompt-writing requests.
+        Resolve unclear targets/model ranges in the current conversation before preparing each article.
+        product={category,manufacturer,model,hardware_revision?,variant?} identifies a product;
+        omit it for general articles. Recognized product infoboxes still require product validation.
+        Intent, account/wiki and target remain fixed on resume. Reuse run_key for exact preparation retries;
+        a revision conflict needs a new run_key after reading/reconciling the latest article.
+        For draft requests legacy keeps a private draft; mediawiki explicitly creates a PUBLIC 초안: page.
+        Publish requests use an internal submission ledger and never create either type of draft.
+        capability_probe checks actual callability with empty title/run_key and performs no storage.
+        """
+        try:
+            session = adapter._session(adapter.WRITE_SCOPE)
+            principal = adapter._draft_principal(session)
+            if capability_probe:
+                return probe(mcp, principal, "prepare_document", publication_intent)
+            return pipeline.prepare(
+                principal,
+                session.wiki_cookies,
+                page_title,
+                run_key,
+                publication_intent,
+                product=product,
+                draft_backend=draft_backend,
+            )
+        except ERRORS as exc:
+            return failure(exc)
+
+    @mcp.tool(title="Validate an unsaved article", annotations=adapter.READ_EXTERNAL)
+    async def validate_document(
+        page_title: str,
+        wikitext: str,
+        preparation_id: str = "",
+        base_revision_id: int | None = None,
+        product: dict | None = None,
+        sources: list[dict] | None = None,
+        conflicts: list[dict] | None = None,
+        use_elicitation: bool = False,
+        capability_probe: bool = False,
+        mode: Literal["publish", "draft"] = "publish",
+        ctx: adapter.Context | None = None,
+    ) -> dict:
+        """Render/compare and validate the candidate WITHOUT saving its text, Record, Draft or Work state.
+
+        Web writing must validate here before submit_document. For review-only omit preparation_id;
+        supply the current base_revision_id for an existing page (None for a new page). No save follows.
+        Input is the complete candidate wikitext, including its infobox. No separate Product Record.
+        sources=[{source_id,kind,evidence,targets,url?,read_status?,applies_to?}]. Targets are
+        document (whole supplied material), body, section:<heading>, infobox:<parameter>.
+        Trusted USER-SUPPLIED DATA uses kind=user_provided, actual supplied evidence, no invented URL.
+        A user's narrative choice uses user_decision and never proves a product specification or rights.
+        Researched sources use their actual kind/URL, observed or client_reported read_status and excerpt.
+        Preserve failed reads; they cannot be supporting evidence. The server does not independently
+        verify source semantics. Product units, model/version/configuration/SKU checks still apply.
+        conflicts use existing {field,source_ids,details,severity:core|optional,alternatives?} format.
+        ready means validation only, NEVER publication. Fix needs_revision automatically when possible.
+        For needs_user_input ask the returned questions, choices and choice impacts in THIS conversation, retain resume IDs,
+        reflect the answers and validate again. No approval URL or review draft is needed.
+        use_elicitation is optional for content questions, only used with declared form/backchannel support;
+        unsupported/timeout falls back to conversation. Decline/cancel is not success or publication.
+        Missing photos/optional specs/style warnings do not require approval or block the document.
+        """
+        try:
+            session = await adapter.run_sync(adapter._session)
+            principal = await adapter.run_sync(adapter._draft_principal, session)
+            if capability_probe:
+                return probe(mcp, principal, "validate_document", mode)
+            result = await adapter.run_sync(
+                pipeline.validate,
+                principal,
+                session.wiki_cookies,
+                page_title,
+                wikitext,
+                preparation_id=preparation_id,
+                base_revision_id=base_revision_id,
+                product=product,
+                sources=sources,
+                conflicts=conflicts,
+            )
+            return await pipeline.questions(result, ctx, use_elicitation=use_elicitation)
+        except ERRORS as exc:
+            return failure(exc)
+
+    @mcp.tool(title="Submit an interactive article", annotations=adapter.WRITE_PUBLISH)
+    async def submit_document(
+        preparation_id: str,
+        mode: Literal["publish", "draft"],
+        idempotency_key: str,
+        wikitext: str,
+        expected_candidate_hash: str,
+        sources: list[dict] | None = None,
+        conflicts: list[dict] | None = None,
+        answers: list[dict] | None = None,
+        capability_probe: bool = False,
+    ) -> dict:
+        """Revalidate then publish a Web article, or save ONLY an explicitly requested draft.
+
+        Use the original candidate and evidence sent to validate_document and its candidate_hash.
+        mode must match prepare_document's fixed intent. The host applies write confirmation;
+        no confirmed flag or content-question answer grants permission. OAuth/account/wiki,
+        sources, images, identity and current revision checks are mandatory.
+        mode=publish never creates a review Draft, 초안: page or awaiting_approval item.
+        On questions/failures remain in the conversation; do not silently submit mode=draft.
+        Same payload retries MUST reuse preparation_id and idempotency_key. A changed candidate needs
+        revalidation and a new key under the same preparation. If an old write is uncertain, first
+        recover that SAME submission, never submit a new candidate or use compatibility direct writes.
+        Only outcome=published with actual main-namespace title, URL and positive revision is completion.
+        draft_saved/ready/data_saved/HTTP success is NOT published. Report each requested document separately.
+        Host denial/cancellation may prevent this tool from running; never claim the server saw it.
+        """
+        try:
+            session = await adapter.run_sync(
+                adapter._session if capability_probe else adapter._write_session,
+                *([adapter.WRITE_SCOPE] if capability_probe else []),
+            )
+            principal = await adapter.run_sync(adapter._draft_principal, session)
+            if capability_probe:
+                return probe(mcp, principal, "submit_document", mode)
+            return await pipeline.submit(
+                principal,
+                session.wiki_cookies,
+                preparation_id,
+                mode,
+                idempotency_key,
+                wikitext,
+                expected_candidate_hash,
+                sources=sources,
+                conflicts=conflicts,
+                answers=answers,
+            )
+        except ERRORS as exc:
+            return failure(exc)
+
+    @mcp.tool(title="Read an interactive submission receipt", annotations=adapter.READ_ONLY)
+    def get_document_submission(
+        preparation_id: str,
+        idempotency_key: str,
+        capability_probe: bool = False,
+        mode: Literal["publish", "draft"] = "publish",
+    ) -> dict:
+        """Read the same account/wiki's stored submission, without another wiki write.
+
+        Verify published, actual title/URL/revision. pending/publishing/uncertain are not completion;
+        recover with the exact original submit_document inputs/key. A missing receipt does not prove
+        an earlier different submission failed. Do not create a new candidate while a write is uncertain.
+        """
+        try:
+            session = adapter._session()
+            principal = adapter._draft_principal(session)
+            if capability_probe:
+                return probe(mcp, principal, "get_document_submission", mode)
+            return pipeline.read_submission(principal, preparation_id, idempotency_key)
+        except ERRORS as exc:
+            return failure(exc)

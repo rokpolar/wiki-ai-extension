@@ -24,9 +24,13 @@ def capability_preflight(
     scopes=(),
     mode="",
     draft_backend="",
+    execution_path="automation",
 ):
     """Client inventory is reported evidence; only actual probes establish callability."""
-    missing = sorted(set(REQUIRED_AUTOMATION_TOOLS) - set(client_tools or []))
+    from app.plugin.document_pipeline import REQUIRED_TOOLS
+
+    required = REQUIRED_TOOLS if execution_path == "web" else REQUIRED_AUTOMATION_TOOLS
+    missing = sorted(set(required) - set(client_tools or []))
     errors = []
     if client_tools is None:
         errors.append("client_tool_inventory_required")
@@ -34,12 +38,15 @@ def capability_preflight(
         errors.append("tool_definition_mismatch")
     if "wiki:write" not in scopes:
         errors.append("insufficient_scope")
-    if mode not in {"draft", "publish"} or draft_backend not in {"legacy", "mediawiki"}:
+    if mode not in {"draft", "publish"} or (
+        execution_path != "web" and draft_backend not in {"legacy", "mediawiki"}
+    ):
         errors.append("execution_contract_required")
     return {
         "ready": not errors,
         "error_codes": errors,
-        "required_tools": REQUIRED_AUTOMATION_TOOLS,
+        "required_tools": required,
+        "execution_path": execution_path,
         "missing_tools": missing if client_tools is not None else None,
         "optional_features": {
             feature: {
@@ -66,7 +73,7 @@ def capability_preflight(
         ]
         if errors
         else [
-            "Call prepare_product and submit_product with capability_probe=true; confirm the same account, mode, backend and tool_contract_hash."
+            "Call each required tool with capability_probe=true; confirm the same account, wiki, mode and tool_contract_hash."
         ],
     }
 

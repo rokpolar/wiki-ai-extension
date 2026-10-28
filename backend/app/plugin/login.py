@@ -29,6 +29,28 @@ from app.services.auth import WikiAuthError
 
 # 로그인 화면에 그대로 보여 줄 수 있는 오류 (나머지는 서버 오류로 남긴다)
 _SHOWN_ERRORS = (WikiAuthError, WikiApiError, ApiError, PermissionError, ValueError)
+OAUTH_SESSION_COOKIE = "sffwiki_oauth_session"
+
+
+def _connected_redirect(redirect_uri: str, session_id: str | None) -> Response:
+    response = RedirectResponse(
+        redirect_uri,
+        status_code=302,
+        headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
+    )
+    if session_id:
+        from app.core.config import settings
+
+        response.set_cookie(
+            OAUTH_SESSION_COOKIE,
+            session_id,
+            max_age=settings.PLUGIN_REFRESH_TOKEN_TTL_SEC,
+            path="/oauth/",
+            httponly=True,
+            secure=settings.plugin_public_url.startswith("https://"),
+            samesite="lax",
+        )
+    return response
 
 
 def _login_html(
@@ -76,7 +98,8 @@ small{{color:#666}}
 <button type="submit" name="action" value="connect">연결</button>
 <button type="submit" name="action" value="cancel" formnovalidate>취소</button>
 </form>
-<p><small>비밀번호는 SFFWiki clientlogin 검증에만 사용하며 저장하지 않습니다.</small></p>
+<p><small>최초 연결 후 로그인은 자동 갱신됩니다. 비밀번호는 저장하지 않습니다.
+연결 해제·권한 취소·장기간 미사용 또는 위키 로그인 만료 시에는 다시 연결해야 합니다.</small></p>
 </body></html>"""
 
 
@@ -118,6 +141,19 @@ async def wiki_login_get(request: Request) -> Response:
     if not details:
         note("wiki_login_page", result="expired_transaction")
         return _response(LOGIN_EXPIRED_MESSAGE, 400)
+    session_id = request.cookies.get(OAUTH_SESSION_COOKIE, "")
+    if session_id:
+        try:
+            redirect_uri = await run_sync(
+                provider.complete_remembered_login, transaction, session_id
+            )
+        except ApiError as exc:
+            return _response(escape(exc.message), exc.status_code)
+        except ValueError as exc:
+            return _response(escape(str(exc)), 400)
+        if redirect_uri:
+            note("wiki_login", result="remembered_connection")
+            return _connected_redirect(redirect_uri, session_id)
     return await _page(request, transaction, details)
 
 
@@ -173,11 +209,8 @@ async def wiki_login_post(request: Request) -> Response:
         return await _page(request, transaction, details, str(exc), 400)
     await run_sync(clear_login_csrf, request, oauth=True, transaction=transaction)
     note("wiki_login", result="ok", username=username)
-    return RedirectResponse(
-        redirect_uri,
-        status_code=302,
-        headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
-    )
+    session_id = await run_sync(provider.browser_session_for_redirect, redirect_uri)
+    return _connected_redirect(redirect_uri, session_id)
 
 
 def register_login_routes(server) -> None:

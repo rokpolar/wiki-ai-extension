@@ -209,6 +209,7 @@ def test_wiki_clientlogin_parses_pass(monkeypatch):
     monkeypatch.setattr(auth, "WikiApi", lambda **_kw: api)
     assert auth.wiki_clientlogin("kim", "pw") == WikiLogin("Kim", {"wikisession": "k"})
     assert api.post.call_args.kwargs["logintoken"] == "tok"
+    assert api.post.call_args.kwargs["rememberMe"] is True
 
 
 def test_wiki_clientlogin_raises_on_fail(monkeypatch):

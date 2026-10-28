@@ -131,6 +131,10 @@ def plugin_oauth_refresh(token_hash: str) -> str:
     return _key("plugin", "oauth", "refresh", token_hash)
 
 
+def plugin_oauth_wiki_session(session_hash: str) -> str:
+    return _key("plugin", "oauth", "wiki_session", session_hash)
+
+
 # ─── 신규 가입 자동 승인 ───────────────────────────────────────────────────
 
 REGISTRATION_TICK_LOCK = _key("registration", "tick_lock")

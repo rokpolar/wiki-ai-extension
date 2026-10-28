@@ -247,12 +247,12 @@ def test_refresh_token_cannot_be_rotated_twice_concurrently(monkeypatch):
     assert all(isinstance(r, TokenError) for r in results if isinstance(r, BaseException))
 
 
-def test_refresh_token_of_another_client_is_rejected_and_consumed(monkeypatch, fake_redis):
+def test_refresh_token_of_another_client_is_rejected_without_consuming(monkeypatch, fake_redis):
     _groups(monkeypatch)
     token, refresh = _mint_refresh(client_id="other-client")
     with pytest.raises(TokenError):
         asyncio.run(provider.exchange_refresh_token(CLIENT, refresh, SCOPES))
-    assert fake_redis.get(keys.plugin_oauth_refresh(_digest(token))) is None
+    assert fake_redis.get(keys.plugin_oauth_refresh(_digest(token))) is not None
 
 
 def _register(client_id: str = "dcr-client"):

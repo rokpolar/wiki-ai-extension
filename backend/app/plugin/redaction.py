@@ -38,6 +38,7 @@ SECRET_FIELDS = frozenset(
         "token",
         "transaction",
         "wiki_cookies",
+        "wiki_session_id",
     }
 )
 

@@ -54,6 +54,7 @@ def wiki_clientlogin(username: str, password: str) -> WikiLogin:
         action="clientlogin",
         username=username,
         password=password,
+        rememberMe=True,
         loginreturnurl=settings.MW_PUBLIC_URL or settings.MW_SITE_URL,
         logintoken=api.token("login"),
     ).get("clientlogin", {})
@@ -84,6 +85,7 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
     """위키 사용자 그룹을 조회한다 (USER_GROUPS_CACHE_SEC 동안 캐시).
 
     fail-closed: 위키에 물어볼 수 없으면 503, 위키 세션이 만료됐거나 다른 계정이면 401을 던진다.
+    실제 조회가 성공하면 wiki_cookies를 MediaWiki가 갱신한 값으로 바꾼다.
     """
     cache_key = keys.user_groups_cache(username)
     client = get_redis()
@@ -96,7 +98,8 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
     if not wiki_cookies:
         raise expired
     try:
-        userinfo = WikiApi(cookies=wiki_cookies, timeout=10).userinfo("groups")
+        api = WikiApi(cookies=wiki_cookies, timeout=10)
+        userinfo = api.userinfo("groups")
     except WikiApiError as exc:
         raise ApiError(
             503,
@@ -105,6 +108,11 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
         ) from exc
     if not is_logged_in(userinfo) or userinfo.get("name") != username:
         raise expired
+
+    # MediaWiki can restore a session through rememberMe and return new cookies.
+    # OAuth persists this updated dictionary in its shared connection session.
+    wiki_cookies.clear()
+    wiki_cookies.update(api.cookies())
 
     groups = [g for g in userinfo.get("groups") or [] if isinstance(g, str)]
     if settings.USER_GROUPS_CACHE_SEC:

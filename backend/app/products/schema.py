@@ -58,6 +58,8 @@ IDENTITY = (
     "aliases",
 )
 SOURCE_KINDS = (
+    "user_provided",
+    "wiki",
     "official",
     "measured",
     "user_report",

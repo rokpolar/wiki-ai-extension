@@ -184,9 +184,10 @@ def test_retiring_upload_creation_preserves_old_grants_and_publication_revocatio
 def test_single_document_default_and_direct_compatibility_are_not_conflicting():
     from app.plugin.main import INSTRUCTIONS
 
-    assert "Default document path:" in INSTRUCTIONS
+    assert "Web conversational article writing" in INSTRUCTIONS
+    assert "Frozen batch/Work/Codex/Firefox automation path" in INSTRUCTIONS
     assert "Compatibility direct writes:" in INSTRUCTIONS
-    assert "Sharing a source alone does not authorize publication" in INSTRUCTIONS
+    assert "Sharing a source alone authorizes neither publication nor draft storage" in INSTRUCTIONS
     assert "that subject and edit it; create one only when none exists" not in INSTRUCTIONS
 
 

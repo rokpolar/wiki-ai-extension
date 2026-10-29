@@ -100,7 +100,23 @@ def for_product(owner, product_id):
             "WHERE p.owner=? AND i.product_id=? AND p.revision_id>0 ORDER BY p.published_at DESC,p.publication_id DESC",
             (owner, product_id),
         ).fetchall()
-    return [dict(row, published_revision_id=row["revision_id"]) for row in rows]
+        web = conn.execute(
+            "SELECT * FROM document_publications WHERE owner=? AND product_id=? AND revision_id>0",
+            (owner, product_id),
+        ).fetchall()
+    results = [dict(row, published_revision_id=row["revision_id"]) for row in rows]
+    results.extend(
+        dict(
+            row,
+            published_revision_id=row["revision_id"],
+            draft_id=None,
+            record_hash=None,
+            settled_record_hash=None,
+            source="web_document",
+        )
+        for row in web
+    )
+    return sorted(results, key=lambda row: row["published_at"], reverse=True)
 
 
 def archive_receipt(conn, prepared, request_key, result):

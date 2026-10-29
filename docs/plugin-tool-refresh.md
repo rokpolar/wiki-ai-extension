@@ -1,7 +1,8 @@
 # ChatGPT에 보이는 도구와 서버 도구가 다른지 확인
 
 GitHub `main`에 코드가 있어도 실행 중인 프로세스나 ChatGPT에 등록된 도구 목록은
-이전 것일 수 있다. 배포 여부는 서버가 돌려주는 `build_commit`과 `tools`로만 판단한다.
+이전 것일 수 있다. 배포 커밋은 서버의 `build_commit`으로 확인한다. `tools`는 서버 등록
+목록이며 현재 ChatGPT에서 실제 호출할 수 있다는 증거는 아니다.
 
 ## 1. 서버가 실제로 등록한 도구
 
@@ -11,6 +12,13 @@ GitHub `main`에 코드가 있어도 실행 중인 프로세스나 ChatGPT에 �
 
 `tool_schema_version`은 도구 이름의 해시이다. 서버와 대화의 값이 다르면 대화가
 예전 도구 정의를 들고 있는 것이다.
+
+Web 작성은 `get_profile(execution_path="web", client_tools=<실제 호스트 노출 목록>, mode=<고정 의도>)`로
+사전 점검한다. 서버 광고 목록을 `client_tools`로 복사하지 않는다. 도구 인자·설명·annotation까지
+포함한 `tool_contract_hash`를 비교하고 새 대화에서 `prepare_document`, `validate_document`,
+`submit_document`, `get_document_submission`의 `capability_probe=true`를 각각 실제 호출한다.
+네 응답의 계정·위키·모드·hash가 일치해야 한다. Web 계약은 `2026-10-28.2`이며
+기존 배치의 기본 사전 점검 계약은 유지한다.
 
 ## 2. 코드, 프로세스, ChatGPT를 구분한다
 

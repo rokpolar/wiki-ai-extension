@@ -10,7 +10,12 @@ import hashlib
 import json
 import os
 
-from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION, SERVER_VERSION
+from app.core.versions import (
+    EDITORIAL_POLICY_VERSION,
+    PRODUCT_SCHEMA_VERSION,
+    SERVER_VERSION,
+    WEB_DOCUMENT_CONTRACT_VERSION,
+)
 
 REQUIRED_AUTOMATION_TOOLS = ["prepare_product", "submit_product", "get_product_submission"]
 
@@ -24,9 +29,13 @@ def capability_preflight(
     scopes=(),
     mode="",
     draft_backend="",
+    execution_path="automation",
 ):
     """Client inventory is reported evidence; only actual probes establish callability."""
-    missing = sorted(set(REQUIRED_AUTOMATION_TOOLS) - set(client_tools or []))
+    from app.plugin.document_pipeline import REQUIRED_TOOLS
+
+    required = REQUIRED_TOOLS if execution_path == "web" else REQUIRED_AUTOMATION_TOOLS
+    missing = sorted(set(required) - set(client_tools or []))
     errors = []
     if client_tools is None:
         errors.append("client_tool_inventory_required")
@@ -34,12 +43,16 @@ def capability_preflight(
         errors.append("tool_definition_mismatch")
     if "wiki:write" not in scopes:
         errors.append("insufficient_scope")
-    if mode not in {"draft", "publish"} or draft_backend not in {"legacy", "mediawiki"}:
+    if mode not in {"draft", "publish"} or (
+        execution_path != "web" and draft_backend not in {"legacy", "mediawiki"}
+    ):
         errors.append("execution_contract_required")
     return {
         "ready": not errors,
         "error_codes": errors,
-        "required_tools": REQUIRED_AUTOMATION_TOOLS,
+        "required_tools": required,
+        "execution_path": execution_path,
+        **({"contract_version": WEB_DOCUMENT_CONTRACT_VERSION} if execution_path == "web" else {}),
         "missing_tools": missing if client_tools is not None else None,
         "optional_features": {
             feature: {
@@ -60,13 +73,17 @@ def capability_preflight(
         "wiki_id": identity["wiki_id"],
         "mode": mode,
         "draft_backend": draft_backend,
-        "visibility": "public" if draft_backend == "mediawiki" else "private",
+        "visibility": "public"
+        if draft_backend == "mediawiki" or execution_path == "web" and mode == "publish"
+        else "private",
         "next_actions": [
             "Refresh tool definitions; reconnect SFFWiki with wiki:read and wiki:write if definitions/scopes remain stale. Do not start product work until actual capability_probe calls succeed."
         ]
         if errors
         else [
-            "Call prepare_product and submit_product with capability_probe=true; confirm the same account, mode, backend and tool_contract_hash."
+            "Call prepare_document, validate_document, submit_document and get_document_submission with capability_probe=true; confirm the same account, wiki, mode and tool_contract_hash."
+            if execution_path == "web"
+            else "Call prepare_product and submit_product with capability_probe=true; confirm the same account, mode, backend and tool_contract_hash."
         ],
     }
 
@@ -97,5 +114,6 @@ def runtime_diagnostics(tool_names: list[str], contracts: list[dict] | None = No
         ).hexdigest(),
         "editorial_policy_version": EDITORIAL_POLICY_VERSION,
         "product_schema_version": PRODUCT_SCHEMA_VERSION,
+        "web_document_contract_version": WEB_DOCUMENT_CONTRACT_VERSION,
         "tools": sorted(tool_names),
     }

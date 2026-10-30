@@ -156,3 +156,243 @@ def render(spec: dict, value) -> str | None:
         items = value.get("items") or []
         return ", ".join(render(spec["item"], item) or "" for item in items if item is not None)
     raise ValueProblem(f"알 수 없는 자료형: {kind}")
+
+
+_NUMBER = r"[+-]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
+_UNIT_ALIAS = {"nit": "cd/m²", "nits": "cd/m²"}
+
+
+def _core(value: dict) -> dict:
+    if not isinstance(value, dict):
+        return {}
+    if value.get("state"):
+        return {"state": value["state"]}
+    kept = {
+        key: value[key]
+        for key in (
+            "value",
+            "unit",
+            "axes",
+            "items",
+            "amount",
+            "currency",
+            "region",
+            "as_of",
+            "years",
+            "condition",
+            "tolerance",
+        )
+        if key in value and value[key] not in ("", None, [])
+    }
+    return kept
+
+
+def _condition(text: str) -> tuple[str, str]:
+    match = re.fullmatch(r"(.*?)\s+\(([^()]*)\)\s*", text.strip())
+    if not match:
+        return text.strip(), ""
+    return match.group(1).strip(), match.group(2).strip()
+
+
+def parse_date(text: str) -> str:
+    text = text.strip()
+    iso = _DATE_RE.fullmatch(text)
+    if iso:
+        render_date(text)
+        return text
+    match = re.fullmatch(r"(\d{4})년(?:\s*(\d{1,2})월(?:\s*(\d{1,2})일)?)?", text)
+    if not match:
+        raise ValueProblem(f"날짜를 확인하지 못했습니다: {text!r}")
+    year, month, day = match.groups()
+    value = year
+    if month:
+        value += f"-{int(month):02d}"
+    if day:
+        value += f"-{int(day):02d}"
+    render_date(value)
+    return value
+
+
+def parse(spec: dict, text: str) -> dict:
+    """Loose display text to a structured fact. Unknown units and extra numbers stay errors."""
+    raw = " ".join(str(text or "").split())
+    if raw in {"", "미상", "알 수 없음", "unknown"}:
+        return {"state": UNKNOWN}
+    if raw == "해당 없음":
+        return {"state": NOT_APPLICABLE}
+    kind = spec["kind"]
+    if kind == "bool":
+        token = raw.casefold()
+        if token in {"예", "yes", "true"} or raw == "1":
+            return {"value": True}
+        if token in {"아니요", "아니오", "no", "false"} or raw == "0":
+            return {"value": False}
+        raise ValueProblem(
+            "예, 아니요, 해당 없음만 참/거짓으로 읽습니다. 0과 거짓을 수치로 바꾸지 않습니다."
+        )
+    if kind == "date":
+        body, condition = _condition(raw)
+        result = {"value": parse_date(body)}
+        if condition:
+            result["condition"] = condition
+        return result
+    if kind == "text":
+        body, condition = _condition(raw)
+        result = {"value": body}
+        if condition:
+            result["condition"] = condition
+        return result
+    if kind == "enum":
+        body, condition = _condition(raw)
+        labels = {label.casefold(): key for key, label in spec.get("labels", {}).items()}
+        found = labels.get(body.casefold())
+        if found is None:
+            found = next(
+                (choice for choice in spec["choices"] if choice.casefold() == body.casefold()), None
+            )
+        if found is None:
+            raise ValueProblem(f"허용 값이 아닙니다: {body!r}")
+        result = {"value": found}
+        if condition:
+            result["condition"] = condition
+        return result
+    if kind in {"quantity", "integer"}:
+        body, condition = _condition(raw)
+        unit = spec.get("unit") or ""
+        match = re.fullmatch(rf"({_NUMBER})\s*([^\d\s]+)?", body)
+        if not match:
+            raise ValueProblem(f"값과 단위를 확인하세요: {raw!r}")
+        number, given = match.group(1).replace(",", ""), match.group(2) or ""
+        given = _UNIT_ALIAS.get(given.casefold(), given)
+        if unit and given and given != unit:
+            raise ValueProblem(f"단위를 변환하지 않습니다: {given} -> {unit}")
+        if unit and not given:
+            given = unit
+        if kind == "integer" and "." in number:
+            raise ValueProblem("정수가 필요합니다.")
+        result = {
+            "value": int(number)
+            if kind == "integer" or float(number).is_integer()
+            else float(number)
+        }
+        if kind == "quantity":
+            result = {
+                "value": float(number) if "." in number else int(number),
+                "unit": given or unit,
+            }
+        elif unit:
+            result["unit"] = unit
+        if condition:
+            result["condition"] = condition
+        render(spec, result)
+        return result
+    if kind == "number_set":
+        body, condition = _condition(raw)
+        match = re.fullmatch(rf"(.+?)\s*{re.escape(spec['unit'])}", body)
+        if not match:
+            raise ValueProblem("목록과 단위가 필요합니다.")
+        items = []
+        for part in re.split(r"\s*/\s*", match.group(1)):
+            if not re.fullmatch(_NUMBER, part):
+                raise ValueProblem("목록의 값을 하나로 합치지 않습니다.")
+            number = part.replace(",", "")
+            items.append(int(number) if float(number).is_integer() else float(number))
+        result = {"items": items, "unit": spec["unit"]}
+        if condition:
+            result["condition"] = condition
+        render(spec, result)
+        return result
+    if kind == "dimensions":
+        match = re.fullmatch(
+            rf"(.+?)\s*{re.escape(spec['unit'])}\s*\(([^()]+)\)",
+            raw,
+        )
+        if not match or tuple(part.strip() for part in match.group(2).split("×")) != tuple(
+            spec["axes"]
+        ):
+            raise ValueProblem(
+                "치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)"
+            )
+        numbers = [part.strip() for part in re.split(r"\s*[×xX]\s*", match.group(1))]
+        if len(numbers) != len(spec["axes"]) or any(not re.fullmatch(_NUMBER, n) for n in numbers):
+            raise ValueProblem("각 축의 값이 필요합니다.")
+        return {
+            "axes": {
+                axis: float(n) if "." in n else int(n)
+                for axis, n in zip(spec["axes"], numbers, strict=True)
+            },
+            "unit": spec["unit"],
+        }
+    if kind == "price":
+        match = re.fullmatch(
+            r"([0-9,]+(?:\.\d+)?)\s+([A-Z]{3})\s+\(([^,]+),\s*([^,)]+)(?:,\s*([^)]+))?\)",
+            raw,
+        )
+        if not match:
+            raise ValueProblem("가격은 금액, 통화, 지역, 시점을 함께 적어야 합니다.")
+        amount, currency, region, as_of, condition = match.groups()
+        result = {
+            "amount": float(amount.replace(",", "")),
+            "currency": currency,
+            "region": region.strip(),
+            "as_of": parse_date(as_of.strip()),
+        }
+        if condition:
+            result["condition"] = condition.strip()
+        render(spec, result)
+        return result
+    if kind == "warranty":
+        match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)년(?:\s*\(([^)]+)\))?", raw)
+        if not match:
+            raise ValueProblem("보증 기간을 확인하세요.")
+        result = {"years": float(match.group(1)) if "." in match.group(1) else int(match.group(1))}
+        if match.group(2):
+            result["condition"] = match.group(2).strip()
+        render(spec, result)
+        return result
+    if kind == "list":
+        items = [parse(spec["item"], part.strip()) for part in raw.split(",") if part.strip()]
+        return {"items": items}
+    raise ValueProblem(f"이 자료형은 표시 문자열에서 자동 정규화하지 않습니다: {kind}")
+
+
+def _facts_equal(left: dict, right: dict) -> bool:
+    left, right = _core(left), _core(right)
+    for key in set(left) | set(right):
+        a, b = left.get(key), right.get(key)
+        if isinstance(a, bool) or isinstance(b, bool):
+            if a != b:
+                return False
+        elif isinstance(a, (int, float)) and isinstance(b, (int, float)):
+            if Decimal(str(a)) != Decimal(str(b)):
+                return False
+        elif isinstance(a, dict) and isinstance(b, dict):
+            if set(a) != set(b) or any(Decimal(str(a[k])) != Decimal(str(b[k])) for k in a):
+                return False
+        elif isinstance(a, list) and isinstance(b, list):
+            if len(a) != len(b):
+                return False
+            for item_a, item_b in zip(a, b, strict=True):
+                if isinstance(item_a, dict) or isinstance(item_b, dict):
+                    item_a = item_a if isinstance(item_a, dict) else {}
+                    item_b = item_b if isinstance(item_b, dict) else {}
+                    if not _facts_equal(item_a, item_b):
+                        return False
+                elif Decimal(str(item_a)) != Decimal(str(item_b)):
+                    return False
+        elif a != b:
+            return False
+    return True
+
+
+def canonical_text(spec: dict, text: str) -> str:
+    """Return the shared display form when the structured meaning survives a render round-trip."""
+    parsed = parse(spec, text)
+    if parsed.get("state") == UNKNOWN:
+        raise ValueProblem("알 수 없는 값을 빈 칸으로 지우지 않습니다.")
+    shown = render(spec, parsed)
+    if not shown:
+        raise ValueProblem("표시값을 만들지 못했습니다.")
+    if not _facts_equal(parse(spec, shown), parsed):
+        raise ValueProblem("정규화 결과가 원래 의미와 다릅니다.")
+    return shown

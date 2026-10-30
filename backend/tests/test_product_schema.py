@@ -34,7 +34,7 @@ def _fan(**fields) -> dict:
     }
 
 
-def test_schema_covers_all_eleven_categories():
+def test_schema_covers_all_product_categories():
     doc = schema_document()
     assert set(doc["categories"]) == {
         "case",
@@ -48,6 +48,10 @@ def test_schema_covers_all_eleven_categories():
         "ssd",
         "hdd",
         "accessory",
+        "laptop",
+        "minipc",
+        "monitor",
+        "tablet_pc",
     }
     assert not doc["planned"]
     assert doc["value_states"] == ["unknown", "not_applicable"]

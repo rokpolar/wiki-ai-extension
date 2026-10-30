@@ -119,8 +119,9 @@ def dry_run(page_title: str, wikitext: str, revision_id: int | None) -> dict:
 
 def templatedata_proposal(category: str) -> dict:
     """TemplateData 개선안. 기존 칸 이름은 그대로 두고 설명·자료형·예시만 채운다."""
+    from app.products.format_contract import suggested_values, templatedata_type
+
     schema = CATEGORIES[category]
-    types = {"quantity": "string", "integer": "number", "date": "date", "bool": "boolean"}
     fixed_examples = {
         "dimensions": "135 × 335 × 220 mm (W×D×H)",
         "date": "2024년 5월",
@@ -139,7 +140,7 @@ def templatedata_proposal(category: str) -> dict:
     params: dict[str, dict] = {
         "이름": {
             "label": "이름",
-            "type": "string",
+            "type": "line",
             "description": "제조사와 전체 모델명. 하드웨어 버전은 같은 문서의 버전별 문단에 기록한다.",
         },
         "사진": {
@@ -158,36 +159,40 @@ def templatedata_proposal(category: str) -> dict:
         if spec.get("unit"):
             description += f", 단위 {spec['unit']}"
         description += "). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다."
-        params[param] = {
+        entry = {
             "label": param,
-            "type": types.get(spec["kind"], "string"),
+            "type": templatedata_type(spec),
             "description": description,
             "example": example(spec),
         }
+        choices = suggested_values(spec)
+        if choices:
+            entry["suggestedvalues"] = choices
+        params[param] = entry
     if "제조사" in template_params(category):
-        params.setdefault("제조사", {"label": "제조사", "type": "string"})
+        params.setdefault("제조사", {"label": "제조사", "type": "line"})
     for spec in schema.get("configurations", {}).values():
         param = spec.get("param")
         if param and param not in params:
             params[param] = {
                 "label": param,
-                "type": "string",
+                "type": "line",
                 "description": "구성별 조건과 수치를 함께 표시합니다. 수치 비교에는 정규화 사양의 같은 configuration을 사용합니다.",
             }
     if category == "ram":
         params["용량"].update(
-            type="string",
+            type="line",
             description="제품군의 용량을 /로 구분하고 GB는 끝에 한 번 표시합니다. 키트는 전체 용량 기준이며, SKU별 조합은 SKU 사양에 함께 기록합니다.",
             example="16 / 32 GB",
         )
         params["동작 클럭"].update(
-            type="string",
+            type="line",
             description="지원 전송률을 /로 구분하고 MT/s는 끝에 한 번 표시합니다. MHz로 임의 변환하지 않습니다.",
             example="4800 / 5600 / 6000 MT/s",
         )
         params["SKU 사양"] = {
             "label": "SKU별 사양",
-            "type": "string",
+            "type": "line",
             "description": "선택 항목. SKU별 capacity_gb(키트 전체 GB), speed_mts(MT/s 숫자 배열), timings, voltage_v를 함께 저장하는 JSON 배열. 독립된 목록의 순서로 조합을 추측하지 않습니다.",
             "example": '[{"sku":"MODEL-16-6000","capacity_gb":16,"speed_mts":[6000],"timings":"CL30"},{"sku":"MODEL-32-5600","capacity_gb":32,"speed_mts":[5600],"timings":"CL36"}]',
         }
@@ -202,4 +207,21 @@ def templatedata_proposal(category: str) -> dict:
         "default": "production",
         "description": "production 또는 test. 시험 문서는 공개 제품 검색·필터에서 제외합니다.",
     }
-    return {"template": schema["template"], "params": params, "apply": "manual_approval_required"}
+    for name in template_params(category):
+        params.setdefault(
+            name,
+            {
+                "label": name,
+                "type": "line",
+                "description": "기존 표시 칸이다. 복합 값의 조건은 유지하고 최댓값으로 합치지 않는다.",
+            },
+        )
+    order = template_params(category)
+    return {
+        "description": f"{schema['template']} 제품 정보 표준 인포박스",
+        "template": schema["template"],
+        "format": "block",
+        "paramOrder": order,
+        "params": params,
+        "apply": "manual_approval_required",
+    }

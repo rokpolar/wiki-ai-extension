@@ -700,8 +700,8 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
             errors.append(error)
     warnings.extend(normalized["warnings"])
     if not errors and not questions:
-        # Normalizable display strings are rewritten by the shared renderer.
-        # Unparsed text, references, and composite parameters stay as written.
+        # Normalizable display strings, including supported composite fields, are
+        # rewritten by the shared renderer. Unreadable text and references stay.
         for change in rewrite_normalizable(node, category):
             params[change["param"]] = change["after"]
         clean = normalized["normalized_record"]

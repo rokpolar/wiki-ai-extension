@@ -6,9 +6,14 @@ can be rewritten and how TemplateData/Page Forms should ask for them.
 
 from __future__ import annotations
 
+import json
+import re
+
 from app.products.infobox import template_params
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text
+
+_NUMBER = r"\d+(?:\.\d+)?"
 
 # New device templates are edited with the same forms, but Cargo indexing stays
 # manual until a compatibility review. Existing part templates are unchanged.
@@ -25,21 +30,167 @@ def specs_for_param(category: str, param: str) -> list[dict]:
     return found
 
 
-def rewrite_normalizable(node, category: str) -> list[dict]:
-    """Replace only strings whose structured meaning survives a render round-trip.
+def _quantity(unit: str) -> dict:
+    return {"kind": "quantity", "unit": unit}
 
-    Ambiguous parameters, references, and values the parser cannot read stay as written.
+
+def _cores_threads(raw: str) -> str:
+    match = re.fullmatch(r"(\d+)\s*코어\s*/\s*(\d+)\s*스레드", raw) or re.fullmatch(
+        r"(\d+)\s*/\s*(\d+)", raw
+    )
+    if not match:
+        raise ValueProblem("코어 수와 스레드 수를 각각 확인하세요. 예: 6 코어 / 12 스레드")
+    cores, threads = int(match[1]), int(match[2])
+    if threads < cores:
+        raise ValueProblem("스레드 수가 코어 수보다 적으면 두 값을 묶지 않습니다.")
+    # Existing pages and filters use a space before 코어/스레드. Unspaced input
+    # normalizes to that form; the two numbers stay paired.
+    return f"{cores} 코어 / {threads} 스레드"
+
+
+def _gpu_memory(raw: str) -> str:
+    match = re.fullmatch(rf"({_NUMBER})\s*GB\s+(\S+)", raw)
+    if not match or re.search(rf"{_NUMBER}\s*GB", match[2]):
+        raise ValueProblem("메모리 용량과 종류를 한 값으로 합치지 않습니다. 예: 16 GB GDDR6X")
+    size = canonical_text(_quantity("GB"), match[1] + " GB")
+    return f"{size} {match[2]}"
+
+
+def _gpu_size(raw: str) -> str:
+    found = {}
+    for label in ("길이", "높이", "두께"):
+        match = re.search(rf"{label}\s*({_NUMBER})\s*mm", raw)
+        if match:
+            found[label] = canonical_text(_quantity("mm"), f"{match[1]} mm")
+    slot = re.search(rf"({_NUMBER})\s*슬롯", raw)
+    slot_text = (
+        canonical_text(_quantity("슬롯"), f"{slot[1]} 슬롯").replace(" 슬롯", "슬롯", 1)
+        if slot
+        else ""
+    )
+    consumed = raw
+    for label, _shown in found.items():
+        consumed = re.sub(rf"{label}\s*{_NUMBER}\s*mm", " ", consumed, count=1)
+    if slot:
+        consumed = re.sub(rf"{_NUMBER}\s*슬롯", " ", consumed, count=1)
+    if re.search(r"\d", consumed) or not (found or slot_text):
+        raise ValueProblem(
+            "길이, 높이, 두께, 슬롯을 서로 바꾸거나 빠뜨린 숫자를 추정하지 않습니다."
+        )
+    parts = [f"{label} {found[label]}" for label in ("길이", "높이", "두께") if label in found]
+    if slot_text:
+        parts.append(slot_text)
+    return ", ".join(parts)
+
+
+def _ssd_speeds(raw: str) -> str:
+    match = re.fullmatch(
+        rf"읽기\s*({_NUMBER})\s*MB/s\s*/\s*쓰기\s*({_NUMBER})\s*MB/s",
+        raw,
+    )
+    if not match:
+        raise ValueProblem("읽기와 쓰기 속도를 각각 적으세요. 예: 읽기 7450 MB/s / 쓰기 6900 MB/s")
+    read = canonical_text(_quantity("MB/s"), f"{match[1]} MB/s")
+    write = canonical_text(_quantity("MB/s"), f"{match[2]} MB/s")
+    return f"읽기 {read} / 쓰기 {write}"
+
+
+def _labeled_measures(raw: str, allowed: tuple[str, ...]) -> str:
+    rows = []
+    for part in [item.strip() for item in raw.split(";") if item.strip()]:
+        match = re.fullmatch(r"([^:()]+?)(?:\s*\(([^()]*)\))?\s*:\s*(.+)", part)
+        if not match:
+            raise ValueProblem("구성 이름과 측정값을 구분하세요.")
+        name, condition, body = match[1].strip(), (match[2] or "").strip(), match[3]
+        found = {}
+        for label in allowed:
+            hit = re.search(rf"{label}\s*({_NUMBER})\s*mm", body)
+            if hit:
+                found[label] = canonical_text(_quantity("mm"), f"{hit[1]} mm")
+        leftover = body
+        for label in allowed:
+            leftover = re.sub(rf"{label}\s*{_NUMBER}\s*mm", " ", leftover, count=1)
+        if not found or re.search(r"\d", leftover):
+            raise ValueProblem("구성 안의 수치를 최댓값 하나로 합치지 않습니다.")
+        shown = ", ".join(f"{label} {found[label]}" for label in allowed if label in found)
+        prefix = name + (f" ({condition})" if condition else "")
+        rows.append(f"{prefix}: {shown}")
+    return "; ".join(rows)
+
+
+def _cpu_power(raw: str) -> str:
+    if raw.count("W") > 1 or re.search(r"\d\s*/\s*\d", raw):
+        raise ValueProblem("TDP, PBP, MTP를 하나의 와트로 합치거나 출처 없이 추측하지 않습니다.")
+    shown = canonical_text(_quantity("W"), raw)
+    return shown
+
+
+def _sku_json(raw: str) -> str:
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueProblem("SKU 사양은 조합별 JSON 배열이어야 합니다.") from exc
+    if not isinstance(value, list) or any(
+        not isinstance(item, dict) or "sku" not in item for item in value
+    ):
+        raise ValueProblem("SKU마다 sku와 그 조합의 용량·속도·타이밍을 함께 적으세요.")
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+_COMPOSITES = {
+    ("cpu", "코어/스레드"): _cores_threads,
+    ("cpu", "TDP"): _cpu_power,
+    ("gpu", "메모리"): _gpu_memory,
+    ("gpu", "크기"): _gpu_size,
+    ("ssd", "읽기/쓰기 속도"): _ssd_speeds,
+    ("case", "CPU 높이"): lambda raw: _labeled_measures(raw, ("최대",)),
+    ("case", "GPU 크기"): lambda raw: _labeled_measures(raw, ("길이", "두께")),
+    ("ram", "SKU 사양"): _sku_json,
+}
+
+
+def canonical_param(category: str, param: str, raw: str) -> str:
+    """Standard display for one infobox parameter, or an error when meaning is unclear."""
+    text = " ".join(raw.split())
+    if param in {"이름", "제조사", "정규화 사양", "문서 상태"}:
+        return text
+    if param == "사진":
+        if re.search(r"https?://|\[\[", text):
+            raise ValueProblem("사진에는 검증된 위키 파일명만 넣습니다.")
+        return text
+    parser = _COMPOSITES.get((category, param))
+    if parser:
+        return parser(text)
+    specs = specs_for_param(category, param)
+    if any(spec["kind"] == "list" and re.search(r"[–—-]", text) for spec in specs):
+        raise ValueProblem("범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.")
+    sets = [spec for spec in specs if spec["kind"] == "number_set"]
+    singles = [spec for spec in specs if spec["kind"] == "quantity"]
+    if len(specs) > 1:
+        if "/" in text and len(sets) == 1:
+            return canonical_text(sets[0], text)
+        if "/" not in text and len(singles) == 1:
+            return canonical_text(singles[0], text)
+        raise ValueProblem("별도 목록의 순서로 존재하지 않는 용량·속도 조합을 만들지 않습니다.")
+    if len(specs) == 1:
+        return canonical_text(specs[0], text)
+    raise ValueProblem("이 칸은 제품 스키마의 표준 필드가 아닙니다.")
+
+
+def rewrite_normalizable(node, category: str) -> list[dict]:
+    """Rewrite display text when the structured meaning round-trips.
+
+    References and values that cannot be read stay as written.
     """
     changes = []
     for param in template_params(category):
-        specs = specs_for_param(category, param)
-        if len(specs) != 1 or not node.has(param):
+        if not node.has(param):
             continue
         raw = str(node.get(param).value).strip()
-        if not raw or "<ref" in raw.casefold() or "[[" in raw:
+        if not raw or "<ref" in raw.casefold():
             continue
         try:
-            shown = canonical_text(specs[0], raw)
+            shown = canonical_param(category, param, raw)
         except (ValueProblem, KeyError, TypeError):
             continue
         if shown == raw:
@@ -77,31 +228,35 @@ def suggested_values(spec: dict) -> list[str]:
 def form_input(category: str, param: str) -> str:
     if param in {"정규화 사양", "문서 상태"}:
         return "hidden"
+    if param == "사진":
+        return "text|placeholder=Processor-photo.jpg|tooltip=위키 파일명만 입력합니다. URL은 쓸 수 없습니다."
     if param == "SKU 사양":
-        return "textarea"
+        return "textarea|tooltip=SKU마다 sku와 그 조합의 용량, 속도, 타이밍을 한 객체에 적습니다."
     specs = specs_for_param(category, param)
     if len(specs) != 1:
-        return "text"
+        return "text|tooltip=조건과 값을 함께 적습니다. 서로 다른 구성의 최댓값을 합치지 않습니다."
     spec = specs[0]
     if spec["kind"] == "enum":
         values = ",".join(suggested_values(spec))
         return f"dropdown|values={values}"
     if spec["kind"] == "bool":
         return "dropdown|values=예,아니요,해당 없음"
+    if spec["kind"] in {"quantity", "integer", "number_set", "date", "price", "warranty"}:
+        unit = spec.get("unit") or ""
+        hint = f"단위 {unit}를 포함한 표준 표기" if unit else "표준 표기"
+        return f"text|tooltip={hint}"
     return "text"
 
 
 def classify_display(category: str, param: str, raw: str) -> dict:
-    specs = specs_for_param(category, param)
     row = {"param": param, "before": raw, "after": raw, "status": "preserved"}
-    if len(specs) != 1:
-        row["status"] = "composite_or_identity"
-        return row
     if "<ref" in raw.casefold() or "[[" in raw:
         row["status"] = "preserved_reference"
         return row
+    if param in {"이름", "제조사", "정규화 사양", "문서 상태"}:
+        return row
     try:
-        shown = canonical_text(specs[0], raw)
+        shown = canonical_param(category, param, raw)
     except (ValueProblem, KeyError, TypeError) as exc:
         row["status"] = "unresolved"
         row["message"] = str(exc)

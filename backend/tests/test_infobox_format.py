@@ -1,12 +1,14 @@
 """Shared infobox display format. Local fixtures only; no production wiki writes."""
 
+import json
+
 import mwparserfromhell
 import pytest
 
-from app.cli.infobox_format import report_wikitext
-from app.products.format_contract import CARGO_DEFERRED, rewrite_normalizable
+from app.cli.infobox_format import RevisionConflict, apply_approved, migration_plan, report_wikitext
+from app.products.format_contract import CARGO_DEFERRED, canonical_param, rewrite_normalizable
 from app.products.infobox import rendered_infobox, template_params
-from app.products.migration import templatedata_proposal
+from app.products.migration import templatedata_proposal, templatedata_wikitext
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text, parse, render
 
@@ -90,14 +92,97 @@ def test_dry_run_reports_format_changes_and_does_not_write():
 
 
 def test_cpu_keeps_spaced_core_counts_and_only_tdp():
-    shown = rendered_infobox("cpu", {"cores": "6 코어", "threads": "12 스레드", "rated_tdp": "125 W"})
+    shown = rendered_infobox(
+        "cpu", {"cores": "6 코어", "threads": "12 스레드", "rated_tdp": "125 W"}
+    )
     assert shown["코어/스레드"] == "6 코어 / 12 스레드"
     assert shown["TDP"] == "125 W"
     names = template_params("cpu")
     assert "TDP" in names
     assert "PBP" not in names and "MTP" not in names
-    assert not any(spec.get("param") in {"PBP", "MTP"} for spec in CATEGORIES["cpu"]["fields"].values())
+    assert not any(
+        spec.get("param") in {"PBP", "MTP"} for spec in CATEGORIES["cpu"]["fields"].values()
+    )
 
 
 def test_new_device_templates_are_not_added_to_cargo_automatically():
     assert sorted(CARGO_DEFERRED) == ["laptop", "minipc", "monitor", "tablet_pc"]
+
+
+def test_composite_fields_round_trip_without_merging_values():
+    assert canonical_param("cpu", "코어/스레드", "6코어 / 12스레드") == "6 코어 / 12 스레드"
+    assert canonical_param("cpu", "코어/스레드", "6 / 12") == "6 코어 / 12 스레드"
+    with pytest.raises(ValueProblem):
+        canonical_param("cpu", "코어/스레드", "12 코어 / 6 스레드")
+    assert canonical_param("gpu", "메모리", "16GB GDDR6X") == "16 GB GDDR6X"
+    with pytest.raises(ValueProblem):
+        canonical_param("gpu", "메모리", "8 GB / 16 GB GDDR6X")
+    assert (
+        canonical_param("gpu", "크기", "높이 140mm, 길이 310 mm, 두께 60 mm, 3 슬롯")
+        == "길이 310 mm, 높이 140 mm, 두께 60 mm, 3슬롯"
+    )
+    assert (
+        canonical_param("ssd", "읽기/쓰기 속도", "읽기 7450MB/s / 쓰기 6900MB/s")
+        == "읽기 7450 MB/s / 쓰기 6900 MB/s"
+    )
+    case = "기본 (측판 장착): 최대 70mm; 수냉 (상단): 최대 55 mm"
+    assert "측판 장착" in canonical_param("case", "CPU 높이", case)
+    assert "55 mm" in canonical_param("case", "CPU 높이", case)
+    with pytest.raises(ValueProblem):
+        canonical_param("case", "CPU 높이", "최대 70/55 mm")
+    assert canonical_param("ram", "용량", "32/16 GB") == "16 / 32 GB"
+    with pytest.raises(ValueProblem):
+        canonical_param("ram", "동작 클럭", "6000 MHz")
+    assert canonical_param("cpu", "TDP", "125W") == "125 W"
+    assert (
+        canonical_param("cpu", "TDP", "125 W (프로세서 기본 전력)") == "125 W (프로세서 기본 전력)"
+    )
+    with pytest.raises(ValueProblem):
+        canonical_param("cpu", "TDP", "65/125 W")
+    with pytest.raises(ValueProblem):
+        canonical_param("fan", "팬속도", "800–2000 RPM")
+    sku = '[{"sku":"A","capacity_gb":16,"speed_mts":[6000]},{"sku":"B","capacity_gb":32,"speed_mts":[5600]}]'
+    assert json.loads(canonical_param("ram", "SKU 사양", sku))[0]["speed_mts"] == [6000]
+    code = mwparserfromhell.parse(
+        "{{CPU|코어/스레드=6코어 / 12스레드|기본클럭=3.2 GHz<ref>사용자</ref>}}"
+    )
+    assert (
+        rewrite_normalizable(code.filter_templates()[0], "cpu")[0]["after"] == "6 코어 / 12 스레드"
+    )
+    assert "<ref>" in str(code)
+
+
+def test_templatedata_block_is_installable_and_orders_every_param():
+    for category in CATEGORIES:
+        text = templatedata_wikitext(category)
+        assert text.startswith("<noinclude><templatedata>")
+        assert '"format": "block"' in text
+        assert templatedata_proposal(category)["paramOrder"] == template_params(category)
+
+
+def test_approved_migration_stops_when_the_revision_changes_and_does_not_repeat():
+    pages = [
+        {"title": "Example", "revision_id": 10, "wikitext": "{{PSU|이름=Example|정격 출력=850W}}\n"}
+    ]
+    live = {"Example": 10}
+    plan = migration_plan(pages, live)
+    assert plan[0]["status"] == "ready" and plan[0]["editable"]
+    stored = {}
+
+    def writer(title, text, base):
+        assert base == live[title]
+        stored[title] = text
+        return base + 1
+
+    applied = apply_approved(plan, live, {"Example"}, writer)
+    assert applied[0]["new_revision_id"] == 11
+    assert "850 W" in stored["Example"]
+    second = migration_plan(
+        [{"title": "Example", "revision_id": 11, "wikitext": stored["Example"]}],
+        {"Example": 11},
+    )
+    assert second[0]["status"] == "no_format_change"
+    conflict = migration_plan(pages, {"Example": 99})
+    assert conflict[0]["status"] == "revision_conflict" and conflict[0]["new_wikitext"] is None
+    with pytest.raises(RevisionConflict):
+        apply_approved(conflict, {"Example": 99}, {"Example"}, writer)

@@ -296,7 +296,9 @@ def parse(spec: dict, text: str) -> dict:
             if not re.fullmatch(_NUMBER, part):
                 raise ValueProblem("목록의 값을 하나로 합치지 않습니다.")
             number = part.replace(",", "")
-            items.append(int(number) if float(number).is_integer() else float(number))
+            items.append(int(float(number)) if float(number).is_integer() else float(number))
+        # Display order is numeric. This does not pair the list with another field.
+        items = sorted(set(items), key=lambda number: Decimal(str(number)))
         result = {"items": items, "unit": spec["unit"]}
         if condition:
             result["condition"] = condition

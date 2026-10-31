@@ -30,7 +30,11 @@ python -m app.cli.infobox_format pages.json
 
 ## 승인 후 적용
 
-운영 문서 일괄 수정은 이 명령으로 하지 않는다. Dry Run에서 문서 수와 필드 diff를 확인한 뒤, 승인된 페이지만 기존 게시 경로의 revision 검사로 저장한다.
+`migration_plan()`은 저장해 둔 revision과 현재 revision이 같을 때만 `ready`로 표시한다. 다르면 `revision_conflict`이며 수정 초안을 만들지 않는다.
+
+`apply_approved()`는 승인된 제목만 쓰고, 쓰는 순간 revision이 바뀌어 있으면 중단한다. 형식만 바뀐 칸을 반영한 뒤 같은 문서를 다시 계획하면 `no_format_change`가 되어 두 번째 수정은 만들지 않는다.
+
+명령행의 `--apply`는 운영 위키에 로그인하지 않는다. 실제 저장은 승인된 제목, 현재 revision, 기존 게시 경로의 writer를 `apply_approved()`에 넘길 때 이루어진다.
 
 한 번에 적용할 문서 수를 정하고, 실패하면 그 revision 이후를 중단한다. 이미 쓴 표준 표시는 다시 실행해도 `already_standard`라 추가 revision을 만들지 않는다.
 

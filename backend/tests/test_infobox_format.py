@@ -5,7 +5,7 @@ import pytest
 
 from app.cli.infobox_format import report_wikitext
 from app.products.format_contract import CARGO_DEFERRED, rewrite_normalizable
-from app.products.infobox import template_params
+from app.products.infobox import rendered_infobox, template_params
 from app.products.migration import templatedata_proposal
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text, parse, render
@@ -87,6 +87,16 @@ def test_dry_run_reports_format_changes_and_does_not_write():
         next(row for row in again["changes"] if row["param"] == "정격 출력")["status"]
         == "already_standard"
     )
+
+
+def test_cpu_keeps_spaced_core_counts_and_only_tdp():
+    shown = rendered_infobox("cpu", {"cores": "6 코어", "threads": "12 스레드", "rated_tdp": "125 W"})
+    assert shown["코어/스레드"] == "6 코어 / 12 스레드"
+    assert shown["TDP"] == "125 W"
+    names = template_params("cpu")
+    assert "TDP" in names
+    assert "PBP" not in names and "MTP" not in names
+    assert not any(spec.get("param") in {"PBP", "MTP"} for spec in CATEGORIES["cpu"]["fields"].values())
 
 
 def test_new_device_templates_are_not_added_to_cargo_automatically():

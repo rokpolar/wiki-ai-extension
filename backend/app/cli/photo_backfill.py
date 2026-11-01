@@ -97,6 +97,10 @@ def _stored_candidates(product_id, owner="", account_id="", wiki_id=""):
         ]
         if "owner" not in columns:
             return []
+        if "account_id" in columns:
+            wanted.append("account_id")
+        if "wiki_id" in columns:
+            wanted.append("wiki_id")
         rows = connection.execute(
             f"SELECT {', '.join(wanted)} FROM image_candidates WHERE product_id=? AND owner=?",
             (product_id, owner),
@@ -105,7 +109,19 @@ def _stored_candidates(product_id, owner="", account_id="", wiki_id=""):
         return []
     finally:
         connection.close()
-    return [{**dict(row), "migration_review": True, "wiki_scoped": False} for row in rows]
+    scoped = []
+    for row in rows:
+        data = dict(row)
+        owned = bool(
+            data.get("account_id")
+            and data.get("wiki_id")
+            and data.get("account_id") == account_id
+            and data.get("wiki_id") == wiki_id
+        )
+        data["wiki_scoped"] = owned
+        data["migration_review"] = not owned
+        scoped.append(data)
+    return scoped
 
 
 def _range(value):
@@ -115,7 +131,89 @@ def _range(value):
     return int(start), int(end)
 
 
-def _live_reader():
+def _execution_context(claimed_account="", claimed_wiki=""):
+    """Identity comes from the wiki login, never from an unverified command argument."""
+    session = _wiki_session()
+    if session is None:
+        if claimed_account or claimed_wiki:
+            raise SystemExit("account_context_mismatch")
+        return None
+    username, cookies = session
+    from app.core.errors import ApiError
+    from app.plugin.principal import resolve
+
+    try:
+        principal = resolve(username, cookies)
+    except ApiError:
+        raise SystemExit("account_context_mismatch") from None
+    if claimed_account and claimed_account != principal.account_id:
+        raise SystemExit("account_context_mismatch")
+    if claimed_wiki and claimed_wiki != principal.wiki_id:
+        raise SystemExit("wiki_context_mismatch")
+    return {
+        "username": principal.username,
+        "owner": principal.username,
+        "account_id": principal.account_id,
+        "wiki_id": principal.wiki_id,
+        "user_id": principal.user_id,
+        "cookies": cookies,
+    }
+
+
+def _readonly_product_ids(title, owner):
+    import sqlite3
+
+    from app.core.config import settings
+
+    path = settings.PLUGIN_DB_PATH
+    if not path or path == ":memory:" or not Path(path).exists():
+        return []
+    title = title.replace("_", " ").strip()
+    connection = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        names = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        found = []
+        if "product_records" in names:
+            found.extend(
+                row["product_id"]
+                for row in connection.execute(
+                    "SELECT product_id FROM product_records WHERE replace(wiki_title,'_',' ')=? COLLATE NOCASE AND owner=?",
+                    (title, owner),
+                )
+            )
+        if "draft_products" in names and "drafts" in names:
+            found.extend(
+                row["product_id"]
+                for row in connection.execute(
+                    "SELECT p.product_id FROM draft_products p JOIN drafts d ON p.draft_id=d.draft_id "
+                    "WHERE replace(d.page_title,'_',' ')=? COLLATE NOCASE AND p.owner=?",
+                    (title, owner),
+                )
+            )
+    except sqlite3.Error:
+        return []
+    finally:
+        connection.close()
+    return list(dict.fromkeys(found))
+
+
+def _product_id_for_page(spec, *, owner="", title=""):
+    generated = _product_id(spec)
+    if not owner or not title:
+        return generated
+    found = _readonly_product_ids(title, owner)
+    if len(found) > 1 or (found and generated and found[0] != generated):
+        return None
+    if len(found) == 1:
+        return found[0]
+    return generated
+
+
+def _live_reader(context=None):
     from app.integrations.mediawiki.api import WikiApi
     from app.integrations.mediawiki.revisions import get_page_snapshot
     from app.plugin.drafts import content_hash
@@ -158,7 +256,8 @@ def _live_reader():
             "",
         )
         photo = photo_value(snapshot.wikitext)
-        product_id = _product_id(spec)
+        owner = context["owner"] if context else ""
+        product_id = _product_id_for_page(spec, owner=owner, title=snapshot.page_title)
         observed = {}
         if photo:
             checked = verify_wiki_file(photo)
@@ -180,10 +279,18 @@ def _live_reader():
             "product": identity,
             "photo": photo,
             "official_source_url": official,
-            "stored_candidates": _stored_candidates(product_id),
+            "stored_candidates": _stored_candidates(
+                product_id,
+                owner=owner,
+                account_id=context["account_id"] if context else "",
+                wiki_id=context["wiki_id"] if context else "",
+            )
+            if context
+            else [],
             "observed": observed,
-            "account_id": None,
-            "wiki_id": None,
+            "owner": owner,
+            "account_id": context["account_id"] if context else None,
+            "wiki_id": context["wiki_id"] if context else None,
         }
 
     return read_revision, read_latest
@@ -226,24 +333,40 @@ def _rights(cookies):
     return set(info.get("rights") or [])
 
 
-def _apply_reader(cookies):
+def _apply_reader(context):
     from app.integrations.mediawiki.revisions import get_page_snapshot
     from app.plugin.drafts import content_hash
     from app.plugin.photo_acquisition import photo_value
 
     def read_latest(page_id, title):
-        snapshot = get_page_snapshot(title, wiki_cookies=cookies)
+        snapshot = get_page_snapshot(title, wiki_cookies=context["cookies"])
         spec = _normalized_spec(snapshot.wikitext)
         identity = spec.get("identity") if isinstance(spec.get("identity"), dict) else {}
+        sources = spec.get("sources") if isinstance(spec.get("sources"), list) else []
+        official = next(
+            (item.get("url") for item in sources if isinstance(item, dict) and item.get("url")),
+            "",
+        )
+        product_id = _product_id_for_page(spec, owner=context["owner"], title=snapshot.page_title)
         return {
             "page_id": snapshot.page_id or page_id,
             "page_title": snapshot.page_title,
             "revision_id": snapshot.revision_id,
             "wikitext": snapshot.wikitext,
             "body_hash": content_hash(snapshot.wikitext),
-            "product_id": _product_id(spec),
+            "product_id": product_id,
             "product": identity,
             "photo": photo_value(snapshot.wikitext),
+            "official_source_url": official,
+            "owner": context["owner"],
+            "account_id": context["account_id"],
+            "wiki_id": context["wiki_id"],
+            "stored_candidates": _stored_candidates(
+                product_id,
+                owner=context["owner"],
+                account_id=context["account_id"],
+                wiki_id=context["wiki_id"],
+            ),
             "observed": {},
         }
 
@@ -321,7 +444,8 @@ def main(argv=None):
             raise SystemExit("dry-run requires --revision-range, --output and --manifest")
         start, end = args.revision_range
         try:
-            read_revision, read_latest = _live_reader()
+            context = _execution_context(args.account_id, args.wiki_id)
+            read_revision, read_latest = _live_reader(context)
             manifest = plan_revisions(
                 start, end, read_revision=read_revision, read_latest=read_latest
             )
@@ -359,12 +483,16 @@ def main(argv=None):
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     if canonical_manifest(manifest)["manifest_hash"] != manifest.get("manifest_hash"):
         raise SystemExit("manifest_hash_mismatch")
-    session = _wiki_session()
-    if session is None:
-        _refuse_apply(args, "connection_or_permission_missing")
-    username, cookies = session
     try:
-        rights = _rights(cookies)
+        context = _execution_context(args.account_id, args.wiki_id)
+    except SystemExit as exc:
+        if str(exc) in {"account_context_mismatch", "wiki_context_mismatch"}:
+            _refuse_apply(args, str(exc))
+        raise
+    if context is None:
+        _refuse_apply(args, "connection_or_permission_missing")
+    try:
+        rights = _rights(context["cookies"])
     except MediaWikiNotConfigured:
         _refuse_apply(args, "connection_or_permission_missing")
     if not {"edit", "upload"} <= rights:
@@ -373,12 +501,18 @@ def main(argv=None):
 
     report = apply_manifest(
         manifest,
-        reader=_apply_reader(cookies),
-        writer=_apply_writer(cookies, username),
-        file_lookup=_apply_file_lookup(cookies),
-        renderer=_apply_renderer(cookies),
-        uploader=_apply_uploader(username, cookies),
+        reader=_apply_reader(context),
+        writer=_apply_writer(context["cookies"], context["username"]),
+        file_lookup=_apply_file_lookup(context["cookies"]),
+        renderer=_apply_renderer(context["cookies"]),
+        uploader=_apply_uploader(context["username"], context["cookies"]),
         resume=args.resume,
+        execution={
+            "owner": context["owner"],
+            "username": context["username"],
+            "account_id": context["account_id"],
+            "wiki_id": context["wiki_id"],
+        },
     )
     report["applied"] = any(
         item.get("applied") or item.get("already") for item in report["results"]

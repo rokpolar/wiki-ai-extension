@@ -152,6 +152,7 @@ def register_tools(mcp):
         for a server product-match judgment; its verified/match_status fields are ignored.
         """
         session = adapter._write_session()
+        principal = adapter._draft_principal(session)
         return adapter.register_external_candidate(
             session.username,
             product_id=product_id,
@@ -166,6 +167,8 @@ def register_tools(mcp):
             attribution_text=attribution_text,
             acquisition_job_id=acquisition_job_id,
             observed_image=observed_image,
+            account_id=principal.account_id,
+            wiki_id=principal.wiki_id,
         )
 
     @mcp.tool(
@@ -282,6 +285,23 @@ def register_tools(mcp):
         )
         if not candidate:
             raise ValueError("이미지 후보를 찾을 수 없습니다.")
+        principal = adapter._draft_principal(session)
+        if candidate.get("account_id") and candidate["account_id"] != principal.account_id:
+            raise ValueError("image_job_not_owned")
+        if candidate.get("wiki_id") and candidate["wiki_id"] != principal.wiki_id:
+            raise ValueError("image_job_not_owned")
+        if candidate.get("acquisition_job_id"):
+            from app.plugin.photo_acquisition import require_image_job
+
+            await adapter.run_sync(
+                require_image_job,
+                candidate["acquisition_job_id"],
+                session.username,
+                principal.account_id,
+                principal.wiki_id,
+                candidate.get("product_id") or "",
+                title,
+            )
         if candidate["status"] == "failed" and (not candidate.get("wiki_filename")):
             return {
                 "candidate_id": candidate_id,

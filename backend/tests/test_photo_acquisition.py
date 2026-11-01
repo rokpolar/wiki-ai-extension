@@ -665,6 +665,10 @@ def test_apply_uses_the_wiki_session_and_resume_skips_completed_work(monkeypatch
 
     monkeypatch.setattr(cli, "_wiki_session", lambda: ("alice", {"session": "cookie"}))
     monkeypatch.setattr(cli, "_rights", lambda cookies: {"edit", "upload"})
+    monkeypatch.setattr(
+        "app.plugin.principal.resolve",
+        lambda username, cookies: PRINCIPAL,
+    )
     monkeypatch.setattr("app.plugin.photo_acquisition.apply_manifest", apply_manifest)
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps(photos.canonical_manifest({"items": []})), encoding="utf-8")

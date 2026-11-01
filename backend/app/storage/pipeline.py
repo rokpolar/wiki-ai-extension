@@ -231,6 +231,8 @@ _IMAGE_COLUMNS = {
     "match_status": "TEXT NOT NULL DEFAULT ''",
     "acquisition_job_id": "TEXT NOT NULL DEFAULT ''",
     "server_match_evidence": "TEXT NOT NULL DEFAULT ''",
+    "account_id": "TEXT NOT NULL DEFAULT ''",
+    "wiki_id": "TEXT NOT NULL DEFAULT ''",
 }
 
 

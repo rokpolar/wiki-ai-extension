@@ -72,6 +72,8 @@ def register_external_candidate(
     attribution_text: str = "",
     acquisition_job_id: str = "",
     observed_image: dict | None = None,
+    account_id: str = "",
+    wiki_id: str = "",
 ) -> dict:
     """후보를 기록한다. 내려받아 검사까지만 하고 위키에는 올리지 않는다."""
     required = {
@@ -100,9 +102,9 @@ def register_external_candidate(
                 "임시 첨부 URL과 자격 증명이 포함된 URL은 외부 이미지 후보로 저장하지 않습니다."
             )
     if acquisition_job_id:
-        from app.plugin.photo_acquisition import job_identity
+        from app.plugin.photo_acquisition import require_image_job
 
-        job_identity(acquisition_job_id, owner)
+        require_image_job(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
     _, check = fetch_external_image(image_url.strip())
     metadata = {
         **{key: value.strip() for key, value in required.items()},
@@ -131,7 +133,7 @@ def register_external_candidate(
             parse_html_observation,
         )
 
-        identity = job_identity(acquisition_job_id, owner)
+        identity = job_identity(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
         try:
             fetched = default_html_fetcher(source_page_url)
             observed = parse_html_observation(
@@ -152,6 +154,8 @@ def register_external_candidate(
             **rights,
             **match_fields,
             "review_status": REVIEW_PENDING,
+            "account_id": account_id,
+            "wiki_id": wiki_id,
             "status": check["status"],
             "error_code": check.get("error_code"),
             "mime": check.get("mime"),

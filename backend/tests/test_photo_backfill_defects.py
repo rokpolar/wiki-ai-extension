@@ -342,6 +342,8 @@ def test_forged_caption_cannot_verify_product_match(monkeypatch):
         rights_holder="LIAN LI",
         reuse_basis="unconfirmed",
         acquisition_job_id=prepared["image_job_id"],
+        account_id=PRINCIPAL.account_id,
+        wiki_id=PRINCIPAL.wiki_id,
         observed_image={
             "caption": "LIAN LI SP750",
             "models": ["LIAN LI SP750"],

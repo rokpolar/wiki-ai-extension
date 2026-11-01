@@ -221,17 +221,34 @@ def _job(conn, job_id):
     return row
 
 
-def job_identity(job_id, owner, account_id="", wiki_id=""):
-    """Server-stored product identity for a job owned by this account and wiki."""
+def require_image_job(job_id, owner, account_id, wiki_id, product_id="", page_title=""):
+    """The authenticated account, wiki, product and page must match the stored job."""
+    if not account_id or not wiki_id:
+        raise ValueError("image_job_not_owned")
     with connect() as conn:
         ensure(conn)
         row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
-    if not row or row["owner"] != owner:
+    if (
+        not row
+        or row["owner"] != owner
+        or row["account_id"] != account_id
+        or row["wiki_id"] != wiki_id
+    ):
         raise ValueError("image_job_not_owned")
-    if account_id and row["account_id"] != account_id:
+    if product_id and row["product_id"] != product_id:
         raise ValueError("image_job_not_owned")
-    if wiki_id and row["wiki_id"] != wiki_id:
+    if (
+        page_title
+        and row["page_title"]
+        and page_title.replace("_", " ").strip() != row["page_title"].replace("_", " ").strip()
+    ):
         raise ValueError("image_job_not_owned")
+    return row
+
+
+def job_identity(job_id, owner, account_id="", wiki_id="", product_id=""):
+    """Server-stored product identity for a job owned by this account and wiki."""
+    row = require_image_job(job_id, owner, account_id, wiki_id, product_id)
     selected = _loads(row["selected_json"], {})
     identity = selected.get("identity") if isinstance(selected.get("identity"), dict) else {}
     return identity or identity_from({}, row["page_title"])
@@ -364,15 +381,21 @@ def record_outcome_event(conn, owner, product_id, outcome_id, photo, result):
 
 
 def identity_from(product, title=""):
+    """Server-side product identity. Manufacturer is not an image rights holder."""
     product = product or {}
     if not isinstance(product, dict):
         product = {}
+    number = str(product.get("model_number") or product.get("sku") or "")
     return {
+        "category": str(product.get("category") or ""),
+        "manufacturer": str(product.get("manufacturer") or ""),
         "model": str(product.get("model") or ""),
-        "model_number": str(product.get("model_number") or ""),
+        "model_number": number,
+        "sku": str(product.get("sku") or number),
         "hardware_revision": str(product.get("hardware_revision") or ""),
         "variant": str(product.get("variant") or ""),
         "color": str(product.get("color") or ""),
+        "output": str(product.get("output") or product.get("watt") or ""),
         "title": title or "",
     }
 
@@ -408,7 +431,15 @@ def _generations(text):
 def _identity_text(identity):
     return " ".join(
         str(identity.get(key) or "")
-        for key in ("manufacturer", "model", "model_number", "hardware_revision", "variant", "sku")
+        for key in (
+            "manufacturer",
+            "model",
+            "model_number",
+            "hardware_revision",
+            "variant",
+            "sku",
+            "output",
+        )
     )
 
 
@@ -565,6 +596,61 @@ def judge_rights(observed):
 _SKIP_IMAGE = re.compile(r"logo|banner|icon|sprite|placeholder|badge|pixel", re.I)
 
 
+def _image_credit(caption):
+    """Credit written on the image itself. A product manufacturer is not a rights holder."""
+    text = " ".join((caption or "").split())
+    match = re.search(
+        r"(?:photo|photograph|image|picture)\s+by\s+(.+?)(?=\s+(?:cc\b|licensed\b|under\b)|$)",
+        text,
+        re.I,
+    )
+    if not match:
+        match = re.search(
+            r"(?:©|copyright)\s+(.+?)(?=\s+(?:cc\b|licensed\b|under\b)|$)",
+            text,
+            re.I,
+        )
+    if not match:
+        return ""
+    return match.group(1).strip(" \"'")[:80]
+
+
+def _jsonld_nodes(payload):
+    if isinstance(payload, list):
+        for item in payload:
+            yield from _jsonld_nodes(item)
+        return
+    if not isinstance(payload, dict):
+        return
+    yield payload
+    for item in payload.get("@graph") or []:
+        yield from _jsonld_nodes(item)
+
+
+def _structured_products(soup):
+    found = []
+    for script in soup.find_all("script"):
+        if "ld+json" not in (script.get("type") or ""):
+            continue
+        try:
+            payload = json.loads(script.string or script.get_text() or "")
+        except json.JSONDecodeError:
+            continue
+        for node in _jsonld_nodes(payload):
+            kind = node.get("@type")
+            kinds = kind if isinstance(kind, list) else [kind]
+            if not any(str(item).casefold() in {"product", "individualproduct"} for item in kinds):
+                continue
+            found.append(
+                {
+                    "model": str(node.get("model") or node.get("name") or ""),
+                    "model_number": str(node.get("sku") or node.get("mpn") or ""),
+                    "color": str(node.get("color") or ""),
+                }
+            )
+    return found
+
+
 def _image_block(image):
     block = image
     for _ in range(6):
@@ -578,6 +664,7 @@ def _image_block(image):
 
 def parse_html_observation(html, url, identity):
     soup = BeautifulSoup(html or "", "html.parser")
+    products = _structured_products(soup)
     for element in soup(["script", "style"]):
         element.decompose()
     target = _compact(identity.get("model_number") or identity.get("model") or "")
@@ -621,9 +708,13 @@ def parse_html_observation(html, url, identity):
     for anchor in block.find_all("a", href=True):
         if urljoin(url, anchor["href"]).rstrip("/") == license_url.rstrip("/"):
             license_name = " ".join(anchor.get_text(" ", strip=True).split())
-    holder = identity.get("manufacturer") or ""
-    if holder and holder not in caption:
-        holder = ""
+    holder = _image_credit(caption)
+    structured_matches = []
+    for product in products:
+        token = _compact(product.get("model_number") or product.get("model") or "")
+        if token and token in _compact(caption):
+            structured_matches.append(product)
+    structured = structured_matches[0] if len(structured_matches) == 1 else {}
     models = []
     number = identity.get("model_number") or ""
     if number and number in caption:
@@ -645,6 +736,7 @@ def parse_html_observation(html, url, identity):
         "links": links,
         "models": models,
         "colors": colors,
+        "structured": structured,
         "license_url": license_url,
         "license_name": license_name,
         "rights_holder": holder,
@@ -885,14 +977,27 @@ def _reuse_candidates(conn, row, selected):
         key = candidate["sha256"] or candidate["image_url"]
         if key in known:
             continue
+        data = dict(candidate)
+        scoped = bool(
+            data.get("account_id")
+            and data.get("wiki_id")
+            and data.get("account_id") == row["account_id"]
+            and data.get("wiki_id") == row["wiki_id"]
+        )
         selected.setdefault("candidates", []).append(
             {
                 "candidate_id": candidate["candidate_id"],
                 "image_url": candidate["image_url"],
                 "source_page_url": candidate["source_page_url"],
                 "sha256": candidate["sha256"] or "",
-                "rights_status": candidate["rights_status"] or "needs_review",
-                "match_status": candidate["match_status"] or "needs_review",
+                "rights_status": (candidate["rights_status"] or "needs_review")
+                if scoped
+                else "needs_review",
+                "match_status": (candidate["match_status"] or "needs_review")
+                if scoped
+                else "needs_review",
+                "wiki_scoped": scoped,
+                "migration_review": not scoped,
                 "rights_holder": candidate["rights_holder"],
                 "reuse_basis": candidate["reuse_basis"],
                 "reuse_basis_type": candidate["reuse_basis_type"],
@@ -1114,13 +1219,21 @@ def default_uploader(session, page_title):
 
 def default_file_lookup(filename):
     from app.integrations.mediawiki.fileinfo import verify_wiki_file
+    from app.plugin.images import fetch_external_image
 
     checked = verify_wiki_file(filename)
     if checked.get("status") == "verified":
+        url = checked.get("url") or ""
+        sha = ""
+        if url:
+            content, image = fetch_external_image(url)
+            if content is not None:
+                sha = image.get("sha256") or ""
         return {
             "observed_file_status": "verified",
             "filename": checked.get("filename") or filename,
-            "url": checked.get("url") or "",
+            "url": url,
+            "sha256": sha,
             "transient": False,
             "page_text": "",
             "links": [],
@@ -1644,16 +1757,23 @@ def _report_key(item):
         )
 
 
-def _item_evidence(item):
-    stored = item.get("stored_candidates") or []
+def _item_evidence(item, stored=None):
+    rows = item.get("stored_candidates") or [] if stored is None else stored
     return _digest(
         {
             "product_id": item.get("product_id") or "",
             "official_source_url": item.get("official_source_url") or "",
             "candidate_url": item.get("candidate_url") or "",
+            "revision_id": item.get("latest_revision_id") or item.get("base_revision_id") or "",
             "stored": sorted(
-                (row.get("candidate_id"), row.get("sha256"))
-                for row in stored
+                (
+                    row.get("candidate_id"),
+                    row.get("sha256"),
+                    row.get("rights_status"),
+                    row.get("match_status"),
+                    row.get("license_url") or "",
+                )
+                for row in rows
                 if isinstance(row, dict)
             ),
         }
@@ -1668,7 +1788,29 @@ def _checkpoint(conn, manifest_hash, key):
     return row
 
 
+_TRANSITIONS = {
+    "": {"held", "retryable", "running", "complete", "failed"},
+    "held": {"held", "retryable", "running", "complete", "failed"},
+    "retryable": {"retryable", "held", "running", "complete", "failed"},
+    "running": {"running", "held", "retryable", "complete", "failed"},
+    "failed": {"failed", "retryable", "held", "running"},
+    "complete": {"complete"},
+}
+
+
 def _save_checkpoint(conn, manifest_hash, key, state, payload):
+    prior = _checkpoint(conn, manifest_hash, key)
+    current = prior["state"] if prior else ""
+    if state not in _TRANSITIONS.get(current, set()):
+        raise ValueError("invalid_photo_transition")
+    if state == "complete" and not payload.get("filename"):
+        raise ValueError("invalid_photo_transition")
+    if (
+        state in {"running", "complete"}
+        and payload.get("reflected")
+        and not payload.get("filename")
+    ):
+        raise ValueError("invalid_photo_transition")
     conn.execute(
         "INSERT OR REPLACE INTO photo_apply_checkpoints VALUES (?,?,?,?,?)",
         (manifest_hash, key, state, _json(payload), _now()),
@@ -1689,7 +1831,19 @@ def _owned_candidates(owner, product_id, account_id, wiki_id):
             "SELECT * FROM image_candidates WHERE owner=? AND product_id=?",
             (owner, product_id),
         ).fetchall()
-    return [{**dict(row), "migration_review": True, "wiki_scoped": False} for row in rows]
+    scoped = []
+    for row in rows:
+        data = dict(row)
+        owned = bool(
+            data.get("account_id")
+            and data.get("wiki_id")
+            and data.get("account_id") == account_id
+            and data.get("wiki_id") == wiki_id
+        )
+        data["wiki_scoped"] = owned
+        data["migration_review"] = not owned
+        scoped.append(data)
+    return scoped
 
 
 def _validated_candidate(item, observed, match, rights):
@@ -1725,8 +1879,76 @@ def _remember(manifest_hash, key, state, payload):
 
 
 def _finish(manifest_hash, key, state, payload, **public):
-    _remember(manifest_hash, key, state, payload)
+    _remember(
+        manifest_hash,
+        key,
+        state,
+        {**payload, "hold_reason": public.get("hold_reason", ""), "stage": state},
+    )
     return {"target_key": key, "applied": False, **public}
+
+
+def _same_filename(left, right):
+    return (left or "").replace("_", " ").strip() == (right or "").replace("_", " ").strip()
+
+
+def _proven_file(file_lookup, filename, sha):
+    """A wiki file is the same image only when its bytes hash matches."""
+    if not filename or not sha:
+        return None
+    looked = file_lookup(filename)
+    if looked.get("transient"):
+        return {"transient": True}
+    if (
+        looked.get("observed_file_status") == "verified"
+        and looked.get("url")
+        and looked.get("sha256")
+        and looked["sha256"] == sha
+    ):
+        return {"filename": looked.get("filename") or filename, "sha256": sha}
+    return None
+
+
+def _recover_completed(latest, item, prior, observed, file_lookup, renderer):
+    if (
+        latest.get("product_id")
+        and item.get("product_id")
+        and latest["product_id"] != item["product_id"]
+    ):
+        return None
+    current = photo_value(latest.get("wikitext") or "")
+    if not current:
+        return None
+    intended, sha = "", ""
+    if prior and prior.get("filename") and prior.get("sha256"):
+        intended, sha = prior["filename"], prior["sha256"]
+    elif (
+        observed.get("filename")
+        and observed.get("sha256")
+        and _same_filename(observed.get("filename"), current)
+    ):
+        intended, sha = observed["filename"], observed["sha256"]
+    if not intended or not _same_filename(current, intended):
+        return None
+    proven = _proven_file(file_lookup, current, sha)
+    if not proven or proven.get("transient"):
+        return proven
+    rendered = renderer(latest.get("wikitext") or "") or ""
+    if proven["filename"].replace("_", " ") not in rendered.replace("_", " "):
+        return None
+    return proven
+
+
+def _receipt(item, latest, **extra):
+    return {
+        "account_id": item.get("account_id") or "",
+        "wiki_id": item.get("wiki_id") or "",
+        "product_id": item.get("product_id") or "",
+        "base_revision_id": item.get("latest_revision_id"),
+        "last_revision_id": (latest or {}).get("revision_id"),
+        "write_intent": extra.get("write_intent") or "",
+        **extra,
+    }
 
 
 def _conflict(exc):
@@ -1735,18 +1957,30 @@ def _conflict(exc):
     return isinstance(exc, WikiApiError) and exc.code in {"editconflict", "pagedeleted"}
 
 
+def _prior_payload(manifest_hash, key):
+    with connect() as conn:
+        ensure(conn)
+        row = _checkpoint(conn, manifest_hash, key)
+    if not row:
+        return None
+    payload = _loads(row["result_json"], {})
+    payload["state"] = row["state"]
+    return payload
+
+
 def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, renderer, uploader):
     from app.integrations.mediawiki.errors import WikiApiError
 
-    evidence = _item_evidence(item)
+    stored = _owned_candidates(
+        item.get("owner") or "",
+        item.get("product_id") or "",
+        item.get("account_id") or "",
+        item.get("wiki_id") or "",
+    )
+    evidence = _item_evidence(item, stored)
+    prior = _prior_payload(manifest_hash, key)
     latest = reader(item.get("page_id"), item.get("page_title"))
     if latest.get("page_id") and item.get("page_id") and latest["page_id"] != item["page_id"]:
-        return _finish(
-            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
-        )
-    if latest.get("revision_id") != item.get("latest_revision_id") or latest.get(
-        "body_hash"
-    ) != item.get("body_hash"):
         return _finish(
             manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
         )
@@ -1755,6 +1989,50 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         and item.get("product_id")
         and latest["product_id"] != item["product_id"]
     ):
+        return _finish(
+            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+        )
+    revision_matches = latest.get("revision_id") == item.get("latest_revision_id") and latest.get(
+        "body_hash"
+    ) == item.get("body_hash")
+    if not revision_matches:
+        recovered = _recover_completed(
+            latest, item, prior, latest.get("observed") or {}, file_lookup, renderer
+        )
+        if recovered and recovered.get("transient"):
+            return _finish(
+                manifest_hash,
+                key,
+                "retryable",
+                {
+                    "evidence": evidence,
+                    "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                },
+                hold_reason="source_unavailable",
+            )
+        if recovered and recovered.get("filename"):
+            _remember(
+                manifest_hash,
+                key,
+                "complete",
+                _receipt(
+                    item,
+                    latest,
+                    evidence=evidence,
+                    filename=recovered["filename"],
+                    sha256=recovered["sha256"],
+                    stage="complete",
+                    kept=True,
+                ),
+            )
+            return {
+                "target_key": key,
+                "applied": False,
+                "already": True,
+                "revision_id": latest.get("revision_id"),
+                "filename": recovered["filename"],
+                "hold_reason": "",
+            }
         return _finish(
             manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
         )
@@ -1774,7 +2052,15 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                 manifest_hash,
                 key,
                 "complete",
-                {"evidence": evidence, "filename": looked.get("filename") or current, "kept": True},
+                _receipt(
+                    item,
+                    latest,
+                    evidence=evidence,
+                    filename=looked.get("filename") or current,
+                    sha256=looked.get("sha256") or "",
+                    stage="complete",
+                    kept=True,
+                ),
             )
             return {
                 "target_key": key,
@@ -1790,12 +2076,36 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         item.get("official_source_url") or item.get("candidate_url")
     ):
         observed = _recheck_source(item, identity) or observed
-    stored = _owned_candidates(
-        item.get("owner") or latest.get("owner") or "",
-        item.get("product_id") or latest.get("product_id") or "",
-        item.get("account_id") or latest.get("account_id") or "",
-        item.get("wiki_id") or latest.get("wiki_id") or "",
-    )
+    scoped = [row for row in stored if row.get("wiki_scoped") and row.get("source_page_url")]
+    if not observed.get("sha256") and scoped:
+        refreshed = _recheck_source(
+            {
+                "official_source_url": scoped[0].get("source_page_url") or "",
+                "candidate_url": scoped[0].get("image_url") or "",
+            },
+            identity,
+        )
+        if refreshed.get("fetch_error"):
+            return _finish(
+                manifest_hash,
+                key,
+                "retryable",
+                {
+                    "evidence": evidence,
+                    "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                },
+                hold_reason="source_unavailable",
+            )
+        if refreshed.get("sha256") and refreshed["sha256"] == scoped[0].get("sha256"):
+            observed = refreshed
+        elif refreshed.get("sha256"):
+            return _finish(
+                manifest_hash,
+                key,
+                "held",
+                {"evidence": evidence, "candidate_ids": [scoped[0].get("candidate_id")]},
+                hold_reason="rights_unverified",
+            )
     if stored and not observed.get("sha256"):
         return _finish(
             manifest_hash,
@@ -1822,8 +2132,25 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             manifest_hash, key, "held", {"evidence": evidence}, hold_reason="no_candidate_found"
         )
     filename = ""
+    receipt_name = (prior or {}).get("filename") or ""
+    receipt_sha = (prior or {}).get("sha256") or ""
+    if receipt_name and receipt_sha == candidate["sha256"]:
+        proven = _proven_file(file_lookup, receipt_name, receipt_sha)
+        if proven and proven.get("transient"):
+            return _finish(
+                manifest_hash,
+                key,
+                "retryable",
+                {
+                    "evidence": evidence,
+                    "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                },
+                hold_reason="source_unavailable",
+            )
+        if proven and proven.get("filename"):
+            filename = proven["filename"]
     named = observed.get("filename") or ""
-    if named:
+    if not filename and named:
         looked = file_lookup(named)
         if looked.get("transient"):
             return _finish(
@@ -1833,7 +2160,7 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                 {"evidence": evidence, "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC},
                 hold_reason="source_unavailable",
             )
-        same_hash = not looked.get("sha256") or looked.get("sha256") == candidate["sha256"]
+        same_hash = bool(looked.get("sha256")) and looked.get("sha256") == candidate["sha256"]
         if looked.get("observed_file_status") == "verified" and same_hash:
             filename = looked.get("filename") or named
     if not filename:
@@ -1871,7 +2198,17 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         manifest_hash,
         key,
         "running",
-        {"evidence": evidence, "filename": filename, "lock_until": _now() + 300},
+        _receipt(
+            item,
+            latest,
+            evidence=evidence,
+            filename=filename,
+            sha256=candidate["sha256"],
+            upload_result=filename,
+            write_intent="set_photo",
+            stage="reflecting",
+            lock_until=_now() + 300,
+        ),
     )
     try:
         saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
@@ -1930,11 +2267,18 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         manifest_hash,
         key,
         "complete" if confirmed else "held",
-        {
-            "evidence": evidence,
-            "filename": filename if confirmed else "",
-            "revision_id": saved.get("revision_id"),
-        },
+        _receipt(
+            item,
+            latest,
+            evidence=evidence,
+            filename=filename if confirmed else "",
+            sha256=candidate["sha256"] if confirmed else "",
+            revision_id=saved.get("revision_id"),
+            last_revision_id=saved.get("revision_id"),
+            stage="complete" if confirmed else "held",
+            hold_reason="" if confirmed else "render_unverified",
+            write_intent="set_photo",
+        ),
     )
     return {
         "target_key": key,
@@ -1945,8 +2289,51 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
     }
 
 
+def _bound_item(item, execution):
+    if not execution:
+        return item
+    account = item.get("account_id") or ""
+    wiki = item.get("wiki_id") or ""
+    if (account and account != execution["account_id"]) or (wiki and wiki != execution["wiki_id"]):
+        return {**item, "_context_mismatch": True}
+    return {
+        **item,
+        "account_id": execution["account_id"],
+        "wiki_id": execution["wiki_id"],
+        "owner": execution["owner"],
+    }
+
+
+def _coverage(manifest_hash, items):
+    rows = []
+    with connect() as conn:
+        ensure(conn)
+        for item in items:
+            key = _report_key(item)
+            prior = _checkpoint(conn, manifest_hash, key)
+            saved = _loads(prior["result_json"], {}) if prior else {}
+            rows.append(
+                {
+                    "target_key": key,
+                    "state": prior["state"] if prior else "pending",
+                    "hold_reason": saved.get("hold_reason") or "",
+                    "filename": saved.get("filename") or "",
+                }
+            )
+    return rows
+
+
 def apply_manifest(
-    manifest, *, reader, writer, file_lookup, renderer, uploader, resume=False, batch=None
+    manifest,
+    *,
+    reader,
+    writer,
+    file_lookup,
+    renderer,
+    uploader,
+    resume=False,
+    batch=None,
+    execution=None,
 ):
     """Re-check every claim. The manifest is not evidence of rights or product match."""
     expected = manifest.get("manifest_hash")
@@ -1955,28 +2342,73 @@ def apply_manifest(
     batch = settings.PHOTO_BACKFILL_BATCH if batch is None else batch
     results = []
     processed = 0
-    for item in manifest.get("items") or []:
+    items = list(manifest.get("items") or [])
+    for raw in items:
         if processed >= batch:
             break
+        item = _bound_item(raw, execution)
         key = _report_key(item)
-        if key.startswith("unidentified:"):
-            results.append({"target_key": key, "hold_reason": "ambiguous_target", "applied": False})
-            processed += 1
-            continue
         with connect() as conn:
             ensure(conn)
             prior = _checkpoint(conn, expected, key)
+        if item.get("_context_mismatch"):
+            saved = _loads(prior["result_json"], {}) if prior else {}
+            if (
+                prior
+                and prior["state"] == "held"
+                and saved.get("hold_reason") == "account_context_mismatch"
+            ):
+                continue
+            results.append(
+                _finish(
+                    expected,
+                    key,
+                    "held",
+                    {"evidence": _item_evidence(item, [])},
+                    hold_reason="account_context_mismatch",
+                )
+            )
+            processed += 1
+            continue
+        if key.startswith("unidentified:"):
+            evidence = _item_evidence(item, [])
+            saved = _loads(prior["result_json"], {}) if prior else {}
+            if prior and prior["state"] == "held" and saved.get("evidence") == evidence:
+                continue
+            results.append(
+                _finish(
+                    expected,
+                    key,
+                    "held",
+                    {"evidence": evidence},
+                    hold_reason="ambiguous_target",
+                )
+            )
+            processed += 1
+            continue
         if prior and prior["state"] == "complete":
             results.append({"target_key": key, "skipped": "already_complete"})
             continue
-        if prior and prior["state"] == "held":
-            saved = _loads(prior["result_json"], {})
-            if saved.get("evidence") == _item_evidence(item):
-                continue
-        if prior and prior["state"] == "retryable":
-            saved = _loads(prior["result_json"], {})
-            if (saved.get("next_retry_at") or 0) > _now():
-                continue
+        stored = _owned_candidates(
+            item.get("owner") or "",
+            item.get("product_id") or "",
+            item.get("account_id") or "",
+            item.get("wiki_id") or "",
+        )
+        evidence = _item_evidence(item, stored)
+        saved = _loads(prior["result_json"], {}) if prior else {}
+        if prior and prior["state"] in {"held", "failed"} and saved.get("evidence") == evidence:
+            continue
+        if prior and prior["state"] == "retryable" and (saved.get("next_retry_at") or 0) > _now():
+            continue
+        if (
+            prior
+            and prior["state"] == "running"
+            and not resume
+            and (saved.get("lock_until") or 0) > _now()
+        ):
+            results.append({"target_key": key, "skipped": "locked"})
+            continue
         processed += 1
         outcome = _apply_one(
             item,
@@ -1989,4 +2421,4 @@ def apply_manifest(
             uploader=uploader,
         )
         results.append(outcome)
-    return {"results": results, "processed": processed}
+    return {"results": results, "processed": processed, "coverage": _coverage(expected, items)}

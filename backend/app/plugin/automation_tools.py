@@ -218,6 +218,8 @@ def register_tools(mcp):
     def get_photo_backfill(limit: int = 20, offset: int = 0) -> dict:
         """Read this account's missing-photo tasks; publication is independent.
 
+        Existing queue fields stay. Each item also includes search stages, candidates,
+        match/rights judgments, failure_reason, attempts and next_retry_at.
         Use normal prepare/submit with persisted publication intent to fill a verified
         image. Do not directly edit pages or reset publication checkpoints.
         """

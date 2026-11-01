@@ -87,6 +87,11 @@ class Settings(BaseSettings):
     PLUGIN_PREAPPROVAL_MAX_TTL_SEC: int = 7 * 24 * 3600
     PLUGIN_PREAPPROVAL_MAX_FILES: int = 30
     PLUGIN_EXTERNAL_IMAGE_TIMEOUT_SEC: int = 20
+    # prepare_document의 기존 위키 파일 확인. 제한은 탐색 완료가 아니다.
+    PHOTO_PREPARE_MAX_LOOKUPS: int = 3
+    PHOTO_PREPARE_TIMEOUT_SEC: float = 5
+    PHOTO_BACKFILL_BATCH: int = 5
+    PHOTO_BACKFILL_RETRY_SEC: int = 3600
     # SFF 제품 후보 수집 (기본 꺼짐). 기간·요청량은 운영에서 조정한다.
     SFF_COLLECTION_GALLERY_ID: str = "sff"
     SFF_COLLECTION_DAYS: int = 90

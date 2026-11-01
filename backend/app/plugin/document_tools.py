@@ -127,6 +127,8 @@ def register_tools(mcp):
         match_evidence: str,
         rights_holder: str,
         reuse_basis: str,
+        acquisition_job_id: str = "",
+        observed_image: dict | None = None,
         reuse_basis_type: Literal[
             "creative_commons",
             "public_domain",
@@ -146,6 +148,8 @@ def register_tools(mcp):
         Source attribution is not permission. Supply image-specific license/permission evidence.
         The server verifies it against the source page; unknown/NC rights remain needs_review.
         A user_owned claim in model arguments alone cannot verify an external image.
+        acquisition_job_id links the candidate to an image task. observed_image is fetched structure
+        for a server product-match judgment; its verified/match_status fields are ignored.
         """
         session = adapter._write_session()
         return adapter.register_external_candidate(
@@ -160,6 +164,8 @@ def register_tools(mcp):
             license_name=license_name,
             license_url=license_url,
             attribution_text=attribution_text,
+            acquisition_job_id=acquisition_job_id,
+            observed_image=observed_image,
         )
 
     @mcp.tool(
@@ -288,6 +294,15 @@ def register_tools(mcp):
                 "status": "rights_review_required",
                 "rights_status": candidate.get("rights_status", "needs_review"),
                 "error_code": "rights_review_required",
+            }
+        if candidate.get("match_status") and candidate["match_status"] != "verified":
+            return {
+                "candidate_id": candidate_id,
+                "status": "needs_review",
+                "match_status": candidate["match_status"],
+                "error_code": "model_mismatch"
+                if candidate["match_status"] == "rejected"
+                else "product_match_unverified",
             }
         if candidate["status"] not in {"validated", "verified"} and (
             not candidate.get("wiki_filename")
@@ -991,19 +1006,17 @@ def register_tools(mcp):
                 for key in (*adapter.REPRESENTATIVE_IMAGE_PARAM_CANDIDATES, image_param)
             ):
                 return {"saved": False, "error_code": "existing_image_preserved"}
-            code = adapter.mwparserfromhell.parse(new_wikitext)
-            matched = False
-            for template in code.filter_templates(recursive=False):
-                if (
-                    adapter.normalize_template_name(str(template.name)).replace("_", " ").casefold()
-                    == template_name.casefold()
-                ):
-                    template.add(image_param, image_name)
-                    matched = True
-                    break
-            if not matched:
-                raise ValueError("대표 이미지를 넣을 인포박스가 없습니다.")
-            new_wikitext = str(code)
+            from app.plugin.photo_acquisition import apply_photo_field, same_non_photo
+
+            if not same_non_photo(current.wikitext, new_wikitext):
+                return {"saved": False, "error_code": "article_body_not_preserved"}
+            try:
+                applied = apply_photo_field(current.wikitext, image_name)
+            except ValueError as exc:
+                raise ValueError("대표 이미지를 넣을 인포박스가 없습니다.") from exc
+            if not same_non_photo(current.wikitext, applied["wikitext"]):
+                return {"saved": False, "error_code": "article_body_not_preserved"}
+            new_wikitext = applied["wikitext"]
         validation = adapter.validate_draft(
             new_wikitext,
             template_name=template_name or None,

@@ -648,6 +648,9 @@ async def submit(
                     )
                     text = actual.wikitext if actual.exists else ""
                 photo = await run_sync(_photo_evidence, prepared["product"]["category"], text)
+                photo["search_complete"] = False
+                if not photo.get("reason") and not photo.get("included"):
+                    photo["reason"] = "search_not_performed"
                 if result.get("published"):
                     photo["checked_revision_id"] = actual.revision_id
                 result["photo"] = photo

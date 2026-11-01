@@ -99,6 +99,47 @@ def register_tools(mcp):
         except ERRORS as exc:
             return failure(exc)
 
+    @mcp.tool(title="Acquire a representative image", annotations=adapter.WRITE_EXTERNAL_IMAGE)
+    def acquire_representative_image(
+        preparation_id: str,
+        sources: list[dict] | None = None,
+        upload: bool = False,
+        capability_probe: bool = False,
+    ) -> dict:
+        """Continue image search from URLs the caller actually fetched. Does not trust caller verdicts.
+
+        sources=[{url, kind: official_page|official_media|commons_external}]. The server fetches each URL
+        again, separates file existence from product match and rights, and never treats an official page
+        as permission. upload=true uses the existing rights check and uploader only after match, rights
+        and byte checks pass. A time limit or skipped stage is not a completed search.
+        """
+        from app.plugin import photo_acquisition as photos
+
+        try:
+            session = adapter._session(adapter.WRITE_SCOPE)
+            principal = adapter._draft_principal(session)
+            if capability_probe:
+                return probe(mcp, principal, "acquire_representative_image", "publish")
+            prepared = pipeline.ledger.preparation(principal, preparation_id)
+            identity = photos.identity_from(prepared.get("product") or {}, prepared["page_title"])
+            if isinstance(prepared.get("product"), dict):
+                identity["manufacturer"] = str(prepared["product"].get("manufacturer") or "")
+            if not prepared.get("image_job_id"):
+                raise ValueError("image_job_not_found")
+            return photos.acquire(
+                prepared["image_job_id"],
+                sources or [],
+                fetcher=photos.default_html_fetcher,
+                identity=identity,
+                upload=upload,
+                uploader=photos.default_uploader(session, prepared["page_title"])
+                if upload
+                else None,
+                file_lookup=photos.default_file_lookup,
+            )
+        except ERRORS as exc:
+            return failure(exc)
+
     @mcp.tool(title="Validate an unsaved article", annotations=adapter.READ_EXTERNAL)
     async def validate_document(
         page_title: str,
@@ -114,6 +155,9 @@ def register_tools(mcp):
         ctx: adapter.Context | None = None,
     ) -> dict:
         """Render/compare and validate the candidate WITHOUT saving its text, Record, Draft or Work state.
+
+        When a server-verified image is selected, the returned wikitext and candidate_hash include that
+        filename in an empty photo field. This tool does not upload or store the article.
 
         Web writing must validate here before submit_document. For review-only omit preparation_id;
         supply the current base_revision_id for an existing page (None for a new page). No save follows.
@@ -168,7 +212,10 @@ def register_tools(mcp):
     ) -> dict:
         """Revalidate then publish a Web article, or save ONLY an explicitly requested draft.
 
-        Use the original candidate and evidence sent to validate_document and its candidate_hash.
+        Use the wikitext and candidate_hash returned by validate_document. A changed image filename or
+        verification digest requires validate_document again. This tool does not add or replace a photo
+        on an already validated candidate. A valid candidate with no image is still published and keeps
+        a photo backfill task. Use the original evidence sent to validate_document and its candidate_hash.
         mode must match prepare_document's fixed intent. The host applies write confirmation;
         no confirmed flag or content-question answer grants permission. OAuth/account/wiki,
         sources, images, identity and current revision checks are mandatory.

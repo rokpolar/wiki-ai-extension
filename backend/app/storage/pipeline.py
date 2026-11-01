@@ -228,6 +228,9 @@ _IMAGE_COLUMNS = {
     "changes": "TEXT NOT NULL DEFAULT 'none'",
     "provenance_status": "TEXT",
     "uploaded_at": "REAL",
+    "match_status": "TEXT NOT NULL DEFAULT ''",
+    "acquisition_job_id": "TEXT NOT NULL DEFAULT ''",
+    "server_match_evidence": "TEXT NOT NULL DEFAULT ''",
 }
 
 
@@ -258,6 +261,9 @@ def initialize(conn):
     initialize_publication(conn)
     document_store.initialize(conn)
     publication_history.initialize(conn)
+    from app.plugin.photo_acquisition import ensure
+
+    ensure(conn)
     conn.commit()
 
 

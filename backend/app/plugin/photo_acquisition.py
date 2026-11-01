@@ -1,0 +1,1540 @@
+"""Representative-image acquisition, separate from publication success.
+
+Events are immutable. ``photo_backfill`` remains the outcome projection. ``image_jobs``
+is the current account/wiki/document task, including locks and retry checkpoints.
+Caller-supplied verified/complete flags are ignored.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+from urllib.parse import urljoin
+
+import mwparserfromhell
+from bs4 import BeautifulSoup
+
+from app.core.config import settings
+from app.storage.pipeline import connect
+
+PHOTO_PARAMS = ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일")
+JUDGMENTS = ("verified", "needs_review", "rejected")
+FAILURES = (
+    "search_not_performed",
+    "no_candidate_found",
+    "rights_unverified",
+    "model_mismatch",
+    "upload_failed",
+    "source_unavailable",
+)
+STAGES = ("wiki_file", "official_page", "official_media", "commons_external")
+HOLD_FAILURES = frozenset({"rights_unverified", "model_mismatch"})
+_COLOR_WORDS = ("블랙", "화이트", "실버", "레드", "블루", "black", "white", "silver", "red", "blue")
+_MODEL_TOKEN = re.compile(r"[A-Za-z0-9]+(?:[-+][A-Za-z0-9]+)+")
+
+_JOBS = """CREATE TABLE IF NOT EXISTS image_jobs (
+    job_id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    wiki_id TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    product_id TEXT NOT NULL DEFAULT '',
+    page_title TEXT NOT NULL DEFAULT '',
+    page_id INTEGER,
+    base_revision_id INTEGER,
+    result_revision_id INTEGER,
+    stages_json TEXT NOT NULL,
+    match_status TEXT NOT NULL,
+    rights_status TEXT NOT NULL,
+    file_status TEXT NOT NULL,
+    upload_status TEXT NOT NULL,
+    reflect_status TEXT NOT NULL,
+    selected_json TEXT NOT NULL,
+    wiki_filename TEXT NOT NULL DEFAULT '',
+    failure_reason TEXT NOT NULL DEFAULT '',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_retry_at REAL,
+    lock_json TEXT NOT NULL DEFAULT '{}',
+    search_complete INTEGER NOT NULL DEFAULT 0,
+    migration_review INTEGER NOT NULL DEFAULT 0,
+    merged_into TEXT,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    UNIQUE (account_id, wiki_id, owner, target_key)
+)"""
+_EVENTS = """CREATE TABLE IF NOT EXISTS image_events (
+    event_id TEXT PRIMARY KEY,
+    source_ref TEXT NOT NULL UNIQUE,
+    job_id TEXT,
+    owner TEXT NOT NULL,
+    account_id TEXT NOT NULL DEFAULT '',
+    wiki_id TEXT NOT NULL DEFAULT '',
+    product_id TEXT NOT NULL DEFAULT '',
+    page_title TEXT NOT NULL DEFAULT '',
+    page_id INTEGER,
+    base_revision_id INTEGER,
+    result_revision_id INTEGER,
+    kind TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at REAL NOT NULL
+)"""
+_REVIEW = """CREATE TABLE IF NOT EXISTS photo_identity_review (
+    owner TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    snapshot_id TEXT NOT NULL,
+    detail_json TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    PRIMARY KEY (owner, product_id, snapshot_id)
+)"""
+_CHECKPOINTS = """CREATE TABLE IF NOT EXISTS photo_apply_checkpoints (
+    manifest_hash TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    state TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    updated_at REAL NOT NULL,
+    PRIMARY KEY (manifest_hash, target_key)
+)"""
+
+
+def _json(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _digest(value):
+    return hashlib.sha256(_json(value).encode()).hexdigest()
+
+
+def _now():
+    return time.time()
+
+
+def _loads(value, fallback):
+    try:
+        loaded = json.loads(value or "")
+    except (TypeError, json.JSONDecodeError):
+        return fallback
+    return loaded if isinstance(loaded, type(fallback)) else fallback
+
+
+def empty_stages():
+    return {name: {"performed": False, "limited": False, "queries": []} for name in STAGES}
+
+
+def target_key(*, page_id=None, title="", product_id=""):
+    if type(page_id) is int and page_id > 0:
+        return f"page:{page_id}"
+    if title and title.strip():
+        return "title:" + title.replace("_", " ").strip().casefold()
+    if product_id:
+        return "product:" + product_id
+    raise ValueError("image_target_required")
+
+
+def job_id_for(account_id, wiki_id, owner, key):
+    return "imgjob_" + _digest([account_id, wiki_id, owner, key])[:32]
+
+
+def ensure(conn):
+    for statement in (_JOBS, _EVENTS, _REVIEW, _CHECKPOINTS):
+        conn.execute(statement)
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "photo_backfill" not in tables:
+        return
+    for row in conn.execute("SELECT * FROM photo_backfill"):
+        detail = _loads(row["detail_json"], {})
+        account, wiki = str(detail.get("account_id") or ""), str(detail.get("wiki_id") or "")
+        title, page_id = str(detail.get("page_title") or ""), detail.get("page_id")
+        if account and wiki and (page_id or title):
+            key = target_key(page_id=page_id if type(page_id) is int else None, title=title)
+            _insert_job(
+                conn,
+                account_id=account,
+                wiki_id=wiki,
+                owner=row["owner"],
+                key=key,
+                product_id=row["product_id"],
+                title=title,
+                page_id=page_id if type(page_id) is int else None,
+                review=0,
+                created_at=row["created_at"],
+            )
+        else:
+            conn.execute(
+                "INSERT OR IGNORE INTO photo_identity_review VALUES (?,?,?,?,?,?)",
+                (
+                    row["owner"],
+                    row["product_id"],
+                    row["snapshot_id"],
+                    row["detail_json"],
+                    "account_or_document_unresolved",
+                    row["created_at"],
+                ),
+            )
+
+
+def _insert_job(
+    conn, *, account_id, wiki_id, owner, key, product_id, title, page_id, review, created_at
+):
+    jid = job_id_for(account_id, wiki_id, owner, key)
+    conn.execute(
+        """INSERT OR IGNORE INTO image_jobs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            jid,
+            account_id,
+            wiki_id,
+            owner,
+            key,
+            product_id or "",
+            title or "",
+            page_id,
+            None,
+            None,
+            _json(empty_stages()),
+            "needs_review",
+            "needs_review",
+            "",
+            "",
+            "",
+            _json({"candidates": []}),
+            "",
+            "search_not_performed",
+            0,
+            None,
+            "{}",
+            0,
+            review,
+            None,
+            created_at,
+            created_at,
+        ),
+    )
+    return jid
+
+
+def _job(conn, job_id):
+    row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
+    if not row:
+        raise ValueError("image_job_not_found")
+    return row
+
+
+def public_job(job_id):
+    with connect() as conn:
+        ensure(conn)
+        return _public(_job(conn, job_id))
+
+
+def _public(row):
+    selected = _loads(row["selected_json"], {})
+    lock = _loads(row["lock_json"], {})
+    return {
+        "job_id": row["job_id"],
+        "account_id": row["account_id"],
+        "wiki_id": row["wiki_id"],
+        "owner": row["owner"],
+        "product_id": row["product_id"],
+        "page_title": row["page_title"],
+        "page_id": row["page_id"],
+        "target_key": row["target_key"],
+        "base_revision_id": row["base_revision_id"],
+        "result_revision_id": row["result_revision_id"],
+        "search": {
+            "complete": bool(row["search_complete"]),
+            "stages": _loads(row["stages_json"], {}),
+        },
+        "candidates": list(selected.get("candidates") or []),
+        "selected": selected.get("selected"),
+        "wiki_filename": row["wiki_filename"],
+        "match_status": row["match_status"],
+        "rights_status": row["rights_status"],
+        "file_status": row["file_status"],
+        "upload_status": row["upload_status"],
+        "reflect_status": row["reflect_status"],
+        "failure_reason": row["failure_reason"],
+        "attempts": row["attempts"],
+        "next_retry_at": row["next_retry_at"],
+        "locked": bool(lock.get("until") and lock["until"] > _now()),
+        "migration_review": bool(row["migration_review"]),
+        "merged_into": row["merged_into"],
+        "evidence_digest": _selection_digest(row),
+    }
+
+
+def _selection_digest(row):
+    selected = _loads(row["selected_json"], {}).get("selected") or {}
+    return _digest(
+        {
+            "filename": row["wiki_filename"],
+            "match_status": row["match_status"],
+            "rights_status": row["rights_status"],
+            "sha256": selected.get("sha256") or "",
+            "evidence": selected.get("evidence") or "",
+        }
+    )
+
+
+def selection_for_hash(job_id):
+    """Read the server selection. An empty selection is stable and stores nothing."""
+    if not job_id:
+        return {"filename": "", "evidence_digest": ""}
+    with connect() as conn:
+        ensure(conn)
+        row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
+    if not row or row["match_status"] != "verified" or row["rights_status"] != "verified":
+        return {"filename": "", "evidence_digest": _selection_digest(row) if row else ""}
+    if not row["wiki_filename"] or row["file_status"] not in {"verified", "ready"}:
+        return {"filename": "", "evidence_digest": _selection_digest(row)}
+    return {"filename": row["wiki_filename"], "evidence_digest": _selection_digest(row)}
+
+
+def append_event(
+    conn,
+    *,
+    source_ref,
+    kind,
+    owner,
+    payload,
+    job_id="",
+    account_id="",
+    wiki_id="",
+    product_id="",
+    title="",
+    page_id=None,
+    base_revision_id=None,
+    result_revision_id=None,
+):
+    event_id = "imgevt_" + _digest([source_ref, kind])[:32]
+    conn.execute(
+        "INSERT OR IGNORE INTO image_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            event_id,
+            source_ref,
+            job_id or None,
+            owner,
+            account_id,
+            wiki_id,
+            product_id,
+            title,
+            page_id,
+            base_revision_id,
+            result_revision_id,
+            kind,
+            _json(payload),
+            _now(),
+        ),
+    )
+    row = conn.execute(
+        "SELECT event_id FROM image_events WHERE source_ref=?", (source_ref,)
+    ).fetchone()
+    if not row:
+        raise RuntimeError("image_event_not_durable")
+    return row[0]
+
+
+def record_outcome_event(conn, owner, product_id, outcome_id, photo, result):
+    ensure(conn)
+    append_event(
+        conn,
+        source_ref=f"outcome:{outcome_id}",
+        kind="dataset_outcome",
+        owner=owner,
+        product_id=product_id,
+        payload={"photo": photo, "publication_verified": result.get("publication_verified")},
+        result_revision_id=result.get("revision_id") or result.get("published_revision_id"),
+    )
+
+
+def identity_from(product, title=""):
+    product = product or {}
+    if not isinstance(product, dict):
+        product = {}
+    return {
+        "model": str(product.get("model") or ""),
+        "model_number": str(product.get("model_number") or ""),
+        "hardware_revision": str(product.get("hardware_revision") or ""),
+        "variant": str(product.get("variant") or ""),
+        "color": str(product.get("color") or ""),
+        "title": title or "",
+    }
+
+
+def _clean_observed(observed):
+    """Drop caller verdicts. Only fetched structure can be judged."""
+    observed = dict(observed or {})
+    for key in ("verified", "match_status", "rights_status", "complete", "file_status"):
+        observed.pop(key, None)
+    return observed
+
+
+def judge_product_match(identity, observed):
+    observed = _clean_observed(observed)
+    caption = str(observed.get("caption") or "")
+    structured = observed.get("structured") if isinstance(observed.get("structured"), dict) else {}
+    models = [str(item) for item in observed.get("models") or [] if str(item).strip()]
+    if structured.get("model_number"):
+        models.append(str(structured["model_number"]))
+    models = list(dict.fromkeys(models))
+    revisions = [str(item) for item in observed.get("revisions") or [] if str(item).strip()]
+    if structured.get("hardware_revision"):
+        revisions.append(str(structured["hardware_revision"]))
+    colors = [
+        str(item)
+        for item in (observed.get("colors") or structured.get("colors") or [])
+        if str(item).strip()
+    ]
+    number = identity.get("model_number") or ""
+    wanted_revision = identity.get("hardware_revision") or ""
+    name = identity.get("model") or ""
+    title = identity.get("title") or ""
+    evidence = caption[:240]
+    name_only = bool(name) and caption.strip() in {name, title} and not models and not number
+    if name_only or (not models and not revisions and number and number not in caption):
+        return {
+            "match_status": "needs_review",
+            "failure_reason": "",
+            "evidence": "이미지 캡션·구조화 데이터에 모델 번호 연결이 없습니다.",
+        }
+    if len(models) > 1 or len(set(colors)) > 1:
+        return {
+            "match_status": "needs_review",
+            "failure_reason": "",
+            "evidence": "여러 모델 또는 색상에 공통으로 연결된 이미지입니다. " + evidence,
+        }
+    if len(set(colors)) == 1 and not identity.get("color"):
+        return {
+            "match_status": "needs_review",
+            "failure_reason": "",
+            "evidence": "특정 색상 이미지이며 제품 색상이 확정되지 않았습니다. " + evidence,
+        }
+    if number and models and number not in models:
+        return {
+            "match_status": "rejected",
+            "failure_reason": "model_mismatch",
+            "evidence": "이미지의 모델 번호가 제품과 다릅니다. " + evidence,
+        }
+    if wanted_revision and revisions and wanted_revision not in revisions:
+        return {
+            "match_status": "rejected",
+            "failure_reason": "model_mismatch",
+            "evidence": "이미지의 리비전이 제품과 다릅니다. " + evidence,
+        }
+    linked = number and (models == [number] or (not models and number in caption))
+    if linked and (
+        not wanted_revision
+        or wanted_revision in revisions
+        or (not revisions and wanted_revision in caption)
+    ):
+        if wanted_revision and wanted_revision not in revisions and wanted_revision not in caption:
+            return {
+                "match_status": "needs_review",
+                "failure_reason": "",
+                "evidence": "리비전 연결 근거가 없습니다. " + evidence,
+            }
+        return {"match_status": "verified", "failure_reason": "", "evidence": evidence or number}
+    if number and number in caption and not models:
+        return {"match_status": "verified", "failure_reason": "", "evidence": evidence}
+    return {
+        "match_status": "needs_review",
+        "failure_reason": "",
+        "evidence": evidence or "이미지별 연결 근거가 부족합니다.",
+    }
+
+
+def judge_rights(observed):
+    observed = _clean_observed(observed)
+    if observed.get("transient"):
+        return {
+            "rights_status": "needs_review",
+            "failure_reason": "source_unavailable",
+            "evidence": "",
+        }
+    text = str(observed.get("page_text") or "")
+    links = [str(link) for link in observed.get("links") or []]
+    url = str(observed.get("license_url") or "")
+    if url and url not in links and url not in text:
+        url = ""
+    holder = str(observed.get("rights_holder") or "")
+    basis = str(observed.get("reuse_basis_type") or "")
+    name = str(observed.get("license_name") or "")
+    if observed.get("fetch_error"):
+        return {
+            "rights_status": "needs_review",
+            "failure_reason": "source_unavailable",
+            "evidence": "",
+        }
+    official_only = observed.get("source_kind") in {"official_page", "official_media"} and not url
+    if (
+        official_only
+        or not url
+        or not holder
+        or holder not in text
+        or basis
+        not in {
+            "creative_commons",
+            "public_domain",
+            "manufacturer_media_kit",
+            "explicit_permission",
+        }
+    ):
+        return {
+            "rights_status": "needs_review",
+            "failure_reason": "rights_unverified",
+            "evidence": "",
+        }
+    if (
+        basis == "manufacturer_media_kit"
+        and "재사용" not in text
+        and "reuse" not in text.casefold()
+    ):
+        return {
+            "rights_status": "needs_review",
+            "failure_reason": "rights_unverified",
+            "evidence": "",
+        }
+    snippet = " ".join(text.split())[:300]
+    return {
+        "rights_status": "verified",
+        "failure_reason": "",
+        "evidence": f"확인한 라이선스 링크 {url}. 권리자 {holder}. 원문: {snippet}",
+        "license_name": name,
+        "license_url": url,
+    }
+
+
+def parse_html_observation(html, url, identity):
+    soup = BeautifulSoup(html or "", "html.parser")
+    for element in soup(["script", "style"]):
+        element.decompose()
+    text = " ".join(soup.get_text(" ", strip=True).split())
+    links = [urljoin(url, anchor.get("href", "")) for anchor in soup.find_all("a", href=True)]
+    images = []
+    for image in soup.find_all("img", src=True):
+        images.append(urljoin(url, image["src"]))
+    caption = ""
+    paragraph = soup.find("p")
+    if paragraph:
+        caption = " ".join(paragraph.get_text(" ", strip=True).split())
+    models = []
+    number = identity.get("model_number") or ""
+    if number and number in caption:
+        models.append(number)
+    models.extend(token for token in _MODEL_TOKEN.findall(caption) if token not in models)
+    colors = [word for word in _COLOR_WORDS if word.casefold() in caption.casefold()]
+    license_url = next(
+        (link for link in links if "creativecommons.org" in link or "license" in link), ""
+    )
+    holder = ""
+    for candidate in (identity.get("manufacturer") or "",):
+        if candidate and candidate in text:
+            holder = candidate
+    labeled = soup.find(attrs={"data-rights-holder": True})
+    if labeled:
+        holder = labeled["data-rights-holder"]
+    return {
+        "image_url": images[0] if images else "",
+        "caption": caption,
+        "page_text": text,
+        "links": links,
+        "models": models,
+        "colors": colors,
+        "license_url": license_url if license_url in links else "",
+        "license_name": soup.find(attrs={"data-license-name": True})["data-license-name"]
+        if soup.find(attrs={"data-license-name": True})
+        else "",
+        "rights_holder": holder,
+        "reuse_basis_type": (
+            soup.find(attrs={"data-reuse-basis": True})["data-reuse-basis"]
+            if soup.find(attrs={"data-reuse-basis": True})
+            else ""
+        ),
+        "source_kind": "external",
+    }
+
+
+def photo_value(wikitext):
+    code = mwparserfromhell.parse(wikitext or "")
+    for template in code.filter_templates(recursive=False):
+        for param in template.params:
+            if str(param.name).strip() in PHOTO_PARAMS and str(param.value).strip():
+                return str(param.value).strip()
+    return ""
+
+
+def non_photo_parts(wikitext):
+    code = mwparserfromhell.parse(wikitext or "")
+    templates = []
+    for template in list(code.filter_templates(recursive=False)):
+        params = [
+            (str(param.name).strip(), str(param.value))
+            for param in template.params
+            if str(param.name).strip() not in PHOTO_PARAMS
+        ]
+        templates.append((str(template.name).strip(), params))
+        code.remove(template)
+    categories = [
+        str(link.title).strip()
+        for link in code.filter_wikilinks()
+        if str(link.title).split(":", 1)[0].strip().casefold() in {"category", "분류"}
+    ]
+    return {"templates": templates, "categories": categories, "body": str(code)}
+
+
+def same_non_photo(left, right):
+    return non_photo_parts(left) == non_photo_parts(right)
+
+
+def apply_photo_field(wikitext, filename, *, replace_missing=False):
+    """Add an empty photo, or replace only a filename the caller already proved missing."""
+    existing = photo_value(wikitext)
+    if existing and not replace_missing:
+        return {"wikitext": wikitext, "changed": False, "reason": "existing_photo_kept"}
+    if existing and existing.replace("_", " ") == filename.replace("_", " "):
+        return {"wikitext": wikitext, "changed": False, "reason": "already_set"}
+    code = mwparserfromhell.parse(wikitext or "")
+    templates = list(code.filter_templates(recursive=False))
+    if not templates:
+        raise ValueError("photo_template_missing")
+    target = templates[0]
+    current = None
+    for param in target.params:
+        if str(param.name).strip() in PHOTO_PARAMS:
+            current = param
+            break
+    if current is None:
+        target.add("사진", filename)
+    else:
+        current.value = filename
+    updated = str(code)
+    if not same_non_photo(wikitext, updated):
+        raise ValueError("article_body_not_preserved")
+    return {"wikitext": updated, "changed": True, "reason": "photo_updated"}
+
+
+def reflect_empty_photo(wikitext, selection):
+    filename = (selection or {}).get("filename") or ""
+    if not filename or photo_value(wikitext or ""):
+        return wikitext or ""
+    try:
+        return apply_photo_field(wikitext or "", filename)["wikitext"]
+    except ValueError:
+        return wikitext or ""
+
+
+class Budget:
+    def __init__(self, lookups, timeout):
+        self.left = lookups
+        self.deadline = time.monotonic() + timeout
+
+    def allow(self):
+        if self.left <= 0 or time.monotonic() > self.deadline:
+            return False
+        self.left -= 1
+        return True
+
+
+def _search_complete(stages, *, external_required):
+    if not stages["wiki_file"]["performed"] or stages["wiki_file"]["limited"]:
+        return False
+    if not external_required:
+        return False
+    return all(stages[name]["performed"] and not stages[name]["limited"] for name in STAGES[1:])
+
+
+def _failure_for(match, rights, file_status, upload_status, search_complete, selected):
+    if (
+        selected
+        and match == "verified"
+        and rights == "verified"
+        and file_status in {"verified", "ready"}
+    ):
+        return ""
+    if upload_status == "failed":
+        return "upload_failed"
+    if match == "rejected":
+        return "model_mismatch"
+    if rights == "needs_review" and match == "verified":
+        return "rights_unverified"
+    if file_status == "unavailable" or rights == "source_unavailable":
+        return "source_unavailable"
+    if search_complete:
+        return "no_candidate_found"
+    return "search_not_performed"
+
+
+def _schedule(reason, attempts, now):
+    if reason in HOLD_FAILURES:
+        return None
+    if reason in {"source_unavailable", "upload_failed"}:
+        return now + settings.PHOTO_BACKFILL_RETRY_SEC
+    return None
+
+
+def open_for_document(principal, snapshot, product):
+    product = product or {}
+    if not isinstance(product, dict):
+        raise ValueError("invalid_product_identity")
+    title = snapshot.page_title
+    page_id = snapshot.page_id if type(getattr(snapshot, "page_id", None)) is int else None
+    key = target_key(page_id=page_id, title=title)
+    account, wiki, owner = principal.account_id, principal.wiki_id, principal.username
+    review = 0 if account and wiki and (page_id or title) else 1
+    now = _now()
+    with connect() as conn:
+        ensure(conn)
+        if page_id:
+            previous = job_id_for(account, wiki, owner, target_key(title=title))
+            old = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (previous,)).fetchone()
+            jid = _insert_job(
+                conn,
+                account_id=account,
+                wiki_id=wiki,
+                owner=owner,
+                key=key,
+                product_id=str(product.get("product_id") or ""),
+                title=title,
+                page_id=page_id,
+                review=review,
+                created_at=now,
+            )
+            if old and old["job_id"] != jid and not old["merged_into"]:
+                conn.execute(
+                    "UPDATE image_jobs SET merged_into=?, updated_at=? WHERE job_id=?",
+                    (jid, now, old["job_id"]),
+                )
+                conn.execute(
+                    """UPDATE image_jobs SET stages_json=?, selected_json=?, match_status=?,
+                       rights_status=?, file_status=?, wiki_filename=?, failure_reason=?,
+                       lock_json=?, attempts=?, next_retry_at=? WHERE job_id=? AND selected_json=?""",
+                    (
+                        old["stages_json"],
+                        old["selected_json"],
+                        old["match_status"],
+                        old["rights_status"],
+                        old["file_status"],
+                        old["wiki_filename"],
+                        old["failure_reason"],
+                        old["lock_json"],
+                        old["attempts"],
+                        old["next_retry_at"],
+                        jid,
+                        _json({"candidates": []}),
+                    ),
+                )
+        else:
+            jid = _insert_job(
+                conn,
+                account_id=account,
+                wiki_id=wiki,
+                owner=owner,
+                key=key,
+                product_id=str(product.get("product_id") or ""),
+                title=title,
+                page_id=None,
+                review=review,
+                created_at=now,
+            )
+        conn.execute(
+            "UPDATE image_jobs SET base_revision_id=COALESCE(base_revision_id, ?), page_title=? WHERE job_id=?",
+            (snapshot.revision_id, title, jid),
+        )
+        append_event(
+            conn,
+            source_ref=f"open:{jid}:{snapshot.revision_id}",
+            kind="opened",
+            owner=owner,
+            job_id=jid,
+            account_id=account,
+            wiki_id=wiki,
+            product_id=str(product.get("product_id") or ""),
+            title=title,
+            page_id=page_id,
+            base_revision_id=snapshot.revision_id,
+            payload={"target_key": key},
+        )
+    return jid
+
+
+def _save_judgment(conn, row, observed, identity, stage):
+    match = judge_product_match(identity, observed)
+    rights = judge_rights({**observed, "source_kind": stage})
+    file_status = observed.get("observed_file_status") or ""
+    selected = _loads(row["selected_json"], {"candidates": []})
+    candidate = {
+        "stage": stage,
+        "image_url": observed.get("image_url") or "",
+        "filename": observed.get("filename") or "",
+        "sha256": observed.get("sha256") or "",
+        "match_status": match["match_status"],
+        "rights_status": rights["rights_status"],
+        "file_status": file_status,
+        "evidence": match["evidence"],
+        "rights_evidence": rights["evidence"],
+        "fetched": True,
+    }
+    selected.setdefault("candidates", []).append(candidate)
+    acceptable = (
+        match["match_status"] == "verified"
+        and rights["rights_status"] == "verified"
+        and file_status in {"verified", "ready"}
+    )
+    if acceptable:
+        selected["selected"] = candidate
+        filename = observed.get("filename") or row["wiki_filename"]
+        match_status, rights_status = "verified", "verified"
+        failure = ""
+    else:
+        filename = row["wiki_filename"]
+        match_status = (
+            match["match_status"] if match["match_status"] == "rejected" else row["match_status"]
+        )
+        rights_status = (
+            rights["rights_status"]
+            if rights["failure_reason"] == "rights_unverified"
+            else row["rights_status"]
+        )
+        failure = match["failure_reason"] or rights["failure_reason"] or row["failure_reason"]
+    if file_status:
+        conn.execute(
+            "UPDATE image_jobs SET file_status=? WHERE job_id=?", (file_status, row["job_id"])
+        )
+    conn.execute(
+        """UPDATE image_jobs SET selected_json=?, match_status=?, rights_status=?, wiki_filename=?,
+           failure_reason=?, updated_at=? WHERE job_id=?""",
+        (_json(selected), match_status, rights_status, filename, failure, _now(), row["job_id"]),
+    )
+
+
+def prepare_probe(job_id, snapshot, product, *, file_lookup=None, budget=None):
+    file_lookup = file_lookup or default_file_lookup
+    budget = budget or Budget(
+        settings.PHOTO_PREPARE_MAX_LOOKUPS, settings.PHOTO_PREPARE_TIMEOUT_SEC
+    )
+    identity = identity_from(product, snapshot.page_title)
+    if isinstance(product, dict) and product.get("manufacturer"):
+        identity["manufacturer"] = str(product["manufacturer"])
+    official = bool(isinstance(product, dict) and product.get("official_source_url"))
+    with connect() as conn:
+        ensure(conn)
+        row = _job(conn, job_id)
+        stages = _loads(row["stages_json"], empty_stages())
+        filename = photo_value(snapshot.wikitext or "")
+        if not budget.allow():
+            stages["wiki_file"]["limited"] = True
+        else:
+            stages["wiki_file"]["performed"] = True
+            observed = {"observed_file_status": "missing", "filename": filename}
+            if filename:
+                try:
+                    observed = dict(file_lookup(filename) or {})
+                except (OSError, TimeoutError, ConnectionError):
+                    observed = {
+                        "observed_file_status": "unavailable",
+                        "transient": True,
+                        "filename": filename,
+                    }
+                observed.setdefault(
+                    "observed_file_status", observed.get("file_status") or "unavailable"
+                )
+                if observed.get("transient"):
+                    observed["observed_file_status"] = "unavailable"
+            stages["wiki_file"]["queries"].append(
+                {
+                    "filename": filename,
+                    "file_status": observed.get("observed_file_status"),
+                    "at": _now(),
+                }
+            )
+            if filename and observed.get("observed_file_status") == "verified":
+                _save_judgment(conn, _job(conn, job_id), observed, identity, "wiki_file")
+        # No official URL: leave external stages unperformed. A time limit is not completion.
+        row = _job(conn, job_id)
+        complete = _search_complete(stages, external_required=official)
+        reason = _failure_for(
+            row["match_status"],
+            row["rights_status"],
+            row["file_status"],
+            row["upload_status"],
+            complete,
+            _loads(row["selected_json"], {}).get("selected"),
+        )
+        if not official and not _loads(row["selected_json"], {}).get("selected"):
+            reason = "search_not_performed"
+            complete = False
+        conn.execute(
+            """UPDATE image_jobs SET stages_json=?, search_complete=?, failure_reason=?,
+               next_retry_at=?, updated_at=? WHERE job_id=?""",
+            (
+                _json(stages),
+                int(complete),
+                reason,
+                _schedule(reason, row["attempts"], _now()),
+                _now(),
+                job_id,
+            ),
+        )
+    return public_job(job_id)
+
+
+def default_html_fetcher(url):
+    from app.integrations.http import FetchError, build_public_session, fetch
+
+    try:
+        with build_public_session() as session:
+            result = fetch(url, session=session, max_bytes=2 * 1024 * 1024)
+    except FetchError as exc:
+        raise ConnectionError(exc.code) from exc
+    return {"url": result.url, "status": result.status, "text": result.text}
+
+
+def default_uploader(session, page_title):
+    def upload(selected):
+        import base64
+
+        from app.plugin.images import fetch_external_image
+        from app.plugin.photo_flow import upload_and_verify
+
+        content, check = fetch_external_image(selected.get("image_url") or "")
+        if (
+            content is None
+            or not selected.get("sha256")
+            or check.get("sha256") != selected["sha256"]
+        ):
+            raise ConnectionError(check.get("error_code") or "upload_failed")
+        name = (selected.get("image_url") or "image").split("?", 1)[0].rsplit("/", 1)[-1]
+        result = upload_and_verify(
+            {
+                "base64": base64.b64encode(content).decode("ascii"),
+                "mime": check["mime"],
+                "width": check["width"],
+                "height": check["height"],
+                "filename": name,
+            },
+            {"source": "external", "rights_status": "verified"},
+            page_title=page_title,
+            task_id="representative-image",
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+        )
+        if result.get("status") != "verified" or not result.get("filename"):
+            raise ConnectionError(result.get("error_code") or "upload_failed")
+        return {"filename": result["filename"]}
+
+    return upload
+
+
+def default_file_lookup(filename):
+    from app.integrations.mediawiki.fileinfo import verify_wiki_file
+
+    checked = verify_wiki_file(filename)
+    if checked.get("status") == "verified":
+        return {
+            "observed_file_status": "verified",
+            "filename": checked.get("filename") or filename,
+            "url": checked.get("url") or "",
+            "transient": False,
+            "page_text": "",
+            "links": [],
+        }
+    message = checked.get("message") or ""
+    if "파일 판이 없습니다" in message:
+        return {"observed_file_status": "missing", "filename": filename, "transient": False}
+    return {"observed_file_status": "unavailable", "filename": filename, "transient": True}
+
+
+def _upload_or_recover(uploader, file_lookup, selected, filename):
+    fallback = filename or (selected.get("image_url") or "").split("?", 1)[0].rsplit("/", 1)[-1]
+    try:
+        uploaded = uploader(selected)
+    except (OSError, TimeoutError, ConnectionError):
+        recovered = file_lookup(fallback) if fallback else {}
+        if recovered.get("observed_file_status") == "verified":
+            return recovered.get("filename") or fallback, "recovered"
+        return filename, "failed"
+    name = (uploaded or {}).get("filename") or filename
+    return name, "uploaded" if name else "failed"
+
+
+def acquire(job_id, sources, *, fetcher, identity, upload=False, uploader=None, file_lookup=None):
+    file_lookup = file_lookup or default_file_lookup
+    sources = sources or []
+    with connect() as conn:
+        ensure(conn)
+        row = _job(conn, job_id)
+        stages = _loads(row["stages_json"], empty_stages())
+        for source in sources:
+            if not isinstance(source, dict) or not str(source.get("url") or "").strip():
+                continue
+            kind = source.get("kind") if source.get("kind") in STAGES else "commons_external"
+            try:
+                fetched = fetcher(str(source["url"]))
+            except (OSError, TimeoutError, ConnectionError, ValueError):
+                stages[kind]["performed"] = True
+                stages[kind]["queries"].append(
+                    {"url": source["url"], "result": "source_unavailable", "at": _now()}
+                )
+                continue
+            observed = parse_html_observation(
+                fetched.get("text") or "", fetched.get("url") or source["url"], identity
+            )
+            observed["source_kind"] = kind
+            observed["sha256"] = fetched.get("sha256") or ""
+            if fetched.get("status") not in (None, 200):
+                observed["fetch_error"] = True
+            if observed.get("filename") or observed.get("image_url"):
+                observed["observed_file_status"] = "ready" if observed.get("sha256") else ""
+            stages[kind]["performed"] = True
+            stages[kind]["queries"].append(
+                {
+                    "url": fetched.get("url") or source["url"],
+                    "status": fetched.get("status"),
+                    "at": _now(),
+                }
+            )
+            _save_judgment(conn, _job(conn, job_id), observed, identity, kind)
+            append_event(
+                conn,
+                source_ref=f"fetch:{job_id}:{_digest(source['url'])[:16]}",
+                kind="source_fetched",
+                owner=row["owner"],
+                job_id=job_id,
+                account_id=row["account_id"],
+                wiki_id=row["wiki_id"],
+                payload={"url": fetched.get("url") or source["url"], "stage": kind},
+            )
+        row = _job(conn, job_id)
+        selected = _loads(row["selected_json"], {}).get("selected")
+        upload_status = row["upload_status"]
+        filename = row["wiki_filename"]
+        if upload:
+            if (
+                not selected
+                or selected["match_status"] != "verified"
+                or selected["rights_status"] != "verified"
+            ):
+                upload_status = "blocked"
+            elif filename and file_lookup:
+                existing = file_lookup(filename)
+                if existing.get("observed_file_status") == "verified":
+                    upload_status = "recovered"
+                elif uploader:
+                    filename, upload_status = _upload_or_recover(
+                        uploader, file_lookup, selected, filename
+                    )
+            elif uploader:
+                filename, upload_status = _upload_or_recover(
+                    uploader, file_lookup, selected, filename
+                )
+            if filename:
+                checked = file_lookup(filename)
+                file_status = checked.get("observed_file_status") or ""
+            else:
+                file_status = row["file_status"]
+        else:
+            file_status = row["file_status"]
+        external_required = any(stages[name]["queries"] for name in STAGES[1:]) or any(
+            source.get("kind") == "official_page" for source in sources if isinstance(source, dict)
+        )
+        complete = _search_complete(stages, external_required=external_required)
+        reason = _failure_for(
+            row["match_status"],
+            row["rights_status"],
+            file_status,
+            upload_status,
+            complete,
+            selected,
+        )
+        conn.execute(
+            """UPDATE image_jobs SET stages_json=?, search_complete=?, upload_status=?, file_status=?,
+               wiki_filename=?, failure_reason=?, attempts=attempts+?, next_retry_at=?, updated_at=?
+               WHERE job_id=?""",
+            (
+                _json(stages),
+                int(complete),
+                upload_status,
+                file_status,
+                filename,
+                reason,
+                1 if upload else 0,
+                _schedule(reason, row["attempts"] + (1 if upload else 0), _now()),
+                _now(),
+                job_id,
+            ),
+        )
+    return public_job(job_id)
+
+
+def record_intent(principal, prepared, submission_id, candidate):
+    """Persist the image intent before a wiki write. Failure must abort the write."""
+    job_id = prepared.get("image_job_id") or ""
+    with connect() as conn:
+        ensure(conn)
+        image = {"filename": "", "evidence_digest": ""}
+        if job_id:
+            row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
+            if row and row["match_status"] == "verified" and row["rights_status"] == "verified":
+                image = {
+                    "filename": row["wiki_filename"],
+                    "evidence_digest": _selection_digest(row),
+                }
+            elif row:
+                image = {"filename": "", "evidence_digest": _selection_digest(row)}
+        append_event(
+            conn,
+            source_ref=f"intent:{submission_id}",
+            kind="write_intent",
+            owner=principal.username,
+            job_id=job_id,
+            account_id=principal.account_id,
+            wiki_id=principal.wiki_id,
+            product_id=str((prepared.get("product") or {}).get("product_id") or ""),
+            title=prepared.get("page_title") or "",
+            base_revision_id=prepared.get("base_revision_id"),
+            payload={
+                "candidate_hash": candidate.get("candidate_hash"),
+                "content_hash": candidate.get("content_hash"),
+                "image": image,
+            },
+        )
+
+
+def record_published_result(principal, prepared, snapshot, candidate):
+    job_id = prepared.get("image_job_id") or ""
+    reflected = photo_value(snapshot.wikitext or "")
+    with connect() as conn:
+        ensure(conn)
+        if job_id:
+            row = _job(conn, job_id)
+            verified = (
+                row["match_status"] == "verified"
+                and row["rights_status"] == "verified"
+                and reflected.replace("_", " ") == (row["wiki_filename"] or "").replace("_", " ")
+                and reflected
+            )
+            conn.execute(
+                """UPDATE image_jobs SET page_id=?, result_revision_id=?, reflect_status=?, updated_at=?
+                   WHERE job_id=?""",
+                (
+                    snapshot.page_id,
+                    snapshot.revision_id,
+                    "verified" if verified else "absent",
+                    _now(),
+                    job_id,
+                ),
+            )
+            row = _job(conn, job_id)
+            reason = "" if verified else (row["failure_reason"] or "search_not_performed")
+        else:
+            reason = "search_not_performed"
+            verified = False
+        append_event(
+            conn,
+            source_ref=f"published:{prepared['preparation_id']}:{snapshot.revision_id}",
+            kind="published",
+            owner=principal.username,
+            job_id=job_id,
+            account_id=principal.account_id,
+            wiki_id=principal.wiki_id,
+            title=snapshot.page_title,
+            page_id=snapshot.page_id,
+            result_revision_id=snapshot.revision_id,
+            payload={"reflected": bool(verified), "filename": reflected},
+        )
+    product = prepared.get("product") if isinstance(prepared.get("product"), dict) else {}
+    product_id = str(
+        product.get("product_id") or f"document:{principal.wiki_id}:{snapshot.page_id}"
+    )
+    from app.collection import dataset
+
+    saved = dataset.capture(
+        principal.username,
+        product_id,
+        {
+            "product_id": product_id,
+            "model": product.get("model"),
+            "category": product.get("category"),
+        },
+        snapshot.wikitext or "",
+        {"mode": prepared.get("publication_intent"), "preparation_id": prepared["preparation_id"]},
+    )
+    dataset.finish(
+        principal.username,
+        saved["snapshot_id"],
+        {
+            "published": True,
+            "revision_id": snapshot.revision_id,
+            "page_id": snapshot.page_id,
+            "preparation_id": prepared["preparation_id"],
+        },
+        photo={
+            "included": verified,
+            "verified": verified,
+            "filename": reflected,
+            "reason": reason,
+            "checked_revision_id": snapshot.revision_id,
+            "absence_verified": not reflected,
+        },
+    )
+
+
+def note_direct(owner, title, filename, reports, *, account_id="", wiki_id=""):
+    review = 0 if account_id and wiki_id else 1
+    with connect() as conn:
+        ensure(conn)
+        jid = _insert_job(
+            conn,
+            account_id=account_id,
+            wiki_id=wiki_id,
+            owner=owner,
+            key=target_key(title=title),
+            product_id="",
+            title=title,
+            page_id=None,
+            review=review,
+            created_at=_now(),
+        )
+        append_event(
+            conn,
+            source_ref=f"direct:{jid}:{_digest(filename or title)[:12]}",
+            kind="direct_intent",
+            owner=owner,
+            job_id=jid,
+            account_id=account_id,
+            wiki_id=wiki_id,
+            title=title,
+            payload={
+                "filename": filename or "",
+                "search_complete": False,
+                "failure_reason": "search_not_performed" if not filename else "",
+                "images": [
+                    {
+                        key: value
+                        for key, value in report.items()
+                        if key in {"source", "status", "error_code", "filename"}
+                    }
+                    for report in reports
+                    if isinstance(report, dict)
+                ],
+            },
+        )
+
+
+def locked_product_ids(conn, owner):
+    now = _now()
+    found = set()
+    for row in conn.execute("SELECT product_id, lock_json FROM image_jobs WHERE owner=?", (owner,)):
+        lock = _loads(row["lock_json"], {})
+        if lock.get("until") and lock["until"] > now and row["product_id"]:
+            found.add(row["product_id"])
+    return found
+
+
+def overlay(owner, rows):
+    keys = (
+        "search",
+        "candidates",
+        "failure_reason",
+        "match_status",
+        "rights_status",
+        "attempts",
+        "next_retry_at",
+        "locked",
+        "wiki_filename",
+        "file_status",
+        "upload_status",
+        "reflect_status",
+    )
+    with connect() as conn:
+        ensure(conn)
+        jobs = conn.execute("SELECT * FROM image_jobs WHERE owner=?", (owner,)).fetchall()
+    by_product = {row["product_id"]: row for row in jobs if row["product_id"]}
+    enriched = []
+    for row in rows:
+        if job := by_product.get(row["product_id"]):
+            extra = _public(job)
+        else:
+            extra = {
+                "search": {"complete": False, "stages": empty_stages()},
+                "candidates": [],
+                "failure_reason": row.get("reason") or "search_not_performed",
+                "match_status": "needs_review",
+                "rights_status": "needs_review",
+                "attempts": 0,
+                "next_retry_at": None,
+                "locked": False,
+                "wiki_filename": "",
+                "file_status": "",
+                "upload_status": "",
+                "reflect_status": "",
+            }
+        enriched.append({**row, **{key: extra.get(key) for key in keys}})
+    return enriched
+
+
+def canonical_manifest(manifest):
+    body = {key: value for key, value in manifest.items() if key != "manifest_hash"}
+    return {**body, "manifest_hash": _digest(body)}
+
+
+def plan_revisions(start, end, *, read_revision, read_latest, now=None):
+    """Read-only planning. Callers must not pass functions that write."""
+    items = []
+    for revision_id in range(start, end + 1):
+        try:
+            original = read_revision(revision_id)
+        except (OSError, TimeoutError, ConnectionError, ValueError) as exc:
+            items.append(
+                {
+                    "base_revision_id": revision_id,
+                    "hold_reason": "source_unavailable",
+                    "detail": type(exc).__name__,
+                }
+            )
+            continue
+        if not original or original.get("ambiguous"):
+            items.append(
+                {
+                    "base_revision_id": revision_id,
+                    "hold_reason": original.get("hold_reason") if original else "ambiguous_target",
+                    "page_title": (original or {}).get("page_title"),
+                    "page_id": (original or {}).get("page_id"),
+                }
+            )
+            continue
+        try:
+            latest = read_latest(original["page_id"], original["page_title"])
+        except (OSError, TimeoutError, ConnectionError, ValueError) as exc:
+            items.append(
+                {
+                    "base_revision_id": revision_id,
+                    "page_id": original.get("page_id"),
+                    "page_title": original.get("page_title"),
+                    "hold_reason": "source_unavailable",
+                    "detail": type(exc).__name__,
+                }
+            )
+            continue
+        identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
+        observed = latest.get("observed") or {}
+        match = (
+            judge_product_match(identity, observed)
+            if observed
+            else {
+                "match_status": "needs_review",
+                "evidence": "",
+            }
+        )
+        rights = (
+            judge_rights(observed)
+            if observed
+            else {
+                "rights_status": "needs_review",
+                "evidence": "",
+                "failure_reason": "search_not_performed",
+            }
+        )
+        hold = ""
+        if not latest.get("product_id") and not latest.get("page_id"):
+            hold = "ambiguous_target"
+        elif not observed:
+            hold = (
+                "search_not_performed"
+                if not latest.get("official_source_url")
+                else "no_candidate_found"
+            )
+        elif match["match_status"] == "rejected":
+            hold = "model_mismatch"
+        elif match["match_status"] != "verified":
+            hold = "product_match_needs_review"
+        elif rights["rights_status"] != "verified":
+            hold = rights.get("failure_reason") or "rights_unverified"
+        items.append(
+            {
+                "account_id": latest.get("account_id"),
+                "wiki_id": latest.get("wiki_id"),
+                "page_id": latest.get("page_id"),
+                "page_title": latest.get("page_title"),
+                "product_id": latest.get("product_id"),
+                "base_revision_id": revision_id,
+                "latest_revision_id": latest.get("revision_id"),
+                "body_hash": latest.get("body_hash"),
+                "candidate_filename": (observed or {}).get("filename") or "",
+                "candidate_url": (observed or {}).get("image_url") or "",
+                "byte_hash": (observed or {}).get("sha256") or "",
+                "match_status": match["match_status"],
+                "rights_status": rights["rights_status"],
+                "evidence": match.get("evidence") or rights.get("evidence") or "",
+                "evidence_at": now or _now(),
+                "planned_change": "set_photo"
+                if not hold and not photo_value(latest.get("wikitext") or "")
+                else "hold"
+                if hold
+                else "none",
+                "hold_reason": hold,
+            }
+        )
+    return canonical_manifest({"items": items})
+
+
+def apply_manifest(
+    manifest, *, reader, writer, file_lookup, renderer, uploader, resume=False, batch=None
+):
+    """Re-check every claim. The manifest is not evidence of rights or product match."""
+    expected = manifest.get("manifest_hash")
+    if not expected or canonical_manifest(manifest)["manifest_hash"] != expected:
+        raise ValueError("manifest_hash_mismatch")
+    batch = settings.PHOTO_BACKFILL_BATCH if batch is None else batch
+    results = []
+    processed = 0
+    for item in manifest.get("items") or []:
+        if processed >= batch:
+            break
+        key = target_key(page_id=item.get("page_id"), title=item.get("page_title") or "")
+        with connect() as conn:
+            ensure(conn)
+            prior = conn.execute(
+                "SELECT * FROM photo_apply_checkpoints WHERE manifest_hash=? AND target_key=?",
+                (expected, key),
+            ).fetchone()
+        if resume and prior and prior["state"] == "complete":
+            results.append({"target_key": key, "skipped": "already_complete"})
+            continue
+        latest = reader(item.get("page_id"), item.get("page_title"))
+        if latest.get("revision_id") != item.get("latest_revision_id") or latest.get(
+            "body_hash"
+        ) != item.get("body_hash"):
+            results.append({"target_key": key, "hold_reason": "reinvestigate", "applied": False})
+            processed += 1
+            continue
+        observed = dict(latest.get("observed") or {})
+        identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
+        match = judge_product_match(identity, observed)
+        rights = judge_rights(observed)
+        if match["match_status"] != "verified" or rights["rights_status"] != "verified":
+            reason = (
+                match.get("failure_reason") or rights.get("failure_reason") or "rights_unverified"
+            )
+            results.append({"target_key": key, "hold_reason": reason, "applied": False})
+            processed += 1
+            continue
+        filename = observed.get("filename") or ""
+        current_photo = photo_value(latest.get("wikitext") or "")
+        already = (
+            current_photo
+            and filename
+            and current_photo.replace("_", " ") == filename.replace("_", " ")
+            and file_lookup(filename).get("observed_file_status") == "verified"
+            and filename in (renderer(latest.get("wikitext") or "") or "")
+        )
+        if already:
+            with connect() as conn:
+                ensure(conn)
+                conn.execute(
+                    "INSERT OR REPLACE INTO photo_apply_checkpoints VALUES (?,?,?,?,?)",
+                    (
+                        expected,
+                        key,
+                        "complete",
+                        _json({"revision_id": latest.get("revision_id"), "filename": filename}),
+                        _now(),
+                    ),
+                )
+            results.append(
+                {
+                    "target_key": key,
+                    "applied": False,
+                    "already": True,
+                    "revision_id": latest.get("revision_id"),
+                    "filename": filename,
+                    "hold_reason": "",
+                }
+            )
+            processed += 1
+            continue
+        if observed.get("sha256") and filename:
+            current = file_lookup(filename)
+            if current.get("transient"):
+                results.append(
+                    {"target_key": key, "hold_reason": "source_unavailable", "applied": False}
+                )
+                processed += 1
+                continue
+            if current.get("observed_file_status") != "verified":
+                try:
+                    uploaded = uploader(observed)
+                except (OSError, TimeoutError, ConnectionError):
+                    recovered = file_lookup(filename)
+                    if recovered.get("observed_file_status") != "verified":
+                        results.append(
+                            {"target_key": key, "hold_reason": "upload_failed", "applied": False}
+                        )
+                        processed += 1
+                        continue
+                    filename = recovered.get("filename") or filename
+                else:
+                    filename = uploaded.get("filename") or filename
+        missing = file_lookup(photo_value(latest.get("wikitext") or "") or filename)
+        replace = (
+            bool(photo_value(latest.get("wikitext") or ""))
+            and missing.get("observed_file_status") == "missing"
+        )
+        if missing.get("transient"):
+            results.append(
+                {"target_key": key, "hold_reason": "source_unavailable", "applied": False}
+            )
+            processed += 1
+            continue
+        edited = apply_photo_field(latest["wikitext"], filename, replace_missing=replace)
+        intent_ref = f"apply:{expected}:{key}"
+        with connect() as conn:
+            ensure(conn)
+            append_event(
+                conn,
+                source_ref=intent_ref,
+                kind="apply_intent",
+                owner=latest.get("owner") or "",
+                account_id=item.get("account_id") or "",
+                wiki_id=item.get("wiki_id") or "",
+                title=latest.get("page_title") or "",
+                page_id=latest.get("page_id"),
+                base_revision_id=latest.get("revision_id"),
+                payload={"filename": filename, "body_hash": latest.get("body_hash")},
+            )
+        try:
+            saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
+        except RuntimeError:
+            latest = reader(item.get("page_id"), item.get("page_title"))
+            edited = apply_photo_field(latest["wikitext"], filename, replace_missing=replace)
+            saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
+        confirmed = (
+            photo_value(saved.get("wikitext") or "").replace("_", " ") == filename.replace("_", " ")
+            and file_lookup(filename).get("observed_file_status") == "verified"
+            and filename in (renderer(saved.get("wikitext") or "") or "")
+            and file_lookup(filename).get("url")
+        )
+        state = "complete" if confirmed else "held"
+        with connect() as conn:
+            ensure(conn)
+            conn.execute(
+                "INSERT OR REPLACE INTO photo_apply_checkpoints VALUES (?,?,?,?,?)",
+                (
+                    expected,
+                    key,
+                    state,
+                    _json({"revision_id": saved.get("revision_id"), "filename": filename}),
+                    _now(),
+                ),
+            )
+        results.append(
+            {
+                "target_key": key,
+                "applied": bool(confirmed),
+                "revision_id": saved.get("revision_id"),
+                "filename": filename if confirmed else "",
+                "hold_reason": "" if confirmed else "render_unverified",
+            }
+        )
+        processed += 1
+    return {"results": results, "processed": processed}

@@ -417,6 +417,28 @@ async def _publish(
             publication_store.fail, attempt, ready["error_code"] or "validation_failed", False
         )
         return await run_sync(blocked, draft, ready, attempt["correlation_id"])
+    from app.plugin.photo_acquisition import note_direct
+
+    try:
+        await run_sync(
+            note_direct,
+            principal.username,
+            draft["page_title"],
+            "",
+            [],
+            account_id=principal.account_id,
+            wiki_id=principal.wiki_id,
+        )
+    except Exception as exc:
+        await run_sync(publication_store.fail, attempt, "photo_tracking_unavailable", False)
+        return result(
+            draft,
+            "failed",
+            error_code="photo_tracking_unavailable",
+            correlation_id=attempt["correlation_id"],
+            detail=type(exc).__name__,
+            next_action="retry publish_wiki_draft",
+        )
     note(
         "publish_api_started",
         draft_id=draft_id,

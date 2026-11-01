@@ -70,6 +70,8 @@ def register_external_candidate(
     license_name: str = "",
     license_url: str = "",
     attribution_text: str = "",
+    acquisition_job_id: str = "",
+    observed_image: dict | None = None,
 ) -> dict:
     """후보를 기록한다. 내려받아 검사까지만 하고 위키에는 올리지 않는다."""
     required = {
@@ -116,11 +118,29 @@ def register_external_candidate(
     )
     if check["status"] == "validated" and rights["rights_status"] != "verified":
         check.update(status="rights_review_required", error_code="rights_review_required")
+    match_fields = {}
+    if observed_image is not None:
+        from app.plugin.photo_acquisition import identity_from, judge_product_match
+
+        judged = judge_product_match(
+            identity_from(
+                observed_image.get("identity") if isinstance(observed_image, dict) else {}
+            ),
+            observed_image if isinstance(observed_image, dict) else {},
+        )
+        match_fields = {
+            "match_status": judged["match_status"],
+            "server_match_evidence": judged["evidence"],
+            "acquisition_job_id": acquisition_job_id,
+        }
+    elif acquisition_job_id:
+        match_fields = {"acquisition_job_id": acquisition_job_id}
     row = store.save_image_candidate(
         {
             "owner": owner,
             **metadata,
             **rights,
+            **match_fields,
             "review_status": REVIEW_PENDING,
             "status": check["status"],
             "error_code": check.get("error_code"),

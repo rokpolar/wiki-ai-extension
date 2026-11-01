@@ -17,7 +17,7 @@ Web 작성은 `get_profile(execution_path="web", client_tools=<실제 호스트 
 사전 점검한다. 서버 광고 목록을 `client_tools`로 복사하지 않는다. 도구 인자·설명·annotation까지
 포함한 `tool_contract_hash`를 비교하고 새 대화에서 `prepare_document`, `validate_document`,
 `submit_document`, `get_document_submission`의 `capability_probe=true`를 각각 실제 호출한다.
-네 응답의 계정·위키·모드·hash가 일치해야 한다. Web 계약은 `2026-10-28.2`이며
+네 응답의 계정·위키·모드·hash가 일치해야 한다. Web 계약은 `2026-11-01.1`이며
 기존 배치의 기본 사전 점검 계약은 유지한다.
 
 ## 2. 코드, 프로세스, ChatGPT를 구분한다

@@ -66,7 +66,13 @@ def prepare(
         payload["native_draft"] = wiki_drafts.describe(
             get_page_snapshot(wiki_drafts.title_for(title), wiki_cookies=cookies)
         )
+    from app.plugin import photo_acquisition as photos
+
+    payload["image_job_id"] = photos.open_for_document(principal, snapshot, product or {})
     payload = ledger.save_preparation(principal, payload)
+    image_job = photos.prepare_probe(
+        payload["image_job_id"], snapshot, product if isinstance(product, dict) else {}
+    )
     result = dict(
         payload,
         prepared=True,
@@ -76,6 +82,7 @@ def prepare(
             default_question_channel="conversation",
             steps=[
                 "research_and_write",
+                "acquire_representative_image",
                 "validate_document",
                 "resolve_questions_and_revalidate",
                 "submit_document",
@@ -87,6 +94,7 @@ def prepare(
     )
     if product and product.get("category"):
         result["schema"] = schema_document(product["category"])
+    result["image_acquisition"] = image_job
     return result
 
 
@@ -125,6 +133,13 @@ def validate(
             current_revision_id=snapshot.revision_id,
             next_action="Read current article and prepare with a new run_key; retain the same task context.",
         )
+    from app.plugin.photo_acquisition import selection_for_hash
+
+    image_selection = (
+        selection_for_hash(prepared.get("image_job_id"))
+        if prepared and prepared.get("image_job_id")
+        else None
+    )
     result = candidates.validate(
         title,
         wikitext,
@@ -133,6 +148,7 @@ def validate(
         sources=sources,
         conflicts=conflicts,
         evidence_date=prepared.get("evidence_date") if prepared else None,
+        image_selection=image_selection,
     )
     result.update(
         preparation_id=preparation_id or None,
@@ -299,6 +315,23 @@ def _published(prepared, row, candidate, snapshot, *, already=False):
             contract_version=WEB_DOCUMENT_CONTRACT_VERSION,
         ),
     )
+    try:
+        from types import SimpleNamespace
+
+        from app.plugin.photo_acquisition import record_published_result
+
+        record_published_result(
+            SimpleNamespace(
+                username=prepared["owner"],
+                account_id=prepared["account_id"],
+                wiki_id=prepared["wiki_id"],
+            ),
+            prepared,
+            snapshot,
+            candidate,
+        )
+    except Exception as exc:
+        result["photo_tracking_error"] = type(exc).__name__
     return ledger.confirm(prepared, row, candidate, snapshot, result)
 
 
@@ -446,6 +479,9 @@ async def submit(
         if attempt:
             return dict(result, outcome="uncertain", error_code="previous_submission_unresolved")
         return await run_sync(ledger.finish, row, result, "needs_revision")
+    from app.plugin.photo_acquisition import record_intent
+
+    await run_sync(record_intent, principal, prepared, row["submission_id"], candidate)
     if mode == "draft":
         return await run_sync(
             _save_explicit_draft, principal, cookies, prepared, row, candidate, sources or []

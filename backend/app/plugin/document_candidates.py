@@ -726,10 +726,21 @@ def _section_text(parsed, title):
 
 
 def validate(
-    title, text, snapshot, *, product=None, sources=None, conflicts=None, evidence_date=None
+    title,
+    text,
+    snapshot,
+    *,
+    product=None,
+    sources=None,
+    conflicts=None,
+    evidence_date=None,
+    image_selection=None,
 ):
+    from app.plugin.photo_acquisition import reflect_empty_photo
+
     mainspace(snapshot, title)
-    code = mwparserfromhell.parse(text or "")
+    text = reflect_empty_photo(text or "", image_selection)
+    code = mwparserfromhell.parse(text)
     before = mwparserfromhell.parse(snapshot.wikitext or "")
     boxes, old_boxes = product_boxes(code), product_boxes(before)
     errors, questions, warnings = [], [], []
@@ -958,6 +969,7 @@ def validate(
             "base_revision_id": snapshot.revision_id,
             "policy": EDITORIAL_POLICY_VERSION,
             "schema": PRODUCT_SCHEMA_VERSION,
+            "image_selection": image_selection or {"filename": "", "evidence_digest": ""},
         }
     )
     return dict(

@@ -48,10 +48,20 @@ def _id(kind, *values):
     return kind + "_" + hashlib.sha256(_json(values).encode()).hexdigest()[:32]
 
 
+def _begin_immediate(conn):
+    # Schema reads in _initialize can open SQLite's implicit transaction.
+    if conn.in_transaction:
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+
+
 def _initialize(conn):
     # execute individually: executescript would implicitly commit callers' transactions.
     for sql in _TABLES:
         conn.execute(sql)
+    from app.plugin.photo_acquisition import ensure
+
+    ensure(conn)
 
 
 def capture(owner, product_id, record, body_wikitext="", metadata=None):
@@ -169,7 +179,7 @@ def finish(owner, snapshot_id, result, *, photo=None):
     now = time.time()
     with connect() as conn:
         _initialize(conn)
-        conn.execute("BEGIN IMMEDIATE")
+        _begin_immediate(conn)
         snapshot = conn.execute(
             "SELECT product_id FROM dataset_snapshots WHERE owner=? AND snapshot_id=?",
             (owner, snapshot_id),
@@ -194,6 +204,11 @@ def finish(owner, snapshot_id, result, *, photo=None):
                 now,
                 latest=latest == snapshot_id,
             )
+            from app.plugin.photo_acquisition import record_outcome_event
+
+            record_outcome_event(
+                conn, owner, snapshot["product_id"], outcome_id, projected_photo, result
+            )
         else:
             current = conn.execute(
                 "SELECT status FROM photo_backfill WHERE owner=? AND product_id=?",
@@ -208,52 +223,116 @@ def finish(owner, snapshot_id, result, *, photo=None):
     }
 
 
-def repair_photo_backfill(owner, *, dry_run=False):
-    """Explicitly rebuild the derived queue, preserving all immutable outcome rows.
+def _replay_photo_state(rows):
+    """Fold every outcome in order, starting from an empty projection."""
+    state = {}
+    count = 0
+    for row in rows:
+        photo, result = json.loads(row["photo_json"]), json.loads(row["result_json"])
+        photo["included_verified"] = photo.get("included") is True and photo.get("verified") is True
+        revision = next(
+            (
+                _positive_revision(result.get(key))
+                for key in ("revision_id", "wiki_revision_id", "published_revision_id")
+                if _positive_revision(result.get(key))
+            ),
+            0,
+        )
+        if not _positive_revision(photo.get("checked_revision_id")) and result.get(
+            "publication_verified"
+        ):
+            photo["checked_revision_id"] = revision
+        current = state.get(row["product_id"])
+        fake = (
+            {"status": current["status"], "detail_json": _json(current["detail"])}
+            if current
+            else None
+        )
+        if _photo_projection(fake, photo, latest=bool(row["latest"])):
+            included = photo.get("included_verified") is True
+            state[row["product_id"]] = {
+                "snapshot_id": row["snapshot_id"],
+                "status": "complete" if included else "pending",
+                "reason": ""
+                if included
+                else photo.get("reason") or "representative_photo_unavailable",
+                "detail": photo,
+                "created_at": current["created_at"] if current else row["created_at"],
+                "updated_at": row["created_at"],
+            }
+        count += 1
+    return state, count
 
-    This fixes queues changed by old duplicate delivery behavior. Re-running is
-    deterministic, including timestamp ties (rowid), and never writes wiki data.
+
+def repair_photo_backfill(owner, *, dry_run=False):
+    """Rebuild the derived queue from outcomes and events after the result is verified.
+
+    The current queue is not deleted before that verification. In-progress locks and
+    retry checkpoints on image jobs stay in place, and a locked product row is kept
+    even when the rebuilt projection no longer mentions it.
     """
+    from app.plugin.photo_acquisition import locked_product_ids
+
     with connect() as conn:
         _initialize(conn)
-        conn.execute("BEGIN IMMEDIATE")
-        conn.execute("DELETE FROM photo_backfill WHERE owner=?", (owner,))
-        rows = conn.execute(
-            "SELECT s.product_id,s.snapshot_id,o.result_json,o.photo_json,o.created_at,"
-            "s.rowid=(SELECT n.rowid FROM dataset_snapshots n WHERE n.owner=s.owner AND n.product_id=s.product_id "
-            "ORDER BY n.created_at DESC,n.rowid DESC LIMIT 1) AS latest "
-            "FROM dataset_outcomes o JOIN dataset_snapshots s ON s.owner=o.owner AND s.snapshot_id=o.snapshot_id "
-            "WHERE o.owner=? ORDER BY o.created_at,o.rowid",
-            (owner,),
+        _begin_immediate(conn)
+        rows = list(
+            conn.execute(
+                "SELECT s.product_id,s.snapshot_id,o.result_json,o.photo_json,o.created_at,"
+                "s.rowid=(SELECT n.rowid FROM dataset_snapshots n WHERE n.owner=s.owner AND n.product_id=s.product_id "
+                "ORDER BY n.created_at DESC,n.rowid DESC LIMIT 1) AS latest "
+                "FROM dataset_outcomes o JOIN dataset_snapshots s ON s.owner=o.owner AND s.snapshot_id=o.snapshot_id "
+                "WHERE o.owner=? ORDER BY o.created_at,o.rowid",
+                (owner,),
+            )
         )
-        count = 0
-        for row in rows:
-            photo, result = json.loads(row["photo_json"]), json.loads(row["result_json"])
-            photo["included_verified"] = (
-                photo.get("included") is True and photo.get("verified") is True
+        expected = conn.execute(
+            "SELECT COUNT(*) FROM dataset_outcomes WHERE owner=?", (owner,)
+        ).fetchone()[0]
+        state, count = _replay_photo_state(rows)
+        if count != expected or count != len(rows):
+            conn.rollback()
+            raise RuntimeError("photo_backfill_rebuild_unverified")
+        existing = {
+            row["product_id"]: row
+            for row in conn.execute("SELECT * FROM photo_backfill WHERE owner=?", (owner,))
+        }
+        locked = locked_product_ids(conn, owner)
+        preserved_locks = {
+            row["job_id"]: row["lock_json"]
+            for row in conn.execute(
+                "SELECT job_id, lock_json FROM image_jobs WHERE owner=?", (owner,)
             )
-            revision = next(
+        }
+        for product_id, item in state.items():
+            conn.execute(
+                """INSERT INTO photo_backfill VALUES (?,?,?,?,?,?,?,?)
+                   ON CONFLICT(owner, product_id) DO UPDATE SET
+                   snapshot_id=excluded.snapshot_id, status=excluded.status,
+                   reason=excluded.reason, detail_json=excluded.detail_json,
+                   updated_at=excluded.updated_at""",
                 (
-                    _positive_revision(result.get(k))
-                    for k in ("revision_id", "wiki_revision_id", "published_revision_id")
-                    if _positive_revision(result.get(k))
+                    owner,
+                    product_id,
+                    item["snapshot_id"],
+                    item["status"],
+                    item["reason"],
+                    _json(item["detail"]),
+                    item["created_at"],
+                    item["updated_at"],
                 ),
-                0,
             )
-            if not _positive_revision(photo.get("checked_revision_id")) and result.get(
-                "publication_verified"
-            ):
-                photo["checked_revision_id"] = revision
-            _write_photo_projection(
-                conn,
-                owner,
-                row["product_id"],
-                row["snapshot_id"],
-                photo,
-                row["created_at"],
-                latest=bool(row["latest"]),
+        for product_id in existing:
+            if product_id not in state and product_id not in locked:
+                conn.execute(
+                    "DELETE FROM photo_backfill WHERE owner=? AND product_id=?",
+                    (owner, product_id),
+                )
+        for job_id, lock_json in preserved_locks.items():
+            conn.execute(
+                "UPDATE image_jobs SET lock_json=? WHERE job_id=? AND lock_json!=?",
+                (lock_json, job_id, lock_json),
             )
-            count += 1
         states = {
             row[0]: row[1]
             for row in conn.execute(
@@ -278,7 +357,10 @@ def photo_backfill(owner, *, limit=100, offset=0, status="pending"):
             "SELECT * FROM photo_backfill WHERE owner=? AND status=? ORDER BY updated_at, product_id LIMIT ? OFFSET ?",
             (owner, status, min(500, max(1, limit)), max(0, offset)),
         ).fetchall()
-    return [{**dict(row), "detail": json.loads(row["detail_json"])} for row in rows]
+    rows = [{**dict(row), "detail": json.loads(row["detail_json"])} for row in rows]
+    from app.plugin.photo_acquisition import overlay
+
+    return overlay(owner, rows)
 
 
 def _array(value):

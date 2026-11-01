@@ -35,6 +35,7 @@ Web의 일반 문서 작성은 위의 공개 게시 흐름입니다. 직접 생�
 - [초안 승인·게시 계약](docs/draft-publication.md)
 - [단일 제품 파이프라인](docs/single-product-pipeline.md)
 - [이미지 권리 정책](docs/image-license-policy.md)
+- [대표 이미지 확보와 백필](docs/photo-acquisition.md)
 - [리팩토링 경계와 검증](docs/refactoring.md)
 - [Excel 실행기](mac-chat-runner/README.md)
 - [ChatGPT Work 실행·Excel 이관·예약 지침](docs/work-automation.md)

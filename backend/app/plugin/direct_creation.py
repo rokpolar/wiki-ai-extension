@@ -165,6 +165,15 @@ async def create_direct_page(
             "validation": validation,
             "images": image_reports,
         }
+    from app.plugin.photo_acquisition import note_direct
+
+    await run_sync(
+        note_direct,
+        session.username,
+        title,
+        representative_name,
+        image_reports,
+    )
     try:
         snapshot = await run_sync(
             write_page,

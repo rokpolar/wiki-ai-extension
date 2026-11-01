@@ -16,7 +16,7 @@ from app.plugin import store
 from app.plugin.drafts import content_hash
 from app.policy.validate import validate_draft
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
-from app.products.normalize import identity_key
+from app.products.normalize import canonical_product_id, identity_key
 from app.products.projection import PARAMETER, infobox_projection
 from app.products.record import CORE_FIELDS, normalize_record
 from app.products.schema import CATEGORIES, SOURCE_KINDS
@@ -598,7 +598,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
     record = {
         **identity,
         "category": category,
-        "product_id": f"{category}:{identity_key(identity['manufacturer'])}:{identity_key(identity['model'])}",
+        "product_id": canonical_product_id(category, identity["manufacturer"], identity["model"]),
         "fields": fields,
         "configurations": list(configs.values()),
         "skus": skus,

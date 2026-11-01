@@ -70,3 +70,11 @@ def identity_key(text: str) -> str:
     """Full identity comparison retains every model/version token."""
     folded = re.sub(r"(?<!\d)\.|\.(?!\d)", "", _fold(text))
     return re.sub(r"[^0-9a-z가-힣.+]+", "", folded)
+
+
+def canonical_product_id(category: str, manufacturer: str, model: str) -> str | None:
+    """Same product id used when a document record is derived from infobox identity."""
+    maker, name = identity_key(manufacturer), identity_key(model)
+    if not category or not maker or not name:
+        return None
+    return f"{category}:{maker}:{name}"

@@ -221,12 +221,16 @@ def _job(conn, job_id):
     return row
 
 
-def job_identity(job_id, owner):
-    """Server-stored product identity for a job owned by this account."""
+def job_identity(job_id, owner, account_id="", wiki_id=""):
+    """Server-stored product identity for a job owned by this account and wiki."""
     with connect() as conn:
         ensure(conn)
         row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
     if not row or row["owner"] != owner:
+        raise ValueError("image_job_not_owned")
+    if account_id and row["account_id"] != account_id:
+        raise ValueError("image_job_not_owned")
+    if wiki_id and row["wiki_id"] != wiki_id:
         raise ValueError("image_job_not_owned")
     selected = _loads(row["selected_json"], {})
     identity = selected.get("identity") if isinstance(selected.get("identity"), dict) else {}
@@ -1047,11 +1051,11 @@ def default_uploader(session, page_title):
         from app.plugin.images import fetch_external_image
         from app.plugin.photo_flow import upload_and_verify
 
-        if selected.get("rights_status") != "verified" or selected.get("match_status") not in {
-            None,
-            "",
-            "verified",
-        }:
+        if (
+            selected.get("rights_status") != "verified"
+            or selected.get("match_status") != "verified"
+            or not selected.get("sha256")
+        ):
             raise ConnectionError("rights_unverified")
         provenance = {
             "rights_status": "verified",
@@ -1628,6 +1632,319 @@ def _recheck_source(item, identity):
     return observed
 
 
+def _report_key(item):
+    try:
+        return target_key(page_id=item.get("page_id"), title=item.get("page_title") or "")
+    except ValueError:
+        return (
+            "unidentified:"
+            + _digest(
+                [item.get("base_revision_id"), item.get("product_id"), item.get("page_title")]
+            )[:16]
+        )
+
+
+def _item_evidence(item):
+    stored = item.get("stored_candidates") or []
+    return _digest(
+        {
+            "product_id": item.get("product_id") or "",
+            "official_source_url": item.get("official_source_url") or "",
+            "candidate_url": item.get("candidate_url") or "",
+            "stored": sorted(
+                (row.get("candidate_id"), row.get("sha256"))
+                for row in stored
+                if isinstance(row, dict)
+            ),
+        }
+    )
+
+
+def _checkpoint(conn, manifest_hash, key):
+    row = conn.execute(
+        "SELECT * FROM photo_apply_checkpoints WHERE manifest_hash=? AND target_key=?",
+        (manifest_hash, key),
+    ).fetchone()
+    return row
+
+
+def _save_checkpoint(conn, manifest_hash, key, state, payload):
+    conn.execute(
+        "INSERT OR REPLACE INTO photo_apply_checkpoints VALUES (?,?,?,?,?)",
+        (manifest_hash, key, state, _json(payload), _now()),
+    )
+
+
+def _owned_candidates(owner, product_id, account_id, wiki_id):
+    if not owner or not product_id or not account_id or not wiki_id:
+        return []
+    with connect() as conn:
+        ensure(conn)
+        tables = {
+            row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if "image_candidates" not in tables:
+            return []
+        rows = conn.execute(
+            "SELECT * FROM image_candidates WHERE owner=? AND product_id=?",
+            (owner, product_id),
+        ).fetchall()
+    return [{**dict(row), "migration_review": True, "wiki_scoped": False} for row in rows]
+
+
+def _validated_candidate(item, observed, match, rights):
+    return {
+        "product_id": item.get("product_id") or "",
+        "account_id": item.get("account_id") or "",
+        "wiki_id": item.get("wiki_id") or "",
+        "page_title": item.get("page_title") or observed.get("page_title") or "",
+        "image_url": observed.get("image_url") or "",
+        "source_page_url": observed.get("source_page_url") or "",
+        "sha256": observed.get("sha256") or "",
+        "mime": observed.get("mime") or "",
+        "width": observed.get("width"),
+        "height": observed.get("height"),
+        "match_status": match.get("match_status"),
+        "rights_status": rights.get("rights_status"),
+        "evidence": match.get("evidence") or "",
+        "rights_evidence": rights.get("evidence") or rights.get("rights_evidence") or "",
+        "rights_holder": observed.get("rights_holder") or "",
+        "reuse_basis": observed.get("reuse_basis") or observed.get("license_name") or "",
+        "reuse_basis_type": observed.get("reuse_basis_type") or "",
+        "license_name": observed.get("license_name") or "",
+        "license_url": observed.get("license_url") or "",
+        "attribution_text": observed.get("attribution_text") or "",
+        "verified_at": _now(),
+    }
+
+
+def _remember(manifest_hash, key, state, payload):
+    with connect() as conn:
+        ensure(conn)
+        _save_checkpoint(conn, manifest_hash, key, state, payload)
+
+
+def _finish(manifest_hash, key, state, payload, **public):
+    _remember(manifest_hash, key, state, payload)
+    return {"target_key": key, "applied": False, **public}
+
+
+def _conflict(exc):
+    from app.integrations.mediawiki.errors import WikiApiError
+
+    return isinstance(exc, WikiApiError) and exc.code in {"editconflict", "pagedeleted"}
+
+
+def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, renderer, uploader):
+    from app.integrations.mediawiki.errors import WikiApiError
+
+    evidence = _item_evidence(item)
+    latest = reader(item.get("page_id"), item.get("page_title"))
+    if latest.get("page_id") and item.get("page_id") and latest["page_id"] != item["page_id"]:
+        return _finish(
+            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+        )
+    if latest.get("revision_id") != item.get("latest_revision_id") or latest.get(
+        "body_hash"
+    ) != item.get("body_hash"):
+        return _finish(
+            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+        )
+    if (
+        latest.get("product_id")
+        and item.get("product_id")
+        and latest["product_id"] != item["product_id"]
+    ):
+        return _finish(
+            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+        )
+    current = photo_value(latest.get("wikitext") or "")
+    if current:
+        looked = file_lookup(current)
+        if looked.get("transient"):
+            return _finish(
+                manifest_hash,
+                key,
+                "retryable",
+                {"evidence": evidence, "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC},
+                hold_reason="source_unavailable",
+            )
+        if looked.get("observed_file_status") == "verified":
+            _remember(
+                manifest_hash,
+                key,
+                "complete",
+                {"evidence": evidence, "filename": looked.get("filename") or current, "kept": True},
+            )
+            return {
+                "target_key": key,
+                "applied": False,
+                "already": True,
+                "revision_id": latest.get("revision_id"),
+                "filename": looked.get("filename") or current,
+                "hold_reason": "",
+            }
+    identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
+    observed = dict(latest.get("observed") or {})
+    if not observed.get("image_url") and (
+        item.get("official_source_url") or item.get("candidate_url")
+    ):
+        observed = _recheck_source(item, identity) or observed
+    stored = _owned_candidates(
+        item.get("owner") or latest.get("owner") or "",
+        item.get("product_id") or latest.get("product_id") or "",
+        item.get("account_id") or latest.get("account_id") or "",
+        item.get("wiki_id") or latest.get("wiki_id") or "",
+    )
+    if stored and not observed.get("sha256"):
+        return _finish(
+            manifest_hash,
+            key,
+            "held",
+            {"evidence": evidence, "candidate_ids": [row.get("candidate_id") for row in stored]},
+            hold_reason="rights_unverified",
+        )
+    match = judge_product_match(identity, observed)
+    rights = judge_rights(observed)
+    if match["match_status"] != "verified" or rights["rights_status"] != "verified":
+        reason = match.get("failure_reason") or rights.get("failure_reason") or "rights_unverified"
+        state = "retryable" if reason == "source_unavailable" else "held"
+        return _finish(
+            manifest_hash,
+            key,
+            state,
+            {"evidence": evidence, "next_retry_at": _schedule(reason, 1, _now())},
+            hold_reason=reason,
+        )
+    candidate = _validated_candidate(item, observed, match, rights)
+    if not candidate["sha256"]:
+        return _finish(
+            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="no_candidate_found"
+        )
+    filename = ""
+    named = observed.get("filename") or ""
+    if named:
+        looked = file_lookup(named)
+        if looked.get("transient"):
+            return _finish(
+                manifest_hash,
+                key,
+                "retryable",
+                {"evidence": evidence, "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC},
+                hold_reason="source_unavailable",
+            )
+        same_hash = not looked.get("sha256") or looked.get("sha256") == candidate["sha256"]
+        if looked.get("observed_file_status") == "verified" and same_hash:
+            filename = looked.get("filename") or named
+    if not filename:
+        try:
+            uploaded = uploader(candidate)
+        except (OSError, TimeoutError, ConnectionError):
+            return _finish(
+                manifest_hash,
+                key,
+                "retryable",
+                {"evidence": evidence, "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC},
+                hold_reason="upload_failed",
+            )
+        filename = (uploaded or {}).get("filename") or ""
+    if not filename:
+        return _finish(
+            manifest_hash, key, "failed", {"evidence": evidence}, hold_reason="upload_failed"
+        )
+    try:
+        edited = apply_photo_field(
+            latest["wikitext"],
+            filename,
+            replace_missing=bool(current)
+            and file_lookup(current).get("observed_file_status") == "missing",
+        )
+    except ValueError:
+        return _finish(
+            manifest_hash,
+            key,
+            "held",
+            {"evidence": evidence},
+            hold_reason="article_body_not_preserved",
+        )
+    _remember(
+        manifest_hash,
+        key,
+        "running",
+        {"evidence": evidence, "filename": filename, "lock_until": _now() + 300},
+    )
+    try:
+        saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
+    except WikiApiError as exc:
+        if not _conflict(exc):
+            raise
+        latest = reader(item.get("page_id"), item.get("page_title"))
+        if (
+            latest.get("product_id")
+            and item.get("product_id")
+            and latest["product_id"] != item["product_id"]
+        ):
+            return _finish(
+                manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+            )
+        retry_observed = dict(latest.get("observed") or observed)
+        retry_match = judge_product_match(
+            identity_from(latest.get("product") or {}, latest.get("page_title") or ""),
+            retry_observed,
+        )
+        retry_rights = judge_rights(retry_observed)
+        if retry_match["match_status"] != "verified" or retry_rights["rights_status"] != "verified":
+            return _finish(
+                manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+            )
+        if photo_value(latest.get("wikitext") or "").replace("_", " ") == filename.replace(
+            "_", " "
+        ):
+            saved = {
+                "revision_id": latest.get("revision_id"),
+                "wikitext": latest.get("wikitext"),
+                "page_title": latest.get("page_title"),
+            }
+        else:
+            try:
+                edited = apply_photo_field(
+                    latest["wikitext"], filename, replace_missing=bool(current)
+                )
+            except ValueError:
+                return _finish(
+                    manifest_hash,
+                    key,
+                    "held",
+                    {"evidence": evidence},
+                    hold_reason="article_body_not_preserved",
+                )
+            saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
+    confirmed = (
+        filename
+        and photo_value(saved.get("wikitext") or "").replace("_", " ") == filename.replace("_", " ")
+        and file_lookup(filename).get("observed_file_status") == "verified"
+        and filename in (renderer(saved.get("wikitext") or "") or "")
+        and file_lookup(filename).get("url")
+    )
+    _remember(
+        manifest_hash,
+        key,
+        "complete" if confirmed else "held",
+        {
+            "evidence": evidence,
+            "filename": filename if confirmed else "",
+            "revision_id": saved.get("revision_id"),
+        },
+    )
+    return {
+        "target_key": key,
+        "applied": bool(confirmed),
+        "revision_id": saved.get("revision_id"),
+        "filename": filename if confirmed else "",
+        "hold_reason": "" if confirmed else "render_unverified",
+    }
+
+
 def apply_manifest(
     manifest, *, reader, writer, file_lookup, renderer, uploader, resume=False, batch=None
 ):
@@ -1641,192 +1958,35 @@ def apply_manifest(
     for item in manifest.get("items") or []:
         if processed >= batch:
             break
-        key = target_key(page_id=item.get("page_id"), title=item.get("page_title") or "")
+        key = _report_key(item)
+        if key.startswith("unidentified:"):
+            results.append({"target_key": key, "hold_reason": "ambiguous_target", "applied": False})
+            processed += 1
+            continue
         with connect() as conn:
             ensure(conn)
-            prior = conn.execute(
-                "SELECT * FROM photo_apply_checkpoints WHERE manifest_hash=? AND target_key=?",
-                (expected, key),
-            ).fetchone()
-        if resume and prior and prior["state"] == "complete":
+            prior = _checkpoint(conn, expected, key)
+        if prior and prior["state"] == "complete":
             results.append({"target_key": key, "skipped": "already_complete"})
             continue
-        latest = reader(item.get("page_id"), item.get("page_title"))
-        if latest.get("revision_id") != item.get("latest_revision_id") or latest.get(
-            "body_hash"
-        ) != item.get("body_hash"):
-            results.append({"target_key": key, "hold_reason": "reinvestigate", "applied": False})
-            processed += 1
-            continue
-        identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
-        observed = dict(latest.get("observed") or {})
-        if not observed.get("image_url") and (
-            item.get("official_source_url") or item.get("candidate_url")
-        ):
-            observed = _recheck_source(item, identity) or observed
-        observed["page_title"] = latest.get("page_title") or ""
-        match = judge_product_match(identity, observed)
-        rights = judge_rights(observed)
-        if match["match_status"] != "verified" or rights["rights_status"] != "verified":
-            reason = (
-                match.get("failure_reason") or rights.get("failure_reason") or "rights_unverified"
-            )
-            results.append({"target_key": key, "hold_reason": reason, "applied": False})
-            processed += 1
-            continue
-        filename = observed.get("filename") or ""
-        current_photo = photo_value(latest.get("wikitext") or "")
-        already = (
-            current_photo
-            and filename
-            and current_photo.replace("_", " ") == filename.replace("_", " ")
-            and file_lookup(filename).get("observed_file_status") == "verified"
-            and filename in (renderer(latest.get("wikitext") or "") or "")
-        )
-        if already:
-            with connect() as conn:
-                ensure(conn)
-                conn.execute(
-                    "INSERT OR REPLACE INTO photo_apply_checkpoints VALUES (?,?,?,?,?)",
-                    (
-                        expected,
-                        key,
-                        "complete",
-                        _json({"revision_id": latest.get("revision_id"), "filename": filename}),
-                        _now(),
-                    ),
-                )
-            results.append(
-                {
-                    "target_key": key,
-                    "applied": False,
-                    "already": True,
-                    "revision_id": latest.get("revision_id"),
-                    "filename": filename,
-                    "hold_reason": "",
-                }
-            )
-            processed += 1
-            continue
-        if observed.get("sha256") and filename:
-            current = file_lookup(filename)
-            if current.get("transient"):
-                results.append(
-                    {"target_key": key, "hold_reason": "source_unavailable", "applied": False}
-                )
-                processed += 1
+        if prior and prior["state"] == "held":
+            saved = _loads(prior["result_json"], {})
+            if saved.get("evidence") == _item_evidence(item):
                 continue
-            if current.get("observed_file_status") != "verified":
-                try:
-                    uploaded = uploader(observed)
-                except (OSError, TimeoutError, ConnectionError):
-                    recovered = file_lookup(filename)
-                    if recovered.get("observed_file_status") != "verified":
-                        results.append(
-                            {"target_key": key, "hold_reason": "upload_failed", "applied": False}
-                        )
-                        processed += 1
-                        continue
-                    filename = recovered.get("filename") or filename
-                else:
-                    filename = uploaded.get("filename") or filename
-        missing = file_lookup(photo_value(latest.get("wikitext") or "") or filename)
-        replace = (
-            bool(photo_value(latest.get("wikitext") or ""))
-            and missing.get("observed_file_status") == "missing"
-        )
-        if missing.get("transient"):
-            results.append(
-                {"target_key": key, "hold_reason": "source_unavailable", "applied": False}
-            )
-            processed += 1
-            continue
-        edited = apply_photo_field(latest["wikitext"], filename, replace_missing=replace)
-        intent_ref = f"apply:{expected}:{key}"
-        with connect() as conn:
-            ensure(conn)
-            append_event(
-                conn,
-                source_ref=intent_ref,
-                kind="apply_intent",
-                owner=latest.get("owner") or "",
-                account_id=item.get("account_id") or "",
-                wiki_id=item.get("wiki_id") or "",
-                title=latest.get("page_title") or "",
-                page_id=latest.get("page_id"),
-                base_revision_id=latest.get("revision_id"),
-                payload={"filename": filename, "body_hash": latest.get("body_hash")},
-            )
-        try:
-            saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
-        except RuntimeError:
-            latest = reader(item.get("page_id"), item.get("page_title"))
-            if (
-                latest.get("product_id")
-                and item.get("product_id")
-                and latest["product_id"] != item["product_id"]
-            ):
-                results.append(
-                    {"target_key": key, "hold_reason": "reinvestigate", "applied": False}
-                )
-                processed += 1
+        if prior and prior["state"] == "retryable":
+            saved = _loads(prior["result_json"], {})
+            if (saved.get("next_retry_at") or 0) > _now():
                 continue
-            observed = dict(latest.get("observed") or {})
-            identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
-            match = judge_product_match(identity, observed)
-            rights = judge_rights(observed)
-            if match["match_status"] != "verified" or rights["rights_status"] != "verified":
-                results.append(
-                    {
-                        "target_key": key,
-                        "hold_reason": match.get("failure_reason")
-                        or rights.get("failure_reason")
-                        or "reinvestigate",
-                        "applied": False,
-                    }
-                )
-                processed += 1
-                continue
-            try:
-                edited = apply_photo_field(latest["wikitext"], filename, replace_missing=replace)
-            except ValueError:
-                results.append(
-                    {
-                        "target_key": key,
-                        "hold_reason": "article_body_not_preserved",
-                        "applied": False,
-                    }
-                )
-                processed += 1
-                continue
-            saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
-        confirmed = (
-            photo_value(saved.get("wikitext") or "").replace("_", " ") == filename.replace("_", " ")
-            and file_lookup(filename).get("observed_file_status") == "verified"
-            and filename in (renderer(saved.get("wikitext") or "") or "")
-            and file_lookup(filename).get("url")
-        )
-        state = "complete" if confirmed else "held"
-        with connect() as conn:
-            ensure(conn)
-            conn.execute(
-                "INSERT OR REPLACE INTO photo_apply_checkpoints VALUES (?,?,?,?,?)",
-                (
-                    expected,
-                    key,
-                    state,
-                    _json({"revision_id": saved.get("revision_id"), "filename": filename}),
-                    _now(),
-                ),
-            )
-        results.append(
-            {
-                "target_key": key,
-                "applied": bool(confirmed),
-                "revision_id": saved.get("revision_id"),
-                "filename": filename if confirmed else "",
-                "hold_reason": "" if confirmed else "render_unverified",
-            }
-        )
         processed += 1
+        outcome = _apply_one(
+            item,
+            key=key,
+            manifest_hash=expected,
+            reader=reader,
+            writer=writer,
+            file_lookup=file_lookup,
+            renderer=renderer,
+            uploader=uploader,
+        )
+        results.append(outcome)
     return {"results": results, "processed": processed}

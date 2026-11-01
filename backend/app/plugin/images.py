@@ -124,10 +124,21 @@ def register_external_candidate(
         check.update(status="rights_review_required", error_code="rights_review_required")
     match_fields = {}
     if acquisition_job_id:
-        from app.plugin.photo_acquisition import job_identity, judge_product_match
+        from app.plugin.photo_acquisition import (
+            default_html_fetcher,
+            job_identity,
+            judge_product_match,
+            parse_html_observation,
+        )
 
         identity = job_identity(acquisition_job_id, owner)
-        observed = observed_image if isinstance(observed_image, dict) else {}
+        try:
+            fetched = default_html_fetcher(source_page_url)
+            observed = parse_html_observation(
+                fetched.get("text") or "", fetched.get("url") or source_page_url, identity
+            )
+        except (OSError, TimeoutError, ConnectionError, ValueError):
+            observed = {}
         judged = judge_product_match(identity, observed)
         match_fields = {
             "match_status": judged["match_status"],

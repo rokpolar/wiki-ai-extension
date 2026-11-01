@@ -31,28 +31,45 @@ def _normalized_spec(wikitext):
     return {}
 
 
-def _product_id(spec):
+def _product_id(spec, *, owner="", title=""):
+    """Prefer an explicit id, then one saved publication, then the shared identity id."""
     if spec.get("product_id"):
         return str(spec["product_id"])
     identity = spec.get("identity") if isinstance(spec.get("identity"), dict) else {}
-    category, manufacturer, model = (
-        identity.get("category"),
-        identity.get("manufacturer"),
-        identity.get("model"),
+    from app.products.normalize import canonical_product_id
+
+    generated = canonical_product_id(
+        str(identity.get("category") or ""),
+        str(identity.get("manufacturer") or ""),
+        str(identity.get("model") or ""),
     )
-    if category and manufacturer and model:
-        return f"{category}:{manufacturer}:{model}"
-    return None
+    if owner and title:
+        from app.plugin import store
+
+        found = store.product_ids_for_title(title, owner)
+        if len(found) > 1 or (found and generated and found[0] != generated):
+            return None
+        if len(found) == 1:
+            return found[0]
+    return generated
 
 
-def _stored_candidates(product_id):
-    """Read existing image candidates without creating tables or changing rows."""
+def _stored_candidates(product_id, owner="", account_id="", wiki_id=""):
+    """Read this owner's candidates. Rows cannot prove a wiki, so they stay unscoped."""
     import sqlite3
 
     from app.core.config import settings
 
     path = settings.PLUGIN_DB_PATH
-    if not product_id or not path or path == ":memory:" or not Path(path).exists():
+    if (
+        not product_id
+        or not owner
+        or not account_id
+        or not wiki_id
+        or not path
+        or path == ":memory:"
+        or not Path(path).exists()
+    ):
         return []
     connection = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row
@@ -78,15 +95,17 @@ def _stored_candidates(product_id):
             )
             if name in columns
         ]
+        if "owner" not in columns:
+            return []
         rows = connection.execute(
-            f"SELECT {', '.join(wanted)} FROM image_candidates WHERE product_id=?",
-            (product_id,),
+            f"SELECT {', '.join(wanted)} FROM image_candidates WHERE product_id=? AND owner=?",
+            (product_id, owner),
         ).fetchall()
     except sqlite3.Error:
         return []
     finally:
         connection.close()
-    return [dict(row) for row in rows]
+    return [{**dict(row), "migration_review": True, "wiki_scoped": False} for row in rows]
 
 
 def _range(value):

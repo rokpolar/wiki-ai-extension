@@ -6,6 +6,7 @@ import json
 import pytest
 
 from app.collection import dataset
+from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import document_candidates as candidates
 from app.plugin import document_pipeline as pipeline
@@ -347,7 +348,7 @@ def test_revision_conflict_recomputes_photo_only_change():
         if not writes:
             writes.append(revision)
             state["revision_id"] = 4
-            raise RuntimeError("conflict")
+            raise WikiApiError("changed", code="editconflict")
         writes.append(revision)
         state["wikitext"] = text
         state["revision_id"] = 5

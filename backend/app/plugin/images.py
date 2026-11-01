@@ -99,6 +99,10 @@ def register_external_candidate(
             raise ValueError(
                 "임시 첨부 URL과 자격 증명이 포함된 URL은 외부 이미지 후보로 저장하지 않습니다."
             )
+    if acquisition_job_id:
+        from app.plugin.photo_acquisition import job_identity
+
+        job_identity(acquisition_job_id, owner)
     _, check = fetch_external_image(image_url.strip())
     metadata = {
         **{key: value.strip() for key, value in required.items()},
@@ -119,22 +123,17 @@ def register_external_candidate(
     if check["status"] == "validated" and rights["rights_status"] != "verified":
         check.update(status="rights_review_required", error_code="rights_review_required")
     match_fields = {}
-    if observed_image is not None:
-        from app.plugin.photo_acquisition import identity_from, judge_product_match
+    if acquisition_job_id:
+        from app.plugin.photo_acquisition import job_identity, judge_product_match
 
-        judged = judge_product_match(
-            identity_from(
-                observed_image.get("identity") if isinstance(observed_image, dict) else {}
-            ),
-            observed_image if isinstance(observed_image, dict) else {},
-        )
+        identity = job_identity(acquisition_job_id, owner)
+        observed = observed_image if isinstance(observed_image, dict) else {}
+        judged = judge_product_match(identity, observed)
         match_fields = {
             "match_status": judged["match_status"],
             "server_match_evidence": judged["evidence"],
             "acquisition_job_id": acquisition_job_id,
         }
-    elif acquisition_job_id:
-        match_fields = {"acquisition_job_id": acquisition_job_id}
     row = store.save_image_candidate(
         {
             "owner": owner,

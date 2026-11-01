@@ -45,6 +45,50 @@ def _product_id(spec):
     return None
 
 
+def _stored_candidates(product_id):
+    """Read existing image candidates without creating tables or changing rows."""
+    import sqlite3
+
+    from app.core.config import settings
+
+    path = settings.PLUGIN_DB_PATH
+    if not product_id or not path or path == ":memory:" or not Path(path).exists():
+        return []
+    connection = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        names = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if "image_candidates" not in names:
+            return []
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(image_candidates)")}
+        wanted = [
+            name
+            for name in (
+                "candidate_id",
+                "product_id",
+                "image_url",
+                "sha256",
+                "rights_status",
+                "match_status",
+                "source_page_url",
+                "wiki_filename",
+            )
+            if name in columns
+        ]
+        rows = connection.execute(
+            f"SELECT {', '.join(wanted)} FROM image_candidates WHERE product_id=?",
+            (product_id,),
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        connection.close()
+    return [dict(row) for row in rows]
+
+
 def _range(value):
     start, separator, end = value.partition(":")
     if not separator:
@@ -89,7 +133,13 @@ def _live_reader():
         snapshot = get_page_snapshot(title)
         spec = _normalized_spec(snapshot.wikitext)
         identity = spec.get("identity") if isinstance(spec.get("identity"), dict) else {}
+        sources = spec.get("sources") if isinstance(spec.get("sources"), list) else []
+        official = next(
+            (item.get("url") for item in sources if isinstance(item, dict) and item.get("url")),
+            "",
+        )
         photo = photo_value(snapshot.wikitext)
+        product_id = _product_id(spec)
         observed = {}
         if photo:
             checked = verify_wiki_file(photo)
@@ -107,15 +157,131 @@ def _live_reader():
             "revision_id": snapshot.revision_id,
             "wikitext": snapshot.wikitext,
             "body_hash": content_hash(snapshot.wikitext),
-            "product_id": _product_id(spec),
+            "product_id": product_id,
             "product": identity,
             "photo": photo,
+            "official_source_url": official,
+            "stored_candidates": _stored_candidates(product_id),
             "observed": observed,
             "account_id": None,
             "wiki_id": None,
         }
 
     return read_revision, read_latest
+
+
+def _refuse_apply(args, reason):
+    report = {
+        "applied": False,
+        "hold_reason": reason,
+        "command": f"python -m app.cli.photo_backfill --manifest {args.manifest} --apply",
+        "requirements": [
+            "MW_NATIVE_USERNAME and MW_NATIVE_PASSWORD for the existing wiki login",
+            "that account's edit and upload rights",
+            "re-check of revision, bytes, rights and product match at apply time",
+        ],
+    }
+    if args.output:
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False))
+    raise SystemExit(2)
+
+
+def _wiki_session():
+    import os
+
+    from app.services.auth import wiki_clientlogin
+
+    username = os.environ.get("MW_NATIVE_USERNAME") or os.environ.get("MW_BOT_USERNAME")
+    password = os.environ.get("MW_NATIVE_PASSWORD") or os.environ.get("MW_BOT_PASSWORD")
+    if not username or not password:
+        return None
+    login = wiki_clientlogin(username, password)
+    return username, login.cookies
+
+
+def _rights(cookies):
+    from app.integrations.mediawiki.api import WikiApi
+
+    info = WikiApi(cookies=cookies).userinfo("rights")
+    return set(info.get("rights") or [])
+
+
+def _apply_reader(cookies):
+    from app.integrations.mediawiki.revisions import get_page_snapshot
+    from app.plugin.drafts import content_hash
+    from app.plugin.photo_acquisition import photo_value
+
+    def read_latest(page_id, title):
+        snapshot = get_page_snapshot(title, wiki_cookies=cookies)
+        spec = _normalized_spec(snapshot.wikitext)
+        identity = spec.get("identity") if isinstance(spec.get("identity"), dict) else {}
+        return {
+            "page_id": snapshot.page_id or page_id,
+            "page_title": snapshot.page_title,
+            "revision_id": snapshot.revision_id,
+            "wikitext": snapshot.wikitext,
+            "body_hash": content_hash(snapshot.wikitext),
+            "product_id": _product_id(spec),
+            "product": identity,
+            "photo": photo_value(snapshot.wikitext),
+            "observed": {},
+        }
+
+    return read_latest
+
+
+def _apply_writer(cookies, username):
+    from app.integrations.mediawiki.revisions import update_page
+
+    def write(title, text, revision):
+        saved = update_page(
+            title,
+            text,
+            base_revision_id=revision,
+            summary="대표 이미지 반영",
+            wiki_cookies=cookies,
+            wiki_username=username,
+        )
+        return {
+            "revision_id": saved.revision_id,
+            "wikitext": saved.wikitext,
+            "page_title": saved.page_title,
+        }
+
+    return write
+
+
+def _apply_file_lookup(cookies):
+    from app.plugin.photo_acquisition import default_file_lookup
+
+    def lookup(filename):
+        return default_file_lookup(filename)
+
+    return lookup
+
+
+def _apply_renderer(cookies):
+    from app.integrations.mediawiki.api import WikiApi
+
+    def render(text):
+        parsed = WikiApi(cookies=cookies).post(
+            action="parse", text=text, contentmodel="wikitext", prop="text"
+        )
+        return (parsed.get("parse") or {}).get("text") or ""
+
+    return render
+
+
+def _apply_uploader(username, cookies):
+    from types import SimpleNamespace
+
+    from app.plugin.photo_acquisition import default_uploader
+
+    session = SimpleNamespace(username=username, wiki_cookies=cookies)
+    return lambda selected: default_uploader(session, selected.get("page_title") or "File")(
+        selected
+    )
 
 
 def main(argv=None):
@@ -174,20 +340,33 @@ def main(argv=None):
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     if canonical_manifest(manifest)["manifest_hash"] != manifest.get("manifest_hash"):
         raise SystemExit("manifest_hash_mismatch")
-    report = {
-        "applied": False,
-        "hold_reason": "connection_or_permission_missing",
-        "command": f"python -m app.cli.photo_backfill --manifest {args.manifest} --apply",
-        "requirements": [
-            "an existing connected account with edit and upload rights",
-            "the migrated plugin database from the deployed server",
-            "re-check of revision, bytes, rights and product match at apply time",
-        ],
-    }
+    session = _wiki_session()
+    if session is None:
+        _refuse_apply(args, "connection_or_permission_missing")
+    username, cookies = session
+    try:
+        rights = _rights(cookies)
+    except MediaWikiNotConfigured:
+        _refuse_apply(args, "connection_or_permission_missing")
+    if not {"edit", "upload"} <= rights:
+        _refuse_apply(args, "edit_or_upload_permission_missing")
+    from app.plugin.photo_acquisition import apply_manifest
+
+    report = apply_manifest(
+        manifest,
+        reader=_apply_reader(cookies),
+        writer=_apply_writer(cookies, username),
+        file_lookup=_apply_file_lookup(cookies),
+        renderer=_apply_renderer(cookies),
+        uploader=_apply_uploader(username, cookies),
+        resume=args.resume,
+    )
+    report["applied"] = any(
+        item.get("applied") or item.get("already") for item in report["results"]
+    )
     if args.output:
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))
-    raise SystemExit(2)
 
 
 if __name__ == "__main__":

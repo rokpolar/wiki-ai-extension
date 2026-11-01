@@ -295,6 +295,15 @@ def register_tools(mcp):
                 "rights_status": candidate.get("rights_status", "needs_review"),
                 "error_code": "rights_review_required",
             }
+        if candidate.get("acquisition_job_id") and candidate.get("match_status") != "verified":
+            return {
+                "candidate_id": candidate_id,
+                "status": "needs_review",
+                "match_status": candidate.get("match_status") or "",
+                "error_code": "model_mismatch"
+                if candidate.get("match_status") == "rejected"
+                else "product_match_unverified",
+            }
         if candidate.get("match_status") and candidate["match_status"] != "verified":
             return {
                 "candidate_id": candidate_id,

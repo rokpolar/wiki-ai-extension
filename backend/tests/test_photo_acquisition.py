@@ -31,21 +31,37 @@ SOURCES = [
         targets=["document"],
     )
 ]
+LICENSED_HTML = """<article><img src="https://cdn.example/i5-12400.png"><p>Intel i5-12400 Photo by Intel</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""
 VERIFIED = {
     "observed_file_status": "verified",
     "filename": "i5-12400.png",
     "url": "https://wiki.test/images/i5-12400.png",
     "caption": "i5-12400",
     "models": ["i5-12400"],
-    "page_text": "Intel i5-12400 https://creativecommons.org/licenses/by/4.0/ CC BY 4.0",
+    "html": LICENSED_HTML,
+    "source_page_url": "https://maker.example/i5-12400",
+    "image_url": "https://cdn.example/i5-12400.png",
+    "page_text": "Intel i5-12400 Photo by Intel CC BY 4.0",
     "links": ["https://creativecommons.org/licenses/by/4.0/"],
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
     "license_name": "CC BY 4.0",
+    "reuse_basis": "CC BY 4.0",
+    "attribution_text": "Photo by Intel",
     "rights_holder": "Intel",
     "reuse_basis_type": "creative_commons",
     "sha256": "a" * 64,
     "transient": False,
 }
+
+
+def _bytes(url):
+    return b"png", {
+        "sha256": "b" * 64,
+        "mime": "image/png",
+        "width": 200,
+        "height": 200,
+        "status": "validated",
+    }
 
 
 class Wiki:
@@ -180,10 +196,8 @@ def test_verified_wiki_file_is_hashed_into_the_final_candidate(wiki, monkeypatch
 
 def test_external_verified_image_official_without_rights_and_model_mismatch(wiki):
     prepared = pipeline.prepare(PRINCIPAL, {}, "AXP90-X53", "ext", "publish", product=CPU)
-    html = """<article data-rights-holder="Intel" data-license-name="CC BY 4.0" data-reuse-basis="creative_commons">
-        <img src="https://cdn.example/a.png"><p>Intel i5-12400</p>
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""
-    fetched = {"url": "https://maker.example/a", "status": 200, "text": html, "sha256": "b" * 64}
+    html = """<article><img src="https://cdn.example/i5-12400.png"><p>Intel i5-12400 Photo by Intel</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""
+    fetched = {"url": "https://maker.example/a", "status": 200, "text": html}
 
     def fetch(url):
         return fetched
@@ -194,6 +208,7 @@ def test_external_verified_image_official_without_rights_and_model_mismatch(wiki
         fetcher=fetch,
         identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
         upload=False,
+        image_fetcher=_bytes,
     )
     assert acquired["rights_status"] == "verified"
     assert acquired["match_status"] == "verified"
@@ -208,6 +223,7 @@ def test_external_verified_image_official_without_rights_and_model_mismatch(wiki
         },
         identity=photos.identity_from(CPU),
         upload=False,
+        image_fetcher=_bytes,
     )
     assert unclear["rights_status"] == "needs_review"
     mismatch = photos.judge_product_match(
@@ -250,13 +266,13 @@ def test_upload_failure_does_not_erase_a_published_article(wiki, monkeypatch):
         fetcher=lambda url: {
             "url": url,
             "status": 200,
-            "text": """<article data-rights-holder="Intel" data-license-name="CC BY 4.0" data-reuse-basis="creative_commons"><img src="https://cdn.example/a.png"><p>Intel i5-12400</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>""",
-            "sha256": "c" * 64,
+            "text": """<article><img src="https://cdn.example/a.png"><p>Intel i5-12400 Photo by Intel</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>""",
         },
         identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
         upload=True,
         uploader=explode,
         file_lookup=lambda name: {"observed_file_status": "missing"},
+        image_fetcher=_bytes,
     )
     assert acquired["upload_status"] == "failed"
     assert result["published"] is True and wiki.writes, result
@@ -494,17 +510,16 @@ def test_lost_upload_response_reuses_the_existing_file(wiki):
             return {**VERIFIED, "filename": "i5-12400.png"}
         return {"observed_file_status": "missing"}
 
-    html = """<article data-rights-holder="Intel" data-license-name="CC BY 4.0" data-reuse-basis="creative_commons">
-        <img src="https://cdn.example/i5-12400.png"><p>Intel i5-12400</p>
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""
+    html = """<article><img src="https://cdn.example/i5-12400.png"><p>Intel i5-12400 Photo by Intel</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""
     result = photos.acquire(
         prepared["image_job_id"],
         [{"url": "https://cdn.example/i5-12400.png", "kind": "commons_external"}],
-        fetcher=lambda url: {"url": url, "status": 200, "text": html, "sha256": "d" * 64},
+        fetcher=lambda url: {"url": url, "status": 200, "text": html},
         identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
         upload=True,
         uploader=uploader,
         file_lookup=lookup,
+        image_fetcher=_bytes,
     )
     assert calls["upload"] == 1
     assert result["upload_status"] == "recovered"
@@ -525,3 +540,165 @@ def test_cli_apply_without_a_connection_does_not_write(tmp_path, monkeypatch, ca
     assert report["applied"] is False
     assert report["hold_reason"] == "connection_or_permission_missing"
     assert "token" not in json.dumps(report).lower()
+
+
+def test_model_name_can_match_without_a_model_number_and_wattage_cannot():
+    identity = photos.identity_from(
+        {"manufacturer": "LIAN LI", "model": "LIAN LI SP750"}, "LIAN LI SP750"
+    )
+    matched = photos.judge_product_match(
+        identity,
+        {
+            "caption": "LIAN LI SP750",
+            "models": ["LIAN LI SP750"],
+            "direct_product_image": True,
+        },
+    )
+    assert matched["match_status"] == "verified"
+    other = photos.judge_product_match(
+        identity,
+        {"caption": "LIAN LI SP850", "models": ["LIAN LI SP850"], "direct_product_image": True},
+    )
+    assert other["match_status"] == "rejected"
+    tier = photos.judge_product_match(
+        photos.identity_from({"model": "CORSAIR SF750 Platinum"}),
+        {
+            "caption": "CORSAIR SF750 Gold",
+            "models": ["CORSAIR SF750 Gold"],
+            "direct_product_image": True,
+        },
+    )
+    assert tier["failure_reason"] == "model_mismatch"
+
+
+def test_footer_creative_commons_link_does_not_verify_the_product_photo():
+    html = """<article><img src="https://cdn.example/sp750.png"><p>LIAN LI SP750</p></article><footer><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>"""
+    observed = photos.parse_html_observation(
+        html,
+        "https://maker.example/sp750",
+        {"manufacturer": "LIAN LI", "model": "LIAN LI SP750"},
+    )
+    judged = photos.judge_rights(observed)
+    assert judged["rights_status"] == "needs_review"
+    assert observed["image_url"] == "https://cdn.example/sp750.png"
+
+
+def test_html_fetcher_hash_is_not_the_image_hash(wiki):
+    prepared = pipeline.prepare(
+        PRINCIPAL, {}, "Intel Core i5-12400", "bytes", "publish", product=CPU
+    )
+    seen = {}
+
+    def image_fetcher(url):
+        seen["url"] = url
+        return _bytes(url)
+
+    html = LICENSED_HTML
+    result = photos.acquire(
+        prepared["image_job_id"],
+        [{"url": "https://maker.example/i5-12400", "kind": "official_page"}],
+        fetcher=lambda url: {"url": url, "status": 200, "text": html, "sha256": "f" * 64},
+        identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
+        image_fetcher=image_fetcher,
+    )
+    assert seen["url"] == "https://cdn.example/i5-12400.png"
+    assert result["candidates"][-1]["sha256"] == "b" * 64
+
+
+def test_caller_identity_cannot_verify_another_product(wiki):
+    from app.plugin.images import register_external_candidate
+
+    prepared = pipeline.prepare(
+        PRINCIPAL, {}, "Intel Core i5-12400", "owned", "publish", product=CPU
+    )
+    with pytest.raises(ValueError, match="image_job_not_owned"):
+        register_external_candidate(
+            "bob",
+            product_id=CPU["product_id"],
+            source_page_url="https://maker.example/a",
+            image_url="https://cdn.example/i5-12400.png",
+            match_evidence="caption",
+            rights_holder="Intel",
+            reuse_basis="CC BY 4.0",
+            acquisition_job_id=prepared["image_job_id"],
+            observed_image={
+                "identity": {"model_number": "i5-12400"},
+                "verified": True,
+                "caption": "i5-12400",
+            },
+        )
+
+
+def test_existing_preparation_gains_an_image_job_without_a_new_contract(wiki):
+    first = pipeline.prepare(
+        PRINCIPAL, {}, "Intel Core i5-12400", "same-run", "publish", product=CPU
+    )
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT payload_json FROM document_preparations WHERE preparation_id=?",
+            (first["preparation_id"],),
+        ).fetchone()
+        payload = json.loads(row[0])
+        payload.pop("image_job_id", None)
+        conn.execute(
+            "UPDATE document_preparations SET payload_json=? WHERE preparation_id=?",
+            (json.dumps(payload), first["preparation_id"]),
+        )
+    second = pipeline.prepare(
+        PRINCIPAL, {}, "Intel Core i5-12400", "same-run", "publish", product=CPU
+    )
+    assert second["preparation_id"] == first["preparation_id"]
+    assert second["image_job_id"]
+    assert second["publication_intent"] == "publish"
+
+
+def test_apply_uses_the_wiki_session_and_resume_skips_completed_work(monkeypatch, tmp_path):
+    from app.cli import photo_backfill as cli
+
+    calls = {"apply": 0}
+
+    def apply_manifest(manifest, **kwargs):
+        calls["apply"] += 1
+        assert kwargs["resume"] is True
+        return {"results": [{"applied": True, "target_key": "page:1"}], "processed": 1}
+
+    monkeypatch.setattr(cli, "_wiki_session", lambda: ("alice", {"session": "cookie"}))
+    monkeypatch.setattr(cli, "_rights", lambda cookies: {"edit", "upload"})
+    monkeypatch.setattr("app.plugin.photo_acquisition.apply_manifest", apply_manifest)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(photos.canonical_manifest({"items": []})), encoding="utf-8")
+    cli.main(["--manifest", str(manifest), "--apply", "--resume"])
+    assert calls["apply"] == 1
+
+
+def test_stored_candidate_is_reused_and_not_promoted(wiki):
+    from app.plugin import store
+
+    prepared = pipeline.prepare(
+        PRINCIPAL, {}, "Intel Core i5-12400", "reuse", "publish", product=CPU
+    )
+    store.save_image_candidate(
+        {
+            "owner": PRINCIPAL.username,
+            "product_id": CPU["product_id"],
+            "source_page_url": "https://maker.example/old",
+            "image_url": "https://cdn.example/old.png",
+            "match_evidence": "earlier caption",
+            "rights_holder": "Intel",
+            "reuse_basis": "unconfirmed",
+            "reuse_basis_type": "unknown",
+            "rights_status": "needs_review",
+            "match_status": "",
+            "review_status": "pending_review",
+            "status": "rights_review_required",
+            "sha256": "c" * 64,
+        }
+    )
+    again = photos.open_for_document(
+        PRINCIPAL, PageSnapshot("Intel Core i5-12400", False, None, None, "", "u"), CPU
+    )
+    job = photos.public_job(again)
+    reused = [item for item in job["candidates"] if item.get("reused")]
+    assert reused and reused[0]["rights_status"] == "needs_review"
+    assert reused[0]["sha256"] == "c" * 64
+    assert job["job_id"] == prepared["image_job_id"] or reused

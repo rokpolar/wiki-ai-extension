@@ -179,12 +179,10 @@ def _commons_rights(record: dict, source_url: str, soup):
     return {"rights_status": "verified", "rights_evidence": evidence}
 
 
-def assess_rights(record: dict) -> dict:
-    """원본 페이지의 작은 이미지별 블록에서 라이선스/권리자를 확인한다.
+def evaluate_document(record: dict, soup, source_url: str) -> dict:
+    """이미 받아 둔 문서에서 이미지별 재사용 권리를 판정한다.
 
-    페이지 전체의 footer 라이선스를 제3자 사진에 적용하지 않는다.
-    제조사/별도 허가는 이미지별 명시적 위키 재배포 문구가 필요하다.
-    user_owned는 외부 URL의 모델 주장만으로 확인하지 않는다.
+    페이지 전체 footer의 라이선스를 특정 사진에 적용하지 않는다.
     """
     pending = {"rights_status": "needs_review", "rights_evidence": ""}
     kind = record.get("reuse_basis_type", "unknown")
@@ -192,21 +190,13 @@ def assess_rights(record: dict) -> dict:
         raise ValueError("지원하지 않는 reuse_basis_type입니다.")
     if kind in {"unknown", "user_owned"}:
         return pending
-    try:
-        with build_public_session() as session:
-            source = fetch(record["source_page_url"], session=session, max_bytes=2 * 1024 * 1024)
-    except FetchError:
+    if _commons_file_page(record.get("source_page_url", "")):
+        return _commons_rights(record, source_url, soup)
+    target = record.get("image_url") or ""
+    if not target:
         return pending
-    if source.status != 200:
-        return pending
-    soup = BeautifulSoup(source.text, "html.parser")
-    for element in soup(["script", "style"]):
-        element.decompose()
-    if _commons_file_page(record["source_page_url"]):
-        return _commons_rights(record, source.url, soup)
-    target = record["image_url"]
     for link in soup.find_all(["a", "img"]):
-        if urljoin(source.url, link.get("href") or link.get("src") or "") != target:
+        if urljoin(source_url, link.get("href") or link.get("src") or "") != target:
             continue
         block = link
         for _ in range(6):
@@ -218,9 +208,9 @@ def assess_rights(record: dict) -> dict:
             # Never widen an image's grant to sibling cards or a site's footer.
             if block.find("footer") or len(block.find_all("article")) > 1:
                 break
-            holder = record["rights_holder"]
+            holder = record.get("rights_holder") or ""
             license_url = record.get("license_url", "").rstrip("/")
-            urls = {urljoin(source.url, a.get("href", "")).rstrip("/") for a in block.find_all("a")}
+            urls = {urljoin(source_url, a.get("href", "")).rstrip("/") for a in block.find_all("a")}
             verified = False
             # Do not let a different basis label or a clipped quote bypass NC/restrictions.
             if re.search(
@@ -286,3 +276,29 @@ def assess_rights(record: dict) -> dict:
                 return {"rights_status": "verified", "rights_evidence": text}
             block = block.parent
     return pending
+
+
+def assess_rights(record: dict) -> dict:
+    """원본 페이지의 작은 이미지별 블록에서 라이선스/권리자를 확인한다.
+
+    페이지 전체의 footer 라이선스를 제3자 사진에 적용하지 않는다.
+    제조사/별도 허가는 이미지별 명시적 위키 재배포 문구가 필요하다.
+    user_owned는 외부 URL의 모델 주장만으로 확인하지 않는다.
+    """
+    pending = {"rights_status": "needs_review", "rights_evidence": ""}
+    kind = record.get("reuse_basis_type", "unknown")
+    if kind not in BASIS_TYPES:
+        raise ValueError("지원하지 않는 reuse_basis_type입니다.")
+    if kind in {"unknown", "user_owned"}:
+        return pending
+    try:
+        with build_public_session() as session:
+            source = fetch(record["source_page_url"], session=session, max_bytes=2 * 1024 * 1024)
+    except FetchError:
+        return pending
+    if source.status != 200:
+        return pending
+    soup = BeautifulSoup(source.text, "html.parser")
+    for element in soup(["script", "style"]):
+        element.decompose()
+    return evaluate_document(record, soup, source.url)

@@ -121,6 +121,27 @@ def save_preparation(principal, payload):
     return saved
 
 
+def attach_image_job(principal, preparation_id, job_id):
+    """Fill a missing image job on an existing preparation without changing its contract."""
+    with store.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
+            (preparation_id, principal.account_id, principal.wiki_id),
+        ).fetchone()
+        if not row:
+            raise PermissionError("document_preparation_not_owned")
+        payload = json.loads(row[0])
+        if payload.get("image_job_id"):
+            return payload
+        payload["image_job_id"] = job_id
+        conn.execute(
+            "UPDATE document_preparations SET payload_json=? WHERE preparation_id=?",
+            (json.dumps(payload), preparation_id),
+        )
+    return payload
+
+
 def submission(preparation_id, key):
     with store.connect() as conn:
         row = conn.execute(

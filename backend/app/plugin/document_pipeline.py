@@ -68,8 +68,11 @@ def prepare(
         )
     from app.plugin import photo_acquisition as photos
 
-    payload["image_job_id"] = photos.open_for_document(principal, snapshot, product or {})
+    job_id = photos.open_for_document(principal, snapshot, product or {})
+    payload["image_job_id"] = job_id
     payload = ledger.save_preparation(principal, payload)
+    if not payload.get("image_job_id"):
+        payload = ledger.attach_image_job(principal, payload["preparation_id"], job_id)
     image_job = photos.prepare_probe(
         payload["image_job_id"], snapshot, product if isinstance(product, dict) else {}
     )

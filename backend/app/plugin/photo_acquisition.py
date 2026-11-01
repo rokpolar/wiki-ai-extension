@@ -221,6 +221,18 @@ def _job(conn, job_id):
     return row
 
 
+def job_identity(job_id, owner):
+    """Server-stored product identity for a job owned by this account."""
+    with connect() as conn:
+        ensure(conn)
+        row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
+    if not row or row["owner"] != owner:
+        raise ValueError("image_job_not_owned")
+    selected = _loads(row["selected_json"], {})
+    identity = selected.get("identity") if isinstance(selected.get("identity"), dict) else {}
+    return identity or identity_from({}, row["page_title"])
+
+
 def public_job(job_id):
     with connect() as conn:
         ensure(conn)
@@ -369,13 +381,56 @@ def _clean_observed(observed):
     return observed
 
 
+def _compact(value):
+    return re.sub(r"[^a-z0-9]+", "", (value or "").casefold())
+
+
+def _watts(text):
+    return set(re.findall(r"(\d+)\s*w\b", text or "", re.I))
+
+
+def _tiers(text):
+    return {
+        tier
+        for tier in ("titanium", "platinum", "gold", "silver", "bronze")
+        if re.search(rf"\b{tier}\b", text or "", re.I)
+    }
+
+
+def _generations(text):
+    return {item.casefold() for item in re.findall(r"atx\s*3\.\d", text or "", re.I)}
+
+
+def _identity_text(identity):
+    return " ".join(
+        str(identity.get(key) or "")
+        for key in ("manufacturer", "model", "model_number", "hardware_revision", "variant", "sku")
+    )
+
+
+def _power_numbers(text):
+    return set(re.findall(r"(?<!\d)(\d{3,4})(?!\d)", text or ""))
+
+
+def _conflicts(left, right):
+    for extractor in (_watts, _tiers, _generations):
+        wanted, seen = extractor(left), extractor(right)
+        if wanted and seen and wanted != seen:
+            return True
+    wanted, seen = _power_numbers(left), _power_numbers(right)
+    return bool(wanted and seen and wanted.isdisjoint(seen))
+
+
 def judge_product_match(identity, observed):
     observed = _clean_observed(observed)
+    observed.pop("identity", None)
     caption = str(observed.get("caption") or "")
     structured = observed.get("structured") if isinstance(observed.get("structured"), dict) else {}
     models = [str(item) for item in observed.get("models") or [] if str(item).strip()]
     if structured.get("model_number"):
         models.append(str(structured["model_number"]))
+    if structured.get("model"):
+        models.append(str(structured["model"]))
     models = list(dict.fromkeys(models))
     revisions = [str(item) for item in observed.get("revisions") or [] if str(item).strip()]
     if structured.get("hardware_revision"):
@@ -390,14 +445,26 @@ def judge_product_match(identity, observed):
     name = identity.get("model") or ""
     title = identity.get("title") or ""
     evidence = caption[:240]
-    name_only = bool(name) and caption.strip() in {name, title} and not models and not number
+    blob = " ".join([caption, *models, *revisions])
+    name_only = (
+        bool(name)
+        and caption.strip() in {name, title}
+        and not number
+        and not observed.get("direct_product_image")
+    )
+    if _conflicts(_identity_text(identity), blob):
+        return {
+            "match_status": "rejected",
+            "failure_reason": "model_mismatch",
+            "evidence": "출력·등급·세대가 이미지 설명과 다릅니다. " + evidence,
+        }
     if name_only or (not models and not revisions and number and number not in caption):
         return {
             "match_status": "needs_review",
             "failure_reason": "",
-            "evidence": "이미지 캡션·구조화 데이터에 모델 번호 연결이 없습니다.",
+            "evidence": "이미지 캡션·구조화 데이터에 이 모델의 연결이 없습니다.",
         }
-    if len(models) > 1 or len(set(colors)) > 1:
+    if len(set(models)) > 1 or len(set(colors)) > 1:
         return {
             "match_status": "needs_review",
             "failure_reason": "",
@@ -409,7 +476,7 @@ def judge_product_match(identity, observed):
             "failure_reason": "",
             "evidence": "특정 색상 이미지이며 제품 색상이 확정되지 않았습니다. " + evidence,
         }
-    if number and models and number not in models:
+    if number and models and number not in models and _compact(number) not in _compact(blob):
         return {
             "match_status": "rejected",
             "failure_reason": "model_mismatch",
@@ -421,21 +488,23 @@ def judge_product_match(identity, observed):
             "failure_reason": "model_mismatch",
             "evidence": "이미지의 리비전이 제품과 다릅니다. " + evidence,
         }
-    linked = number and (models == [number] or (not models and number in caption))
-    if linked and (
+    target = number or name
+    linked = bool(target) and _compact(target) and _compact(target) in _compact(blob)
+    direct = bool(observed.get("direct_product_image")) and linked
+    numbered = bool(number) and (models == [number] or (not models and number in caption))
+    if (direct or numbered) and (
         not wanted_revision
         or wanted_revision in revisions
-        or (not revisions and wanted_revision in caption)
+        or wanted_revision in caption
+        or not revisions
     ):
-        if wanted_revision and wanted_revision not in revisions and wanted_revision not in caption:
+        if _watts(blob) and not _watts(_identity_text(identity)) and not number:
             return {
                 "match_status": "needs_review",
                 "failure_reason": "",
-                "evidence": "리비전 연결 근거가 없습니다. " + evidence,
+                "evidence": "이미지의 출력 구분이 제품 식별과 연결되지 않았습니다. " + evidence,
             }
-        return {"match_status": "verified", "failure_reason": "", "evidence": evidence or number}
-    if number and number in caption and not models:
-        return {"match_status": "verified", "failure_reason": "", "evidence": evidence}
+        return {"match_status": "verified", "failure_reason": "", "evidence": evidence or target}
     return {
         "match_status": "needs_review",
         "failure_reason": "",
@@ -444,112 +513,141 @@ def judge_product_match(identity, observed):
 
 
 def judge_rights(observed):
+    """Reuse the image-scoped rights checker. A page-wide license link is not enough."""
+    from app.plugin.image_rights import evaluate_document
+
     observed = _clean_observed(observed)
-    if observed.get("transient"):
+    if observed.get("transient") or observed.get("fetch_error"):
         return {
             "rights_status": "needs_review",
             "failure_reason": "source_unavailable",
             "evidence": "",
         }
-    text = str(observed.get("page_text") or "")
-    links = [str(link) for link in observed.get("links") or []]
-    url = str(observed.get("license_url") or "")
-    if url and url not in links and url not in text:
-        url = ""
-    holder = str(observed.get("rights_holder") or "")
-    basis = str(observed.get("reuse_basis_type") or "")
-    name = str(observed.get("license_name") or "")
-    if observed.get("fetch_error"):
-        return {
-            "rights_status": "needs_review",
-            "failure_reason": "source_unavailable",
-            "evidence": "",
-        }
-    official_only = observed.get("source_kind") in {"official_page", "official_media"} and not url
-    if (
-        official_only
-        or not url
-        or not holder
-        or holder not in text
-        or basis
-        not in {
-            "creative_commons",
-            "public_domain",
-            "manufacturer_media_kit",
-            "explicit_permission",
-        }
-    ):
+    html = observed.get("html") or ""
+    source = str(observed.get("source_page_url") or "")
+    image = str(observed.get("image_url") or "")
+    if not html or not source or not image:
         return {
             "rights_status": "needs_review",
             "failure_reason": "rights_unverified",
             "evidence": "",
         }
-    if (
-        basis == "manufacturer_media_kit"
-        and "재사용" not in text
-        and "reuse" not in text.casefold()
-    ):
+    record = {
+        "source_page_url": source,
+        "image_url": image,
+        "rights_holder": str(observed.get("rights_holder") or ""),
+        "reuse_basis_type": str(observed.get("reuse_basis_type") or "unknown"),
+        "reuse_basis": str(observed.get("reuse_basis") or ""),
+        "license_name": str(observed.get("license_name") or ""),
+        "license_url": str(observed.get("license_url") or ""),
+        "attribution_text": str(observed.get("attribution_text") or ""),
+    }
+    result = evaluate_document(record, BeautifulSoup(html, "html.parser"), source)
+    if result.get("rights_status") != "verified":
         return {
             "rights_status": "needs_review",
             "failure_reason": "rights_unverified",
             "evidence": "",
         }
-    snippet = " ".join(text.split())[:300]
     return {
         "rights_status": "verified",
         "failure_reason": "",
-        "evidence": f"확인한 라이선스 링크 {url}. 권리자 {holder}. 원문: {snippet}",
-        "license_name": name,
-        "license_url": url,
+        "evidence": result.get("rights_evidence") or "",
+        "license_name": record["license_name"],
+        "license_url": record["license_url"],
     }
+
+
+_SKIP_IMAGE = re.compile(r"logo|banner|icon|sprite|placeholder|badge|pixel", re.I)
+
+
+def _image_block(image):
+    block = image
+    for _ in range(6):
+        if block is None or block.name in {"body", "html", "[document]"}:
+            break
+        if block.name in {"article", "figure", "li"}:
+            return block
+        block = block.parent
+    return image.parent or image
 
 
 def parse_html_observation(html, url, identity):
     soup = BeautifulSoup(html or "", "html.parser")
     for element in soup(["script", "style"]):
         element.decompose()
-    text = " ".join(soup.get_text(" ", strip=True).split())
-    links = [urljoin(url, anchor.get("href", "")) for anchor in soup.find_all("a", href=True)]
-    images = []
+    target = _compact(identity.get("model_number") or identity.get("model") or "")
+    chosen = None
     for image in soup.find_all("img", src=True):
-        images.append(urljoin(url, image["src"]))
-    caption = ""
-    paragraph = soup.find("p")
-    if paragraph:
-        caption = " ".join(paragraph.get_text(" ", strip=True).split())
+        src = urljoin(url, image["src"])
+        label = " ".join(
+            [src, image.get("alt") or "", image.get("class") and " ".join(image.get("class")) or ""]
+        )
+        if _SKIP_IMAGE.search(label):
+            continue
+        block = _image_block(image)
+        if any(parent.name == "footer" or parent.get("id") == "footer" for parent in block.parents):
+            continue
+        caption = " ".join(block.get_text(" ", strip=True).split())
+        if chosen is None or (target and target in _compact(caption)):
+            chosen = (src, caption, block)
+            if target and target in _compact(caption):
+                break
+    if chosen is None:
+        return {
+            "html": html or "",
+            "source_page_url": url,
+            "image_url": "",
+            "caption": "",
+            "direct_product_image": False,
+            "source_kind": "external",
+        }
+    src, caption, block = chosen
+    links = [urljoin(url, anchor.get("href", "")) for anchor in block.find_all("a", href=True)]
+    license_url = next(
+        (
+            link
+            for link in links
+            if "creativecommons.org/licenses/" in link
+            or "creativecommons.org/publicdomain/" in link
+        ),
+        "",
+    )
+    license_name = ""
+    for anchor in block.find_all("a", href=True):
+        if urljoin(url, anchor["href"]).rstrip("/") == license_url.rstrip("/"):
+            license_name = " ".join(anchor.get_text(" ", strip=True).split())
+    holder = identity.get("manufacturer") or ""
+    if holder and holder not in caption:
+        holder = ""
     models = []
     number = identity.get("model_number") or ""
     if number and number in caption:
         models.append(number)
-    models.extend(token for token in _MODEL_TOKEN.findall(caption) if token not in models)
+    elif identity.get("model") and _compact(identity["model"]) in _compact(caption):
+        models.append(identity["model"])
     colors = [word for word in _COLOR_WORDS if word.casefold() in caption.casefold()]
-    license_url = next(
-        (link for link in links if "creativecommons.org" in link or "license" in link), ""
-    )
-    holder = ""
-    for candidate in (identity.get("manufacturer") or "",):
-        if candidate and candidate in text:
-            holder = candidate
-    labeled = soup.find(attrs={"data-rights-holder": True})
-    if labeled:
-        holder = labeled["data-rights-holder"]
+    basis = ""
+    if "/licenses/" in license_url:
+        basis = "creative_commons"
+    elif "/publicdomain/" in license_url:
+        basis = "public_domain"
     return {
-        "image_url": images[0] if images else "",
-        "caption": caption,
-        "page_text": text,
+        "html": html or "",
+        "source_page_url": url,
+        "image_url": src,
+        "caption": caption[:500],
+        "page_text": caption[:500],
         "links": links,
         "models": models,
         "colors": colors,
-        "license_url": license_url if license_url in links else "",
-        "license_name": soup.find(attrs={"data-license-name": True})["data-license-name"]
-        if soup.find(attrs={"data-license-name": True})
-        else "",
+        "license_url": license_url,
+        "license_name": license_name,
         "rights_holder": holder,
-        "reuse_basis_type": (
-            soup.find(attrs={"data-reuse-basis": True})["data-reuse-basis"]
-            if soup.find(attrs={"data-reuse-basis": True})
-            else ""
-        ),
+        "reuse_basis": license_name,
+        "reuse_basis_type": basis,
+        "attribution_text": caption[:240] if holder and license_url else "",
+        "direct_product_image": bool(target and target in _compact(caption)),
         "source_kind": "external",
     }
 
@@ -740,6 +838,16 @@ def open_for_document(principal, snapshot, product):
             "UPDATE image_jobs SET base_revision_id=COALESCE(base_revision_id, ?), page_title=? WHERE job_id=?",
             (snapshot.revision_id, title, jid),
         )
+        row = _job(conn, jid)
+        selected = _loads(row["selected_json"], {"candidates": []})
+        selected["identity"] = identity_from(product, title)
+        if product.get("manufacturer"):
+            selected["identity"]["manufacturer"] = str(product["manufacturer"])
+        _reuse_candidates(conn, row, selected)
+        conn.execute(
+            "UPDATE image_jobs SET selected_json=? WHERE job_id=?",
+            (_json(selected), jid),
+        )
         append_event(
             conn,
             source_ref=f"open:{jid}:{snapshot.revision_id}",
@@ -757,6 +865,42 @@ def open_for_document(principal, snapshot, product):
     return jid
 
 
+def _reuse_candidates(conn, row, selected):
+    """Attach stored image candidates without promoting an unverified rights decision."""
+    tables = {item[0] for item in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "image_candidates" not in tables or not row["product_id"]:
+        return
+    known = {
+        item.get("sha256") or item.get("image_url") for item in selected.get("candidates") or []
+    }
+    stored = conn.execute(
+        "SELECT * FROM image_candidates WHERE owner=? AND product_id=?",
+        (row["owner"], row["product_id"]),
+    ).fetchall()
+    for candidate in stored:
+        key = candidate["sha256"] or candidate["image_url"]
+        if key in known:
+            continue
+        selected.setdefault("candidates", []).append(
+            {
+                "candidate_id": candidate["candidate_id"],
+                "image_url": candidate["image_url"],
+                "source_page_url": candidate["source_page_url"],
+                "sha256": candidate["sha256"] or "",
+                "rights_status": candidate["rights_status"] or "needs_review",
+                "match_status": candidate["match_status"] or "needs_review",
+                "rights_holder": candidate["rights_holder"],
+                "reuse_basis": candidate["reuse_basis"],
+                "reuse_basis_type": candidate["reuse_basis_type"],
+                "license_name": candidate["license_name"],
+                "license_url": candidate["license_url"],
+                "attribution_text": candidate["attribution_text"],
+                "reused": True,
+            }
+        )
+        known.add(key)
+
+
 def _save_judgment(conn, row, observed, identity, stage):
     match = judge_product_match(identity, observed)
     rights = judge_rights({**observed, "source_kind": stage})
@@ -765,8 +909,15 @@ def _save_judgment(conn, row, observed, identity, stage):
     candidate = {
         "stage": stage,
         "image_url": observed.get("image_url") or "",
+        "source_page_url": observed.get("source_page_url") or "",
         "filename": observed.get("filename") or "",
         "sha256": observed.get("sha256") or "",
+        "rights_holder": observed.get("rights_holder") or "",
+        "reuse_basis": observed.get("reuse_basis") or "",
+        "reuse_basis_type": observed.get("reuse_basis_type") or "",
+        "license_name": observed.get("license_name") or "",
+        "license_url": observed.get("license_url") or "",
+        "attribution_text": observed.get("attribution_text") or "",
         "match_status": match["match_status"],
         "rights_status": rights["rights_status"],
         "file_status": file_status,
@@ -896,6 +1047,35 @@ def default_uploader(session, page_title):
         from app.plugin.images import fetch_external_image
         from app.plugin.photo_flow import upload_and_verify
 
+        if selected.get("rights_status") != "verified" or selected.get("match_status") not in {
+            None,
+            "",
+            "verified",
+        }:
+            raise ConnectionError("rights_unverified")
+        provenance = {
+            "rights_status": "verified",
+            "source_page_url": selected.get("source_page_url") or "",
+            "image_url": selected.get("image_url") or "",
+            "rights_holder": selected.get("rights_holder") or "",
+            "reuse_basis": selected.get("reuse_basis") or selected.get("license_name") or "",
+            "reuse_basis_type": selected.get("reuse_basis_type") or "",
+            "license_name": selected.get("license_name") or "",
+            "license_url": selected.get("license_url") or "",
+            "attribution_text": selected.get("attribution_text") or "",
+            "sha256": selected.get("sha256") or "",
+        }
+        if any(
+            not provenance[key]
+            for key in (
+                "source_page_url",
+                "image_url",
+                "rights_holder",
+                "reuse_basis",
+                "reuse_basis_type",
+            )
+        ):
+            raise ConnectionError("rights_unverified")
         content, check = fetch_external_image(selected.get("image_url") or "")
         if (
             content is None
@@ -917,9 +1097,12 @@ def default_uploader(session, page_title):
             task_id="representative-image",
             wiki_cookies=session.wiki_cookies,
             wiki_username=session.username,
+            provenance=provenance,
         )
         if result.get("status") != "verified" or not result.get("filename"):
             raise ConnectionError(result.get("error_code") or "upload_failed")
+        if result.get("provenance_status") not in {None, "written"}:
+            raise ConnectionError("provenance_write_failed")
         return {"filename": result["filename"]}
 
     return upload
@@ -957,8 +1140,25 @@ def _upload_or_recover(uploader, file_lookup, selected, filename):
     return name, "uploaded" if name else "failed"
 
 
-def acquire(job_id, sources, *, fetcher, identity, upload=False, uploader=None, file_lookup=None):
+def _image_bytes(url):
+    from app.plugin.images import fetch_external_image
+
+    return fetch_external_image(url)
+
+
+def acquire(
+    job_id,
+    sources,
+    *,
+    fetcher,
+    identity,
+    upload=False,
+    uploader=None,
+    file_lookup=None,
+    image_fetcher=None,
+):
     file_lookup = file_lookup or default_file_lookup
+    image_fetcher = image_fetcher or _image_bytes
     sources = sources or []
     with connect() as conn:
         ensure(conn)
@@ -980,11 +1180,22 @@ def acquire(job_id, sources, *, fetcher, identity, upload=False, uploader=None, 
                 fetched.get("text") or "", fetched.get("url") or source["url"], identity
             )
             observed["source_kind"] = kind
-            observed["sha256"] = fetched.get("sha256") or ""
             if fetched.get("status") not in (None, 200):
                 observed["fetch_error"] = True
-            if observed.get("filename") or observed.get("image_url"):
-                observed["observed_file_status"] = "ready" if observed.get("sha256") else ""
+            if observed.get("image_url") and not observed.get("fetch_error"):
+                content, check = (image_fetcher or _image_bytes)(observed["image_url"])
+                if content is None:
+                    observed["fetch_error"] = True
+                    observed["byte_error"] = check.get("error_code")
+                else:
+                    observed["sha256"] = check.get("sha256") or ""
+                    observed["mime"] = check.get("mime")
+                    observed["width"] = check.get("width")
+                    observed["height"] = check.get("height")
+                    observed["observed_file_status"] = "ready" if observed["sha256"] else ""
+                    if (check.get("width") or 0) and check["width"] < 80:
+                        observed["observed_file_status"] = ""
+                        observed["direct_product_image"] = False
             stages[kind]["performed"] = True
             stages[kind]["queries"].append(
                 {
@@ -1159,24 +1370,42 @@ def record_published_result(principal, prepared, snapshot, candidate):
         snapshot.wikitext or "",
         {"mode": prepared.get("publication_intent"), "preparation_id": prepared["preparation_id"]},
     )
-    dataset.finish(
-        principal.username,
-        saved["snapshot_id"],
-        {
-            "published": True,
-            "revision_id": snapshot.revision_id,
-            "page_id": snapshot.page_id,
-            "preparation_id": prepared["preparation_id"],
-        },
-        photo={
-            "included": verified,
-            "verified": verified,
-            "filename": reflected,
-            "reason": reason,
-            "checked_revision_id": snapshot.revision_id,
-            "absence_verified": not reflected,
-        },
-    )
+    try:
+        dataset.finish(
+            principal.username,
+            saved["snapshot_id"],
+            {
+                "published": True,
+                "revision_id": snapshot.revision_id,
+                "page_id": snapshot.page_id,
+                "preparation_id": prepared["preparation_id"],
+            },
+            photo={
+                "included": verified,
+                "verified": verified,
+                "filename": reflected,
+                "reason": reason,
+                "checked_revision_id": snapshot.revision_id,
+                "absence_verified": not reflected,
+            },
+        )
+    except Exception:
+        with connect() as conn:
+            ensure(conn)
+            append_event(
+                conn,
+                source_ref=f"tracking:{prepared['preparation_id']}:{snapshot.revision_id}",
+                kind="tracking_failed",
+                owner=principal.username,
+                job_id=job_id,
+                account_id=principal.account_id,
+                wiki_id=principal.wiki_id,
+                title=snapshot.page_title,
+                page_id=snapshot.page_id,
+                result_revision_id=snapshot.revision_id,
+                payload={"published": True, "recoverable": True},
+            )
+        raise
 
 
 def note_direct(owner, title, filename, reports, *, account_id="", wiki_id=""):
@@ -1339,11 +1568,7 @@ def plan_revisions(start, end, *, read_revision, read_latest, now=None):
         if not latest.get("product_id") and not latest.get("page_id"):
             hold = "ambiguous_target"
         elif not observed:
-            hold = (
-                "search_not_performed"
-                if not latest.get("official_source_url")
-                else "no_candidate_found"
-            )
+            hold = "search_not_performed"
         elif match["match_status"] == "rejected":
             hold = "model_mismatch"
         elif match["match_status"] != "verified":
@@ -1373,9 +1598,34 @@ def plan_revisions(start, end, *, read_revision, read_latest, now=None):
                 if hold
                 else "none",
                 "hold_reason": hold,
+                "existing_photo": latest.get("photo") or "",
+                "official_source_url": latest.get("official_source_url") or "",
+                "stored_candidates": latest.get("stored_candidates") or [],
             }
         )
     return canonical_manifest({"items": items})
+
+
+def _recheck_source(item, identity):
+    """Fetch the source again. Manifest verdicts are not reused."""
+    url = item.get("official_source_url") or item.get("candidate_url") or ""
+    if not url:
+        return {}
+    try:
+        fetched = default_html_fetcher(url)
+    except (OSError, TimeoutError, ConnectionError, ValueError):
+        return {"fetch_error": True, "transient": True}
+    observed = parse_html_observation(
+        fetched.get("text") or "", fetched.get("url") or url, identity
+    )
+    if observed.get("image_url"):
+        content, check = _image_bytes(observed["image_url"])
+        if content is None:
+            observed["fetch_error"] = True
+        else:
+            observed["sha256"] = check.get("sha256") or ""
+            observed["observed_file_status"] = "ready" if observed["sha256"] else ""
+    return observed
 
 
 def apply_manifest(
@@ -1408,8 +1658,13 @@ def apply_manifest(
             results.append({"target_key": key, "hold_reason": "reinvestigate", "applied": False})
             processed += 1
             continue
-        observed = dict(latest.get("observed") or {})
         identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
+        observed = dict(latest.get("observed") or {})
+        if not observed.get("image_url") and (
+            item.get("official_source_url") or item.get("candidate_url")
+        ):
+            observed = _recheck_source(item, identity) or observed
+        observed["page_title"] = latest.get("page_title") or ""
         match = judge_product_match(identity, observed)
         rights = judge_rights(observed)
         if match["match_status"] != "verified" or rights["rights_status"] != "verified":
@@ -1506,7 +1761,44 @@ def apply_manifest(
             saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
         except RuntimeError:
             latest = reader(item.get("page_id"), item.get("page_title"))
-            edited = apply_photo_field(latest["wikitext"], filename, replace_missing=replace)
+            if (
+                latest.get("product_id")
+                and item.get("product_id")
+                and latest["product_id"] != item["product_id"]
+            ):
+                results.append(
+                    {"target_key": key, "hold_reason": "reinvestigate", "applied": False}
+                )
+                processed += 1
+                continue
+            observed = dict(latest.get("observed") or {})
+            identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
+            match = judge_product_match(identity, observed)
+            rights = judge_rights(observed)
+            if match["match_status"] != "verified" or rights["rights_status"] != "verified":
+                results.append(
+                    {
+                        "target_key": key,
+                        "hold_reason": match.get("failure_reason")
+                        or rights.get("failure_reason")
+                        or "reinvestigate",
+                        "applied": False,
+                    }
+                )
+                processed += 1
+                continue
+            try:
+                edited = apply_photo_field(latest["wikitext"], filename, replace_missing=replace)
+            except ValueError:
+                results.append(
+                    {
+                        "target_key": key,
+                        "hold_reason": "article_body_not_preserved",
+                        "applied": False,
+                    }
+                )
+                processed += 1
+                continue
             saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
         confirmed = (
             photo_value(saved.get("wikitext") or "").replace("_", " ") == filename.replace("_", " ")

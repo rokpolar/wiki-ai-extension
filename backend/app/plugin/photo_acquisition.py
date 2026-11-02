@@ -1726,9 +1726,7 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
             (owner,),
         ).fetchall()
 
-    active_product_ids = {
-        row["product_id"] for row in jobs if row["product_id"]
-    }
+    active_product_ids = {row["product_id"] for row in jobs if row["product_id"]}
     entries = []
     for job in jobs:
         item = _public(job)
@@ -1737,9 +1735,7 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
                 **item,
                 "source": "image_jobs",
                 "status": "pending",
-                "reason": (
-                    item["failure_reason"] or "representative_photo_unavailable"
-                ),
+                "reason": item["failure_reason"] or "representative_photo_unavailable",
                 "snapshot_id": None,
                 "created_at": job["created_at"],
                 "updated_at": job["updated_at"],

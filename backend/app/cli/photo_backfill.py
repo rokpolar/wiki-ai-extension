@@ -421,9 +421,15 @@ def _apply_uploader(username, cookies):
     from app.plugin.photo_acquisition import default_uploader
 
     session = SimpleNamespace(username=username, wiki_cookies=cookies)
-    return lambda selected: default_uploader(session, selected.get("page_title") or "File")(
-        selected
-    )
+
+    def upload(selected):
+        return default_uploader(session, selected.get("page_title") or "File")(selected)
+
+    def recover(intent):
+        return default_uploader(session, intent.get("page_title") or "File").recover(intent)
+
+    upload.recover = recover
+    return upload
 
 
 def main(argv=None):

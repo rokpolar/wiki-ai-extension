@@ -1,0 +1,349 @@
+"""Backfill leases, upload interruption, and concurrent Wiki edits."""
+
+import pytest
+
+from app.integrations.mediawiki.errors import WikiApiError
+from app.integrations.mediawiki.revisions import PageSnapshot
+from app.plugin import photo_acquisition as p
+from tests.test_draft_publication import PRINCIPAL
+from tests.test_photo_acquisition import VERIFIED
+from tests.test_photo_backfill_defects import TEXT, _item, _manifest, _page
+
+
+def env(observed=None):
+    obs = dict(VERIFIED if observed is None else observed)
+    obs["filename"] = ""
+    manifest = _manifest(
+        [{**_item(7, "Intel Core i5-12400"), "product_id": "cpu:intel:corei512400"}]
+    )
+
+    def lookup(name):
+        return {
+            "observed_file_status": "verified"
+            if name in ("Uploaded.png", "Other.png")
+            else "missing",
+            "filename": name,
+            "sha256": VERIFIED["sha256"],
+            "url": "https://wiki.test/" + name,
+        }
+
+    def writer(title, text, rev):
+        return {"revision_id": 4, "wikitext": text, "page_title": title}
+
+    args = dict(
+        reader=lambda *a: _page(observed=obs),
+        writer=writer,
+        file_lookup=lookup,
+        renderer=lambda text: text,
+        uploader=lambda c: {"filename": "Uploaded.png"},
+        batch=1,
+    )
+    return manifest, args
+
+
+def test_active_lock_must_block_resume():
+    manifest, args = env()
+    p._remember(manifest["manifest_hash"], "page:7", "running", {"lock_until": p._now() + 300})
+    uploads = []
+    args["uploader"] = lambda c: uploads.append(c) or {"filename": "Uploaded.png"}
+    result = p.apply_manifest(manifest, **args, resume=True)
+    assert result["results"][0]["skipped"] == "locked"
+    assert not uploads, "active lock was bypassed: resume uploaded a file"
+
+
+def test_two_resume_workers_must_not_both_upload():
+    import multiprocessing
+
+    ctx = multiprocessing.get_context("fork")
+    manifest, args = env()
+    # Initialize before forking, but do not preclaim: the two processes share a real SQLite file.
+    with p.connect() as conn:
+        p.ensure(conn)
+    entered, release = ctx.Event(), ctx.Event()
+    events = ctx.Queue()
+
+    def upload(c):
+        events.put(("upload", c["sha256"]))
+        entered.set()
+        if not release.wait(10):
+            raise TimeoutError("test did not release uploader")
+        return {"filename": "Uploaded.png"}
+
+    args["uploader"] = upload
+
+    def worker():
+        try:
+            events.put(("result", p.apply_manifest(manifest, **args, resume=True)))
+        except Exception as e:
+            events.put(("error", str(e)))
+
+    first, second = ctx.Process(target=worker), ctx.Process(target=worker)
+    first.start()
+    try:
+        assert entered.wait(10)
+        second.start()
+        second.join(10)
+        assert not second.is_alive()
+    finally:
+        release.set()
+        first.join(10)
+        for process in (first, second):
+            if process.pid and process.is_alive():
+                process.terminate()
+                process.join()
+    found = [events.get(timeout=2) for _ in range(3)]
+    assert len([row for row in found if row[0] == "upload"]) == 1
+    results = [row[1] for row in found if row[0] == "result"]
+    assert len(results) == 2, found
+    assert sum(bool(result["results"][0].get("applied")) for result in results) == 1
+    assert any(result["results"][0].get("skipped") == "locked" for result in results)
+
+
+def test_crash_after_upload_must_leave_durable_intent():
+    manifest, args = env()
+    receipts = []
+
+    def upload(c):
+        receipts.append(c["sha256"])
+        raise SystemExit("simulated process death after remote upload")
+
+    args["uploader"] = upload
+    with pytest.raises(SystemExit):
+        p.apply_manifest(manifest, **args)
+    prior = p._prior_payload(manifest["manifest_hash"], "page:7")
+    assert (
+        prior and prior.get("sha256") == VERIFIED["sha256"]
+    ), f"upload happened, durable checkpoint absent: {prior}"
+
+
+def test_conflict_must_preserve_new_valid_photo():
+    manifest, args = env()
+    old = TEXT.replace("}}", "|사진=Missing.png}}")
+    new = TEXT.replace("}}", "|사진=Other.png}}")
+    reads = []
+    writes = []
+
+    def reader(*a):
+        reads.append(1)
+        return _page(
+            observed={**VERIFIED, "filename": ""},
+            wikitext=old if len(reads) == 1 else new,
+            revision_id=3 if len(reads) == 1 else 4,
+        )
+
+    def writer(title, text, rev):
+        writes.append(text)
+        if len(writes) == 1:
+            raise WikiApiError("conflict", code="editconflict")
+        return {"revision_id": 5, "wikitext": text, "page_title": title}
+
+    args.update(reader=reader, writer=writer)
+    p.apply_manifest(manifest, **args)
+    assert len(writes) == 1, "second write overwrote another editor photo: " + writes[-1]
+
+
+def test_wrong_uploaded_hash_must_not_complete():
+    manifest, args = env()
+    lookup = args["file_lookup"]
+    args["file_lookup"] = lambda name: {**lookup(name), "sha256": "b" * 64}
+    result = p.apply_manifest(manifest, **args)
+    assert not result["results"][0]["applied"], "different wiki bytes were accepted as complete"
+
+
+def test_prepare_without_product_id_must_accept_same_normalized_product():
+    snapshot = PageSnapshot(
+        "Intel Core i5-12400", False, None, None, "", "https://wiki.test/x", None, 0
+    )
+    jid = p.open_for_document(
+        PRINCIPAL, snapshot, {"category": "cpu", "manufacturer": "Intel", "model": "Core i5-12400"}
+    )
+    p.require_image_job(
+        jid, PRINCIPAL.username, PRINCIPAL.account_id, PRINCIPAL.wiki_id, "cpu:intel:corei512400"
+    )
+
+
+def test_final_hash_is_rechecked_after_the_article_write():
+    manifest, args = env()
+    lookup, writer = args["file_lookup"], args["writer"]
+    written = []
+
+    def write(*a):
+        written.append(True)
+        return writer(*a)
+
+    args["writer"] = write
+    args["file_lookup"] = lambda name: {
+        **lookup(name),
+        "sha256": "b" * 64 if written else VERIFIED["sha256"],
+    }
+    result = p.apply_manifest(manifest, **args)
+    assert written
+    assert not result["results"][0]["applied"]
+    assert result["results"][0]["hold_reason"] == "file_hash_mismatch"
+
+
+def test_interrupted_upload_is_recovered_without_reupload():
+    manifest, args = env()
+    uploads, recovered = [], []
+
+    def upload(candidate):
+        uploads.append(candidate)
+        raise SystemExit("uploaded but response lost")
+
+    def recover(intent):
+        recovered.append(intent)
+        return {"filename": "Uploaded.png"}
+
+    upload.recover = recover
+    args["uploader"] = upload
+    with pytest.raises(SystemExit):
+        p.apply_manifest(manifest, **args)
+    result = p.apply_manifest(manifest, **args, resume=True)
+    assert len(uploads) == len(recovered) == 1
+    assert recovered[0]["sha256"] == VERIFIED["sha256"]
+    assert result["results"][0]["applied"]
+
+
+def test_unknown_upload_outcome_never_blindly_reuploads():
+    manifest, args = env()
+    uploads = []
+
+    def upload(candidate):
+        uploads.append(candidate)
+        raise SystemExit("remote outcome unknown")
+
+    args["uploader"] = upload
+    with pytest.raises(SystemExit):
+        p.apply_manifest(manifest, **args)
+    result = p.apply_manifest(manifest, **args, resume=True)
+    assert len(uploads) == 1
+    assert result["results"][0]["hold_reason"] == "upload_outcome_unknown"
+    assert p._prior_payload(manifest["manifest_hash"], "page:7")["upload_intent"]
+
+
+def test_receipt_is_saved_before_photo_patch(monkeypatch):
+    manifest, args = env()
+
+    def crash(*a, **kw):
+        raise SystemExit("crashed before patch")
+
+    monkeypatch.setattr(p, "apply_photo_field", crash)
+    with pytest.raises(SystemExit):
+        p.apply_manifest(manifest, **args)
+    receipt = p._prior_payload(manifest["manifest_hash"], "page:7")
+    assert receipt["filename"] == "Uploaded.png"
+    assert receipt["sha256"] == VERIFIED["sha256"]
+    assert receipt["stage"] == "uploaded"
+
+
+def test_lease_reclaim_fences_the_previous_holder(monkeypatch):
+    manifest, _args = env()
+    item = manifest["items"][0]
+    clock = [1000.0]
+    monkeypatch.setattr(p, "_now", lambda: clock[0])
+    first = p._claim_apply(item, manifest["manifest_hash"], "page:7", None)
+    assert first
+    # A different manifest cannot bypass the document lease.
+    assert p._claim_apply(item, "another-manifest", "page:7", None) is None
+    clock[0] += p._APPLY_LEASE_SEC + 1
+    second = p._claim_apply(item, manifest["manifest_hash"], "page:7", None)
+    assert second and first != second
+    context = p._APPLY_LEASE.set(first)
+    try:
+        with pytest.raises(ValueError, match="photo_apply_lease_lost"):
+            p._assert_apply_lease()
+        with pytest.raises(ValueError, match="photo_apply_lease_lost"):
+            p._remember(manifest["manifest_hash"], "page:7", "held", {})
+    finally:
+        p._APPLY_LEASE.reset(context)
+    assert p._prior_payload(manifest["manifest_hash"], "page:7") is None
+
+
+def test_legacy_empty_id_is_backfilled_but_other_product_is_rejected():
+    snapshot = PageSnapshot("Intel Core i5-12400", False, None, None, "", "u", None, 0)
+    product = {"category": "cpu", "manufacturer": "Intel", "model": "Core i5-12400"}
+    jid = p.open_for_document(PRINCIPAL, snapshot, product)
+    with p.connect() as conn:
+        conn.execute("UPDATE image_jobs SET product_id='' WHERE job_id=?", (jid,))
+    p.open_for_document(PRINCIPAL, snapshot, product)
+    assert p.public_job(jid)["product_id"] == "cpu:intel:corei512400"
+    with pytest.raises(ValueError, match="image_job_not_owned"):
+        p.require_image_job(
+            jid, PRINCIPAL.username, PRINCIPAL.account_id, PRINCIPAL.wiki_id, "cpu:intel:another"
+        )
+
+
+def test_default_uploader_recovers_actual_name_and_repairs_provenance(monkeypatch):
+    from types import SimpleNamespace
+
+    import app.integrations.mediawiki.uploads as uploads
+    import app.plugin.images as images
+    from app.integrations.mediawiki.api import WikiApi
+
+    calls = []
+    monkeypatch.setattr(
+        images,
+        "fetch_external_image",
+        lambda url: (b"actual image", {"sha256": VERIFIED["sha256"]}),
+    )
+
+    def query(self, **kw):
+        calls.append(kw)
+        return {"query": {"allimages": [{"name": "Uploaded.png"}]}}
+
+    monkeypatch.setattr(WikiApi, "get", query)
+    _manifest_, args = env()
+    monkeypatch.setattr(p, "default_file_lookup", args["file_lookup"])
+    repaired = []
+    monkeypatch.setattr(
+        uploads,
+        "_ensure_provenance",
+        lambda name, text, **kw: repaired.append((name, text)) or True,
+    )
+    uploader = p.default_uploader(
+        SimpleNamespace(username="alice", wiki_cookies={"session": "private"}),
+        "Intel Core i5-12400",
+    )
+    result = uploader.recover({**VERIFIED, "page_title": "Intel Core i5-12400"})
+    assert result == {"filename": "Uploaded.png"}
+    assert calls[0]["list"] == "allimages" and calls[0]["aisha1"]
+    assert repaired and "CC BY 4.0" in repaired[0][1]
+    # Byte changes at the source cannot recover an unrelated file.
+    assert uploader.recover({**VERIFIED, "sha256": "b" * 64}) is None
+
+
+def test_process_death_after_upload_recovers_after_lease_expiry(monkeypatch, tmp_path):
+    import multiprocessing
+    import os
+
+    ctx = multiprocessing.get_context("fork")
+    manifest, args = env()
+    clock = [p._now()]
+    monkeypatch.setattr(p, "_now", lambda: clock[0])
+    uploaded_file = tmp_path / "remote-upload"
+
+    def upload(candidate):
+        uploaded_file.write_text(candidate["sha256"])
+        os._exit(41)
+
+    def recover(intent):
+        assert uploaded_file.read_text() == intent["sha256"]
+        return {"filename": "Uploaded.png"}
+
+    upload.recover = recover
+    args["uploader"] = upload
+    child = ctx.Process(target=lambda: p.apply_manifest(manifest, **args))
+    child.start()
+    child.join(10)
+    try:
+        assert child.exitcode == 41
+        assert uploaded_file.exists()
+        receipt = p._prior_payload(manifest["manifest_hash"], "page:7")
+        assert receipt["upload_intent"]["sha256"] == VERIFIED["sha256"]
+        assert p.apply_manifest(manifest, **args, resume=True)["results"][0]["skipped"] == "locked"
+        clock[0] += p._APPLY_LEASE_SEC + 1
+        assert p.apply_manifest(manifest, **args, resume=True)["results"][0]["applied"]
+    finally:
+        if child.is_alive():
+            child.terminate()
+            child.join()

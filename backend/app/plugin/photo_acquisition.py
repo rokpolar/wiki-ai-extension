@@ -10,7 +10,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import secrets
 import time
+from contextvars import ContextVar
+from threading import Event, Thread
 from urllib.parse import urljoin
 
 import mwparserfromhell
@@ -97,6 +100,11 @@ _CHECKPOINTS = """CREATE TABLE IF NOT EXISTS photo_apply_checkpoints (
     updated_at REAL NOT NULL,
     PRIMARY KEY (manifest_hash, target_key)
 )"""
+_LEASES = """CREATE TABLE IF NOT EXISTS photo_apply_leases (
+    scope TEXT PRIMARY KEY, token TEXT NOT NULL, expires_at REAL NOT NULL
+)"""
+_APPLY_LEASE_SEC = 300
+_APPLY_LEASE = ContextVar("photo_apply_lease", default=None)
 
 
 def _json(value):
@@ -138,7 +146,7 @@ def job_id_for(account_id, wiki_id, owner, key):
 
 
 def ensure(conn):
-    for statement in (_JOBS, _EVENTS, _REVIEW, _CHECKPOINTS):
+    for statement in (_JOBS, _EVENTS, _REVIEW, _CHECKPOINTS, _LEASES):
         conn.execute(statement)
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     if "photo_backfill" not in tables:
@@ -870,6 +878,18 @@ def open_for_document(principal, snapshot, product):
     product = product or {}
     if not isinstance(product, dict):
         raise ValueError("invalid_product_identity")
+    from app.products.normalize import canonical_product_id
+
+    product = dict(product)
+    if not product.get("product_id"):
+        product["product_id"] = (
+            canonical_product_id(
+                product.get("category", ""),
+                product.get("manufacturer", ""),
+                product.get("model", ""),
+            )
+            or ""
+        )
     title = snapshot.page_title
     page_id = snapshot.page_id if type(getattr(snapshot, "page_id", None)) is int else None
     key = target_key(page_id=page_id, title=title)
@@ -935,6 +955,12 @@ def open_for_document(principal, snapshot, product):
             (snapshot.revision_id, title, jid),
         )
         row = _job(conn, jid)
+        product_id = product.get("product_id") or ""
+        if product_id and row["product_id"] and row["product_id"] != product_id:
+            raise ValueError("image_product_identity_conflict")
+        if product_id and not row["product_id"]:
+            conn.execute("UPDATE image_jobs SET product_id=? WHERE job_id=?", (product_id, jid))
+            row = _job(conn, jid)
         selected = _loads(row["selected_json"], {"candidates": []})
         selected["identity"] = identity_from(product, title)
         if product.get("manufacturer"):
@@ -1214,6 +1240,45 @@ def default_uploader(session, page_title):
             raise ConnectionError("provenance_write_failed")
         return {"filename": result["filename"]}
 
+    def recover(intent):
+        """Find an interrupted upload by bytes, then repair its provenance without uploading."""
+        from app.integrations.mediawiki.api import WikiApi
+        from app.integrations.mediawiki.uploads import _ensure_provenance, provenance_wikitext
+        from app.plugin.images import fetch_external_image
+
+        content, check = fetch_external_image(intent.get("image_url") or "")
+        if content is None or check.get("sha256") != intent.get("sha256"):
+            return None
+        api = WikiApi(cookies=session.wiki_cookies)
+        continuation = {}
+        for _ in range(10):
+            response = api.get(
+                action="query",
+                list="allimages",
+                aisha1=hashlib.sha1(content).hexdigest(),
+                aiprop="url|sha1",
+                ailimit=50,
+                **continuation,
+            )
+            for image in response.get("query", {}).get("allimages", []):
+                name = image.get("name") or ""
+                proven = _proven_file(default_file_lookup, name, intent.get("sha256"))
+                if not proven or proven.get("transient"):
+                    continue
+                _assert_apply_lease()
+                if _ensure_provenance(
+                    name,
+                    provenance_wikitext(page_title, intent, content),
+                    wiki_cookies=session.wiki_cookies,
+                    wiki_username=session.username,
+                ):
+                    return {"filename": proven["filename"]}
+            continuation = response.get("continue") or {}
+            if not continuation:
+                break
+        return None
+
+    upload.recover = recover
     return upload
 
 
@@ -1817,6 +1882,53 @@ def _save_checkpoint(conn, manifest_hash, key, state, payload):
     )
 
 
+def _claim_apply(item, manifest_hash, key, expected_prior):
+    # The lease is scoped to the document, not the manifest: two batches cannot edit it.
+    scope = _digest([item.get("account_id") or "", item.get("wiki_id") or "", key])
+    token = secrets.token_hex(24)
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        ensure(conn)
+        prior = _checkpoint(conn, manifest_hash, key)
+        if (dict(prior) if prior else None) != (dict(expected_prior) if expected_prior else None):
+            return None
+        saved = _loads(prior["result_json"], {}) if prior else {}
+        if prior and prior["state"] == "running" and (saved.get("lock_until") or 0) > _now():
+            return None
+        claimed = conn.execute(
+            "INSERT INTO photo_apply_leases VALUES (?,?,?) ON CONFLICT(scope) DO UPDATE SET "
+            "token=excluded.token,expires_at=excluded.expires_at WHERE expires_at<=?",
+            (scope, token, _now() + _APPLY_LEASE_SEC, _now()),
+        ).rowcount
+    return (scope, token) if claimed else None
+
+
+def _renew_apply(conn, scope, token):
+    changed = conn.execute(
+        "UPDATE photo_apply_leases SET expires_at=? WHERE scope=? AND token=? AND expires_at>?",
+        (_now() + _APPLY_LEASE_SEC, scope, token, _now()),
+    ).rowcount
+    if not changed:
+        raise ValueError("photo_apply_lease_lost")
+
+
+def _assert_apply_lease():
+    lease = _APPLY_LEASE.get()
+    if lease:
+        with connect() as conn:
+            _renew_apply(conn, *lease)
+
+
+def _pulse_apply(lease, stopped):
+    while not stopped.wait(min(30, _APPLY_LEASE_SEC / 3)):
+        try:
+            with connect() as conn:
+                _renew_apply(conn, *lease)
+        except Exception:
+            # Every subsequent write checks the token again and fails closed.
+            return
+
+
 def _owned_candidates(owner, product_id, account_id, wiki_id):
     if not owner or not product_id or not account_id or not wiki_id:
         return []
@@ -1874,7 +1986,13 @@ def _validated_candidate(item, observed, match, rights):
 
 def _remember(manifest_hash, key, state, payload):
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         ensure(conn)
+        lease = _APPLY_LEASE.get()
+        if lease:
+            _renew_apply(conn, *lease)
+            prior = _checkpoint(conn, manifest_hash, key)
+            payload = {**(_loads(prior["result_json"], {}) if prior else {}), **payload}
         _save_checkpoint(conn, manifest_hash, key, state, payload)
 
 
@@ -2164,17 +2282,89 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         if looked.get("observed_file_status") == "verified" and same_hash:
             filename = looked.get("filename") or named
     if not filename:
-        try:
-            uploaded = uploader(candidate)
-        except (OSError, TimeoutError, ConnectionError):
-            return _finish(
+        intent = (prior or {}).get("upload_intent")
+        if intent:
+            # An interrupted remote write must be reconciled, never blindly repeated.
+            recover = getattr(uploader, "recover", None)
+            _assert_apply_lease()
+            if intent.get("sha256") != candidate["sha256"]:
+                return _finish(
+                    manifest_hash,
+                    key,
+                    "held",
+                    {"evidence": evidence},
+                    hold_reason="upload_candidate_changed",
+                )
+            try:
+                uploaded = recover(intent) if recover else None
+            except (OSError, TimeoutError, ConnectionError, WikiApiError):
+                uploaded = None
+            if not uploaded or not uploaded.get("filename"):
+                return _finish(
+                    manifest_hash,
+                    key,
+                    "retryable",
+                    {
+                        "evidence": evidence,
+                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                    },
+                    hold_reason="upload_outcome_unknown",
+                )
+            filename = uploaded["filename"]
+        else:
+            intent = dict(candidate)
+            _remember(
                 manifest_hash,
                 key,
-                "retryable",
-                {"evidence": evidence, "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC},
-                hold_reason="upload_failed",
+                "running",
+                _receipt(
+                    item,
+                    latest,
+                    evidence=evidence,
+                    sha256=candidate["sha256"],
+                    upload_intent=intent,
+                    stage="uploading",
+                ),
             )
-        filename = (uploaded or {}).get("filename") or ""
+            _assert_apply_lease()
+            try:
+                uploaded = uploader(candidate)
+            except (OSError, TimeoutError, ConnectionError):
+                return _finish(
+                    manifest_hash,
+                    key,
+                    "retryable",
+                    {
+                        "evidence": evidence,
+                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                    },
+                    hold_reason="upload_failed",
+                )
+            filename = (uploaded or {}).get("filename") or ""
+        if filename:
+            # Save the remote receipt before parsing or attempting an article edit.
+            _remember(
+                manifest_hash,
+                key,
+                "running",
+                _receipt(
+                    item,
+                    latest,
+                    evidence=evidence,
+                    filename=filename,
+                    sha256=candidate["sha256"],
+                    stage="uploaded",
+                ),
+            )
+    proven = _proven_file(file_lookup, filename, candidate["sha256"])
+    if filename and (not proven or proven.get("transient")):
+        return _finish(
+            manifest_hash,
+            key,
+            "retryable" if proven else "held",
+            {"evidence": evidence},
+            hold_reason="source_unavailable" if proven else "file_hash_mismatch",
+        )
     if not filename:
         return _finish(
             manifest_hash, key, "failed", {"evidence": evidence}, hold_reason="upload_failed"
@@ -2207,10 +2397,11 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             upload_result=filename,
             write_intent="set_photo",
             stage="reflecting",
-            lock_until=_now() + 300,
+            lock_until=0,
         ),
     )
     try:
+        _assert_apply_lease()
         saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
     except WikiApiError as exc:
         if not _conflict(exc):
@@ -2234,6 +2425,17 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             return _finish(
                 manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
             )
+        current = photo_value(latest.get("wikitext") or "")
+        if current and not _same_filename(current, filename):
+            looked = file_lookup(current)
+            if looked.get("observed_file_status") != "missing" or looked.get("transient"):
+                return _finish(
+                    manifest_hash,
+                    key,
+                    "held",
+                    {"evidence": evidence},
+                    hold_reason="existing_photo_preserved",
+                )
         if photo_value(latest.get("wikitext") or "").replace("_", " ") == filename.replace(
             "_", " "
         ):
@@ -2255,14 +2457,21 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                     {"evidence": evidence},
                     hold_reason="article_body_not_preserved",
                 )
+            _assert_apply_lease()
             saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
+    proven = _proven_file(file_lookup, filename, candidate["sha256"])
     confirmed = (
         filename
         and photo_value(saved.get("wikitext") or "").replace("_", " ") == filename.replace("_", " ")
-        and file_lookup(filename).get("observed_file_status") == "verified"
+        and proven
+        and not proven.get("transient")
         and filename in (renderer(saved.get("wikitext") or "") or "")
-        and file_lookup(filename).get("url")
     )
+    failure = "" if confirmed else "render_unverified"
+    if not proven:
+        failure = "file_hash_mismatch"
+    elif proven.get("transient"):
+        failure = "source_unavailable"
     _remember(
         manifest_hash,
         key,
@@ -2271,12 +2480,12 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             item,
             latest,
             evidence=evidence,
-            filename=filename if confirmed else "",
-            sha256=candidate["sha256"] if confirmed else "",
+            filename=filename,
+            sha256=candidate["sha256"],
             revision_id=saved.get("revision_id"),
             last_revision_id=saved.get("revision_id"),
             stage="complete" if confirmed else "held",
-            hold_reason="" if confirmed else "render_unverified",
+            hold_reason=failure,
             write_intent="set_photo",
         ),
     )
@@ -2285,7 +2494,7 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         "applied": bool(confirmed),
         "revision_id": saved.get("revision_id"),
         "filename": filename if confirmed else "",
-        "hold_reason": "" if confirmed else "render_unverified",
+        "hold_reason": failure,
     }
 
 
@@ -2401,24 +2610,31 @@ def apply_manifest(
             continue
         if prior and prior["state"] == "retryable" and (saved.get("next_retry_at") or 0) > _now():
             continue
-        if (
-            prior
-            and prior["state"] == "running"
-            and not resume
-            and (saved.get("lock_until") or 0) > _now()
-        ):
+        lease = _claim_apply(item, expected, key, prior)
+        if not lease:
             results.append({"target_key": key, "skipped": "locked"})
             continue
         processed += 1
-        outcome = _apply_one(
-            item,
-            key=key,
-            manifest_hash=expected,
-            reader=reader,
-            writer=writer,
-            file_lookup=file_lookup,
-            renderer=renderer,
-            uploader=uploader,
-        )
+        stopped = Event()
+        pulse = Thread(target=_pulse_apply, args=(lease, stopped), daemon=True)
+        context_token = _APPLY_LEASE.set(lease)
+        pulse.start()
+        try:
+            outcome = _apply_one(
+                item,
+                key=key,
+                manifest_hash=expected,
+                reader=reader,
+                writer=writer,
+                file_lookup=file_lookup,
+                renderer=renderer,
+                uploader=uploader,
+            )
+        finally:
+            stopped.set()
+            pulse.join()
+            _APPLY_LEASE.reset(context_token)
+            with connect() as conn:
+                conn.execute("DELETE FROM photo_apply_leases WHERE scope=? AND token=?", lease)
         results.append(outcome)
     return {"results": results, "processed": processed, "coverage": _coverage(expected, items)}

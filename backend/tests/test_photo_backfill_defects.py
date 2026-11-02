@@ -69,6 +69,7 @@ def test_new_external_image_uploads_without_a_wiki_filename():
             return {
                 "observed_file_status": "verified",
                 "url": "https://wiki.test/ServerNamed.png",
+                "sha256": VERIFIED["sha256"],
                 "filename": name,
                 "transient": False,
             }
@@ -120,6 +121,7 @@ def test_uploader_receives_server_judgment_not_caller_status():
         file_lookup=lambda name: {
             "observed_file_status": "verified" if name == "Judged.png" else "missing",
             "url": "https://wiki.test/Judged.png",
+            "sha256": VERIFIED["sha256"],
             "transient": False,
         },
         renderer=lambda text: text,
@@ -428,6 +430,7 @@ def test_only_edit_conflicts_are_retried_and_rechecked():
         file_lookup=lambda name: {
             "observed_file_status": "verified",
             "url": "https://wiki.test/file.png",
+            "sha256": VERIFIED["sha256"],
             "transient": False,
             "filename": name,
         },
@@ -451,7 +454,13 @@ def test_only_edit_conflicts_are_retried_and_rechecked():
                 observed=dict(VERIFIED),
             ),
             writer=explode,
-            file_lookup=lambda name: {"observed_file_status": "missing", "transient": False},
+            file_lookup=lambda name: {
+                "observed_file_status": "verified",
+                "transient": False,
+                "sha256": VERIFIED["sha256"],
+                "url": "https://wiki.test/file.png",
+                "filename": name,
+            },
             renderer=lambda text: text,
             uploader=lambda candidate: {"filename": "i5-12400.png"},
             batch=1,

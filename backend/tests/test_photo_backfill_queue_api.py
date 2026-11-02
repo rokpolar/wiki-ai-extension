@@ -41,9 +41,7 @@ def test_image_jobs_are_visible_without_dataset_snapshot():
     assert result["source_counts"] == {"image_jobs": 72, "legacy_photo_backfill": 0}
     assert len(result["items"]) == 50
     assert all(item["page_title"].startswith("SFX") for item in result["items"])
-    assert all(
-        item["search"]["progress"] == "not_started" for item in result["items"]
-    )
+    assert all(item["search"]["progress"] == "not_started" for item in result["items"])
     next_page = photos.list_missing_photo_tasks(
         "alice", "account-a", "wiki-a", limit=50, offset=50
     )
@@ -101,9 +99,7 @@ def test_old_backfill_remains_migration_review_and_job_prevents_duplicate():
         )
     result = photos.list_missing_photo_tasks("alice", "account-a", "wiki-a")
     assert result["total"] == 2
-    legacy = next(
-        x for x in result["items"] if x["source"] == "legacy_photo_backfill"
-    )
+    legacy = next(x for x in result["items"] if x["source"] == "legacy_photo_backfill")
     assert legacy["product_id"] == "psu:old"
     assert legacy["migration_review"] is True
     assert legacy["job_id"] is None

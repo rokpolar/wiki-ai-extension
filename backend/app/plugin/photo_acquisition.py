@@ -146,17 +146,28 @@ def job_id_for(account_id, wiki_id, owner, key):
 
 
 def ensure(conn):
+    """Create photo tables. Reading the queue must not migrate stored rows."""
     for statement in (_JOBS, _EVENTS, _REVIEW, _CHECKPOINTS, _LEASES):
         conn.execute(statement)
+
+
+def migrate_legacy_photo_backfill(conn):
+    """Copy explicitly scoped legacy rows into jobs. Unscoped rows stay unchanged."""
+    ensure(conn)
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     if "photo_backfill" not in tables:
-        return
+        return {"jobs_inserted": 0, "review_rows": 0}
+    inserted = review = 0
     for row in conn.execute("SELECT * FROM photo_backfill"):
         detail = _loads(row["detail_json"], {})
         account, wiki = str(detail.get("account_id") or ""), str(detail.get("wiki_id") or "")
         title, page_id = str(detail.get("page_title") or ""), detail.get("page_id")
         if account and wiki and (page_id or title):
             key = target_key(page_id=page_id if type(page_id) is int else None, title=title)
+            before = conn.execute(
+                "SELECT 1 FROM image_jobs WHERE job_id=?",
+                (job_id_for(account, wiki, row["owner"], key),),
+            ).fetchone()
             _insert_job(
                 conn,
                 account_id=account,
@@ -169,8 +180,9 @@ def ensure(conn):
                 review=0,
                 created_at=row["created_at"],
             )
+            inserted += 0 if before else 1
         else:
-            conn.execute(
+            cur = conn.execute(
                 "INSERT OR IGNORE INTO photo_identity_review VALUES (?,?,?,?,?,?)",
                 (
                     row["owner"],
@@ -181,6 +193,8 @@ def ensure(conn):
                     row["created_at"],
                 ),
             )
+            review += cur.rowcount
+    return {"jobs_inserted": inserted, "review_rows": review}
 
 
 def _insert_job(
@@ -281,6 +295,30 @@ def _search_progress(stages, complete):
     return "not_started"
 
 
+def _search_view(stages, complete):
+    stages = stages if isinstance(stages, dict) else {}
+    pending = []
+    urls = []
+    limited = False
+    for name in STAGES:
+        stage = stages.get(name) if isinstance(stages.get(name), dict) else {}
+        if stage.get("limited"):
+            limited = True
+        if not stage.get("performed") or stage.get("limited"):
+            pending.append(name)
+        for query in stage.get("queries") or []:
+            if isinstance(query, dict) and query.get("url"):
+                urls.append(str(query["url"]))
+    return {
+        "complete": bool(complete),
+        "progress": _search_progress(stages, bool(complete)),
+        "stages": stages,
+        "pending_stages": pending,
+        "executed_urls": urls,
+        "limited": limited,
+    }
+
+
 def _public(row):
     selected = _loads(row["selected_json"], {})
     lock = _loads(row["lock_json"], {})
@@ -296,11 +334,7 @@ def _public(row):
         "target_key": row["target_key"],
         "base_revision_id": row["base_revision_id"],
         "result_revision_id": row["result_revision_id"],
-        "search": {
-            "complete": bool(row["search_complete"]),
-            "progress": _search_progress(stages, bool(row["search_complete"])),
-            "stages": stages,
-        },
+        "search": _search_view(stages, row["search_complete"]),
         "candidates": list(selected.get("candidates") or []),
         "selected": selected.get("selected"),
         "wiki_filename": row["wiki_filename"],
@@ -860,7 +894,7 @@ def _search_complete(stages, *, external_required):
     return all(stages[name]["performed"] and not stages[name]["limited"] for name in STAGES[1:])
 
 
-def _failure_for(match, rights, file_status, upload_status, search_complete, selected):
+def _failure_for(match, rights, file_status, upload_status, search_complete, selected, stages=None):
     if (
         selected
         and match == "verified"
@@ -878,6 +912,8 @@ def _failure_for(match, rights, file_status, upload_status, search_complete, sel
         return "source_unavailable"
     if search_complete:
         return "no_candidate_found"
+    if stages is not None and _search_progress(stages, False) == "partial":
+        return ""
     return "search_not_performed"
 
 
@@ -1160,10 +1196,12 @@ def prepare_probe(job_id, snapshot, product, *, file_lookup=None, budget=None):
             row["upload_status"],
             complete,
             _loads(row["selected_json"], {}).get("selected"),
+            stages,
         )
         if not official and not _loads(row["selected_json"], {}).get("selected"):
-            reason = "search_not_performed"
             complete = False
+            if _search_progress(stages, False) == "not_started":
+                reason = "search_not_performed"
         conn.execute(
             """UPDATE image_jobs SET stages_json=?, search_complete=?, failure_reason=?,
                next_retry_at=?, updated_at=? WHERE job_id=?""",
@@ -1453,6 +1491,7 @@ def acquire(
             upload_status,
             complete,
             selected,
+            stages,
         )
         conn.execute(
             """UPDATE image_jobs SET stages_json=?, search_complete=?, upload_status=?, file_status=?,
@@ -1533,7 +1572,13 @@ def record_published_result(principal, prepared, snapshot, candidate):
                 ),
             )
             row = _job(conn, job_id)
-            reason = "" if verified else (row["failure_reason"] or "search_not_performed")
+            reason = "" if verified else (row["failure_reason"] or "")
+            if not verified and not reason:
+                if (
+                    _search_progress(_loads(row["stages_json"], {}), bool(row["search_complete"]))
+                    == "not_started"
+                ):
+                    reason = "search_not_performed"
         else:
             reason = "search_not_performed"
             verified = False
@@ -1682,7 +1727,7 @@ def overlay(owner, rows):
             extra = _public(job)
         else:
             extra = {
-                "search": {"complete": False, "stages": empty_stages()},
+                "search": _search_view(empty_stages(), False),
                 "candidates": [],
                 "failure_reason": row.get("reason") or "search_not_performed",
                 "match_status": "needs_review",
@@ -1697,6 +1742,117 @@ def overlay(owner, rows):
             }
         enriched.append({**row, **{key: extra.get(key) for key in keys}})
     return enriched
+
+
+def _candidate_disposition(row, jobs, account_id, wiki_id):
+    """Decide whether a stored candidate may be attached. Never promotes rights."""
+    data = dict(row)
+    bound_account = str(data.get("account_id") or "")
+    bound_wiki = str(data.get("wiki_id") or "")
+    if not bound_account or not bound_wiki:
+        return "migration_review", None
+    if bound_account != account_id or bound_wiki != wiki_id:
+        return "rejected", None
+    matches = [
+        job for job in jobs if job["product_id"] and job["product_id"] == data.get("product_id")
+    ]
+    if len(matches) != 1:
+        return ("rejected" if data.get("product_id") else "unresolved"), None
+    if (
+        data.get("rights_status") != "verified"
+        or data.get("match_status") != "verified"
+        or not data.get("sha256")
+        or not data.get("license_url")
+        or data.get("reuse_basis_type") in (None, "", "unknown")
+    ):
+        return "unresolved", None
+    job = matches[0]
+    identity = _loads(job["selected_json"], {}).get("identity") or {}
+    evidence = " ".join(
+        str(data.get(key) or "") for key in ("match_evidence", "server_match_evidence")
+    )
+    model = str(identity.get("model_number") or identity.get("model") or "")
+    revision = str(identity.get("hardware_revision") or "")
+    if model and _compact(model) not in _compact(evidence):
+        return "unresolved", None
+    if revision and revision.casefold() not in evidence.casefold():
+        found = re.search(r"rev(?:ision)?\s*[a-z0-9.]+", evidence, re.I)
+        return ("rejected" if found else "unresolved"), None
+    if model and _conflicts(f"{model} {revision} {identity.get('output') or ''}", evidence):
+        return "rejected", None
+    return "linked", job
+
+
+def _attach_verified_candidate(conn, row, job):
+    selected = _loads(job["selected_json"], {"candidates": []})
+    candidates = list(selected.get("candidates") or [])
+    data = dict(row)
+    if any(
+        item.get("candidate_id") == data.get("candidate_id")
+        or item.get("sha256") == data.get("sha256")
+        for item in candidates
+        if isinstance(item, dict)
+    ):
+        return
+    candidates.append(
+        {
+            "candidate_id": data.get("candidate_id"),
+            "image_url": data.get("image_url") or "",
+            "source_page_url": data.get("source_page_url") or "",
+            "sha256": data.get("sha256") or "",
+            "rights_status": data.get("rights_status") or "needs_review",
+            "match_status": data.get("match_status") or "needs_review",
+            "rights_holder": data.get("rights_holder") or "",
+            "reuse_basis": data.get("reuse_basis") or "",
+            "reuse_basis_type": data.get("reuse_basis_type") or "",
+            "license_name": data.get("license_name") or "",
+            "license_url": data.get("license_url") or "",
+            "attribution_text": data.get("attribution_text") or "",
+            "wiki_scoped": True,
+            "migration_review": False,
+            "reused": True,
+        }
+    )
+    selected["candidates"] = candidates
+    encoded = _json(selected)
+    conn.execute(
+        "UPDATE image_jobs SET selected_json=?, updated_at=? WHERE job_id=?",
+        (encoded, _now(), job["job_id"]),
+    )
+    return encoded
+
+
+def review_legacy_image_candidates(owner, account_id, wiki_id):
+    """Classify stored candidates without deleting them or assigning a wiki."""
+    if not owner or not account_id or not wiki_id:
+        raise ValueError("image_queue_scope_required")
+    counts = {"linked": 0, "migration_review": 0, "rejected": 0, "unresolved": 0}
+    with connect() as conn:
+        ensure(conn)
+        tables = {
+            item[0] for item in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if "image_candidates" not in tables:
+            return {**counts, "total": 0}
+        jobs = [
+            dict(row)
+            for row in conn.execute(
+                "SELECT * FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=?",
+                (owner, account_id, wiki_id),
+            )
+        ]
+        rows = conn.execute(
+            "SELECT * FROM image_candidates WHERE owner=?",
+            (owner,),
+        ).fetchall()
+        for row in rows:
+            outcome, job = _candidate_disposition(row, jobs, account_id, wiki_id)
+            if outcome == "linked" and job is not None:
+                updated = _attach_verified_candidate(conn, row, job)
+                if updated:
+                    job["selected_json"] = updated
+            counts[outcome] += 1
+    return {**counts, "total": sum(counts.values())}
 
 
 def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
@@ -1767,11 +1923,7 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
                 "detail": {},
                 "job_id": None,
                 "page_title": str(detail.get("page_title") or ""),
-                "search": {
-                    "complete": False,
-                    "progress": "not_started",
-                    "stages": empty_stages(),
-                },
+                "search": _search_view(empty_stages(), False),
                 "candidates": [],
                 "failure_reason": row["reason"] or "search_not_performed",
                 "match_status": "needs_review",
@@ -1794,9 +1946,7 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
     )
     counts = {
         "image_jobs": sum(item["source"] == "image_jobs" for item in entries),
-        "legacy_photo_backfill": sum(
-            item["source"] == "legacy_photo_backfill" for item in entries
-        ),
+        "legacy_photo_backfill": sum(item["source"] == "legacy_photo_backfill" for item in entries),
     }
     return {
         "items": entries[offset : offset + limit],

@@ -242,10 +242,13 @@ def test_skipped_search_and_missing_photo_still_publish_and_remain_pending(wiki,
     assert "photo_tracking_error" not in result, result.get("photo_tracking_error")
     assert "사진=" not in checked["wikitext"]
     rows = dataset.photo_backfill(PRINCIPAL.username)
-    assert rows and rows[0]["reason"] == "search_not_performed"
+    assert rows and rows[0]["reason"] == "representative_photo_unavailable"
+    assert rows[0]["search"]["progress"] == "partial"
     assert rows[0]["search"]["complete"] is False
     job = photos.public_job(prepared["image_job_id"])
-    assert job["failure_reason"] == "search_not_performed"
+    assert job["failure_reason"] == ""
+    assert job["search"]["progress"] == "partial"
+    assert job["search"]["stages"]["wiki_file"]["performed"] is True
 
 
 def test_upload_failure_does_not_erase_a_published_article(wiki, monkeypatch):

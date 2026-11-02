@@ -1726,7 +1726,9 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
             (owner,),
         ).fetchall()
 
-    active_product_ids = {row["product_id"] for row in jobs if row["product_id"]}
+    active_product_ids = {
+        row["product_id"] for row in jobs if row["product_id"]
+    }
     entries = []
     for job in jobs:
         item = _public(job)
@@ -1735,7 +1737,9 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
                 **item,
                 "source": "image_jobs",
                 "status": "pending",
-                "reason": item["failure_reason"] or "representative_photo_unavailable",
+                "reason": (
+                    item["failure_reason"] or "representative_photo_unavailable"
+                ),
                 "snapshot_id": None,
                 "created_at": job["created_at"],
                 "updated_at": job["updated_at"],
@@ -1747,12 +1751,24 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
         if row["product_id"] in active_product_ids:
             continue
         detail = _loads(row["detail_json"], {})
+        # Never expose a historical row explicitly bound to a different account/wiki.
+        if detail.get("account_id") not in (None, "", account_id):
+            continue
+        if detail.get("wiki_id") not in (None, "", wiki_id):
+            continue
+        scoped = (
+            detail.get("account_id") == account_id
+            and detail.get("wiki_id") == wiki_id
+            and (detail.get("page_id") or detail.get("page_title"))
+        )
+        # Expose only minimal legacy metadata; do not treat this as verified evidence.
         entries.append(
             {
                 **dict(row),
+                "detail_json": "{}",
                 "source": "legacy_photo_backfill",
-                "migration_review": True,
-                "detail": detail,
+                "migration_review": not scoped,
+                "detail": {},
                 "job_id": None,
                 "page_title": str(detail.get("page_title") or ""),
                 "search": {

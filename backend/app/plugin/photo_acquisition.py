@@ -268,9 +268,23 @@ def public_job(job_id):
         return _public(_job(conn, job_id))
 
 
+def _search_progress(stages, complete):
+    """Distinguish a never-started search from incomplete exploration."""
+    if complete:
+        return "complete"
+    if any(
+        isinstance(stage, dict)
+        and (stage.get("performed") or stage.get("limited") or stage.get("queries"))
+        for stage in stages.values()
+    ):
+        return "partial"
+    return "not_started"
+
+
 def _public(row):
     selected = _loads(row["selected_json"], {})
     lock = _loads(row["lock_json"], {})
+    stages = _loads(row["stages_json"], {})
     return {
         "job_id": row["job_id"],
         "account_id": row["account_id"],
@@ -284,7 +298,8 @@ def _public(row):
         "result_revision_id": row["result_revision_id"],
         "search": {
             "complete": bool(row["search_complete"]),
-            "stages": _loads(row["stages_json"], {}),
+            "progress": _search_progress(stages, bool(row["search_complete"])),
+            "stages": stages,
         },
         "candidates": list(selected.get("candidates") or []),
         "selected": selected.get("selected"),
@@ -1682,6 +1697,102 @@ def overlay(owner, rows):
             }
         enriched.append({**row, **{key: extra.get(key) for key in keys}})
     return enriched
+
+
+def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
+    """Read current wiki image jobs alongside unbound legacy projection entries.
+
+    Pagination is applied AFTER combining both sources. Legacy entries remain
+    migration_review and cannot authorize a wiki write or candidate reuse.
+    """
+    if not account_id or not wiki_id:
+        raise ValueError("image_queue_scope_required")
+    from app.collection import dataset
+
+    with connect() as conn:
+        dataset._initialize(conn)
+        ensure(conn)
+        jobs = conn.execute(
+            """SELECT * FROM image_jobs
+               WHERE owner=? AND account_id=? AND wiki_id=?
+                 AND merged_into IS NULL AND reflect_status != 'verified'
+               ORDER BY updated_at, job_id""",
+            (owner, account_id, wiki_id),
+        ).fetchall()
+        legacy = conn.execute(
+            """SELECT * FROM photo_backfill
+               WHERE owner=? AND status='pending'
+               ORDER BY updated_at, product_id""",
+            (owner,),
+        ).fetchall()
+
+    active_product_ids = {row["product_id"] for row in jobs if row["product_id"]}
+    entries = []
+    for job in jobs:
+        item = _public(job)
+        entries.append(
+            {
+                **item,
+                "source": "image_jobs",
+                "status": "pending",
+                "reason": item["failure_reason"] or "representative_photo_unavailable",
+                "snapshot_id": None,
+                "created_at": job["created_at"],
+                "updated_at": job["updated_at"],
+                "detail": {},
+            }
+        )
+
+    for row in legacy:
+        if row["product_id"] in active_product_ids:
+            continue
+        detail = _loads(row["detail_json"], {})
+        entries.append(
+            {
+                **dict(row),
+                "source": "legacy_photo_backfill",
+                "migration_review": True,
+                "detail": detail,
+                "job_id": None,
+                "page_title": str(detail.get("page_title") or ""),
+                "search": {
+                    "complete": False,
+                    "progress": "not_started",
+                    "stages": empty_stages(),
+                },
+                "candidates": [],
+                "failure_reason": row["reason"] or "search_not_performed",
+                "match_status": "needs_review",
+                "rights_status": "needs_review",
+                "attempts": 0,
+                "next_retry_at": None,
+                "locked": False,
+                "wiki_filename": "",
+                "file_status": "",
+                "upload_status": "",
+                "reflect_status": "",
+            }
+        )
+    entries.sort(
+        key=lambda item: (
+            item["updated_at"],
+            item["page_title"] or item["product_id"] or "",
+            item.get("job_id") or "",
+        )
+    )
+    counts = {
+        "image_jobs": sum(item["source"] == "image_jobs" for item in entries),
+        "legacy_photo_backfill": sum(
+            item["source"] == "legacy_photo_backfill" for item in entries
+        ),
+    }
+    return {
+        "items": entries[offset : offset + limit],
+        "total": len(entries),
+        "offset": offset,
+        "limit": limit,
+        "source_counts": counts,
+    }
 
 
 def canonical_manifest(manifest):

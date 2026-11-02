@@ -215,19 +215,31 @@ def register_tools(mcp):
         )
 
     @mcp.tool(title="Read representative-photo backfill queue", annotations=adapter.READ_ONLY)
-    def get_photo_backfill(limit: int = 20, offset: int = 0) -> dict:
-        """Read this account's missing-photo tasks; publication is independent.
+    def get_photo_backfill(
+        limit: int = 20, offset: int = 0, include_image_jobs: bool = False
+    ) -> dict:
+        """Read missing-photo tasks for this connected account and wiki.
 
-        Existing queue fields stay. Each item also includes search stages, candidates,
-        match/rights judgments, failure_reason, attempts and next_retry_at.
-        Use normal prepare/submit with persisted publication intent to fill a verified
-        image. Do not directly edit pages or reset publication checkpoints.
+        By default preserve the legacy projection response. Set
+        include_image_jobs=True to include current image_jobs tasks, such as SFX
+        articles, and explicitly mark unbound legacy rows for migration review.
+        A pending image job is never proof of reusable image rights.
         """
         from app.collection import dataset
+        from app.plugin import photo_acquisition
 
         session = adapter._session()
         if not 1 <= limit <= 100 or offset < 0:
             raise ValueError("invalid_backfill_pagination")
+        if include_image_jobs:
+            principal = adapter._draft_principal(session)
+            return photo_acquisition.list_missing_photo_tasks(
+                session.username,
+                principal.account_id,
+                principal.wiki_id,
+                limit=limit,
+                offset=offset,
+            )
         return {"items": dataset.photo_backfill(session.username, limit=limit, offset=offset)}
 
     @mcp.tool(title="Start a Work run", annotations=adapter.WRITE_NEW)

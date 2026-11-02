@@ -3,8 +3,11 @@
 import json
 
 from app.collection import dataset
+from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import photo_acquisition as photos
+from app.plugin import store
 from app.storage.pipeline import connect
+from tests.test_draft_publication import PRINCIPAL
 
 
 def test_image_jobs_are_visible_without_dataset_snapshot():
@@ -383,3 +386,318 @@ def test_fetched_official_page_is_partial_until_every_stage_finishes():
     assert job["failure_reason"] != "search_not_performed"
     assert job["search"]["executed_urls"] == ["https://maker.example/sp750"]
     assert "commons_external" in job["search"]["pending_stages"]
+
+
+def test_completed_job_must_suppress_its_pending_legacy_projection():
+    with connect() as c:
+        dataset._initialize(c)
+        photos.ensure(c)
+        jid = photos._insert_job(
+            c,
+            account_id="a",
+            wiki_id="w",
+            owner="alice",
+            key="page:7",
+            product_id="psu:x",
+            title="Done",
+            page_id=7,
+            review=0,
+            created_at=1.0,
+        )
+        c.execute(
+            "update image_jobs set reflect_status='verified',wiki_filename='Done.png' where job_id=?",
+            (jid,),
+        )
+        c.execute(
+            "insert into photo_backfill values (?,?,?,?,?,?,?,?)",
+            (
+                "alice",
+                "psu:x",
+                "s",
+                "pending",
+                "old",
+                json.dumps({"account_id": "a", "wiki_id": "w", "page_id": 7, "page_title": "Done"}),
+                1.0,
+                1.0,
+            ),
+        )
+    result = photos.list_missing_photo_tasks("alice", "a", "w")
+    assert result["total"] == 0, result
+
+
+def test_queue_read_must_not_create_schema():
+    with connect() as c:
+        before = list(c.execute("select name from sqlite_master where type='table'"))
+    photos.list_missing_photo_tasks("alice", "a", "w")
+    with connect() as c:
+        after = list(c.execute("select name from sqlite_master where type='table'"))
+    assert before == after, "read created tables: " + str(
+        set(map(tuple, after)) - set(map(tuple, before))
+    )
+
+
+def test_queue_must_not_expose_foreign_candidate_inside_owned_job():
+    store.save_image_candidate(
+        {
+            "owner": "alice",
+            "product_id": "psu:maker:device",
+            "account_id": "foreign-account",
+            "wiki_id": "foreign-wiki",
+            "source_page_url": "https://foreign.example/private-source",
+            "image_url": "https://foreign.example/private-photo.png",
+            "match_evidence": "device",
+            "rights_holder": "Someone",
+            "reuse_basis": "unknown",
+            "review_status": "pending_review",
+            "status": "rights_review_required",
+            "rights_status": "needs_review",
+            "sha256": "f" * 64,
+        }
+    )
+    snapshot = PageSnapshot("Maker Device", False, None, None, "", "u", None, 0)
+    photos.open_for_document(
+        PRINCIPAL,
+        snapshot,
+        {
+            "category": "psu",
+            "manufacturer": "Maker",
+            "model": "Device",
+            "product_id": "psu:maker:device",
+        },
+    )
+    result = photos.list_missing_photo_tasks("alice", PRINCIPAL.account_id, PRINCIPAL.wiki_id)
+    assert "foreign.example" not in json.dumps(result), result
+
+
+def test_link_report_must_refresh_previously_unbound_candidate():
+    with connect() as c:
+        photos.ensure(c)
+        jid = photos._insert_job(
+            c,
+            account_id="a",
+            wiki_id="w",
+            owner="alice",
+            key="page:7",
+            product_id="psu:maker:device",
+            title="Maker Device",
+            page_id=7,
+            review=0,
+            created_at=1.0,
+        )
+        c.execute(
+            "update image_jobs set selected_json=? where job_id=?",
+            (
+                json.dumps(
+                    {
+                        "identity": {"model": "Device"},
+                        "candidates": [
+                            {
+                                "candidate_id": "old",
+                                "sha256": "a" * 64,
+                                "migration_review": True,
+                                "wiki_scoped": False,
+                                "rights_status": "needs_review",
+                            }
+                        ],
+                    }
+                ),
+                jid,
+            ),
+        )
+    store.save_image_candidate(
+        {
+            "candidate_id": "old",
+            "owner": "alice",
+            "product_id": "psu:maker:device",
+            "account_id": "a",
+            "wiki_id": "w",
+            "source_page_url": "https://source.example/device",
+            "image_url": "https://cdn.example/photo.png",
+            "match_evidence": "Device",
+            "rights_holder": "Photographer",
+            "reuse_basis": "CC BY 4.0",
+            "reuse_basis_type": "creative_commons",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "review_status": "reviewed",
+            "status": "validated",
+            "rights_status": "verified",
+            "match_status": "verified",
+            "sha256": "a" * 64,
+        }
+    )
+    result = photos.review_legacy_image_candidates("alice", "a", "w")
+    assert result["linked"] == 1
+    attached = photos.public_job(jid)["candidates"][0]
+    assert attached["wiki_scoped"] is True and attached["rights_status"] == "verified", attached
+
+    with connect() as conn:
+        before = tuple(
+            conn.execute(
+                "SELECT selected_json,updated_at FROM image_jobs WHERE job_id=?", (jid,)
+            ).fetchone()
+        )
+    assert photos.review_legacy_image_candidates("alice", "a", "w") == result
+    with connect() as conn:
+        after = tuple(
+            conn.execute(
+                "SELECT selected_json,updated_at FROM image_jobs WHERE job_id=?", (jid,)
+            ).fetchone()
+        )
+    assert before == after
+
+
+def test_queue_read_does_not_initialize_a_missing_database(monkeypatch, tmp_path):
+    from app.core.config import settings
+
+    path = tmp_path / "missing-directory" / "plugin.sqlite3"
+    monkeypatch.setattr(settings, "PLUGIN_DB_PATH", str(path))
+    assert photos.list_missing_photo_tasks("alice", "a", "w")["total"] == 0
+    assert dataset.photo_backfill("alice") == []
+    assert not path.parent.exists()
+
+
+def test_read_filters_foreign_snapshots_already_stored_in_job():
+    candidate = store.save_image_candidate(
+        {
+            "owner": "alice",
+            "product_id": "psu:maker:device",
+            "account_id": "other",
+            "wiki_id": "other",
+            "source_page_url": "https://foreign.example/source",
+            "image_url": "https://foreign.example/photo",
+            "match_evidence": "device",
+            "rights_holder": "Someone",
+            "reuse_basis": "unknown",
+            "review_status": "pending_review",
+            "status": "rights_review_required",
+            "rights_status": "needs_review",
+            "sha256": "f" * 64,
+        }
+    )
+    snapshot = PageSnapshot("Maker Device", False, None, None, "", "u", None, 0)
+    jid = photos.open_for_document(
+        PRINCIPAL, snapshot, {"category": "psu", "manufacturer": "Maker", "model": "Device"}
+    )
+    stale = {
+        "candidate_id": candidate["candidate_id"],
+        "image_url": candidate["image_url"],
+        "wiki_scoped": True,
+    }
+    with connect() as conn:
+        conn.execute(
+            "UPDATE image_jobs SET selected_json=? WHERE job_id=?",
+            (json.dumps({"candidates": [stale], "selected": stale}), jid),
+        )
+        before = conn.execute(
+            "SELECT selected_json FROM image_jobs WHERE job_id=?", (jid,)
+        ).fetchone()[0]
+    result = photos.list_missing_photo_tasks("alice", PRINCIPAL.account_id, PRINCIPAL.wiki_id)
+    assert result["items"][0]["candidates"] == []
+    assert result["items"][0]["selected"] is None
+    with connect() as conn:
+        assert (
+            conn.execute("SELECT selected_json FROM image_jobs WHERE job_id=?", (jid,)).fetchone()[
+                0
+            ]
+            == before
+        )
+
+
+def test_completed_product_does_not_hide_a_different_document():
+    with connect() as conn:
+        dataset._initialize(conn)
+        jid = photos._insert_job(
+            conn,
+            account_id="a",
+            wiki_id="w",
+            owner="alice",
+            key="page:7",
+            product_id="psu:x",
+            title="Done",
+            page_id=7,
+            review=0,
+            created_at=1.0,
+        )
+        conn.execute("UPDATE image_jobs SET reflect_status='verified' WHERE job_id=?", (jid,))
+        conn.execute(
+            "INSERT INTO photo_backfill VALUES (?,?,?,?,?,?,?,?)",
+            (
+                "alice",
+                "psu:x",
+                "s",
+                "pending",
+                "old",
+                json.dumps(
+                    {
+                        "account_id": "a",
+                        "wiki_id": "w",
+                        "page_id": 8,
+                        "page_title": "Another document",
+                    }
+                ),
+                1.0,
+                1.0,
+            ),
+        )
+    result = photos.list_missing_photo_tasks("alice", "a", "w")
+    assert result["total"] == 1
+    assert result["items"][0]["page_title"] == "Another document"
+
+
+def test_read_connection_enforces_query_only_and_does_not_initialize(monkeypatch):
+    import sqlite3
+
+    import pytest
+
+    from app.storage.pipeline import read_connection
+
+    with connect() as conn:
+        dataset._initialize(conn)
+
+    def initialize_would_write(*args, **kwargs):
+        raise AssertionError("a queue read attempted initialization")
+
+    monkeypatch.setattr(dataset, "_initialize", initialize_would_write)
+    monkeypatch.setattr(photos, "ensure", initialize_would_write)
+    with read_connection() as conn:
+        assert conn.execute("PRAGMA query_only").fetchone()[0] == 1
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            conn.execute("CREATE TABLE forbidden_write (id INTEGER)")
+    assert photos.list_missing_photo_tasks("alice", "a", "w")["total"] == 0
+    assert dataset.photo_backfill("alice") == []
+
+
+def test_newer_observed_absence_is_not_hidden_by_old_completion():
+    with connect() as conn:
+        dataset._initialize(conn)
+        jid = photos._insert_job(
+            conn,
+            account_id="a",
+            wiki_id="w",
+            owner="alice",
+            key="page:7",
+            product_id="psu:x",
+            title="Done",
+            page_id=7,
+            review=0,
+            created_at=1.0,
+        )
+        conn.execute(
+            "UPDATE image_jobs SET reflect_status='verified',result_revision_id=8 WHERE job_id=?",
+            (jid,),
+        )
+        detail = {
+            "account_id": "a",
+            "wiki_id": "w",
+            "page_id": 7,
+            "page_title": "Done",
+            "checked_revision_id": 9,
+            "absence_verified": True,
+        }
+        conn.execute(
+            "INSERT INTO photo_backfill VALUES (?,?,?,?,?,?,?,?)",
+            ("alice", "psu:x", "s", "pending", "photo_removed", json.dumps(detail), 1.0, 2.0),
+        )
+    result = photos.list_missing_photo_tasks("alice", "a", "w")
+    assert result["total"] == 1
+    assert result["items"][0]["reason"] == "photo_removed"

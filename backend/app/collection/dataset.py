@@ -16,7 +16,7 @@ from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from app.storage.pipeline import connect
+from app.storage.pipeline import connect, read_connection
 
 _TABLES = (
     """CREATE TABLE IF NOT EXISTS dataset_snapshots (
@@ -351,8 +351,14 @@ def repair_photo_backfill(owner, *, dry_run=False):
 def photo_backfill(owner, *, limit=100, offset=0, status="pending"):
     if status not in {"pending", "complete"}:
         raise ValueError("invalid_backfill_status")
-    with connect() as conn:
-        _initialize(conn)
+    with read_connection() as conn:
+        if (
+            conn is None
+            or not conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='photo_backfill'"
+            ).fetchone()
+        ):
+            return []
         rows = conn.execute(
             "SELECT * FROM photo_backfill WHERE owner=? AND status=? ORDER BY updated_at, product_id LIMIT ? OFFSET ?",
             (owner, status, min(500, max(1, limit)), max(0, offset)),

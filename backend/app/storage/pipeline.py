@@ -270,6 +270,22 @@ def initialize(conn):
 
 
 @contextmanager
+def read_connection():
+    """Open an existing database without initialization, migrations or directory creation."""
+    path = Path(settings.PLUGIN_DB_PATH)
+    if not path.is_file():
+        yield None
+        return
+    conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA query_only=ON")
+        yield conn
+    finally:
+        conn.close()
+
+
+@contextmanager
 def connect():
     path = settings.PLUGIN_DB_PATH
     if path != ":memory:":

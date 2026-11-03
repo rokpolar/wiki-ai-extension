@@ -453,6 +453,8 @@ def identity_from(product, title=""):
         "variant": str(product.get("variant") or ""),
         "color": str(product.get("color") or ""),
         "output": str(product.get("output") or product.get("watt") or ""),
+        "series": str(product.get("series") or ""),
+        "generation": str(product.get("generation") or ""),
         "title": title or "",
     }
 
@@ -513,7 +515,7 @@ def _conflicts(left, right):
     return bool(wanted and seen and wanted.isdisjoint(seen))
 
 
-def judge_product_match(identity, observed):
+def _judge_product_match(identity, observed):
     observed = _clean_observed(observed)
     observed.pop("identity", None)
     caption = str(observed.get("caption") or "")
@@ -601,6 +603,39 @@ def judge_product_match(identity, observed):
         "match_status": "needs_review",
         "failure_reason": "",
         "evidence": evidence or "이미지별 연결 근거가 부족합니다.",
+    }
+
+
+def judge_product_match(identity, observed):
+    from app.plugin.image_evaluation import identity_constraints
+
+    legacy = _judge_product_match(identity, observed)
+    constraint = identity_constraints(identity, observed)
+    if constraint and constraint[0] == "needs_review" and legacy["match_status"] == "rejected":
+        return {**legacy, "reason_code": "model_mismatch", "comparisons": constraint[2]}
+    if constraint:
+        status, reason, comparisons = constraint
+        return {
+            "match_status": status,
+            "failure_reason": "model_mismatch" if status == "rejected" else "",
+            "reason_code": reason,
+            "comparisons": comparisons,
+            "evidence": str(observed.get("caption") or "")[:240],
+        }
+    result = legacy
+    return {
+        **result,
+        "reason_code": "exact_model"
+        if result["match_status"] == "verified"
+        else "identity_unconfirmed",
+        "comparisons": [
+            {
+                "field": "model",
+                "expected": identity.get("model_number") or identity.get("model"),
+                "observed": observed.get("models") or [],
+                "caption": str(observed.get("caption") or "")[:500],
+            }
+        ],
     }
 
 
@@ -1022,6 +1057,19 @@ def _save_judgment(conn, row, observed, identity, stage):
         "quality_hints": observed.get("quality_hints") or [],
         "extraction_sources": observed.get("extraction_sources") or [],
     }
+    from app.plugin.image_evaluation import evaluate_candidate
+
+    candidate.update(
+        candidate_id="discovered_"
+        + _digest([row["job_id"], candidate["source_page_url"], candidate["image_url"]])[:24],
+        product_id=row["product_id"],
+        source_type=stage,
+        product_match=match,
+        rights_validation=rights,
+        status="needs_review",
+        selection_reason="Independent file, product and rights gates required",
+    )
+    candidate["quality_score"] = evaluate_candidate(candidate)
     previous = selected.get("selected")
     if not previous:
         previous = next(
@@ -1076,13 +1124,16 @@ def _save_judgment(conn, row, observed, identity, stage):
         != (candidate["image_url"], candidate["source_page_url"])
     ]
     retained.append(candidate)
-    selected["candidates"] = retained
+    selected["candidates"] = sorted(retained, key=lambda item: -(item.get("quality_score") or 0))
     acceptable = (
         match["match_status"] == "verified"
         and rights["rights_status"] == "verified"
         and file_status in {"verified", "ready"}
     )
-    if acceptable:
+    if acceptable and (
+        not selected.get("selected")
+        or candidate["quality_score"] >= (selected["selected"].get("quality_score") or 0)
+    ):
         selected["selected"] = candidate
         filename = observed.get("filename") or row["wiki_filename"]
         match_status, rights_status = "verified", "verified"

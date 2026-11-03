@@ -13,7 +13,7 @@
 | C | `feat/image-rights-evidence` | [#32](https://github.com/rokpolar/wiki-ai-extension/pull/32) | Commons API·서면 증거·관리자 승인·취소 이력 |
 | D | `refactor/image-backfill-state-machine` | [#33](https://github.com/rokpolar/wiki-ai-extension/pull/33) | 상태·lease·중단 이력·백오프·마이그레이션 Dry Run/백업 |
 | E | `feat/image-source-adapters` | [#34](https://github.com/rokpolar/wiki-ai-extension/pull/34) | 제조사 Adapter·MCP/CLI 관리·계정별 지표 |
-| F | `test/image-upload-e2e` | 제출 후 PR Checks 참조 | Mock E2E·응답 유실/설명 실패 복구·Wiki SHA·빈 필드 보존 |
+| F | `test/image-upload-e2e` | [#35](https://github.com/rokpolar/wiki-ai-extension/pull/35) | Mock E2E·응답 유실/설명 실패 복구·Wiki SHA·빈 필드 보존 |
 
 A는 main을 대상으로 하며 B→C→D→E→F 순서로 앞선 브랜치를 대상으로 한다.
 자동 병합과 운영 배포는 하지 않았다. F에는 E2E에서 발견한 업로드 복구·승인 재확인·

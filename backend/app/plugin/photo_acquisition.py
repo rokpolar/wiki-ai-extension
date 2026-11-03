@@ -277,9 +277,25 @@ def job_identity(job_id, owner, account_id="", wiki_id="", product_id=""):
 
 
 def public_job(job_id):
+    from app.plugin.image_authority import current_review
+    from app.plugin.image_job_runtime import run_history, state_view
+    from app.plugin.principal import DraftPrincipal
+
     with connect() as conn:
         ensure(conn)
-        return _public(_job(conn, job_id))
+        job = _public(_job(conn, job_id))
+    principal = DraftPrincipal(job["owner"], job["wiki_id"], 0, job["account_id"])
+    approved = bool(current_review(principal, job.get("selected") or {}))
+    history = run_history(principal, job_id)
+    return {
+        **job,
+        "processing_status": state_view(job, approved=approved),
+        "administrator_approved": approved,
+        "last_run_at": history[-1]["started_at"] if history else None,
+        "last_failure_reason": history[-1]["error_code"]
+        if history and history[-1]["error_code"]
+        else job["last_failure_reason"],
+    }
 
 
 def _search_progress(stages, complete):
@@ -343,7 +359,11 @@ def _public(row):
         "file_status": row["file_status"],
         "upload_status": row["upload_status"],
         "reflect_status": row["reflect_status"],
-        "failure_reason": row["failure_reason"],
+        "failure_reason": ""
+        if row["failure_reason"] == "search_not_performed"
+        and _search_progress(stages, row["search_complete"]) != "not_started"
+        else row["failure_reason"],
+        "last_failure_reason": row["failure_reason"],
         "attempts": row["attempts"],
         "next_retry_at": row["next_retry_at"],
         "locked": bool(lock.get("until") and lock["until"] > _now()),
@@ -856,11 +876,9 @@ def _failure_for(match, rights, file_status, upload_status, search_complete, sel
 
 
 def _schedule(reason, attempts, now):
-    if reason in HOLD_FAILURES:
-        return None
-    if reason in {"source_unavailable", "upload_failed"}:
-        return now + settings.PHOTO_BACKFILL_RETRY_SEC
-    return None
+    from app.plugin.image_job_runtime import retry_policy
+
+    return retry_policy(reason, attempts, now=now)["next_retry_at"]
 
 
 def open_for_document(principal, snapshot, product):
@@ -1030,6 +1048,9 @@ def _reuse_candidates(conn, row, selected):
 
 
 def _save_judgment(conn, row, observed, identity, stage):
+    from app.plugin.image_job_runtime import assert_active_lease
+
+    assert_active_lease()
     match = judge_product_match(identity, observed)
     rights = judge_rights({**observed, "source_kind": stage})
     candidate_id = (
@@ -1444,6 +1465,41 @@ def acquire(
     file_lookup=None,
     image_fetcher=None,
 ):
+    from app.plugin.image_job_runtime import ACTIVE_LEASE, begin, finish
+
+    run_id, token = begin(job_id)
+    context_token = ACTIVE_LEASE.set((job_id, token))
+    try:
+        result = _acquire(
+            job_id,
+            sources,
+            fetcher=fetcher,
+            identity=identity,
+            upload=upload,
+            uploader=uploader,
+            file_lookup=file_lookup,
+            image_fetcher=image_fetcher,
+        )
+    except Exception as exc:
+        finish(job_id, run_id, token, error=type(exc).__name__)
+        raise
+    finally:
+        ACTIVE_LEASE.reset(context_token)
+    finish(job_id, run_id, token, result)
+    return {**public_job(job_id), "operation_requests": result.get("operation_requests", 0)}
+
+
+def _acquire(
+    job_id,
+    sources,
+    *,
+    fetcher,
+    identity,
+    upload=False,
+    uploader=None,
+    file_lookup=None,
+    image_fetcher=None,
+):
     file_lookup = file_lookup or default_file_lookup
     image_fetcher = image_fetcher or _image_bytes
     sources = sources or []
@@ -1452,10 +1508,23 @@ def acquire(
         row = _job(conn, job_id)
         stages = _loads(row["stages_json"], empty_stages())
         downloaded = 0
+        budget = Budget(settings.PHOTO_ACQUIRE_MAX_REQUESTS, settings.PHOTO_ACQUIRE_TIMEOUT_SEC)
+        image_cache = {}
+        raw_image_fetcher = image_fetcher
+
+        def cached_fetch(url):
+            if url not in image_cache:
+                image_cache[url] = raw_image_fetcher(url)
+            return image_cache[url]
+
+        image_fetcher = cached_fetch
         for source in sources:
             if not isinstance(source, dict) or not str(source.get("url") or "").strip():
                 continue
             kind = source.get("kind") if source.get("kind") in STAGES else "commons_external"
+            if not budget.allow():
+                stages[kind]["limited"] = True
+                continue
             try:
                 fetched = fetcher(str(source["url"]))
             except (OSError, TimeoutError, ConnectionError, ValueError):
@@ -1476,6 +1545,9 @@ def acquire(
             if len(observations) > remaining:
                 stages[kind]["limited"] = True
             for observed in observations[:remaining]:
+                if observed["image_url"] not in image_cache and not budget.allow():
+                    stages[kind]["limited"] = True
+                    break
                 observed["source_kind"] = kind
                 _validate_observation(observed, image_fetcher)
                 downloaded += 1
@@ -1505,6 +1577,9 @@ def acquire(
         upload_status = row["upload_status"]
         filename = row["wiki_filename"]
         if upload:
+            from app.plugin.image_job_runtime import assert_active_lease
+
+            assert_active_lease()
             if (
                 not selected
                 or selected["match_status"] != "verified"
@@ -1554,13 +1629,16 @@ def acquire(
                 file_status,
                 filename,
                 reason,
-                1 if upload else 0,
-                _schedule(reason, row["attempts"] + (1 if upload else 0), _now()),
+                0,
+                _schedule(reason, row["attempts"], _now()),
                 _now(),
                 job_id,
             ),
         )
-    return public_job(job_id)
+    return {
+        **public_job(job_id),
+        "operation_requests": settings.PHOTO_ACQUIRE_MAX_REQUESTS - budget.left,
+    }
 
 
 def record_intent(principal, prepared, submission_id, candidate):
@@ -1885,32 +1963,39 @@ def _attach_verified_candidate(conn, row, job):
     return encoded
 
 
-def review_legacy_image_candidates(owner, account_id, wiki_id):
+def review_legacy_image_candidates(owner, account_id, wiki_id, *, dry_run=False):
     """Classify stored candidates without deleting them or assigning a wiki."""
     if not owner or not account_id or not wiki_id:
         raise ValueError("image_queue_scope_required")
     counts = {"linked": 0, "migration_review": 0, "rejected": 0, "unresolved": 0}
-    with connect() as conn:
-        ensure(conn)
+    with read_connection() if dry_run else connect() as conn:
+        if conn is None:
+            return {**counts, "total": 0}
+        if not dry_run:
+            ensure(conn)
         tables = {
             item[0] for item in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
         if "image_candidates" not in tables:
             return {**counts, "total": 0}
-        jobs = [
-            dict(row)
-            for row in conn.execute(
-                "SELECT * FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=?",
-                (owner, account_id, wiki_id),
-            )
-        ]
+        jobs = (
+            [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT * FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=?",
+                    (owner, account_id, wiki_id),
+                )
+            ]
+            if "image_jobs" in tables
+            else []
+        )
         rows = conn.execute(
             "SELECT * FROM image_candidates WHERE owner=?",
             (owner,),
         ).fetchall()
         for row in rows:
             outcome, job = _candidate_disposition(row, jobs, account_id, wiki_id)
-            if outcome == "linked" and job is not None:
+            if outcome == "linked" and job is not None and not dry_run:
                 updated = _attach_verified_candidate(conn, row, job)
                 if updated:
                     job["selected_json"] = updated

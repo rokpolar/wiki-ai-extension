@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     # prepare_document의 기존 위키 파일 확인. 제한은 탐색 완료가 아니다.
     PHOTO_PREPARE_MAX_LOOKUPS: int = 3
     PHOTO_PREPARE_TIMEOUT_SEC: float = 5
+    PHOTO_MIN_LONG_EDGE: int = Field(default=600, ge=1)
+    PHOTO_MIN_SHORT_EDGE: int = Field(default=300, ge=1)
+    PHOTO_MAX_ASPECT_RATIO: float = Field(default=5.0, ge=1)
+    PHOTO_MAX_CANDIDATES: int = Field(default=20, ge=1, le=100)
     PHOTO_BACKFILL_BATCH: int = 5
     PHOTO_BACKFILL_RETRY_SEC: int = 3600
     # SFF 제품 후보 수집 (기본 꺼짐). 기간·요청량은 운영에서 조정한다.

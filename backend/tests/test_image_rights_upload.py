@@ -51,7 +51,7 @@ def _source(kwargs, *, statement=None):
 
 def _register(monkeypatch, kwargs=None, source=None, content=None):
     kwargs = kwargs or _cc_kwargs()
-    content = content or png(3, 5)
+    content = content or png(640, 480)
     monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, content))
     monkeypatch.setattr(
         image_rights,
@@ -93,7 +93,7 @@ def test_published_image_specific_grants_verify(monkeypatch, kind, name, url):
     row = _register(monkeypatch, kwargs, _source(kwargs, statement=kwargs["reuse_basis"]))
     assert row["rights_status"] == "verified"
     assert row["status"] == "validated"
-    assert row["sha256"] == hashlib.sha256(png(3, 5)).hexdigest()
+    assert row["sha256"] == hashlib.sha256(png(640, 480)).hexdigest()
 
 
 @pytest.mark.parametrize(
@@ -148,7 +148,7 @@ def test_footer_license_does_not_cover_unrelated_image(monkeypatch):
 def test_verified_upload_never_calls_elicitation(monkeypatch, ctx):
     _stub_tool_auth(monkeypatch)
     row = _register(monkeypatch)
-    _verified(monkeypatch)
+    _verified(monkeypatch, width=640, height=480)
     calls = []
 
     def upload(payload, **kw):
@@ -204,7 +204,7 @@ def test_owner_boundary_and_rate_limit(monkeypatch):
         _upload(row)
 
 
-@pytest.mark.parametrize("content", [png(4, 5), b"<html>not an image</html>"])
+@pytest.mark.parametrize("content", [png(641, 480), b"<html>not an image</html>"])
 def test_changed_or_invalid_bytes_never_upload(monkeypatch, content):
     _stub_tool_auth(monkeypatch)
     row = _register(monkeypatch)
@@ -272,7 +272,7 @@ def _provenance_upload(monkeypatch, *, duplicate=False, failure=False):
 
     monkeypatch.setattr(uploads, "update_page", edit)
     payload = {
-        "base64": base64.b64encode(png(3, 5)).decode(),
+        "base64": base64.b64encode(png(640, 480)).decode(),
         "mime": "image/png",
         "filename": "T1.png",
     }
@@ -312,7 +312,7 @@ def test_provenance_failure_reports_file_partial_success(monkeypatch):
     assert result["filename"] == "New.png"
     assert result["provenance_status"] == "failed"
     monkeypatch.setattr(photo_flow, "upload_representative_image", lambda *a, **kw: result)
-    _verified(monkeypatch)
+    _verified(monkeypatch, width=640, height=480)
     report = photo_flow.upload_and_verify({}, {})
     assert report["status"] == "failed"
     assert report["error_code"] == "provenance_write_failed"
@@ -398,7 +398,7 @@ def test_rights_information_elicitation_is_optional_and_not_confirmation(monkeyp
 
 def _edit(monkeypatch, *, old_photo="", conflict=False, lose_reference=False):
     _stub_tool_auth(monkeypatch)
-    _verified(monkeypatch)
+    _verified(monkeypatch, width=640, height=480)
     old = "{{Case\n|이름=T1\n|사진=" + old_photo + "\n}}\n== 개요 ==\nT1 제품이다."
     current = PageSnapshot("T1", True, 2 if conflict else 1, "t", old, "u")
     states = [current]
@@ -505,7 +505,7 @@ def test_insufficient_upload_permission_is_classified(monkeypatch):
 
 def test_successful_combined_upload_description_does_not_edit_twice(monkeypatch):
     row = _register(monkeypatch)
-    content = png(3, 5)
+    content = png(640, 480)
     description = uploads.provenance_wikitext("T1", row, content)
     site = MagicMock()
     site.upload.return_value = {"result": "Success", "filename": "New.png"}
@@ -650,7 +650,7 @@ def test_real_tklab_webp_regression_registers_and_uploads_without_elicitation(mo
 
 def test_namespaced_template_does_not_bypass_human_photo_preservation(monkeypatch):
     _stub_tool_auth(monkeypatch)
-    _verified(monkeypatch)
+    _verified(monkeypatch, width=640, height=480)
     monkeypatch.setattr(
         tools,
         "get_page_snapshot",
@@ -672,7 +672,7 @@ def test_namespaced_template_does_not_bypass_human_photo_preservation(monkeypatc
 
 def test_custom_template_photo_parameter_is_preserved(monkeypatch):
     _stub_tool_auth(monkeypatch)
-    _verified(monkeypatch)
+    _verified(monkeypatch, width=640, height=480)
     monkeypatch.setattr(
         tools,
         "get_page_snapshot",

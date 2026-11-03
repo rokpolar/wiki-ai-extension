@@ -1,4 +1,4 @@
-"""테스트용 이미지 바이트. 헤더와 종료 구조가 온전하다."""
+"""테스트용 이미지 바이트. PNG는 직접 만들고 JPEG·GIF는 Pillow로 인코딩한다."""
 
 import struct
 import zlib
@@ -19,9 +19,20 @@ def png(width: int = 2, height: int = 2) -> bytes:
 
 
 def jpeg(width: int = 4, height: int = 3) -> bytes:
-    sof = b"\x08" + struct.pack(">HH", height, width) + b"\x01\x01\x11\x00"
-    return b"\xff\xd8" + b"\xff\xc0" + struct.pack(">H", len(sof) + 2) + sof + b"\xff\xd9"
+    from io import BytesIO
+
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", (width, height), (255, 0, 0)).save(buffer, format="JPEG")
+    return buffer.getvalue()
 
 
 def gif(width: int = 1, height: int = 1) -> bytes:
-    return b"GIF89a" + struct.pack("<HH", width, height) + b"\x00\x00\x00" + b"\x3b"
+    from io import BytesIO
+
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", (width, height), (0, 0, 255)).save(buffer, format="GIF")
+    return buffer.getvalue()

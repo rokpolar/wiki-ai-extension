@@ -1,0 +1,261 @@
+{
+  "description": "Public product URLs from read-only SFFWiki queue on 2026-11-02. Defect HTTP/dimension expectations are the reported incident observations, not fresh network verification. Tests use controlled synthetic HTML/bytes; no manufacturer photograph is redistributed.",
+  "cases": [
+    {
+      "product_id": "psu:seasonic:focusspx2021750w",
+      "title": "Seasonic FOCUS SPX (2021) 750W",
+      "source_page_url": "https://seasonic.com/focus-spx-2021/",
+      "image_url": "https://seasonic.com/wp-content/uploads/2026/04/Focus_V5_Angles_GX_PX_0001-300x222.webp",
+      "caption": "출력·등급·세대가 이미지 설명과 다릅니다. FOCUS Series FOCUS PX ATX 3.1 v5 New 1000 W 850 W FOCUS PX White ATX 3.1 v5 New 1000 W 850 W FOCUS GX ATX 3.1 v5 New 1000 W 850 W 750 W FOCUS GX ATX 3.1 White v5 New 1000 W 850 W 750 W FOCUS GX ATX 3.1 SAKURA New 1000 W FOCUS GX ATX 3.1 100",
+      "defect": "model_mismatch"
+    },
+    {
+      "product_id": "psu:seasonic:focusspx2021650w",
+      "title": "Seasonic FOCUS SPX (2021) 650W",
+      "source_page_url": "https://seasonic.com/focus-spx-2021/",
+      "image_url": "https://seasonic.com/wp-content/uploads/2024/04/ATX3-PRIME-TX-1600-1300-PX-1600-back-panel-angled-300x222.webp",
+      "caption": "출력·등급·세대가 이미지 설명과 다릅니다. PRIME Series PRIME TX ATX 3.1 1600 W 1300 W PRIME PX ATX 3.1 2200 W 1600 W PRIME FANLESS TX 700 W 600 W PRIME FANLESS PX 500 W 450 W All Products from PRIME Series",
+      "defect": "model_mismatch"
+    },
+    {
+      "product_id": "psu:seasonic:focussgx2021750w",
+      "title": "Seasonic FOCUS SGX (2021) 750W",
+      "source_page_url": "https://seasonic.com/focus-sgx-2021/",
+      "image_url": "https://seasonic.com/wp-content/uploads/2026/04/Focus_V5_Angles_GX_PX_0001-300x222.webp",
+      "caption": "출력·등급·세대가 이미지 설명과 다릅니다. FOCUS Series FOCUS PX ATX 3.1 v5 New 1000 W 850 W FOCUS PX White ATX 3.1 v5 New 1000 W 850 W FOCUS GX ATX 3.1 v5 New 1000 W 850 W 750 W FOCUS GX ATX 3.1 White v5 New 1000 W 850 W 750 W FOCUS GX ATX 3.1 SAKURA New 1000 W FOCUS GX ATX 3.1 100",
+      "defect": "model_mismatch"
+    },
+    {
+      "product_id": "psu:seasonic:focussgx2021650w",
+      "title": "Seasonic FOCUS SGX (2021) 650W",
+      "source_page_url": "https://seasonic.com/focus-sgx-2021/",
+      "image_url": "https://seasonic.com/wp-content/uploads/2024/04/ATX3-PRIME-TX-1600-1300-PX-1600-back-panel-angled-300x222.webp",
+      "caption": "출력·등급·세대가 이미지 설명과 다릅니다. PRIME Series PRIME TX ATX 3.1 1600 W 1300 W PRIME PX ATX 3.1 2200 W 1600 W PRIME FANLESS TX 700 W 600 W PRIME FANLESS PX 500 W 450 W All Products from PRIME Series",
+      "defect": "model_mismatch"
+    },
+    {
+      "product_id": "psu:seasonic:focussgx2021550w",
+      "title": "Seasonic FOCUS SGX (2021) 550W",
+      "source_page_url": "https://seasonic.com/focus-sgx-2021/",
+      "image_url": "https://seasonic.com/wp-content/uploads/2024/04/ATX3-PRIME-TX-1600-1300-PX-1600-back-panel-angled-300x222.webp",
+      "caption": "출력·등급·세대가 이미지 설명과 다릅니다. PRIME Series PRIME TX ATX 3.1 1600 W 1300 W PRIME PX ATX 3.1 2200 W 1600 W PRIME FANLESS TX 700 W 600 W PRIME FANLESS PX 500 W 450 W All Products from PRIME Series",
+      "defect": "model_mismatch"
+    },
+    {
+      "product_id": "psu:coolermaster:vsfxgold850atx3.1",
+      "title": "Cooler Master V SFX Gold 850 ATX 3.1",
+      "source_page_url": "https://www.coolermaster.com/ko-kr/products/v-sfx-gold-850-atx-3-1.html",
+      "image_url": "https://www.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    },
+    {
+      "product_id": "psu:fsp:daggerpm850w",
+      "title": "FSP DAGGER PM 850W",
+      "source_page_url": "https://www.fsplifestyle.com/en/product/DAGGERPM850W.html",
+      "image_url": "https://www.fsplifestyle.com/en/upload/product/PIC26100000000014059_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:coolermaster:vsfxgold750atx3.1",
+      "title": "Cooler Master V SFX Gold 750 ATX 3.1",
+      "source_page_url": "https://sfcc.coolermaster.com/en-global/products/v-sfx-gold-750-atx-3-1.html",
+      "image_url": "https://sfcc.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    },
+    {
+      "product_id": "psu:fsp:daggerpro750w",
+      "title": "FSP DAGGER PRO 750W",
+      "source_page_url": "https://www.fsplifestyle.com/en/product/DAGGERPRO750W.html",
+      "image_url": "https://www.fsplifestyle.com/en/upload/product/PIC19400000000006816_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:fsp:daggerpro650w",
+      "title": "FSP DAGGER PRO 650W",
+      "source_page_url": "https://www.fsplifestyle.com/en/product/DAGGERPRO650W.html",
+      "image_url": "https://www.fsplifestyle.com/en/upload/product/PIC19400000000006810_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:fsp:daggerpm1000w",
+      "title": "FSP DAGGER PM 1000W",
+      "source_page_url": "https://www.fsplifestyle.com/kr/product/DAGGERPM1000W.html",
+      "image_url": "https://www.fsplifestyle.com/kr/upload/product/PIC26100000000014054_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:fsp:daggerpro550w",
+      "title": "FSP DAGGER PRO 550W",
+      "source_page_url": "https://www.fsplifestyle.com/en/product/DAGGERPRO550W.html",
+      "image_url": "https://www.fsplifestyle.com/en/upload/product/PIC19400000000006816_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:fsp:sfxpro350w",
+      "title": "FSP SFX PRO 350W",
+      "source_page_url": "https://www.fsplifestyle.com/en/product/SFXPro350W.html",
+      "image_url": "https://www.fsplifestyle.com/en/upload/product/PIC19700000000007164_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:fsp:sfxpro450w",
+      "title": "FSP SFX PRO 450W",
+      "source_page_url": "https://www.fsplifestyle.com/en/product/SFXPro450W.html",
+      "image_url": "https://www.fsplifestyle.com/en/upload/product/PIC19700000000007160_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:fsp:daggerproatx3.1750w",
+      "title": "FSP DAGGER PRO ATX 3.1 750W",
+      "source_page_url": "https://www.fsplifestyle.com/en/product/DAGGERPRO750W_12V2X6.html",
+      "image_url": "https://www.fsplifestyle.com/en/upload/product/PIC23a00000000011818_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:fsp:daggerpro12vo750w",
+      "title": "FSP DAGGER PRO 12VO 750W",
+      "source_page_url": "https://www.fsplifestyle.com/en/product/DAGGERPRO750W_12VO.html",
+      "image_url": "https://www.fsplifestyle.com/en/upload/product/PIC24500000000012348_240x240.jpg",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "http_not_found"
+    },
+    {
+      "product_id": "psu:silverstone:sx700g",
+      "title": "SilverStone SX700-G",
+      "source_page_url": "https://www.tekwind.co.jp/SilverStone/products/entry_14610.php",
+      "image_url": "https://www.tekwind.co.jp/_img/product/status02.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "status_icon"
+    },
+    {
+      "product_id": "psu:silverstone:sx650g",
+      "title": "SilverStone SX650-G",
+      "source_page_url": "https://www.tekwind.co.jp/SilverStone/products/entry_14501.php",
+      "image_url": "https://www.tekwind.co.jp/_img/product/status02.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "status_icon"
+    },
+    {
+      "product_id": "psu:silverstone:sx600g",
+      "title": "SilverStone SX600-G",
+      "source_page_url": "https://www.tekwind.co.jp/SilverStone/products/entry_14499.php",
+      "image_url": "https://www.tekwind.co.jp/_img/product/status02.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "status_icon"
+    },
+    {
+      "product_id": "psu:silverstone:st45sfg",
+      "title": "SilverStone ST45SF-G",
+      "source_page_url": "https://www.tekwind.co.jp/SilverStone/products/entry_14489.php",
+      "image_url": "https://www.tekwind.co.jp/_img/product/status02.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "status_icon"
+    },
+    {
+      "product_id": "psu:silverstone:sx300b",
+      "title": "SilverStone SX300-B",
+      "source_page_url": "https://www.tekwind.co.jp/SilverStone/products/entry_15010.php",
+      "image_url": "https://www.tekwind.co.jp/_img/product/status02.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "status_icon"
+    },
+    {
+      "product_id": "psu:coolermaster:vsfxplatinum1100atx3.1",
+      "title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+      "source_page_url": "https://www.coolermaster.com/en-global/products/v-sfx-platinum-1100-atx-3-1.html",
+      "image_url": "https://www.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    },
+    {
+      "product_id": "psu:coolermaster:vsfxplatinum1300230vatx3.1",
+      "title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+      "source_page_url": "https://www.coolermaster.com/ko-kr/products/v-sfx-platinum-1300-atx-3-1.html",
+      "image_url": "https://www.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    },
+    {
+      "product_id": "psu:phanteks:revoltsfx650wgold",
+      "title": "Phanteks Revolt SFX 650W Gold",
+      "source_page_url": "https://phanteks.com/eol/",
+      "image_url": "",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "missing_url"
+    },
+    {
+      "product_id": "psu:phanteks:revoltsfx750wgold",
+      "title": "Phanteks Revolt SFX 750W Gold",
+      "source_page_url": "https://phanteks.com/eol/",
+      "image_url": "",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "missing_url"
+    },
+    {
+      "product_id": "psu:evga:supernova450gm",
+      "title": "EVGA SuperNOVA 450 GM",
+      "source_page_url": "https://www.newegg.com/evga-supernova-450-gm-sfx-450-w-80-plus-gold-certified-power-supply-123-gm-0450-y1/p/N82E16817438151",
+      "image_url": "",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "missing_url"
+    },
+    {
+      "product_id": "psu:evga:supernova550gm",
+      "title": "EVGA SuperNOVA 550 GM",
+      "source_page_url": "https://www.newegg.com/evga-supernova-550-gm-sfx-550-w-80-plus-gold-certified-power-supply-123-gm-0550-y1/p/N82E16817438150",
+      "image_url": "",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "missing_url"
+    },
+    {
+      "product_id": "psu:coolermaster:v650sfxgold",
+      "title": "Cooler Master V650 SFX Gold",
+      "source_page_url": "https://www.coolermaster.com/en-global/products/v650-sfx-gold.html",
+      "image_url": "https://www.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    },
+    {
+      "product_id": "psu:coolermaster:v750sfxgold",
+      "title": "Cooler Master V750 SFX Gold",
+      "source_page_url": "https://www.coolermaster.com/ko-kr/products/v750-sfx-gold.html",
+      "image_url": "https://www.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    },
+    {
+      "product_id": "psu:coolermaster:vsfxplatinum1100atx3.0",
+      "title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+      "source_page_url": "https://www.coolermaster.com/en-global/products/v-sfx-platinum-1100.html",
+      "image_url": "https://www.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    },
+    {
+      "product_id": "psu:coolermaster:vsfxgold750atx3.0",
+      "title": "Cooler Master V SFX Gold 750 ATX 3.0",
+      "source_page_url": "https://www.coolermaster.com/en-global/products/v-sfx-gold-750-atx-3.html",
+      "image_url": "https://www.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    },
+    {
+      "product_id": "psu:coolermaster:v850sfxgold",
+      "title": "Cooler Master V850 SFX Gold",
+      "source_page_url": "https://www.coolermaster.com/ko-kr/products/v850-sfx-gold-white-edition.html",
+      "image_url": "https://www.coolermaster.com/on/demandware.static/Sites-coolermaster-one-Site/-/default/dw58dee249/images/1x1.gif",
+      "caption": "이미지별 연결 근거가 부족합니다.",
+      "defect": "tracking_pixel"
+    }
+  ]
+}

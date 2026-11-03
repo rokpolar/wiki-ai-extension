@@ -88,3 +88,38 @@ python -m app.cli.repair_photo_backfill --owner ACCOUNT --apply
 3. 계정·Wiki·대상 문서를 확정할 수 없는 행은 `photo_identity_review`에 남는지 확인한다.
 4. 서버 버전 `0.14.0`, 편집 정책 `2026-11-01.1`, Web 계약 `2026-11-01.1`과 도구 계약 hash를 확인한다.
 5. 연결된 계정의 실제 편집·업로드 권한을 확인한 뒤에만 `--apply`를 실행한다.
+
+## 다중 후보 추출과 파일 품질 검사
+
+제품 페이지에서 `src`, `srcset`, Lazy Loading, `picture/source`, Open Graph,
+JSON-LD Product.image, 원본 다운로드 링크를 각각 후보로 수집한다. 첫 이미지나
+페이지 전체 제품 설명을 후보의 제품 일치 근거로 사용하지 않는다. 동일 URL은
+출처 위치를 합치고, 파일·제품·권리는 각각 검사한다.
+
+파일은 기존 SSRF 방어 HTTP 계층으로 받은 뒤 Pillow로 구조 확인과 실제 디코딩을
+수행한다. 후보 등록과 업로드 직전 모두 같은 검사를 사용한다. 검사만 수행하며
+업로드할 원본을 리사이즈하거나 재인코딩하지 않는다.
+
+- `PHOTO_MIN_LONG_EDGE=600`, `PHOTO_MIN_SHORT_EDGE=300`: 대표 사진의 기본 최소 해상도.
+- `PHOTO_MAX_ASPECT_RATIO=5`: 검토가 필요한 가로·세로 비율의 경계.
+- `PHOTO_MAX_CANDIDATES=20`: 한 수집 호출에서 다운로드할 후보 상한. 초과하면 탐색은 `partial`이다.
+
+저해상도 실물 사진은 `low_resolution`으로 보존하고 업로드를 보류한다. 추적 픽셀,
+완전 투명 이미지, 손상된 파일은 실패로 기록한다. 일반 첨부 파일의 구조 검사에는
+대표 사진 최소 해상도를 적용하지 않는다. 저해상도 관리자 예외 승인은 후속 권한
+증거 PR에서 제공하며, 이 단계에서는 예외 없이 보류한다.
+
+기존 `status`와 `error_code`는 호환성을 유지한다. 상세 결과는 `file_validation`의
+`result`로 구분한다: `valid_image`, `low_resolution`, `placeholder_image`,
+`invalid_format`, `invalid_dimensions`, `http_not_found`, `download_failed`,
+`file_corrupted`, `image_changed`. HTTP 코드·선언 MIME·실제 MIME·최종 URL·리다이렉트·
+해상도·크기·해시·검증 시각을 함께 기록한다. SQLite에는 추가형
+`image_candidates.file_validation_json` 컬럼을 사용하며 기존 행의 판정을 추정하지 않는다.
+
+회귀 Fixture의 32개 제품 URL은 2026-11-02 큐 조회 결과다. HTTP 404 및 크기 기대값은
+보고된 장애 관찰에 기반한다. 테스트는 합성 HTML과 실제 디코딩 가능한 작은 파일로
+응답을 재현한다. 제조사 이미지 재배포나 현재 원격 URL 상태의 검증을 뜻하지 않는다.
+
+적용 전에 기존 SQLite backup API로 사본을 만들고, 사본에서 스키마 추가·전체 테스트를
+확인한다. 조회는 마이그레이션을 실행하지 않는다. 롤백 시 새 컬럼과 검사 이력을
+삭제하지 않으며, 이전 릴리스로 돌아간 동안 이미지 쓰기는 중지한다.

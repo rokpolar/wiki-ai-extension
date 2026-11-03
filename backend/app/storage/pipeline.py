@@ -219,6 +219,7 @@ CREATE INDEX IF NOT EXISTS work_recovery_item ON work_item_recoveries(item_id,re
 
 
 _IMAGE_COLUMNS = {
+    "file_validation_json": "TEXT NOT NULL DEFAULT '{}'",
     "reuse_basis_type": "TEXT NOT NULL DEFAULT 'unknown'",
     "license_name": "TEXT NOT NULL DEFAULT ''",
     "license_url": "TEXT NOT NULL DEFAULT ''",

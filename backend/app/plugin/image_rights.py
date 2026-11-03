@@ -99,6 +99,12 @@ def _commons_rights(record: dict, source_url: str, soup):
     pending = {"rights_status": "needs_review", "rights_evidence": ""}
     if not (_commons_file_page(record["source_page_url"]) and _commons_file_page(source_url)):
         return pending
+    if re.search(
+        r"license review (?:needed|pending|failed)|unreviewed|permission pending",
+        soup.get_text(" ", strip=True),
+        re.I,
+    ):
+        return pending
     target = _commons_original(record["image_url"])
     original = soup.select_one("#file.fullImageLink")
     content = soup.select_one("#mw-content-text")
@@ -145,7 +151,7 @@ def _commons_rights(record: dict, source_url: str, soup):
     if any(in_footer(block) or block.find("footer") for block in licences):
         return pending
     if re.search(
-        r"by-nc|non.?commercial|비상업|not licensed|재사용 금지",
+        r"by-nc|by-nd|no derivatives|non.?commercial|비상업|not licensed|재사용 금지",
         text
         + " "
         + " ".join(links)
@@ -223,7 +229,7 @@ def evaluate_document(record: dict, soup, source_url: str) -> dict:
             verified = False
             # Do not let a different basis label or a clipped quote bypass NC/restrictions.
             if re.search(
-                r"by-nc|non.?commercial|비상업|not licensed|재사용 금지",
+                r"by-nc|by-nd|no derivatives|non.?commercial|비상업|not licensed|재사용 금지",
                 text + " " + record.get("license_name", "") + " " + license_url,
                 re.I,
             ):
@@ -300,6 +306,12 @@ def assess_rights(record: dict) -> dict:
         raise ValueError("지원하지 않는 reuse_basis_type입니다.")
     if kind in {"unknown", "user_owned"}:
         return pending
+    if _commons_file_page(record.get("source_page_url", "")):
+        from app.plugin.commons_metadata import inspect_commons
+
+        api_result = inspect_commons(record, fetcher=fetch)
+        if api_result is not None:
+            return api_result
     try:
         with build_public_session() as session:
             source = fetch(record["source_page_url"], session=session, max_bytes=2 * 1024 * 1024)

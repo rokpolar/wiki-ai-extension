@@ -19,7 +19,7 @@ import mwparserfromhell
 from bs4 import BeautifulSoup
 
 from app.core.config import settings
-from app.plugin.photo_extract import extract_image_candidates
+from app.plugin.image_sources import extract_image_candidates
 from app.storage.pipeline import connect, read_connection
 
 PHOTO_PARAMS = ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일")
@@ -2083,9 +2083,24 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
 
         # Old jobs can retain snapshots of foreign or unbound candidates. Filter at read
         # time as well as ingestion; a stored wiki_scoped flag is not identity evidence.
-        def visible(candidate, product_id=job["product_id"]):
+        def visible(candidate, product_id=job["product_id"], scoped_job_id=job["job_id"]):
             if not isinstance(candidate, dict):
                 return False
+            if str(candidate.get("candidate_id") or "").startswith("discovered_"):
+                expected = (
+                    "discovered_"
+                    + _digest(
+                        [
+                            scoped_job_id,
+                            candidate.get("source_page_url") or "",
+                            candidate.get("image_url") or "",
+                        ]
+                    )[:24]
+                )
+                return (
+                    candidate["candidate_id"] == expected
+                    and candidate.get("product_id") == product_id
+                )
             if candidate.get("candidate_id"):
                 return (
                     bool(product_id)

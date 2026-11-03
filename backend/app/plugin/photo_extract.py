@@ -31,7 +31,16 @@ _CHROME_TOKENS = {
     "site-footer",
     "site-header",
 }
-_URL_ATTRS = ("src", "data-src", "data-original", "data-lazy-src")
+_URL_ATTRS = (
+    "src",
+    "data-src",
+    "data-original",
+    "data-lazy-src",
+    "data-zoom-image",
+    "data-large_image",
+    "data-full",
+    "data-image-url",
+)
 _SRCSET_ATTRS = ("srcset", "data-srcset", "data-lazy-srcset")
 _CREDIT = re.compile(
     r"(?:photo|photograph|image|picture)\s+by\s+(.+?)(?=\s+(?:cc\b|licensed\b|under\b)|$)",

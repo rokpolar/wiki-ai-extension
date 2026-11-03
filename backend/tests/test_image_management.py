@@ -1,0 +1,136 @@
+import json
+
+import pytest
+
+from app.core.config import settings
+from app.plugin import photo_acquisition as photos
+from app.plugin.image_management import job_detail, list_jobs, pipeline_metrics
+from app.plugin.image_sources import ADAPTERS, extract_image_candidates
+from app.plugin.principal import DraftPrincipal
+from app.storage.pipeline import connect
+from tests.test_photo_quality_pipeline import job, licensed_image
+
+P = DraftPrincipal("alice", "w", 1, "a")
+
+
+def test_all_manufacturers_have_generic_extraction_without_browser():
+    for host in [
+        "corsair.com",
+        "lian-li.com",
+        "seasonic.com",
+        "silverstonetek.com",
+        "coolermaster.com",
+        "fsplifestyle.com",
+        "evga.com",
+        "thermaltake.com",
+        "phanteks.com",
+        "nzxt.com",
+        "asrock.com",
+        "antec.com",
+    ]:
+        rows = extract_image_candidates(
+            '<img data-src="/product.png">', "https://" + host + "/", {}
+        )
+        assert len(rows) == 1
+        assert rows[0]["rights_holder"] == ""
+        assert rows[0]["reuse_basis_type"] == "unknown"
+
+
+def test_gallery_adapter_and_extensionless_original_remain_candidates():
+    html = '<div class="product-gallery"><img src="/thumb.jpg" data-zoom-image="/original?id=1"></div><img src="/other.png">'
+    rows = extract_image_candidates(html, "https://seasonic.com/", {})
+    assert len(rows) == 3
+    assert rows[0]["gallery_original"]
+    assert {r["image_url"] for r in rows} >= {"https://seasonic.com/original?id=1"}
+    assert not any(
+        adapter.supports("https://seasonic.com.attacker.example/") for adapter in ADAPTERS
+    )
+
+
+def test_read_only_missing_database_is_not_created(tmp_path, monkeypatch):
+    path = tmp_path / "absent.db"
+    monkeypatch.setattr(settings, "PLUGIN_DB_PATH", str(path))
+    assert list_jobs(P)["total"] == 0
+    assert pipeline_metrics(P)["average_acquisition_requests"] is None
+    assert not path.exists()
+
+
+def test_72_jobs_paginate_without_leaking_other_accounts():
+    with connect() as conn:
+        for n in range(72):
+            photos._insert_job(
+                conn,
+                account_id="a",
+                wiki_id="w",
+                owner="alice",
+                key=f"page:{n+1}",
+                product_id=f"psu:maker:{n}",
+                title=f"Unit {n}",
+                page_id=n + 1,
+                review=0,
+                created_at=1,
+            )
+        photos._insert_job(
+            conn,
+            account_id="other",
+            wiki_id="w",
+            owner="alice",
+            key="page:99",
+            product_id="private",
+            title="Private",
+            page_id=99,
+            review=0,
+            created_at=1,
+        )
+    pages = [list_jobs(P, limit=20, offset=i) for i in range(0, 72, 20)]
+    assert all(p["total"] == 72 for p in pages)
+    items = [row for p in pages for row in p["items"]]
+    assert len({r["job_id"] for r in items}) == 72
+    assert "Private" not in json.dumps(pages)
+    assert pipeline_metrics(P)["total_jobs"] == 72
+    with pytest.raises(ValueError):
+        job_detail(DraftPrincipal("bob", "w", 2, "b"), items[0]["job_id"])
+
+
+def test_discovered_candidates_are_visible_only_in_their_own_job():
+    jid = job()
+    photos.acquire(
+        jid,
+        [{"url": "https://maker.example/a"}],
+        fetcher=lambda url: {"text": licensed_image()},
+        identity={"model_number": "U-750"},
+        image_fetcher=lambda url: (
+            b"png",
+            {
+                "status": "validated",
+                "sha256": "a" * 64,
+                "file_validation": {"result": "valid_image", "checked_at": 50},
+            },
+        ),
+    )
+    detail = job_detail(P, jid)
+    assert detail["candidates"]
+    assert not detail["administrator_approved"]
+    assert photos.list_missing_photo_tasks("alice", "a", "w")["items"][0]["candidates"]
+    assert (
+        list_jobs(P, filters={"quality_status": "valid_image", "verified_after": 40})["total"] == 1
+    )
+    assert pipeline_metrics(P)["candidate_discovery"]["rate"] == 1
+    with connect() as conn:
+        value = json.loads(
+            conn.execute("SELECT selected_json FROM image_jobs WHERE job_id=?", (jid,)).fetchone()[
+                0
+            ]
+        )
+        value["candidates"][0]["candidate_id"] = "discovered_foreign"
+        conn.execute(
+            "UPDATE image_jobs SET selected_json=? WHERE job_id=?", (json.dumps(value), jid)
+        )
+    assert job_detail(P, jid)["candidates"] == []
+
+
+def test_filters_are_validated():
+    with pytest.raises(ValueError):
+        list_jobs(P, filters={"raw_sql": "anything"})
+    with pytest.raises(ValueError):
+        list_jobs(P, limit=0)

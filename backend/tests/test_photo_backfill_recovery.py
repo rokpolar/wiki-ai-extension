@@ -118,7 +118,7 @@ def test_crash_after_upload_must_leave_durable_intent():
 
 def test_conflict_must_preserve_new_valid_photo():
     manifest, args = env()
-    old = TEXT.replace("}}", "|사진=Missing.png}}")
+    old = TEXT  # Automatic backfill only edits an empty photo field.
     new = TEXT.replace("}}", "|사진=Other.png}}")
     reads = []
     writes = []
@@ -278,13 +278,54 @@ def test_default_uploader_recovers_actual_name_and_repairs_provenance(monkeypatc
 
     import app.integrations.mediawiki.uploads as uploads
     import app.plugin.images as images
+    from app.integrations.http import FetchResult
     from app.integrations.mediawiki.api import WikiApi
+    from app.plugin import image_rights, store, tools
+    from app.plugin.image_authority import record_review
 
+    monkeypatch.setattr(tools, "_draft_principal", lambda session: PRINCIPAL)
+    evidence = p.judge_rights(VERIFIED)["evidence"]
+    row = store.save_image_candidate(
+        {
+            "owner": PRINCIPAL.username,
+            "account_id": PRINCIPAL.account_id,
+            "wiki_id": PRINCIPAL.wiki_id,
+            "product_id": "cpu:intel:corei512400",
+            "source_page_url": VERIFIED["source_page_url"],
+            "image_url": VERIFIED["image_url"],
+            "match_evidence": "i5-12400",
+            "match_status": "verified",
+            "rights_status": "verified",
+            "rights_evidence": evidence,
+            "rights_holder": VERIFIED["rights_holder"],
+            "reuse_basis": VERIFIED["reuse_basis"],
+            "reuse_basis_type": VERIFIED["reuse_basis_type"],
+            "license_name": VERIFIED["license_name"],
+            "license_url": VERIFIED["license_url"],
+            "attribution_text": VERIFIED["attribution_text"],
+            "review_status": "pending_review",
+            "status": "validated",
+            "sha256": VERIFIED["sha256"],
+        }
+    )
+    record_review(
+        SimpleNamespace(username=PRINCIPAL.username, is_admin=True),
+        PRINCIPAL,
+        row["candidate_id"],
+        decision="approved",
+        reason="Fixture licence and model inspected",
+    )
+    monkeypatch.setattr(
+        image_rights,
+        "fetch",
+        lambda url, **kwargs: FetchResult(url, 200, {}, VERIFIED["html"].encode()),
+    )
+    intent = {**VERIFIED, "product_id": "cpu:intel:corei512400", "rights_evidence": evidence}
     calls = []
     monkeypatch.setattr(
         images,
         "fetch_external_image",
-        lambda url: (b"actual image", {"sha256": VERIFIED["sha256"]}),
+        lambda url: (b"actual image", {"sha256": VERIFIED["sha256"], "status": "validated"}),
     )
 
     def query(self, **kw):
@@ -304,12 +345,13 @@ def test_default_uploader_recovers_actual_name_and_repairs_provenance(monkeypatc
         SimpleNamespace(username="alice", wiki_cookies={"session": "private"}),
         "Intel Core i5-12400",
     )
-    result = uploader.recover({**VERIFIED, "page_title": "Intel Core i5-12400"})
+    result = uploader.recover({**intent, "page_title": "Intel Core i5-12400"})
     assert result == {"filename": "Uploaded.png"}
     assert calls[0]["list"] == "allimages" and calls[0]["aisha1"]
     assert repaired and "CC BY 4.0" in repaired[0][1]
     # Byte changes at the source cannot recover an unrelated file.
-    assert uploader.recover({**VERIFIED, "sha256": "b" * 64}) is None
+    with pytest.raises(PermissionError):
+        uploader.recover({**intent, "sha256": "b" * 64})
 
 
 def test_process_death_after_upload_recovers_after_lease_expiry(monkeypatch, tmp_path):

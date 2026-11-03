@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import sqlite3
 from pathlib import Path
 
@@ -16,8 +17,8 @@ def backup_database(path):
         if source is None:
             raise ValueError("image_database_missing")
         # Never overwrite an earlier backup.
-        with target.open("xb"):
-            pass
+        descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        os.close(descriptor)
         with sqlite3.connect(target) as destination:
             source.backup(destination)
             if destination.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

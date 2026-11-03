@@ -250,6 +250,9 @@ def initialize(conn):
     from app.plugin.image_job_runtime import ensure as ensure_image_job_runtime
 
     ensure_image_job_runtime(conn)
+    from app.plugin.image_upload_receipts import ensure as ensure_image_upload_receipts
+
+    ensure_image_upload_receipts(conn)
     columns = {row[1] for row in conn.execute("PRAGMA table_info(image_candidates)")}
     for name, declaration in _IMAGE_COLUMNS.items():
         if name not in columns:

@@ -19,7 +19,7 @@ ADMIN = WikiSession(username="alice", wiki_cookies={}, is_admin=True)
 
 
 def candidate(**changes):
-    return store.save_image_candidate(
+    saved = store.save_image_candidate(
         {
             "owner": "alice",
             "account_id": "account-a",
@@ -38,6 +38,8 @@ def candidate(**changes):
             **changes,
         }
     )
+
+    return store.get_image_candidate(saved["candidate_id"], "alice")
 
 
 def approve(row, **kwargs):
@@ -179,3 +181,16 @@ def test_new_upload_requires_admin_review_even_for_a_verified_public_license(mon
         )
     )
     assert result["error_code"] == "image_admin_approval_required"
+
+
+def test_new_license_conditions_cannot_reuse_an_old_administrator_approval():
+    row = candidate(
+        license_url="https://creativecommons.org/licenses/by/4.0/", rights_evidence="CC BY grant"
+    )
+    approve(row)
+    assert current_review(P, row)
+    assert (
+        current_review(P, {**row, "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"})
+        is None
+    )
+    assert current_review(P, {**row, "rights_evidence": "New licence terms"}) is None

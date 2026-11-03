@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Literal
 
 from app.plugin import tools as adapter
@@ -315,7 +316,17 @@ def register_tools(mcp):
                 candidate.get("product_id") or "",
                 title,
             )
-        if candidate["status"] == "failed" and (not candidate.get("wiki_filename")):
+        recoverable = candidate.get("error_code") in {
+            "upload_outcome_unknown",
+            "provenance_write_failed",
+            "verification_failed",
+            "file_hash_mismatch",
+        }
+        if (
+            candidate["status"] == "failed"
+            and not candidate.get("wiki_filename")
+            and not recoverable
+        ):
             return {
                 "candidate_id": candidate_id,
                 "status": "failed",
@@ -346,8 +357,10 @@ def register_tools(mcp):
                 if candidate["match_status"] == "rejected"
                 else "product_match_unverified",
             }
-        if candidate["status"] not in {"validated", "verified"} and (
-            not candidate.get("wiki_filename")
+        if (
+            candidate["status"] not in {"validated", "verified"}
+            and not candidate.get("wiki_filename")
+            and not recoverable
         ):
             return {
                 "candidate_id": candidate_id,
@@ -371,23 +384,53 @@ def register_tools(mcp):
                 candidate_id,
                 status="failed",
                 error_code=check["error_code"],
+                file_validation_json=json.dumps(check.get("file_validation") or {}),
             )
             return {"candidate_id": candidate_id, **check}
+        from app.plugin.image_upload_receipts import upload_once
+        from app.plugin.photo_acquisition import _proven_file, default_file_lookup, default_uploader
+
+        def upload():
+            from app.plugin.image_authority import validate_use
+
+            validate_use(principal, candidate)
+            return adapter.photo_flow.upload_and_verify(
+                payload,
+                {
+                    "source": "external",
+                    "candidate_id": candidate_id,
+                    "source_page_url": candidate["source_page_url"],
+                    "license": candidate["license_name"] or candidate["reuse_basis_type"],
+                    "rights_status": candidate["rights_status"],
+                },
+                page_title=title,
+                task_id=adapter.UPLOAD_TASK_ID,
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+                provenance=candidate,
+            )
+
+        recovery = default_uploader(session, title)
+
+        def verify(name, sha):
+            proven = _proven_file(default_file_lookup, name, sha)
+            if not proven or proven.get("transient"):
+                return None
+            return {
+                "filename": proven["filename"],
+                "provenance_status": "written",
+                "status": "verified",
+                "error_code": None,
+            }
+
         result = await adapter.run_sync(
-            adapter.photo_flow.upload_and_verify,
-            payload,
-            {
-                "source": "external",
-                "candidate_id": candidate_id,
-                "source_page_url": candidate["source_page_url"],
-                "license": candidate["license_name"] or candidate["reuse_basis_type"],
-                "rights_status": candidate["rights_status"],
-            },
-            page_title=title,
-            task_id=adapter.UPLOAD_TASK_ID,
-            wiki_cookies=session.wiki_cookies,
-            wiki_username=session.username,
-            provenance=candidate,
+            upload_once,
+            principal,
+            candidate,
+            title,
+            upload=upload,
+            recover=recovery.recover,
+            verify=verify,
         )
         await adapter.run_sync(
             adapter.store.update_image_candidate,

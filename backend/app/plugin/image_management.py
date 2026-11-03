@@ -25,6 +25,8 @@ FILTERS = {
 
 
 def _all(principal):
+    if not principal.username or not principal.account_id or not principal.wiki_id:
+        raise ValueError("image_queue_scope_required")
     with read_connection() as conn:
         if conn is None:
             return []
@@ -100,6 +102,29 @@ def _all(principal):
                 continue
             candidate = {**candidate, "reviews": reviews.get(cid, [])}
             visible.append(candidate)
+        seen = {candidate.get("candidate_id") for candidate in visible}
+        for candidate in registered.values():
+            if (
+                candidate.get("acquisition_job_id") == job["job_id"]
+                and candidate.get("product_id") == job["product_id"]
+                and candidate["candidate_id"] not in seen
+            ):
+                visible.append(
+                    {
+                        **candidate,
+                        "file_validation": _loads(candidate.get("file_validation_json"), {}),
+                        "reviews": reviews.get(candidate["candidate_id"], []),
+                    }
+                )
+        for candidate in visible:
+            candidate["administrator_approved"] = bool(current_review(principal, candidate))
+            if not candidate.get("file_status"):
+                candidate["file_status"] = (
+                    "ready"
+                    if candidate.get("file_validation", {}).get("result") == "valid_image"
+                    and candidate.get("status") in {"validated", "verified"}
+                    else "quality_review"
+                )
         job["candidates"] = visible
         selected = job.get("selected") or {}
         job["selected"] = next(
@@ -111,7 +136,9 @@ def _all(principal):
             ),
             None,
         )
-        approved = bool(current_review(principal, job.get("selected") or {}))
+        approved = bool(current_review(principal, job.get("selected") or {})) or any(
+            c["administrator_approved"] for c in visible
+        )
         if not job["selected"] and visible:
             best = next((c for c in visible if c.get("match_status") == "verified"), visible[0])
             job.update(

@@ -68,7 +68,10 @@ def state_view(job, *, approved=False):
         return "reflect_pending"
     if job.get("upload_status") in {"uploaded", "recovered"}:
         return "uploaded"
-    if job.get("upload_status") in {"pending", "upload_outcome_unknown"}:
+    if job.get("upload_recovery_required") or job.get("upload_status") in {
+        "pending",
+        "upload_outcome_unknown",
+    }:
         return "upload_pending"
     if job.get("migration_review"):
         return "blocked"

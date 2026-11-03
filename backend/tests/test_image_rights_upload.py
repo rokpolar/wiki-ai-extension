@@ -60,6 +60,21 @@ def _register(monkeypatch, kwargs=None, source=None, content=None):
         "fetch",
         lambda url, **kw: FetchResult(url, 200, {}, (source or _source(kwargs)).encode()),
     )
+    from app.plugin import photo_acquisition
+
+    def lookup(name):
+        checked = photo_flow.verify_wiki_file(name)
+        content, download = images.fetch_external_image("https://wiki.test/files/" + name)
+        return {
+            "observed_file_status": "verified"
+            if checked["status"] == "verified" and content is not None
+            else "unavailable",
+            "filename": name,
+            "url": "https://wiki.test/files/" + name,
+            "sha256": download.get("sha256"),
+        }
+
+    monkeypatch.setattr(photo_acquisition, "default_file_lookup", lookup)
     return images.register_external_candidate(
         "alice", account_id="test-account", wiki_id="test-wiki", **kwargs
     )

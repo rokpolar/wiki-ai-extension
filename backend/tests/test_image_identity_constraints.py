@@ -91,3 +91,29 @@ def test_ai_and_scores_never_grant_approval():
 )
 def test_similar_numbers_and_series_are_distinct(identity, caption):
     assert judge_product_match(identity, {"caption": caption})["match_status"] == "rejected"
+
+
+@pytest.mark.parametrize(
+    "identity,observed,reason",
+    [
+        (
+            {"model_number": "SF750", "sku": "CP-9020186"},
+            {"caption": "SF750", "models": ["SF750"]},
+            "sku_unconfirmed",
+        ),
+        (
+            {"model_number": "SF750", "output": "750"},
+            {"caption": "SF750 850W (2021)", "models": ["SF750"]},
+            "output_mismatch",
+        ),
+        (
+            {"model_number": "SF750", "hardware_revision": "v1"},
+            {"caption": "SF750 v100", "models": ["SF750"]},
+            "revision_unconfirmed",
+        ),
+    ],
+)
+def test_explicit_product_discriminators_cannot_be_omitted_or_prefix_matched(
+    identity, observed, reason
+):
+    assert judge_product_match(identity, observed)["reason_code"] == reason

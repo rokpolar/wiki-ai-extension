@@ -358,6 +358,9 @@ def _public(row):
         "rights_status": row["rights_status"],
         "file_status": row["file_status"],
         "upload_status": row["upload_status"],
+        "upload_recovery_required": bool(
+            selected.get("upload_intent") and row["upload_status"] == "failed"
+        ),
         "reflect_status": row["reflect_status"],
         "failure_reason": ""
         if row["failure_reason"] == "search_not_performed"
@@ -860,7 +863,7 @@ def _failure_for(match, rights, file_status, upload_status, search_complete, sel
         and file_status in {"verified", "ready"}
     ):
         return ""
-    if upload_status == "failed":
+    if upload_status in {"failed", "upload_outcome_unknown"}:
         return "upload_failed"
     if match == "rejected":
         return "model_mismatch"
@@ -1053,6 +1056,36 @@ def _save_judgment(conn, row, observed, identity, stage):
     assert_active_lease()
     match = judge_product_match(identity, observed)
     rights = judge_rights({**observed, "source_kind": stage})
+    shared_products = set()
+    if observed.get("sha256"):
+        for other in conn.execute(
+            "SELECT product_id,selected_json FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=? AND product_id<>?",
+            (row["owner"], row["account_id"], row["wiki_id"], row["product_id"]),
+        ):
+            if any(
+                c.get("sha256") == observed["sha256"]
+                for c in _loads(other["selected_json"], {}).get("candidates", [])
+            ):
+                shared_products.add(other["product_id"])
+        for other in conn.execute(
+            "SELECT product_id FROM image_candidates WHERE owner=? AND account_id=? AND wiki_id=? AND product_id<>? AND sha256=?",
+            (
+                row["owner"],
+                row["account_id"],
+                row["wiki_id"],
+                row["product_id"],
+                observed["sha256"],
+            ),
+        ):
+            shared_products.add(other["product_id"])
+    if shared_products:
+        match = {
+            "match_status": "needs_review",
+            "failure_reason": "",
+            "reason_code": "shared_photo_requires_review",
+            "evidence": "Same image bytes are associated with other scoped product models",
+            "comparisons": [{"field": "shared_products", "observed": sorted(shared_products)}],
+        }
     candidate_id = (
         "discovered_"
         + _digest(
@@ -1078,6 +1111,8 @@ def _save_judgment(conn, row, observed, identity, stage):
             "reuse_basis_type": reviewed["kind"],
             "reuse_basis": reviewed["evidence_id"],
             "attribution_text": reviewed["metadata"]["attribution"],
+            "license_name": "Written permission",
+            "license_url": "",
         }
     file_status = observed.get("observed_file_status") or ""
     selected = _loads(row["selected_json"], {"candidates": []})
@@ -1118,7 +1153,7 @@ def _save_judgment(conn, row, observed, identity, stage):
     )
     candidate["quality_score"] = evaluate_candidate(candidate)
     previous = selected.get("selected")
-    if not previous:
+    if not previous or previous.get("image_url") != candidate["image_url"]:
         previous = next(
             (
                 item
@@ -1297,6 +1332,14 @@ def default_html_fetcher(url):
 
 
 def default_uploader(session, page_title):
+    def authorize(selected):
+        from app.plugin.image_authority import validate_use
+        from app.plugin.image_job_runtime import assert_active_lease
+        from app.plugin.tools import _draft_principal
+
+        assert_active_lease()
+        return validate_use(_draft_principal(session), selected)
+
     def upload(selected):
         import base64
 
@@ -1345,6 +1388,7 @@ def default_uploader(session, page_title):
         ):
             raise ConnectionError(check.get("error_code") or "upload_failed")
         name = (selected.get("image_url") or "image").split("?", 1)[0].rsplit("/", 1)[-1]
+        authorize(selected)
         result = upload_and_verify(
             {
                 "base64": base64.b64encode(content).decode("ascii"),
@@ -1372,8 +1416,13 @@ def default_uploader(session, page_title):
         from app.integrations.mediawiki.uploads import _ensure_provenance, provenance_wikitext
         from app.plugin.images import fetch_external_image
 
+        authorize(intent)
         content, check = fetch_external_image(intent.get("image_url") or "")
-        if content is None or check.get("sha256") != intent.get("sha256"):
+        if (
+            content is None
+            or check.get("status") != "validated"
+            or check.get("sha256") != intent.get("sha256")
+        ):
             return None
         api = WikiApi(cookies=session.wiki_cookies)
         continuation = {}
@@ -1392,6 +1441,7 @@ def default_uploader(session, page_title):
                 if not proven or proven.get("transient"):
                     continue
                 _assert_apply_lease()
+                authorize(intent)
                 if _ensure_provenance(
                     name,
                     provenance_wikitext(page_title, intent, content),
@@ -1405,6 +1455,7 @@ def default_uploader(session, page_title):
         return None
 
     upload.recover = recover
+    upload.authorize = authorize
     return upload
 
 
@@ -1439,10 +1490,15 @@ def _upload_or_recover(uploader, file_lookup, selected, filename):
     fallback = filename or (selected.get("image_url") or "").split("?", 1)[0].rsplit("/", 1)[-1]
     try:
         uploaded = uploader(selected)
+    except PermissionError:
+        raise
     except (OSError, TimeoutError, ConnectionError):
-        recovered = file_lookup(fallback) if fallback else {}
-        if recovered.get("observed_file_status") == "verified":
-            return recovered.get("filename") or fallback, "recovered"
+        recover = getattr(uploader, "recover", None)
+        recovered = recover(selected) if recover else None
+        name = (recovered or {}).get("filename") or fallback
+        proven = _proven_file(file_lookup, name, selected.get("sha256"))
+        if proven and proven.get("filename"):
+            return proven["filename"], "recovered"
         return filename, "failed"
     name = (uploaded or {}).get("filename") or filename
     return name, "uploaded" if name else "failed"
@@ -1510,6 +1566,20 @@ def _acquire(
         downloaded = 0
         budget = Budget(settings.PHOTO_ACQUIRE_MAX_REQUESTS, settings.PHOTO_ACQUIRE_TIMEOUT_SEC)
         image_cache = {}
+        for previous in _loads(row["selected_json"], {}).get("candidates", []):
+            check = previous.get("file_validation") or {}
+            if (
+                check.get("result") == "http_not_found"
+                and check.get("checked_at", 0) + settings.PHOTO_NOT_FOUND_RECHECK_SEC > _now()
+            ):
+                image_cache[previous.get("image_url")] = (
+                    None,
+                    {
+                        "status": "failed",
+                        "error_code": "source_blocked",
+                        "file_validation": {**check, "cached_failure": True},
+                    },
+                )
         raw_image_fetcher = image_fetcher
 
         def cached_fetch(url):
@@ -1586,23 +1656,52 @@ def _acquire(
                 or selected["rights_status"] != "verified"
             ):
                 upload_status = "blocked"
-            elif filename and file_lookup:
-                existing = file_lookup(filename)
-                if existing.get("observed_file_status") == "verified":
+            else:
+                authorize = getattr(uploader, "authorize", None)
+                if authorize:
+                    authorize(selected)
+                data = _loads(row["selected_json"], {})
+                pending = data.get("upload_intent")
+                proven = (
+                    _proven_file(file_lookup, filename, selected.get("sha256"))
+                    if filename
+                    else None
+                )
+                if proven and proven.get("filename"):
                     upload_status = "recovered"
+                elif pending:
+                    if pending.get("sha256") != selected.get("sha256"):
+                        upload_status = "blocked"
+                    else:
+                        recover = getattr(uploader, "recover", None)
+                        recovered = recover(pending) if recover else None
+                        recovered_name = (recovered or {}).get("filename") or ""
+                        proven = _proven_file(file_lookup, recovered_name, selected.get("sha256"))
+                        filename = (
+                            proven.get("filename") if proven and proven.get("filename") else ""
+                        )
+                        upload_status = "recovered" if filename else "failed"
                 elif uploader:
+                    data["upload_intent"] = {**selected, "page_title": row["page_title"]}
+                    conn.execute(
+                        "UPDATE image_jobs SET selected_json=?,upload_status='pending' WHERE job_id=?",
+                        (_json(data), job_id),
+                    )
+                    conn.commit()
                     filename, upload_status = _upload_or_recover(
                         uploader, file_lookup, selected, filename
                     )
-            elif uploader:
-                filename, upload_status = _upload_or_recover(
-                    uploader, file_lookup, selected, filename
+                conn.execute(
+                    "UPDATE image_jobs SET wiki_filename=?,upload_status=? WHERE job_id=?",
+                    (filename or "", upload_status, job_id),
                 )
-            if filename:
-                checked = file_lookup(filename)
-                file_status = checked.get("observed_file_status") or ""
-            else:
-                file_status = row["file_status"]
+                conn.commit()
+            proven = (
+                _proven_file(file_lookup, filename, selected.get("sha256"))
+                if selected and filename
+                else None
+            )
+            file_status = "verified" if proven and proven.get("filename") else row["file_status"]
         else:
             file_status = row["file_status"]
         external_required = any(stages[name]["queries"] for name in STAGES[1:]) or any(
@@ -2465,6 +2564,7 @@ def _owned_candidates(owner, product_id, account_id, wiki_id):
 
 def _validated_candidate(item, observed, match, rights):
     return {
+        "candidate_id": observed.get("candidate_id") or "",
         "product_id": item.get("product_id") or "",
         "account_id": item.get("account_id") or "",
         "wiki_id": item.get("wiki_id") or "",
@@ -2591,6 +2691,36 @@ def _prior_payload(manifest_hash, key):
     return payload
 
 
+def _record_verified_reflection(item, latest, filename, sha, revision):
+    scope = [latest.get(key) or item.get(key) or "" for key in ("owner", "account_id", "wiki_id")]
+    if not all(scope) or not revision:
+        return
+    key = target_key(page_id=latest.get("page_id"), title=latest.get("page_title") or "")
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=? AND target_key=? AND product_id=?",
+            (*scope, key, item.get("product_id") or ""),
+        ).fetchone()
+        if not row:
+            return
+        conn.execute(
+            "UPDATE image_jobs SET wiki_filename=?,file_status='verified',reflect_status='verified',result_revision_id=?,failure_reason='',next_retry_at=NULL,updated_at=? WHERE job_id=?",
+            (filename, revision, _now(), row["job_id"]),
+        )
+        append_event(
+            conn,
+            source_ref=f"manifest-reflected:{row['job_id']}:{revision}",
+            kind="manifest_reflected",
+            owner=scope[0],
+            account_id=scope[1],
+            wiki_id=scope[2],
+            job_id=row["job_id"],
+            product_id=row["product_id"],
+            result_revision_id=revision,
+            payload={"filename": filename, "sha256": sha},
+        )
+
+
 def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, renderer, uploader):
     from app.integrations.mediawiki.errors import WikiApiError
 
@@ -2693,6 +2823,13 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                 "filename": looked.get("filename") or current,
                 "hold_reason": "",
             }
+        return _finish(
+            manifest_hash,
+            key,
+            "held",
+            {"evidence": evidence},
+            hold_reason="existing_photo_preserved",
+        )
     identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
     observed = dict(latest.get("observed") or {})
     if not observed.get("image_url") and (
@@ -2760,6 +2897,42 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             hold_reason=reason,
         )
     candidate = _validated_candidate(item, observed, match, rights)
+    approved_record = next(
+        (
+            record
+            for record in scoped
+            if record.get("sha256") == candidate["sha256"]
+            and record.get("source_page_url") == candidate["source_page_url"]
+            and record.get("image_url") == candidate["image_url"]
+            and record.get("match_status") == "verified"
+            and record.get("rights_status") == "verified"
+        ),
+        None,
+    )
+    if approved_record:
+        for field in (
+            "candidate_id",
+            "rights_holder",
+            "license_name",
+            "license_url",
+            "attribution_text",
+            "reuse_basis_type",
+            "reuse_basis",
+            "rights_evidence",
+        ):
+            candidate[field] = approved_record.get(field) or ""
+    authorize = getattr(uploader, "authorize", None)
+    if authorize:
+        try:
+            authorize(candidate)
+        except PermissionError:
+            return _finish(
+                manifest_hash,
+                key,
+                "held",
+                {"evidence": evidence},
+                hold_reason="image_admin_approval_required",
+            )
     if not candidate["sha256"]:
         return _finish(
             manifest_hash, key, "held", {"evidence": evidence}, hold_reason="no_candidate_found"
@@ -2917,6 +3090,8 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
     )
     try:
         _assert_apply_lease()
+        if authorize:
+            authorize(candidate)
         saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
     except WikiApiError as exc:
         if not _conflict(exc):
@@ -2943,7 +3118,7 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         current = photo_value(latest.get("wikitext") or "")
         if current and not _same_filename(current, filename):
             looked = file_lookup(current)
-            if looked.get("observed_file_status") != "missing" or looked.get("transient"):
+            if current:
                 return _finish(
                     manifest_hash,
                     key,
@@ -2973,6 +3148,8 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                     hold_reason="article_body_not_preserved",
                 )
             _assert_apply_lease()
+            if authorize:
+                authorize(candidate)
             saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
     proven = _proven_file(file_lookup, filename, candidate["sha256"])
     confirmed = (
@@ -2982,6 +3159,10 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         and not proven.get("transient")
         and filename in (renderer(saved.get("wikitext") or "") or "")
     )
+    if confirmed:
+        _record_verified_reflection(
+            item, latest, filename, candidate["sha256"], saved.get("revision_id")
+        )
     failure = "" if confirmed else "render_unverified"
     if not proven:
         failure = "file_hash_mismatch"

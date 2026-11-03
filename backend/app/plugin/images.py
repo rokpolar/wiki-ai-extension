@@ -218,7 +218,8 @@ def register_external_candidate(
             "file_validation_json": json.dumps(
                 check.get("file_validation") or {}, ensure_ascii=False
             ),
-        }
+        },
+        deduplicate=True,
     )
     return {
         **row,

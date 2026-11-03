@@ -73,7 +73,47 @@ def scoped_candidate(principal, candidate_id, job_id=""):
     return candidate
 
 
+def _binding(candidate, kind):
+    keys = ["product_id", "source_page_url", "image_url"]
+    if kind == "published_license":
+        keys += [
+            "rights_holder",
+            "license_url",
+            "license_name",
+            "attribution_text",
+            "reuse_basis_type",
+            "rights_evidence",
+        ]
+    return {key: candidate.get(key) or "" for key in keys}
+
+
 def current_review(principal, candidate):
+    if not candidate.get("candidate_id") and candidate.get("sha256"):
+        with read_connection() as conn:
+            if (
+                conn is None
+                or not conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='image_authority_events'"
+                ).fetchone()
+            ):
+                return None
+            ids = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT DISTINCT candidate_id FROM image_authority_events WHERE owner=? AND account_id=? AND wiki_id=? AND sha256=?",
+                    (
+                        principal.username,
+                        principal.account_id,
+                        principal.wiki_id,
+                        candidate["sha256"],
+                    ),
+                )
+            ]
+        for candidate_id in ids:
+            review = current_review(principal, {**candidate, "candidate_id": candidate_id})
+            if review:
+                return review
+        return None
     with read_connection() as conn:
         if (
             conn is None
@@ -100,9 +140,23 @@ def current_review(principal, candidate):
         if not document:
             return None
         metadata = json.loads(document["metadata_json"])
-        if metadata.get("_binding") != {
-            key: candidate.get(key) or "" for key in ("product_id", "source_page_url", "image_url")
-        }:
+        stored = conn.execute(
+            "SELECT * FROM image_candidates WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?",
+            (
+                candidate.get("candidate_id"),
+                principal.username,
+                principal.account_id,
+                principal.wiki_id,
+            ),
+        ).fetchone()
+        if stored and (
+            stored["match_status"] != "verified"
+            or stored["rights_status"] != "verified"
+            or stored["sha256"] != candidate.get("sha256")
+            or _binding(dict(stored), document["kind"]) != metadata.get("_binding")
+        ):
+            return None
+        if metadata.get("_binding") != _binding(candidate, document["kind"]):
             return None
         if metadata.get("expires_at") and metadata["expires_at"] <= time.time():
             return None
@@ -177,9 +231,7 @@ def record_review(session, principal, candidate_id, *, decision, reason, evidenc
             type(data["expires_at"]) not in (int, float) or data["expires_at"] <= time.time()
         ):
             raise ValueError("image_permission_expired")
-        data["_binding"] = {
-            key: candidate.get(key) or "" for key in ("product_id", "source_page_url", "image_url")
-        }
+        data["_binding"] = _binding(candidate, kind)
         evidence_id = "imgrights_" + uuid.uuid4().hex
     now = time.time()
     with connect() as conn:
@@ -222,10 +274,17 @@ def record_review(session, principal, candidate_id, *, decision, reason, evidenc
         )
         if decision == "approved" and kind != "published_license":
             conn.execute(
-                "UPDATE image_candidates SET rights_status='verified', rights_evidence=?, reuse_basis_type=? WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?",
+                "UPDATE image_candidates SET rights_status='verified', rights_evidence=?, reuse_basis_type=?, reuse_basis=?, license_name='Written permission', license_url='', attribution_text=?, rights_holder=?, status=? WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?",
                 (
                     "Administrator reviewed evidence: " + evidence_id,
                     kind,
+                    "Administrator-reviewed permission " + evidence_id,
+                    data["attribution"],
+                    data["rights_holder"],
+                    "validated"
+                    if json.loads(candidate.get("file_validation_json") or "{}").get("result")
+                    == "valid_image"
+                    else candidate.get("status") or "rights_review_required",
                     candidate_id,
                     principal.username,
                     principal.account_id,

@@ -55,13 +55,14 @@ def start(owner, request_key, limit=1, product_keys=None):
         conn.execute(
             "UPDATE work_items SET state='blocked',blocked_reason='max_attempts',"
             "lease_owner=NULL,lease_expires_at=NULL,updated_at=? "
-            "WHERE state NOT IN ('published','done','awaiting_approval','blocked') "
+            "WHERE workflow='gallery' AND state NOT IN ('published','done','awaiting_approval','blocked') "
             "AND (owner IS NULL OR owner=?) AND (lease_owner IS NULL OR lease_expires_at<=?) "
             "AND attempts>=?" + scope,
             (now, owner, now, settings.WORK_MAX_ATTEMPTS, *(product_keys or [])),
         )
         rows = conn.execute(
-            "SELECT * FROM work_items WHERE state NOT IN ('published','done','awaiting_approval','blocked') "
+            "SELECT * FROM work_items WHERE workflow='gallery' "
+            "AND state NOT IN ('published','done','awaiting_approval','blocked') "
             "AND (owner IS NULL OR owner=?) AND (lease_owner IS NULL OR lease_expires_at<=?) "
             + scope
             + " ORDER BY created_at,item_id LIMIT ?",

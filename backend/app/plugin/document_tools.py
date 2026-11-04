@@ -911,13 +911,34 @@ def register_tools(mcp):
                 "error_code": "unsupported_category",
                 "supported": list(adapter.CATEGORIES),
             }
+        principal = adapter._draft_principal(session)
+        automatic = adapter.automation.enabled(principal)
         checkpoint = (
-            adapter.workflow.status(session.username, product_id, wiki_title, session.wiki_cookies)
+            adapter.workflow.status(
+                session.username,
+                product_id,
+                wiki_title,
+                session.wiki_cookies,
+                draft_only=not automatic,
+            )
             if product_id or wiki_title
             else {"state": "not_started"}
         )
-        principal = adapter._draft_principal(session)
-        automatic = adapter.automation.enabled(principal)
+        # Excel seed products are draft-only whatever the account's edit-publication policy.
+        from app.collection import seed_work
+
+        seed_only = bool(
+            automatic
+            and checkpoint.get("product_id")
+            and seed_work.is_seed_product(session.username, checkpoint["product_id"])
+        )
+        if seed_only:
+            checkpoint["next_actions"] = [
+                action
+                for action in checkpoint.get("next_actions", [])
+                if action != "publish_wiki_draft"
+            ]
+        automatic = automatic and not seed_only
         return {
             "mode": "explicit_intent",
             "legacy_mode": "draft_new_publish_edits" if automatic else "draft_only",

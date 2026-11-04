@@ -16,6 +16,7 @@ Codex 또는 ChatGPT Work의 모델로 SFFWiki 문서를 조사·작성하고, �
 - Work: 원격 MCP 제품 배정·lease 갱신·체크포인트 복구·근거 기반 완료와 플러그인 작성 스킬.
 - 가입 승인: 전용 Celery worker·Beat·SQLite 기록.
 - Mac: 기본 3개 Codex 병렬 작업자, Excel seed 실행기, 체크포인트 재개와 검토 GUI.
+- Work: 같은 Excel 허용 목록을 서버 큐로 가져와 MCP로 직접 처리하는 draft-only 경로(`work_import_seed`).
 
 웹 OpenRouter 생성·수정·디시 가져오기는 [archive/web-ai](archive/web-ai/README.md)에, 갤러리 자동 실행은 [archive/mac-gallery-runner](archive/mac-gallery-runner/README.md)에 보관했습니다. 기존 작성 API는 `410 FEATURE_ARCHIVED`이며 기록·볼륨은 삭제하지 않습니다.
 
@@ -40,6 +41,7 @@ Web의 일반 문서 작성은 위의 공개 게시 흐름입니다. 직접 생�
 - [Excel 실행기](mac-chat-runner/README.md)
 - [ChatGPT Work 실행·Excel 이관·예약 지침](docs/work-automation.md)
 - [Codex 연결·Excel 문서 자동화](docs/codex-automation.md)
+- [ChatGPT Work Excel seed 자동화](docs/work-seed-automation.md)
 - [백업·복원](backup/README.md)
 
 ## 코드 경계

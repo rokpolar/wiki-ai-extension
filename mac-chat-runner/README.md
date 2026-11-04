@@ -90,6 +90,21 @@ GUI는 초안 보고·게시 완료·차단·검토·미처리·추가 확인·�
 - ChatGPT UI 변경 시 DOM 선택자가 깨질 수 있다. 검사 성공은 실제 모델 품질이나 운영 연결 검증을 뜻하지 않는다.
 - 서버 후보 수집·Work 큐는 유지한다. 현재 서버에 없는 도구가 필요한 갤러리 자동 실행 경로는 [archive](../archive/mac-gallery-runner/README.md)에 보관했다.
 
+## ChatGPT Work로 처리
+
+일반 Chat 실행기는 그대로 사용할 수 있습니다. Work는 브라우저 확장 대신 서버의 기존 `work_items`에서 지정 Excel 행만 직접 가져갑니다. DOM·결과 마커 감지가 필요 없으며 서버의 실제 Record/Draft/Preview로 완료를 검사합니다. [Work 설정과 실행](../docs/work-seed-automation.md)을 참고하세요.
+
+```sh
+# Web 실행을 중지한 뒤, 기존 장부의 pending 행만 내보내기
+python3 mac-chat-runner/work_bundle.py --seed /path/products.xlsx --account-id ACCOUNT_ID --state mac-chat-runner/var/run.json --output mac-chat-runner/var/work-export
+# 새 실행에서 Excel 전체 행을 선택할 때만 --all-seed 사용
+python3 mac-chat-runner/work_bundle.py --seed /path/products.xlsx --account-id ACCOUNT_ID --all-seed --output mac-chat-runner/var/work-new
+```
+
+`ACCOUNT_ID`에는 대상 연결의 `get_profile.account_id`를 넣습니다. 생성한 `seed-manifest.json`과 `WORK_PROMPT.md`를 SFFWiki 플러그인이 연결된 Work에 첨부합니다. 다른 계정에서는 등록을 거부합니다. 같은 Excel에서 추가 행을 내보냈으면 새 manifest를 첨부해 다시 import합니다. 기존 상태는 유지됩니다. 기존 Excel·Web 장부는 수정하지 않습니다. 내보내기는 한 시점의 목록이며 Web 장부와 서버 큐는 자동 동기화되지 않습니다. 같은 행을 양쪽에서 동시에 실행하지 마세요. `needs_review`와 이미 보고된 행은 내보내지 않습니다. Work도 별도의 사용량과 인증·도구 승인 정책을 따릅니다.
+
+## 검사
+
 ```sh
 backend/.venv/bin/python -m pytest -q mac-chat-runner/tests
 node --test mac-chat-runner/tests/*.test.cjs

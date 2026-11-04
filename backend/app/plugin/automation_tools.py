@@ -253,6 +253,7 @@ def register_tools(mcp):
         context, lease renewal, updates and completion. Read get_work_run_workflow first.
         For a specified product list, pass its returned product_keys to restrict the claim.
         Omitting run_key preserves the legacy queue client. WORK_MODE=draft forbids publishing.
+        This leases gallery candidates only. Excel allowlists use work_start_seed_run.
         """
         session = adapter._session(adapter.WRITE_SCOPE)
         adapter._account_owner(session, write=True)
@@ -388,6 +389,7 @@ def register_tools(mcp):
         requires the same title/content hash and a confirmed positive revision ID.
         wiki: keys match the exact title, SKU keys require a bound Record snapshot,
         and ambiguous aliases must first be resolved to a concrete product key.
+        Seed rows require work_complete_seed_item and cannot be changed with this tool.
 
         Pass run_id for Work runs. Attach draft_id immediately after saving. Successful Work
         completion uses work_complete_item, not this state tool.
@@ -412,7 +414,7 @@ def register_tools(mcp):
 
     @mcp.tool(title="List Work items", annotations=adapter.READ_ONLY)
     def work_list_items(state: str = "", limit: int = 50) -> dict:
-        """List queue items, optionally by state."""
+        """List gallery queue items, optionally by state. Seed rows use account-scoped work_list_seed_items."""
         session = adapter._session()
         return {
             "items": adapter.work_queue.list_items(

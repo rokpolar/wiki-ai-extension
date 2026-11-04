@@ -23,7 +23,7 @@ def record_diff(before, after):
     )
 
 
-def status(owner, product_id="", wiki_title="", wiki_cookies=None):
+def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, draft_only=False):
     if not product_id:
         if not wiki_title:
             raise ValueError("product_id or wiki_title is required")
@@ -128,22 +128,14 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
             candidate_draft_ids=[d["draft_id"] for d in candidates],
         )
         return result
-    if not candidates and current_publication:
-        result.update(
-            state="published",
-            last_successful_step="published",
-            outcome="published",
-            publication=current_publication,
-            next_actions=["get_wiki_page before preparing another edit"],
-        )
-        return result
     unchanged = store.get_product_completion(owner, product_id)
-    if unchanged and unchanged["record_hash"] == record["record_hash"]:
+    if not candidates and unchanged and unchanged["record_hash"] == record["record_hash"]:
         current = draft_service.get_page_snapshot(
             unchanged["wiki_title"], wiki_cookies=wiki_cookies
         )
         valid = (
-            current.revision_id == unchanged["wiki_revision_id"]
+            current.exists
+            and current.revision_id == unchanged["wiki_revision_id"]
             and unchanged["policy_version"] == EDITORIAL_POLICY_VERSION
             and unchanged["schema_version"] == PRODUCT_SCHEMA_VERSION
         )
@@ -162,17 +154,19 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
         if (
             previous
             and previous["record_hash"] == record["record_hash"]
+            and previous["content_hash"] == draft["content_hash"]
             and previous["policy_version"] == EDITORIAL_POLICY_VERSION
             and previous["schema_version"] == PRODUCT_SCHEMA_VERSION
         ):
             preview = draft_service.preview(draft, wiki_cookies=wiki_cookies)
+            result["preview"] = preview
             if not preview["stale"]:
                 result.update(
                     state=previous["last_successful_step"],
                     last_successful_step=previous["last_successful_step"],
                     outcome=previous["outcome"],
                     completion=previous,
-                    next_actions=["publish_wiki_draft"]
+                    next_actions=([] if draft_only else ["publish_wiki_draft"])
                     if previous["outcome"] == "draft_reported"
                     else ["resolve review items"],
                 )
@@ -182,6 +176,14 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None):
                     stale=preview["stale"],
                     next_actions=["read current page and save a new draft"],
                 )
+    elif current_publication:
+        result.update(
+            state="published",
+            last_successful_step="published",
+            outcome="published",
+            publication=current_publication,
+            next_actions=["get_wiki_page before preparing another edit"],
+        )
     return result
 
 

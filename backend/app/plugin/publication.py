@@ -105,6 +105,9 @@ def fallback(draft: dict, principal: DraftPrincipal, correlation_id: str, reason
 async def obtain_approval(
     draft: dict, principal: DraftPrincipal, ctx, *, host_action=False
 ) -> tuple[dict | None, dict | None]:
+    from app.collection.seed_work import is_seed_draft
+
+    seed_draft = await run_sync(is_seed_draft, draft)
     if host_action:
         # Only the submit_product write tool sets this internal flag. Its mode is
         # visible to the host's permission UI; never expose an approved Boolean.
@@ -115,7 +118,9 @@ async def obtain_approval(
             publication_store.decide, request["approval_id"], draft, principal, True
         ), None
     if existing := await run_sync(publication_store.approved_request, draft, principal):
-        if existing["channel"] != "automation_policy" or await run_sync(
+        if seed_draft and existing["channel"] == "preapproval":
+            pass
+        elif existing["channel"] != "automation_policy" or await run_sync(
             automation.authorized_draft, draft, principal
         ):
             return existing, None
@@ -219,8 +224,9 @@ async def obtain_approval(
         failure = "no_backchannel"
     elif capability["elicitation_form"] is False:
         failure = "elicitation_unsupported"
+    # Generic scheduled grants never authorize publication of the draft-only seed queue.
     # Preserve bounded, user-created scheduled NEW-page preapproval. Never covers edits.
-    if draft["mode"] == "new" and settings.WORK_MODE == "publish":
+    if draft["mode"] == "new" and settings.WORK_MODE == "publish" and not seed_draft:
         preapproval = await run_sync(
             store.consume_preapproval, draft["owner"], source="publish:new", namespace=0, count=1
         )

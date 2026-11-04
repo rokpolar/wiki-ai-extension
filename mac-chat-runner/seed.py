@@ -2,9 +2,15 @@
 
 import hashlib
 import posixpath
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZipFile
+
+# This module has no third-party dependencies and is also shipped in the server image.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+from app.collection.seed_contract import identity_key  # noqa: E402
+from app.collection.seed_contract import validate_manifest as validate_manifest  # noqa: E402
 
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
@@ -96,7 +102,9 @@ def load_seed(path: Path) -> dict:
         raise ValueError("Seed products 헤더가 예상 형식과 다릅니다.")
     products, seen = [], set()
     for number, values in rows[1:]:
-        product = dict(zip(HEADERS, values, strict=True))
+        product = {
+            key: value.strip() for key, value in zip(HEADERS, values, strict=True)
+        }
         if product["category"] not in CATEGORIES:
             raise ValueError(f"지원하지 않는 category: 행 {number}")
         if not all(
@@ -106,8 +114,10 @@ def load_seed(path: Path) -> dict:
         if product["queue_action"] not in {"new_draft_candidate", "update_review"}:
             raise ValueError(f"지원하지 않는 queue_action: 행 {number}")
         key = tuple(
-            product[k].strip().casefold() for k in ("category", "manufacturer", "model")
+            identity_key(product[k]) for k in ("category", "manufacturer", "model")
         )
+        if not key[1] or not key[2]:
+            raise ValueError(f"제품 식별 값이 비었습니다: 행 {number}")
         if key in seen:
             raise ValueError(f"중복 모델이 있습니다: 행 {number}")
         seen.add(key)

@@ -237,6 +237,13 @@ _IMAGE_COLUMNS = {
     "wiki_id": "TEXT NOT NULL DEFAULT ''",
 }
 
+_WORK_COLUMNS = {
+    "workflow": "TEXT NOT NULL DEFAULT 'gallery'",
+    "seed_batch_id": "TEXT",
+    "seed_owner": "TEXT",
+    "lease_token_hash": "TEXT",
+}
+
 
 def initialize(conn):
     from app.plugin import document_store, publication_history
@@ -269,6 +276,14 @@ def initialize(conn):
     conn.execute(
         "UPDATE work_items SET owner=(SELECT owner FROM drafts WHERE drafts.draft_id=work_items.draft_id) "
         "WHERE owner IS NULL AND draft_id IS NOT NULL"
+    )
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(work_items)")}
+    for name, declaration in _WORK_COLUMNS.items():
+        if name not in columns:
+            conn.execute(f"ALTER TABLE work_items ADD COLUMN {name} {declaration}")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS work_seed_queue ON work_items "
+        "(workflow, seed_owner, seed_batch_id, state, created_at)"
     )
     _migrate_pipeline(conn)
     initialize_publication(conn)

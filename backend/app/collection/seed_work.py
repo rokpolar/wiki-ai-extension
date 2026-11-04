@@ -356,6 +356,25 @@ def _recheck_wiki(checkpoint, wiki_cookies):
     }
 
 
+def _matches_any_seed(conn, owner, record_data):
+    rows = conn.execute(
+        "SELECT detail_json FROM work_items WHERE workflow='seed' AND seed_owner=?", (owner,)
+    ).fetchall()
+    return any(
+        _identity_matches(record_data, json.loads(row["detail_json"])["seed"]) for row in rows
+    )
+
+
+def is_seed_product(owner, product_id):
+    """True when the saved Record belongs to one of this account's Excel seed rows."""
+    with connect() as conn:
+        record = conn.execute(
+            "SELECT record_json FROM product_records WHERE owner=? AND product_id=?",
+            (owner, product_id),
+        ).fetchone()
+        return bool(record) and _matches_any_seed(conn, owner, json.loads(record["record_json"]))
+
+
 def is_seed_draft(draft):
     """Seed drafts need separate publication consent; generic scheduled grants do not cover them."""
     with connect() as conn:
@@ -364,14 +383,9 @@ def is_seed_draft(draft):
             "ON r.owner=p.owner AND r.product_id=p.product_id WHERE p.owner=? AND p.draft_id=?",
             (draft["owner"], draft["draft_id"]),
         ).fetchone()
-        if not record:
-            return False
-        data = json.loads(record["record_json"])
-        rows = conn.execute(
-            "SELECT detail_json FROM work_items WHERE workflow='seed' AND seed_owner=?",
-            (draft["owner"],),
-        ).fetchall()
-    return any(_identity_matches(data, json.loads(row["detail_json"])["seed"]) for row in rows)
+        return bool(record) and _matches_any_seed(
+            conn, draft["owner"], json.loads(record["record_json"])
+        )
 
 
 def complete(

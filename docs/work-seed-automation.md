@@ -6,7 +6,7 @@ Work는 여러 단계와 도구를 사용하는 작업에 맞는 실행 방식�
 
 ## 준비
 
-1. 이 변경을 기존 API/MCP 서비스에 배포하고 `get_profile`에서 서버 버전 `0.6.0`과 아래 도구가 보이는지 확인한다. 연결의 도구 목록이 오래됐다면 다시 연결한다. 로컬 구현 완료는 운영 배포 완료와 다르다.
+1. 이 변경을 기존 API/MCP 서비스에 배포하고 `get_profile`에서 서버 버전 `0.15.0`과 아래 도구가 보이는지 확인한다. 연결의 도구 목록이 오래됐다면 다시 연결한다. 로컬 구현 완료는 운영 배포 완료와 다르다.
 2. Web 실행을 종료하고 원본 Excel과 사용할 Web 장부를 보존한다. 대상 SFFWiki 연결의 `get_profile.account_id`를 확인한다. 내보내기는 이 계정 ID를 프롬프트와 요약에 고정한다.
 3. 기존 실행을 이어가려면 pending 행만 내보낸다.
 
@@ -41,7 +41,7 @@ Excel manifest → work_import_seed(manifest, expected_account_id) (같은 계�
 
 `new_draft_candidate`는 새 문서 초안, `update_review`는 기존 문서 수정 초안 또는 변경 없음 완료만 허용한다. `wiki_match_title`이 있으면 저장된 문서 제목도 같아야 한다. 모델과 분리된 hardware_revision도 합쳐 비교한다. 버전이 없는 seed로 특정 버전을 임의 선택하지 않는다. 작업 종류·정체·문서가 다르면 review로 남긴다.
 
-최초에는 1개 제품을 담은 Excel 또는 `max_items=1`로 실행해 실제 Draft ID와 Preview를 확인한다. 서버에서 저장을 확인한 뒤 최대 3개 단위로 늘린다. seed 도구는 게시·이미지 업로드를 수행하지 않는다. `WORK_MODE=publish`의 일반 예약 게시 사전승인은 seed 제품 초안에 적용하지 않는다. 별도 게시 요청에는 실제 게시 확인이 필요하다. 연결에 함께 있는 게시·업로드 도구 자체를 숨기는 권한 격리는 아니므로 Work 프롬프트도 이 도구들을 호출하지 않도록 유지한다.
+최초에는 1개 제품을 담은 Excel 또는 `max_items=1`로 실행해 실제 Draft ID와 Preview를 확인한다. 서버에서 저장을 확인한 뒤 최대 3개 단위로 늘린다. seed 도구는 게시·이미지 업로드를 수행하지 않는다. `WORK_MODE=publish`의 일반 예약 게시 사전승인은 seed 제품 초안에 적용하지 않는다. `get_single_product_workflow`는 seed 제품의 체크포인트·`allowed_write_tools`에 `publish_wiki_draft`를 넣지 않는다(계정의 기존 문서 자동 수정 정책이 켜져 있어도 같다). 계정 정책의 승인 경로나 `submit_product(mode=publish)`를 모델이 직접 호출하는 것은 seed 도구가 막지 못하므로 프롬프트가 금지한다. 별도 게시 요청에는 실제 게시 확인이 필요하다. 연결에 함께 있는 게시·업로드 도구 자체를 숨기는 권한 격리는 아니므로 Work 프롬프트도 이 도구들을 호출하지 않도록 유지한다.
 
 ## 반복 자동화
 
@@ -75,4 +75,4 @@ blocked → 사용자 체크포인트 검토·명시적 retry → discovered
 
 완료 직전에 위키 revision을 다시 조회하고 로컬 트랜잭션에서는 Record/Draft hash와 완료 기록을 재검사한다. 위키와 SQLite를 한 트랜잭션으로 묶을 수는 없다. validated/done은 결과의 wiki_observed_at에 관측한 wiki_revision_id를 검증했다는 뜻이다. 이후 외부 편집까지 고정하지 않으며, 게시 전에는 기존 게시 경로가 다시 revision을 검사한다. 큐 결과에는 체크포인트 요약만 저장하고 전체 Preview는 기존 Draft 조회에서 확인한다.
 
-기존 갤러리 `work_start_run`/`work_update_item`/`work_list_items`는 seed 행을 소비·변경·노출하지 않는다. 추가 DB 열은 기존 행을 gallery로 유지하는 데이터 보존 마이그레이션이다. 운영 배포는 기존 백업·API/MCP 함께 갱신·get_profile 검증 절차를 따른다.
+기존 갤러리 `work_start_run`/`work_update_item`/`work_list_items`와 `prepare_product`의 제품 배정은 seed 행을 소비·변경·노출하지 않는다(`workflow='gallery'`만 대상). 이 경로와 `export_work.py`·`prepare_product`/`submit_product` 기반 Work 실행은 서로 다른 원장 행을 쓰며, 같은 제품을 양쪽에서 동시에 처리하지 않는다. 추가 DB 열은 기존 행을 gallery로 유지하는 데이터 보존 마이그레이션이다. 운영 배포는 기존 백업·API/MCP 함께 갱신·get_profile 검증 절차를 따른다.

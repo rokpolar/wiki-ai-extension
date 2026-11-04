@@ -81,7 +81,7 @@ docker run --rm -v "$PWD":/app -w /app python:3.11-slim \
 
 ## 표준화 연동
 
-인포박스 표준화(`../wiki_ai_extension/docs/infobox_standardization_plan.md`)가 진행되어
+인포박스 표준화(`../docs/infobox-standardization-plan.md`)가 진행되어
 필드가 수치/통제어휘로 정리될수록, 패싯이 best-effort에서 정밀로 자동 승급된다.
 자유 텍스트·깨진 틀도 예외 없이 견디도록 방어적으로 파싱한다.
 

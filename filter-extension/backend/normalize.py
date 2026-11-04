@@ -1,6 +1,6 @@
 """자유 텍스트 인포박스 값을 필터·정렬용으로 정규화한다.
 
-인포박스 표준화(docs/infobox_standardization_plan.md)가 진행될수록
+인포박스 표준화(docs/infobox-standardization-plan.md)가 진행될수록
 값이 깔끔해지고 이 레이어의 best-effort 파싱 정확도도 올라간다.
 """
 

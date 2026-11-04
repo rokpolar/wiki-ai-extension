@@ -1,3 +1,5 @@
+# 서버 보안 구성
+
 OS : Ubuntu 24.04.04 LTS(Noble)
 Architecture : aarch64(arm64)
 First Date : 2026-06-03

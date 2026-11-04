@@ -184,3 +184,30 @@ python -m app.cli.image_candidates_migrate --owner ACCOUNT --account-id ACCOUNT_
 python -m app.cli.image_candidates_migrate --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID \
   --apply --backup /secure/backups/images-before-migration.sqlite3
 ```
+
+## 제조사 Adapter와 운영 조회
+
+공통 추출기가 모든 제조사의 기본 경로다. Cooler Master, SilverStone, FSP,
+Seasonic은 공식 호스트와 갤러리 위치를 구분하는 Adapter를 제공한다. 나머지 CORSAIR,
+LIAN LI, EVGA, Thermaltake, Phanteks, NZXT, ASRock, Antec은 공통 추출기를 사용한다.
+Adapter는 후보의 검토 순서만 바꾸며 제품 일치나 이용 권리를 승인하지 않는다.
+공개 HTML·JSON-LD를 사용하고 브라우저를 자동 실행하지 않는다. 동적 페이지 전용
+브라우저 수집은 아직 제공하지 않으며 별도 예산·권한을 갖는 후속 구현이 필요하다.
+
+MCP `list_image_jobs`, `get_image_job`, `image_pipeline_metrics`, `retry_image_job`을
+사용할 수 있다. 목록의 필터는 제조사·제품명·처리 상태·품질·모델·권리·마지막 실패·
+검증 시각·재시도 가능 여부다. 재시도 도구는 기한이 지난 일시 장애 수집만 실행하며
+Wiki 업로드를 하지 않는다. 문서 반영이나 업로드 복구에는 기존 manifest 경로를 쓴다.
+
+로컬 운영자는 아래 읽기 전용 CLI로 동일한 계정·Wiki 범위를 명시한다.
+
+```sh
+python -m app.cli.image_jobs list --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID --limit 20 --offset 0
+python -m app.cli.image_jobs metrics --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID
+python -m app.cli.image_jobs detail --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID --job-id IMAGE_JOB_ID
+```
+
+탐색·유효 파일·모델·권리·업로드·반영은 각각 분모와 분자를 반환한다. 제조사별 실패,
+중복 SHA256, 재시도와 기록된 실행 시간·수집 요청 수도 제공한다. 기존 실행의 API 수와
+MediaWiki 내부 호출 수는 수집 계측에 포함되지 않으며 추정하지 않는다. 실행 기록이
+없으면 평균을 null로 반환한다. 상세 조회에도 비공개 권리 문서 ID나 원문은 반환하지 않는다.

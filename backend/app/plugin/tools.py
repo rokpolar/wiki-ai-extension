@@ -326,6 +326,9 @@ def register_tools(mcp: MCPServer) -> None:
     from app.plugin import interactive_tools
 
     interactive_tools.register_tools(mcp)
+    from app.plugin import image_management_tools
+
+    image_management_tools.register_tools(mcp)
     from app.plugin import automation_tools, document_tools, source_tools, wiki_read_tools
 
     wiki_read_tools.register_tools(mcp)

@@ -6,7 +6,7 @@ import json
 import time
 import uuid
 
-from app.storage.pipeline import connect
+from app.storage.pipeline import connect, read_connection
 
 KINDS = {"manufacturer_media_kit", "explicit_permission", "user_owned", "published_license"}
 PUBLIC_FIELDS = {
@@ -74,8 +74,14 @@ def scoped_candidate(principal, candidate_id, job_id=""):
 
 
 def current_review(principal, candidate):
-    with connect() as conn:
-        # Tables are created by storage initialization; no implicit document exposure.
+    with read_connection() as conn:
+        if (
+            conn is None
+            or not conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='image_authority_events'"
+            ).fetchone()
+        ):
+            return None
         row = conn.execute(
             """SELECT * FROM image_authority_events WHERE owner=? AND account_id=?
             AND wiki_id=? AND candidate_id=? ORDER BY sequence DESC LIMIT 1""",

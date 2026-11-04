@@ -156,3 +156,31 @@ SHA1, 저작자, 개별 라이선스, 표시 조건, 소스 및 검토 상태를
 외부 소스의 검토 미완료·삭제·원본 변경은 보류한다. CC BY/SA와 CC0는 구분하며
 NC/ND는 자동 승인하지 않는다. 기존 이미지별 HTML 메타데이터 검사는 API 형식을
 읽을 수 없을 때만 호환 경로로 사용한다. 운영 Wiki 업로드는 별도 실행 승인이 필요하다.
+
+## 작업 상태·시도 이력·재시도
+
+탐색 진행은 기존 `not_started/partial/complete`를 유지한다. `processing_status`는
+파일·모델·권리·관리자 승인·업로드·반영 상태에서 별도로 계산한다. partial인 구형 행의
+`search_not_performed`는 현재 실패로 표시하지 않으며 원래 값은 `last_failure_reason`과
+원본 DB에 보존한다. 실행 전 실패 사유도 immutable 이벤트에 남긴다.
+
+수집 실행은 계정·Wiki 작업별 300초 lease와 토큰 해시로 중복을 막는다. 만료된 실행은
+`interrupted`로 보존하고 이전 토큰의 쓰기를 차단한다. `image_job_runs`에는 실행 횟수·
+시작/완료 시각·실패 코드·요청 수·처리 시간을 남긴다. 승인 기록은 변경하지 않는다.
+`PHOTO_ACQUIRE_MAX_REQUESTS=40`, `PHOTO_ACQUIRE_TIMEOUT_SEC=60`,
+`PHOTO_MAX_ATTEMPTS=5`, `PHOTO_MAX_RETRY_SEC=86400`으로 예산과 재시도를 제한한다.
+개별 HTTP 요청은 기존 타임아웃을 유지하므로 실행 시간은 진행 중 요청 하나만큼 더 걸릴 수 있다.
+
+일시 네트워크 장애는 지수 백오프를 적용한다. 404/잘못된 파일은 대체 후보, 모델 불일치는
+정확한 모델 재탐색, 권리는 새 근거를 기다린다. 업로드 결과가 불명확하면 기존 manifest
+`--resume` 복구 경로를 사용하고 새 파일 업로드를 반복하지 않는다.
+
+구형 후보는 아래 명령으로 먼저 Dry Run한다. `--apply`는 기존 DB의 SQLite backup과
+integrity_check가 성공해야 실행한다. 같은 백업 파일은 덮어쓰지 않는다. 미연결 후보를
+임의 귀속하거나 권리를 올리지 않으며 재실행 결과가 같도록 기존 연결 로직을 재사용한다.
+
+```sh
+python -m app.cli.image_candidates_migrate --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID
+python -m app.cli.image_candidates_migrate --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID \
+  --apply --backup /secure/backups/images-before-migration.sqlite3
+```

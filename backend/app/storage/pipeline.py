@@ -244,6 +244,9 @@ def initialize(conn):
 
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(_SCHEMA)
+    from app.plugin.image_authority import ensure as ensure_image_authority
+
+    ensure_image_authority(conn)
     columns = {row[1] for row in conn.execute("PRAGMA table_info(image_candidates)")}
     for name, declaration in _IMAGE_COLUMNS.items():
         if name not in columns:

@@ -21,7 +21,9 @@ from app.integrations.mediawiki import uploads
 from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import image_rights, images, photo_flow, store, tools
+from app.plugin.image_authority import record_review
 from app.plugin.main import mcp
+from app.plugin.principal import DraftPrincipal
 from tests.image_samples import png
 from tests.test_plugin import _stub_tool_auth
 from tests.test_plugin_images import _candidate_kwargs, _Ctx, _verified
@@ -58,10 +60,24 @@ def _register(monkeypatch, kwargs=None, source=None, content=None):
         "fetch",
         lambda url, **kw: FetchResult(url, 200, {}, (source or _source(kwargs)).encode()),
     )
-    return images.register_external_candidate("alice", **kwargs)
+    return images.register_external_candidate(
+        "alice", account_id="test-account", wiki_id="test-wiki", **kwargs
+    )
 
 
 def _upload(candidate, ctx=None):
+    # These tests exercise post-approval byte/provenance failures. Seed a real,
+    # scoped administrator review rather than bypassing the authorization guard.
+    stored = store.get_image_candidate(candidate["candidate_id"], "alice")
+    if stored and stored.get("rights_status") == "verified":
+        store.update_image_candidate(candidate["candidate_id"], match_status="verified")
+        record_review(
+            tools.WikiSession(username="alice", wiki_cookies={}, is_admin=True),
+            DraftPrincipal("alice", "test-wiki", 1, "test-account"),
+            candidate["candidate_id"],
+            decision="approved",
+            reason="Test fixture: exact model and published licence inspected",
+        )
     return asyncio.run(
         mcp._tool_manager._tools["upload_image_candidate"].fn(
             candidate_id=candidate["candidate_id"], page_title="T1", ctx=ctx
@@ -74,7 +90,6 @@ def _upload(candidate, ctx=None):
     [
         ("creative_commons", "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
         ("creative_commons", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
-        ("creative_commons", "CC BY-ND 4.0", "https://creativecommons.org/licenses/by-nd/4.0/"),
         (
             "public_domain",
             "CC0 Public Domain",
@@ -393,7 +408,7 @@ def test_rights_information_elicitation_is_optional_and_not_confirmation(monkeyp
         ownership_statement="I own the copyright and permit SFFWiki to reuse this image.",
     )
     result = asyncio.run(fn(row["candidate_id"], _Ctx(AcceptedElicitation(data=details))))
-    assert result["rights_status"] == "verified"
+    assert result["rights_status"] == "needs_review"
 
 
 def _edit(monkeypatch, *, old_photo="", conflict=False, lose_reference=False):

@@ -189,6 +189,12 @@ def register_tools(mcp):
         )
         if not candidate:
             raise ValueError("이미지 후보를 찾을 수 없습니다.")
+        principal = await adapter.run_sync(adapter._draft_principal, session)
+        if (candidate.get("account_id"), candidate.get("wiki_id")) != (
+            principal.account_id,
+            principal.wiki_id,
+        ):
+            raise PermissionError("image_migration_or_scope_review")
         if not candidate.get("sha256"):
             return {
                 "candidate_id": candidate_id,
@@ -231,27 +237,10 @@ def register_tools(mcp):
                 "error_code": "rights_review_required",
             }
         fields = details.data.model_dump()
-        statement = fields.pop("ownership_statement")
+        fields.pop("ownership_statement")
         merged = {**candidate, **fields}
-        if (
-            fields["reuse_basis_type"] == "user_owned"
-            and adapter.re.search(
-                "I (?:own|hold) (?:the )?copyright|본인.{0,20}저작권자|제가.{0,20}저작권",
-                statement,
-                adapter.re.I,
-            )
-            and adapter.re.search(
-                "(?:permit|allow).{0,30}SFFWiki|SFFWiki.{0,30}(?:허용|허가)",
-                statement,
-                adapter.re.I,
-            )
-        ):
-            rights = {
-                "rights_status": "verified",
-                "rights_evidence": f"User declaration by {session.username}: {statement}",
-            }
-        else:
-            rights = await adapter.run_sync(adapter.assess_rights, merged)
+        # A declaration is evidence to review, never copyright verification.
+        rights = await adapter.run_sync(adapter.assess_rights, merged)
         status = (
             "validated"
             if candidate.get("sha256") and rights["rights_status"] == "verified"
@@ -266,6 +255,30 @@ def register_tools(mcp):
             error_code=None if status == "validated" else "rights_review_required",
         )
         return {"candidate_id": candidate_id, "status": status, **rights}
+
+    @mcp.tool(title="Review image use authorization", annotations=adapter.WRITE_EXTERNAL_IMAGE)
+    async def review_image_use(
+        candidate_id: str,
+        decision: Literal["approved", "held", "rejected", "revoked"],
+        reason: str,
+        evidence: dict | None = None,
+        job_id: str = "",
+    ) -> dict:
+        """Administrator-only, hash-bound image approval/revocation. document_id refers to an access-controlled private evidence document; never submit document text. Approval does not upload."""
+        from app.plugin.image_authority import record_review
+
+        session = await adapter.run_sync(adapter._write_session)
+        principal = await adapter.run_sync(adapter._draft_principal, session)
+        return await adapter.run_sync(
+            record_review,
+            session,
+            principal,
+            candidate_id,
+            decision=decision,
+            reason=reason,
+            evidence=evidence,
+            job_id=job_id,
+        )
 
     @mcp.tool(title="Upload external image candidate", annotations=adapter.WRITE_EXTERNAL_IMAGE)
     async def upload_image_candidate(
@@ -324,7 +337,7 @@ def register_tools(mcp):
                 if candidate.get("match_status") == "rejected"
                 else "product_match_unverified",
             }
-        if candidate.get("match_status") and candidate["match_status"] != "verified":
+        if candidate.get("match_status") != "verified":
             return {
                 "candidate_id": candidate_id,
                 "status": "needs_review",
@@ -340,6 +353,16 @@ def register_tools(mcp):
                 "candidate_id": candidate_id,
                 "status": "failed",
                 "error_code": candidate["error_code"] or "invalid_image",
+            }
+        from app.plugin.image_authority import validate_use
+
+        try:
+            await adapter.run_sync(validate_use, principal, candidate)
+        except PermissionError:
+            return {
+                "candidate_id": candidate_id,
+                "status": "needs_review",
+                "error_code": "image_admin_approval_required",
             }
         payload, check = await adapter.run_sync(adapter.candidate_payload, candidate)
         if payload is None:

@@ -1032,6 +1032,32 @@ def _reuse_candidates(conn, row, selected):
 def _save_judgment(conn, row, observed, identity, stage):
     match = judge_product_match(identity, observed)
     rights = judge_rights({**observed, "source_kind": stage})
+    candidate_id = (
+        "discovered_"
+        + _digest(
+            [row["job_id"], observed.get("source_page_url") or "", observed.get("image_url") or ""]
+        )[:24]
+    )
+    from app.plugin.image_authority import current_review
+    from app.plugin.principal import DraftPrincipal
+
+    reviewed = current_review(
+        DraftPrincipal(row["owner"], row["wiki_id"], 0, row["account_id"]),
+        {**observed, "candidate_id": candidate_id, "product_id": row["product_id"]},
+    )
+    if reviewed and reviewed["kind"] != "published_license" and match["match_status"] == "verified":
+        rights = {
+            "rights_status": "verified",
+            "failure_reason": "",
+            "evidence": "Administrator reviewed evidence: " + reviewed["evidence_id"],
+        }
+        observed = {
+            **observed,
+            "rights_holder": reviewed["metadata"]["rights_holder"],
+            "reuse_basis_type": reviewed["kind"],
+            "reuse_basis": reviewed["evidence_id"],
+            "attribution_text": reviewed["metadata"]["attribution"],
+        }
     file_status = observed.get("observed_file_status") or ""
     selected = _loads(row["selected_json"], {"candidates": []})
     candidate = {
@@ -1262,6 +1288,10 @@ def default_uploader(session, page_title):
             or not selected.get("sha256")
         ):
             raise ConnectionError("rights_unverified")
+        from app.plugin.image_authority import validate_use
+        from app.plugin.tools import _draft_principal
+
+        validate_use(_draft_principal(session), selected)
         provenance = {
             "rights_status": "verified",
             "source_page_url": selected.get("source_page_url") or "",

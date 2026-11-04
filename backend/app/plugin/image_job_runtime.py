@@ -12,6 +12,14 @@ from app.core.config import settings
 from app.storage.pipeline import connect, read_connection
 
 ACTIVE_LEASE = ContextVar("active_image_job_lease", default=None)
+# Transient first: one permanent failure must not cancel a retry for the other candidates.
+FILE_FAILURES = (
+    "download_failed",
+    "http_not_found",
+    "file_corrupted",
+    "placeholder_image",
+    "low_resolution",
+)
 
 
 def ensure(conn):
@@ -48,6 +56,7 @@ def retry_policy(error, attempts, *, now=None):
         "source_unavailable",
         "upload_failed",
         "upload_outcome_unknown",
+        "product_recheck_unavailable",
     }
     retryable = transient and attempts < settings.PHOTO_MAX_ATTEMPTS
     delay = min(
@@ -161,28 +170,16 @@ def finish(job_id, run_id, token, result=None, error=""):
         if lock.get("token_hash") != hashlib.sha256(token.encode()).hexdigest():
             raise ValueError("image_job_lease_lost")
         if result and not result.get("selected"):
-            failures = [
+            failures = {
                 c.get("file_validation", {}).get("result") for c in result.get("candidates", [])
-            ]
+            }
             error = (
-                next(
-                    (
-                        v
-                        for v in failures
-                        if v
-                        in {
-                            "http_not_found",
-                            "download_failed",
-                            "file_corrupted",
-                            "placeholder_image",
-                            "low_resolution",
-                        }
-                    ),
-                    "",
-                )
+                next((v for v in FILE_FAILURES if v in failures), "")
                 or result.get("failure_reason")
                 or error
             )
+        elif result and not error:
+            error = result.get("failure_reason") or ""
         if result and not result.get("selected") and not error:
             queries = [
                 stage.get("queries", [])[-1:]

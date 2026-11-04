@@ -36,7 +36,8 @@ DB 초기화는 `backend/app/storage/pipeline.py`, 설정은 `backend/app/core/c
 ## 로컬 및 CI 검증
 
 - 기준 main: `1121 passed, 1 skipped`.
-- 최종 통합: `1277 passed, 1 skipped` (기준 대비 156개 추가). 최종 코드는 전체 로컬 테스트를 통과했다.
+- PR F 제출 시점: `1277 passed, 1 skipped` (기준 대비 156개 추가).
+- 재검토 수정 후: `1371 passed, 1 skipped`. 아래 "재검토 수정"을 참고한다.
 - 두 실행의 skip은 선택적 PDF 테스트의 `reportlab` 미설치다. 이미지 경로의 skip이 아니다.
 - Ruff check, format check, 제품 projection 계약 및 `git diff --check`를 실행했다.
 - A~E GitHub Actions 6개 작업 전체 통과를 확인했다. F는 제출 후 Checks로 확인한다.
@@ -45,6 +46,22 @@ DB 초기화는 `backend/app/storage/pipeline.py`, 설정은 `backend/app/core/c
   재배포한 제조사 사진 없이 합성 HTML·디코딩 가능한 파일·Mock HTTP로 검사한다.
 - Mock E2E는 실제 등록/디코딩/모델/라이선스/관리자 승인/의도 저장/업로드/설명/
   해시/인포박스/완료 기록을 연결한다. 운영 업로드 성공을 뜻하지 않는다.
+
+## 재검토 수정
+
+PR 제출 뒤 리뷰와 재검토에서 찾은 결함을 PR F 브랜치에서 수정했다.
+
+- 업로드 복구: 원격 쓰기가 없다고 확인되면 다시 업로드하고, 중복 요청은 상태를 바꾸지 않는다.
+  일시적 다운로드 실패는 복구 정보를 유지하고, MediaWiki 예외에서도 lease를 해제한다.
+- 작업 상태: 재시도 일정과 후보별 실패 판단을 고치고, 다운로드 중 SQLite 쓰기 잠금을 풀었다.
+  후보와 탐색 진행은 같은 트랜잭션으로 저장한다.
+- 권리: 허가는 대상 이미지 범위에서만 인정한다. 서면 허가의 취소·만료는 조회와 지표에 반영한다.
+- 제품: 사용 직전 서버 identity로 최신 출처를 다시 판정하고, 여러 모델 사진은 보류한다.
+- 파일 설명: 해시와 분리해 확인하고, 다른 권리 기록은 자동으로 고치지 않고 보류한다.
+- receipt와 후보 상태는 같은 트랜잭션에서 소유 토큰과 유효 lease를 조건으로 확정한다.
+
+추가 스키마: `image_candidates.product_recheck_json`. 위 결과는 로컬 테스트와 Mock MediaWiki
+검증이다. 실제 Wiki 쓰기는 수행하지 않았고, 규칙 기반 다중 모델 판별의 운영 보류율은 미측정이다.
 
 ## 실제 데이터 조회
 
@@ -84,7 +101,7 @@ DB 초기화는 `backend/app/storage/pipeline.py`, 설정은 `backend/app/core/c
 5. 구형 후보는 Dry Run 결과를 검토한 뒤 별도 승인된 운영 절차에서만 apply한다.
 6. 이미지별 권리 근거와 관리자 승인 및 실제 실행 승인을 모두 확보한 뒤 한 건으로 시작한다.
 
-추가 스키마는 `image_candidates.file_validation_json`, `image_rights_documents`,
+추가 스키마는 `image_candidates.file_validation_json`, `image_candidates.product_recheck_json`, `image_rights_documents`,
 `image_authority_events`, `image_job_runs`, `image_upload_receipts`다. 기존 후보·백필·
 승인 이력은 삭제하지 않는다. 구형 미연결 후보를 현재 계정/Wiki에 임의 연결하지 않는다.
 

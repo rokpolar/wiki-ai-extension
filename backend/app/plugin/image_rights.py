@@ -11,7 +11,20 @@ from urllib.parse import parse_qsl, unquote, urljoin, urlparse
 from bs4 import BeautifulSoup
 
 from app.integrations.http import FetchError, build_public_session, fetch
+from app.plugin.photo_extract import (
+    _SRCSET_ATTRS,
+    _URL_ATTRS,
+    _accept_url,
+    _in_footer,
+    _is_chrome,
+    _srcset_urls,
+)
 
+_SHARED_SCOPE = re.compile(
+    r"\b(?:all|both|every|these)\b.{0,30}\b(?:photos?|images?|pictures?)\b"
+    r"|(?:모든|전체|두)\s*(?:사진|이미지)",
+    re.I,
+)
 BASIS_TYPES = frozenset(
     {
         "creative_commons",
@@ -185,6 +198,28 @@ def _commons_rights(record: dict, source_url: str, soup):
     return {"rights_status": "verified", "rights_evidence": evidence}
 
 
+def _image_urls(element, source_url: str) -> set:
+    """Every URL an element offers, resolved as the candidate extractor resolves them."""
+    values = [element.get(key) for key in (*_URL_ATTRS, "href")]
+    for attr in _SRCSET_ATTRS:
+        values.extend(_srcset_urls(element.get(attr)))
+    return {url for url in (_accept_url(source_url, value) for value in values) if url}
+
+
+def _foreign_images(block, target: str, source_url: str) -> tuple[list, bool]:
+    images = block.find_all("img")
+    foreign = [image for image in images if target not in _image_urls(image, source_url)]
+    return foreign, len(foreign) < len(images)
+
+
+def _shared_grant(block):
+    """A caption that states it covers the whole figure may cover each image in it."""
+    caption = block.find("figcaption", recursive=False) if block.name == "figure" else None
+    if caption is None or block.find("figure"):
+        return None
+    return caption if _SHARED_SCOPE.search(caption.get_text(" ", strip=True)) else None
+
+
 def evaluate_document(record: dict, soup, source_url: str) -> dict:
     """이미 받아 둔 문서에서 이미지별 재사용 권리를 판정한다.
 
@@ -198,34 +233,32 @@ def evaluate_document(record: dict, soup, source_url: str) -> dict:
         return pending
     if _commons_file_page(record.get("source_page_url", "")):
         return _commons_rights(record, source_url, soup)
-    target = record.get("image_url") or ""
+    target = _accept_url(source_url, record.get("image_url")) or ""
     if not target:
         return pending
     for link in soup.find_all(["a", "img", "source"]):
-        values = [
-            link.get(key) for key in ("href", "src", "data-src", "data-original", "data-lazy-src")
-        ]
-        for attr in ("srcset", "data-srcset", "data-lazy-srcset"):
-            values.extend(
-                part.strip().split()[0]
-                for part in str(link.get(attr) or "").split(",")
-                if part.strip()
-            )
-        if target not in {urljoin(source_url, value) for value in values if value}:
+        if target not in _image_urls(link, source_url) or _in_footer(link):
             continue
         block = link
         for _ in range(6):
-            if block is None or block.name in {"body", "html", "[document]"}:
-                break
-            text = " ".join(block.get_text(" ", strip=True).split())
-            if len(text) > 5000:
+            if block is None or block.name in {"body", "html", "[document]"} or _is_chrome(block):
                 break
             # Never widen an image's grant to sibling cards or a site's footer.
             if block.find("footer") or len(block.find_all("article")) > 1:
                 break
+            # One unit may pair the target with a thumbnail; a further image is a neighbor.
+            foreign, owned = _foreign_images(block, target, source_url)
+            scope = block
+            if len(foreign) > (0 if owned else 1):
+                scope = _shared_grant(block)
+                if scope is None:
+                    break
+            text = " ".join(scope.get_text(" ", strip=True).split())
+            if len(text) > 5000:
+                break
             holder = record.get("rights_holder") or ""
             license_url = record.get("license_url", "").rstrip("/")
-            urls = {urljoin(source_url, a.get("href", "")).rstrip("/") for a in block.find_all("a")}
+            urls = {urljoin(source_url, a.get("href", "")).rstrip("/") for a in scope.find_all("a")}
             verified = False
             # Do not let a different basis label or a clipped quote bypass NC/restrictions.
             if re.search(

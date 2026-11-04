@@ -7,19 +7,22 @@ import asyncio
 import hashlib
 import io
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
 from PIL import Image
 
+from app.core.config import settings
 from app.integrations.http import FetchResult
 from app.integrations.mediawiki import uploads
 from app.integrations.mediawiki.api import WikiApi
-from app.integrations.mediawiki.errors import WikiApiError
+from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.plugin import image_rights, images, photo_flow, store, tools
+from app.plugin import image_authority, image_rights, images, photo_flow, store, tools
 from app.plugin import photo_acquisition as photos
-from app.plugin.image_authority import record_review
+from app.plugin.image_authority import current_review, record_review
+from app.plugin.image_management import job_detail, list_jobs, pipeline_metrics
 from app.plugin.main import mcp
 from app.plugin.principal import DraftPrincipal
 from app.storage.pipeline import connect
@@ -27,6 +30,7 @@ from tests.image_samples import png
 from tests.test_plugin import _stub_tool_auth
 
 P = DraftPrincipal("alice", "test-wiki", 1, "test-account")
+ADMIN = SimpleNamespace(username="alice", is_admin=True)
 PRODUCT = "psu:maker:u750"
 SOURCE = "https://maker.example/u750"
 URL = "https://cdn.example/u750.png"
@@ -44,9 +48,16 @@ class MockWiki:
         self.write_count = 0
         self.mode = ""
         self.after_upload = None
+        self.description_writes = 0
 
     def upload(self, stream, *, filename, description="", **kwargs):
         self.upload_count += 1
+        if self.mode == "timeout_before_write":
+            self.mode = ""
+            raise TimeoutError("request never reached MediaWiki")
+        if self.mode == "wiki_unavailable":
+            self.mode = ""
+            raise WikiUnavailableError("wiki maintenance")
         self.files[filename] = {
             "content": stream.read(),
             "description": description if self.mode != "provenance_failure" else "",
@@ -77,6 +88,7 @@ class MockWiki:
     def file_write(self, title, text, **kwargs):
         if self.mode == "provenance_failure":
             raise WikiApiError("description failed", code="editconflict")
+        self.description_writes += 1
         self.files[title.removeprefix("File:")]["description"] = text
         return PageSnapshot(title, True, 2, "t", text, "https://wiki.test/" + title)
 
@@ -362,8 +374,6 @@ def test_duplicate_inflight_request_cannot_upload_twice(pipeline):
 
 
 def test_reflection_updates_the_scoped_job_and_operation_detail(pipeline):
-    from app.plugin.image_management import job_detail
-
     p = pipeline
     name = p.upload()["filename"]
     assert p.apply(name)["results"][0]["applied"]
@@ -449,3 +459,231 @@ def test_administrator_reviewed_private_grant_uploads_with_public_audit_referenc
     assert approved["evidence_id"] in description
     assert "private:maker-letter-7" not in description
     assert "Written permission" in description
+
+
+def _candidate(p):
+    return store.get_image_candidate(p.row["candidate_id"], "alice")
+
+
+def _hold_upload_lease():
+    with connect() as conn:
+        conn.execute("UPDATE image_upload_receipts SET lease_until=?", (time.time() + 300,))
+
+
+def _release_upload_lease():
+    with connect() as conn:
+        conn.execute("UPDATE image_upload_receipts SET lease_until=0")
+
+
+def test_absent_file_is_uploaded_again_after_an_unwritten_attempt(pipeline):
+    p = pipeline
+    p.wiki.mode = "timeout_before_write"
+    assert p.upload()["error_code"] == "upload_outcome_unknown"
+    assert not p.wiki.files
+    result = p.upload()
+    assert result["status"] == "verified"
+    assert p.wiki.upload_count == 2
+    assert list(p.wiki.files) == [result["filename"]]
+
+
+def test_duplicate_request_does_not_fail_an_abandoned_upload(pipeline):
+    p = pipeline
+    p.wiki.mode = "timeout_before_write"
+    p.upload()
+    _hold_upload_lease()
+    assert p.upload()["error_code"] == "image_upload_already_running"
+    stored = _candidate(p)
+    assert stored["error_code"] == "upload_outcome_unknown"
+    _release_upload_lease()
+    assert p.upload()["status"] == "verified"
+
+
+def test_duplicate_request_cannot_erase_a_completed_upload(pipeline):
+    p = pipeline
+    name = p.upload()["filename"]
+    _hold_upload_lease()
+    assert p.upload()["error_code"] == "image_upload_already_running"
+    stored = _candidate(p)
+    assert stored["status"] == "verified"
+    assert stored["wiki_filename"] == name
+
+
+def test_failed_recovery_keeps_the_recorded_filename(pipeline, monkeypatch):
+    p = pipeline
+    name = p.upload()["filename"]
+    p.wiki.files[name]["content"] = png(650, 480)
+
+    def unavailable(self, **kwargs):
+        raise WikiUnavailableError("wiki maintenance")
+
+    monkeypatch.setattr(WikiApi, "get", unavailable)
+    assert p.upload()["error_code"] == "upload_outcome_unknown"
+    assert _candidate(p)["wiki_filename"] == name
+
+
+def test_mediawiki_failure_releases_the_upload_lease(pipeline):
+    p = pipeline
+    p.wiki.mode = "wiki_unavailable"
+    assert p.upload()["error_code"] == "upload_outcome_unknown"
+    assert _candidate(p)["error_code"] == "upload_outcome_unknown"
+    assert p.upload()["status"] == "verified"
+
+
+def test_transient_source_failure_does_not_fail_the_candidate(pipeline, monkeypatch):
+    from app.integrations.http import FetchError
+
+    p = pipeline
+    healthy = images.fetch
+
+    def interrupted(url, **kwargs):
+        raise FetchError("FETCH_TIMEOUT", "download interrupted")
+
+    monkeypatch.setattr(images, "fetch", interrupted)
+    assert p.upload()["file_validation"]["result"] == "download_failed"
+    stored = _candidate(p)
+    assert stored["status"] != "failed"
+    assert json.loads(stored["file_validation_json"])["result"] == "download_failed"
+    monkeypatch.setattr(images, "fetch", healthy)
+    assert p.upload()["status"] == "verified"
+
+
+def test_source_failure_keeps_an_uncertain_upload_recoverable(pipeline, monkeypatch):
+    p = pipeline
+    healthy = images.fetch
+    p.wiki.mode = "lost_response"
+    p.upload()
+    monkeypatch.setattr(images, "fetch", lambda url, **kwargs: FetchResult(url, 404, {}, b""))
+    p.upload()
+    assert _candidate(p)["error_code"] == "upload_outcome_unknown"
+    monkeypatch.setattr(images, "fetch", healthy)
+    assert p.upload()["status"] == "verified"
+    assert p.wiki.upload_count == 1
+
+
+def test_reapproval_resumes_an_upload_revoked_at_the_last_moment(pipeline, monkeypatch):
+    p = pipeline
+    admin = SimpleNamespace(username="alice", is_admin=True)
+    fetched = tools.candidate_payload
+
+    def revoked_after_first_check(candidate):
+        record_review(admin, P, candidate["candidate_id"], decision="revoked", reason="Withdrawn")
+        return fetched(candidate)
+
+    monkeypatch.setattr(tools, "candidate_payload", revoked_after_first_check)
+    assert p.upload()["error_code"] == "image_admin_approval_required"
+    assert p.wiki.upload_count == 0
+    monkeypatch.setattr(tools, "candidate_payload", fetched)
+    record_review(admin, P, p.row["candidate_id"], decision="approved", reason="Grant restored")
+    assert p.upload()["status"] == "verified"
+    assert p.wiki.upload_count == 1
+
+
+def test_manifest_retry_uploads_when_the_interrupted_write_is_absent(pipeline, monkeypatch):
+    p = pipeline
+    monkeypatch.setattr(settings, "PHOTO_BACKFILL_RETRY_SEC", 0)
+    p.wiki.mode = "timeout_before_write"
+    held = p.apply("u750.png")["results"][0]
+    assert held["hold_reason"] == "upload_failed"
+    assert not p.wiki.files
+    assert p.apply("u750.png", resume=True)["results"][0]["applied"]
+    assert p.wiki.upload_count == 2
+    assert photos.photo_value(p.wiki.text)
+
+
+def _grant_written_permission(p, **fields):
+    store.update_image_candidate(
+        p.row["candidate_id"],
+        rights_status="needs_review",
+        reuse_basis_type="unknown",
+        reuse_basis="unconfirmed",
+        license_url="",
+        license_name="",
+        status="rights_review_required",
+    )
+    return asyncio.run(
+        mcp._tool_manager._tools["review_image_use"].fn(
+            p.row["candidate_id"],
+            "approved",
+            "Permission document inspected",
+            evidence={
+                "kind": "explicit_permission",
+                "document_id": "private:maker-letter-7",
+                "rights_holder": "Maker",
+                "grantor": "Maker rights administrator",
+                "permission_date": "2026-11-03",
+                "image_sha256": p.row["sha256"],
+                "purpose": "SFFWiki representative image",
+                "redistribution": True,
+                "modification": True,
+                "attribution": "Photo by Maker",
+                "withdrawal_terms": "Written revocation",
+                **fields,
+            },
+        )
+    )
+
+
+@pytest.mark.parametrize("decision", ["revoked", "rejected", "held"])
+def test_withdrawn_written_permission_clears_stored_rights(pipeline, decision):
+    p = pipeline
+    _grant_written_permission(p)
+    assert _candidate(p)["rights_status"] == "verified"
+    record_review(ADMIN, P, p.row["candidate_id"], decision=decision, reason="Grant withdrawn")
+    stored = _candidate(p)
+    assert stored["rights_status"] == "needs_review"
+    assert stored["status"] == "rights_review_required"
+    assert pipeline_metrics(P)["rights_verified"]["count"] == 0
+    assert p.upload()["error_code"] == "rights_review_required"
+    assert p.wiki.upload_count == 0
+
+
+def test_reissued_written_permission_restores_upload(pipeline):
+    p = pipeline
+    _grant_written_permission(p)
+    record_review(ADMIN, P, p.row["candidate_id"], decision="revoked", reason="Grant withdrawn")
+    _grant_written_permission(p)
+    assert p.upload()["status"] == "verified"
+
+
+def test_revocation_keeps_the_record_of_a_completed_upload(pipeline):
+    p = pipeline
+    _grant_written_permission(p)
+    name = p.upload()["filename"]
+    record_review(ADMIN, P, p.row["candidate_id"], decision="revoked", reason="Grant withdrawn")
+    stored = _candidate(p)
+    assert stored["rights_status"] == "needs_review"
+    assert stored["status"] == "verified"
+    assert stored["wiki_filename"] == name
+
+
+def test_public_license_status_survives_an_administrator_hold(pipeline):
+    p = pipeline
+    record_review(ADMIN, P, p.row["candidate_id"], decision="held", reason="Needs a second look")
+    assert _candidate(p)["rights_status"] == "verified"
+    assert not job_detail(P, p.jid)["candidates"][0]["administrator_approved"]
+
+
+def test_expired_written_permission_is_not_reported_as_verified(pipeline, monkeypatch):
+    p = pipeline
+    _grant_written_permission(p, expires_at=time.time() + 60)
+    assert pipeline_metrics(P)["rights_verified"]["count"] == 1
+    later = time.time() + 120
+    monkeypatch.setattr(image_authority.time, "time", lambda: later)
+    assert pipeline_metrics(P)["rights_verified"]["count"] == 0
+    assert job_detail(P, p.jid)["candidates"][0]["rights_status"] == "needs_review"
+
+
+def test_operation_views_read_reviews_without_per_candidate_queries(pipeline, monkeypatch):
+    p = pipeline
+    expected = current_review(P, _candidate(p))
+    assert expected
+
+    def unexpected():
+        raise AssertionError("per-candidate review query")
+
+    monkeypatch.setattr(image_authority, "read_connection", unexpected)
+    detail = job_detail(P, p.jid)
+    assert detail["candidates"][0]["administrator_approved"]
+    assert detail["administrator_approved"]
+    assert list_jobs(P)["items"][0]["administrator_approved"]
+    assert pipeline_metrics(P)["total_jobs"] == 1

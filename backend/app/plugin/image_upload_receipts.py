@@ -2,10 +2,15 @@
 
 import hashlib
 import json
+import logging
 import secrets
 import time
 
+from app.integrations.mediawiki.uploads import PROVENANCE_ERRORS
+from app.plugin import store
 from app.storage.pipeline import connect
+
+logger = logging.getLogger(__name__)
 
 
 def ensure(conn):
@@ -17,8 +22,8 @@ def ensure(conn):
     )""")
 
 
-def upload_once(principal, candidate, page_title, *, upload, recover, verify):
-    scope = hashlib.sha256(
+def _scope(principal, candidate, page_title):
+    return hashlib.sha256(
         json.dumps(
             [
                 principal.username,
@@ -31,6 +36,25 @@ def upload_once(principal, candidate, page_title, *, upload, recover, verify):
             ensure_ascii=False,
         ).encode()
     ).hexdigest()
+
+
+def record_unless_running(principal, candidate, page_title, state, **details):
+    """A live lease owns the candidate's state; details alone may still be recorded."""
+    scope = _scope(principal, candidate, page_title)
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT lease_until FROM image_upload_receipts WHERE scope=?", (scope,)
+        ).fetchone()
+        running = bool(row and row["lease_until"] > time.time())
+        store.write_image_candidate(
+            conn, candidate["candidate_id"], **details, **({} if running else state)
+        )
+
+
+def upload_once(principal, candidate, page_title, *, upload, recover, verify, provenance, commit):
+    """Run one owned attempt. `commit` writes the caller's rows with the receipt, under its token."""
+    scope = _scope(principal, candidate, page_title)
     now, token = time.time(), secrets.token_hex(24)
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -63,47 +87,75 @@ def upload_once(principal, candidate, page_title, *, upload, recover, verify):
                     now,
                 ),
             )
+
+    def upload_checked():
+        uploaded = upload()
+        if uploaded.get("status") == "verified" and uploaded.get("filename"):
+            if not verify(uploaded["filename"], candidate["sha256"]):
+                return {**uploaded, "status": "failed", "error_code": "file_hash_mismatch"}
+        return uploaded
+
+    def recorded(found):
+        # Matching bytes prove the file, not the public source and licence record.
+        state = provenance(found["filename"])
+        if state == "written":
+            return {**found, "provenance_status": state, "status": "verified", "error_code": None}
+        return {
+            **found,
+            "provenance_status": state,
+            "status": "failed",
+            "error_code": PROVENANCE_ERRORS[state],
+        }
+
     try:
         if prior:
             old = json.loads(prior["result_json"])
             name = old.get("filename") or ""
-            result = (
-                verify(name, candidate["sha256"])
-                if name and old.get("status") == "verified"
-                else None
-            )
-            result = result or recover(candidate)
-            if not result or not result.get("filename"):
-                result = {"status": "failed", "error_code": "upload_outcome_unknown"}
+            proven = verify(name, candidate["sha256"]) if name else None
+            if proven:
+                result = recorded({**old, **proven})
             else:
-                confirmed = verify(result["filename"], candidate["sha256"])
-                result = {
-                    **result,
-                    **(confirmed or {}),
-                    "status": "verified" if confirmed else "failed",
-                    "error_code": None if confirmed else "file_hash_mismatch",
-                }
+                result = recover(candidate)
+                if result and result.get("absent"):
+                    # A complete byte search found no remote write, so replay cannot duplicate one.
+                    result = upload_checked()
+                elif not result or not result.get("filename"):
+                    code = (result or {}).get("error_code") or "upload_outcome_unknown"
+                    result = {"status": "failed", "error_code": code}
+                else:
+                    proven = verify(result["filename"], candidate["sha256"])
+                    result = (
+                        recorded({**result, **proven})
+                        if proven
+                        else {**result, "status": "failed", "error_code": "file_hash_mismatch"}
+                    )
         else:
-            result = upload()
-            if result.get("status") == "verified" and result.get("filename"):
-                confirmed = verify(result["filename"], candidate["sha256"])
-                if not confirmed:
-                    result = {**result, "status": "failed", "error_code": "file_hash_mismatch"}
-    except PermissionError:
-        result = {"status": "failed", "error_code": "image_admin_approval_required"}
-    except (OSError, TimeoutError, ConnectionError):
+            result = upload_checked()
+    except PermissionError as exc:
+        result = {
+            "status": "failed",
+            "error_code": getattr(exc, "code", "image_admin_approval_required"),
+        }
+    except Exception:
+        # Any failure may follow a remote write. Release the lease so recovery can decide.
+        logger.exception("Image upload outcome is unknown")
         result = {"status": "failed", "error_code": "upload_outcome_unknown"}
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        now = time.time()
         updated = conn.execute(
-            "UPDATE image_upload_receipts SET state=?,result_json=?,lease_until=0,updated_at=? WHERE scope=? AND token=?",
+            "UPDATE image_upload_receipts SET state=?,result_json=?,lease_until=0,updated_at=? WHERE scope=? AND token=? AND lease_until>=?",
             (
                 result.get("status") or "failed",
                 json.dumps(result, ensure_ascii=False),
-                time.time(),
+                now,
                 scope,
                 token,
+                now,
             ),
         )
         if not updated.rowcount:
             raise ValueError("image_upload_lease_lost")
+        # Releasing the lease and the owner's result are one state change.
+        commit(conn, result)
     return result

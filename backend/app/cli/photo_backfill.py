@@ -428,7 +428,17 @@ def _apply_uploader(username, cookies):
     def recover(intent):
         return default_uploader(session, intent.get("page_title") or "File").recover(intent)
 
+    def authorize(selected):
+        return default_uploader(session, selected.get("page_title") or "File").authorize(selected)
+
+    def provenance(intent, name):
+        return default_uploader(session, intent.get("page_title") or "File").provenance(
+            intent, name
+        )
+
     upload.recover = recover
+    upload.authorize = authorize
+    upload.provenance = provenance
     return upload
 
 

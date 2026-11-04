@@ -5,6 +5,7 @@ import pytest
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import photo_acquisition as p
+from app.storage.pipeline import connect
 from tests.test_draft_publication import PRINCIPAL
 from tests.test_photo_acquisition import VERIFIED
 from tests.test_photo_backfill_defects import TEXT, _item, _manifest, _page
@@ -320,6 +321,28 @@ def test_default_uploader_recovers_actual_name_and_repairs_provenance(monkeypatc
         "fetch",
         lambda url, **kwargs: FetchResult(url, 200, {}, VERIFIED["html"].encode()),
     )
+    monkeypatch.setattr(
+        p,
+        "default_html_fetcher",
+        lambda url: {"url": url, "status": 200, "text": VERIFIED["html"]},
+    )
+    with connect() as conn:
+        job_id = p._insert_job(
+            conn,
+            account_id=PRINCIPAL.account_id,
+            wiki_id=PRINCIPAL.wiki_id,
+            owner=PRINCIPAL.username,
+            key="page:12400",
+            product_id="cpu:intel:corei512400",
+            title="i5-12400",
+            page_id=12400,
+            review=0,
+            created_at=1.0,
+        )
+        conn.execute(
+            "UPDATE image_jobs SET selected_json=? WHERE job_id=?",
+            ('{"identity": {"model_number": "i5-12400"}}', job_id),
+        )
     intent = {**VERIFIED, "product_id": "cpu:intel:corei512400", "rights_evidence": evidence}
     calls = []
     monkeypatch.setattr(

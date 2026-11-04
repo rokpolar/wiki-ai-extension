@@ -1,4 +1,5 @@
 import json
+import sqlite3
 
 import pytest
 
@@ -116,3 +117,140 @@ def test_network_failure_is_scheduled_but_not_retried_before_due():
     assert run_history(P, jid)[-1]["error_code"] == "source_unavailable"
     with pytest.raises(ValueError, match="retry_not_due"):
         retry_job(P, jid)
+
+
+def test_selected_job_keeps_the_scheduled_upload_retry():
+    jid = job()
+    run, token = begin(jid)
+    finish(jid, run, token, {"selected": {"sha256": "a"}, "failure_reason": "upload_failed"})
+    assert photos.public_job(jid)["next_retry_at"]
+    assert run_history(P, jid)[-1]["outcome"] == "failed"
+    assert run_history(P, jid)[-1]["error_code"] == "upload_failed"
+
+
+def _upload_job(intent_sha, recover):
+    jid = job()
+    chosen = {"match_status": "verified", "rights_status": "verified", "sha256": "new"}
+    with connect() as conn:
+        conn.execute(
+            "UPDATE image_jobs SET selected_json=?, upload_status='failed' WHERE job_id=?",
+            (
+                json.dumps(
+                    {
+                        "identity": {},
+                        "candidates": [chosen],
+                        "selected": chosen,
+                        "upload_intent": {"sha256": intent_sha},
+                    }
+                ),
+                jid,
+            ),
+        )
+    uploads = []
+
+    def uploader(selected):
+        uploads.append(selected["sha256"])
+        return {"filename": "New.png"}
+
+    uploader.recover = recover
+    result = photos.acquire(
+        jid,
+        [],
+        fetcher=None,
+        identity={},
+        upload=True,
+        uploader=uploader,
+        file_lookup=lambda name: {
+            "observed_file_status": "verified",
+            "filename": name,
+            "url": "https://wiki.test/" + name,
+            "sha256": "new",
+            "transient": False,
+        },
+    )
+    return result, uploads
+
+
+@pytest.mark.parametrize("intent_sha", ["new", "old"])
+def test_absent_interrupted_upload_is_replaced_by_a_new_attempt(intent_sha):
+    result, uploads = _upload_job(intent_sha, lambda intent: {"absent": True})
+    assert uploads == ["new"]
+    assert result["upload_status"] == "uploaded"
+
+
+def test_unknown_interrupted_upload_is_never_replayed():
+    result, uploads = _upload_job("new", lambda intent: None)
+    assert not uploads
+    assert result["upload_status"] == "failed"
+
+
+def test_changed_candidate_stays_blocked_until_the_old_upload_is_resolved():
+    def revoked(intent):
+        raise PermissionError("image_admin_approval_required")
+
+    for recover in (lambda intent: None, revoked):
+        result, uploads = _upload_job("old", recover)
+        assert not uploads
+        assert result["upload_status"] == "blocked"
+
+
+@pytest.mark.parametrize(
+    "failures",
+    [
+        ["http_not_found", "download_failed"],
+        ["download_failed", "http_not_found"],
+    ],
+)
+def test_transient_candidate_failure_keeps_the_job_retryable(failures):
+    jid = job()
+    run, token = begin(jid)
+    candidates = [{"file_validation": {"result": failure}} for failure in failures]
+    finish(jid, run, token, {"selected": None, "candidates": candidates})
+    assert photos.public_job(jid)["next_retry_at"]
+    assert run_history(P, jid)[-1]["error_code"] == "download_failed"
+
+
+def test_permanent_candidate_failures_do_not_schedule_a_retry():
+    jid = job()
+    run, token = begin(jid)
+    candidates = [{"file_validation": {"result": "http_not_found"}}]
+    finish(jid, run, token, {"selected": None, "candidates": candidates})
+    assert photos.public_job(jid)["next_retry_at"] is None
+
+
+def test_acquisition_releases_the_write_lock_during_network_calls():
+    jid = job()
+    writable = []
+
+    def probe():
+        conn = sqlite3.connect(settings.PLUGIN_DB_PATH, timeout=0)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.rollback()
+            writable.append(True)
+        except sqlite3.OperationalError:
+            writable.append(False)
+        finally:
+            conn.close()
+
+    def fetch_page(url):
+        probe()
+        return {"text": '<img src="/a.png"><img src="/b.png"><img src="/c.png">'}
+
+    def fetch_image(url):
+        probe()
+        return None, {
+            "status": "failed",
+            "error_code": "source_blocked",
+            "file_validation": {"result": "download_failed"},
+        }
+
+    photos.acquire(
+        jid,
+        [{"url": "https://maker.example/a"}, {"url": "https://maker.example/b"}],
+        fetcher=fetch_page,
+        identity={"model_number": "U-750"},
+        image_fetcher=fetch_image,
+    )
+    assert len(writable) >= 5
+    assert all(writable)

@@ -58,8 +58,28 @@ _IDENTICAL_WARNINGS = frozenset({"nochange", "no-change"})
 _RETRYABLE_WARNINGS = _NAME_TAKEN_WARNINGS | _BAD_NAME_WARNINGS | {"duplicateversions"}
 
 
+# 확인일은 다시 쓸 때마다 달라지므로 기록 일치 판단에서 제외한다
+_RECORD_DATE_LINE = "* 확인일:"
+_RECORD_HASH_LINE = "* SHA256:"
+_RECORD_RIGHTS_LINES = (
+    "* 저작자/권리자:",
+    "* 라이선스:",
+    "* 라이선스 URL:",
+    "* 이용 근거:",
+    "* 저작자 표시:",
+)
+PROVENANCE_ERRORS = {
+    "failed": "provenance_write_failed",
+    "review_required": "provenance_review_required",
+}
+
+
 class UploadRejected(Exception):
     """위키가 경고를 돌려줘 업로드하지 않았다 (덮어쓰기·삭제 이력 등)."""
+
+
+class ProvenanceConflict(Exception):
+    """같은 파일의 설명에 다른 권리 기록이 있다. 자동으로 덮거나 덧붙이지 않는다."""
 
 
 def find_representative_image_param(templatedata: dict | None) -> str:
@@ -207,7 +227,22 @@ def _decode(image: dict) -> bytes:
     return base64.b64decode(image.get("base64") or "")
 
 
-def provenance_wikitext(page_title: str, provenance: dict, content: bytes) -> str:
+def provenance_state(description: str, wikitext: str) -> str:
+    """파일 설명의 기록 상태. present·missing·conflict 중 하나를 돌려준다."""
+    lines = set((wikitext or "").splitlines())
+    wanted = [line for line in description.splitlines() if not line.startswith(_RECORD_DATE_LINE)]
+    if all(line in lines for line in wanted):
+        return "present"
+    same_file = any(line.startswith(_RECORD_HASH_LINE) and line in lines for line in wanted)
+    rights = [line for line in wanted if line.startswith(_RECORD_RIGHTS_LINES)]
+    if same_file and any(line not in lines for line in rights):
+        return "conflict"
+    return "missing"
+
+
+def provenance_wikitext(
+    page_title: str, provenance: dict, content: bytes | None = None, *, sha256: str = ""
+) -> str:
     """일반 wikitext 사용. 새 틀을 만들지 않고 외부 입력은 모두 literal로 escape한다."""
 
     def literal(value):
@@ -233,7 +268,7 @@ def provenance_wikitext(page_title: str, provenance: dict, content: bytes) -> st
         "저작자 표시": provenance.get("attribution_text"),
         "변경 여부": provenance.get("changes", "none"),
         "확인일": datetime.now(UTC).date().isoformat(),
-        "SHA256": hashlib.sha256(content).hexdigest(),
+        "SHA256": hashlib.sha256(content).hexdigest() if content is not None else sha256,
     }
     return "== 파일 정보 ==\n" + "\n".join(
         f"* {key}: {literal(value)}" for key, value in values.items()
@@ -245,8 +280,11 @@ def _ensure_provenance(
 ) -> bool:
     """설명을 다시 읽고 확인한다. 중복 파일은 기존 설명을 보존하며 revision lock으로 추가한다."""
     current = get_page_snapshot(f"File:{name}", wiki_cookies=wiki_cookies)
-    if description in current.wikitext:
+    state = provenance_state(description, current.wikitext)
+    if state == "present":
         return True
+    if state == "conflict":
+        raise ProvenanceConflict(name)
     if not current.exists or current.revision_id is None:
         return False
     saved = update_page(
@@ -257,7 +295,7 @@ def _ensure_provenance(
         wiki_cookies=wiki_cookies,
         wiki_username=wiki_username,
     )
-    return description in saved.wikitext
+    return provenance_state(description, saved.wikitext) == "present"
 
 
 def upload_representative_image(

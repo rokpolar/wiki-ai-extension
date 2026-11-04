@@ -111,14 +111,19 @@ def get_image_candidate(candidate_id: str, owner: str) -> dict | None:
     return dict(found) if found else None
 
 
-def update_image_candidate(candidate_id: str, **fields) -> None:
+def write_image_candidate(conn, candidate_id: str, **fields) -> None:
+    """Update inside the caller's transaction, so it commits with the caller's other rows."""
     fields["updated_at"] = time.time()
     assignments = ", ".join(f"{key} = :{key}" for key in fields)
+    conn.execute(
+        f"UPDATE image_candidates SET {assignments} WHERE candidate_id = :candidate_id",
+        {**fields, "candidate_id": candidate_id},
+    )
+
+
+def update_image_candidate(candidate_id: str, **fields) -> None:
     with connect() as conn:
-        conn.execute(
-            f"UPDATE image_candidates SET {assignments} WHERE candidate_id = :candidate_id",
-            {**fields, "candidate_id": candidate_id},
-        )
+        write_image_candidate(conn, candidate_id, **fields)
 
 
 # ─── 업로드 사전 승인 ────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import hashlib
+import json
 import sqlite3
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -24,6 +25,7 @@ from app.plugin import image_rights, images, photo_flow, store, tools
 from app.plugin.image_authority import record_review
 from app.plugin.main import mcp
 from app.plugin.principal import DraftPrincipal
+from app.storage.pipeline import connect
 from tests.image_samples import png
 from tests.test_plugin import _stub_tool_auth
 from tests.test_plugin_images import _candidate_kwargs, _Ctx, _verified
@@ -51,7 +53,7 @@ def _source(kwargs, *, statement=None):
     )
 
 
-def _register(monkeypatch, kwargs=None, source=None, content=None):
+def _register(monkeypatch, kwargs=None, source=None, content=None, product_page=None):
     kwargs = kwargs or _cc_kwargs()
     content = content or png(640, 480)
     monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, content))
@@ -60,6 +62,53 @@ def _register(monkeypatch, kwargs=None, source=None, content=None):
         "fetch",
         lambda url, **kw: FetchResult(url, 200, {}, (source or _source(kwargs)).encode()),
     )
+    from app.plugin import photo_acquisition
+
+    # The live source keeps naming this exact image's product for the use-time recheck.
+    linked = json.dumps(
+        {"@type": "Product", "model": "T1", "sku": "T1", "image": kwargs["image_url"]}
+    )
+    link = f'<script type="application/ld+json">{linked}</script>'
+    monkeypatch.setattr(
+        photo_acquisition,
+        "default_html_fetcher",
+        lambda url: {
+            "url": url,
+            "status": 200,
+            "text": product_page or (source or _source(kwargs)) + link,
+        },
+    )
+    with connect() as conn:
+        job_id = photo_acquisition._insert_job(
+            conn,
+            account_id="test-account",
+            wiki_id="test-wiki",
+            owner="alice",
+            key="product:" + kwargs["product_id"],
+            product_id=kwargs["product_id"],
+            title="FormD T1",
+            page_id=None,
+            review=0,
+            created_at=1.0,
+        )
+        conn.execute(
+            "UPDATE image_jobs SET selected_json=? WHERE job_id=?",
+            (json.dumps({"identity": {"model": "T1", "model_number": "T1"}}), job_id),
+        )
+
+    def lookup(name):
+        checked = photo_flow.verify_wiki_file(name)
+        content, download = images.fetch_external_image("https://wiki.test/files/" + name)
+        return {
+            "observed_file_status": "verified"
+            if checked["status"] == "verified" and content is not None
+            else "unavailable",
+            "filename": name,
+            "url": "https://wiki.test/files/" + name,
+            "sha256": download.get("sha256"),
+        }
+
+    monkeypatch.setattr(photo_acquisition, "default_file_lookup", lookup)
     return images.register_external_candidate(
         "alice", account_id="test-account", wiki_id="test-wiki", **kwargs
     )
@@ -632,7 +681,11 @@ def test_real_tklab_webp_regression_registers_and_uploads_without_elicitation(mo
         "product_id": "fan:phanteks:t30",
         "match_evidence": "M319 installation photograph explicitly identifies Phanteks T30 PH-F120T30",
     }
-    row = _register(monkeypatch, kwargs, (FIXTURES / "tklab-o076.html").read_text(), content)
+    # Byte handling is under test here; the real page's shared caption has its own test.
+    product_page = f'<article><img src="{kwargs["image_url"]}" alt="T1"><p>T1</p></article>'
+    row = _register(
+        monkeypatch, kwargs, (FIXTURES / "tklab-o076.html").read_text(), content, product_page
+    )
     assert (row["mime"], row["width"], row["height"]) == ("image/webp", 1600, 1200)
     assert row["rights_status"] == "verified"
     _stub_tool_auth(monkeypatch)

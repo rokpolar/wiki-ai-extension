@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Literal
 
 from app.plugin import tools as adapter
@@ -291,6 +292,9 @@ def register_tools(mcp):
         verified reuse rights, byte/hash inspection and imageinfo checks remain mandatory.
         Use the verified filename with update_wiki_page only for an empty infobox photo.
         """
+        from app.plugin.image_authority import USE_BLOCK_CODES
+        from app.plugin.image_upload_receipts import record_unless_running, upload_once
+
         session = await adapter.run_sync(adapter._write_session)
         title = adapter._required_title(page_title)
         candidate = await adapter.run_sync(
@@ -315,7 +319,21 @@ def register_tools(mcp):
                 candidate.get("product_id") or "",
                 title,
             )
-        if candidate["status"] == "failed" and (not candidate.get("wiki_filename")):
+        recoverable = candidate.get("error_code") in {
+            "upload_outcome_unknown",
+            "provenance_write_failed",
+            "verification_failed",
+            "file_hash_mismatch",
+            "provenance_review_required",
+            "image_admin_approval_required",
+            "image_rights_changed",
+            *USE_BLOCK_CODES.values(),
+        }
+        if (
+            candidate["status"] == "failed"
+            and not candidate.get("wiki_filename")
+            and not recoverable
+        ):
             return {
                 "candidate_id": candidate_id,
                 "status": "failed",
@@ -346,8 +364,10 @@ def register_tools(mcp):
                 if candidate["match_status"] == "rejected"
                 else "product_match_unverified",
             }
-        if candidate["status"] not in {"validated", "verified"} and (
-            not candidate.get("wiki_filename")
+        if (
+            candidate["status"] not in {"validated", "verified"}
+            and not candidate.get("wiki_filename")
+            and not recoverable
         ):
             return {
                 "candidate_id": candidate_id,
@@ -358,47 +378,89 @@ def register_tools(mcp):
 
         try:
             await adapter.run_sync(validate_use, principal, candidate)
-        except PermissionError:
+        except PermissionError as exc:
+            detail = getattr(exc, "detail", None)
             return {
                 "candidate_id": candidate_id,
                 "status": "needs_review",
-                "error_code": "image_admin_approval_required",
+                "error_code": getattr(exc, "code", "image_admin_approval_required"),
+                **({"product_recheck": detail} if detail else {}),
             }
         payload, check = await adapter.run_sync(adapter.candidate_payload, candidate)
         if payload is None:
+            validation = check.get("file_validation") or {}
+            # An unreachable source proves nothing about the image or an uncertain upload.
+            keep_state = (
+                recoverable
+                or candidate.get("wiki_filename")
+                or validation.get("result") == "download_failed"
+            )
             await adapter.run_sync(
-                adapter.store.update_image_candidate,
-                candidate_id,
-                status="failed",
-                error_code=check["error_code"],
+                record_unless_running,
+                principal,
+                candidate,
+                title,
+                {} if keep_state else {"status": "failed", "error_code": check["error_code"]},
+                file_validation_json=json.dumps(validation),
             )
             return {"candidate_id": candidate_id, **check}
-        result = await adapter.run_sync(
-            adapter.photo_flow.upload_and_verify,
-            payload,
-            {
-                "source": "external",
-                "candidate_id": candidate_id,
-                "source_page_url": candidate["source_page_url"],
-                "license": candidate["license_name"] or candidate["reuse_basis_type"],
-                "rights_status": candidate["rights_status"],
-            },
-            page_title=title,
-            task_id=adapter.UPLOAD_TASK_ID,
-            wiki_cookies=session.wiki_cookies,
-            wiki_username=session.username,
-            provenance=candidate,
+        from app.plugin.photo_acquisition import _proven_file, default_file_lookup, default_uploader
+
+        def upload():
+            from app.plugin.image_authority import validate_use
+
+            validate_use(principal, candidate)
+            return adapter.photo_flow.upload_and_verify(
+                payload,
+                {
+                    "source": "external",
+                    "candidate_id": candidate_id,
+                    "source_page_url": candidate["source_page_url"],
+                    "license": candidate["license_name"] or candidate["reuse_basis_type"],
+                    "rights_status": candidate["rights_status"],
+                },
+                page_title=title,
+                task_id=adapter.UPLOAD_TASK_ID,
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+                provenance=candidate,
+            )
+
+        recovery = default_uploader(session, title)
+
+        def verify(name, sha):
+            proven = _proven_file(default_file_lookup, name, sha)
+            if not proven or proven.get("transient"):
+                return None
+            return {"filename": proven["filename"]}
+
+        def commit(conn, result):
+            filename = result.get("filename")
+            # An uncertain attempt keeps the filename and record the last owner proved.
+            uploaded = {"wiki_filename": filename} if filename else {}
+            if filename and filename != candidate.get("wiki_filename"):
+                uploaded["uploaded_at"] = adapter.time.time()
+            if result.get("provenance_status"):
+                uploaded["provenance_status"] = result["provenance_status"]
+            adapter.store.write_image_candidate(
+                conn,
+                candidate_id,
+                status=result["status"],
+                error_code=result.get("error_code"),
+                **uploaded,
+            )
+
+        return await adapter.run_sync(
+            upload_once,
+            principal,
+            candidate,
+            title,
+            upload=upload,
+            recover=recovery.recover,
+            verify=verify,
+            provenance=lambda name: recovery.provenance(candidate, name),
+            commit=commit,
         )
-        await adapter.run_sync(
-            adapter.store.update_image_candidate,
-            candidate_id,
-            status=result["status"],
-            error_code=result.get("error_code"),
-            wiki_filename=result.get("filename"),
-            provenance_status=result.get("provenance_status"),
-            uploaded_at=adapter.time.time() if result.get("filename") else None,
-        )
-        return result
 
     @mcp.tool(title="Create upload pre-approval", annotations=adapter.WRITE_NEW)
     async def create_upload_preapproval(

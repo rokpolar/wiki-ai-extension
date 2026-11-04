@@ -358,6 +358,9 @@ def _public(row):
         "rights_status": row["rights_status"],
         "file_status": row["file_status"],
         "upload_status": row["upload_status"],
+        "upload_recovery_required": bool(
+            selected.get("upload_intent") and row["upload_status"] == "failed"
+        ),
         "reflect_status": row["reflect_status"],
         "failure_reason": ""
         if row["failure_reason"] == "search_not_performed"
@@ -860,7 +863,7 @@ def _failure_for(match, rights, file_status, upload_status, search_complete, sel
         and file_status in {"verified", "ready"}
     ):
         return ""
-    if upload_status == "failed":
+    if upload_status in {"failed", "upload_outcome_unknown"}:
         return "upload_failed"
     if match == "rejected":
         return "model_mismatch"
@@ -1053,13 +1056,43 @@ def _save_judgment(conn, row, observed, identity, stage):
     assert_active_lease()
     match = judge_product_match(identity, observed)
     rights = judge_rights({**observed, "source_kind": stage})
+    shared_products = set()
+    if observed.get("sha256"):
+        for other in conn.execute(
+            "SELECT product_id,selected_json FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=? AND product_id<>?",
+            (row["owner"], row["account_id"], row["wiki_id"], row["product_id"]),
+        ):
+            if any(
+                c.get("sha256") == observed["sha256"]
+                for c in _loads(other["selected_json"], {}).get("candidates", [])
+            ):
+                shared_products.add(other["product_id"])
+        for other in conn.execute(
+            "SELECT product_id FROM image_candidates WHERE owner=? AND account_id=? AND wiki_id=? AND product_id<>? AND sha256=?",
+            (
+                row["owner"],
+                row["account_id"],
+                row["wiki_id"],
+                row["product_id"],
+                observed["sha256"],
+            ),
+        ):
+            shared_products.add(other["product_id"])
+    if shared_products:
+        match = {
+            "match_status": "needs_review",
+            "failure_reason": "",
+            "reason_code": "shared_photo_requires_review",
+            "evidence": "Same image bytes are associated with other scoped product models",
+            "comparisons": [{"field": "shared_products", "observed": sorted(shared_products)}],
+        }
     candidate_id = (
         "discovered_"
         + _digest(
             [row["job_id"], observed.get("source_page_url") or "", observed.get("image_url") or ""]
         )[:24]
     )
-    from app.plugin.image_authority import current_review
+    from app.plugin.image_authority import REVIEWED_EVIDENCE, current_review
     from app.plugin.principal import DraftPrincipal
 
     reviewed = current_review(
@@ -1070,7 +1103,7 @@ def _save_judgment(conn, row, observed, identity, stage):
         rights = {
             "rights_status": "verified",
             "failure_reason": "",
-            "evidence": "Administrator reviewed evidence: " + reviewed["evidence_id"],
+            "evidence": REVIEWED_EVIDENCE + reviewed["evidence_id"],
         }
         observed = {
             **observed,
@@ -1078,6 +1111,8 @@ def _save_judgment(conn, row, observed, identity, stage):
             "reuse_basis_type": reviewed["kind"],
             "reuse_basis": reviewed["evidence_id"],
             "attribution_text": reviewed["metadata"]["attribution"],
+            "license_name": "Written permission",
+            "license_url": "",
         }
     file_status = observed.get("observed_file_status") or ""
     selected = _loads(row["selected_json"], {"candidates": []})
@@ -1118,7 +1153,7 @@ def _save_judgment(conn, row, observed, identity, stage):
     )
     candidate["quality_score"] = evaluate_candidate(candidate)
     previous = selected.get("selected")
-    if not previous:
+    if not previous or previous.get("image_url") != candidate["image_url"]:
         previous = next(
             (
                 item
@@ -1297,6 +1332,14 @@ def default_html_fetcher(url):
 
 
 def default_uploader(session, page_title):
+    def authorize(selected):
+        from app.plugin.image_authority import validate_use
+        from app.plugin.image_job_runtime import assert_active_lease
+        from app.plugin.tools import _draft_principal
+
+        assert_active_lease()
+        return validate_use(_draft_principal(session), selected)
+
     def upload(selected):
         import base64
 
@@ -1345,6 +1388,7 @@ def default_uploader(session, page_title):
         ):
             raise ConnectionError(check.get("error_code") or "upload_failed")
         name = (selected.get("image_url") or "image").split("?", 1)[0].rsplit("/", 1)[-1]
+        authorize(selected)
         result = upload_and_verify(
             {
                 "base64": base64.b64encode(content).decode("ascii"),
@@ -1366,17 +1410,47 @@ def default_uploader(session, page_title):
             raise ConnectionError("provenance_write_failed")
         return {"filename": result["filename"]}
 
+    def provenance(intent, name):
+        """Check the file's public record, repairing it only under current authority."""
+        from app.integrations.mediawiki.errors import MediaWikiError
+        from app.integrations.mediawiki.uploads import (
+            ProvenanceConflict,
+            _ensure_provenance,
+            provenance_wikitext,
+        )
+
+        _assert_apply_lease()
+        authorize(intent)
+        record = provenance_wikitext(
+            intent.get("page_title") or page_title, intent, sha256=intent.get("sha256") or ""
+        )
+        try:
+            written = _ensure_provenance(
+                name, record, wiki_cookies=session.wiki_cookies, wiki_username=session.username
+            )
+        except ProvenanceConflict:
+            return "review_required"
+        except (MediaWikiError, OSError, ValueError):
+            return "failed"
+        return "written" if written else "failed"
+
     def recover(intent):
         """Find an interrupted upload by bytes, then repair its provenance without uploading."""
         from app.integrations.mediawiki.api import WikiApi
-        from app.integrations.mediawiki.uploads import _ensure_provenance, provenance_wikitext
+        from app.integrations.mediawiki.uploads import PROVENANCE_ERRORS
         from app.plugin.images import fetch_external_image
 
+        authorize(intent)
         content, check = fetch_external_image(intent.get("image_url") or "")
-        if content is None or check.get("sha256") != intent.get("sha256"):
+        if (
+            content is None
+            or check.get("status") != "validated"
+            or check.get("sha256") != intent.get("sha256")
+        ):
             return None
         api = WikiApi(cookies=session.wiki_cookies)
         continuation = {}
+        found = False
         for _ in range(10):
             response = api.get(
                 action="query",
@@ -1387,24 +1461,24 @@ def default_uploader(session, page_title):
                 **continuation,
             )
             for image in response.get("query", {}).get("allimages", []):
+                found = True
                 name = image.get("name") or ""
                 proven = _proven_file(default_file_lookup, name, intent.get("sha256"))
                 if not proven or proven.get("transient"):
                     continue
-                _assert_apply_lease()
-                if _ensure_provenance(
-                    name,
-                    provenance_wikitext(page_title, intent, content),
-                    wiki_cookies=session.wiki_cookies,
-                    wiki_username=session.username,
-                ):
+                state = provenance(intent, name)
+                if state == "written":
                     return {"filename": proven["filename"]}
+                return {"error_code": PROVENANCE_ERRORS[state]}
             continuation = response.get("continue") or {}
             if not continuation:
-                break
+                # Only a finished search with no match proves the write never landed.
+                return None if found else {"absent": True}
         return None
 
     upload.recover = recover
+    upload.authorize = authorize
+    upload.provenance = provenance
     return upload
 
 
@@ -1439,13 +1513,44 @@ def _upload_or_recover(uploader, file_lookup, selected, filename):
     fallback = filename or (selected.get("image_url") or "").split("?", 1)[0].rsplit("/", 1)[-1]
     try:
         uploaded = uploader(selected)
+    except PermissionError:
+        raise
     except (OSError, TimeoutError, ConnectionError):
-        recovered = file_lookup(fallback) if fallback else {}
-        if recovered.get("observed_file_status") == "verified":
-            return recovered.get("filename") or fallback, "recovered"
+        recover = getattr(uploader, "recover", None)
+        recovered = recover(selected) if recover else None
+        name = (recovered or {}).get("filename") or fallback
+        proven = _proven_file(file_lookup, name, selected.get("sha256"))
+        if proven and proven.get("filename"):
+            return proven["filename"], "recovered"
         return filename, "failed"
     name = (uploaded or {}).get("filename") or filename
     return name, "uploaded" if name else "failed"
+
+
+def _commit_progress(conn, job_id, stages):
+    """Commit the candidates and the progress that produced them, then free the write lock."""
+    from app.plugin.image_job_runtime import assert_active_lease
+
+    conn.execute(
+        "UPDATE image_jobs SET stages_json=?, updated_at=? WHERE job_id=?",
+        (_json(stages), _now(), job_id),
+    )
+    # Holding the write lock here, a stale worker cannot commit past a newer lease.
+    assert_active_lease()
+    conn.commit()
+
+
+def _reconcile_intent(uploader, pending, selected):
+    recover = getattr(uploader, "recover", None)
+    if not pending or not recover:
+        return None
+    try:
+        return recover(pending)
+    except PermissionError:
+        # A superseded intent that can no longer be checked stays blocked for an operator.
+        if pending.get("sha256") == selected.get("sha256"):
+            raise
+        return None
 
 
 def _image_bytes(url):
@@ -1481,7 +1586,7 @@ def acquire(
             image_fetcher=image_fetcher,
         )
     except Exception as exc:
-        finish(job_id, run_id, token, error=type(exc).__name__)
+        finish(job_id, run_id, token, error=getattr(exc, "code", type(exc).__name__))
         raise
     finally:
         ACTIVE_LEASE.reset(context_token)
@@ -1510,6 +1615,20 @@ def _acquire(
         downloaded = 0
         budget = Budget(settings.PHOTO_ACQUIRE_MAX_REQUESTS, settings.PHOTO_ACQUIRE_TIMEOUT_SEC)
         image_cache = {}
+        for previous in _loads(row["selected_json"], {}).get("candidates", []):
+            check = previous.get("file_validation") or {}
+            if (
+                check.get("result") == "http_not_found"
+                and check.get("checked_at", 0) + settings.PHOTO_NOT_FOUND_RECHECK_SEC > _now()
+            ):
+                image_cache[previous.get("image_url")] = (
+                    None,
+                    {
+                        "status": "failed",
+                        "error_code": "source_blocked",
+                        "file_validation": {**check, "cached_failure": True},
+                    },
+                )
         raw_image_fetcher = image_fetcher
 
         def cached_fetch(url):
@@ -1532,6 +1651,7 @@ def _acquire(
                 stages[kind]["queries"].append(
                     {"url": source["url"], "result": "source_unavailable", "at": _now()}
                 )
+                _commit_progress(conn, job_id, stages)
                 continue
             observations = (
                 extract_image_candidates(
@@ -1544,6 +1664,16 @@ def _acquire(
             remaining = max(0, settings.PHOTO_MAX_CANDIDATES - downloaded)
             if len(observations) > remaining:
                 stages[kind]["limited"] = True
+            query = {
+                "url": fetched.get("url") or source["url"],
+                "status": fetched.get("status"),
+                "at": _now(),
+                "candidate_count": len(observations),
+                "validated_count": 0,
+                "finished": False,
+            }
+            stages[kind]["queries"].append(query)
+            _commit_progress(conn, job_id, stages)
             for observed in observations[:remaining]:
                 if observed["image_url"] not in image_cache and not budget.allow():
                     stages[kind]["limited"] = True
@@ -1552,16 +1682,10 @@ def _acquire(
                 _validate_observation(observed, image_fetcher)
                 downloaded += 1
                 _save_judgment(conn, _job(conn, job_id), observed, identity, kind)
+                query["validated_count"] += 1
+                _commit_progress(conn, job_id, stages)
             stages[kind]["performed"] = True
-            stages[kind]["queries"].append(
-                {
-                    "url": fetched.get("url") or source["url"],
-                    "status": fetched.get("status"),
-                    "at": _now(),
-                    "candidate_count": len(observations),
-                    "validated_count": min(len(observations), remaining),
-                }
-            )
+            query["finished"] = True
             append_event(
                 conn,
                 source_ref=f"fetch:{job_id}:{_digest(source['url'])[:16]}",
@@ -1572,6 +1696,7 @@ def _acquire(
                 wiki_id=row["wiki_id"],
                 payload={"url": fetched.get("url") or source["url"], "stage": kind},
             )
+            _commit_progress(conn, job_id, stages)
         row = _job(conn, job_id)
         selected = _loads(row["selected_json"], {}).get("selected")
         upload_status = row["upload_status"]
@@ -1586,23 +1711,55 @@ def _acquire(
                 or selected["rights_status"] != "verified"
             ):
                 upload_status = "blocked"
-            elif filename and file_lookup:
-                existing = file_lookup(filename)
-                if existing.get("observed_file_status") == "verified":
+            else:
+                authorize = getattr(uploader, "authorize", None)
+                if authorize:
+                    authorize(selected)
+                data = _loads(row["selected_json"], {})
+                pending = data.get("upload_intent")
+                proven = (
+                    _proven_file(file_lookup, filename, selected.get("sha256"))
+                    if filename
+                    else None
+                )
+                complete = bool(proven and proven.get("filename"))
+                recovered = None if complete else _reconcile_intent(uploader, pending, selected)
+                # A proven absent write leaves nothing to reconcile, so the intent is replaced.
+                if (recovered or {}).get("absent"):
+                    pending = None
+                if complete:
                     upload_status = "recovered"
+                elif pending:
+                    if pending.get("sha256") != selected.get("sha256"):
+                        upload_status = "blocked"
+                    else:
+                        recovered_name = (recovered or {}).get("filename") or ""
+                        proven = _proven_file(file_lookup, recovered_name, selected.get("sha256"))
+                        filename = (
+                            proven.get("filename") if proven and proven.get("filename") else ""
+                        )
+                        upload_status = "recovered" if filename else "failed"
                 elif uploader:
+                    data["upload_intent"] = {**selected, "page_title": row["page_title"]}
+                    conn.execute(
+                        "UPDATE image_jobs SET selected_json=?,upload_status='pending' WHERE job_id=?",
+                        (_json(data), job_id),
+                    )
+                    conn.commit()
                     filename, upload_status = _upload_or_recover(
                         uploader, file_lookup, selected, filename
                     )
-            elif uploader:
-                filename, upload_status = _upload_or_recover(
-                    uploader, file_lookup, selected, filename
+                conn.execute(
+                    "UPDATE image_jobs SET wiki_filename=?,upload_status=? WHERE job_id=?",
+                    (filename or "", upload_status, job_id),
                 )
-            if filename:
-                checked = file_lookup(filename)
-                file_status = checked.get("observed_file_status") or ""
-            else:
-                file_status = row["file_status"]
+                conn.commit()
+            proven = (
+                _proven_file(file_lookup, filename, selected.get("sha256"))
+                if selected and filename
+                else None
+            )
+            file_status = "verified" if proven and proven.get("filename") else row["file_status"]
         else:
             file_status = row["file_status"]
         external_required = any(stages[name]["queries"] for name in STAGES[1:]) or any(
@@ -2465,6 +2622,7 @@ def _owned_candidates(owner, product_id, account_id, wiki_id):
 
 def _validated_candidate(item, observed, match, rights):
     return {
+        "candidate_id": observed.get("candidate_id") or "",
         "product_id": item.get("product_id") or "",
         "account_id": item.get("account_id") or "",
         "wiki_id": item.get("wiki_id") or "",
@@ -2591,6 +2749,48 @@ def _prior_payload(manifest_hash, key):
     return payload
 
 
+def _blocked_use(manifest_hash, key, evidence, exc):
+    """Hold a write a use-time gate refused. Only a source outage may clear by itself."""
+    code = getattr(exc, "code", "image_admin_approval_required")
+    details = {"evidence": evidence}
+    if getattr(exc, "detail", None):
+        details["product_recheck"] = exc.detail
+    if code == "product_recheck_unavailable":
+        details["next_retry_at"] = _now() + settings.PHOTO_BACKFILL_RETRY_SEC
+        return _finish(manifest_hash, key, "retryable", details, hold_reason=code)
+    return _finish(manifest_hash, key, "held", details, hold_reason=code)
+
+
+def _record_verified_reflection(item, latest, filename, sha, revision):
+    scope = [latest.get(key) or item.get(key) or "" for key in ("owner", "account_id", "wiki_id")]
+    if not all(scope) or not revision:
+        return
+    key = target_key(page_id=latest.get("page_id"), title=latest.get("page_title") or "")
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=? AND target_key=? AND product_id=?",
+            (*scope, key, item.get("product_id") or ""),
+        ).fetchone()
+        if not row:
+            return
+        conn.execute(
+            "UPDATE image_jobs SET wiki_filename=?,file_status='verified',reflect_status='verified',result_revision_id=?,failure_reason='',next_retry_at=NULL,updated_at=? WHERE job_id=?",
+            (filename, revision, _now(), row["job_id"]),
+        )
+        append_event(
+            conn,
+            source_ref=f"manifest-reflected:{row['job_id']}:{revision}",
+            kind="manifest_reflected",
+            owner=scope[0],
+            account_id=scope[1],
+            wiki_id=scope[2],
+            job_id=row["job_id"],
+            product_id=row["product_id"],
+            result_revision_id=revision,
+            payload={"filename": filename, "sha256": sha},
+        )
+
+
 def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, renderer, uploader):
     from app.integrations.mediawiki.errors import WikiApiError
 
@@ -2693,6 +2893,13 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                 "filename": looked.get("filename") or current,
                 "hold_reason": "",
             }
+        return _finish(
+            manifest_hash,
+            key,
+            "held",
+            {"evidence": evidence},
+            hold_reason="existing_photo_preserved",
+        )
     identity = identity_from(latest.get("product") or {}, latest.get("page_title") or "")
     observed = dict(latest.get("observed") or {})
     if not observed.get("image_url") and (
@@ -2760,6 +2967,36 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             hold_reason=reason,
         )
     candidate = _validated_candidate(item, observed, match, rights)
+    approved_record = next(
+        (
+            record
+            for record in scoped
+            if record.get("sha256") == candidate["sha256"]
+            and record.get("source_page_url") == candidate["source_page_url"]
+            and record.get("image_url") == candidate["image_url"]
+            and record.get("match_status") == "verified"
+            and record.get("rights_status") == "verified"
+        ),
+        None,
+    )
+    if approved_record:
+        for field in (
+            "candidate_id",
+            "rights_holder",
+            "license_name",
+            "license_url",
+            "attribution_text",
+            "reuse_basis_type",
+            "reuse_basis",
+            "rights_evidence",
+        ):
+            candidate[field] = approved_record.get(field) or ""
+    authorize = getattr(uploader, "authorize", None)
+    if authorize:
+        try:
+            authorize(candidate)
+        except PermissionError as exc:
+            return _blocked_use(manifest_hash, key, evidence, exc)
     if not candidate["sha256"]:
         return _finish(
             manifest_hash, key, "held", {"evidence": evidence}, hold_reason="no_candidate_found"
@@ -2812,9 +3049,13 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                 )
             try:
                 uploaded = recover(intent) if recover else None
+            except PermissionError as exc:
+                return _blocked_use(manifest_hash, key, evidence, exc)
             except (OSError, TimeoutError, ConnectionError, WikiApiError):
                 uploaded = None
-            if not uploaded or not uploaded.get("filename"):
+            if (uploaded or {}).get("absent"):
+                intent = None
+            elif not uploaded or not uploaded.get("filename"):
                 return _finish(
                     manifest_hash,
                     key,
@@ -2823,10 +3064,11 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                         "evidence": evidence,
                         "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
                     },
-                    hold_reason="upload_outcome_unknown",
+                    hold_reason=(uploaded or {}).get("error_code") or "upload_outcome_unknown",
                 )
-            filename = uploaded["filename"]
-        else:
+            else:
+                filename = uploaded["filename"]
+        if not intent:
             intent = dict(candidate)
             _remember(
                 manifest_hash,
@@ -2844,6 +3086,8 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             _assert_apply_lease()
             try:
                 uploaded = uploader(candidate)
+            except PermissionError as exc:
+                return _blocked_use(manifest_hash, key, evidence, exc)
             except (OSError, TimeoutError, ConnectionError):
                 return _finish(
                     manifest_hash,
@@ -2884,6 +3128,22 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         return _finish(
             manifest_hash, key, "failed", {"evidence": evidence}, hold_reason="upload_failed"
         )
+    confirm = getattr(uploader, "provenance", None)
+    if confirm:
+        try:
+            record = confirm({**candidate, "page_title": latest["page_title"]}, filename)
+        except PermissionError as exc:
+            return _blocked_use(manifest_hash, key, evidence, exc)
+        if record != "written":
+            from app.integrations.mediawiki.uploads import PROVENANCE_ERRORS
+
+            return _finish(
+                manifest_hash,
+                key,
+                "held",
+                {"evidence": evidence, "filename": filename},
+                hold_reason=PROVENANCE_ERRORS[record],
+            )
     try:
         edited = apply_photo_field(
             latest["wikitext"],
@@ -2917,7 +3177,11 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
     )
     try:
         _assert_apply_lease()
+        if authorize:
+            authorize(candidate)
         saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
+    except PermissionError as exc:
+        return _blocked_use(manifest_hash, key, evidence, exc)
     except WikiApiError as exc:
         if not _conflict(exc):
             raise
@@ -2943,7 +3207,7 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         current = photo_value(latest.get("wikitext") or "")
         if current and not _same_filename(current, filename):
             looked = file_lookup(current)
-            if looked.get("observed_file_status") != "missing" or looked.get("transient"):
+            if current:
                 return _finish(
                     manifest_hash,
                     key,
@@ -2973,6 +3237,11 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                     hold_reason="article_body_not_preserved",
                 )
             _assert_apply_lease()
+            try:
+                if authorize:
+                    authorize(candidate)
+            except PermissionError as exc:
+                return _blocked_use(manifest_hash, key, evidence, exc)
             saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
     proven = _proven_file(file_lookup, filename, candidate["sha256"])
     confirmed = (
@@ -2982,6 +3251,10 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         and not proven.get("transient")
         and filename in (renderer(saved.get("wikitext") or "") or "")
     )
+    if confirmed:
+        _record_verified_reflection(
+            item, latest, filename, candidate["sha256"], saved.get("revision_id")
+        )
     failure = "" if confirmed else "render_unverified"
     if not proven:
         failure = "file_hash_mismatch"
@@ -3011,6 +3284,100 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         "filename": filename if confirmed else "",
         "hold_reason": failure,
     }
+
+
+def _stored_identity(principal, candidate):
+    """Identity from the server's own job row. Nothing the caller supplied is consulted."""
+    scope = (principal.username, principal.account_id, principal.wiki_id)
+    job_id = candidate.get("acquisition_job_id")
+    with read_connection() as conn:
+        if conn is None:
+            return None
+        row = conn.execute(
+            f"""SELECT selected_json,page_title FROM image_jobs WHERE owner=? AND account_id=?
+            AND wiki_id=? AND {"job_id" if job_id else "product_id"}=? AND merged_into IS NULL""",
+            (*scope, job_id or candidate.get("product_id") or ""),
+        ).fetchone()
+    if not row:
+        return None
+    identity = _loads(row["selected_json"], {}).get("identity")
+    return (
+        identity
+        if isinstance(identity, dict) and identity
+        else identity_from({}, row["page_title"])
+    )
+
+
+def _recheck_observed(candidate, identity):
+    from app.plugin.photo_extract import _accept_url
+
+    url = candidate.get("source_page_url") or ""
+    unavailable = {"match_status": "unavailable", "reason_code": "source_unavailable"}
+    lost = {
+        "match_status": "needs_review",
+        "reason_code": "image_not_on_source",
+        "evidence": "최신 출처에서 이 이미지와 제품의 연결을 찾지 못했습니다.",
+    }
+    try:
+        fetched = default_html_fetcher(url)
+    except (OSError, TimeoutError, ConnectionError, ValueError):
+        return unavailable
+    status = fetched.get("status")
+    if status in {404, 410}:
+        return lost
+    if status not in (None, 200):
+        return {**unavailable, "http_status": status}
+    page = fetched.get("url") or url
+    target = _accept_url(page, candidate.get("image_url"))
+    observed = next(
+        (
+            item
+            for item in extract_image_candidates(fetched.get("text") or "", page, identity)
+            if item["image_url"] == target
+        ),
+        None,
+    )
+    return judge_product_match(identity, observed) if observed else lost
+
+
+def _without_time(recheck):
+    return {key: value for key, value in recheck.items() if key != "checked_at"}
+
+
+def recheck_product(principal, candidate):
+    """Judge the stored identity against the live source's evidence for this exact image."""
+    identity = _stored_identity(principal, candidate)
+    judged = (
+        _recheck_observed(candidate, identity)
+        if identity
+        else {"match_status": "needs_review", "reason_code": "product_identity_missing"}
+    )
+    result = {
+        **judged,
+        "checked_at": _now(),
+        "source_page_url": candidate.get("source_page_url") or "",
+        "image_url": candidate.get("image_url") or "",
+    }
+    if candidate.get("candidate_id"):
+        scope = (
+            candidate["candidate_id"],
+            principal.username,
+            principal.account_id,
+            principal.wiki_id,
+        )
+        where = "WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?"
+        with connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                f"SELECT product_recheck_json FROM image_candidates {where}", scope
+            ).fetchone()
+            # A repeated judgment is not new evidence and leaves the record alone.
+            if row and _without_time(_loads(row[0], {})) != _without_time(result):
+                conn.execute(
+                    f"UPDATE image_candidates SET product_recheck_json=? {where}",
+                    (_json(result), *scope),
+                )
+    return result
 
 
 def _bound_item(item, execution):

@@ -8,6 +8,12 @@ import uuid
 
 from app.storage.pipeline import connect, read_connection
 
+REVIEWED_EVIDENCE = "Administrator reviewed evidence: "
+USE_BLOCK_CODES = {
+    "rejected": "model_mismatch",
+    "needs_review": "product_match_unverified",
+    "unavailable": "product_recheck_unavailable",
+}
 KINDS = {"manufacturer_media_kit", "explicit_permission", "user_owned", "published_license"}
 PUBLIC_FIELDS = {
     "rights_holder",
@@ -21,6 +27,14 @@ PUBLIC_FIELDS = {
     "expires_at",
     "withdrawal_terms",
 }
+
+
+class ImageUseBlocked(PermissionError):
+    """A use-time gate failed. `code` names which one; approval history stays untouched."""
+
+    def __init__(self, code, detail=None):
+        super().__init__(code)
+        self.code, self.detail = code, detail
 
 
 def ensure(conn):
@@ -73,7 +87,116 @@ def scoped_candidate(principal, candidate_id, job_id=""):
     return candidate
 
 
+def _binding(candidate, kind):
+    keys = ["product_id", "source_page_url", "image_url"]
+    if kind == "published_license":
+        keys += [
+            "rights_holder",
+            "license_url",
+            "license_name",
+            "attribution_text",
+            "reuse_basis_type",
+            "rights_evidence",
+        ]
+    return {key: candidate.get(key) or "" for key in keys}
+
+
+def _evaluate(event, document, stored, candidate):
+    """Apply the approval rules to loaded rows. Bulk and single reads share this decision."""
+    if not event or event["decision"] != "approved" or event["sha256"] != candidate.get("sha256"):
+        return None
+    if not document:
+        return None
+    metadata = json.loads(document["metadata_json"])
+    if stored and (
+        stored["match_status"] != "verified"
+        or stored["rights_status"] != "verified"
+        or stored["sha256"] != candidate.get("sha256")
+        or _binding(dict(stored), document["kind"]) != metadata.get("_binding")
+    ):
+        return None
+    if metadata.get("_binding") != _binding(candidate, document["kind"]):
+        return None
+    if metadata.get("expires_at") and metadata["expires_at"] <= time.time():
+        return None
+    return {
+        "event_id": event["event_id"],
+        "evidence_id": event["evidence_id"],
+        "kind": document["kind"],
+        "reviewer": event["reviewer"],
+        "metadata": metadata,
+    }
+
+
+def review_lookup(conn, principal, stored):
+    """Load scoped reviews once and answer like current_review for each candidate."""
+    scope = (principal.username, principal.account_id, principal.wiki_id)
+    latest, by_sha = {}, {}
+    for row in conn.execute(
+        "SELECT * FROM image_authority_events WHERE owner=? AND account_id=? AND wiki_id=? ORDER BY sequence",
+        scope,
+    ):
+        latest[row["candidate_id"]] = row
+        by_sha.setdefault(row["sha256"], set()).add(row["candidate_id"])
+    documents = {
+        row["evidence_id"]: row
+        for row in conn.execute(
+            "SELECT * FROM image_rights_documents WHERE owner=? AND account_id=? AND wiki_id=?",
+            scope,
+        )
+    }
+
+    def review(candidate):
+        candidate_id = candidate.get("candidate_id")
+        if not candidate_id and candidate.get("sha256"):
+            return next(
+                filter(
+                    None,
+                    (
+                        review({**candidate, "candidate_id": found})
+                        for found in by_sha.get(candidate["sha256"], ())
+                    ),
+                ),
+                None,
+            )
+        event = latest.get(candidate_id or "")
+        return _evaluate(
+            event,
+            documents.get(event["evidence_id"]) if event else None,
+            stored.get(candidate_id),
+            candidate,
+        )
+
+    return review
+
+
 def current_review(principal, candidate):
+    if not candidate.get("candidate_id") and candidate.get("sha256"):
+        with read_connection() as conn:
+            if (
+                conn is None
+                or not conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='image_authority_events'"
+                ).fetchone()
+            ):
+                return None
+            ids = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT DISTINCT candidate_id FROM image_authority_events WHERE owner=? AND account_id=? AND wiki_id=? AND sha256=?",
+                    (
+                        principal.username,
+                        principal.account_id,
+                        principal.wiki_id,
+                        candidate["sha256"],
+                    ),
+                )
+            ]
+        for candidate_id in ids:
+            review = current_review(principal, {**candidate, "candidate_id": candidate_id})
+            if review:
+                return review
+        return None
     with read_connection() as conn:
         if (
             conn is None
@@ -92,27 +215,21 @@ def current_review(principal, candidate):
                 candidate.get("candidate_id") or "",
             ),
         ).fetchone()
-        if not row or row["decision"] != "approved" or row["sha256"] != candidate.get("sha256"):
+        if not row:
             return None
         document = conn.execute(
             "SELECT * FROM image_rights_documents WHERE evidence_id=?", (row["evidence_id"],)
         ).fetchone()
-        if not document:
-            return None
-        metadata = json.loads(document["metadata_json"])
-        if metadata.get("_binding") != {
-            key: candidate.get(key) or "" for key in ("product_id", "source_page_url", "image_url")
-        }:
-            return None
-        if metadata.get("expires_at") and metadata["expires_at"] <= time.time():
-            return None
-        return {
-            "event_id": row["event_id"],
-            "evidence_id": row["evidence_id"],
-            "kind": document["kind"],
-            "reviewer": row["reviewer"],
-            "metadata": metadata,
-        }
+        stored = conn.execute(
+            "SELECT * FROM image_candidates WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?",
+            (
+                candidate.get("candidate_id"),
+                principal.username,
+                principal.account_id,
+                principal.wiki_id,
+            ),
+        ).fetchone()
+        return _evaluate(row, document, stored, candidate)
 
 
 def require_approved(principal, candidate):
@@ -124,6 +241,7 @@ def require_approved(principal, candidate):
 
 def validate_use(principal, candidate):
     from app.plugin.image_rights import assess_rights
+    from app.plugin.photo_acquisition import recheck_product
 
     review = require_approved(principal, candidate)
     if review["kind"] == "published_license":
@@ -131,7 +249,11 @@ def validate_use(principal, candidate):
         if current["rights_status"] != "verified" or current.get(
             "rights_evidence"
         ) != candidate.get("rights_evidence"):
-            raise PermissionError("image_rights_changed")
+            raise ImageUseBlocked("image_rights_changed")
+    # Grants say an image may be used, never that it still shows this product.
+    recheck = recheck_product(principal, candidate)
+    if recheck["match_status"] != "verified":
+        raise ImageUseBlocked(USE_BLOCK_CODES[recheck["match_status"]], recheck)
     return review
 
 
@@ -177,9 +299,7 @@ def record_review(session, principal, candidate_id, *, decision, reason, evidenc
             type(data["expires_at"]) not in (int, float) or data["expires_at"] <= time.time()
         ):
             raise ValueError("image_permission_expired")
-        data["_binding"] = {
-            key: candidate.get(key) or "" for key in ("product_id", "source_page_url", "image_url")
-        }
+        data["_binding"] = _binding(candidate, kind)
         evidence_id = "imgrights_" + uuid.uuid4().hex
     now = time.time()
     with connect() as conn:
@@ -222,14 +342,35 @@ def record_review(session, principal, candidate_id, *, decision, reason, evidenc
         )
         if decision == "approved" and kind != "published_license":
             conn.execute(
-                "UPDATE image_candidates SET rights_status='verified', rights_evidence=?, reuse_basis_type=? WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?",
+                "UPDATE image_candidates SET rights_status='verified', rights_evidence=?, reuse_basis_type=?, reuse_basis=?, license_name='Written permission', license_url='', attribution_text=?, rights_holder=?, status=? WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?",
                 (
-                    "Administrator reviewed evidence: " + evidence_id,
+                    REVIEWED_EVIDENCE + evidence_id,
                     kind,
+                    "Administrator-reviewed permission " + evidence_id,
+                    data["attribution"],
+                    data["rights_holder"],
+                    "validated"
+                    if json.loads(candidate.get("file_validation_json") or "{}").get("result")
+                    == "valid_image"
+                    else candidate.get("status") or "rights_review_required",
                     candidate_id,
                     principal.username,
                     principal.account_id,
                     principal.wiki_id,
+                ),
+            )
+        if decision != "approved":
+            # Only an administrator grant ends here; a public licence is checked on its own.
+            conn.execute(
+                """UPDATE image_candidates SET rights_status='needs_review',
+                status=CASE WHEN COALESCE(wiki_filename,'')='' THEN 'rights_review_required' ELSE status END
+                WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=? AND rights_evidence LIKE ?""",
+                (
+                    candidate_id,
+                    principal.username,
+                    principal.account_id,
+                    principal.wiki_id,
+                    REVIEWED_EVIDENCE + "%",
                 ),
             )
     return {

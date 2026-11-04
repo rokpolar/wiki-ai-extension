@@ -348,3 +348,56 @@ def test_a_new_empty_source_does_not_revoke_a_verified_selection(monkeypatch):
     )
     assert after["selected"] == before["selected"]
     assert after["rights_status"] == "verified"
+
+
+def test_404_is_not_downloaded_again_until_the_configured_recheck(monkeypatch):
+    count = {"downloads": 0}
+
+    def fetch(url, **kwargs):
+        count["downloads"] += 1
+        return FetchResult(url, 404, {}, b"")
+
+    monkeypatch.setattr(images, "fetch", fetch)
+    jid = job()
+    for _ in range(2):
+        photos.acquire(
+            jid,
+            [{"url": "https://maker.example/a"}],
+            fetcher=lambda url: {"text": licensed_image()},
+            identity={"model_number": "U-750"},
+        )
+    assert count["downloads"] == 1
+    assert photos.public_job(jid)["candidates"][0]["file_validation"]["cached_failure"]
+
+
+def test_same_photo_across_models_is_reviewed_without_cross_account_disclosure(monkeypatch):
+    first = job()
+    photos.acquire(
+        first,
+        [{"url": "https://maker.example/a"}],
+        fetcher=lambda url: {"text": licensed_image()},
+        identity={"model_number": "U-750"},
+        image_fetcher=lambda url: (b"image", {"status": "validated", "sha256": "c" * 64}),
+    )
+    with connect() as conn:
+        second = photos._insert_job(
+            conn,
+            account_id="a",
+            wiki_id="w",
+            owner="alice",
+            key="page:2",
+            product_id="psu:maker:unit850",
+            title="Unit 850",
+            page_id=2,
+            review=0,
+            created_at=1,
+        )
+    result = photos.acquire(
+        second,
+        [{"url": "https://maker.example/b"}],
+        fetcher=lambda url: {"text": licensed_image().replace("U-750", "U-850")},
+        identity={"model_number": "U-850"},
+        image_fetcher=lambda url: (b"image", {"status": "validated", "sha256": "c" * 64}),
+    )
+    assert result["selected"] is None
+    assert result["candidates"][0]["product_match"]["reason_code"] == "shared_photo_requires_review"

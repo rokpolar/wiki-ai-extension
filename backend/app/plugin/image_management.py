@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections import Counter, defaultdict
 
-from app.plugin.image_authority import current_review
+from app.plugin.image_authority import REVIEWED_EVIDENCE, review_lookup
 from app.plugin.image_job_runtime import retry_policy, state_view
 from app.plugin.photo_acquisition import _digest, _loads, _public
 from app.storage.pipeline import read_connection
@@ -24,7 +24,9 @@ FILTERS = {
 }
 
 
-def _all(principal):
+def _all(principal, job_id=None):
+    if not principal.username or not principal.account_id or not principal.wiki_id:
+        raise ValueError("image_queue_scope_required")
     with read_connection() as conn:
         if conn is None:
             return []
@@ -32,9 +34,10 @@ def _all(principal):
         if "image_jobs" not in tables:
             return []
         scope = (principal.username, principal.account_id, principal.wiki_id)
+        only_job = " AND job_id=?" if job_id else ""
         rows = conn.execute(
-            "SELECT * FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=? AND merged_into IS NULL ORDER BY updated_at,job_id",
-            scope,
+            f"SELECT * FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=? AND merged_into IS NULL{only_job} ORDER BY updated_at,job_id",
+            (*scope, job_id) if job_id else scope,
         ).fetchall()
         columns = (
             {r[1] for r in conn.execute("PRAGMA table_info(image_candidates)")}
@@ -66,6 +69,11 @@ def _all(principal):
                 scope,
             ):
                 reviews[row["candidate_id"]].append(dict(row))
+        review = (
+            review_lookup(conn, principal, registered)
+            if "image_authority_events" in tables
+            else lambda candidate: None
+        )
     jobs = []
     for row in rows:
         job = _public(row)
@@ -100,6 +108,41 @@ def _all(principal):
                 continue
             candidate = {**candidate, "reviews": reviews.get(cid, [])}
             visible.append(candidate)
+        seen = {candidate.get("candidate_id") for candidate in visible}
+        for candidate in registered.values():
+            if (
+                candidate.get("acquisition_job_id") == job["job_id"]
+                and candidate.get("product_id") == job["product_id"]
+                and candidate["candidate_id"] not in seen
+            ):
+                visible.append(
+                    {
+                        **candidate,
+                        "file_validation": _loads(candidate.get("file_validation_json"), {}),
+                        "reviews": reviews.get(candidate["candidate_id"], []),
+                    }
+                )
+        for candidate in visible:
+            candidate["administrator_approved"] = bool(review(candidate))
+            source = registered.get(candidate.get("candidate_id")) or candidate
+            if not candidate["administrator_approved"] and str(
+                source.get("rights_evidence") or ""
+            ).startswith(REVIEWED_EVIDENCE):
+                # Expiry has no event, and old job snapshots predate any revocation.
+                candidate["rights_status"] = "needs_review"
+            recheck = _loads(source.get("product_recheck_json"), {})
+            if recheck:
+                candidate["product_recheck"] = recheck
+                # An outage proves nothing; a completed recheck replaces the older judgment.
+                if recheck.get("match_status") in {"rejected", "needs_review"}:
+                    candidate["match_status"] = recheck["match_status"]
+            if not candidate.get("file_status"):
+                candidate["file_status"] = (
+                    "ready"
+                    if candidate.get("file_validation", {}).get("result") == "valid_image"
+                    and candidate.get("status") in {"validated", "verified"}
+                    else "quality_review"
+                )
         job["candidates"] = visible
         selected = job.get("selected") or {}
         job["selected"] = next(
@@ -111,7 +154,9 @@ def _all(principal):
             ),
             None,
         )
-        approved = bool(current_review(principal, job.get("selected") or {}))
+        approved = bool(review(job.get("selected") or {})) or any(
+            c["administrator_approved"] for c in visible
+        )
         if not job["selected"] and visible:
             best = next((c for c in visible if c.get("match_status") == "verified"), visible[0])
             job.update(
@@ -119,6 +164,8 @@ def _all(principal):
                 rights_status=best.get("rights_status") or "needs_review",
                 file_status=best.get("file_status") or "",
             )
+        elif job["selected"]:
+            job["rights_status"] = job["selected"].get("rights_status") or "needs_review"
         history = runs[job["job_id"]]
         error = next(
             (r["error_code"] for r in reversed(history) if r["error_code"]),
@@ -192,7 +239,7 @@ def list_jobs(principal, *, filters=None, limit=20, offset=0):
 
 
 def job_detail(principal, job_id):
-    job = next((job for job in _all(principal) if job["job_id"] == job_id), None)
+    job = next(iter(_all(principal, job_id=job_id)), None)
     if job is None:
         raise ValueError("image_job_not_found_in_scope")
     return job

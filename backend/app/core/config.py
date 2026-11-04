@@ -96,6 +96,7 @@ class Settings(BaseSettings):
     PHOTO_MAX_CANDIDATES: int = Field(default=20, ge=1, le=100)
     PHOTO_ACQUIRE_MAX_REQUESTS: int = Field(default=40, ge=1, le=200)
     PHOTO_ACQUIRE_TIMEOUT_SEC: float = Field(default=60, gt=0, le=240)
+    PHOTO_NOT_FOUND_RECHECK_SEC: int = Field(default=86400, ge=1)
     PHOTO_MAX_ATTEMPTS: int = Field(default=5, ge=1)
     PHOTO_MAX_RETRY_SEC: int = Field(default=86400, ge=1)
     PHOTO_BACKFILL_BATCH: int = 5

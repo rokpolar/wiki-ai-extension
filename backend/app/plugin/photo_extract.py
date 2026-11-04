@@ -449,7 +449,11 @@ def _quality_hints(url, nodes):
         parent = getattr(node, "parent", None)
         if parent is not None and not _is_chrome(parent):
             blob += " " + _class_text(parent).casefold()
-    return [word for word in _HINT_WORDS if word in blob]
+    return [
+        word
+        for word in _HINT_WORDS
+        if re.search(r"(?<![a-z0-9])" + re.escape(word) + r"(?:[0-9]+)?(?![a-z0-9])", blob)
+    ]
 
 
 def _image_credit(caption):
@@ -534,11 +538,23 @@ def _class_text(node):
 
 
 def _srcset_urls(value):
+    # Commas within a URL (e.g. an image CDN transformation) are not separators.
+    text = str(value or "")
+    index = 0
     urls = []
-    for part in str(value or "").split(","):
-        token = part.strip().split()
+    while index < len(text):
+        while index < len(text) and (text[index].isspace() or text[index] == ","):
+            index += 1
+        start = index
+        while index < len(text) and not text[index].isspace():
+            index += 1
+        token = text[start:index]
         if token:
-            urls.append(token[0])
+            urls.append(token.rstrip(","))
+        if token.endswith(","):
+            continue
+        while index < len(text) and text[index] != ",":
+            index += 1
     return urls
 
 

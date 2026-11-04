@@ -115,3 +115,14 @@ def test_bad_port_and_malformed_host_do_not_abort_extraction():
         '<img src="https://cdn.example:invalid/a.png"><img src="https://[bad/a.png"><img src="/good.png">'
     )
     assert [row["image_url"] for row in rows] == ["https://maker.example/good.png"]
+
+
+def test_srcset_cdn_commas_and_silicon_names_are_not_ui_assets():
+    rows = extract(
+        '<img srcset="https://cdn.example/c_limit,f_auto/photo.png 1x, /silicon-power.png 2x">'
+    )
+    assert {row["image_url"] for row in rows} == {
+        "https://cdn.example/c_limit,f_auto/photo.png",
+        "https://maker.example/silicon-power.png",
+    }
+    assert not any(row["quality_hints"] for row in rows)

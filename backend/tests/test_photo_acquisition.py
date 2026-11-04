@@ -515,7 +515,7 @@ def test_lost_upload_response_reuses_the_existing_file(wiki):
 
     def lookup(name):
         if calls["upload"]:
-            return {**VERIFIED, "filename": "i5-12400.png"}
+            return {**VERIFIED, "filename": "i5-12400.png", "sha256": "b" * 64}
         return {"observed_file_status": "missing"}
 
     html = """<article><img src="https://cdn.example/i5-12400.png"><p>Intel i5-12400 Photo by Intel</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""

@@ -74,7 +74,19 @@ def inspect_commons(record, *, fetcher=fetch):
         return pending
     if value("Artist").casefold() != str(record.get("rights_holder") or "").casefold():
         return pending
-    if "/licenses/" in license_url and not record.get("attribution_text"):
+    if "/licenses/" in license_url:
+        code = license_url.split("/licenses/", 1)[1].strip("/").replace("/", " ").upper()
+        expected = "CC " + code
+        if (
+            record.get("reuse_basis_type") != "creative_commons"
+            or str(record.get("license_name") or "").upper() != expected
+            or value("LicenseShortName").upper() != expected
+            or not record.get("attribution_text")
+        ):
+            return pending
+    elif record.get("reuse_basis_type") != "public_domain" or not re.search(
+        r"CC0|public domain", value("LicenseShortName"), re.I
+    ):
         return pending
     metadata = {
         "original_url": info["url"],

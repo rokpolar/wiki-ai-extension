@@ -210,12 +210,31 @@ def save_record(
     expected_record_hash: str = "",
     idempotency_key: str = "",
     expected_wiki_revision_id: int | None = None,
+    confirmed_specs: list | None = None,
+    observations: list | None = None,
 ) -> dict:
     """Validate/save one product. Changed existing records require check_product_record's hash.
 
-    Unsupported optional facts are retained. Retries return the same stored checkpoint;
+    confirmed_specs fills only current gaps that cite a known source. Unsupported optional
+    facts are retained. Retries return the same stored checkpoint;
     a reused idempotency_key with different content is an explicit conflict.
     """
+    if confirmed_specs:
+        from app.products.spec_gaps import apply_confirmed_specs
+
+        record, report = apply_confirmed_specs(record, confirmed_specs, observations)
+        if report["rejected"]:
+            return {
+                "saved": False,
+                "outcome": "review",
+                "error_code": "unconfirmed_spec",
+                "stage": "spec_supplement",
+                "retryable": False,
+                "checkpoint": None,
+                "next_action": "send only sourced values for current gaps",
+                "rejected": report["rejected"],
+                "spec_diagnosis": report["diagnosis"],
+            }
     normalized = normalize_record(record)
     if not normalized["ok"]:
         return {"saved": False, **normalized, "outcome": "review"}

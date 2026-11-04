@@ -15,6 +15,50 @@ NUMBERS = {
 }
 
 
+def _kit(part):
+    match = re.fullmatch(
+        r"(\d+(?:\.\d+)?)\s*\(\s*(\d+(?:\.\d+)?)\s*[×x*]\s*(\d+)\s*\)",
+        part,
+        re.I,
+    )
+    if not match:
+        return None
+    total, per, count = float(match[1]), float(match[2]), int(match[3])
+    if total != per * count or total <= 0 or per <= 0 or count <= 0:
+        return False
+    return {
+        "kit_gb": int(total) if total.is_integer() else total,
+        "module_gb": int(per) if per.is_integer() else per,
+        "module_count": count,
+    }
+
+
+def capacity_scopes(raw):
+    """Kit totals stay searchable. Module size is scope, not another kit capacity."""
+    text = clean_text(raw)
+    text = re.sub(r"GB", "", text, flags=re.I)
+    text = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", text)
+    scopes = []
+    for part in [item.strip() for item in text.split("/") if item.strip()]:
+        kit = _kit(part)
+        if kit is False:
+            return None
+        if kit:
+            scopes.append(kit)
+        elif re.fullmatch(r"\d+(?:\.\d+)?", part):
+            value = float(part)
+            scopes.append(
+                {
+                    "kit_gb": int(value) if value.is_integer() else value,
+                    "module_gb": None,
+                    "module_count": None,
+                }
+            )
+        else:
+            return None
+    return scopes or None
+
+
 def number_set(raw, unit):
     text = clean_text(raw)
     # MHz is a clock frequency; do not silently relabel it as a transfer rate.
@@ -22,27 +66,30 @@ def number_set(raw, unit):
         return []
     text = re.sub(re.escape(unit), "", text, flags=re.I)
     text = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", text)
-    if unit == "GB":
-        kit = re.fullmatch(
-            r"\s*(\d+(?:\.\d+)?)\s*\(\s*(\d+(?:\.\d+)?)\s*[×x*]\s*(\d+)\s*\)\s*",
-            text,
-            re.I,
-        )
-        if kit and float(kit[1]) == float(kit[2]) * int(kit[3]):
-            text = kit[1]
-    parts = [part.strip() for part in text.split("/")]
-    if not parts or any(not re.fullmatch(r"\d+(?:\.\d+)?", part) for part in parts):
+    parts = [part.strip() for part in text.split("/") if part.strip()]
+    if not parts:
         return []
-    values = sorted({float(part) for part in parts})
-    if any(
-        not math.isfinite(value)
-        or value <= 0
-        or unit == "MT/s"
-        and not value.is_integer()
-        for value in values
-    ):
-        return []
-    return [int(v) if v.is_integer() else v for v in values]
+    values = []
+    for part in parts:
+        if unit == "GB":
+            kit = _kit(part)
+            if kit is False:
+                return []
+            if kit:
+                values.append(kit["kit_gb"])
+                continue
+        if not re.fullmatch(r"\d+(?:\.\d+)?", part):
+            return []
+        value = float(part)
+        if (
+            not math.isfinite(value)
+            or value <= 0
+            or unit == "MT/s"
+            and not value.is_integer()
+        ):
+            return []
+        values.append(int(value) if value.is_integer() else value)
+    return sorted(set(values))
 
 
 def _positive(value, integer=False):
@@ -134,7 +181,11 @@ def sku_attributes(fields):
             tags["램 타이밍"] = [row["timings"]]
         elif len(common["tags"]["램 타이밍"]) == 1:
             tags["램 타이밍"] = common["tags"]["램 타이밍"]
-        result.append({"sku": row["sku"], "values": values, "tags": tags})
+        item = {"sku": row["sku"], "values": values, "tags": tags}
+        for key in ("hardware_revision", "variant"):
+            if isinstance(row.get(key), str) and row[key].strip():
+                item[key] = row[key].strip()
+        result.append(item)
     return result, status
 
 

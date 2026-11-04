@@ -390,7 +390,7 @@ def fail(attempt: dict, error_code: str, uncertain: bool):
         publication = conn.execute(
             "SELECT 1 FROM publications WHERE draft_id=? AND revision_id>0", (attempt["draft_id"],)
         ).fetchone()
-        if not publication:
+        if not publication and not uncertain:
             transition(
                 conn,
                 attempt["draft_id"],

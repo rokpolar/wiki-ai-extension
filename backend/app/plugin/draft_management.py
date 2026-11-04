@@ -157,6 +157,7 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         nodes = mwparserfromhell.parse(draft["wikitext"]).filter_templates(recursive=False)
         template = str(nodes[0].name).strip() if nodes else ""
     infobox = current_infobox(draft["wikitext"], template) if template else {}
+    normalized = normalize_record(record["record"]) if record else None
     infobox_text = (
         next(
             (
@@ -192,9 +193,14 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         "product_record": record,
         "infobox_original": infobox,
         "infobox_wikitext": infobox_text,
-        "normalized_fields": normalize_record(record["record"]).get("infobox_fields")
-        if record
-        else infobox,
+        "normalized_fields": normalized.get("infobox_fields") if normalized else infobox,
+        "spec_diagnosis": normalized.get("spec_diagnosis") if normalized else None,
+        "validation_snapshot": {
+            "missing_fields": draft["validation"].get("missing_fields", []),
+            "policy_version": draft["policy_version"],
+            "schema_version": draft["schema_version"],
+            "note": "저장된 validation.missing_fields이며 현재 사양 진단이 아니다.",
+        },
         "sources": draft["refs"].get("sources", []),
         "record_sources": record["record"].get("sources", []) if record else [],
         "record_candidates": []
@@ -223,6 +229,18 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         else "approval_required"
         if draft["status"] == "awaiting_approval" and ready["approval_status"] == "legacy_unknown"
         else draft["status"],
+    }
+
+
+def _mark_revalidation(response, owner, product_id=""):
+    """Revalidation re-checks policy only; show the current gaps without filling them."""
+    record = store.get_product_record(product_id, owner) if product_id else None
+    diagnosis = normalize_record(record["record"]).get("spec_diagnosis") if record else None
+    return {
+        **response,
+        "specification_updated": False,
+        "spec_diagnosis": diagnosis,
+        "note": "재검증은 원문을 유지한 정책 재검증이다. 사양을 보완하지 않았다.",
     }
 
 
@@ -274,12 +292,16 @@ def revalidate(
         parent["owner"], "revalidate", idempotency_key, fingerprint
     ):
         child = require_draft(principal, checkpoint["draft_id"])
-        return {
-            **checkpoint,
-            "content_hash": child["content_hash"],
-            "validation": child["validation"],
-            "already": True,
-        }
+        return _mark_revalidation(
+            {
+                **checkpoint,
+                "content_hash": child["content_hash"],
+                "validation": child["validation"],
+                "already": True,
+            },
+            parent["owner"],
+            product_id,
+        )
     if parent["status"] == "published":
         raise ValueError("published_draft_immutable")
     current = drafts.get_page_snapshot(parent["page_title"], wiki_cookies=wiki_cookies)
@@ -344,6 +366,7 @@ def revalidate(
             "content_hash": parent["content_hash"],
             "validation": parent["validation"],
         }
+        response = _mark_revalidation(response, parent["owner"], product)
         store.request_checkpoint(
             parent["owner"], "revalidate", idempotency_key, fingerprint, response
         )
@@ -389,6 +412,7 @@ def revalidate(
         "already": child.get("already", False),
         "record_hash": expected_record or None,
     }
+    response = _mark_revalidation(response, parent["owner"], product)
     store.request_checkpoint(parent["owner"], "revalidate", idempotency_key, fingerprint, response)
     previous = store.get_completion(draft_id, parent["owner"])
     if (
@@ -410,12 +434,4 @@ def revalidate(
         )
         result["review_carried_from"] = draft_id
         store.save_completion(child["draft_id"], parent["owner"], result)
-    return {
-        "saved": True,
-        "draft_id": child["draft_id"],
-        "source_draft_id": draft_id,
-        "content_hash": child["content_hash"],
-        "validation": child["validation"],
-        "already": child.get("already", False),
-        "record_hash": expected_record or None,
-    }
+    return response

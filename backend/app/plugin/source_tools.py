@@ -42,9 +42,11 @@ def register_tools(mcp):
     def fetch_source_url(url: str, max_chars: int = 30000) -> dict:
         """Fetch a public HTTP(S) page with SSRF protection and return readable text for article sourcing.
 
-        Remote failures return success=false with error_type instead of raising.
-        error_type is one of timeout, dns_error, ssl_error, remote_block, not_found,
-        rate_limited, invalid_content, unknown.
+        HTTP success is separate from a usable body: an empty or bot-check page returns
+        success=false with error_code empty_body or blocked_page. Remote failures return
+        success=false with error_type, error_code, stage, retryable, checkpoint and next_action
+        instead of raising. error_type is one of timeout, dns_error, ssl_error, remote_block,
+        not_found, rate_limited, invalid_content, unknown.
         """
         adapter._session()
         return adapter.fetch_page_text(url, max_chars)
@@ -55,6 +57,8 @@ def register_tools(mcp):
 
         Danawa pages are parsed first. Other sites use a generic spec-table fallback.
         Missing values stay null. Raw page text is omitted unless include_raw is true.
+        A bot-check page, or an empty body without specifications, returns success=false
+        with extraction_status=unusable instead of a partial extraction.
         Image URLs are candidates only; this tool does not upload them.
         """
         adapter._session()

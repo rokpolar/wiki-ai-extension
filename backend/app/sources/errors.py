@@ -27,7 +27,13 @@ def http_failure(url: str, status: int) -> dict:
         "url": url,
         "status": status,
         "error_type": error_type,
+        "error_code": error_type,
+        "stage": "fetch",
         "retryable": retryable,
+        "checkpoint": None,
+        "next_action": "retry the same url after Retry-After"
+        if retryable
+        else "use a different url or a client-reviewed read",
         "message": f"Remote server returned HTTP {status}.",
     }
 
@@ -53,6 +59,12 @@ def fetch_failure(url: str, exc: BaseException) -> dict:
         "url": url,
         "status": status,
         "error_type": error_type,
+        "error_code": error_type,
+        "stage": "fetch",
         "retryable": retryable,
+        "checkpoint": None,
+        "next_action": "retry the same url"
+        if retryable
+        else "use a different url or a client-reviewed read",
         "message": message,
     }

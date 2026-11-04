@@ -11,6 +11,14 @@ describe("memory SKU matching",()=>{
   it("rejects a cross product between different SKUs",()=>{
     expect(matchesFilters(item,{"용량":["32"],"동작 클럭":["6000"]},{},fields)).toBe(false);
     expect(matchesFilters(item,{"동작 클럭":["6000"],"램 타이밍":["CL36"]},{},fields)).toBe(false);
+    const beast={
+      values:{"용량":[32,64],"동작 클럭":[5600,6000]},
+      tags:{"용량":["32","64"],"동작 클럭":["5600","6000"],"램 타이밍":["CL30","CL40"]},
+      skus:[row(32,6000,"CL30"),row(64,5600,"CL40")],
+    };
+    expect(matchesFilters(beast,{"용량":["64"],"동작 클럭":["6000"]},{},fields)).toBe(false);
+    expect(matchesFilters(beast,{"용량":["32"],"동작 클럭":["6000"],"램 타이밍":["CL30"]},{},fields)).toBe(true);
+    expect(matchesFilters({...beast,skus:[]},{"용량":["64"],"동작 클럭":["6000"]},{},fields)).toBe(false);
   });
   it("applies range filters to actual values without inventing intermediate speeds",()=>{
     expect(matchesFilters(item,{}, {"동작 클럭":{min:5700,max:5900}},fields)).toBe(false);

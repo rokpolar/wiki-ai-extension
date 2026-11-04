@@ -39,12 +39,12 @@ from mediawiki_read import (
     resolve_thumb_urls,
 )
 from normalize import clean_text
-from memory_specs import SKU_FIELDS, enrich_fields, sku_attributes
+from memory_specs import SKU_FIELDS, capacity_scopes, enrich_fields, sku_attributes
 from overrides_loader import load_override
 from template_parse import parse_template_fields
 
 _LOGGER = logging.getLogger(__name__)
-_GROUPS_KEY = "filter:v4:groups"
+_GROUPS_KEY = "filter:v5:groups"
 # Fixed-size lock table and bounded worker slots avoid unbounded per-title state.
 _BUILD_LOCKS = [threading.Lock() for _ in range(32)]
 _BUILD_SLOTS = threading.BoundedSemaphore(2)
@@ -76,7 +76,7 @@ def _stale(cached, reason=None):
 
 
 def _group_key(template: str) -> str:
-    return f"filter:v4:group:{template}"
+    return f"filter:v5:group:{template}"
 
 
 # ---------------------------------------------------------------------------
@@ -208,17 +208,16 @@ def build_group_index(template: str) -> dict:
         # Explicit fixtures only: never hide a real model merely containing "test".
         if not public_product_document(title, wt) or is_test_document(fields, wt):
             continue
-        skus, sku_status = (
-            sku_attributes(fields) if template.casefold() == "dram" else ([], None)
-        )
+        dram = template.casefold() == "dram"
+        skus, sku_status = sku_attributes(fields) if dram else ([], None)
+        scopes = capacity_scopes(fields.get("용량", "")) if dram else None
         raw_items.append(
             {
                 "title": title,
-                "fields": enrich_fields(fields)
-                if template.casefold() == "dram"
-                else fields,
+                "fields": enrich_fields(fields) if dram else fields,
                 "skus": skus,
                 "sku_status": sku_status,
+                **({"capacity_scopes": scopes} if scopes else {}),
             }
         )
 
@@ -281,7 +280,15 @@ def build_group_index(template: str) -> dict:
                 "configurations": attrs["configurations"],
                 "spec": spec,
                 **(
-                    {"skus": it["skus"], "sku_status": it["sku_status"]}
+                    {
+                        "skus": it["skus"],
+                        "sku_status": it["sku_status"],
+                        **(
+                            {"capacity_scopes": it["capacity_scopes"]}
+                            if it.get("capacity_scopes")
+                            else {}
+                        ),
+                    }
                     if template.casefold() == "dram"
                     else {}
                 ),
@@ -306,7 +313,7 @@ def build_group_index(template: str) -> dict:
         "total": len(items),
         "card": card,
         "built_at": time.time(),
-        "format_version": 3,
+        "format_version": 4,
         "stale": False,
         "fresh_for_seconds": settings.CACHE_TTL_SEC,
         "stale_for_seconds": settings.STALE_CACHE_TTL_SEC,

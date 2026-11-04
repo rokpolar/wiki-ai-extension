@@ -28,6 +28,7 @@ from app.products.facts import check_fact, check_sources
 from app.products.infobox import conditional_infobox_fields, rendered_infobox
 from app.products.infobox import template_params as _template_params
 from app.products.schema import CATEGORIES, IDENTITY
+from app.products.spec_gaps import diagnose_specs
 from app.products.values import ValueProblem, number_text, render, wiki_safe
 
 _TOP_LEVEL = set(IDENTITY) | {
@@ -435,6 +436,7 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
                         path="$.source_conflicts",
                     )
                 )
+    diagnosis = diagnose_specs(record, infobox)
     result.update(
         ok=not errors,
         infobox_fields=infobox,
@@ -443,7 +445,8 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
         unsupported_fields=unsupported,
         unmapped_facts=unmapped,
         normalization_changes=changes,
-        missing_fields=[p for p in _template_params(category) if p not in infobox and p != "사진"],
+        missing_fields=diagnosis["current_missing_fields"],
+        spec_diagnosis=diagnosis,
         infobox_hash=infobox_hash(infobox),
         revision_sections=revision_sections,
     )

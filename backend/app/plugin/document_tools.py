@@ -615,8 +615,10 @@ def register_tools(mcp):
     ) -> dict:
         """Revalidate unchanged full text under the current policy into a preserved child version.
 
-        Current unchanged versions are reused. Never rewrites text or publishes. An unverified
-        legacy product link requires an explicitly compared product_id and current record_hash.
+        Current unchanged versions are reused. Never rewrites text, fills specifications, or
+        publishes; specification_updated is false and spec_diagnosis shows the current gaps.
+        An unverified legacy product link requires an explicitly compared product_id and
+        current record_hash.
         """
         session = adapter._session(adapter.WRITE_SCOPE)
         try:
@@ -767,7 +769,7 @@ def register_tools(mcp):
         return adapter.schema_document(category.strip() or None)
 
     @mcp.tool(title="Normalize a product record", annotations=adapter.READ_ONLY)
-    def normalize_product_record(record: dict) -> dict:
+    def normalize_product_record(record: dict, observations: list | None = None) -> dict:
         """Validate a structured product record and render its infobox fields deterministically.
 
         Use top-level keys product_id, category, manufacturer, model, variant,
@@ -775,11 +777,25 @@ def register_tools(mcp):
         Do not wrap identity fields in an ``identity`` object; ``sku`` is not a supported field.
 
         Reports errors (missing sources, revision conflicts, bad values), unsupported_fields,
-        unmapped_facts (no infobox param), missing_fields, and normalization_changes.
+        unmapped_facts (no infobox param), missing_fields, spec_diagnosis, and
+        normalization_changes. spec_diagnosis classifies each specification as present,
+        source_unobtained, extraction_failed, mapping_missing, unknown, or not_applicable;
+        optional gaps are never errors. observations ({param, value, source_id}) are values
+        read from a source, compared with the Record to separate mapping_missing.
         Nothing is saved.
         """
         adapter._session()
-        return adapter.normalize_record(record)
+        result = adapter.normalize_record(record)
+        if observations:
+            from app.products.spec_gaps import diagnose_specs
+
+            result["spec_diagnosis"] = diagnose_specs(
+                result.get("normalized_record") or record,
+                result.get("infobox_fields") or {},
+                observations,
+            )
+            result["missing_fields"] = result["spec_diagnosis"]["current_missing_fields"]
+        return result
 
     @mcp.tool(title="Save a product record", annotations=adapter.WRITE_NEW)
     def save_product_record(
@@ -788,10 +804,14 @@ def register_tools(mcp):
         expected_record_hash: str = "",
         idempotency_key: str = "",
         expected_wiki_revision_id: int | None = None,
+        confirmed_specs: list | None = None,
+        observations: list | None = None,
     ) -> dict:
         """Validate/save one product. Changed existing records require check_product_record's hash.
 
-        Unsupported optional facts are retained. Retries return the same stored checkpoint;
+        confirmed_specs fills only current specification gaps and each entry must cite known
+        source_ids; independent RAM arrays are never zipped into SKUs. Unsupported optional
+        facts are retained. Retries return the same stored checkpoint;
         a reused idempotency_key with different content is an explicit conflict.
         """
         session = adapter._session(adapter.WRITE_SCOPE)
@@ -803,6 +823,8 @@ def register_tools(mcp):
             expected_record_hash=expected_record_hash,
             idempotency_key=idempotency_key,
             expected_wiki_revision_id=expected_wiki_revision_id,
+            confirmed_specs=confirmed_specs,
+            observations=observations,
         )
 
     @mcp.tool(title="Check a product record", annotations=adapter.READ_ONLY)

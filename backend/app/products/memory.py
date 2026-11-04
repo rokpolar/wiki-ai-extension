@@ -6,6 +6,7 @@ from app.products.values import number_text
 
 SKU_PARAM = "SKU 사양"
 SKU_KEYS = ("sku", "capacity_gb", "speed_mts", "timings", "voltage_v")
+SKU_SCOPE = ("hardware_revision", "variant")
 
 
 def sku_rows(record: dict) -> list[dict]:
@@ -14,6 +15,9 @@ def sku_rows(record: dict) -> list[dict]:
     for sku in record.get("skus", []):
         if any(key in sku for key in SKU_KEYS[1:]):
             row = {key: sku[key] for key in SKU_KEYS if key in sku}
+            for key in SKU_SCOPE:
+                if isinstance(sku.get(key), str) and sku[key].strip():
+                    row[key] = sku[key]
             if "speed_mts" in row:
                 row["speed_mts"] = sorted(row["speed_mts"])
             rows.append(row)

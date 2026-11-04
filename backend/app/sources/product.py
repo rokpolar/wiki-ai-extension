@@ -15,6 +15,7 @@ from bs4 import BeautifulSoup
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
 from app.sources.errors import fetch_failure, http_failure
+from app.sources.page_read import assess_usable
 from app.sources.readable import (
     _limited_text,
     bound_result,
@@ -376,11 +377,25 @@ def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
     warnings = list(dict.fromkeys([*product.get("warnings", []), *readable.get("warnings", [])]))
     product.update(readable)
     product["warnings"] = warnings
+    has_specs = bool(any(product["specs"].values()) or product.get("extra_specs"))
+    usable, reason = assess_usable(readable)
+    if not usable and (reason == "blocked_page" or not has_specs):
+        # HTTP 2xx with a bot-check or empty body must not look like a partial extraction.
+        product.update(
+            success=False,
+            error_type=product.get("error_type") or "invalid_content",
+            error_code=reason,
+            stage="read_body",
+            retryable=False,
+            checkpoint=None,
+            next_action="use a different url or a client-reviewed read of this source",
+            extraction_status="unusable",
+            usable=False,
+        )
+        return product
+    product["usable"] = True
     product["extraction_status"] = (
-        "complete"
-        if product["product_name"]
-        and (any(product["specs"].values()) or product.get("extra_specs"))
-        else "partial"
+        "complete" if product["product_name"] and has_specs else "partial"
     )
     if include_raw:
         product["raw_text"] = result.text[:_CLEAN_TEXT_LIMIT]

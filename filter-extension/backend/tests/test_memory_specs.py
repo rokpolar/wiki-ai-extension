@@ -101,9 +101,17 @@ def test_invalid_metadata_is_not_used_to_infer_combinations(raw):
 
 
 def test_legacy_kit_capacity_is_total_not_first_module_size():
+    from memory_specs import capacity_scopes
+
     assert number_set("32GB (16GB×2)", "GB") == [32]
     assert number_set("32 GB (16 GB x 2)", "GB") == [32]
     assert number_set("32GB (8GB×2)", "GB") == []
+    assert number_set("32GB (16GB×2) / 64GB (32GB×2)", "GB") == [32, 64]
+    assert 16 not in number_set("32GB (16GB×2) / 64GB (32GB×2)", "GB")
+    scopes = capacity_scopes("32GB (16GB×2) / 64GB (32GB×2)")
+    assert scopes[0] == {"kit_gb": 32, "module_gb": 16, "module_count": 2}
+    assert scopes[1]["kit_gb"] == 64 and scopes[1]["module_count"] == 2
+    assert capacity_scopes("32GB (8GB×2)") is None
 
 
 def test_index_keeps_sku_unknowns_and_never_exposes_metadata_as_search_text(
@@ -132,5 +140,5 @@ def test_index_keeps_sku_unknowns_and_never_exposes_metadata_as_search_text(
     assert item["skus"][0]["values"]["용량"] == [16]
     assert "용량" not in item["skus"][1]["values"]
     assert "SKU 사양" not in item["spec"] and "SKU 사양" not in item["display"]
-    assert result["format_version"] == 3
+    assert result["format_version"] == 4
     assert result["sku_fields"] == ["용량", "동작 클럭", "램 타이밍", "동작 전압"]

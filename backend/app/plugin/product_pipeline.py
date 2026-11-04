@@ -341,8 +341,7 @@ def submission_result(principal, preparation_id, idempotency_key):
     if prepared["account_id"] != principal.account_id:
         raise PermissionError("account_binding_changed")
     if row["result_json"]:
-        result = json.loads(row["result_json"])
-        return result
+        return json.loads(row["result_json"])
     result = {
         "published": False,
         "status": "write_uncertain" if row["fingerprint"] else "not_submitted",

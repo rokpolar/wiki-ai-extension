@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 # templatedata API가 한 번에 받는 최대 제목 수
 _BATCH_SIZE = 50
 # 캐시에 "TemplateData 없음"을 기록하는 표식
-_MISSING = "null"
 
 
 def strip_template_namespace(title: str) -> str:

@@ -170,15 +170,20 @@ def review_lookup(conn, principal, stored):
     return review
 
 
+def _has_authority_events(conn):
+    return (
+        conn is not None
+        and conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='image_authority_events'"
+        ).fetchone()
+        is not None
+    )
+
+
 def current_review(principal, candidate):
     if not candidate.get("candidate_id") and candidate.get("sha256"):
         with read_connection() as conn:
-            if (
-                conn is None
-                or not conn.execute(
-                    "SELECT 1 FROM sqlite_master WHERE name='image_authority_events'"
-                ).fetchone()
-            ):
+            if not _has_authority_events(conn):
                 return None
             ids = [
                 row[0]
@@ -198,12 +203,7 @@ def current_review(principal, candidate):
                 return review
         return None
     with read_connection() as conn:
-        if (
-            conn is None
-            or not conn.execute(
-                "SELECT 1 FROM sqlite_master WHERE name='image_authority_events'"
-            ).fetchone()
-        ):
+        if not _has_authority_events(conn):
             return None
         row = conn.execute(
             """SELECT * FROM image_authority_events WHERE owner=? AND account_id=?

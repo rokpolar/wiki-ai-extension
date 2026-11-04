@@ -2508,11 +2508,10 @@ def _item_evidence(item, stored=None):
 
 
 def _checkpoint(conn, manifest_hash, key):
-    row = conn.execute(
+    return conn.execute(
         "SELECT * FROM photo_apply_checkpoints WHERE manifest_hash=? AND target_key=?",
         (manifest_hash, key),
     ).fetchone()
-    return row
 
 
 _TRANSITIONS = {
@@ -2591,6 +2590,23 @@ def _pulse_apply(lease, stopped):
             return
 
 
+def scope_candidate_rows(rows, account_id, wiki_id):
+    """Mark which candidate rows prove this wiki. Others stay visible for migration review."""
+    scoped = []
+    for row in rows:
+        data = dict(row)
+        owned = bool(
+            data.get("account_id")
+            and data.get("wiki_id")
+            and data.get("account_id") == account_id
+            and data.get("wiki_id") == wiki_id
+        )
+        data["wiki_scoped"] = owned
+        data["migration_review"] = not owned
+        scoped.append(data)
+    return scoped
+
+
 def _owned_candidates(owner, product_id, account_id, wiki_id):
     if not owner or not product_id or not account_id or not wiki_id:
         return []
@@ -2605,19 +2621,7 @@ def _owned_candidates(owner, product_id, account_id, wiki_id):
             "SELECT * FROM image_candidates WHERE owner=? AND product_id=?",
             (owner, product_id),
         ).fetchall()
-    scoped = []
-    for row in rows:
-        data = dict(row)
-        owned = bool(
-            data.get("account_id")
-            and data.get("wiki_id")
-            and data.get("account_id") == account_id
-            and data.get("wiki_id") == wiki_id
-        )
-        data["wiki_scoped"] = owned
-        data["migration_review"] = not owned
-        scoped.append(data)
-    return scoped
+    return scope_candidate_rows(rows, account_id, wiki_id)
 
 
 def _validated_candidate(item, observed, match, rights):

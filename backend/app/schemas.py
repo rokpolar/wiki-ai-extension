@@ -1,13 +1,6 @@
 from pydantic import BaseModel, Field
 
 
-class ErrorResponse(BaseModel):
-    """API 오류 응답 본문 형식이다."""
-
-    error: str
-    code: str
-
-
 class AdminLogEntry(BaseModel):
     """운영자 대시보드 로그 한 건 형식이다."""
 
@@ -32,17 +25,6 @@ class AdminLogListResponse(BaseModel):
     total: int = 0
     limit: int = 100
     offset: int = 0
-
-
-class TemplateInfo(BaseModel):
-    """위키 템플릿 메타데이터 한 항목 형식이다."""
-
-    name: str
-    description: str = ""
-    required: list[str] = Field(default_factory=list)
-    optional: list[str] = Field(default_factory=list)
-    source: str = "wiki"
-    has_template_data: bool = False
 
 
 class HealthResponse(BaseModel):

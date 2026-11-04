@@ -15,6 +15,7 @@ from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.plugin import store
 from app.plugin.drafts import content_hash
 from app.policy.validate import validate_draft
+from app.products.format_contract import rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
 from app.products.normalize import canonical_product_id, identity_key
 from app.products.projection import PARAMETER, infobox_projection
@@ -699,7 +700,10 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
             errors.append(error)
     warnings.extend(normalized["warnings"])
     if not errors and not questions:
-        # Generate only derived metadata. Visible values remain the author's candidate.
+        # Normalizable display strings, including supported composite fields, are
+        # rewritten by the shared renderer. Unreadable text and references stay.
+        for change in rewrite_normalizable(node, category):
+            params[change["param"]] = change["after"]
         clean = normalized["normalized_record"]
         node.add(
             PARAMETER,

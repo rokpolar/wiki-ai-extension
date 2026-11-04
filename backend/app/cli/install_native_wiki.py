@@ -7,6 +7,7 @@ import os
 from app.core.config import settings
 from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.revisions import create_page, get_page_snapshot, update_page
+from app.products.format_contract import CARGO_DEFERRED, form_input
 from app.products.infobox import template_params
 from app.products.schema import CATEGORIES
 from app.services.auth import wiki_clientlogin
@@ -21,7 +22,7 @@ def plan_pages(snapshot_for):
         title = "틀:" + name
         old = snapshot_for(title)
         hook = "<!-- sffwiki:native-index -->"
-        if old.exists and hook not in old.wikitext:
+        if old.exists and hook not in old.wikitext and category not in CARGO_DEFERRED:
             store = (
                 "<includeonly>{{#ifeq:{{NAMESPACENUMBER}}|0|{{#cargo_store:_table=SFFProductIndex|Template="
                 + name
@@ -43,19 +44,11 @@ def plan_pages(snapshot_for):
             "{{{for template|" + name + "}}}",
         ]
         for param in template_params(category):
-            if param in {"정규화 사양", "문서 상태"}:
+            control = form_input(category, param)
+            if control == "hidden":
                 form.append("{{{field|" + param + "|hidden}}}")
                 continue  # Preserve metadata without exposing derived JSON as a human input.
-            form.extend(
-                [
-                    "; " + param,
-                    "{{{field|"
-                    + param
-                    + "|input type="
-                    + ("textarea" if param == "SKU 사양" else "text")
-                    + "}}}",
-                ]
-            )
+            form.extend(["; " + param, "{{{field|" + param + "|input type=" + control + "}}}"])
         form.extend(
             [
                 "{{{end template}}}",

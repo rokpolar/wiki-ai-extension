@@ -805,6 +805,282 @@
         }
       },
       "configurations": {}
+    },
+    "laptop": {
+      "template": "Laptop",
+      "fields": {
+        "processor": {
+          "kind": "text",
+          "param": "프로세서"
+        },
+        "memory": {
+          "kind": "quantity",
+          "param": "메모리 용량",
+          "unit": "GB"
+        },
+        "graphics": {
+          "kind": "text",
+          "param": "그래픽"
+        },
+        "storage": {
+          "kind": "text",
+          "param": "저장장치"
+        },
+        "display": {
+          "kind": "text",
+          "param": "디스플레이"
+        },
+        "brightness": {
+          "kind": "quantity",
+          "param": "밝기",
+          "unit": "cd/m²"
+        },
+        "battery_wh": {
+          "kind": "quantity",
+          "param": "배터리 용량",
+          "unit": "Wh"
+        },
+        "charge_power": {
+          "kind": "quantity",
+          "param": "충전 전력",
+          "unit": "W"
+        },
+        "dimensions": {
+          "kind": "dimensions",
+          "param": "크기",
+          "unit": "mm",
+          "axes": [
+            "W",
+            "D",
+            "H"
+          ]
+        },
+        "weight": {
+          "kind": "quantity",
+          "param": "무게",
+          "unit": "kg"
+        },
+        "release_date": {
+          "kind": "date",
+          "param": "출시일"
+        },
+        "price": {
+          "kind": "price",
+          "param": "출시가격"
+        }
+      },
+      "configurations": {}
+    },
+    "minipc": {
+      "template": "MiniPC",
+      "fields": {
+        "processor": {
+          "kind": "text",
+          "param": "프로세서"
+        },
+        "memory": {
+          "kind": "quantity",
+          "param": "메모리 용량",
+          "unit": "GB"
+        },
+        "graphics": {
+          "kind": "text",
+          "param": "그래픽"
+        },
+        "storage": {
+          "kind": "text",
+          "param": "저장장치"
+        },
+        "tdp": {
+          "kind": "quantity",
+          "param": "TDP",
+          "unit": "W"
+        },
+        "dimensions": {
+          "kind": "dimensions",
+          "param": "크기",
+          "unit": "mm",
+          "axes": [
+            "W",
+            "D",
+            "H"
+          ]
+        },
+        "weight": {
+          "kind": "quantity",
+          "param": "무게",
+          "unit": "kg"
+        },
+        "release_date": {
+          "kind": "date",
+          "param": "출시일"
+        },
+        "price": {
+          "kind": "price",
+          "param": "출시가격"
+        }
+      },
+      "configurations": {}
+    },
+    "monitor": {
+      "template": "Monitor",
+      "fields": {
+        "screen_size": {
+          "kind": "quantity",
+          "param": "화면 크기",
+          "unit": "in"
+        },
+        "aspect_ratio": {
+          "kind": "text",
+          "param": "화면 비율"
+        },
+        "panel": {
+          "kind": "text",
+          "param": "패널 종류"
+        },
+        "resolution": {
+          "kind": "text",
+          "param": "해상도"
+        },
+        "refresh_rate": {
+          "kind": "quantity",
+          "param": "최대 주사율",
+          "unit": "Hz"
+        },
+        "response_time": {
+          "kind": "quantity",
+          "param": "응답 속도",
+          "unit": "ms"
+        },
+        "brightness": {
+          "kind": "quantity",
+          "param": "밝기",
+          "unit": "cd/m²"
+        },
+        "contrast": {
+          "kind": "text",
+          "param": "명암비"
+        },
+        "color_gamut": {
+          "kind": "text",
+          "param": "색상 영역"
+        },
+        "inputs": {
+          "kind": "text",
+          "param": "입력 단자"
+        },
+        "stand": {
+          "kind": "text",
+          "param": "스탠드 기능"
+        },
+        "vesa": {
+          "kind": "text",
+          "param": "VESA 규격"
+        },
+        "power": {
+          "kind": "quantity",
+          "param": "소비 전력",
+          "unit": "W"
+        },
+        "release_date": {
+          "kind": "date",
+          "param": "출시일"
+        },
+        "price": {
+          "kind": "price",
+          "param": "출시가격"
+        }
+      },
+      "configurations": {}
+    },
+    "tablet_pc": {
+      "template": "TabletPC",
+      "fields": {
+        "processor": {
+          "kind": "text",
+          "param": "프로세서"
+        },
+        "memory": {
+          "kind": "quantity",
+          "param": "메모리 용량",
+          "unit": "GB"
+        },
+        "storage": {
+          "kind": "text",
+          "param": "저장장치"
+        },
+        "graphics": {
+          "kind": "text",
+          "param": "그래픽"
+        },
+        "os": {
+          "kind": "text",
+          "param": "운영체제"
+        },
+        "display": {
+          "kind": "text",
+          "param": "디스플레이"
+        },
+        "resolution": {
+          "kind": "text",
+          "param": "해상도"
+        },
+        "aspect_ratio": {
+          "kind": "text",
+          "param": "화면 비율"
+        },
+        "brightness": {
+          "kind": "quantity",
+          "param": "밝기",
+          "unit": "cd/m²"
+        },
+        "refresh_rate": {
+          "kind": "quantity",
+          "param": "주사율",
+          "unit": "Hz"
+        },
+        "pen": {
+          "kind": "text",
+          "param": "터치·펜"
+        },
+        "connectivity": {
+          "kind": "text",
+          "param": "연결"
+        },
+        "battery": {
+          "kind": "text",
+          "param": "배터리 용량"
+        },
+        "charge_power": {
+          "kind": "quantity",
+          "param": "충전 전력",
+          "unit": "W"
+        },
+        "dimensions": {
+          "kind": "dimensions",
+          "param": "크기",
+          "unit": "mm",
+          "axes": [
+            "W",
+            "D",
+            "H"
+          ]
+        },
+        "weight": {
+          "kind": "quantity",
+          "param": "무게",
+          "unit": "g"
+        },
+        "release_date": {
+          "kind": "date",
+          "param": "출시일"
+        },
+        "price": {
+          "kind": "price",
+          "param": "출시가격"
+        }
+      },
+      "configurations": {}
     }
   },
   "document_policy": {

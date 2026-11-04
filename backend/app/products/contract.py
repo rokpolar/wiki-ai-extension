@@ -297,6 +297,14 @@ def example_record(category):
             "rotation_speed": {"value": 7200, "unit": "RPM"},
         },
         "accessory": {"accessory_type": {"value": "PCIe 라이저 케이블"}},
+        "laptop": {"processor": {"value": "Example CPU"}, "graphics": {"value": "Example GPU"}},
+        "minipc": {"processor": {"value": "Example CPU"}, "graphics": {"value": "Example iGPU"}},
+        "monitor": {"panel": {"value": "IPS"}, "resolution": {"value": "2560 × 1440 px"}},
+        "tablet_pc": {
+            "processor": {"value": "Example SoC"},
+            "battery": {"value": "8000 mAh"},
+            "os": {"value": "Example OS"},
+        },
     }[category]
     for value in fields.values():
         value["source_ids"] = ["s1"]

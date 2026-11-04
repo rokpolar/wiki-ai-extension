@@ -410,12 +410,4 @@ def revalidate(
         )
         result["review_carried_from"] = draft_id
         store.save_completion(child["draft_id"], parent["owner"], result)
-    return {
-        "saved": True,
-        "draft_id": child["draft_id"],
-        "source_draft_id": draft_id,
-        "content_hash": child["content_hash"],
-        "validation": child["validation"],
-        "already": child.get("already", False),
-        "record_hash": expected_record or None,
-    }
+    return response

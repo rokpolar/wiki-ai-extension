@@ -69,7 +69,7 @@ def _gpu_size(raw: str) -> str:
         else ""
     )
     consumed = raw
-    for label, _shown in found.items():
+    for label in found:
         consumed = re.sub(rf"{label}\s*{_NUMBER}\s*mm", " ", consumed, count=1)
     if slot:
         consumed = re.sub(rf"{_NUMBER}\s*슬롯", " ", consumed, count=1)
@@ -121,8 +121,7 @@ def _labeled_measures(raw: str, allowed: tuple[str, ...]) -> str:
 def _cpu_power(raw: str) -> str:
     if raw.count("W") > 1 or re.search(r"\d\s*/\s*\d", raw):
         raise ValueProblem("TDP, PBP, MTP를 하나의 와트로 합치거나 출처 없이 추측하지 않습니다.")
-    shown = canonical_text(_quantity("W"), raw)
-    return shown
+    return canonical_text(_quantity("W"), raw)
 
 
 def _sku_json(raw: str) -> str:

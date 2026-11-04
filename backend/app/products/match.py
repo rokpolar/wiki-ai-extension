@@ -14,7 +14,6 @@ import mwparserfromhell
 from app.products.normalize import identity_key, normalize_sku, query_recall
 from app.products.schema import CATEGORIES
 
-EXACT_TOKEN_RECALL = 0.85
 PROBABLE_MIN = 0.55
 
 _NAME_FIELDS = ("이름", "제품명")

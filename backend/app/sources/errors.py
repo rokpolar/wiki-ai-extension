@@ -10,6 +10,17 @@ from app.integrations.http import FetchError
 _BLOCK_STATUSES = frozenset({401, 403, 406, 468})
 
 
+def _failure(url: str, status, error_type: str, retryable: bool, message: str) -> dict:
+    return {
+        "success": False,
+        "url": url,
+        "status": status,
+        "error_type": error_type,
+        "retryable": retryable,
+        "message": message,
+    }
+
+
 def http_failure(url: str, status: int) -> dict:
     """2xx가 아닌 HTTP 상태를 error_type으로 구분한다."""
     if status == 404:
@@ -22,14 +33,7 @@ def http_failure(url: str, status: int) -> dict:
         error_type, retryable = "unknown", True
     else:
         error_type, retryable = "unknown", False
-    return {
-        "success": False,
-        "url": url,
-        "status": status,
-        "error_type": error_type,
-        "retryable": retryable,
-        "message": f"Remote server returned HTTP {status}.",
-    }
+    return _failure(url, status, error_type, retryable, f"Remote server returned HTTP {status}.")
 
 
 def fetch_failure(url: str, exc: BaseException) -> dict:
@@ -48,11 +52,15 @@ def fetch_failure(url: str, exc: BaseException) -> dict:
         error_type, retryable = "invalid_content", False
     else:
         error_type, retryable = "unknown", False
+    return _failure(url, status, error_type, retryable, message)
+
+
+def invalid_url_failure(url: str, exc: ValueError) -> dict:
+    """요청 전에 거절한 URL의 실패 결과. 원격 요청이 없었으므로 status를 넣지 않는다."""
     return {
         "success": False,
-        "url": url,
-        "status": status,
-        "error_type": error_type,
-        "retryable": retryable,
-        "message": message,
+        "error_type": "invalid_content",
+        "message": str(exc),
+        "retryable": False,
+        "requested_url": url,
     }

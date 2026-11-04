@@ -63,12 +63,6 @@ def check_login_account(username: str) -> None:
     )
 
 
-def check_login(request: Request, username: str) -> None:
-    """동기 호출자의 호환 경로. HTTP 로그인은 파싱 전·후로 나누어 호출한다."""
-    check_login_ip(request)
-    check_login_account(username)
-
-
 def check_job(session: dict) -> None:
     """문서 작업 등록을 사용자별로 제한한다 (운영자는 한도가 더 크다)."""
     limit = (

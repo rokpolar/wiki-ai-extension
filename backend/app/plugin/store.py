@@ -11,7 +11,7 @@ import json
 import time
 import uuid
 
-from app.storage.pipeline import connect  # noqa: F401
+from app.storage.pipeline import connect
 
 
 def new_id(prefix: str) -> str:

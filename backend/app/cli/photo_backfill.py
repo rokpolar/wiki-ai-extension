@@ -6,15 +6,24 @@ Apply re-checks the live page, bytes, rights and product match. A manifest is no
 
 import argparse
 import json
+import sqlite3
 from pathlib import Path
 
 from app.integrations.mediawiki.errors import MediaWikiNotConfigured
-from app.plugin.photo_acquisition import canonical_manifest, plan_revisions
+from app.plugin.photo_acquisition import (
+    canonical_manifest,
+    plan_revisions,
+    scope_candidate_rows,
+)
+
+
+def _read_only_connection(path):
+    connection = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    return connection
 
 
 def _normalized_spec(wikitext):
-    import json
-
     import mwparserfromhell
 
     code = mwparserfromhell.parse(wikitext or "")
@@ -56,8 +65,6 @@ def _product_id(spec, *, owner="", title=""):
 
 def _stored_candidates(product_id, owner="", account_id="", wiki_id=""):
     """Read this owner's candidates. Rows cannot prove a wiki, so they stay unscoped."""
-    import sqlite3
-
     from app.core.config import settings
 
     path = settings.PLUGIN_DB_PATH
@@ -71,8 +78,7 @@ def _stored_candidates(product_id, owner="", account_id="", wiki_id=""):
         or not Path(path).exists()
     ):
         return []
-    connection = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
-    connection.row_factory = sqlite3.Row
+    connection = _read_only_connection(path)
     try:
         names = {
             row[0]
@@ -109,19 +115,7 @@ def _stored_candidates(product_id, owner="", account_id="", wiki_id=""):
         return []
     finally:
         connection.close()
-    scoped = []
-    for row in rows:
-        data = dict(row)
-        owned = bool(
-            data.get("account_id")
-            and data.get("wiki_id")
-            and data.get("account_id") == account_id
-            and data.get("wiki_id") == wiki_id
-        )
-        data["wiki_scoped"] = owned
-        data["migration_review"] = not owned
-        scoped.append(data)
-    return scoped
+    return scope_candidate_rows(rows, account_id, wiki_id)
 
 
 def _range(value):
@@ -161,16 +155,13 @@ def _execution_context(claimed_account="", claimed_wiki=""):
 
 
 def _readonly_product_ids(title, owner):
-    import sqlite3
-
     from app.core.config import settings
 
     path = settings.PLUGIN_DB_PATH
     if not path or path == ":memory:" or not Path(path).exists():
         return []
     title = title.replace("_", " ").strip()
-    connection = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
-    connection.row_factory = sqlite3.Row
+    connection = _read_only_connection(path)
     try:
         names = {
             row[0]

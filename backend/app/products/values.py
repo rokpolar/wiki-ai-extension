@@ -167,7 +167,7 @@ def _core(value: dict) -> dict:
         return {}
     if value.get("state"):
         return {"state": value["state"]}
-    kept = {
+    return {
         key: value[key]
         for key in (
             "value",
@@ -184,7 +184,6 @@ def _core(value: dict) -> dict:
         )
         if key in value and value[key] not in ("", None, [])
     }
-    return kept
 
 
 def _condition(text: str) -> tuple[str, str]:

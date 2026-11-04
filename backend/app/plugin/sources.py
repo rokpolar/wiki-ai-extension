@@ -5,7 +5,7 @@ from __future__ import annotations
 from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
-from app.sources.errors import fetch_failure, http_failure
+from app.sources.errors import fetch_failure, http_failure, invalid_url_failure
 from app.sources.readable import (
     bound_result,
     check_wiki_target,
@@ -16,7 +16,6 @@ from app.sources.readable import (
 
 MIN_CHARS = 1000
 MAX_CHARS = 60000
-_NON_TEXT_TAGS = ["script", "style", "noscript", "svg"]
 
 
 def _clip(text: str, max_chars: int) -> tuple[str, bool]:
@@ -53,13 +52,7 @@ def _fetch_page_text(url: str, max_chars: int = 30000) -> dict:
     try:
         target = source_url(url)
     except ValueError as exc:
-        return {
-            "success": False,
-            "error_type": "invalid_content",
-            "message": str(exc),
-            "retryable": False,
-            "requested_url": url,
-        }
+        return invalid_url_failure(url, exc)
     try:
         result = fetch(target)
     except FetchError as exc:

@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
-from app.sources.errors import fetch_failure, http_failure
+from app.sources.errors import fetch_failure, http_failure, invalid_url_failure
 from app.sources.readable import (
     _limited_text,
     bound_result,
@@ -338,13 +338,7 @@ def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
     try:
         target = source_url(url)
     except ValueError as exc:
-        return {
-            "success": False,
-            "error_type": "invalid_content",
-            "message": str(exc),
-            "retryable": False,
-            "requested_url": url,
-        }
+        return invalid_url_failure(url, exc)
     if not target:
         return {
             **http_failure("", 0),

@@ -33,8 +33,7 @@ def strip_markdown_artifacts(text: str | None) -> str:
     # 줄 시작 마크다운 헤딩 ## 제목 → == 제목 ==
     s = _MD_HEADING_RE.sub(_heading_to_wiki, s)
     # 줄 시작 마크다운 불릿 "- "/"+ " → 위키 "* "
-    s = _MD_BULLET_RE.sub(r"\1* ", s)
-    return s
+    return _MD_BULLET_RE.sub(r"\1* ", s)
 
 
 def _ensure_section_header(body: str) -> str:

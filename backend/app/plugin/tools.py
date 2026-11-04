@@ -335,6 +335,11 @@ def register_tools(mcp: MCPServer) -> None:
     source_tools.register_tools(mcp)
     document_tools.register_tools(mcp)
     automation_tools.register_tools(mcp)
+    from app.plugin.seed_tools import register_seed_tools
+
+    register_seed_tools(
+        mcp, _session, _account_owner, lambda session: _draft_principal(session).profile()
+    )
 
     @mcp.tool(
         title="SFFWiki connected account", annotations=READ_ONLY, meta={"openai/profile": True}

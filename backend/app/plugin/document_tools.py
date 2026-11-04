@@ -911,13 +911,19 @@ def register_tools(mcp):
                 "error_code": "unsupported_category",
                 "supported": list(adapter.CATEGORIES),
             }
+        principal = adapter._draft_principal(session)
+        automatic = adapter.automation.enabled(principal)
         checkpoint = (
-            adapter.workflow.status(session.username, product_id, wiki_title, session.wiki_cookies)
+            adapter.workflow.status(
+                session.username,
+                product_id,
+                wiki_title,
+                session.wiki_cookies,
+                draft_only=not automatic,
+            )
             if product_id or wiki_title
             else {"state": "not_started"}
         )
-        principal = adapter._draft_principal(session)
-        automatic = adapter.automation.enabled(principal)
         return {
             "mode": "explicit_intent",
             "legacy_mode": "draft_new_publish_edits" if automatic else "draft_only",

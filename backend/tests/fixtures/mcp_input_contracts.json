@@ -65,5 +65,11 @@
   "list_image_jobs": "c1ea94813639487115f7c021132f6b6c6f20fd6904a69a845b735c9d60b1f70e",
   "get_image_job": "26ded63dce84e458938c288aca476bbae60f3649407a9fc4d0a0fb757931113a",
   "image_pipeline_metrics": "4ad1fd19c494a6978dc842361d0574a2fa68f4c924dbfef129c590857169cf84",
-  "retry_image_job": "9e791842922da532e780e5354d9434a40cde764341e987f1c25929e275e0325a"
+  "retry_image_job": "9e791842922da532e780e5354d9434a40cde764341e987f1c25929e275e0325a",
+  "work_import_seed": "b1f07a44bc0c614c1e16f8d4d006080c7cad73023c807f6283a159030b596ca8",
+  "work_start_seed_run": "2cc2127bee111c8c0e81f5142154d6ba004b8eb83a22cf824102895ec68abc31",
+  "work_renew_seed_item": "a30c545b1c18bae2830f9558d2be35d73e7e312802c5bca51c10b2c1d9da8f1c",
+  "work_complete_seed_item": "18a897afe237d85757a7bf3bf2db4967749b651fd92c1af8957af3fcebb1a26e",
+  "work_list_seed_items": "88c4e1b4af4017bd64a8dd81c556bca7051b51842cb24ae29ede06715c4cd9dc",
+  "work_retry_seed_item": "0198355221b79b47fa3ac84617155f1b5da0d38e97c686ba2915e0adec03dfae"
 }

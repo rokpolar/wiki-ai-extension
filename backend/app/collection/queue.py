@@ -135,6 +135,7 @@ def enqueue(
 
 def _row(row) -> dict:
     data = dict(row)
+    data.pop("lease_token_hash", None)
     detail = json.loads(data.pop("detail_json"))
     data["detail"] = {
         key: value
@@ -164,7 +165,7 @@ def lease(owner: str, limit: int | None = None, *, now: float | None = None) -> 
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         rows = conn.execute(
-            "SELECT * FROM work_items WHERE state NOT IN ('published', 'blocked', 'done', 'awaiting_approval') "
+            "SELECT * FROM work_items WHERE workflow = 'gallery' AND state NOT IN ('published', 'blocked', 'done', 'awaiting_approval') "
             "AND (owner IS NULL OR owner = ?) AND run_id IS NULL "
             "AND (lease_owner IS NULL OR lease_expires_at < ? OR lease_owner = ?) "
             "ORDER BY updated_at LIMIT ?",
@@ -217,6 +218,8 @@ def transition(
         row = conn.execute("SELECT * FROM work_items WHERE item_id = ?", (item_id,)).fetchone()
         if row is None:
             raise QueueError("작업이 없습니다.")
+        if row["workflow"] != "gallery":
+            raise QueueError("Seed 작업은 전용 Work 도구와 lease_token으로 처리하세요.")
         if row["run_id"] and row["run_id"] != run_id:
             raise QueueError("다른 Work 실행의 작업입니다.")
         if row["run_id"] and to_state in {"published", "awaiting_approval", "done"}:
@@ -254,7 +257,7 @@ def transition(
 
 def list_items(state: str | None = None, limit: int = 50, *, owner=None) -> list[dict]:
     with connect() as conn:
-        clauses, params = [], []
+        clauses, params = ["workflow = 'gallery'"], []
         if state:
             clauses.append("state = ?")
             params.append(state)

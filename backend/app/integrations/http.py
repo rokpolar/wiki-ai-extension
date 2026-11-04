@@ -46,6 +46,7 @@ class FetchResult:
     status: int
     headers: dict[str, str] = field(default_factory=dict)
     content: bytes = b""
+    redirects: list[dict] = field(default_factory=list)
 
     @property
     def text(self) -> str:
@@ -231,6 +232,7 @@ def fetch(
     max_bytes = max_bytes or settings.HTTP_MAX_RESPONSE_BYTES
 
     current = url
+    redirects = []
     for _ in range(MAX_REDIRECTS + 1):
         validate_public_url(current)
         try:
@@ -250,7 +252,9 @@ def fetch(
         try:
             location = response.headers.get("Location")
             if response.status_code in _REDIRECT_STATUSES and location:
-                current = urljoin(current, location)
+                target = urljoin(current, location)
+                redirects.append({"url": current, "status": response.status_code, "target": target})
+                current = target
                 params = None
                 continue
             try:
@@ -262,6 +266,7 @@ def fetch(
                 status=response.status_code,
                 headers={k.lower(): v for k, v in response.headers.items()},
                 content=content,
+                redirects=redirects,
             )
         finally:
             response.close()

@@ -14,12 +14,12 @@ import secrets
 import time
 from contextvars import ContextVar
 from threading import Event, Thread
-from urllib.parse import urljoin
 
 import mwparserfromhell
 from bs4 import BeautifulSoup
 
 from app.core.config import settings
+from app.plugin.photo_extract import extract_image_candidates
 from app.storage.pipeline import connect, read_connection
 
 PHOTO_PARAMS = ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일")
@@ -650,159 +650,62 @@ def judge_rights(observed):
     }
 
 
-_SKIP_IMAGE = re.compile(r"logo|banner|icon|sprite|placeholder|badge|pixel", re.I)
-
-
-def _image_credit(caption):
-    """Credit written on the image itself. A product manufacturer is not a rights holder."""
-    text = " ".join((caption or "").split())
-    match = re.search(
-        r"(?:photo|photograph|image|picture)\s+by\s+(.+?)(?=\s+(?:cc\b|licensed\b|under\b)|$)",
-        text,
-        re.I,
-    )
-    if not match:
-        match = re.search(
-            r"(?:©|copyright)\s+(.+?)(?=\s+(?:cc\b|licensed\b|under\b)|$)",
-            text,
-            re.I,
-        )
-    if not match:
-        return ""
-    return match.group(1).strip(" \"'")[:80]
-
-
-def _jsonld_nodes(payload):
-    if isinstance(payload, list):
-        for item in payload:
-            yield from _jsonld_nodes(item)
-        return
-    if not isinstance(payload, dict):
-        return
-    yield payload
-    for item in payload.get("@graph") or []:
-        yield from _jsonld_nodes(item)
-
-
-def _structured_products(soup):
-    found = []
-    for script in soup.find_all("script"):
-        if "ld+json" not in (script.get("type") or ""):
-            continue
-        try:
-            payload = json.loads(script.string or script.get_text() or "")
-        except json.JSONDecodeError:
-            continue
-        for node in _jsonld_nodes(payload):
-            kind = node.get("@type")
-            kinds = kind if isinstance(kind, list) else [kind]
-            if not any(str(item).casefold() in {"product", "individualproduct"} for item in kinds):
-                continue
-            found.append(
-                {
-                    "model": str(node.get("model") or node.get("name") or ""),
-                    "model_number": str(node.get("sku") or node.get("mpn") or ""),
-                    "color": str(node.get("color") or ""),
-                }
-            )
-    return found
-
-
-def _image_block(image):
-    block = image
-    for _ in range(6):
-        if block is None or block.name in {"body", "html", "[document]"}:
-            break
-        if block.name in {"article", "figure", "li"}:
-            return block
-        block = block.parent
-    return image.parent or image
-
-
 def parse_html_observation(html, url, identity):
-    soup = BeautifulSoup(html or "", "html.parser")
-    products = _structured_products(soup)
-    for element in soup(["script", "style"]):
-        element.decompose()
-    target = _compact(identity.get("model_number") or identity.get("model") or "")
-    chosen = None
-    for image in soup.find_all("img", src=True):
-        src = urljoin(url, image["src"])
-        label = " ".join(
-            [src, image.get("alt") or "", image.get("class") and " ".join(image.get("class")) or ""]
-        )
-        if _SKIP_IMAGE.search(label):
-            continue
-        block = _image_block(image)
-        if any(parent.name == "footer" or parent.get("id") == "footer" for parent in block.parents):
-            continue
-        caption = " ".join(block.get_text(" ", strip=True).split())
-        if chosen is None or (target and target in _compact(caption)):
-            chosen = (src, caption, block)
-            if target and target in _compact(caption):
-                break
-    if chosen is None:
-        return {
-            "html": html or "",
-            "source_page_url": url,
-            "image_url": "",
-            "caption": "",
-            "direct_product_image": False,
-            "source_kind": "external",
-        }
-    src, caption, block = chosen
-    links = [urljoin(url, anchor.get("href", "")) for anchor in block.find_all("a", href=True)]
-    license_url = next(
-        (
-            link
-            for link in links
-            if "creativecommons.org/licenses/" in link
-            or "creativecommons.org/publicdomain/" in link
-        ),
-        "",
-    )
-    license_name = ""
-    for anchor in block.find_all("a", href=True):
-        if urljoin(url, anchor["href"]).rstrip("/") == license_url.rstrip("/"):
-            license_name = " ".join(anchor.get_text(" ", strip=True).split())
-    holder = _image_credit(caption)
-    structured_matches = []
-    for product in products:
-        token = _compact(product.get("model_number") or product.get("model") or "")
-        if token and token in _compact(caption):
-            structured_matches.append(product)
-    structured = structured_matches[0] if len(structured_matches) == 1 else {}
-    models = []
-    number = identity.get("model_number") or ""
-    if number and number in caption:
-        models.append(number)
-    elif identity.get("model") and _compact(identity["model"]) in _compact(caption):
-        models.append(identity["model"])
-    colors = [word for word in _COLOR_WORDS if word.casefold() in caption.casefold()]
-    basis = ""
-    if "/licenses/" in license_url:
-        basis = "creative_commons"
-    elif "/publicdomain/" in license_url:
-        basis = "public_domain"
+    """Compatibility view: choose only an image linked to the requested product.
+
+    Acquisition uses the complete candidate list, then validates bytes separately.
+    """
+    candidates = extract_image_candidates(html, url, identity)
+    linked = [
+        item
+        for item in candidates
+        if not item.get("quality_hints")
+        and judge_product_match(identity, item)["match_status"] == "verified"
+    ]
+    if linked:
+        return linked[0]
+    if (
+        len(candidates) == 1
+        and judge_product_match(identity, candidates[0])["match_status"] == "rejected"
+    ):
+        return candidates[0]
     return {
         "html": html or "",
         "source_page_url": url,
-        "image_url": src,
-        "caption": caption[:500],
-        "page_text": caption[:500],
-        "links": links,
-        "models": models,
-        "colors": colors,
-        "structured": structured,
-        "license_url": license_url,
-        "license_name": license_name,
-        "rights_holder": holder,
-        "reuse_basis": license_name,
-        "reuse_basis_type": basis,
-        "attribution_text": caption[:240] if holder and license_url else "",
-        "direct_product_image": bool(target and target in _compact(caption)),
+        "image_url": "",
+        "caption": "",
+        "direct_product_image": False,
         "source_kind": "external",
     }
+
+
+def _prioritize_extracted(candidates, identity):
+    # Spend the bounded download budget on product-linked images before UI assets.
+    # This order is not a match or rights approval.
+    return sorted(
+        candidates,
+        key=lambda item: (
+            bool(item.get("quality_hints")),
+            judge_product_match(identity, item)["match_status"] != "verified",
+            not bool(item.get("structured")),
+        ),
+    )
+
+
+def _validate_observation(observed, image_fetcher):
+    """Keep byte failures and quality holds distinct from product/rights judgments."""
+    content, check = image_fetcher(observed["image_url"])
+    observed["file_validation"] = check.get("file_validation") or {}
+    observed["byte_error"] = check.get("error_code") or ""
+    for key in ("sha256", "mime", "width", "height"):
+        observed[key] = check.get(key)
+    if content is None:
+        observed["observed_file_status"] = "invalid"
+    elif check.get("status") == "validated" and not observed.get("quality_hints"):
+        observed["observed_file_status"] = "ready" if check.get("sha256") else ""
+    else:
+        observed["observed_file_status"] = "quality_review"
+    return observed
 
 
 def photo_value(wikitext):
@@ -1114,8 +1017,66 @@ def _save_judgment(conn, row, observed, identity, stage):
         "evidence": match["evidence"],
         "rights_evidence": rights["evidence"],
         "fetched": True,
+        "file_validation": observed.get("file_validation") or {},
+        "byte_error": observed.get("byte_error") or "",
+        "quality_hints": observed.get("quality_hints") or [],
+        "extraction_sources": observed.get("extraction_sources") or [],
     }
-    selected.setdefault("candidates", []).append(candidate)
+    previous = selected.get("selected")
+    if not previous:
+        previous = next(
+            (
+                item
+                for item in selected.get("candidates", [])
+                if item.get("image_url") == candidate["image_url"]
+                and item.get("source_page_url") == candidate["source_page_url"]
+            ),
+            None,
+        )
+    if previous and candidate["image_url"] and previous.get("image_url") == candidate["image_url"]:
+        selected.pop("selected", None)
+        if (
+            previous.get("sha256")
+            and candidate["sha256"]
+            and previous["sha256"] != candidate["sha256"]
+        ):
+            file_status = "invalid"
+            candidate["file_status"] = file_status
+            candidate["file_validation"] = {
+                **candidate["file_validation"],
+                "result": "image_changed",
+                "expected_sha256": previous["sha256"],
+            }
+            append_event(
+                conn,
+                source_ref=f"image-changed:{row['job_id']}:{previous['sha256']}:{candidate['sha256']}",
+                kind="image_changed",
+                owner=row["owner"],
+                job_id=row["job_id"],
+                account_id=row["account_id"],
+                wiki_id=row["wiki_id"],
+                payload={
+                    "previous_sha256": previous["sha256"],
+                    "sha256": candidate["sha256"],
+                    "image_url": candidate["image_url"],
+                },
+            )
+        if (previous.get("file_validation") or {}).get("result") == "image_changed":
+            file_status = "invalid"
+            candidate["file_status"] = file_status
+            candidate["file_validation"] = {
+                **candidate["file_validation"],
+                "result": "image_changed",
+                "expected_sha256": previous["file_validation"].get("expected_sha256"),
+            }
+    retained = [
+        item
+        for item in selected.get("candidates", [])
+        if (item.get("image_url"), item.get("source_page_url"))
+        != (candidate["image_url"], candidate["source_page_url"])
+    ]
+    retained.append(candidate)
+    selected["candidates"] = retained
     acceptable = (
         match["match_status"] == "verified"
         and rights["rights_status"] == "verified"
@@ -1137,6 +1098,11 @@ def _save_judgment(conn, row, observed, identity, stage):
             else row["rights_status"]
         )
         failure = match["failure_reason"] or rights["failure_reason"] or row["failure_reason"]
+    if selected.get("selected"):
+        current = selected["selected"]
+        match_status, rights_status = current["match_status"], current["rights_status"]
+        file_status = current.get("file_status") or file_status
+        failure = ""
     if file_status:
         conn.execute(
             "UPDATE image_jobs SET file_status=? WHERE job_id=?", (file_status, row["job_id"])
@@ -1271,6 +1237,7 @@ def default_uploader(session, page_title):
         content, check = fetch_external_image(selected.get("image_url") or "")
         if (
             content is None
+            or check.get("status") != "validated"
             or not selected.get("sha256")
             or check.get("sha256") != selected["sha256"]
         ):
@@ -1403,6 +1370,7 @@ def acquire(
         ensure(conn)
         row = _job(conn, job_id)
         stages = _loads(row["stages_json"], empty_stages())
+        downloaded = 0
         for source in sources:
             if not isinstance(source, dict) or not str(source.get("url") or "").strip():
                 continue
@@ -1415,35 +1383,32 @@ def acquire(
                     {"url": source["url"], "result": "source_unavailable", "at": _now()}
                 )
                 continue
-            observed = parse_html_observation(
-                fetched.get("text") or "", fetched.get("url") or source["url"], identity
+            observations = (
+                extract_image_candidates(
+                    fetched.get("text") or "", fetched.get("url") or source["url"], identity
+                )
+                if fetched.get("status") in (None, 200)
+                else []
             )
-            observed["source_kind"] = kind
-            if fetched.get("status") not in (None, 200):
-                observed["fetch_error"] = True
-            if observed.get("image_url") and not observed.get("fetch_error"):
-                content, check = (image_fetcher or _image_bytes)(observed["image_url"])
-                if content is None:
-                    observed["fetch_error"] = True
-                    observed["byte_error"] = check.get("error_code")
-                else:
-                    observed["sha256"] = check.get("sha256") or ""
-                    observed["mime"] = check.get("mime")
-                    observed["width"] = check.get("width")
-                    observed["height"] = check.get("height")
-                    observed["observed_file_status"] = "ready" if observed["sha256"] else ""
-                    if (check.get("width") or 0) and check["width"] < 80:
-                        observed["observed_file_status"] = ""
-                        observed["direct_product_image"] = False
+            observations = _prioritize_extracted(observations, identity)
+            remaining = max(0, settings.PHOTO_MAX_CANDIDATES - downloaded)
+            if len(observations) > remaining:
+                stages[kind]["limited"] = True
+            for observed in observations[:remaining]:
+                observed["source_kind"] = kind
+                _validate_observation(observed, image_fetcher)
+                downloaded += 1
+                _save_judgment(conn, _job(conn, job_id), observed, identity, kind)
             stages[kind]["performed"] = True
             stages[kind]["queries"].append(
                 {
                     "url": fetched.get("url") or source["url"],
                     "status": fetched.get("status"),
                     "at": _now(),
+                    "candidate_count": len(observations),
+                    "validated_count": min(len(observations), remaining),
                 }
             )
-            _save_judgment(conn, _job(conn, job_id), observed, identity, kind)
             append_event(
                 conn,
                 source_ref=f"fetch:{job_id}:{_digest(source['url'])[:16]}",
@@ -2151,17 +2116,22 @@ def _recheck_source(item, identity):
         fetched = default_html_fetcher(url)
     except (OSError, TimeoutError, ConnectionError, ValueError):
         return {"fetch_error": True, "transient": True}
-    observed = parse_html_observation(
+    if fetched.get("status") not in (None, 200):
+        return {"fetch_error": True}
+    observations = extract_image_candidates(
         fetched.get("text") or "", fetched.get("url") or url, identity
     )
-    if observed.get("image_url"):
-        content, check = _image_bytes(observed["image_url"])
-        if content is None:
-            observed["fetch_error"] = True
-        else:
-            observed["sha256"] = check.get("sha256") or ""
-            observed["observed_file_status"] = "ready" if observed["sha256"] else ""
-    return observed
+    checked = []
+    for observed in _prioritize_extracted(observations, identity)[: settings.PHOTO_MAX_CANDIDATES]:
+        _validate_observation(observed, _image_bytes)
+        checked.append(observed)
+        if (
+            observed.get("observed_file_status") == "ready"
+            and judge_product_match(identity, observed)["match_status"] == "verified"
+            and judge_rights(observed)["rights_status"] == "verified"
+        ):
+            return observed
+    return checked[0] if checked else {}
 
 
 def _report_key(item):
@@ -2585,6 +2555,16 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             "held",
             {"evidence": evidence, "candidate_ids": [row.get("candidate_id") for row in stored]},
             hold_reason="rights_unverified",
+        )
+    if observed.get("observed_file_status") in {"invalid", "quality_review"}:
+        return _finish(
+            manifest_hash,
+            key,
+            "held",
+            {"evidence": evidence, "file_validation": observed.get("file_validation") or {}},
+            hold_reason="candidate_invalid"
+            if observed["observed_file_status"] == "invalid"
+            else "quality_review_required",
         )
     match = judge_product_match(identity, observed)
     rights = judge_rights(observed)

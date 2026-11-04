@@ -112,7 +112,7 @@ def _candidate_kwargs(url: str = "https://maker.example/p.png") -> dict:
 
 
 def test_external_image_is_a_separate_pending_candidate(monkeypatch):
-    monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png()))
+    monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png(640, 480)))
     row = images.register_external_candidate("alice", **_candidate_kwargs())
     assert row["status"] == "rights_review_required"
     assert row["rights_status"] == "needs_review"
@@ -167,7 +167,7 @@ def test_external_download_sends_no_cookies(monkeypatch):
 
 def test_external_upload_requires_rights_independently_of_host_confirmation(monkeypatch):
     _stub_tool_auth(monkeypatch)
-    monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png()))
+    monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png(640, 480)))
     row = images.register_external_candidate("alice", **_candidate_kwargs())
     ctx = _Ctx(error=MCPError(-32603, "no back channel"))
     fn = mcp._tool_manager._tools["upload_image_candidate"].fn
@@ -276,7 +276,7 @@ def _call(name: str, args: dict) -> dict:
     return result.structured_content if hasattr(result, "structured_content") else result
 
 
-def _verified(monkeypatch, ok: bool = True):
+def _verified(monkeypatch, ok: bool = True, *, width=3, height=5):
     def _verify(name):
         if ok:
             return {
@@ -284,8 +284,8 @@ def _verified(monkeypatch, ok: bool = True):
                 "error_code": None,
                 "filename": normalize_file_name(name),
                 "mime": "image/png",
-                "width": 3,
-                "height": 5,
+                "width": width,
+                "height": height,
             }
         return {"status": "failed", "error_code": "verification_failed", "filename": name}
 

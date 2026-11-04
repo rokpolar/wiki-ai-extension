@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
+import time
 from urllib.parse import urlparse
 
 from app.content.image_check import inspect_image
@@ -23,7 +25,30 @@ def _download_error(exc: FetchError) -> str:
 
 
 def fetch_external_image(image_url: str) -> tuple[bytes | None, dict]:
-    """외부 이미지를 받아 검사한다. (bytes, 상태 dict). 실패하면 bytes는 None."""
+    """Validate bytes and report quality separately from legacy API error codes."""
+    validation = {"requested_url": image_url, "checked_at": time.time()}
+
+    def failed(result, code, message, **fields):
+        validation.update(result=result, **fields)
+        return None, {
+            "status": "failed",
+            "error_code": code,
+            "message": message,
+            "file_validation": validation,
+        }
+
+    try:
+        parsed = urlparse(image_url or "")
+        _ = parsed.port
+    except ValueError:
+        return failed("download_failed", "source_blocked", "유효한 이미지 URL이 필요합니다.")
+    if (
+        not parsed.hostname
+        or parsed.scheme not in {"http", "https"}
+        or parsed.username
+        or parsed.password
+    ):
+        return failed("download_failed", "source_blocked", "공개 HTTP 이미지 URL이 필요합니다.")
     session = build_public_session()
     session.cookies.clear()
     try:
@@ -34,26 +59,49 @@ def fetch_external_image(image_url: str) -> tuple[bytes | None, dict]:
             max_bytes=settings.MAX_IMAGE_SIZE_BYTES,
         )
     except FetchError as exc:
-        return None, {"status": "failed", "error_code": _download_error(exc), "message": str(exc)}
+        return failed("download_failed", _download_error(exc), str(exc))
     finally:
         session.close()
-    if result.status < 200 or result.status >= 300:
-        return None, {
-            "status": "failed",
-            "error_code": "source_blocked",
-            "message": f"HTTP {result.status}",
-        }
-    name = image_url.split("?", 1)[0].rsplit("/", 1)[-1]
-    check = inspect_image(result.content, filename=name, max_bytes=settings.MAX_IMAGE_SIZE_BYTES)
+    validation.update(
+        http_status=result.status,
+        final_url=result.url,
+        redirects=result.redirects,
+        size_bytes=len(result.content),
+    )
+    if not 200 <= result.status < 300:
+        return failed(
+            "http_not_found" if result.status == 404 else "download_failed",
+            "source_blocked",
+            f"HTTP {result.status}",
+        )
+    name = result.url.split("?", 1)[0].rsplit("/", 1)[-1]
+    check = inspect_image(
+        result.content,
+        filename=name,
+        max_bytes=settings.MAX_IMAGE_SIZE_BYTES,
+        representative=True,
+        min_long_edge=settings.PHOTO_MIN_LONG_EDGE,
+        min_short_edge=settings.PHOTO_MIN_SHORT_EDGE,
+        max_aspect_ratio=settings.PHOTO_MAX_ASPECT_RATIO,
+    )
+    validation.update(check.as_dict())
+    declared = result.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    validation["declared_mime"] = declared
     if not check.ok:
-        return None, {"status": "failed", "error_code": check.error_code, "message": check.message}
+        return failed(check.result, check.error_code, check.message)
+    if declared and declared not in {check.mime, "application/octet-stream", "binary/octet-stream"}:
+        return failed(
+            "invalid_format", "invalid_image", "HTTP MIME과 이미지 바이트 형식이 다릅니다."
+        )
+    quality_ok = check.result == "valid_image" and not check.warnings
     return result.content, {
-        "status": "validated",
-        "error_code": None,
+        "status": "validated" if quality_ok else "quality_review_required",
+        "error_code": None if quality_ok else "quality_review_required",
         "mime": check.mime,
         "width": check.width,
         "height": check.height,
         "sha256": hashlib.sha256(result.content).hexdigest(),
+        "file_validation": validation,
     }
 
 
@@ -116,7 +164,7 @@ def register_external_candidate(
     }
     rights = (
         assess_rights(metadata)
-        if check["status"] == "validated"
+        if check["status"] in {"validated", "quality_review_required"}
         else {
             "rights_status": "needs_review",
             "rights_evidence": "",
@@ -128,17 +176,22 @@ def register_external_candidate(
     if acquisition_job_id:
         from app.plugin.photo_acquisition import (
             default_html_fetcher,
+            extract_image_candidates,
             job_identity,
             judge_product_match,
-            parse_html_observation,
         )
 
         identity = job_identity(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
         try:
             fetched = default_html_fetcher(source_page_url)
-            observed = parse_html_observation(
+            observations = extract_image_candidates(
                 fetched.get("text") or "", fetched.get("url") or source_page_url, identity
             )
+            observed = next(
+                (item for item in observations if item["image_url"] == image_url.strip()), {}
+            )
+            if fetched.get("status") not in (None, 200):
+                observed = {}
         except (OSError, TimeoutError, ConnectionError, ValueError):
             observed = {}
         judged = judge_product_match(identity, observed)
@@ -162,9 +215,16 @@ def register_external_candidate(
             "width": check.get("width"),
             "height": check.get("height"),
             "sha256": check.get("sha256"),
+            "file_validation_json": json.dumps(
+                check.get("file_validation") or {}, ensure_ascii=False
+            ),
         }
     )
-    return {**row, "message": check.get("message")}
+    return {
+        **row,
+        "file_validation": check.get("file_validation") or {},
+        "message": check.get("message"),
+    }
 
 
 def candidate_payload(candidate: dict) -> tuple[dict | None, dict]:
@@ -177,7 +237,14 @@ def candidate_payload(candidate: dict) -> tuple[dict | None, dict]:
             "status": "failed",
             "error_code": "invalid_image",
             "message": "후보로 기록한 뒤 원본 이미지가 바뀌었습니다.",
+            "file_validation": {
+                **check.get("file_validation", {}),
+                "result": "image_changed",
+                "expected_sha256": candidate.get("sha256"),
+            },
         }
+    if check.get("status") != "validated":
+        return None, check
     name = candidate["image_url"].split("?", 1)[0].rsplit("/", 1)[-1]
     return {
         "base64": base64.b64encode(content).decode("ascii"),

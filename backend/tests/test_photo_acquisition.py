@@ -214,8 +214,12 @@ def test_external_verified_image_official_without_rights_and_model_mismatch(wiki
     assert acquired["rights_status"] == "verified"
     assert acquired["match_status"] == "verified"
     assert acquired["search"]["complete"] is False
+    # A separate source without an image must not revoke an existing verified selection.
+    unverified = pipeline.prepare(
+        PRINCIPAL, {}, "Unverified image", "ext-unknown", "publish", product=CPU
+    )
     unclear = photos.acquire(
-        prepared["image_job_id"],
+        unverified["image_job_id"],
         [{"url": "https://maker.example/official", "kind": "official_media"}],
         fetcher=lambda url: {
             "url": url,

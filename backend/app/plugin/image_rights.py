@@ -195,8 +195,17 @@ def evaluate_document(record: dict, soup, source_url: str) -> dict:
     target = record.get("image_url") or ""
     if not target:
         return pending
-    for link in soup.find_all(["a", "img"]):
-        if urljoin(source_url, link.get("href") or link.get("src") or "") != target:
+    for link in soup.find_all(["a", "img", "source"]):
+        values = [
+            link.get(key) for key in ("href", "src", "data-src", "data-original", "data-lazy-src")
+        ]
+        for attr in ("srcset", "data-srcset", "data-lazy-srcset"):
+            values.extend(
+                part.strip().split()[0]
+                for part in str(link.get(attr) or "").split(",")
+                if part.strip()
+            )
+        if target not in {urljoin(source_url, value) for value in values if value}:
             continue
         block = link
         for _ in range(6):

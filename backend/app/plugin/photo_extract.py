@@ -252,7 +252,17 @@ def _product_struct(node):
         model = str(node.get("name") or "").strip()
     if not (model or number or color):
         return {}
-    return {"model": model, "model_number": number, "color": color}
+    brand = node.get("brand") or node.get("manufacturer") or ""
+    if isinstance(brand, dict):
+        brand = brand.get("name") or ""
+    return {
+        "model": model,
+        "model_number": number,
+        "sku": str(node.get("sku") or ""),
+        "mpn": str(node.get("mpn") or ""),
+        "color": color,
+        "manufacturer": str(brand),
+    }
 
 
 def _finalize(slot, products, html, page_url, identity):
@@ -285,6 +295,7 @@ def _finalize(slot, products, html, page_url, identity):
         "models": models,
         "colors": _colors(caption, structured, ambiguous),
         "structured": structured,
+        "shared_product_identities": distinct if ambiguous else [],
         "license_url": license_url,
         "license_name": license_name,
         "rights_holder": holder,
@@ -451,15 +462,11 @@ def _distinct(products):
 def _number_in(caption, number):
     if not caption or not number:
         return False
-    if number in caption:
-        return True
-    compact = _compact(number)
-    return len(compact) >= 3 and compact in _compact(caption)
+    return bool(re.search(r"(?<![a-z0-9])" + re.escape(number) + r"(?![a-z0-9])", caption, re.I))
 
 
 def _name_in(caption, name):
-    compact = _compact(name)
-    return len(compact) >= 3 and compact in _compact(caption)
+    return _number_in(caption, name)
 
 
 def _compact(value):

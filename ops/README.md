@@ -31,3 +31,9 @@ MCP 도구 호출 흐름은 요청 기록에서 읽기 전용으로 집계합니
 python -m app.cli.request_report --run-key RUN_KEY
 python -m app.cli.request_report --since 2026-11-05T00:47 --until 2026-11-05T00:59
 ```
+
+문서 품질 감사도 읽기 전용입니다. 위키와 DB에 쓰지 않습니다. 절차는 [문서 품질 감사](../docs/wiki-audit.md)를 따릅니다.
+
+```bash
+python -m app.cli.audit_wiki_pages --output /tmp/audit.json --markdown /tmp/audit.md
+```

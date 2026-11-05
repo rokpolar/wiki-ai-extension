@@ -256,7 +256,7 @@ def classify_display(category: str, param: str, raw: str) -> dict:
         return row
     try:
         shown = canonical_param(category, param, raw)
-    except (ValueProblem, KeyError, TypeError) as exc:
+    except (ValueError, KeyError, TypeError) as exc:
         row["status"] = "unresolved"
         row["message"] = str(exc)
         return row

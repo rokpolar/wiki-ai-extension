@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
+from app.integrations.mediawiki.fileinfo import read_file_pages
 from app.plugin import tools as adapter
 
 FIND_MAX_ITEMS = 20
+AUDIT_MAX_PAGES = 50
 _FIND_FIELDS = ("product_name", "manufacturer", "model_number")
 
 
@@ -25,6 +28,14 @@ def _find_one(item):
         exact_match=found["exact_match"],
         probable_titles=[row["page_title"] for row in found["probable_matches"][:3]],
     )
+
+
+def _file_rights(filename):
+    """Rights evidence is extra detail, so a failed read never changes file verification."""
+    try:
+        return read_file_pages([filename])[filename]["rights_evidence"]
+    except (WikiApiError, WikiUnavailableError):
+        return {"status": "not_checked"}
 
 
 def register_tools(mcp):
@@ -137,4 +148,32 @@ def register_tools(mcp):
         or failed with verification_failed or invalid_file_name.
         """
         adapter._session()
-        return {"source": "wiki_file", **adapter.verify_wiki_file(filename)}
+        result = {"source": "wiki_file", **adapter.verify_wiki_file(filename)}
+        if result.get("status") == "verified":
+            result["rights_evidence"] = _file_rights(result.get("filename") or filename)
+        return result
+
+    @mcp.tool(title="Audit SFFWiki pages", annotations=adapter.READ_ONLY)
+    def audit_wiki_pages(
+        category: str = "", titles: list[str] | None = None, limit: int = 20, offset: int = 0
+    ) -> dict:
+        """Audit existing main-namespace pages for quality problems. Nothing is written.
+
+        Give titles, a schema category such as psu, or neither to page through all
+        pages; limit is at most 50. Each page reports ok, issue, not_applicable or
+        not_checked per check. not_checked means the check could not run, not that
+        the page is fine. Findings are evidence for review, never approval to edit.
+        """
+        from app.audit import report
+        from app.audit.run import audit
+
+        adapter._session()
+        count = adapter._clamp(limit, 1, AUDIT_MAX_PAGES)
+        if titles and len(titles) > AUDIT_MAX_PAGES:
+            raise ValueError(f"한 번에 {AUDIT_MAX_PAGES}개까지 검사할 수 있습니다.")
+        pages, issues = audit(titles, category=category, offset=max(offset, 0), limit=count)
+        return report.build(
+            pages,
+            issues,
+            scope={"category": category, "titles": titles or [], "offset": offset, "limit": count},
+        )

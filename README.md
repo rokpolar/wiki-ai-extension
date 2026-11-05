@@ -32,6 +32,7 @@ Web의 일반 문서 작성은 위의 공개 게시 흐름입니다. 직접 생�
 - [단일 제품 파이프라인](docs/single-product-pipeline.md)
 - [이미지 권리 정책](docs/image-license-policy.md)
 - [대표 이미지 확보와 백필](docs/photo-acquisition.md)
+- [문서 품질 감사](docs/wiki-audit.md)
 - [리팩토링 경계와 검증](docs/refactoring.md)
 - [백업·복원](backup/README.md)
 

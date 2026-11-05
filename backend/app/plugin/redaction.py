@@ -50,6 +50,9 @@ _JSON_SECRET_RE = re.compile(
     rf'("(?:{_SECRET_KEYS_PATTERN})"\s*:\s*)"(?:[^"\\]|\\.)*(?:"|$)', re.IGNORECASE
 )
 _FORM_SECRET_RE = re.compile(rf"(^|[?&])((?:{_SECRET_KEYS_PATTERN})=)[^&\s]*", re.IGNORECASE)
+# 호스트가 도구 호출에 붙이는 위치·브라우저 정보. 진단에 쓰지 않으므로 값을 남기지 않는다
+HOST_METADATA_FIELD = "_meta"
+_HOST_METADATA_RE = re.compile(r'("_meta"\s*:\s*)\{(?:[^{}]|\{[^{}]*(?:\}|$))*(?:\}|$)')
 
 
 def fingerprint(value: str) -> str:
@@ -73,7 +76,7 @@ def mask(value: Any, key: str | None = None) -> Any:
         }:
             return masked_url(value)
     name = key.lower() if isinstance(key, str) else None
-    if name in PASSWORD_FIELDS:
+    if name in PASSWORD_FIELDS or name == HOST_METADATA_FIELD:
         return REDACTED
     if name in SECRET_FIELDS:
         if isinstance(value, str):
@@ -93,6 +96,7 @@ def mask(value: Any, key: str | None = None) -> Any:
 def redact_text(text: str) -> str:
     """파싱할 수 없는(잘렸거나 형식이 다른) 본문에서 비밀 필드 값을 지운다."""
     text = _TEMP_FILE_URL_RE.sub(REDACTED, text)
+    text = _HOST_METADATA_RE.sub(rf'\1"{REDACTED}"', text)
     text = _JSON_SECRET_RE.sub(rf'\1"{REDACTED}"', text)
     return _FORM_SECRET_RE.sub(rf"\1\2{REDACTED}", text)
 

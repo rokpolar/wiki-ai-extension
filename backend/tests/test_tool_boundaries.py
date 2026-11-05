@@ -307,3 +307,34 @@ def test_record_and_source_mapping_follow_the_same_parameter_definition(monkeypa
         == mapped["fields"]["Test shared parameter"]
         == "750 W"
     )
+
+
+def test_batch_page_check_keeps_going_and_stays_bounded(monkeypatch):
+    prepared(monkeypatch)
+    found = dict(
+        match_status="no_match",
+        search_complete=True,
+        exact_match=None,
+        probable_matches=[{"page_title": f"T{n}"} for n in range(5)],
+    )
+
+    def find(**query):
+        if query["product_name"] == "broken":
+            raise ValueError("lookup_failed")
+        return found
+
+    monkeypatch.setattr(tools, "find_product_pages", find)
+    result = _fn("find_matching_product_pages")(
+        [{"product_name": "A"}, {"product_name": "broken"}, {"manufacturer": " "}]
+    )["items"]
+    assert result[0]["probable_titles"] == ["T0", "T1", "T2"]
+    assert result[1] == dict(
+        product_name="broken",
+        manufacturer="",
+        model_number="",
+        success=False,
+        error_code="ValueError",
+    )
+    assert result[2]["error_code"] == "product_identity_required"
+    with pytest.raises(ValueError):
+        _fn("find_matching_product_pages")([{"product_name": "A"}] * 21)

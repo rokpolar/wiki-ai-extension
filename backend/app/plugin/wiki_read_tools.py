@@ -4,6 +4,28 @@ from __future__ import annotations
 
 from app.plugin import tools as adapter
 
+FIND_MAX_ITEMS = 20
+_FIND_FIELDS = ("product_name", "manufacturer", "model_number")
+
+
+def _find_one(item):
+    """Keep one row small: the caller opens a page only after seeing a likely match."""
+    query = {key: str(item.get(key) or "").strip() for key in _FIND_FIELDS}
+    if not any(query.values()):
+        return dict(query, success=False, error_code="product_identity_required")
+    try:
+        found = adapter.find_product_pages(**query, aliases=item.get("aliases"))
+    except (adapter.ApiError, adapter.WikiApiError, ValueError) as exc:
+        return dict(query, success=False, error_code=type(exc).__name__)
+    return dict(
+        query,
+        success=True,
+        match_status=found["match_status"],
+        search_complete=found["search_complete"],
+        exact_match=found["exact_match"],
+        probable_titles=[row["page_title"] for row in found["probable_matches"][:3]],
+    )
+
 
 def register_tools(mcp):
     @mcp.tool(title="Read current wiki product facts", annotations=adapter.READ_ONLY)
@@ -93,6 +115,19 @@ def register_tools(mcp):
                 "replace existing content with officially sourced facts, then publish after validation"
             )
         return result
+
+    @mcp.tool(title="Find matching product pages", annotations=adapter.READ_ONLY)
+    def find_matching_product_pages(products: list[dict]) -> dict:
+        """Check up to 20 products for existing SFFWiki pages in one call. Nothing is edited.
+
+        Each item takes product_name, manufacturer, model_number and aliases. Use this
+        for a list of products instead of repeated title searches. One failed lookup
+        does not stop the rest, and an incomplete search is not proof of no match.
+        """
+        adapter._session()
+        if len(products) > FIND_MAX_ITEMS:
+            raise ValueError(f"한 번에 {FIND_MAX_ITEMS}개까지 확인할 수 있습니다.")
+        return {"items": [_find_one(item) for item in products]}
 
     @mcp.tool(title="Check SFFWiki file", annotations=adapter.READ_ONLY)
     def check_wiki_file(filename: str) -> dict:

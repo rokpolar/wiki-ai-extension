@@ -336,3 +336,26 @@ def test_mask_and_redact_text_helpers():
     assert redact_text("grant_type=refresh_token&refresh_token=sff_rt_x&x=1") == (
         "grant_type=refresh_token&refresh_token=[redacted]&x=1"
     )
+
+
+HOST_META = {
+    "openai/userLocation": {"city": "Test City", "country": "KR"},
+    "openai/userAgent": "Mozilla/5.0 Secret Browser",
+    "openai/locale": "ko-KR",
+}
+
+
+def test_host_metadata_is_not_kept_in_parsed_bodies():
+    body = {"method": "tools/call", "params": {"name": "get_profile", "_meta": HOST_META}}
+    logged = json.dumps(mask(body), ensure_ascii=False)
+    assert "get_profile" in logged
+    assert "Test City" not in logged and "Secret Browser" not in logged
+
+
+@pytest.mark.parametrize("cut", [None, 70, 95])
+def test_host_metadata_is_removed_from_truncated_bodies(cut):
+    text = json.dumps({"params": {"_meta": HOST_META, "name": "get_profile"}})
+    redacted = redact_text(text[:cut])
+    assert "Test City" not in redacted and "Secret Browser" not in redacted
+    if cut is None:
+        assert "get_profile" in redacted

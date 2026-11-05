@@ -237,6 +237,48 @@ def test_external_verified_image_official_without_rights_and_model_mismatch(wiki
     assert mismatch["failure_reason"] == "model_mismatch"
 
 
+def _acquire_images(monkeypatch, prepared, names):
+    """Only job aggregation is under test, so each image's verdict comes from its file name."""
+
+    def judge(identity, observed):
+        rejected = "other" in observed["image_url"]
+        return {
+            "match_status": "rejected" if rejected else "needs_review",
+            "failure_reason": "model_mismatch" if rejected else "",
+            "evidence": "",
+        }
+
+    def distinct_bytes(url):
+        content, info = _bytes(url)
+        return content, {**info, "sha256": photos._digest(url)}
+
+    monkeypatch.setattr(photos, "judge_product_match", judge)
+    images = "".join(f'<img src="https://cdn.example/{name}.png">' for name in names)
+    return photos.acquire(
+        prepared["image_job_id"],
+        [{"url": "https://maker.example/a", "kind": "official_page", "verified": True}],
+        fetcher=lambda url: {"url": url, "status": 200, "text": f"<article>{images}</article>"},
+        identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
+        upload=False,
+        image_fetcher=distinct_bytes,
+    )
+
+
+@pytest.mark.parametrize("names", [("other", "photo"), ("photo", "other")])
+def test_one_unrelated_image_does_not_reject_the_whole_job(wiki, monkeypatch, names):
+    prepared = pipeline.prepare(PRINCIPAL, {}, "i5-12400", "mixed", "publish", product=CPU)
+    acquired = _acquire_images(monkeypatch, prepared, names)
+    assert acquired["match_status"] == "needs_review"
+    assert acquired["failure_reason"] != "model_mismatch"
+
+
+def test_job_is_rejected_when_every_image_is_another_model(wiki, monkeypatch):
+    prepared = pipeline.prepare(PRINCIPAL, {}, "i5-12400", "only", "publish", product=CPU)
+    acquired = _acquire_images(monkeypatch, prepared, ("other-a", "other-b"))
+    assert acquired["match_status"] == "rejected"
+    assert acquired["failure_reason"] == "model_mismatch"
+
+
 def test_skipped_search_and_missing_photo_still_publish_and_remain_pending(wiki, monkeypatch):
     monkeypatch.setattr(
         photos, "default_file_lookup", lambda filename: {"observed_file_status": "missing"}
@@ -253,6 +295,22 @@ def test_skipped_search_and_missing_photo_still_publish_and_remain_pending(wiki,
     assert job["failure_reason"] == ""
     assert job["search"]["progress"] == "partial"
     assert job["search"]["stages"]["wiki_file"]["performed"] is True
+
+
+def test_preparation_that_never_published_stays_out_of_the_photo_queue(wiki, monkeypatch):
+    monkeypatch.setattr(
+        photos, "default_file_lookup", lambda filename: {"observed_file_status": "missing"}
+    )
+    abandoned = pipeline.prepare(PRINCIPAL, {}, "Other Title", "gone", "publish", product=CPU)
+    prepared, _, result = _publish(wiki, product={**CPU, "official_source_url": ""})
+    assert result["published"] is True, result
+    queue = photos.list_missing_photo_tasks(
+        PRINCIPAL.username, PRINCIPAL.account_id, PRINCIPAL.wiki_id
+    )
+    listed = {item.get("job_id") for item in queue["items"]}
+    assert abandoned["image_job_id"] not in listed
+    assert prepared["image_job_id"] in listed
+    assert photos.public_job(abandoned["image_job_id"])["job_id"] == abandoned["image_job_id"]
 
 
 def test_upload_failure_does_not_erase_a_published_article(wiki, monkeypatch):

@@ -181,15 +181,7 @@ def finish(job_id, run_id, token, result=None, error=""):
         elif result and not error:
             error = result.get("failure_reason") or ""
         if result and not result.get("selected") and not error:
-            queries = [
-                stage.get("queries", [])[-1:]
-                for stage in result.get("search", {}).get("stages", {}).values()
-            ]
-            if any(
-                query.get("result") == "source_unavailable" or (query.get("status") or 0) >= 500
-                for group in queries
-                for query in group
-            ):
+            if result.get("search", {}).get("stage_failures"):
                 error = "source_unavailable"
         policy = retry_policy(error, row["attempts"], now=now)
         conn.execute(

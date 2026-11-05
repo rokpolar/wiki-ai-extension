@@ -230,6 +230,24 @@ def job_identity(job_id, owner, account_id="", wiki_id="", product_id=""):
     return identity or identity_from({}, row["page_title"])
 
 
+def assessment(job, *, approved=False):
+    """Each question answered apart; passing one never implies another."""
+    selected = job.get("selected") or {}
+    validation = selected.get("file_validation") or {}
+    return {
+        "file_exists": job.get("file_status") in {"verified", "ready"},
+        "model_match": job.get("match_status"),
+        "quality": validation.get("status") or "not_evaluated",
+        "license": {
+            "status": job.get("rights_status"),
+            "holder": selected.get("rights_holder") or "",
+            "name": selected.get("license_name") or "",
+        },
+        "upload_permission": "approved" if approved else "not_granted",
+        "attribution": selected.get("attribution_text") or "",
+    }
+
+
 def public_job(job_id):
     from app.plugin.image_authority import current_review
     from app.plugin.image_job_runtime import run_history, state_view
@@ -245,6 +263,7 @@ def public_job(job_id):
         **job,
         "processing_status": state_view(job, approved=approved),
         "administrator_approved": approved,
+        "assessment": assessment(job, approved=approved),
         "last_run_at": history[-1]["started_at"] if history else None,
         "last_failure_reason": history[-1]["error_code"]
         if history and history[-1]["error_code"]
@@ -265,17 +284,60 @@ def _search_progress(stages, complete):
     return "not_started"
 
 
+def _latest_queries(stage):
+    """The newest attempt per requested URL; an older failure stops counting once retried."""
+    latest = {}
+    for query in stage.get("queries") or []:
+        if isinstance(query, dict) and query.get("url"):
+            latest[query.get("source_url") or query["url"]] = query
+    return latest
+
+
+def _query_failure(query):
+    """Reason a query did not finish, or "". 404 and 410 are final answers, not failures."""
+    status = query.get("status") or 0
+    if query.get("result"):
+        return query["result"]
+    return f"http_{status}" if status == 429 or status >= 500 else ""
+
+
+def _stage_done(stage):
+    if not stage.get("performed") or stage.get("limited"):
+        return False
+    return not any(_query_failure(query) for query in _latest_queries(stage).values())
+
+
+def _stage_failures(stage):
+    return [
+        {"url": url, "reason": reason}
+        for url, query in _latest_queries(stage).items()
+        if (reason := _query_failure(query))
+    ]
+
+
+def _refresh_limited(stage):
+    """Recompute from recorded URLs, so a later full pass clears an earlier budget stop."""
+    stage["limited"] = any(
+        query.get("result") == "budget_limited"
+        or (query.get("candidate_count") or 0) > (query.get("validated_count") or 0)
+        for query in _latest_queries(stage).values()
+    )
+
+
 def _search_view(stages, complete):
     stages = stages if isinstance(stages, dict) else {}
     pending = []
     urls = []
     limited = False
+    failures = {}
     for name in STAGES:
         stage = stages.get(name) if isinstance(stages.get(name), dict) else {}
         if stage.get("limited"):
             limited = True
-        if not stage.get("performed") or stage.get("limited"):
+        if not _stage_done(stage):
             pending.append(name)
+        if failed := _stage_failures(stage):
+            failures[name] = failed
         for query in stage.get("queries") or []:
             if isinstance(query, dict) and query.get("url"):
                 urls.append(str(query["url"]))
@@ -284,6 +346,7 @@ def _search_view(stages, complete):
         "progress": _search_progress(stages, bool(complete)),
         "stages": stages,
         "pending_stages": pending,
+        "stage_failures": failures,
         "executed_urls": urls,
         "limited": limited,
     }
@@ -293,6 +356,13 @@ def _public(row):
     selected = _loads(row["selected_json"], {})
     lock = _loads(row["lock_json"], {})
     stages = _loads(row["stages_json"], {})
+    # The stored default stays until a later step rewrites it, even after a search ran.
+    reason = (
+        ""
+        if row["failure_reason"] == "search_not_performed"
+        and _search_progress(stages, row["search_complete"]) != "not_started"
+        else row["failure_reason"]
+    )
     return {
         "job_id": row["job_id"],
         "account_id": row["account_id"],
@@ -316,11 +386,8 @@ def _public(row):
             selected.get("upload_intent") and row["upload_status"] == "failed"
         ),
         "reflect_status": row["reflect_status"],
-        "failure_reason": ""
-        if row["failure_reason"] == "search_not_performed"
-        and _search_progress(stages, row["search_complete"]) != "not_started"
-        else row["failure_reason"],
-        "last_failure_reason": row["failure_reason"],
+        "failure_reason": reason,
+        "last_failure_reason": reason,
         "attempts": row["attempts"],
         "next_retry_at": row["next_retry_at"],
         "locked": bool(lock.get("until") and lock["until"] > _now()),
@@ -806,7 +873,7 @@ def _search_complete(stages, *, external_required):
         return False
     if not external_required:
         return False
-    return all(stages[name]["performed"] and not stages[name]["limited"] for name in STAGES[1:])
+    return all(_stage_done(stages[name]) for name in STAGES[1:])
 
 
 def _failure_for(match, rights, file_status, upload_status, search_complete, selected, stages=None):
@@ -1609,6 +1676,10 @@ def _acquire(
             kind = source.get("kind") if source.get("kind") in STAGES else "commons_external"
             if not budget.allow():
                 stages[kind]["limited"] = True
+                stages[kind]["queries"].append(
+                    {"url": source["url"], "result": "budget_limited", "at": _now()}
+                )
+                _commit_progress(conn, job_id, stages)
                 continue
             try:
                 fetched = fetcher(str(source["url"]))
@@ -1632,6 +1703,7 @@ def _acquire(
                 stages[kind]["limited"] = True
             query = {
                 "url": fetched.get("url") or source["url"],
+                "source_url": source["url"],
                 "status": fetched.get("status"),
                 "at": _now(),
                 "candidate_count": len(observations),
@@ -1652,6 +1724,7 @@ def _acquire(
                 _commit_progress(conn, job_id, stages)
             stages[kind]["performed"] = True
             query["finished"] = True
+            _refresh_limited(stages[kind])
             append_event(
                 conn,
                 source_ref=f"fetch:{job_id}:{_digest(source['url'])[:16]}",

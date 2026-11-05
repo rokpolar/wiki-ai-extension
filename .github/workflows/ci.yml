@@ -40,20 +40,11 @@ jobs:
       - run: ruff format --check .
       - run: pytest -q
 
-  chat-runner:
+  shell-syntax:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: pip install pytest
-      - run: python -m pytest -q mac-chat-runner/tests
       - run: bash -n backup/scripts/ai-extension-backup.sh ops/health-check.sh
-      - run: node --test mac-chat-runner/tests/*.test.cjs
 
   source-engines:
     runs-on: ubuntu-latest

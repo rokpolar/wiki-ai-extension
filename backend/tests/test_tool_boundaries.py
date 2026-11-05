@@ -113,17 +113,6 @@ def test_work_cannot_attach_another_users_draft_before_publication(monkeypatch):
         queue.transition(item["item_id"], "alice", "eligible", draft_id=draft["draft_id"])
 
 
-@pytest.mark.parametrize("owner", ["alice", "bob"])
-def test_actual_work_tool_enforces_ownership_at_the_adapter_boundary(monkeypatch, owner):
-    item, draft = _work_publication(monkeypatch, owner=owner)
-    result = _fn("work_update_item")(item["item_id"], "published", draft_id=draft["draft_id"])
-    if owner == "alice":
-        assert result["state"] == "published"
-    else:
-        assert result["updated"] is False
-        assert queue.list_items()[0]["state"] == "validated"
-
-
 @pytest.mark.parametrize("error", [NoBackChannelError("elicitation/create"), TimeoutError()])
 def test_publish_grant_creation_handles_an_unavailable_host(monkeypatch, error):
     prepared(monkeypatch)

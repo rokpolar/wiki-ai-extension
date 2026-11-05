@@ -257,14 +257,6 @@ def test_compact_socket_lists_and_nullable_optional_warranty_region():
     assert normalize_record(normalized)["ok"]
 
 
-def test_legacy_invalid_state_returns_allowed_next_states(monkeypatch):
-    configure(monkeypatch)
-    p = prepare()
-    result = _fn("work_update_item")(p["item_id"], "record_saved", run_id=p["run_id"])
-    assert not result["updated"]
-    assert "sourced" in result["allowed_next_states"]
-
-
 def test_submission_claim_is_serialized_and_bound_to_arguments(monkeypatch):
     configure(monkeypatch)
     p = prepare()

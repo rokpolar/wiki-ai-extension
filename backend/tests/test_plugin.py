@@ -87,11 +87,6 @@ def _stub_tool_auth(
     )
 
 
-def test_mcp_descriptor_uses_streamable_http():
-    payload = json.loads((ROOT / "chatgpt-plugin" / ".mcp.json").read_text())
-    assert payload["mcpServers"]["sffwiki"]["type"] == "streamable-http"
-
-
 def test_plugin_app_serves_oauth_metadata_and_login():
     from app.plugin.main import create_app
 

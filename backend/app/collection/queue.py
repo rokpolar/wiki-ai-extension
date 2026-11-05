@@ -219,13 +219,13 @@ def transition(
         if row is None:
             raise QueueError("작업이 없습니다.")
         if row["workflow"] != "gallery":
-            raise QueueError("Seed 작업은 전용 Work 도구와 lease_token으로 처리하세요.")
+            raise QueueError("Seed 작업은 이 도구로 처리할 수 없습니다.")
         if row["run_id"] and row["run_id"] != run_id:
             raise QueueError("다른 Work 실행의 작업입니다.")
         if row["run_id"] and to_state in {"published", "awaiting_approval", "done"}:
-            raise QueueError("Work 완료는 work_complete_item으로 실제 완료 기록을 확인해야 합니다.")
+            raise QueueError("Work 완료는 submit_product로 실제 완료 기록을 확인해야 합니다.")
         if row["lease_owner"] != owner or (row["lease_expires_at"] or 0) < current:
-            raise QueueError("이 작업의 lease가 없습니다. 다시 work_start_run으로 잡으세요.")
+            raise QueueError("이 작업의 lease가 없습니다. prepare_product로 다시 잡으세요.")
         if to_state not in TRANSITIONS[row["state"]]:
             raise QueueError(f"{row['state']}에서 {to_state}로 옮길 수 없습니다.")
         if to_state == "blocked" and blocked_reason not in BLOCK_REASONS:

@@ -904,21 +904,6 @@ def register_tools(mcp):
             if product_id or wiki_title
             else {"state": "not_started"}
         )
-        # Excel seed products are draft-only whatever the account's edit-publication policy.
-        from app.collection import seed_work
-
-        seed_only = bool(
-            automatic
-            and checkpoint.get("product_id")
-            and seed_work.is_seed_product(session.username, checkpoint["product_id"])
-        )
-        if seed_only:
-            checkpoint["next_actions"] = [
-                action
-                for action in checkpoint.get("next_actions", [])
-                if action != "publish_wiki_draft"
-            ]
-        automatic = automatic and not seed_only
         return {
             "mode": "explicit_intent",
             "legacy_mode": "draft_new_publish_edits" if automatic else "draft_only",

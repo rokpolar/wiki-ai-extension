@@ -63,15 +63,8 @@ Frozen batch/Work/Codex/Firefox automation path (existing explicit run contract)
 - start_source_extraction/get_source_extraction provide bounded browser/PDF/OCR evidence through the separate source worker. Follow next_page; review uncertain model columns and OCR.
 - A draft_reported result means validated draft storage in the returned backend. Only a confirmed wiki revision proves publication.
 - Sharing a source alone authorizes neither publication nor draft storage.
-- For a supplied product, prepare_product claims only that product. For an existing queue, claim one with work_start_run then pass its item_id/run_id to prepare_product. The unified submission mode follows the user's instruction; WORK_MODE supplies the legacy/default batch mode only. Never re-enqueue awaiting_approval, published, done or blocked items automatically. Recover publishing/uncertain attempts using the same submission/Draft.
+- For a supplied product, prepare_product claims only that product. The unified submission mode follows the user's instruction; WORK_MODE supplies the legacy/default batch mode only. Never re-enqueue awaiting_approval, published, done or blocked items automatically. Recover publishing/uncertain attempts using the same submission/Draft.
 - Keep sourced revisions records for hardware differences in one overall-model page; headings are advisory. Preserve conflicting alternatives with sources. Core identity/spec conflicts require review; optional conflicts use severity=optional, exclude the uncertain asserted field and continue publication.
-
-Native Excel seed Work:
-- Use work_import_seed only for the user's uploaded manifest; never invent additional rows.
-- Claim only that batch with work_start_seed_run (at most 3), renew its per-item tokens and resume saved single-product checkpoints.
-- Complete with work_complete_seed_item, which verifies the saved checkpoints. A final chat report is not proof of completion.
-- Seed tools never publish or upload. Generic scheduled publication preapproval does not cover seed drafts, even in WORK_MODE=publish. Shared publication/upload tools remain available for separately authorized tasks; this is not a session-level permission sandbox.
-- Do not publish, upload images, consume gallery work_start_run, or retry blocked rows without an explicit user request. Seed retry requires live user confirmation and respects WORK_MAX_ATTEMPTS.
 
 Compatibility direct writes:
 - create_wiki_page/update_wiki_page remain for explicitly requested direct writes and the authorized image-only workflow below. They are not alternative Draft publication tools.

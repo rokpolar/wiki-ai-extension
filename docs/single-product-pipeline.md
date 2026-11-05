@@ -7,7 +7,7 @@ MCP 서버 0.9.0, Product Schema 2026-10-21.2 / Editorial Policy 2026-10-21.1.
 현재 권장 흐름은 `prepare_product` → 공식 자료 조사·작성 → `submit_product(mode="publish"|"draft")`다.
 계정·계약·중복 문서·기존 상태를 묶어 조회하고, 서버가 저장·Preview·검증·요청한 게시·Work 완료와
 상태/임대 갱신을 처리한다. 통합 게시에서는 호스트의 실행 확인을 사용하며 추가 서버 승인을 요구하지
-않는다. 아래 분리 도구 계약은 기존 클라이언트용이다. [Work 계약](work-automation.md)을 참고한다.
+않는다. 아래 분리 도구 계약은 기존 클라이언트용이다. [Work 계약](../archive/work-automation/docs/work-automation.md)(보관)을 참고한다.
 
 비공개 초안 조회·승인·게시 복구 계약은 [draft-publication.md](draft-publication.md)를 참고한다. `draft_reported`는 게시 성공이 아니다.
 배포 후 `get_profile.server_version`, `build_commit`, `tool_contract_hash`로 실제 프로세스를 확인한다.
@@ -44,7 +44,7 @@ MCP 서버 0.9.0, Product Schema 2026-10-21.2 / Editorial Policy 2026-10-21.1.
 | `backend/app/sources/readable.py`, `product.py`, `backend/app/plugin/sources.py` | 본문·표·다운로드 링크·오류 메타데이터, 잘못된 링크 분리 |
 | `backend/app/content/patches.py`, `backend/app/plugin/drafts.py` | revision/hash 기반 본문 patch, 구조화 diff |
 | `backend/app/policy/validate.py`, `editorial.py` | 공통 내용 손실 검사와 비차단 문체 경고; SFF 판정 제거 |
-| `mac-chat-runner/SEED_PROMPT.md`, `runner.py`, `extension/content.js`, `extension/background.js` | 단일 제품 계약 지시문과 사용자 개입 시 URL 보존·정지 |
+| `archive/work-automation/mac-chat-runner/SEED_PROMPT.md`, `runner.py`, `extension/content.js`, `extension/background.js` | 단일 제품 계약 지시문과 사용자 개입 시 URL 보존·정지 |
 
 ## 최초 파이프라인 구현 검사 결과 (Editorial Policy 2026-10-12.1)
 
@@ -54,7 +54,7 @@ Python 3.11.16 격리 환경에서 실행했다. 재현 가능한 기존 정규�
 |---|---|
 | 전체 backend `pytest -q` | **503 passed** |
 | runner Python `pytest -q tests/test_runner.py` | **22 passed** |
-| runner JavaScript `node --test mac-chat-runner/tests/*.test.cjs` | **25 passed** |
+| runner JavaScript `node --test archive/work-automation/mac-chat-runner/tests/*.test.cjs` | **25 passed** |
 | `ruff check backend`, `ruff format --check backend` | 통과 |
 | `git diff --check` | 통과 |
 | 기존 36개 MCP 도구의 이름·인자·타입·필수 여부 비교 | 기존 계약 유지, 새 도구 3개 추가 |

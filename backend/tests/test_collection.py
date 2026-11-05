@@ -262,28 +262,3 @@ def test_operator_recovery_keeps_draft_link_and_refuses_uncertain_publication(mo
     resumed = queue.requeue_blocked(item["item_id"], operator="ops", reason="failure confirmed")
     assert resumed["draft_id"] == draft["draft_id"]
     assert queue.recovery_history(item["item_id"])[0]["previous"]["draft_id"] == draft["draft_id"]
-
-
-def test_operator_recovery_cli_records_and_reads_history():
-    import json
-    import os
-    import subprocess
-    import sys
-
-    item = queue.enqueue("wiki:CLI recovery")
-    queue.lease("alice")
-    queue.transition(item["item_id"], "alice", "blocked", blocked_reason="source_blocked")
-    env = {**os.environ, "PLUGIN_DB_PATH": settings.PLUGIN_DB_PATH}
-    prefix = [sys.executable, "-m", "app.cli.work_queue"]
-    result = subprocess.run(
-        prefix + ["requeue", item["item_id"], "--operator", "ops", "--reason", "source checked"],
-        env=env,
-        text=True,
-        capture_output=True,
-        check=True,
-    )
-    assert json.loads(result.stdout)["state"] == "discovered"
-    history = subprocess.run(
-        prefix + ["history", item["item_id"]], env=env, text=True, capture_output=True, check=True
-    )
-    assert json.loads(history.stdout)[0]["reason"] == "source checked"

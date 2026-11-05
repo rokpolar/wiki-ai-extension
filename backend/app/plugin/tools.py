@@ -17,7 +17,6 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from app.collection import queue as work_queue
-from app.collection import work as work_service
 from app.collection.collector import mention_rows
 from app.collection.mentions import score as score_mentions
 from app.content.patches import section_spans
@@ -122,27 +121,6 @@ class ChatGPTFile(BaseModel):
     file_id: str
     mime_type: str | None = None
     file_name: str | None = None
-
-
-class WorkProduct(BaseModel):
-    category: str
-    manufacturer: str = Field(min_length=1, max_length=200)
-    model: str = Field(min_length=1, max_length=300)
-    official_source_url: str = Field(default="", max_length=2000)
-
-
-WorkState = Literal[
-    "discovered",
-    "unresolved",
-    "eligible",
-    "sourced",
-    "drafted",
-    "validated",
-    "awaiting_approval",
-    "published",
-    "done",
-    "blocked",
-]
 
 
 class ImageRightsDetails(BaseModel):
@@ -335,11 +313,6 @@ def register_tools(mcp: MCPServer) -> None:
     source_tools.register_tools(mcp)
     document_tools.register_tools(mcp)
     automation_tools.register_tools(mcp)
-    from app.plugin.seed_tools import register_seed_tools
-
-    register_seed_tools(
-        mcp, _session, _account_owner, lambda session: _draft_principal(session).profile()
-    )
 
     @mcp.tool(
         title="SFFWiki connected account", annotations=READ_ONLY, meta={"openai/profile": True}

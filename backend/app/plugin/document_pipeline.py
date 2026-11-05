@@ -5,9 +5,11 @@ import time
 from datetime import UTC, datetime
 
 import anyio
+import mwparserfromhell
 from mcp.shared.exceptions import MCPError, NoBackChannelError
 from pydantic import BaseModel
 
+from app.content import render_check
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
@@ -175,6 +177,7 @@ def validate(
         )
     if render_preview:
         result["preview"] = preview(title, result["wikitext"], cookies, snapshot.revision_id)
+        _attach_render_check(result)
     return result
 
 
@@ -222,6 +225,23 @@ async def questions(result, ctx=None, *, use_elicitation=False):
             result,
             elicitation_error="timeout" if isinstance(exc, TimeoutError) else "unavailable",
             next_action="Ask the returned questions in this conversation.",
+        )
+
+
+def _attach_render_check(result):
+    """Publishing does not render again, so this informs the reader and never blocks."""
+    boxes = candidates.product_boxes(mwparserfromhell.parse(result["wikitext"]))
+    params = (
+        {str(p.name).strip(): str(p.value).strip() for p in boxes[0][0].params} if boxes else {}
+    )
+    checked = render_check.check(result["preview"], params)
+    result["render_check"] = checked
+    if checked["parse_warnings"] or checked["missing_values"]:
+        result["warnings"].append(
+            candidates.issue(
+                "render_check_warning",
+                "미리보기에서 파서 경고가 있거나 인포박스 값이 보이지 않습니다. 렌더링을 확인하세요.",
+            )
         )
 
 

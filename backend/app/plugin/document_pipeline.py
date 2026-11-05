@@ -225,30 +225,6 @@ async def questions(result, ctx=None, *, use_elicitation=False):
         )
 
 
-def summarize(results):
-    """Aggregate each requested article as published, waiting on a question, or failed."""
-    groups = {"published": [], "awaiting_input": [], "failed": []}
-    for item in results:
-        entry = {
-            key: item.get(key)
-            for key in (
-                "page_title",
-                "outcome",
-                "error_code",
-                "preparation_id",
-                "revision_id",
-                "url",
-            )
-        }
-        if item.get("published") is True and item.get("outcome") == "published":
-            groups["published"].append(entry)
-        elif item.get("outcome") == "needs_user_input":
-            groups["awaiting_input"].append(entry)
-        else:
-            groups["failed"].append(entry)
-    return {**groups, "counts": {name: len(rows) for name, rows in groups.items()}}
-
-
 def read_submission(principal, preparation_id, key):
     ledger.preparation(principal, preparation_id)
     row = ledger.submission(preparation_id, key)

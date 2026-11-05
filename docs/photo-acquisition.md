@@ -8,7 +8,7 @@ Web 게시는 문서를 저장한 뒤 사진 보완 목록을 남기지 않았�
 
 ## 기록
 
-이미지 처리 이벤트는 `image_events`에 바꾸지 않고 추가한다. `photo_backfill`은 연구 결과의 현재 목록이고, `image_jobs`는 계정·Wiki·대상 문서별 현재 작업이다. 계정이나 대상 문서를 확정할 수 없는 기존 행은 `photo_identity_review`에 보존하고 원본 행은 지우지 않는다.
+이미지 처리 이벤트는 `image_events`에 바꾸지 않고 추가한다. `photo_backfill`은 연구 결과의 현재 목록이고, `image_jobs`는 계정·Wiki·대상 문서별 현재 작업이다. 기존 행은 `image_jobs`로 옮기지 않고 원본 그대로 보존하며, 확정할 수 없는 행은 목록에 `migration_review`로 표시한다.
 
 제품 일치와 사용 권리는 `verified`, `needs_review`, `rejected`다. 파일 존재, 업로드, 문서 반영과는 따로 둔다. 실패는 `search_not_performed`, `no_candidate_found`, `rights_unverified`, `model_mismatch`, `upload_failed`, `source_unavailable`로 구분한다. 일부 단계만 실행했거나 조회 시간이 끝난 것은 탐색 완료가 아니다. 호출자가 보낸 완료·검증 값은 서버 판정이 아니다.
 
@@ -85,8 +85,8 @@ python -m app.cli.repair_photo_backfill --owner ACCOUNT --apply
 ## 배포
 
 1. 운영 데이터베이스를 백업한다.
-2. 백업 사본에서 서버를 한 번 기동하거나 마이그레이션을 열어 `image_events`, `image_jobs`, `photo_identity_review`가 생기고 기존 `photo_backfill` 행이 유지되는지 확인한다.
-3. 계정·Wiki·대상 문서를 확정할 수 없는 행은 `photo_identity_review`에 남는지 확인한다.
+2. 백업 사본에서 서버를 한 번 기동하거나 마이그레이션을 열어 `image_events`, `image_jobs`가 생기고 기존 `photo_backfill` 행이 유지되는지 확인한다.
+3. 계정·Wiki·대상 문서를 확정할 수 없는 행은 `get_photo_backfill` 목록에 `migration_review=true`로 표시되는지 확인한다. 기존 행은 `image_jobs`로 옮기지 않는다.
 4. 서버 버전 `0.14.0`, 편집 정책 `2026-11-01.1`, Web 계약 `2026-11-01.1`과 도구 계약 hash를 확인한다.
 5. 연결된 계정의 실제 편집·업로드 권한을 확인한 뒤에만 `--apply`를 실행한다.
 

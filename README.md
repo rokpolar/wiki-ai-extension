@@ -22,7 +22,7 @@ Codex 또는 ChatGPT Work의 모델로 SFFWiki 문서를 조사·작성하고, �
 
 ## 문서 작업
 
-ChatGPT Web에서 “문서를 생성·작성·수정해줘”는 일반 본문 이름공간의 공개 작성입니다. `prepare_document`로 대상·계정·실행 의도를 고정하고, `validate_document`로 저장 없이 인포박스·본문을 검사한 뒤, `submit_document`로 게시하고 `get_document_submission`의 제목·URL·revision으로 완료를 확인합니다. 명시적 초안 요청만 draft이며, 검토·요약·자료 전달은 저장하지 않습니다. 별도 Product Record나 검토용 초안을 만들지 않습니다. 사용자 제공 데이터는 입력 근거로 구분하고, 선택 답변으로 사실·이미지 권리·쓰기 승인을 대신하지 않습니다. 여러 문서는 게시 완료·질문 대기·실패를 각각 집계합니다. 절차는 [Web 문서 게시](docs/web-document-publication.md)를 따릅니다.
+ChatGPT Web에서 “문서를 생성·작성·수정해줘”는 일반 본문 이름공간의 공개 작성입니다. `prepare_document`로 대상·계정·실행 의도를 고정하고, `validate_document`로 저장 없이 인포박스·본문을 검사한 뒤, `submit_document`로 게시하고 `get_document_submission`의 제목·URL·revision으로 완료를 확인합니다. 명시적 초안 요청만 draft이며, 검토·요약·자료 전달은 저장하지 않습니다. 별도 Product Record나 검토용 초안을 만들지 않습니다. 사용자 제공 데이터는 입력 근거로 구분하고, 선택 답변으로 사실·이미지 권리·쓰기 승인을 대신하지 않습니다. 여러 문서는 모델이 문서별로 게시 완료·질문 대기·실패를 나눠 보고합니다. 절차는 [Web 문서 게시](docs/web-document-publication.md)를 따릅니다.
 
 제품은 `prepare_product(..., publication_intent="draft"|"publish", draft_backend="mediawiki")`로 계정·계약·기존 상태·중복 문서를 한 번에 받고 조사·작성 후 `submit_product(mode="publish"|"draft")`로 제출합니다. 서버가 저장·위키 미리보기·검증·요청한 게시·완료·임대를 처리합니다. 실행 시작 때 모드를 고정합니다. 정책은 실행당 한 번, 스키마는 범주당 한 번 전달합니다. `draft_reported`는 반환한 저장 방식의 초안 검증 완료이며 게시 성공은 실제 MediaWiki revision으로 확인합니다. 기존 입력의 기본값 legacy와 비공개 초안 경로는 유지합니다.
 
@@ -30,7 +30,7 @@ ChatGPT Web에서 “문서를 생성·작성·수정해줘”는 일반 본문 
 
 Web의 일반 문서 작성은 위의 공개 게시 흐름입니다. 직접 생성·수정은 사용자가 명시한 호환 작업과 승인된 이미지 전용 작업에만 사용하며, Draft/Work 완료 기록을 대신 만들지 않습니다. 직접 수정으로 위키 revision이 바뀌면 기존 Draft는 다시 비교해야 합니다.
 
-`create_upload_preapproval`은 이름·입력을 호환용으로 남기되 `created=false`, `error_code=upload_preapproval_retired`를 반환합니다. 업로드 확인은 MCP 호스트가 담당합니다. 기존 승인 행은 보존하고 ID로 취소할 수 있으며, 새 문서용 게시 사전 승인은 별도로 유지합니다. 제품 추출의 필드 제안은 중앙 스키마 매핑을 사용하지만 검증된 Product Record가 아닙니다.
+업로드 사전 승인 생성은 종료했습니다. 업로드 확인은 MCP 호스트가 담당합니다. 기존 승인 행은 보존하고 ID로 취소할 수 있으며, 새 문서용 게시 사전 승인은 별도로 유지합니다. 제품 추출의 필드 제안은 중앙 스키마 매핑을 사용하지만 검증된 Product Record가 아닙니다.
 
 - [Web 문서 게시](docs/web-document-publication.md)
 - [초안 승인·게시 계약](docs/draft-publication.md)

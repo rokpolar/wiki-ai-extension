@@ -23,7 +23,6 @@
   "register_external_image": "043c9c976d49b471222c2d6571b8c40c276a1198f907eb4ee73577555edbe8ef",
   "review_image_candidate_rights": "78f29b795774de783a891878c4b523daf2a197b1242a032b8bf7d19acd867f3d",
   "upload_image_candidate": "5dec3a3380b01be10ca099ac40322c32eaddb6ea51c2643377ae56636dfc08d8",
-  "create_upload_preapproval": "0f7fa05d867f718e7fd9226ba1f9aa1c7574c6837af1854c4d927df114c66858",
   "revoke_upload_preapproval": "df0a624d445de89d483451ff1dee9156024f6eed963f432b8628a70e57b1c4fe",
   "list_orphan_uploads": "5c7ff7d1d2a631b0d3f6f2f57dc056b2f1e810bf8da4373b09d4d3dceddc0f97",
   "get_editorial_policy": "b5a293e8979022d0143aecd8a85658bdfabc345715a8c70c59b999009eb90ea6",

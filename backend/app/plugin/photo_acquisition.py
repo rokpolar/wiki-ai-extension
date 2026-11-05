@@ -151,52 +151,6 @@ def ensure(conn):
         conn.execute(statement)
 
 
-def migrate_legacy_photo_backfill(conn):
-    """Copy explicitly scoped legacy rows into jobs. Unscoped rows stay unchanged."""
-    ensure(conn)
-    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if "photo_backfill" not in tables:
-        return {"jobs_inserted": 0, "review_rows": 0}
-    inserted = review = 0
-    for row in conn.execute("SELECT * FROM photo_backfill"):
-        detail = _loads(row["detail_json"], {})
-        account, wiki = str(detail.get("account_id") or ""), str(detail.get("wiki_id") or "")
-        title, page_id = str(detail.get("page_title") or ""), detail.get("page_id")
-        if account and wiki and (page_id or title):
-            key = target_key(page_id=page_id if type(page_id) is int else None, title=title)
-            before = conn.execute(
-                "SELECT 1 FROM image_jobs WHERE job_id=?",
-                (job_id_for(account, wiki, row["owner"], key),),
-            ).fetchone()
-            _insert_job(
-                conn,
-                account_id=account,
-                wiki_id=wiki,
-                owner=row["owner"],
-                key=key,
-                product_id=row["product_id"],
-                title=title,
-                page_id=page_id if type(page_id) is int else None,
-                review=0,
-                created_at=row["created_at"],
-            )
-            inserted += 0 if before else 1
-        else:
-            cur = conn.execute(
-                "INSERT OR IGNORE INTO photo_identity_review VALUES (?,?,?,?,?,?)",
-                (
-                    row["owner"],
-                    row["product_id"],
-                    row["snapshot_id"],
-                    row["detail_json"],
-                    "account_or_document_unresolved",
-                    row["created_at"],
-                ),
-            )
-            review += cur.rowcount
-    return {"jobs_inserted": inserted, "review_rows": review}
-
-
 def _insert_job(
     conn, *, account_id, wiki_id, owner, key, product_id, title, page_id, review, created_at
 ):

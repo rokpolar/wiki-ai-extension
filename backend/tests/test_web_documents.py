@@ -648,29 +648,6 @@ def test_composite_units_configurations_and_skus_stay_split(wiki):
     assert "invalid_skus" in {item["code"] for item in invalid["errors"]}
 
 
-def test_multiple_articles_are_counted_separately():
-    summary = pipeline.summarize(
-        [
-            dict(
-                page_title="게시",
-                outcome="published",
-                published=True,
-                revision_id=1,
-                url="https://wiki.test/a",
-            ),
-            dict(page_title="질문", outcome="needs_user_input", published=False),
-            dict(
-                page_title="실패",
-                outcome="permission_denied",
-                published=False,
-                error_code="permission_denied",
-            ),
-        ]
-    )
-    assert summary["counts"] == {"published": 1, "awaiting_input": 1, "failed": 1}
-    assert [item["page_title"] for item in summary["published"]] == ["게시"]
-
-
 def test_wiki_outage_is_blocked_and_confirmed_is_not_an_input(wiki, monkeypatch):
     def down(*args, **kwargs):
         raise WikiApiError("down", code="maxlag")

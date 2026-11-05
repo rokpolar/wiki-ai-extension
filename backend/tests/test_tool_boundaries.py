@@ -148,21 +148,7 @@ def test_explicit_rejection_cannot_fall_back_to_a_publish_grant(monkeypatch):
         assert conn.execute("SELECT used_files FROM upload_preapprovals").fetchone()[0] == 0
 
 
-def test_upload_preapproval_is_explicitly_retired_without_new_grants(monkeypatch):
-    prepared(monkeypatch)
-
-    class NeverPrompt:
-        async def elicit(self, *args):
-            raise AssertionError("retired upload grants must not prompt")
-
-    response = asyncio.run(_fn("create_upload_preapproval")(1, 1, ctx=NeverPrompt()))
-    assert response["created"] is False
-    assert response["error_code"] == "upload_preapproval_retired"
-    with store.connect() as conn:
-        assert conn.execute("SELECT COUNT(*) FROM upload_preapprovals").fetchone()[0] == 0
-
-
-def test_retiring_upload_creation_preserves_old_grants_and_publication_revocation(monkeypatch):
+def test_old_upload_grants_and_publication_grants_stay_revocable(monkeypatch):
     prepared(monkeypatch)
     upload = store.create_preapproval(
         "alice", scope={"sources": ["attachment"], "namespaces": [0]}, max_files=1, ttl_sec=3600
@@ -170,7 +156,6 @@ def test_retiring_upload_creation_preserves_old_grants_and_publication_revocatio
     publish = store.create_preapproval(
         "alice", scope={"sources": ["publish:new"], "namespaces": [0]}, max_files=1, ttl_sec=3600
     )
-    asyncio.run(_fn("create_upload_preapproval")(1, 1))
     with store.connect() as conn:
         assert (
             conn.execute(

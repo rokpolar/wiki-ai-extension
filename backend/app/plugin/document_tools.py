@@ -462,26 +462,6 @@ def register_tools(mcp):
             commit=commit,
         )
 
-    @mcp.tool(title="Create upload pre-approval", annotations=adapter.WRITE_NEW)
-    async def create_upload_preapproval(
-        max_files: int, ttl_hours: int, ctx: adapter.Context | None = None
-    ) -> dict:
-        """Retired compatibility tool. Upload approval belongs to the MCP host.
-
-        Creates no grant and opens no dialog. Existing grant records are preserved
-        and can be revoked by ID. Use upload_wiki_images with host write approval;
-        an old upload grant cannot bypass it. Publish preapproval is separate.
-        """
-        await adapter.run_sync(adapter._session, adapter.WRITE_SCOPE)
-        return {
-            "created": False,
-            "deprecated": True,
-            "error_code": "upload_preapproval_retired",
-            "approval_channel": "host",
-            "next_action": "upload_wiki_images",
-            "message": "업로드 사전 승인은 종료되었습니다. 호스트의 업로드 도구 실행 승인을 사용하세요.",
-        }
-
     @mcp.tool(title="Revoke upload pre-approval", annotations=adapter.WRITE_NEW)
     def revoke_upload_preapproval(approval_id: str) -> dict:
         """Revoke your upload or publication preapproval by ID. No files or pages are deleted."""

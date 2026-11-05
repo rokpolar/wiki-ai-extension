@@ -116,7 +116,7 @@ def validate(
 ):
     prepared = ledger.preparation(principal, preparation_id) if preparation_id else None
     if prepared:
-        if title and ledger.title_key(title) != ledger.title_key(prepared["page_title"]):
+        if title and not candidates.same_title(title, prepared["page_title"]):
             raise ValueError("preparation_target_conflict")
         if product is not None and product != prepared["product"]:
             raise ValueError("preparation_product_conflict")

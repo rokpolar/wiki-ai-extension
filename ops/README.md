@@ -24,3 +24,10 @@ OpenSearch는 기본적으로 `docker exec opensearch curl`로 컨테이너 내�
 `nginx-main-routes.conf.example`은 기존 위키 server 블록 안에 넣을 경로 예시입니다. 공개 필터 refresh를 차단하고 일반 로그인 본문을 16KiB로 제한합니다. 전용 MCP 호스트에는 `nginx-chatgpt-plugin.conf.example`의 OAuth 로그인 16KiB 제한과 스트리밍 프록시 설정을 적용합니다. 실제 nginx 설정 검사·서비스 reload·배포는 별도 운영 작업입니다.
 
 같은 예시의 `location = /index.php`는 기존 `/index.php/` prefix 프록시의 자동 슬래시 redirect를 막습니다. 위키 upstream 이름은 운영 설정에 맞추고, `proxy_pass`에 URI를 덧붙이지 않아 `title`, `action`, `oldid` 쿼리를 그대로 전달합니다. 적용 후 한글·공백·괄호·이름공간과 지정 revision 링크를 확인합니다.
+
+MCP 도구 호출 흐름은 요청 기록에서 읽기 전용으로 집계합니다. `plugin` 컨테이너에서 실행합니다.
+
+```bash
+python -m app.cli.request_report --run-key RUN_KEY
+python -m app.cli.request_report --since 2026-11-05T00:47 --until 2026-11-05T00:59
+```

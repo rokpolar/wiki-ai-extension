@@ -1176,15 +1176,27 @@ def _save_judgment(conn, row, observed, identity, stage):
         failure = ""
     else:
         filename = row["wiki_filename"]
+        # A page's menu or related-product image must not reject the page's other candidates.
+        all_rejected = all(
+            item.get("match_status") == "rejected" for item in selected["candidates"]
+        )
         match_status = (
-            match["match_status"] if match["match_status"] == "rejected" else row["match_status"]
+            "rejected"
+            if all_rejected
+            else "needs_review"
+            if row["match_status"] == "rejected"
+            else row["match_status"]
         )
         rights_status = (
             rights["rights_status"]
             if rights["failure_reason"] == "rights_unverified"
             else row["rights_status"]
         )
-        failure = match["failure_reason"] or rights["failure_reason"] or row["failure_reason"]
+        failure = (
+            (match["failure_reason"] if all_rejected else "")
+            or rights["failure_reason"]
+            or ("" if row["failure_reason"] == "model_mismatch" else row["failure_reason"])
+        )
     if selected.get("selected"):
         current = selected["selected"]
         match_status, rights_status = current["match_status"], current["rights_status"]
@@ -2114,6 +2126,21 @@ def review_legacy_image_candidates(owner, account_id, wiki_id, *, dry_run=False)
     return {**counts, "total": sum(counts.values())}
 
 
+def unwritten_document_jobs(conn, tables):
+    """Jobs from a Web preparation that never published: no article exists to need a photo."""
+    if not {"document_preparations", "document_submissions"} <= tables:
+        return set()
+    return {
+        row[0]
+        for row in conn.execute(
+            """SELECT json_extract(p.payload_json,'$.image_job_id') FROM document_preparations p
+               WHERE NOT EXISTS (SELECT 1 FROM document_submissions s
+                   WHERE s.preparation_id=p.preparation_id AND s.state='published')"""
+        )
+        if row[0]
+    }
+
+
 def _table_names(conn):
     return {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
@@ -2160,7 +2187,13 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
             if "image_jobs" in tables
             else []
         )
-        jobs = [job for job in scoped_jobs if job["reflect_status"] != "verified"]
+        unwritten = unwritten_document_jobs(conn, tables)
+        jobs = [
+            job
+            for job in scoped_jobs
+            if job["reflect_status"] != "verified"
+            and not (job["page_id"] is None and job["job_id"] in unwritten)
+        ]
         candidate_columns = (
             {row[1] for row in conn.execute("PRAGMA table_info(image_candidates)")}
             if "image_candidates" in tables

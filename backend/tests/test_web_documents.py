@@ -296,6 +296,26 @@ def test_only_main_namespace_can_be_published(wiki, namespace):
         prepare(wiki, title="문서", product=None)
 
 
+def test_wiki_title_normalization_keeps_the_prepared_target(wiki):
+    wiki.pages["be quiet!_SFX  Power"] = PageSnapshot(
+        "Be quiet! SFX Power", False, None, None, "", "url", namespace=0
+    )
+    p = prepare(wiki, title="be quiet!_SFX  Power", product=None)
+    assert p["page_title"] == "Be quiet! SFX Power"
+    wiki.pages["be quiet! SFX Power"] = wiki.pages["be quiet!_SFX  Power"]
+    result = pipeline.validate(
+        PRINCIPAL, {}, "be quiet! SFX Power", BODY, preparation_id=p["preparation_id"]
+    )
+    assert result["preparation_id"] == p["preparation_id"]
+
+
+@pytest.mark.parametrize("canonical", ["Be Quiet Sfx Power", "다른 문서"])
+def test_title_comparison_still_rejects_another_page(wiki, canonical):
+    wiki.pages["be quiet SFX Power"] = PageSnapshot(canonical, False, None, None, "", "url")
+    with pytest.raises(ValueError, match="main_namespace"):
+        prepare(wiki, title="be quiet SFX Power", product=None)
+
+
 def test_revision_changes_during_question_wait_are_rechecked(wiki):
     p = prepare(wiki, title="조립 안내", product=None)
     v = validate(p, BODY)

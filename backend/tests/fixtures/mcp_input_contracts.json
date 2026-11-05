@@ -70,5 +70,6 @@
   "work_renew_seed_item": "a30c545b1c18bae2830f9558d2be35d73e7e312802c5bca51c10b2c1d9da8f1c",
   "work_complete_seed_item": "18a897afe237d85757a7bf3bf2db4967749b651fd92c1af8957af3fcebb1a26e",
   "work_list_seed_items": "88c4e1b4af4017bd64a8dd81c556bca7051b51842cb24ae29ede06715c4cd9dc",
-  "work_retry_seed_item": "0198355221b79b47fa3ac84617155f1b5da0d38e97c686ba2915e0adec03dfae"
+  "work_retry_seed_item": "0198355221b79b47fa3ac84617155f1b5da0d38e97c686ba2915e0adec03dfae",
+  "find_matching_product_pages": "2414444d2812e38c24005ec5eb63f6f287412ea765e076fe69c1076d335eb9e1"
 }

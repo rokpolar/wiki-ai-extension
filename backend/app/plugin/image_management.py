@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 
 from app.plugin.image_authority import REVIEWED_EVIDENCE, review_lookup
 from app.plugin.image_job_runtime import retry_policy, state_view
-from app.plugin.photo_acquisition import _digest, _loads, _public
+from app.plugin.photo_acquisition import _digest, _loads, _public, unwritten_document_jobs
 from app.storage.pipeline import read_connection
 
 FILTERS = {
@@ -39,6 +39,9 @@ def _all(principal, job_id=None):
             f"SELECT * FROM image_jobs WHERE owner=? AND account_id=? AND wiki_id=? AND merged_into IS NULL{only_job} ORDER BY updated_at,job_id",
             (*scope, job_id) if job_id else scope,
         ).fetchall()
+        if not job_id:
+            unwritten = unwritten_document_jobs(conn, tables)
+            rows = [r for r in rows if not (r["page_id"] is None and r["job_id"] in unwritten)]
         columns = (
             {r[1] for r in conn.execute("PRAGMA table_info(image_candidates)")}
             if "image_candidates" in tables

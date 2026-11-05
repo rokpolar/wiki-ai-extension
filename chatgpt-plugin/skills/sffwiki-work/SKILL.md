@@ -15,7 +15,8 @@ Resolve ambiguous targets, model families, versions and counts in the current co
 never pick a sample or subset without agreement.
 
 Preflight with get_profile(execution_path="web", client_tools=the ACTUAL host inventory,
-mode=the writing intent) and actually probe all four document tools. Use
+mode=the writing intent) and actually probe all four document tools. For a list of products, check existing pages with
+find_matching_product_pages first. Use
 prepare_document(publication_intent="publish") → research/write complete infobox and body →
 validate_document without saving → fix errors or ask returned questions, choices and impacts in THIS conversation →
 revise/revalidate → submit_document(mode="publish") → get_document_submission.

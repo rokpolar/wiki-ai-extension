@@ -5,6 +5,7 @@ import pytest
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import draft_listing, draft_management, publication_store, store, workflow
 from app.plugin.principal import DraftPrincipal
+from tests.publication_helpers import record_publication
 from tests.test_draft_publication import PRINCIPAL, approved, prepared
 from tests.test_record_contract import case_record
 
@@ -61,7 +62,7 @@ def test_list_keyset_filters_summary_and_account_isolation(monkeypatch):
     with pytest.raises(ValueError, match="invalid_cursor"):
         draft_listing.list_drafts(stranger, {}, title="Case", cursor=first["next_cursor"])
     assert len(draft_listing.list_drafts(stranger, {})["drafts"]) == 1
-    store.record_publication(rows[0], 101, "fixture")
+    record_publication(rows[0], 101, "fixture")
     published = draft_listing.list_drafts(PRINCIPAL, {}, completed=True)
     assert [row["draft_id"] for row in published["drafts"]] == [rows[0]["draft_id"]]
     assert published["drafts"][0]["published_revision_id"] == 101

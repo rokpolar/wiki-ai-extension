@@ -6,7 +6,7 @@ from time import monotonic
 from app.core.config import settings
 from app.integrations.mediawiki.pages import PageBatchError, get_pages_wikitext
 from app.integrations.mediawiki.site import readonly_site
-from app.products.match import score_candidate
+from app.products.match import exact_candidates, score_candidate
 from app.products.normalize import identity_key
 from app.products.projection import public_product_document
 
@@ -152,31 +152,22 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
                     "code": getattr(exc, "code", type(exc).__name__),
                 }
             )
-    for title in index:
-        if any(
+
+    def scores(candidate):
+        rows = (
             score_candidate(
-                {"page_title": title},
-                product_name=n,
-                manufacturer=manufacturer,
-                model_number=model_number,
+                candidate, product_name=n, manufacturer=manufacturer, model_number=model_number
             )
             for n in names or [""]
-        ):
-            titles.append(title)
+        )
+        return [row for row in rows if row]
+
+    titles.extend(title for title in index if scores({"page_title": title}))
     excluded = [title for title in dict.fromkeys(titles) if is_example_title(title)]
     titles = [title for title in dict.fromkeys(titles) if not is_example_title(title)]
 
     def rank(title):
-        scores = [
-            score_candidate(
-                {"page_title": title},
-                product_name=n,
-                manufacturer=manufacturer,
-                model_number=model_number,
-            )
-            for n in names or [""]
-        ]
-        return max((x["confidence"] for x in scores if x), default=0)
+        return max((x["confidence"] for x in scores({"page_title": title})), default=0)
 
     titles.sort(key=lambda t: (-rank(t), identity_key(t)))
     if len(titles) > _CANDIDATE_LIMIT:
@@ -213,9 +204,7 @@ def find_product_pages(*, product_name="", manufacturer="", model_number="", ali
                 "confidence", 0
             ):
                 scored[candidate["page_title"]] = item
-    exacts = [s for s in scored.values() if s["title_identity_match"]] or [
-        s for s in scored.values() if s["exact"]
-    ]
+    exacts = exact_candidates(list(scored.values()))
     exact = exacts[0] if len(exacts) == 1 else None
     probable = [
         {k: v for k, v in s.items() if k != "exact"}

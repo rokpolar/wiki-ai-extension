@@ -6,7 +6,6 @@ import pytest
 
 from app.products.batch import bulk_extract_products
 from app.products.match import match_products
-from app.products.normalize import name_similarity
 from app.products.template_map import map_product_to_template
 from app.sources.errors import http_failure
 from app.sources.product import extract_danawa
@@ -16,12 +15,6 @@ LONG_NAME = "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black"
 MID_NAME = "ZOTAC GAMING GeForce RTX 4080 SUPER Trinity Black"
 SHORT_NAME = "RTX 4080 SUPER Trinity Black"
 SKU = "ZT-D40820D-10P"
-
-
-def test_product_name_variants_have_high_similarity():
-    assert name_similarity(LONG_NAME, MID_NAME) == 1.0
-    assert name_similarity(LONG_NAME, SHORT_NAME) == 1.0
-    assert name_similarity(MID_NAME, SHORT_NAME) == 1.0
 
 
 def test_sku_finds_existing_page_without_editing_it():

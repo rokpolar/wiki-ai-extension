@@ -48,24 +48,6 @@ def query_recall(query: str, candidate: str) -> float:
     return len(query_tokens & candidate_tokens) / len(query_tokens)
 
 
-def name_similarity(left: str, right: str) -> float:
-    """짧은 쪽 토큰이 긴 쪽에 얼마나 들어 있는지. 1이면 짧은 이름이 긴 이름에 포함된다.
-
-    'RTX 4080 SUPER Trinity Black'처럼 용량을 생략한 표기가
-    전체 상품명과 높게 맞도록, 양방향 Jaccard가 아니라 작은 집합의 포함률을 쓴다.
-    """
-    left_tokens = set(name_tokens(left))
-    right_tokens = set(name_tokens(right))
-    if not left_tokens or not right_tokens:
-        return 0.0
-    smaller, larger = (
-        (left_tokens, right_tokens)
-        if len(left_tokens) <= len(right_tokens)
-        else (right_tokens, left_tokens)
-    )
-    return len(smaller & larger) / len(smaller)
-
-
 def identity_key(text: str) -> str:
     """Full identity comparison retains every model/version token."""
     folded = re.sub(r"(?<!\d)\.|\.(?!\d)", "", _fold(text))

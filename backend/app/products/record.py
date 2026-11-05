@@ -454,16 +454,3 @@ def infobox_hash(fields: dict[str, str]) -> str:
     return hashlib.sha256(
         json.dumps(fields, ensure_ascii=False, sort_keys=True).encode()
     ).hexdigest()[:16]
-
-
-def resolve_alias(alias: str, products: list[dict]) -> dict:
-    """별칭이 가리키는 후보. 여러 개이거나 모호한 별칭이면 확정하지 않는다."""
-    text = alias.strip().casefold()
-    candidates = [
-        product["product_id"]
-        for product in products
-        if text in {a.strip().casefold() for a in product.get("aliases") or []}
-    ]
-    if alias.strip() in AMBIGUOUS_ALIASES or len(candidates) != 1:
-        return {"resolved": None, "candidates": candidates, "status": "needs_review"}
-    return {"resolved": candidates[0], "candidates": candidates, "status": "resolved"}

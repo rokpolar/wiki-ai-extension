@@ -7,7 +7,7 @@
 | 문서 | 상태 | 이유 |
 |---|---|---|
 | MSI GeForce RTX5080 16G INSPIRE 3X OC | 승인 전 재확인 필요 | 인포박스 이름이 `INSPIRE`로 줄어 있고 제조사, GPU 핵심 사양, 출처가 없다. |
-| Colorful RTX5070 mini | 사용자 판단 필요 | 제조사와 칩셋이 없고 본문과 출처가 없다. 제목만으로 SKU가 확정되지 않는다. |
+| Colorful RTX5070 mini | 승인 후 적용 가능 | 제조사와 칩셋이 없고 본문과 출처가 없다. 대상은 흰색 Mini W OC로 확인했다. |
 | Fractal Ridge | 승인 후 적용 가능 | 라이저 수정 전후가 구분되지 않고 제조사와 출처가 없다. |
 | DAN C4-SFX | 승인 후 적용 가능 | V1과 V2가 섞여 있고 인포박스가 어느 버전인지 표시되지 않는다. |
 | LAOPENG LP-P6 | 사용자 판단 필요 | 중국어, 영어, 한국어가 섞여 있고 GPU 호환성 주장이 충돌한다. 출처가 없다. |
@@ -78,25 +78,25 @@
 
 ## Colorful RTX5070 mini
 
-- 상태: **사용자 판단 필요**
+- 상태: **승인 후 적용 가능**
 - 기준 revision: 77
-- 문제: 제조사와 칩셋이 없고 본문과 출처가 없다. 제목만으로 SKU가 확정되지 않는다.
+- 문제: 제조사와 칩셋이 없고 본문과 출처가 없다. 사용자 확인으로 대상은 흰색 Mini W OC로 정했다.
 
 출처:
 
-- [Wccftech](https://wccftech.com/colorful-debuts-rtx-50-mini-series/)
-- [Notebookcheck](https://www.notebookcheck.net/Colorful-packs-250W-GeForce-RTX-5070-into-18-cm-single-fan-card.1187633.0.html)
+- [Guru3D](https://www.guru3d.com/story/colorful-unveils-white-rtx-5070-igame-mini-w-oc-for-sff/)
+- [FunkyKit](https://www.funkykit.com/news/pc-computers/colorful-releases-igame-rtx-5070-mini-oc-series-white-edition/)
+- [Netcodex 판매 정보](https://netcodex.ph/product/colorful-igame-geforce-rtx-5070-mini-w-oc-12gb-gddr7-white-edition-colorful-igame-geforce-rtx5070-mini-w-oc-12gb-v/)
 
 미확인 사항:
 
-- 검정 Mini OC와 흰색 Mini W OC 중 어느 제품인지 기존 문서로 판단할 수 없다. 수정안은 검정 Mini OC로 가정했다.
-- 공식 Colorful 페이지를 확인하지 못했다. 크기와 단자는 Wccftech 기사, 나머지 값은 검색 결과 요약 기준이다.
-- SKU 접미사 `12GB-V`는 흰색 제품 유통 정보에서 본 표기이며 검정 제품의 정식 SKU는 재확인이 필요하다.
-- 클럭 등 기존 값은 유지했다. 권장 파워 650W의 출처는 찾지 못했다.
+- Colorful 공식 페이지는 읽지 못했다. 기사 2건과 판매 정보가 클럭, 코어 수, 메모리, 크기, 단자에서 일치한다.
+- TDP 250 W와 권장 파워 650 W, 메모리 버스, SKU 는 판매 정보에서만 확인했다. 기사 2건은 250 W를 커넥터 입력 정격으로 적었다.
+- 인터페이스, 출시일, 출시가격은 비워 둔다.
 
 판단 필요:
 
-- 실제 작성 대상 SKU와 문서 제목을 정해야 한다. 그 전에는 적용하지 않는다.
+- 문서 제목을 제품명에 맞게 옮길지 정해야 한다. 옮기지 않으면 가 남는다. 문서 이동은 수정안에 포함하지 않았다.
 
 <details><summary>변경안 diff</summary>
 
@@ -106,7 +106,7 @@
 @@ -1,10 +1,10 @@
  {{GPU
 -|이름=GeForce RTX 5070
-+|이름=Colorful iGame GeForce RTX 5070 Mini OC 12GB-V
++|이름=Colorful iGame GeForce RTX 5070 Mini W OC 12GB
  |사진=
 -|제조사=
 -|칩셋제조사=
@@ -119,18 +119,19 @@
 -|메모리=12GB
 +|메모리=12GB GDDR7
  |메모리 버스=192bit
-@@ -17 +17,11 @@
+@@ -17 +17,12 @@
  }}
 +
 +== 개요 ==
-+'''Colorful iGame GeForce RTX 5070 Mini OC'''는 길이 180 mm의 2슬롯 GeForce RTX 5070 그래픽 카드다. Colorful의 RTX 50 iGame Mini 시리즈에 속한다.
++'''Colorful iGame GeForce RTX 5070 Mini W OC 12GB'''는 길이 180 mm, 2슬롯 두께의 흰색 GeForce RTX 5070 그래픽 카드다. 검정 iGame RTX 5070 Mini OC와 같은 사양의 흰색 제품으로 2026년 1월에 공개되었다.
 +
 +== 상세 ==
-+팬 하나로 냉각하는 단일 팬 카드이며, 전원은 12V-2x6 커넥터로 받는다. 출력 단자는 HDMI 1개와 DisplayPort 3개다. 같은 사양의 흰색 제품으로 Mini W OC가 있다.
++팬 하나로 냉각하며 저부하에서 팬이 멈춘다. 전원은 250 W 입력 정격의 16핀 12V-2x6 커넥터로 받는다. 12GB GDDR7 메모리는 192비트 버스, 28 Gbps로 동작한다. 출력 단자는 DisplayPort 2.1b 3개와 HDMI 2.1b 1개다. 유통 정보의 무게는 0.85 kg이다.
 +
 +== 각주 ==
-+* [https://wccftech.com/colorful-debuts-rtx-50-mini-series/ Wccftech, Colorful RTX 50 iGame Mini 시리즈 소개]
-+* [https://www.notebookcheck.net/Colorful-packs-250W-GeForce-RTX-5070-into-18-cm-single-fan-card.1187633.0.html Notebookcheck, 단일 팬 RTX 5070]
++* [https://www.guru3d.com/story/colorful-unveils-white-rtx-5070-igame-mini-w-oc-for-sff/ Guru3D, 흰색 iGame RTX 5070 Mini W OC 공개]
++* [https://www.funkykit.com/news/pc-computers/colorful-releases-igame-rtx-5070-mini-oc-series-white-edition/ FunkyKit, iGame RTX 5070 Mini OC 흰색 제품]
++* [https://netcodex.ph/product/colorful-igame-geforce-rtx-5070-mini-w-oc-12gb-gddr7-white-edition-colorful-igame-geforce-rtx5070-mini-w-oc-12gb-v/ Netcodex 판매 정보]
 ```
 
 </details>

@@ -168,22 +168,29 @@ def preview(draft: dict, *, wiki_cookies: dict | None) -> dict:
     }
 
 
-def _stale_reason(draft: dict, current) -> str | None:
+def stale_reasons(draft: dict, current) -> list[str]:
+    """Every reason at once. A version change must not hide that the page now exists."""
+    reasons = []
     if (
         draft["policy_version"] != EDITORIAL_POLICY_VERSION
         or draft["schema_version"] != PRODUCT_SCHEMA_VERSION
     ):
-        return "policy_or_schema_changed"
+        reasons.append("policy_or_schema_changed")
     if draft["mode"] == "new" and current.exists:
-        return "page_now_exists"
+        reasons.append("page_now_exists")
     if draft["mode"] == "edit":
         if not current.exists:
-            return "page_missing"
-        if not draft["base_revision_id"]:
-            return "base_revision_required"
-        if current.revision_id != draft["base_revision_id"]:
-            return "page_changed_since_draft"
-    return None
+            reasons.append("page_missing")
+        elif not draft["base_revision_id"]:
+            reasons.append("base_revision_required")
+        elif current.revision_id != draft["base_revision_id"]:
+            reasons.append("page_changed_since_draft")
+    return reasons
+
+
+def _stale_reason(draft: dict, current) -> str | None:
+    reasons = stale_reasons(draft, current)
+    return reasons[0] if reasons else None
 
 
 def reconcile(

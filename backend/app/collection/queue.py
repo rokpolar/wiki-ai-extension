@@ -99,7 +99,7 @@ def _require_matching_draft(conn, draft_id, owner, product_key, *, published=Fal
         or not isinstance(publication["revision_id"], int)
         or publication["revision_id"] <= 0
         or publication["content_hash"] != draft["content_hash"]
-        or hashlib.sha256(draft["wikitext"].encode()).hexdigest() != draft["content_hash"]
+        or hashlib.sha256(draft["wikitext"].strip().encode()).hexdigest() != draft["content_hash"]
         or publication["page_title"] != draft["page_title"]
         or draft["status"] != "published"
         or draft["published_revision_id"] != publication["revision_id"]

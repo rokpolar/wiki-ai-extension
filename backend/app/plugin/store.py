@@ -432,52 +432,12 @@ def get_draft(draft_id: str, owner: str) -> dict | None:
     return row
 
 
-def mark_draft(draft_id: str, **fields) -> None:
-    fields["updated_at"] = time.time()
-    assignments = ", ".join(f"{key} = :{key}" for key in fields)
-    with connect() as conn:
-        conn.execute(
-            f"UPDATE drafts SET {assignments} WHERE draft_id = :draft_id",
-            {**fields, "draft_id": draft_id},
-        )
-
-
 def get_publication(draft_id: str) -> dict | None:
     with connect() as conn:
         found = conn.execute(
             "SELECT * FROM publications WHERE draft_id = ?", (draft_id,)
         ).fetchone()
     return dict(found) if found else None
-
-
-def record_publication(draft: dict, revision_id: int | None, approval_source: str) -> dict:
-    if not isinstance(revision_id, int) or revision_id <= 0:
-        raise ValueError("publication_unconfirmed")
-    row = {
-        "publication_id": new_id("pub"),
-        "draft_id": draft["draft_id"],
-        "owner": draft["owner"],
-        "page_title": draft["page_title"],
-        "content_hash": draft["content_hash"],
-        "revision_id": revision_id,
-        "approval_source": approval_source,
-        "published_at": time.time(),
-    }
-    with connect() as conn:
-        conn.execute(
-            "INSERT OR IGNORE INTO publications VALUES (:publication_id, :draft_id, :owner, "
-            ":page_title, :content_hash, :revision_id, :approval_source, :published_at)",
-            row,
-        )
-        from app.plugin.publication_history import remember
-
-        link = conn.execute(
-            "SELECT product_id,record_hash FROM draft_products WHERE draft_id=? AND owner=?",
-            (draft["draft_id"], draft["owner"]),
-        ).fetchone()
-        remember(conn, draft["draft_id"], draft["owner"], dict(link) if link else {}, revision_id)
-    mark_draft(draft["draft_id"], status="published", published_revision_id=revision_id)
-    return get_publication(draft["draft_id"]) or row
 
 
 # ─── 구조화 제품 기록 ───────────────────────────────────────────────────────

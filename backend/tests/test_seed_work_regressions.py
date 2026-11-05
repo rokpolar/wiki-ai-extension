@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import drafts, publication, store, tools, workflow
 from app.products.record import normalize_record
+from tests.publication_helpers import record_publication
 from tests.test_draft_publication import PRINCIPAL
 from tests.test_policy_drafts import _draft_env, _fn, _Wiki
 from tests.test_record_contract import case_record
@@ -146,7 +147,7 @@ def test_update_seed_cannot_be_closed_with_a_new_article_draft(monkeypatch):
 def test_no_change_checkpoint_wins_over_a_previous_publication(monkeypatch):
     wiki, record, saved = unchanged(monkeypatch)
     draft = saved_edit(wiki, record, saved)
-    store.record_publication(store.get_draft(draft["draft_id"], "alice"), 9, "test")
+    record_publication(store.get_draft(draft["draft_id"], "alice"), 9, "test")
     assert workflow.status("alice", record["product_id"])["outcome"] == "done"
 
 

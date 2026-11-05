@@ -9,7 +9,7 @@ from app.products.infobox import NON_SPEC_PARAMS, research_targets, template_par
 from app.products.linking import current_infobox, stale_status
 from app.products.match import match_products
 from app.products.migration import dry_run, templatedata_proposal
-from app.products.record import infobox_hash, normalize_record, resolve_alias
+from app.products.record import infobox_hash, normalize_record
 from app.products.schema import CATEGORIES, schema_document
 from app.products.values import ValueProblem, render, wiki_safe
 
@@ -305,14 +305,7 @@ def test_wiki_syntax_in_values_is_escaped():
     assert out["normalization_changes"][0]["field"] == "bearing"
 
 
-def test_ambiguous_aliases_are_never_auto_resolved():
-    products = [
-        {"product_id": "case:formd:t1:v2.1", "aliases": ["폼디", "T1"]},
-        {"product_id": "case:formd:t1:v2.0", "aliases": ["폼디"]},
-    ]
-    assert resolve_alias("폼디", products)["status"] == "needs_review"
-    assert resolve_alias("엣지", products)["resolved"] is None
-    assert resolve_alias("T1", products)["resolved"] == "case:formd:t1:v2.1"
+def test_ambiguous_aliases_are_flagged():
     out = normalize_record({**_fan(), "aliases": ["통구리"]})
     assert out["warnings"][0]["code"] == "ambiguous_alias"
 

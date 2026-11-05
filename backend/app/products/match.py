@@ -157,15 +157,20 @@ def score_candidate(
     }
 
 
+def exact_candidates(scored: list[dict]) -> list[dict]:
+    """전체 제목이 같은 후보를 우선한다. 여럿이면 호출자가 exact를 확정하지 않는다."""
+    return [item for item in scored if item["title_identity_match"]] or [
+        item for item in scored if item["exact"]
+    ]
+
+
 def match_products(candidates: list[dict], **query) -> dict:
     """exact 하나와 probable 목록. 점수가 같은 exact가 여럿이면 exact_match는 비운다."""
     scored = [
         item for item in (score_candidate(candidate, **query) for candidate in candidates) if item
     ]
     scored.sort(key=lambda item: item["confidence"], reverse=True)
-    exacts = [item for item in scored if item["title_identity_match"]] or [
-        item for item in scored if item["exact"]
-    ]
+    exacts = exact_candidates(scored)
     exact = exacts[0] if len(exacts) == 1 else None
     probable = []
     for item in scored:

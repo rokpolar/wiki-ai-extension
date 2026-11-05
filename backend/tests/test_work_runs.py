@@ -13,6 +13,7 @@ from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.plugin import store
 from app.plugin.tools import WorkProduct
 from app.products.record import normalize_record
+from tests.publication_helpers import record_publication
 from tests.test_draft_publication import prepared
 from tests.test_policy_drafts import _fn
 from tests.test_record_contract import case_record
@@ -221,7 +222,7 @@ def test_unconfirmed_publication_cannot_be_reported_as_success(monkeypatch):
     item, run, draft, _, _ = completed_draft(monkeypatch)
     with pytest.raises(queue.QueueError):
         work.finish("alice", item["item_id"], run["run_id"], "published", draft["draft_id"])
-    store.record_publication(draft, 21, "fixture")
+    record_publication(draft, 21, "fixture")
     assert (
         work.finish("alice", item["item_id"], run["run_id"], "published", draft["draft_id"])[
             "state"
@@ -235,7 +236,7 @@ def test_human_publication_can_settle_a_parked_draft_without_reclaiming(monkeypa
     work.finish("alice", item["item_id"], run["run_id"], "draft_reported", draft["draft_id"])
     with pytest.raises(queue.QueueError):
         work.finish("alice", item["item_id"], run["run_id"], "published", draft["draft_id"])
-    store.record_publication(draft, 22, "web")
+    record_publication(draft, 22, "web")
     assert (
         work.finish("alice", item["item_id"], run["run_id"], "published", draft["draft_id"])[
             "state"

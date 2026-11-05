@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.plugin import photo_flow, publication, store, tools
 from app.products.record import normalize_record
 from app.products.template_map import map_product_to_template
+from tests.publication_helpers import record_publication
 from tests.test_draft_listing import copy_draft
 from tests.test_draft_publication import prepared
 from tests.test_policy_drafts import _Ctx, _fn
@@ -47,7 +48,7 @@ def _work_publication(
                 "INSERT INTO draft_products VALUES (?,?,?,?)",
                 (draft["draft_id"], owner, record["product_id"], saved["record_hash"]),
             )
-    store.record_publication(draft, 11, "fixture")
+    record_publication(draft, 11, "fixture")
     item = queue.enqueue(product_key)
     queue.lease("alice")
     for state in ("eligible", "sourced", "drafted", "validated"):

@@ -2,7 +2,7 @@
   "batch_id": "batch-007",
   "batch_number": 7,
   "mode": "AUDIT_ONLY",
-  "stage": "in_progress",
+  "stage": "detail_complete",
   "product_schema_version": "2026-10-28.1",
   "range": {
     "start_index": 241,
@@ -3803,6 +3803,1123 @@
           "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
           "source": "server_audit",
           "fingerprint": "c83f862152364120"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 271,
+      "page_id": 392,
+      "page_title": "MSI MPG B760I EDGE WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 584,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 584,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "MSI",
+      "model": "MPG B760I EDGE WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "10be4c69200e865ecd978c54c102cad005334bb7939c2b427fb71b0c4d4e268f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-msi-mpg-b760i-edge-wifi",
+          "kind": "official",
+          "url": "https://www.msi.com/Motherboard/MPG-B760I-EDGE-WIFI/Specification",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "MPG B760I EDGE WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "df5ab1b5ba517b37"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "762238fca8f94881"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "62acad7e78078aa2"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "c30a119e3df2963c"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 272,
+      "page_id": 394,
+      "page_title": "MSI MPG B760I EDGE WIFI DDR4",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 586,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 586,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "MSI",
+      "model": "MPG B760I EDGE WIFI DDR4",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "4f94a5222bf36ed1f8888a9234c3e726e03cfb232a2d4a3cfa1f5a79e07121af",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-msi-mpg-b760i-edge-wifi-ddr4",
+          "kind": "official",
+          "url": "https://kr.msi.com/Motherboard/MPG-B760I-EDGE-WIFI-DDR4/Specification",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "MPG B760I EDGE WIFI DDR4"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "e52073342d9eb9e2"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "29e8f21190c0234d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "b5692df8681e0ab9"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "5a17a90f0b0aa063"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 273,
+      "page_id": 115,
+      "page_title": "MSI MPG B850I 엣지 TI WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 595,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 595,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "MSI",
+      "model": "MPG B850I 엣지 TI WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "c10f3e83e583f53c486186acc948381bc9a755264282910752c69c0d0d5c2c6f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-mpgb850itiwifi",
+          "kind": "official",
+          "url": "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "MPG B850I 엣지 TI WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-07-04_오후_4.14.49.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "3f43396d71456b76"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "fbaf4d6ba2d787d9"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "14091c4e67e48740"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "70df9e1d65643367"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 274,
+      "page_id": 375,
+      "page_title": "MSI MPG B860I EDGE TI WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 605,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 605,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "MSI",
+      "model": "MPG B860I EDGE TI WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "22e01c95d6e3d57cf18d1c85c0a00aa9f57a3ac0040dfb688c9c5d343445c692",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "backfill-mpgb860iedgetiwifi",
+          "kind": "official",
+          "url": "https://www.msi.com/Motherboard/MPG-B860I-EDGE-TI-WIFI/Specification",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "MPG B860I EDGE TI WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "445700a114b3a72a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "ddc1b236fc074322"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "b360c33f32227491"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "2317ea6a6d37f1b3"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 275,
+      "page_id": 384,
+      "page_title": "MSI MPG Z790I EDGE WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 576,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 576,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "MSI",
+      "model": "MPG Z790I EDGE WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "c88da2e703337819d11677ac3ba5ba76bc9e07044313e973c16d0d5c5b5a6faa",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-msi-mpg-z790i-edge-wifi",
+          "kind": "official",
+          "url": "https://www.msi.com/Motherboard/MPG-Z790I-EDGE-WIFI/Specification",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "MPG Z790I EDGE WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "d32f0f82320b544d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "3966783480fafc07"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "4b0ad169114ae4ac"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "dfb6bbec41193680"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 276,
+      "page_id": 373,
+      "page_title": "MSI MPG Z890I EDGE TI WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 599,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 599,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "MSI",
+      "model": "MPG Z890I EDGE TI WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "99bf4455a6f8a308c52047d66f896e13b8ecd79babd1f33507a23c1035c68968",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-mpgz890iedgetiwifi",
+          "kind": "official",
+          "url": "https://www.msi.com/Motherboard/MPG-Z890I-EDGE-TI-WIFI/Specification",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "MPG Z890I EDGE TI WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "2c98015516ead0a6"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "M.2",
+          "severity": "low",
+          "evidence": "'PCIe 5.0 x4 1개, PCIe 4.0 x4 3개(1개는 5-in-1 XPANDER 카드 사용)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "6c5773426cce57e8"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "c532964f09f14b63"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "f6a4a7a541b2d35c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "4a40953b7e83905a"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 277,
+      "page_id": 64,
+      "page_title": "NVIDIA RTX A4000 D6 16GB",
+      "category": "gpu",
+      "template": "GPU",
+      "inventory_revision_id": 821,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 821,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "NVIDIA",
+      "model": "RTX A4000 D6 16GB",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "12b5121bb8ca37b1577f1dfb8ca5bf8272a8c37188fb5d750a7c81742ed61fdc",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "nvidia-rtxa4000-datasheet-20261106",
+          "kind": "official",
+          "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "RTX A4000 D6 16GB"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "7719ab1897f8c24f"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "411c8ed22989101c"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "'보드 전력 160 W': 값과 단위를 확인하세요: '보드 전력 160 W'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "ef822fa84dd93ca7"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "권장 파워",
+          "severity": "low",
+          "evidence": "권장 사양 recommended_psu이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "2f9355d601e2b89e"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "748136ef61bf8c5a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "35fceb380c035798"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "클럭",
+          "severity": "low",
+          "evidence": "권장 사양 boost_clock이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "da77d5e1110cca17"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "354bb086c9e83e19"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 278,
+      "page_id": 136,
+      "page_title": "NVIDIA RTX PRO 5000 48GB Blackwell",
+      "category": "gpu",
+      "template": "GPU",
+      "inventory_revision_id": 235,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 235,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": "NVIDIA Blackwell",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 3,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "chipset_vendor",
+          "raw_value": "TSMC"
+        },
+        {
+          "field": "cores",
+          "raw_value": "14,080"
+        },
+        {
+          "field": "memory_bus",
+          "raw_value": "512-bit"
+        },
+        {
+          "field": "release_date",
+          "raw_value": "25/07"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_LANGUAGE_MIX",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "언어 혼합 표현 ['广泛']",
+          "recommended_action": "언어가 섞인 표현과 기술 용어를 한국어로 바로잡는다.",
+          "source": "server_audit",
+          "fingerprint": "5db93ab5e0df4574"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 351자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "91521c0d79b64377"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "Screenshot_2026-08-05_at_19-13-58_thumb-pro5000-1.png_PNG_이미지_498x435_픽셀_.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "0f798c7e4017c285"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어 수', 'TDP']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "eaeb70a51562a627"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리",
+          "severity": "low",
+          "evidence": "'48 GB GDDR7 with ECC': 메모리 용량과 종류를 한 값으로 합치지 않습니다. 예: 16 GB GDDR6X",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "ec03da39fe98308d"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 버스",
+          "severity": "low",
+          "evidence": "'512-bit': 단위를 변환하지 않습니다: -bit -> bit",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "29e1cdd6484790df"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "'25/07': 날짜를 확인하지 못했습니다: '25/07'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "2147175bc5663ae5"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "칩셋제조사",
+          "severity": "low",
+          "evidence": "'TSMC': 허용 값이 아닙니다: 'TSMC'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "3101c41912a6139e"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "크기",
+          "severity": "low",
+          "evidence": "'112 x 267 mm': 길이, 높이, 두께, 슬롯을 서로 바꾸거나 빠뜨린 숫자를 추정하지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "64522c22d63ce167"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "권장 파워",
+          "severity": "low",
+          "evidence": "권장 사양 recommended_psu이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "b8bc8e60d53876a6"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "578080d3858f5f1c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "클럭",
+          "severity": "low",
+          "evidence": "권장 사양 boost_clock이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "eb272c0eeebae93e"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "low",
+          "evidence": "제목 'NVIDIA RTX PRO 5000 48GB Blackwell', 이름 'NVIDIA Blackwell'",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit",
+          "fingerprint": "8b9b3cdd1ba0717d"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit",
+          "fingerprint": "00eae80ed69631d9"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "bff22f8d5a0f4b24"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "severity": "high",
+          "evidence": "인포박스 정규화 사양 JSON이 없음",
+          "source": "client_projection_check"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "문서 제목과 인포박스 이름 범위를 검토해야 함 (모델/리비전/브랜드 별칭 가능)",
+          "source": "client_identity_check"
+        }
+      ]
+    },
+    {
+      "index": 279,
+      "page_id": 137,
+      "page_title": "NVIDIA RTX PRO 5000 72GB Blackwell",
+      "category": "gpu",
+      "template": "GPU",
+      "inventory_revision_id": 822,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 822,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "NVIDIA",
+      "model": "RTX PRO 5000 72GB Blackwell",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "70922abb294e6a22dcf6c2fe3ad0acff0056e54975e2d8f42b3fa8e9ef653f09",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "nvidia-pro5000-72-datasheet-20261106",
+          "kind": "official",
+          "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/professional-desktop-gpus/rtx-pro-5000-blackwell/workstation-datasheet-blackwell-rtx-pro-5000-gtc25-spring-nvidia-3658700.pdf",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "RTX PRO 5000 72GB Blackwell"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "6b0e4de292e8fd3c"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "1e29574ddc75cbcf"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "'보드 전력 300 W': 값과 단위를 확인하세요: '보드 전력 300 W'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "135a2d7a8955dd87"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리",
+          "severity": "low",
+          "evidence": "'72 GB GDDR7 ECC': 메모리 용량과 종류를 한 값으로 합치지 않습니다. 예: 16 GB GDDR6X",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "fb7f31bd59516fa9"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "권장 파워",
+          "severity": "low",
+          "evidence": "권장 사양 recommended_psu이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "b4e30eba0d95450d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "a647884a7350e1b6"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "24ec4dc724691fc2"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "클럭",
+          "severity": "low",
+          "evidence": "권장 사양 boost_clock이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "1f43aaa7c4627038"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "fb1fe48875d1e5e7"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 280,
+      "page_id": 134,
+      "page_title": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+      "category": "gpu",
+      "template": "GPU",
+      "inventory_revision_id": 823,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 823,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "NVIDIA",
+      "model": "RTX PRO 6000 Blackwell Workstation Edition",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "2ce6bb921d832edf3c894ee629b040306d7340f344b3c7607f9e00346bfaa4e6",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "nvidia-pro6000-workstation-datasheet-20261106",
+          "kind": "official",
+          "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "RTX PRO 6000 Blackwell Workstation Edition"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "5bca3e932148b974"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "Screenshot_2026-08-05_at_19-10-28_thumb-pro6000-workstation.png_PNG_이미지_498x435_픽셀_.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "1c0c41e59d8a49b2"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "'보드 전력 600 W': 값과 단위를 확인하세요: '보드 전력 600 W'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "7e31d984c1370822"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리",
+          "severity": "low",
+          "evidence": "'96 GB GDDR7 ECC': 메모리 용량과 종류를 한 값으로 합치지 않습니다. 예: 16 GB GDDR6X",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "e31a5ae2d0d4ec96"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "권장 파워",
+          "severity": "low",
+          "evidence": "권장 사양 recommended_psu이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "4a81ac62d80f32bd"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "bd6eaaf13ed4352c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "7f210ad176769c9f"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "클럭",
+          "severity": "low",
+          "evidence": "권장 사양 boost_clock이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "04d9bb20d490a367"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "632726e5f3355847"
         },
         {
           "code": "PRODUCT_ID_MISSING",
@@ -8648,20 +9765,20 @@
       }
     ]
   },
-  "detail_count": 30,
+  "detail_count": 40,
   "status_counts": {
-    "needs_correction": 27,
-    "needs_backfill": 3
+    "needs_correction": 36,
+    "needs_backfill": 4
   },
   "source_evidence": "SFFWiki read-only audit_wiki_pages / get_wiki_product; use get_wiki_page for missing normalized projections. External manufacturer facts/link reachability not independently verified",
   "audit_statistics": {
-    "audited": 30,
-    "normalized_json_present": 27,
-    "json_parsed": 27,
-    "projection_valid": 27,
+    "audited": 40,
+    "normalized_json_present": 36,
+    "json_parsed": 36,
+    "projection_valid": 36,
     "product_ids_present": 0,
-    "product_ids_missing": 27,
-    "missing_projection": 3,
+    "product_ids_missing": 36,
+    "missing_projection": 4,
     "non_product": 0,
     "read_errors": 0,
     "facts_verified": 0,
@@ -8670,9 +9787,141 @@
       "case": 5,
       "monitor": 1,
       "psu": 6,
-      "gpu": 1,
-      "motherboard": 1
-    }
+      "gpu": 5,
+      "motherboard": 7
+    },
+    "images_missing": 30,
+    "image_rights_unverified": 10,
+    "body_repeated_skeleton": 18,
+    "shared_source_warnings": 7
   },
-  "review_notes": []
+  "review_notes": [
+    {
+      "code": "MISSING_PROJECTION_BACKFILL",
+      "severity": "high",
+      "pages": [
+        "LAOPENG LP-P6",
+        "LAOPENG LP-P8",
+        "LIAN LI DAN B4-mATX",
+        "NVIDIA RTX PRO 5000 48GB Blackwell"
+      ],
+      "assessment": "Four product candidates lack normalized projection and a documented manufacturer source: LAOPENG LP-P6/LP-P8, LIAN LI DAN B4-mATX, and NVIDIA RTX PRO 5000 48GB Blackwell. Keep model identity unresolved; no source, SKU, or revision guessed."
+    },
+    {
+      "code": "MODEL_IDENTITY_REVIEW",
+      "severity": "medium",
+      "pages": [
+        "LAOPENG LP-P6",
+        "LAOPENG LP-P8",
+        "LIAN LI DAN B4-mATX",
+        "NVIDIA RTX PRO 5000 48GB Blackwell"
+      ],
+      "assessment": "Title/infobox model naming differs for four unprojected pages. LP-P6 title versus LP-P6 V2 infobox specifically requires model/revision scope review before applying an identity or redirect. Other discrepancies may be abbreviated names and are not confirmed misidentification."
+    },
+    {
+      "code": "PROJECTION_PRODUCT_ID_MISSING",
+      "severity": "medium",
+      "pages": [
+        "Intel Core i7-14700F",
+        "Intel Core i7-14700K",
+        "Intel Core i7-14700KF",
+        "Intel Core i9-12900K",
+        "Intel Core i9-12900KF",
+        "Intel Core i9-12900KS",
+        "Intel Core i9-13900",
+        "Intel Core i9-13900F",
+        "Intel Core i9-13900K",
+        "Intel Core i9-13900KF",
+        "Intel Core i9-13900KS",
+        "Intel Core i9-14900",
+        "Intel Core i9-14900F",
+        "Intel Core i9-14900K",
+        "Intel Core i9-14900KF",
+        "Intel Core i9-14900KS",
+        "LG 울트라기어 39GX950b",
+        "LIAN LI A3-mATX",
+        "LIAN LI A4-H2O",
+        "LIAN LI SP1000P Platinum",
+        "LIAN LI SP750",
+        "LIAN LI SP750 V2 Gold",
+        "LIAN LI SP850",
+        "LIAN LI SP850P Platinum",
+        "LIAN LI SP850 V2 Gold",
+        "MSI GeForce RTX5080 16G INSPIRE 3X OC",
+        "MSI MPG B650I EDGE WIFI",
+        "MSI MPG B760I EDGE WIFI",
+        "MSI MPG B760I EDGE WIFI DDR4",
+        "MSI MPG B850I 엣지 TI WIFI",
+        "MSI MPG B860I EDGE TI WIFI",
+        "MSI MPG Z790I EDGE WIFI",
+        "MSI MPG Z890I EDGE TI WIFI",
+        "NVIDIA RTX A4000 D6 16GB",
+        "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "NVIDIA RTX PRO 6000 Blackwell Workstation Edition"
+      ],
+      "assessment": "The 36 parseable, structurally valid projections omit identity.product_id. Manufacturer evidence and model identity must be confirmed before generating any IDs."
+    },
+    {
+      "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+      "severity": "medium",
+      "pages": [
+        "LAOPENG LP-P6",
+        "LAOPENG LP-P8",
+        "LG 울트라기어 39GX950b",
+        "LIAN LI A3-mATX",
+        "LIAN LI A4-H2O",
+        "LIAN LI DAN B4-mATX",
+        "MSI MPG B650I EDGE WIFI",
+        "MSI MPG B850I 엣지 TI WIFI",
+        "NVIDIA RTX PRO 5000 48GB Blackwell",
+        "NVIDIA RTX PRO 6000 Blackwell Workstation Edition"
+      ],
+      "assessment": "Existing image files do not establish public distribution rights. Ten images need source/license/permission review; no permission inferred."
+    },
+    {
+      "code": "SOURCE_SHARED_ACROSS_MODELS",
+      "severity": "low",
+      "pages": [
+        "Intel Core i7-14700F",
+        "Intel Core i9-13900",
+        "Intel Core i9-13900F",
+        "Intel Core i9-13900KS",
+        "Intel Core i9-14900",
+        "Intel Core i9-14900F",
+        "Intel Core i9-14900KS"
+      ],
+      "assessment": "Seven processors cite a shared vendor support article. Per-model source applicability is not verified; citation sharing alone is not proof of error."
+    },
+    {
+      "code": "BODY_REPEATED_SKELETON",
+      "severity": "medium",
+      "pages": [
+        "Intel Core i7-14700F",
+        "Intel Core i7-14700K",
+        "Intel Core i7-14700KF",
+        "Intel Core i9-13900",
+        "Intel Core i9-13900F",
+        "Intel Core i9-13900K",
+        "Intel Core i9-13900KF",
+        "Intel Core i9-13900KS",
+        "Intel Core i9-14900",
+        "Intel Core i9-14900F",
+        "Intel Core i9-14900K",
+        "Intel Core i9-14900KF",
+        "Intel Core i9-14900KS",
+        "LIAN LI SP1000P Platinum",
+        "LIAN LI SP750 V2 Gold",
+        "LIAN LI SP850",
+        "LIAN LI SP850P Platinum",
+        "LIAN LI SP850 V2 Gold"
+      ],
+      "assessment": "Repeated boilerplate in eighteen documents. Specific factual claims and citations require editorial verification."
+    },
+    {
+      "code": "FACTS_UNVERIFIED",
+      "severity": "info",
+      "pages": [],
+      "assessment": "All source URLs, manufacturer specifications, model identity, hardware variants, and image reuse rights remain unverified; projection_valid only establishes structural/display consistency."
+    }
+  ]
 }

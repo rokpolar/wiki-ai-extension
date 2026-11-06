@@ -5,8 +5,8 @@
 - Product schema: `2026-10-28.1`; projection contract: `1`
 - Full inventory: **345** namespace-0 pages, allpages continuation exhausted
 - Product-template-bearing pages: **338**; without recognized product template: **7** (not yet classified)
-- Audited: **240/345 (69.57%)**
-- Next entry: manifest index **241**, `Intel Core i7-14700F`
+- Audited: **280/345 (81.16%)**
+- Next entry: manifest index **281**, `NZXT C850 SFX Gold ATX 3.1`
 
 ## Batch 001 (manifest indices 1–40)
 
@@ -104,6 +104,28 @@
 - All scanned pages remain manufacturer-fact-unverified (`facts_verified=false`).
 - Combined issue counts through batch 006: {"IMAGE_MISSING":223,"INFOBOX_FORMAT_NORMALIZABLE":164,"INFOBOX_VALUE_NONSTANDARD":222,"SOURCE_LOCATOR_PLACEHOLDER":227,"PRODUCT_ID_MISSING":227,"MISSING_RECOMMENDED_SPEC":197,"BODY_THIN":37,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":11,"NAME_MISMATCH":6,"PROJECTION_MISSING":8,"SOURCE_MISSING":7,"NORMALIZED_DATA_MISSING":8,"PRODUCT_NAME_REQUIRES_REVIEW":3,"BODY_CITATION_MISSING":38,"UNMARKED_TEST_PAGE":2,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":3,"MISSING_MANUFACTURER":5,"BODY_LANGUAGE_MIX":3,"BODY_REPEATED_SKELETON":27,"NON_PRODUCT_PAGE":1,"VERSION_SCOPE_UNCLEAR":8,"REVISION_SCOPE_REVIEW":8,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1,"MEMORY_SUPPORT_SPLIT_SUSPECT":7,"SOURCE_SHARED_ACROSS_MODELS":5}.
 
+## Batch 007 (manifest indices 241–280)
+
+- 40 product pages inspected at the frozen MediaWiki revisions; category mix: {"cpu":16,"case":5,"monitor":1,"psu":6,"gpu":5,"motherboard":7}.
+- All 240 previously audited pages were revision-rechecked: none changed. All 40 current pages match frozen revision IDs.
+- Classification: `needs_correction` **36**, `needs_backfill` **4**; read errors 0; awaiting-user 0.
+- 36 parseable normalized JSON projections, with `projection_valid=true`. All 36 lack `identity.product_id`, requiring verified identity backfill. Projection validity does **not** establish fact accuracy.
+- Four product candidates have no normalized projection and no documented external source: `LAOPENG LP-P6`, `LAOPENG LP-P8`, `LIAN LI DAN B4-mATX`, `NVIDIA RTX PRO 5000 48GB Blackwell`. All four have title/infobox name differences to review. In particular `LAOPENG LP-P6` versus `LP-P6 V2` may indicate a separate hardware revision; no split or merge was performed.
+- Images: 30 missing; 10 existing with insufficient rights/provenance documentation. No permission was inferred from existence.
+- Server audit findings: {"MISSING_RECOMMENDED_SPEC":58,"INFOBOX_VALUE_NONSTANDARD":47,"SOURCE_LOCATOR_PLACEHOLDER":36,"IMAGE_MISSING":30,"INFOBOX_FORMAT_NORMALIZABLE":25,"BODY_REPEATED_SKELETON":18,"BODY_CITATION_MISSING":14,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":10,"BODY_THIN":9,"SOURCE_SHARED_ACROSS_MODELS":7,"NAME_MISMATCH":4,"PROJECTION_MISSING":4,"SOURCE_MISSING":4,"BODY_LANGUAGE_MIX":3,"MISSING_MANUFACTURER":3,"MISSING_CORE_SPEC":1}.
+- Seven CPU articles reuse a common vendor support source; the per-model applicability requires independent validation. Repeated body skeletons flagged in 18 pages.
+- Manufacturer specification facts, source link reachability, image model matching, revision claims, and publication rights were **not independently verified** (`facts_verified=false`).
+- Detailed read-only audit: [batch-007.json](audit/batch-007.json).
+
+## Aggregate through batch 007
+
+- Completed: **280 of 345 (81.16%)**, pending **65**.
+- Classification totals: {"needs_correction":263,"needs_backfill":12,"non_product":2,"needs_evidence":3}.
+- Structurally valid normalized projections: **266** (230 prior + 36 current). Of these, **3** include Product IDs and **263** lack them.
+- Product pages without normalized projection: **12** (8 prior + 4 current). Non-product pages: **2**.
+- Combined issue counts through batch 007: {"IMAGE_MISSING":253,"INFOBOX_FORMAT_NORMALIZABLE":189,"INFOBOX_VALUE_NONSTANDARD":269,"SOURCE_LOCATOR_PLACEHOLDER":263,"PRODUCT_ID_MISSING":263,"MISSING_RECOMMENDED_SPEC":255,"BODY_THIN":46,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":21,"NAME_MISMATCH":10,"PROJECTION_MISSING":12,"SOURCE_MISSING":11,"NORMALIZED_DATA_MISSING":12,"PRODUCT_NAME_REQUIRES_REVIEW":7,"BODY_CITATION_MISSING":52,"UNMARKED_TEST_PAGE":2,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":4,"MISSING_MANUFACTURER":8,"BODY_LANGUAGE_MIX":6,"BODY_REPEATED_SKELETON":45,"NON_PRODUCT_PAGE":1,"VERSION_SCOPE_UNCLEAR":8,"REVISION_SCOPE_REVIEW":8,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1,"MEMORY_SUPPORT_SPLIT_SUSPECT":7,"SOURCE_SHARED_ACROSS_MODELS":12}.
+- All inspected pages remain manufacturer-fact-unverified; human review is required before any corrective backfill or wiki publication.
+
 ## Subsequent batches
 
-Resume from `manifest.json` index **241** (`Intel Core i7-14700F`); audit at most 40 pending pages per run. Recheck prior audited revisions and queue modified pages. Do not claim completion until all 345 entries have been classified.
+Resume from `manifest.json` index **281** (`NZXT C850 SFX Gold ATX 3.1`). Process at most 40 pending documents per run, rechecking previously audited revisions. The tracked branch is `docs/infobox-audit-2026-11`; wiki editing, publication and backfill are prohibited in `AUDIT_ONLY` mode.

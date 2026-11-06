@@ -4,9 +4,9 @@
 - Base branch: `main`; tracking branch: `docs/infobox-audit-2026-11`
 - Product schema: `2026-10-28.1`; projection contract: `1`
 - Full inventory: **345** namespace-0 pages, allpages continuation exhausted
-- Product-template-bearing pages: **338**; without recognized product template: **7** (not yet classified)
-- Audited: **320/345 (92.75%)**
-- Next entry: manifest index **321**, `TestPSU`
+- Product-template-bearing pages: **338**; without recognized product template: **7** (all classified)
+- Audited: **345/345 (100%)**
+- Next entry: **none** — exhaustive namespace-0 page inventory audit complete
 
 ## Batch 001 (manifest indices 1–40)
 
@@ -149,6 +149,39 @@
 - Combined issue counts: {"IMAGE_MISSING":283,"INFOBOX_FORMAT_NORMALIZABLE":214,"INFOBOX_VALUE_NONSTANDARD":276,"SOURCE_LOCATOR_PLACEHOLDER":293,"PRODUCT_ID_MISSING":293,"MISSING_RECOMMENDED_SPEC":322,"BODY_THIN":73,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":21,"NAME_MISMATCH":10,"PROJECTION_MISSING":12,"SOURCE_MISSING":11,"NORMALIZED_DATA_MISSING":12,"PRODUCT_NAME_REQUIRES_REVIEW":7,"BODY_CITATION_MISSING":81,"UNMARKED_TEST_PAGE":2,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":4,"MISSING_MANUFACTURER":8,"BODY_LANGUAGE_MIX":6,"BODY_REPEATED_SKELETON":61,"NON_PRODUCT_PAGE":1,"VERSION_SCOPE_UNCLEAR":11,"REVISION_SCOPE_REVIEW":11,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1,"MEMORY_SUPPORT_SPLIT_SUSPECT":7,"SOURCE_SHARED_ACROSS_MODELS":25,"INTERNAL_NOTE_EXPOSED":2,"TEST_PAGE":9,"NON_PRODUCT_TEST_PAGE":9}.
 - All observed product facts remain externally unverified; structural validation is not a substitute for manufacturer-source verification.
 
-## Subsequent batches
+## Batch 009 (manifest indices 321–345)
 
-Resume from `manifest.json` index **321** (`TestPSU`). Process the remaining 25 pending documents at most 40 per run. Confirm explicit test-page markers for test items, recheck prior revisions and keep `AUDIT_ONLY` (no SFFWiki edits, publishing, image uploads, or backfill).
+- Final 25 pages classified against their frozen MediaWiki revisions: **13** production product candidates, **7** explicitly marked test pages, and **5** general/non-product pages.
+- All 320 previously audited revisions were rechecked and none changed. Server audit writes: `none`.
+- Classifications: `needs_correction` **11**, `needs_backfill` **2**, `non_product` **12**, `read_error` **0**.
+- Of the 13 production product candidates, 11 have parseable normalized JSON and `projection_valid=true`; 2 lack normalized projection. Two valid projections include Product IDs (`Thermalright AXP90-X36` and `Thermalright AXP90-X47 FULL`), and 9 omit them.
+- Missing projections: `ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black` and `인텔 코어 Ultra7 270K Plus`.
+- Potential duplicate-model page requires identity decision before any automatic backfill: `인텔 코어 Ultra7 270K Plus` (revision 175) vs. `Intel Core Ultra 7 270K Plus` (manifest index 208; revision 395). The latter has an Intel ARK source and valid projection, while the former lacks both and has differing power/release display claims. The model relationship is **not yet independently verified**; do not generate a second Product ID, merge pages, or overwrite facts without evidence.
+- Seven explicit test pages contain `sffwiki:filter-test` and `문서 상태=test`; five other non-product pages have no production product infobox. These are included in page coverage but excluded from backfill.
+- Server audit issue counts: {"MISSING_RECOMMENDED_SPEC":21,"BODY_CITATION_MISSING":12,"INFOBOX_VALUE_NONSTANDARD":12,"IMAGE_MISSING":11,"INFOBOX_FORMAT_NORMALIZABLE":10,"SOURCE_LOCATOR_PLACEHOLDER":9,"BODY_THIN":8,"TEST_PAGE":7,"BODY_REPEATED_SKELETON":5,"UNMARKED_TEST_PAGE":4,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":2,"PROJECTION_MISSING":2,"NAME_MISMATCH":1,"SOURCE_MISSING":1}.
+- Two images lack sufficient rights evidence; eleven production images are missing. No media was uploaded.
+- Manufacturer source facts, link reachability, permissions, and model identity were not independently verified. Detailed evidence: [batch-009.json](audit/batch-009.json).
+
+## Final aggregate — inventory and structural audit completed
+
+- Audit coverage: **345/345 (100%)**. All MediaWiki namespace-0 pages frozen into the manifest have been individually classified; all nine batches are `detail_complete`.
+- Status counts: {"needs_correction":305,"needs_backfill":14,"non_product":23,"needs_evidence":3}. Pending: **0**.
+- Namespace-0 total: **345** pages = **322** product candidates + **23** non-product pages. Non-products include **16** explicitly marked test-template pages and **7** other general, test, main, person or review pages without a recognized product template.
+- Of 322 product candidates: **308** have parseable and structurally valid normalized projections; **14** lack normalized projection and need evidence-aware backfill.
+- Of 308 valid projections: **6** have Product IDs; **302** do not. Three of the six IDs occur on `needs_evidence` pages (CORSAIR SF1000/SF750/SF850 Platinum ATX 3.1).
+- 14 missing-projection candidates (manifest order): `ARSYLID M24 pro`, `Colorful RTX5070 mini`, `Colorful iGame RTX5050 Ultra OC 8GB`, `DAN C4-SFX`, `FormD T1 V2.1`, `Fractal North`, `Fractal Ridge`, `G.Skill Z5i Mini-ITX`, `LAOPENG LP-P6`, `LAOPENG LP-P8`, `LIAN LI DAN B4-mATX`, `NVIDIA RTX PRO 5000 48GB Blackwell`, `ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black`, `인텔 코어 Ultra7 270K Plus`.
+- Combined issue counts (individual findings, **not unique affected documents**): {"IMAGE_MISSING":294,"INFOBOX_FORMAT_NORMALIZABLE":224,"INFOBOX_VALUE_NONSTANDARD":288,"SOURCE_LOCATOR_PLACEHOLDER":302,"PRODUCT_ID_MISSING":302,"MISSING_RECOMMENDED_SPEC":343,"BODY_THIN":81,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":23,"NAME_MISMATCH":11,"PROJECTION_MISSING":14,"SOURCE_MISSING":12,"NORMALIZED_DATA_MISSING":14,"PRODUCT_NAME_REQUIRES_REVIEW":8,"BODY_CITATION_MISSING":93,"UNMARKED_TEST_PAGE":6,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":4,"MISSING_MANUFACTURER":8,"BODY_LANGUAGE_MIX":6,"BODY_REPEATED_SKELETON":66,"NON_PRODUCT_PAGE":6,"VERSION_SCOPE_UNCLEAR":11,"REVISION_SCOPE_REVIEW":11,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1,"MEMORY_SUPPORT_SPLIT_SUSPECT":7,"SOURCE_SHARED_ACROSS_MODELS":25,"INTERNAL_NOTE_EXPOSED":2,"TEST_PAGE":16,"NON_PRODUCT_TEST_PAGE":16,"POTENTIAL_DUPLICATE_MODEL_PAGE":1}.
+- Zero wiki edits, page publication operations, backfill saves, or image uploads were executed in this audit. All manufacturer facts, independent citation applicability, source link reachability and image reuse rights remain **unverified**.
+
+## Recommended remediation order (not executed)
+
+1. **Protect product identity**: resolve the possible duplicate Korean/English Core Ultra 7 270K Plus pages; verify revision and naming scope for other `VERSION_SCOPE_UNCLEAR` findings before generating canonical IDs.
+2. **Fix deterministic projection/parser issues**: review the seven comma-in-parentheses memory-support split candidates. Correct or narrow false-positive formatting alarms, including hyphenated DDR specifications, before bulk automation.
+3. **Research and backfill 14 unprojected product candidates** using confirmed official model/variant sources. Avoid guessed manufacturer identities, SKU mappings or release facts.
+4. **Enrich 302 normalized product records missing IDs** with verified identifiers and source references. Do not treat absence of an ID as an incorrect displayed hardware specification.
+5. **Resolve three `needs_evidence` pages** and improve source locators, essential specification coverage and non-repetitive cited prose.
+6. **Review images and rights provenance** before any reuse or new upload. Existing image filenames do not establish a redistribution license.
+
+## Completion boundary
+
+The `AUDIT_ONLY` **inventory and structural classification is complete**. This is **not** a declaration that manufacturer specifications, product identities, images, source applicability, or the remediation/backfill process are fully verified. The audit branch remains `docs/infobox-audit-2026-11`; `main` and all live SFFWiki product pages were left unchanged. No further unchecked page remains in this frozen inventory; a new inventory snapshot would be required to incorporate pages created later.

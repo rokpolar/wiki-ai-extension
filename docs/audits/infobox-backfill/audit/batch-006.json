@@ -2,7 +2,7 @@
   "batch_id": "batch-006",
   "batch_number": 6,
   "mode": "AUDIT_ONLY",
-  "stage": "in_progress",
+  "stage": "detail_complete",
   "product_schema_version": "2026-10-28.1",
   "range": {
     "start_index": 201,
@@ -3441,6 +3441,993 @@
           "source": "client_schema_check"
         }
       ]
+    },
+    {
+      "index": 231,
+      "page_id": 246,
+      "page_title": "Intel Core i5-14600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 437,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 437,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i5-14600",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "233008adaf5bf723ff44e652a2b14b0fa1eead72f55f7a0a5ba0d321866f5544",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/236845/intel-core-i5-processor-14600-24m-cache-up-to-5-20-ghz/specifications.html",
+          "checked_at": "2026-10-30",
+          "applies_to": {
+            "model": "Core i5-14600"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #는 #년에 출시된 인텔 #세대 Core i# 데스크톱 프로세서다. Raptor Lake Refresh 기반의 # 공정 제품이며, # 소켓과 D",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "a715ba51a1ca8ab8"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "ad8d7e61bd16311c"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "31a35a33acaf00e6"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "75c95286598e43a6"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "c9d52f6edd24e926"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "4cf457b0e6037db5"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 232,
+      "page_id": 244,
+      "page_title": "Intel Core i5-14600K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 715,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 715,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i5-14600K",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "fdb174642eb4f73ea8a41105eb23605728d081c03596367adbb3c4148b19280f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel14-date-corei514600k",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/newsroom/news/intel-core-14th-gen-desktop-processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i5-14600K"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #는 #년에 출시된 인텔 #세대 Core i# 데스크톱 프로세서다. Raptor Lake Refresh 기반의 # 공정 제품이며, # 소켓과 D",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "35546eb3a7555ba7"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "3a2bbd0a314813b1"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "788fd82d8a925315"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "ecd04dc1694442ce"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "037fdf98974693c9"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "a715fdb501058d41"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 233,
+      "page_id": 245,
+      "page_title": "Intel Core i5-14600KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 716,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 716,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i5-14600KF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "737ffd518c399d6b4b06a0d621177c5b07c5cd5d5483051fc4c56979eeee99b5",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel14-date-corei514600kf",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/newsroom/news/intel-core-14th-gen-desktop-processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i5-14600KF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #는 #년에 출시된 인텔 #세대 Core i# 데스크톱 프로세서다. Raptor Lake Refresh 기반의 # 공정 제품이며, # 소켓과 D",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "a83665438de88123"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "1f26680b0a3aed4d"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "19ba8e8f3f43d82b"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4d093d10e51a79f0"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "036cd307ff8de2d7"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "73c65fe608eb89fd"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 234,
+      "page_id": 192,
+      "page_title": "Intel Core i7-12700K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 725,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 725,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i7-12700K",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "c7b20b84c4e28e5a12e0a4b120ae4c7d0abf1cc1c4ad34d66ff985192408391b",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel12-date-corei712700k",
+          "kind": "official",
+          "url": "https://www.intc.com/news-events/press-releases/detail/1506/intel-unveils-12th-gen-intel-core-launches-worlds-best",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i7-12700K"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 6건: #은 #년에 출시된 인텔 #세대 Core 데스크톱 프로세서로, Alder Lake 계열에 속한다. # 공정과 # 소켓을 사용한다.인텔 공식 데스",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "d5e6d8d5da3c3c91"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "84c41fa2423a9f70"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-4800 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "37aa3195a959f054"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "57a4cb35d83c42c1"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "53a10ede6166dddd"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 235,
+      "page_id": 193,
+      "page_title": "Intel Core i7-12700KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 726,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 726,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i7-12700KF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "8566bad80c6c13e0f2e2941c89cb1965c804e315350fb83a8cacc57337d6b8ff",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel12-date-corei712700kf",
+          "kind": "official",
+          "url": "https://www.intc.com/news-events/press-releases/detail/1506/intel-unveils-12th-gen-intel-core-launches-worlds-best",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i7-12700KF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 6건: #은 #년에 출시된 인텔 #세대 Core 데스크톱 프로세서로, Alder Lake 계열에 속한다. # 공정과 # 소켓을 사용한다.인텔 공식 데스",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "6ebd77fc7f96dd36"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "0137dc4b2fcd5fe2"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-4800 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "b4745cf6a5d4df8b"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "ac9a2046b9bf8de9"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "be58fe37cce61fef"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 236,
+      "page_id": 225,
+      "page_title": "Intel Core i7-13700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 693,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 693,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i7-13700",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "fc836f34505f43e20a2ef05e2f636773f5a29bf2454124af28c8b46605f90e73",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-vmin-corei713700",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i7-13700"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "616ac485ee400422"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "a739ce78244df6e1"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "3159a7e8231e754b"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "dd403e1f6ea96a83"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "3d7fcfe505d9a3f2"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 237,
+      "page_id": 226,
+      "page_title": "Intel Core i7-13700F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 694,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 694,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i7-13700F",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "452e8ed42f3736d2eb8922b0fa548dde2371e841890a8cdeef2105d299ccae6a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-vmin-corei713700f",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i7-13700F"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "1cb9464760099af4"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "b84d8b9f7d4ddfa4"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "87d49318ed22bcbc"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "2309cbad673f38fb"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "204fd2bbad053ae3"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 238,
+      "page_id": 223,
+      "page_title": "Intel Core i7-13700K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 719,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 719,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i7-13700K",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "1f519f19a1867b3f62a3503bcf0c157302cd16974f6f8228c3e260cb56e32747",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-13-unlocked-date-corei713700k",
+          "kind": "official",
+          "url": "https://www.intc.com/news-events/press-releases/detail/1578/intel-launches-13th-gen-intel-core-processor-family",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i7-13700K"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "7eda789fba56fdfd"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "35ed78adf09bcd83"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "b9f24f572f599569"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "ae83bec160628cdc"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e734f17c1378b204"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 239,
+      "page_id": 224,
+      "page_title": "Intel Core i7-13700KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 720,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 720,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i7-13700KF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "df5eaa2f022c645d5c693900157206bb84b5a3178697b2cddf666e95b19f842e",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-13-unlocked-date-corei713700kf",
+          "kind": "official",
+          "url": "https://www.intc.com/news-events/press-releases/detail/1578/intel-launches-13th-gen-intel-core-processor-family",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i7-13700KF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "8ce9c00c28a8e823"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "8e8719c40abb3c75"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4c5fce71886e3a7e"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "2b3c74d0ae426605"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "b2f76e938eebd8ad"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 240,
+      "page_id": 242,
+      "page_title": "Intel Core i7-14700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 679,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 679,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i7-14700",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "f03b56656b0e5391c4899e57262e6541de45b7a956f7a26b7f2f5b687fadbbf8",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-vmin-corei714700",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i7-14700"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "95d35d34a8008285"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "3d723b5df4ab9f7c"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "282706c7704f82d6"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "e6001c9f3838bc3f"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "10822a820b509acf"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -5212,25 +6199,143 @@
       }
     ]
   },
-  "detail_count": 30,
+  "detail_count": 40,
   "status_counts": {
-    "needs_correction": 30
+    "needs_correction": 40
   },
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; manufacturer facts and source URL reachability not independently verified",
   "audit_statistics": {
-    "audited": 30,
-    "normalized_json_present": 30,
-    "json_parsed": 30,
-    "projection_valid": 30,
+    "audited": 40,
+    "normalized_json_present": 40,
+    "json_parsed": 40,
+    "projection_valid": 40,
     "product_ids_present": 0,
-    "product_ids_missing": 30,
+    "product_ids_missing": 40,
     "missing_projection": 0,
     "non_product": 0,
     "read_errors": 0,
     "facts_verified": 0,
     "category_mix": {
-      "cpu": 30
-    }
+      "cpu": 40
+    },
+    "images_missing": 37,
+    "images_present": 3,
+    "body_repeated_skeleton": 16,
+    "shared_source_warnings": 5,
+    "memory_support_split_suspects": 7
   },
-  "review_notes": []
+  "review_notes": [
+    {
+      "code": "PROJECTION_PRODUCT_ID_MISSING",
+      "severity": "medium",
+      "pages": [
+        "Intel Core Ultra 5 245KF",
+        "Intel Core Ultra 5 250KF Plus",
+        "Intel Core Ultra 5 250K Plus",
+        "Intel Core Ultra 7 265",
+        "Intel Core Ultra 7 265F",
+        "Intel Core Ultra 7 265K",
+        "Intel Core Ultra 7 265KF",
+        "Intel Core Ultra 7 270K Plus",
+        "Intel Core Ultra 9 285",
+        "Intel Core Ultra 9 285K",
+        "Intel Core i3-12100",
+        "Intel Core i3-12100F",
+        "Intel Core i3-13100",
+        "Intel Core i3-13100F",
+        "Intel Core i3-14100",
+        "Intel Core i3-14100F",
+        "Intel Core i5-12400",
+        "Intel Core i5-12400F",
+        "Intel Core i5-12500",
+        "Intel Core i5-12600K",
+        "Intel Core i5-12600KF",
+        "Intel Core i5-13400",
+        "Intel Core i5-13400F",
+        "Intel Core i5-13500",
+        "Intel Core i5-13600",
+        "Intel Core i5-13600K",
+        "Intel Core i5-13600KF",
+        "Intel Core i5-14400",
+        "Intel Core i5-14400F",
+        "Intel Core i5-14500",
+        "Intel Core i5-14600",
+        "Intel Core i5-14600K",
+        "Intel Core i5-14600KF",
+        "Intel Core i7-12700K",
+        "Intel Core i7-12700KF",
+        "Intel Core i7-13700",
+        "Intel Core i7-13700F",
+        "Intel Core i7-13700K",
+        "Intel Core i7-13700KF",
+        "Intel Core i7-14700"
+      ],
+      "assessment": "All 40 structurally valid projections omit identity.product_id required by the current Product Record. Do not invent product IDs; verified identity backfill required."
+    },
+    {
+      "code": "MEMORY_SUPPORT_SPLIT_SUSPECT",
+      "severity": "medium",
+      "pages": [
+        "Intel Core Ultra 5 245KF",
+        "Intel Core Ultra 7 265",
+        "Intel Core Ultra 7 265F",
+        "Intel Core Ultra 7 265K",
+        "Intel Core Ultra 7 265KF",
+        "Intel Core Ultra 9 285",
+        "Intel Core Ultra 9 285K"
+      ],
+      "assessment": "Seven Core Ultra projections split a parenthesized value containing a comma into incomplete items, e.g. DDR5-6400 (2채널 | 최대 256 GB). The display value may look correct; reconcile raw field and parsed representation before applying backfill."
+    },
+    {
+      "code": "SOURCE_SHARED_ACROSS_MODELS",
+      "severity": "medium",
+      "pages": [
+        "Intel Core i3-12100",
+        "Intel Core i3-12100F",
+        "Intel Core i5-12400",
+        "Intel Core i5-12400F",
+        "Intel Core i5-12500"
+      ],
+      "assessment": "A common vendor document/press release is used for multiple processors. This is a model-scoping warning, not proof that the source or specification is incorrect; check per-model applicability."
+    },
+    {
+      "code": "BODY_REPEATED_SKELETON",
+      "severity": "medium",
+      "pages": [
+        "Intel Core i5-12400",
+        "Intel Core i5-12500",
+        "Intel Core i5-12600K",
+        "Intel Core i5-12600KF",
+        "Intel Core i5-13400",
+        "Intel Core i5-13400F",
+        "Intel Core i5-13500",
+        "Intel Core i5-13600K",
+        "Intel Core i5-13600KF",
+        "Intel Core i5-14400",
+        "Intel Core i5-14500",
+        "Intel Core i5-14600",
+        "Intel Core i5-14600K",
+        "Intel Core i5-14600KF",
+        "Intel Core i7-12700K",
+        "Intel Core i7-12700KF"
+      ],
+      "assessment": "Repeated generation-like prose requires model-specific editorial review; no text changes made."
+    },
+    {
+      "code": "EXISTING_IMAGE_UNVERIFIED",
+      "severity": "low",
+      "pages": [
+        "Intel Core i5-12400F",
+        "Intel Core i7-12700K",
+        "Intel Core i7-12700KF"
+      ],
+      "assessment": "Existing image filenames were observed in three infoboxes; server image_model check remains not_checked, and product match and reuse permissions have not been independently verified."
+    },
+    {
+      "code": "SOURCE_FACTS_UNVERIFIED",
+      "severity": "info",
+      "pages": [],
+      "assessment": "Manufacturer specifications and link reachability were not independently reviewed for these 40 items. projection_valid is a structural/display check only."
+    }
+  ]
 }

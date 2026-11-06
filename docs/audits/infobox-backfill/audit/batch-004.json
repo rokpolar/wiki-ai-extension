@@ -2672,7 +2672,7 @@
       "inventory_revision_id": 810,
       "wiki_revision_id": 810,
       "document_status": "production",
-      "status": "projection_consistent",
+      "status": "needs_evidence",
       "manufacturer": "CORSAIR",
       "model": "SF1000 Platinum ATX 3.1",
       "product_id": "psu:corsair:sf1000-platinum-atx-3-1",
@@ -8512,8 +8512,101 @@
     "needs_correction": 33,
     "needs_backfill": 3,
     "non_product": 1,
-    "projection_consistent": 1,
-    "needs_evidence": 2
+    "needs_evidence": 3
   },
-  "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product (get_wiki_page for unclassified)"
+  "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product (get_wiki_page for unclassified)",
+  "audit_statistics": {
+    "audited": 40,
+    "normalized_json_present": 36,
+    "json_parsed": 36,
+    "projections_valid": 36,
+    "product_ids_present": 3,
+    "product_ids_missing": 33,
+    "missing_projection": 3,
+    "non_product": 1,
+    "read_errors": 0,
+    "facts_verified": 0
+  },
+  "review_notes": [
+    {
+      "code": "BACKFILL_IDENTITY_REVIEW",
+      "severity": "high",
+      "pages": [
+        "ARSYLID M24 pro",
+        "Colorful RTX5070 mini",
+        "Colorful iGame RTX5050 Ultra OC 8GB"
+      ],
+      "assessment": "Three pages have no normalized JSON nor source references. Title/infobox name mismatches are review targets, not proof of distinct models. Resolve model/revision/SKU with sourced evidence before any future backfill."
+    },
+    {
+      "code": "MISSING_PRODUCT_ID",
+      "severity": "medium",
+      "pages": [
+        "AMD Ryzen AI 7 450G",
+        "AMD Ryzen AI 7 450GE",
+        "ASROCK B850i Lightning WiFi",
+        "ASRock B650E PG-ITX WiFi",
+        "ASRock B650I Lightning WiFi",
+        "ASRock B760I Lightning WiFi",
+        "ASRock B860I WiFi",
+        "ASRock Phantom Gaming PG-1000PSF",
+        "ASRock Phantom Gaming PG-850PSF",
+        "ASRock Z790I Lightning WiFi",
+        "ASRock Z790 PG-ITX/TB4",
+        "ASRock Z890I Nova WiFi",
+        "ASUS ROG STRIX B650E-I GAMING WIFI",
+        "ASUS ROG STRIX B760-I GAMING WIFI",
+        "ASUS ROG STRIX B850-I GAMING WIFI",
+        "ASUS ROG STRIX B860-I GAMING WIFI",
+        "ASUS ROG STRIX X670E-I GAMING WIFI",
+        "ASUS ROG STRIX X870-I GAMING WIFI",
+        "ASUS ROG STRIX Z790-I GAMING WIFI",
+        "ASUS ROG STRIX Z890-I GAMING WIFI",
+        "ASUS TUF Gaming B850-PLUS WIFI",
+        "Antec SF850X",
+        "Be quiet! SFX Power 3 450W",
+        "CORSAIR SF450 Gold",
+        "CORSAIR SF450 Platinum ATX 2.4",
+        "CORSAIR SF600 Gold",
+        "CORSAIR SF600 Platinum ATX 2.4",
+        "CORSAIR SF750 Platinum ATX 2.4",
+        "Colorful iGame B850I MINI OC V14",
+        "Cooler Master V650 SFX Gold",
+        "Cooler Master V750 SFX Gold",
+        "Cooler Master V850 SFX Gold",
+        "Cooler Master V SFX Gold 750 ATX 3.0"
+      ],
+      "assessment": "Projection read can be structurally valid even when the current Record identity key product_id is absent."
+    },
+    {
+      "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+      "severity": "medium",
+      "pages": [
+        "ARSYLID M24 pro",
+        "ASUS ROG STRIX X870-I GAMING WIFI",
+        "ASUS ROG STRIX Z890-I GAMING WIFI",
+        "Colorful iGame B850I MINI OC V14",
+        "Colorful iGame RTX5050 Ultra OC 8GB"
+      ],
+      "assessment": "Image presence is not evidence of license or reuse rights. This audit did not grant image permissions."
+    },
+    {
+      "code": "EVIDENCE_NEEDS",
+      "severity": "medium",
+      "pages": [
+        "CORSAIR SF1000 Platinum ATX 3.1",
+        "CORSAIR SF750 Platinum ATX 3.1",
+        "CORSAIR SF850 Platinum ATX 3.1"
+      ],
+      "assessment": "Normalized projection and product_id are structurally present, but BODY_CITATION_MISSING requires evidence completion."
+    },
+    {
+      "code": "NON_PRODUCT_CLASSIFICATION",
+      "severity": "low",
+      "pages": [
+        "AutoDocs 연결 테스트"
+      ],
+      "assessment": "Main namespace page uses 인물정보 instead of a product template and serves as a test/document example. Exclude from product backfill."
+    }
+  ]
 }

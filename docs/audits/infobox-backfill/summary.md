@@ -5,8 +5,8 @@
 - Product schema: `2026-10-28.1`; projection contract: `1`
 - Full inventory: **345** namespace-0 pages, allpages continuation exhausted
 - Product-template-bearing pages: **338**; without recognized product template: **7** (not yet classified)
-- Audited: **280/345 (81.16%)**
-- Next entry: manifest index **281**, `NZXT C850 SFX Gold ATX 3.1`
+- Audited: **320/345 (92.75%)**
+- Next entry: manifest index **321**, `TestPSU`
 
 ## Batch 001 (manifest indices 1–40)
 
@@ -126,6 +126,29 @@
 - Combined issue counts through batch 007: {"IMAGE_MISSING":253,"INFOBOX_FORMAT_NORMALIZABLE":189,"INFOBOX_VALUE_NONSTANDARD":269,"SOURCE_LOCATOR_PLACEHOLDER":263,"PRODUCT_ID_MISSING":263,"MISSING_RECOMMENDED_SPEC":255,"BODY_THIN":46,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":21,"NAME_MISMATCH":10,"PROJECTION_MISSING":12,"SOURCE_MISSING":11,"NORMALIZED_DATA_MISSING":12,"PRODUCT_NAME_REQUIRES_REVIEW":7,"BODY_CITATION_MISSING":52,"UNMARKED_TEST_PAGE":2,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":4,"MISSING_MANUFACTURER":8,"BODY_LANGUAGE_MIX":6,"BODY_REPEATED_SKELETON":45,"NON_PRODUCT_PAGE":1,"VERSION_SCOPE_UNCLEAR":8,"REVISION_SCOPE_REVIEW":8,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1,"MEMORY_SUPPORT_SPLIT_SUSPECT":7,"SOURCE_SHARED_ACROSS_MODELS":12}.
 - All inspected pages remain manufacturer-fact-unverified; human review is required before any corrective backfill or wiki publication.
 
+## Batch 008 (manifest indices 281–320)
+
+- 40 namespace-0 pages examined at frozen MediaWiki revisions; **31 production product candidates** and **9 explicitly marked test pages**. All previously audited 280 revisions were rechecked: none changed.
+- Classification: `needs_correction` 31, `non_product` 9 (test-only), `needs_backfill` 0, `read_error` 0, `awaiting_user` 0.
+- All 31 production product pages contain parseable normalized JSON and have `projection_valid=true`. One page, `Noctua NH-L9i-17xx`, has a Product ID (`cpu_cooler:noctua:nh-l9i-17xx`); **30** are missing `identity.product_id`.
+- The nine `Test*` entries are not production products: each has `<!-- sffwiki:filter-test -->` and `|문서 상태=test`. These pages are included in total audit page coverage but excluded from product corrections. They were not edited or deleted.
+- Three revision-scope warnings: `SSUPD MESHROOM D`, `SilverStone ST30SF`, `SilverStone ST45SF`. Hardware revisions mentioned in body prose are not grounds for inferring an independent SKU, product ID, or a page split.
+- Two `INTERNAL_NOTE_EXPOSED` heuristic warnings: `SilverStone Extreme 1000Rz Platinum` and `SilverStone Extreme 850R Platinum`. Context suggests certification/editorial explanatory text; these warnings **may be false positives** and require manual editorial review.
+- A SilverStone manufacturer comparison page is shared among 13 product pages. Model-specific applicability and locator specificity require verification; a shared source alone is not a factual error.
+- Server issue counts: {"MISSING_RECOMMENDED_SPEC":67,"IMAGE_MISSING":30,"SOURCE_LOCATOR_PLACEHOLDER":30,"BODY_CITATION_MISSING":29,"BODY_THIN":27,"INFOBOX_FORMAT_NORMALIZABLE":25,"BODY_REPEATED_SKELETON":16,"SOURCE_SHARED_ACROSS_MODELS":13,"TEST_PAGE":9,"INFOBOX_VALUE_NONSTANDARD":7,"VERSION_SCOPE_UNCLEAR":3,"INTERNAL_NOTE_EXPOSED":2}.
+- Image evidence: 30 missing on production products; `Phanteks T30-120` has an existing image but model-match/rights review was not completed.
+- No manufacturer fact check, external link reachability check, image permission determination, or backfill performed (`facts_verified=false`).
+- Detailed evidence: [batch-008.json](audit/batch-008.json).
+
+## Aggregate through batch 008
+
+- Completed **320 of 345 (92.75%)**; **25** pending.
+- Classified counts: {"needs_correction":294,"needs_backfill":12,"non_product":11,"needs_evidence":3}.
+- Structurally valid normalized projections: **297** (266 previous + 31 current), of which **4** include Product IDs and **293** lack them.
+- Production product pages without normalized projection: **12**. Non-product pages (including test pages): **11**.
+- Combined issue counts: {"IMAGE_MISSING":283,"INFOBOX_FORMAT_NORMALIZABLE":214,"INFOBOX_VALUE_NONSTANDARD":276,"SOURCE_LOCATOR_PLACEHOLDER":293,"PRODUCT_ID_MISSING":293,"MISSING_RECOMMENDED_SPEC":322,"BODY_THIN":73,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":21,"NAME_MISMATCH":10,"PROJECTION_MISSING":12,"SOURCE_MISSING":11,"NORMALIZED_DATA_MISSING":12,"PRODUCT_NAME_REQUIRES_REVIEW":7,"BODY_CITATION_MISSING":81,"UNMARKED_TEST_PAGE":2,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":4,"MISSING_MANUFACTURER":8,"BODY_LANGUAGE_MIX":6,"BODY_REPEATED_SKELETON":61,"NON_PRODUCT_PAGE":1,"VERSION_SCOPE_UNCLEAR":11,"REVISION_SCOPE_REVIEW":11,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1,"MEMORY_SUPPORT_SPLIT_SUSPECT":7,"SOURCE_SHARED_ACROSS_MODELS":25,"INTERNAL_NOTE_EXPOSED":2,"TEST_PAGE":9,"NON_PRODUCT_TEST_PAGE":9}.
+- All observed product facts remain externally unverified; structural validation is not a substitute for manufacturer-source verification.
+
 ## Subsequent batches
 
-Resume from `manifest.json` index **281** (`NZXT C850 SFX Gold ATX 3.1`). Process at most 40 pending documents per run, rechecking previously audited revisions. The tracked branch is `docs/infobox-audit-2026-11`; wiki editing, publication and backfill are prohibited in `AUDIT_ONLY` mode.
+Resume from `manifest.json` index **321** (`TestPSU`). Process the remaining 25 pending documents at most 40 per run. Confirm explicit test-page markers for test items, recheck prior revisions and keep `AUDIT_ONLY` (no SFFWiki edits, publishing, image uploads, or backfill).

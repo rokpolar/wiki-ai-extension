@@ -1,0 +1,47 @@
+# SFFWiki 정규화/Backfill 후속 작업 (Phase 1)
+
+- 기준 전수조사: `docs/infobox-audit-2026-11` / `345/345` 문서
+- 작업 브랜치: `docs/infobox-remediation-2026-11`
+- 실행일: 2026-11-07 (Asia/Seoul)
+- 단계: `SOURCE_AND_IDENTITY_PREFLIGHT`
+- SFFWiki 실제 문서 수정/게시: **0건**
+- Product Record 생성/변경: **0건**
+- 이미지 업로드/리다이렉트: **0건**
+- GitHub 작업 기록만 새 브랜치에 커밋함
+
+## 이번 실행에서 완료한 사항
+
+1. **중복 모델 검토:** `인텔 코어 Ultra7 270K Plus` (rev 175)와 `Intel Core Ultra 7 270K Plus` (rev 395)는 공식 Intel SKU 245692 / Core Ultra 7 270K Plus를 가리키는 것으로 판단된다. 24코어·24스레드, P-코어 기본 3.7 GHz, 최대 5.5 GHz, L3 36 MB가 같다. 구문서의 '125-250W'는 별도 제품이 아니라 기본 전력 125 W와 최대 터보 전력 250 W를 하나로 표현한 것이다. 영문 문서를 기준 문서로 권장하되, 구문서는 고유 서술·사진 출처 검토 및 적절한 편집 절차 후 리다이렉트 후보로 처리한다. **실제 병합/리다이렉트는 하지 않았다.**
+2. **14개 Backfill 대상 파싱 테스트:** `dry_run_infobox_migration` 14회, 해당 리비전별 검사 완료, 쓰기 없음. 주의: 자동으로 파싱한 치수의 W/D/H 축은 `확인 필요`로 기록되며 모델별 조건/버전을 확인하기 전에는 제품 사양으로 확정하지 않는다.
+3. **저장된 기존 Record 재발견:** `FormD T1 V2.1` (`case:formd:t1-v2-1`)과 ZOTAC RTX 4080 SUPER Trinity Black (`gpu:zotac:geforce-rtx-4080-super-trinity-black-edition-16gb`)에는 기존 Product Record가 이미 있다. 둘 다 `record_saved`, private Draft는 0건. `normalize_product_record` 재검증에 오류는 없고 필요한 선택 항목은 누락으로 남아 있다. 같은 제품에 대한 새 Record나 중복 Product ID를 생성하지 말 것.
+4. **302개 Product ID 보완 대상의 실체 확인 시작:** 위키에 삽입된 정규화 JSON에 `identity.product_id`가 없는 302개 문서를 `product-id-queue.json`에 등록했다. 첫 20개 문서를 `get_product_draft_status(wiki_title=...)`로 조회한 결과, **20/20 모두 기존 게시 이력(document_publications)의 Product ID가 복구되었고 게시 리비전이 조사 기준 리비전과 일치**했다. 따라서 이 20개는 '신규 ID 발급'이 아니라 '이미 게시된 ID와 위키 정규화 투영 데이터의 연결 복구' 대상이다. 나머지 282개는 미조회이며 동일하다고 가정하지 않는다.
+
+## 중대한 조건/불일치
+
+- **LIAN LI DAN B4-mATX:** 위키 인포박스 CPU 쿨러 높이 168 mm vs. 제조사 상세 제품 사양 165 mm(측면 팬 브래킷 장착 시 159 mm). 출시 발표 문구에서는 162 mm로 서술된다. 세 수치를 임의로 병합하거나 보편 사양으로 사용하지 말 것. [공식 제품](https://lian-li.com/product/b4-matx/) / [공식 출시 발표](https://lian-li.com/lian-li-unveils-b4-matx/)
+- **DAN C4-SFX:** 위키 기존 치수 246 × 166 × 340 mm / 13.88 L는 제조사 C4-SFX V2에 해당한다. 제조사 기록의 V1은 253 × 166 × 350 mm / 14.70 L다. [DAN 공식 사양](https://www.dan-cases.com/c4sfx_spec.html)
+- **Fractal Ridge:** 초기 라이저가 포함된 SKU `FD-C-RID1N-01/-02`와 수정형 `-11/-12`의 PCIe 4.0 라이저 차이를 출처와 함께 구분한다. [공식 지원 문서](https://support.fractal-design.com/support/solutions/articles/4000188965-ridge)
+- **FormD T1 V2.1:** 기존 저장 Record의 근거와 현재 V2.5 공식 페이지를 구분한다. 새로운 V2.5 사양을 V2.1 Sandwich에 복사하지 않는다. [버전별 공식 매뉴얼 목록](https://formdworks.com/pages/t1-user-manuals)
+- **Fractal North:** Mesh/TG 패널 및 GPU/팬/라디에이터에 따른 호환 조건을 구분한다. [제조사 소개](https://www.fractal-design.com/ko/news/introducing-north/)
+- **G.SKILL Z5i:** 공식 모델 번호 `Z5i`, Part No. `GC-MKGW1-Z5I`와 GPU 330 mm / HDD 장착 시 230 mm 조건 확인. [공식 사양](https://www.gskill.com/specification/365/368/1624267006/Z5i-Mini-ITX-Case-Specification)
+- **NVIDIA RTX PRO 5000 Blackwell:** 48 GB 모델의 이름·사양은 공식 자료로 대조 가능하나, 별도 72 GB 문서에 48 GB 값을 섞지 않는다. [공식 제품 페이지](https://www.nvidia.com/ko-kr/products/workstations/professional-desktop-gpus/rtx-pro-5000/)
+- **ZOTAC RTX 4080 SUPER:** 기존 Record의 SKU `ZT-D40820D-10P`, 16 GB GDDR6X / 2.5슬롯 / 320 W 등은 [제조사 모델 페이지](https://www.zotac.com/kr/product/graphics_card/zotac-gaming-geforce-rtx-4080-super-trinity-black-edition-16gb-gddr6x)와 일치한다. SFFWiki 서버의 `fetch_source_url`은 HTTP 468 `remote_block`이었지만, 별도 웹 조회에서는 근거가 확보되었다. 기존 Record를 재사용한다.
+
+## 302건 문제의 해석
+
+- `PRODUCT_ID_MISSING`은 **위키 인포박스의 정규화 JSON 투영 내부에 ID가 없다는 사실**을 가리킨다. 서버의 다른 저장소에 Product ID가 전혀 없다는 뜻은 아니다.
+- `backend/app/products/wiki_record.py`의 읽기 경로는 유효한 투영의 `identity`와 호출자 identity를 조합하므로, 투영에 없는 `product_id`를 별도 게시 이력에서 자동 복구하지 않는다. `backend/app/plugin/workflow.py`의 `get_product_draft_status`는 `document_publications`을 조회한다.
+- 첫 20개는 게시 이력과 최신 조사 리비전이 일치하며 이미 발급된 ID 20개가 서로 다르다.
+- 나머지 282건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
+
+## 다음 체크포인트
+
+- 14개 대상의 작업 큐: [queue.json](queue.json). 단순 파싱과 전체 사실 검증을 구분한다.
+- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 20건 대조 완료, 잔여 282건.
+- 이어서 `product-id-queue.json` 그룹 2, queue index **21–40** (`AMD Ryzen 5 1600`부터) 조회. 게시 이력/제품 Record/문서 revision을 비교하여 실제 미발급 ID와 투영 누락을 구분한다.
+- 새 제품 Record를 생성하기 전 해당 제목의 `get_product_draft_status` 및 `find_matching_product_page` 확인. 검증된 ID를 사용할 때도 최신 문서 revision을 다시 읽고 출처 충돌을 확인한다.
+- 이 단계에서는 모든 위키 쓰기를 보류한다. 게시 가능한 개별 수정안을 만들 경우 준비→검증→제출 절차와 사용자/호스트 승인 규칙을 따른다.
+
+## 한계
+
+외부 링크 확인 및 특정 모델 사양 대조는 일부 제품부터 수행한 상태이다. 14개 전 제품의 모든 선택 사양과 이미지 저작권은 검증되지 않았다. `normalize_product_record` 통과는 구조적 검증이며 공개 위키에 반영된 결과가 아니다.

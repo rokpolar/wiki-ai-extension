@@ -76,6 +76,17 @@ def preparation(principal, preparation_id):
     return json.loads(row[0])
 
 
+def has_preparation(principal, run_key, page_title):
+    with store.connect() as conn:
+        return bool(
+            conn.execute(
+                "SELECT 1 FROM document_preparations WHERE account_id=? AND wiki_id=? "
+                "AND run_key=? AND title_key=?",
+                (principal.account_id, principal.wiki_id, run_key, title_key(page_title)),
+            ).fetchone()
+        )
+
+
 def save_preparation(principal, payload):
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")

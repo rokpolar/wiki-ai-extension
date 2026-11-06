@@ -82,3 +82,48 @@ def test_time_window_limits_calls(tmp_path):
 
 def test_empty_selection_is_reported():
     assert report.summarize([]) == {"calls": 0}
+
+
+def test_summary_counts_retries_codes_revisions_and_follow_up():
+    calls = [
+        dict(
+            ts="2026-11-05T00:01:00+00:00",
+            tool="prepare_document",
+            arguments={"run_key": "r"},
+            ms=1,
+            status=200,
+            response="{}",
+            error_code="wiki_revision_conflict",
+        ),
+        dict(
+            ts="2026-11-05T00:01:01+00:00",
+            tool="prepare_document",
+            arguments={"run_key": "r"},
+            ms=1,
+            status=200,
+            response="{}",
+        ),
+    ]
+    summary = report.summarize(calls)
+    assert summary["retries"] == 1
+    assert summary["failure_codes"] == {"wiki_revision_conflict": 1}
+    assert summary["workers"] == ["unknown"]
+    assert summary["revisions"] == []
+    assert "prepare_document" in summary["follow_up"][0]
+    published = dict(
+        calls[1],
+        tool="submit_document",
+        arguments={},
+        response='{"revision_id": 723}',
+        ts="2026-11-05T00:01:02+00:00",
+    )
+    summary = report.summarize([*calls, published])
+    assert summary["revisions"] == [723]
+    assert summary["follow_up"] == []
+
+
+def test_worker_comes_from_the_log_and_never_fails_without_it(tmp_path):
+    row = _call("01:00", "get_profile")
+    row["client_id"] = "chatgpt"
+    calls = report.read_calls(_log(tmp_path, [row, _call("02:00", "get_profile")]))
+    assert report.summarize(calls)["workers"] == ["chatgpt", "unknown"]

@@ -267,3 +267,17 @@ MediaWiki 내부 호출 수는 수집 계측에 포함되지 않으며 추정하
   확정한다. 소유권을 잃은 요청은 `image_upload_lease_lost`로 끝나고 아무것도 기록하지 않는다.
 
 이 절은 로컬 테스트와 Mock MediaWiki로 검증했다. 운영 Wiki와 운영 DB에는 적용하지 않았다.
+
+## 작업 식별과 재처리
+
+이미지 작업은 계정·위키·소유자·대상 문서로 구분합니다. 같은 `product_id`라도 문서가 다르면 합치지 않습니다. V1·V2 사진이 섞이고 진행 중인 준비 기록이 끊기기 때문입니다.
+
+`prepare_document`는 새 제목에 제조사와 모델이 있으면 기존 제품 문서를 먼저 찾습니다. 다른 제목으로 이미 있거나 후보가 여럿이면 `prepared=false`, `error_code=existing_page_title_differs`를 돌려주고 이미지 작업을 만들지 않습니다. 조회가 실패하거나 불완전하면 `warnings`에 `duplicate_check_incomplete`를 남기고 진행합니다.
+
+기존의 버려진 제목 기준 작업은 `python -m app.cli.image_job_repair`로 확인합니다. 기본은 미리보기입니다. `--apply`는 `merged_into`만 설정하고 삭제하지 않습니다. 양쪽 모두 후보가 있으면 보류합니다.
+
+`search.pending_stages`는 끝나지 않은 단계를, `search.stage_failures`는 단계별 실패 URL과 사유를 보여 줍니다. 일시적 실패(`source_unavailable`, 429, 5xx)와 예산 초과(`budget_limited`)는 미완료이고, 404·410은 확정된 결과로 봅니다. `retry_image_job`은 기록된 URL을 다시 시도합니다. 같은 URL을 다시 받으면 파일 변경을 확인하기 위해 재검사합니다.
+
+`pending`은 처리 worker의 대기 상태가 아닙니다. 작업은 모델의 도구 호출이나 운영자 CLI로만 진행됩니다.
+
+`get_image_job`의 `assessment`는 파일 존재, 모델 일치, 품질, 라이선스, 업로드 허가, 저작자 표시를 나눠 보여 줍니다. 한 항목의 통과가 다른 항목을 보장하지 않습니다.

@@ -16,6 +16,8 @@ from app.core.config import settings
 _GAP_SEC = 60
 _PREPARATION_ID = re.compile(r"preparation_id\W+([A-Za-z0-9_-]+)")
 _FIELD = r"{}\W+([a-z_]+)"
+_REVISION = re.compile(r"revision_id\W+([1-9][0-9]*)")
+_SETTLED_TOOLS = {"submit_document", "get_document_submission", "submit_product"}
 
 
 def _tool_call(record):
@@ -37,6 +39,7 @@ def _tool_call(record):
         "arguments": params.get("arguments") or {},
         "ms": float(record.get("ms") or 0),
         "status": record.get("status"),
+        "worker_id": record.get("client_id") or "unknown",
         "response": text,
         **found,
     }
@@ -95,8 +98,28 @@ def summarize(calls):
         for left, right in zip(calls, calls[1:], strict=False)
         if (gap := _seconds(right["ts"]) - _seconds(left["ts"])) >= _GAP_SEC
     ]
+    seen = Counter(
+        (call["tool"], json.dumps(call["arguments"], sort_keys=True, ensure_ascii=False))
+        for call in calls
+    )
+    revisions = sorted(
+        {
+            int(found)
+            for call in calls
+            if call["tool"] in _SETTLED_TOOLS
+            for found in _REVISION.findall(call["response"])
+        }
+    )
+    last = calls[-1]
     return {
         "calls": len(calls),
+        "workers": sorted({call.get("worker_id", "unknown") for call in calls}),
+        "retries": sum(count - 1 for count in seen.values()),
+        "failure_codes": dict(
+            Counter(call["error_code"] for call in calls if call.get("error_code")).most_common()
+        ),
+        "revisions": revisions,
+        "follow_up": [] if revisions else [f"no revision recorded; last tool {last['tool']}"],
         "started": calls[0]["ts"],
         "finished": calls[-1]["ts"],
         "wall_seconds": round(_seconds(calls[-1]["ts"]) - _seconds(calls[0]["ts"])),

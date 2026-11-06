@@ -269,7 +269,7 @@ def finish(owner, item_id, run_id, outcome, draft_id="", product_id=""):
                 if (
                     draft["status"] != "preview_verified"
                     or result.get("content_hash") != draft["content_hash"]
-                    or hashlib.sha256(draft["wikitext"].encode()).hexdigest()
+                    or hashlib.sha256(draft["wikitext"].strip().encode()).hexdigest()
                     != draft["content_hash"]
                 ):
                     raise queue.QueueError("최신 Draft의 Preview 완료 기록이 필요합니다.")

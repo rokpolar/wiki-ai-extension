@@ -16,6 +16,7 @@ from app.plugin import store
 from app.plugin.drafts import content_hash
 from app.policy.validate import validate_draft
 from app.products import page_identity
+from app.products.dimensions import axis_problem
 from app.products.format_contract import rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
 from app.products.normalize import canonical_product_id, identity_key
@@ -948,6 +949,18 @@ def validate(
         errors.extend(e)
         questions.extend(q)
         warnings.extend(w)
+        size = axis_problem(
+            category, {str(p.name).strip(): str(p.value).strip() for p in node.params}
+        )
+        if size:
+            old_box = old_boxes[0][0] if len(old_boxes) == 1 else None
+            kept = (
+                old_box is not None
+                and old_box.has("크기")
+                and (str(old_box.get("크기").value).strip() == size["value"])
+            )
+            target = errors if size["kind"] == "fixed_axis" and not kept else warnings
+            target.append(issue("dimension_axis_invalid", size["message"], field="크기"))
         if record and not page_identity.title_names_product(title, record):
             identity_resolution = _resolve_title(
                 title, record, snapshot, before, category, owner, title_decision

@@ -235,7 +235,627 @@
       "page_kind": "unclassified"
     }
   ],
-  "audited": [],
+  "audited": [
+    {
+      "index": 321,
+      "page_id": 52,
+      "page_title": "TestPSU",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 340,
+      "page_kind": "test",
+      "wiki_revision_id": 340,
+      "document_status": "test",
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "explicit_test_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "field": "status",
+          "severity": "info",
+          "evidence": "테스트 표시가 있는 문서",
+          "recommended_action": "삭제하지 않고 별도 정리 목록에서 처리한다.",
+          "source": "server_audit",
+          "fingerprint": "6e08572ecb749eb7"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "field": "document_status",
+          "severity": "info",
+          "evidence": "Wikitext has explicit filter-test marker and document status=test. Product backfill excluded.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 322,
+      "page_id": 55,
+      "page_title": "TestSSD",
+      "category": "ssd",
+      "template": "SSD",
+      "inventory_revision_id": 342,
+      "page_kind": "test",
+      "wiki_revision_id": 342,
+      "document_status": "test",
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "explicit_test_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "field": "status",
+          "severity": "info",
+          "evidence": "테스트 표시가 있는 문서",
+          "recommended_action": "삭제하지 않고 별도 정리 목록에서 처리한다.",
+          "source": "server_audit",
+          "fingerprint": "88521a528059fae1"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "field": "document_status",
+          "severity": "info",
+          "evidence": "Wikitext has explicit filter-test marker and document status=test. Product backfill excluded.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 323,
+      "page_id": 60,
+      "page_title": "TestTabletPC",
+      "category": "tablet_pc",
+      "template": "TabletPC",
+      "inventory_revision_id": 347,
+      "page_kind": "test",
+      "wiki_revision_id": 347,
+      "document_status": "test",
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "explicit_test_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "field": "status",
+          "severity": "info",
+          "evidence": "테스트 표시가 있는 문서",
+          "recommended_action": "삭제하지 않고 별도 정리 목록에서 처리한다.",
+          "source": "server_audit",
+          "fingerprint": "a1956f5a78878680"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "field": "document_status",
+          "severity": "info",
+          "evidence": "Wikitext has explicit filter-test marker and document status=test. Product backfill excluded.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 324,
+      "page_id": 42,
+      "page_title": "Testcpu2",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 331,
+      "page_kind": "test",
+      "wiki_revision_id": 331,
+      "document_status": "test",
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "explicit_test_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "field": "status",
+          "severity": "info",
+          "evidence": "테스트 표시가 있는 문서",
+          "recommended_action": "삭제하지 않고 별도 정리 목록에서 처리한다.",
+          "source": "server_audit",
+          "fingerprint": "3a82ac5be24ab24b"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "field": "document_status",
+          "severity": "info",
+          "evidence": "Wikitext has explicit filter-test marker and document status=test. Product backfill excluded.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 325,
+      "page_id": 61,
+      "page_title": "Test잡템",
+      "category": "accessory",
+      "template": "잡템",
+      "inventory_revision_id": 348,
+      "page_kind": "test",
+      "wiki_revision_id": 348,
+      "document_status": "test",
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "explicit_test_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "field": "status",
+          "severity": "info",
+          "evidence": "테스트 표시가 있는 문서",
+          "recommended_action": "삭제하지 않고 별도 정리 목록에서 처리한다.",
+          "source": "server_audit",
+          "fingerprint": "e355eeb37549ebf4"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "field": "document_status",
+          "severity": "info",
+          "evidence": "Wikitext has explicit filter-test marker and document status=test. Product backfill excluded.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 326,
+      "page_id": 146,
+      "page_title": "Thermalright AXP90-X36",
+      "category": "cpu_cooler",
+      "template": "CPU쿨러",
+      "inventory_revision_id": 811,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 811,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermalright",
+      "model": "AXP90-X36",
+      "product_id": "cpu_cooler:thermalright:axp90-x36",
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "1ce198f98f362f800bcc4bfa2bce0f3db13dc0285b474e4eb9999a2876d70d89",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "thermalright-axp90-x36-20261106",
+          "kind": "official",
+          "url": "https://www.thermalright.com/product/axp90-x36/",
+          "checked_at": "2026-11-06",
+          "locator": "Thermalright official X36 heatsink/fan specs",
+          "applies_to": {
+            "model": "AXP90-X36"
+          },
+          "read_method": "browser",
+          "read_status": "client_reported"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "93ded69ce7070e0a"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "5c4661a70b9c4b29"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "높이",
+          "severity": "low",
+          "evidence": "'전체 36 mm': 값과 단위를 확인하세요: '전체 36 mm'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "a0e891f16cc9526d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "권장 사양 rated_tdp이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "34fb7a820069231a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "라디에이터크기",
+          "severity": "low",
+          "evidence": "권장 사양 radiator_size이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "7deb6b75fb6699e2"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "low",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "ce3a82bb16fa1f8b"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "3f278a389a2532aa"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "9171bbfe19cf4dfd"
+        }
+      ]
+    },
+    {
+      "index": 327,
+      "page_id": 145,
+      "page_title": "Thermalright AXP90-X47",
+      "category": "cpu_cooler",
+      "template": "CPU쿨러",
+      "inventory_revision_id": 818,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 818,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermalright",
+      "model": "AXP90-X47",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "594a9f2b7d578b05341556702631a8f8fb2b159317ae107a12ac9d67dff09334",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "thermalright-axp90x47-spec-20261106",
+          "kind": "official",
+          "url": "https://www.thermalright.com/product/axp90-x47/",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "AXP90-X47"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "techpowerup-axp90x47-release-20261106",
+          "kind": "review",
+          "url": "https://www.techpowerup.com/280444/thermalright-rolls-out-the-47mm-tall-axp90-x47-low-profile-cpu-cooler",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "AXP90-X47"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "b1d5f4e3b22370f5"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "3cc472c42efc1c15"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "높이",
+          "severity": "low",
+          "evidence": "'전체 47 mm': 값과 단위를 확인하세요: '전체 47 mm'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "d9bfcbf41d60ea6d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "권장 사양 rated_tdp이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "3120554c2a1f4945"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "라디에이터크기",
+          "severity": "low",
+          "evidence": "권장 사양 radiator_size이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "73196dca99e97232"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "low",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "12079c7a19fec04c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "2b38b8624c990fbe"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e26e105fbb940b06"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 328,
+      "page_id": 152,
+      "page_title": "Thermalright AXP90-X47 FULL",
+      "category": "cpu_cooler",
+      "template": "CPU쿨러",
+      "inventory_revision_id": 808,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 808,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermalright",
+      "model": "AXP90-X47 FULL",
+      "product_id": "cpu_cooler:thermalright:axp90-x47-full",
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "42ae176bac3ff65ad642a0e0e3eff3ed668873a1f8d3c80b7144de37a0cd9739",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "thermalright-axp90-x47-full-20261106",
+          "kind": "official",
+          "url": "https://www.thermalright.com/product/axp90-x47-full/",
+          "checked_at": "2026-11-06",
+          "locator": "AXP90-X47 FULL: Description > Heatsink Specifications / TL-9015R FAN Spec; Intel/AMD socket list",
+          "applies_to": {
+            "model": "AXP90-X47 FULL"
+          },
+          "read_method": "browser",
+          "read_status": "client_reported"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "147fb27fa51da67f"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "AXP90-X47-FULL-1 e206adfccdf8.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": true, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "218d43d6c3ad5446"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "높이",
+          "severity": "low",
+          "evidence": "'전체 47 mm': 값과 단위를 확인하세요: '전체 47 mm'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "7376c0439f3bf04c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "권장 사양 rated_tdp이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "6ee606f804e6f0d5"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "라디에이터크기",
+          "severity": "low",
+          "evidence": "권장 사양 radiator_size이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "1a6a5ea00f581392"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "low",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "0e57e2a3e0a79430"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "736ce3945df81bec"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "bcf7ce8f65d54cd9"
+        }
+      ]
+    }
+  ],
   "read_errors": [],
   "server_audit": {
     "run_id": "audit-20261106T171146Z-55c76b15",
@@ -2507,21 +3127,31 @@
       }
     ]
   },
-  "detail_count": 0,
-  "status_counts": {},
+  "detail_count": 8,
+  "status_counts": {
+    "non_product": 5,
+    "needs_correction": 3
+  },
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; non-product/test status via get_wiki_page; compare legacy model names against existing projection read-only. Manufacturer facts/link reachability not independently reverified.",
   "audit_statistics": {
-    "audited": 0,
-    "normalized_json_present": 0,
-    "json_parsed": 0,
-    "projection_valid": 0,
-    "product_ids_present": 0,
-    "product_ids_missing": 0,
+    "audited": 8,
+    "normalized_json_present": 3,
+    "json_parsed": 3,
+    "projection_valid": 3,
+    "product_ids_present": 2,
+    "product_ids_missing": 1,
     "missing_projection": 0,
-    "non_product": 0,
+    "non_product": 5,
     "read_errors": 0,
     "facts_verified": 0,
-    "category_mix": {}
+    "category_mix": {
+      "psu": 1,
+      "ssd": 1,
+      "tablet_pc": 1,
+      "cpu": 1,
+      "accessory": 1,
+      "cpu_cooler": 3
+    }
   },
   "review_notes": []
 }

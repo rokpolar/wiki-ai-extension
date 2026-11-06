@@ -2,7 +2,7 @@
   "batch_id": "batch-004",
   "batch_number": 4,
   "mode": "AUDIT_ONLY",
-  "stage": "detail_in_progress",
+  "stage": "detail_complete",
   "product_schema_version": "2026-10-28.1",
   "range": {
     "start_index": 121,
@@ -3170,6 +3170,1157 @@
           "code": "PRODUCT_ID_MISSING",
           "field": "identity.product_id",
           "evidence": "현재 Record에서 필요한 제품 ID 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 151,
+      "page_id": 442,
+      "page_title": "CORSAIR SF750 Platinum ATX 2.4",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 773,
+      "wiki_revision_id": 773,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "CORSAIR",
+      "model": "SF750 Platinum ATX 2.4",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "5f5ac111ef22958ee14092c77ae3789482a03200c54606707709cd21aa20aec3",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.corsair.com/ww/en/p/psu/cp-9020186-kr/sf-series-sf750-750-watt-80-plus-platinum-certified-high-performance-sfx-psu-kr-cp-9020186-kr",
+          "applies_to": {
+            "model": "SF750 Platinum ATX 2.4"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "791e2341365e1daa",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 467자",
+          "fingerprint": "ff84bad52aafd9c1",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "814816a47a05bffb",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "fingerprint": "acb0d6a3d25f7b72",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "6e10b22cfc47f301",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Record product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 152,
+      "page_id": 141,
+      "page_title": "CORSAIR SF750 Platinum ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 809,
+      "wiki_revision_id": 809,
+      "document_status": "production",
+      "status": "needs_evidence",
+      "manufacturer": "CORSAIR",
+      "model": "SF750 Platinum ATX 3.1",
+      "product_id": "psu:corsair:sf750-platinum-atx-3-1",
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "724d9a25f422b728bc1e0dfcae797045022b1441abf4da2d0f63e20b53fcf9e8",
+        "facts_verified": false
+      },
+      "source_count": 3,
+      "sources": [
+        {
+          "source_id": "corsair-2024-guide",
+          "kind": "official",
+          "url": "https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/",
+          "applies_to": {
+            "model": "SF750 Platinum ATX 3.1"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "corsair-sf750-product",
+          "kind": "official",
+          "url": "https://www.corsair.com/us/en/p/psu/CP-9020284-NA/sf-series-sf750-fully-modular-80-plus-platinum-sfx-power-supply-cp-9020284-na",
+          "applies_to": {
+            "model": "SF750 Platinum ATX 3.1"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "sf750-2024-dimensions-db-20261106",
+          "kind": "database",
+          "url": "https://arkivo.dev/power-supplies/corsair-sf750-2024",
+          "applies_to": {
+            "model": "SF750 Platinum ATX 3.1"
+          },
+          "locator": "Dimensions and weight: 125 mm wide, 63.5 mm tall, 100 mm deep; 2024 SF750 model"
+        }
+      ],
+      "field_count": 9,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "c515d3a4e946e8f2",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "969e837ea8a13dcd",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀 1개, EPS/ATX12V 8핀(4+4) 2개, PCIe 8핀(6+2) 2개, 12V-2x6(12VHPWR) 12+4핀 1개, SATA 8개, PATA 3개': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "0ff24b17d4525080",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        }
+      ]
+    },
+    {
+      "index": 153,
+      "page_id": 143,
+      "page_title": "CORSAIR SF850 Platinum ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 807,
+      "wiki_revision_id": 807,
+      "document_status": "production",
+      "status": "needs_evidence",
+      "manufacturer": "CORSAIR",
+      "model": "SF850 Platinum ATX 3.1",
+      "product_id": "psu:corsair:sf850-platinum-atx-3-1",
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "8a4039cbec7dbebcf695439f9d524343e02f38e57069d6c0689cd52eaa3bf655",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "corsair-sf850-official-20261106",
+          "kind": "official",
+          "url": "https://www.corsair.com/us/en/p/psu/cp-9020256-na/sf-series-sf850-fully-modular-80-plus-platinum-sfx-power-supply-cp-9020256-na",
+          "applies_to": {
+            "model": "SF850 Platinum ATX 3.1"
+          },
+          "locator": "Official Tech Specs and Cable Listing; SKU CP-9020256-NA"
+        },
+        {
+          "source_id": "corsair-sf-series-2024-guide",
+          "kind": "official",
+          "url": "https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/",
+          "applies_to": {
+            "model": "SF850 Platinum ATX 3.1"
+          },
+          "locator": "2024 SF series technical specs; size, modularity, fan, efficiency"
+        }
+      ],
+      "field_count": 9,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "4b6d31d2b7e3462b",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "4258f727b0b84be1",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀 ×1, EPS/ATX12V 8핀(4+4) ×2, PCIe 8핀(6+2) ×3, 12V-2x6(12+4핀) ×1, SATA ×8, PATA ×3': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "86039bff30452df5",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        }
+      ]
+    },
+    {
+      "index": 154,
+      "page_id": 44,
+      "page_title": "Colorful RTX5070 mini",
+      "category": "gpu",
+      "template": "GPU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 77,
+      "wiki_revision_id": 77,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": "GeForce RTX 5070",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "boost_clock",
+          "raw_value": "2325MHz (Base) / 2557MHz (Boost)"
+        },
+        {
+          "field": "cores",
+          "raw_value": "6144"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_EMPTY",
+          "field": "body",
+          "severity": "high",
+          "evidence": "본문 0자",
+          "fingerprint": "3f683aebcf2edb3a",
+          "recommended_action": "제품을 확인한 뒤 출처가 있는 본문을 작성한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "8f9ae9e03eca6f6d",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어 수', '메모리 버스', 'TDP', '권장 파워']",
+          "fingerprint": "edc543009d8cc21f",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리",
+          "severity": "low",
+          "evidence": "'12GB': 메모리 용량과 종류를 한 값으로 합치지 않습니다. 예: 16 GB GDDR6X",
+          "fingerprint": "26a000a4a433fac1",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "크기",
+          "severity": "low",
+          "evidence": "'180 * 123 * 39.8mm': 길이, 높이, 두께, 슬롯을 서로 바꾸거나 빠뜨린 숫자를 추정하지 않습니다.",
+          "fingerprint": "ca9177acb3c8f707",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "클럭",
+          "severity": "low",
+          "evidence": "'2325MHz (Base) / 2557MHz (Boost)': 값과 단위를 확인하세요: '2325MHz (Base) / 2557MHz (Boost)'",
+          "fingerprint": "d685231cab379510",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_CORE_SPEC",
+          "field": "칩셋명",
+          "severity": "high",
+          "evidence": "핵심 사양 chipset이 비어 있음",
+          "fingerprint": "99cbcaf1abfe1e55",
+          "recommended_action": "해당 모델의 출처를 찾아 핵심 사양을 채운다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_CORE_SPEC",
+          "field": "칩셋제조사",
+          "severity": "high",
+          "evidence": "핵심 사양 chipset_vendor이 비어 있음",
+          "fingerprint": "1013bf40638894af",
+          "recommended_action": "해당 모델의 출처를 찾아 핵심 사양을 채운다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_MANUFACTURER",
+          "field": "제조사",
+          "severity": "high",
+          "evidence": "제조사 칸이 비어 있음",
+          "fingerprint": "f4be684ee58979cc",
+          "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "인터페이스",
+          "severity": "low",
+          "evidence": "권장 사양 interface이 비어 있음",
+          "fingerprint": "7ff1ee6eb00eec02",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "247578298f028493",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "4d4be69db250cd9c",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "high",
+          "evidence": "제목 'Colorful RTX5070 mini', 이름 'GeForce RTX 5070'",
+          "fingerprint": "e62d5e918af55045",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "fingerprint": "852878019d671651",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "fingerprint": "31b86be986378076",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "evidence": "정규화 JSON 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "field": "이름",
+          "evidence": "Colorful RTX5070 mini vs GeForce RTX 5070",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 155,
+      "page_id": 99,
+      "page_title": "Colorful iGame B850I MINI OC V14",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 596,
+      "wiki_revision_id": 596,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Colorful",
+      "model": "iGame B850I MINI OC V14",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "e775a4f980b09822ce8537ff1f3ef187c63a8200facb5e96f42fc4d9c4e1ff1f",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "official-igameb850iminiocv14",
+          "kind": "official",
+          "url": "https://www.colorful.cn/home/product?id=6abf96ee-c349-43c1-9088-4c30b7065432&mid=84",
+          "applies_to": {
+            "model": "iGame B850I MINI OC V14"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "colorful-june-launch",
+          "kind": "review",
+          "url": "https://www.ithome.com/0/962/957.htm",
+          "applies_to": {
+            "model": "iGame B850I MINI OC V14"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_LANGUAGE_MIX",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "언어 혼합 표현 ['之家']",
+          "fingerprint": "4c419299f66ced82",
+          "recommended_action": "언어가 섞인 표현과 기술 용어를 한국어로 바로잡는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "7399.jpg",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "fingerprint": "b5288d607b692747",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일', '가격']",
+          "fingerprint": "ec15f6efb3d4a266",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "fingerprint": "40943bfcbd08b344",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Record product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 156,
+      "page_id": 96,
+      "page_title": "Colorful iGame RTX5050 Ultra OC 8GB",
+      "category": "gpu",
+      "template": "GPU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 185,
+      "wiki_revision_id": 185,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": "iGame",
+      "model": "iGame GeForce RTX 5050 Ultra W OC 8GB",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "boost_clock",
+          "raw_value": "2317 MHz - 2647 MHz"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_LANGUAGE_MIX",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "언어 혼합 표현 ['涂鸦', '嘻哈散热器']",
+          "fingerprint": "21cf219bf0820817",
+          "recommended_action": "언어가 섞인 표현과 기술 용어를 한국어로 바로잡는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 507자",
+          "fingerprint": "9b7cf0abac9771bb",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "7359.jpg",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "fingerprint": "b0bd815ea465019a",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['권장 파워']",
+          "fingerprint": "f91f3339da71e41a",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리",
+          "severity": "low",
+          "evidence": "'8 GB': 메모리 용량과 종류를 한 값으로 합치지 않습니다. 예: 16 GB GDDR6X",
+          "fingerprint": "a8e0e593badf0730",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "크기",
+          "severity": "low",
+          "evidence": "'314*135.2*50.4mm (with bracket), 300.5*120*50mm (without bracket)': 길이, 높이, 두께, 슬롯을 서로 바꾸거나 빠뜨린 숫자를 추정하지 않습니다.",
+          "fingerprint": "6ea386addd36549c",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "클럭",
+          "severity": "low",
+          "evidence": "'2317 MHz - 2647 MHz': 값과 단위를 확인하세요: '2317 MHz - 2647 MHz'",
+          "fingerprint": "935c6dcb9db6cff2",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_CORE_SPEC",
+          "field": "칩셋명",
+          "severity": "high",
+          "evidence": "핵심 사양 chipset이 비어 있음",
+          "fingerprint": "7503e990aa6dfdc1",
+          "recommended_action": "해당 모델의 출처를 찾아 핵심 사양을 채운다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "권장 사양 board_power이 비어 있음",
+          "fingerprint": "649689fbecba20ce",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "메모리 버스",
+          "severity": "low",
+          "evidence": "권장 사양 memory_bus이 비어 있음",
+          "fingerprint": "0cb26a2f215f51f0",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "910b42e0cab65496",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "2f13b1a457ef6275",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "코어 수",
+          "severity": "low",
+          "evidence": "권장 사양 cores이 비어 있음",
+          "fingerprint": "f066875e769cd739",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "제목 'Colorful iGame RTX5050 Ultra OC 8GB', 이름 'iGame GeForce RTX 5050 Ultra W OC 8GB'",
+          "fingerprint": "86d8895b20e6055b",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "fingerprint": "c1cdca8602e26d2c",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "fingerprint": "e41bc7a4bd528ee5",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "evidence": "정규화 JSON 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "field": "이름",
+          "evidence": "Colorful iGame RTX5050 Ultra OC 8GB vs iGame GeForce RTX 5050 Ultra W OC 8GB",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 157,
+      "page_id": 458,
+      "page_title": "Cooler Master V650 SFX Gold",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 789,
+      "wiki_revision_id": 789,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V650 SFX Gold",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "ebc0f1ea362177807754fa283d0d74a07e25b1f4990171bc269000e84a247e34",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/en-global/products/v650-sfx-gold.html",
+          "applies_to": {
+            "model": "V650 SFX Gold"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "627f8475bcc2f237",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 366자",
+          "fingerprint": "766374c553aa7da0",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "dc3f2ae95c8f284b",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "fingerprint": "88426584aad2fe5b",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "fingerprint": "dd29425358280f7a",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "1be1e1c83d6e23d1",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Record product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 158,
+      "page_id": 459,
+      "page_title": "Cooler Master V750 SFX Gold",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 790,
+      "wiki_revision_id": 790,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V750 SFX Gold",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "83dbaa4e228ec10d2c6c51f109c2badaca90e6010076b428b14761cfd8cc6f44",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/ko-kr/products/v750-sfx-gold.html",
+          "applies_to": {
+            "model": "V750 SFX Gold"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "9a3301bb39408603",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 382자",
+          "fingerprint": "8b4b18caa47e2db4",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "d41eb02d3baa77a8",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "fingerprint": "c9a100f462627913",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "fingerprint": "7640e2eacaf21ec3",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "cc78dfd7ec36c02e",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Record product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 159,
+      "page_id": 463,
+      "page_title": "Cooler Master V850 SFX Gold",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 794,
+      "wiki_revision_id": 794,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V850 SFX Gold",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "01ab423f98cb3b7432af617418f3470f2c64853a7c1d6ac232b1fbc2880fc5d9",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/ko-kr/products/v850-sfx-gold-white-edition.html",
+          "applies_to": {
+            "model": "V850 SFX Gold"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "c8aebc41d941682c",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 396자",
+          "fingerprint": "5858eaf3c841c63b",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "159ce47450d1a212",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "fingerprint": "c751771cd85edab8",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "fingerprint": "529696c89928a38d",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "1132fb903f6ff488",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Record product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 160,
+      "page_id": 462,
+      "page_title": "Cooler Master V SFX Gold 750 ATX 3.0",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 793,
+      "wiki_revision_id": 793,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V SFX Gold 750 ATX 3.0",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "4ff9a87f01e871c18e7f6891bb167a7259e5bb1b1cd7f9fab004cf69f1132f9a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/en-global/products/v-sfx-gold-750-atx-3.html",
+          "applies_to": {
+            "model": "V SFX Gold 750 ATX 3.0"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "3a7fb5588a021841",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 366자",
+          "fingerprint": "935c81780703f198",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "19dde59fd0902b45",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "fingerprint": "e1204b43864c40e0",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "9633149cb5bca621",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Record product_id 누락",
           "severity": "medium",
           "source": "client_schema_check"
         }
@@ -7356,7 +8507,13 @@
       }
     ]
   },
-  "detail_count": 30,
-  "status_counts": {},
+  "detail_count": 40,
+  "status_counts": {
+    "needs_correction": 33,
+    "needs_backfill": 3,
+    "non_product": 1,
+    "projection_consistent": 1,
+    "needs_evidence": 2
+  },
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product (get_wiki_page for unclassified)"
 }

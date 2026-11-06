@@ -2,7 +2,7 @@
   "batch_id": "batch-002",
   "batch_number": 2,
   "mode": "AUDIT_ONLY",
-  "stage": "server_audit_complete_detail_pending",
+  "stage": "detail_in_progress",
   "product_schema_version": "2026-10-28.1",
   "range": {
     "start_index": 41,
@@ -330,7 +330,893 @@
       "inventory_revision_id": 507
     }
   ],
-  "audited": [],
+  "audited": [
+    {
+      "index": 41,
+      "page_id": 293,
+      "page_title": "AMD Ryzen 5 5500X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 485,
+      "wiki_revision_id": 485,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5500X3D",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "df96e0bb0c41a6b4e39d6b577ae93066bfd664abf45e66fe1cfa782360593b29",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-exact-model",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/5000-series/amd-ryzen-5-5500x3d.html",
+          "applies_to": {
+            "model": "Ryzen 5 5500X3D"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "b77aa87bb78cc1f3"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "ae6a7a134635ed4d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "f2e8303c3bca0c08"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "70e667048d5e5007"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 42,
+      "page_id": 307,
+      "page_title": "AMD Ryzen 5 5600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 668,
+      "wiki_revision_id": 668,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "708e7429b6e6ae38954a4677054b083cf69c7b8e05d901497871f20e1b8aa632",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2022-am4-ryzen55600",
+          "kind": "official",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2022-3-15-amd-launches-the-ultimate-gaming-processor-brings.html",
+          "applies_to": {
+            "model": "Ryzen 5 5600"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 10,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "46ab8cbe03eddf96"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "f9bc3c881a347080"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "8ffd1d9ec5061141"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "9e2cf50d9691f4e2"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "c036fb44705c0da2"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 43,
+      "page_id": 295,
+      "page_title": "AMD Ryzen 5 5600F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 487,
+      "wiki_revision_id": 487,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600F",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "740417fb7ad6dcd8751c0d4282407f0efaa7c4575e64bc9272956870b73c7439",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-exact-model",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/5000-series/amd-ryzen-5-5600f.html",
+          "applies_to": {
+            "model": "Ryzen 5 5600F"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "faeff1c9999b83a8"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "39cef19041489cce"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "7cfb0e96281586ff"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "73fadf2248093048"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 44,
+      "page_id": 318,
+      "page_title": "AMD Ryzen 5 5600G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 510,
+      "wiki_revision_id": 510,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "7bc8182d9809bb0fa65850c923559d5b2a84181afdb2ae716db4a64ee1609d4f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-model",
+          "kind": "official",
+          "url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5600g.html",
+          "applies_to": {
+            "model": "Ryzen 5 5600G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "56c84ecd8f03c6ad"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "194daa4f09560d5d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "e2f60b7042063ca3"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "3a67484c94fea827"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 45,
+      "page_id": 317,
+      "page_title": "AMD Ryzen 5 5600GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 509,
+      "wiki_revision_id": 509,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600GE",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "f3ea1b64d8b51337e6c6f6b3c4483213b4d6b213626ec0210a41897bc57c9da4",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-model",
+          "kind": "official",
+          "url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5600ge.html",
+          "applies_to": {
+            "model": "Ryzen 5 5600GE"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "d6f80e3d55859f95"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "4beed9c4c1494f02"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "98988087a273d275"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "37186b00f442424a"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 46,
+      "page_id": 321,
+      "page_title": "AMD Ryzen 5 5600GT",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 664,
+      "wiki_revision_id": 664,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600GT",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6d7bab40ddba5ce057e22e21de0fd814084b2a9a46566b19c41d51bfd1985686",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2024-am4-ryzen55600gt",
+          "kind": "official",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2024-1-8-amd-reveals-next-gen-desktop-processors-for-extrem.html",
+          "applies_to": {
+            "model": "Ryzen 5 5600GT"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "af2ebb51c229637a"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "cbd37ae424c944cb"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "e7ec0531a67c7009"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "f28313d0d5c59b40"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 47,
+      "page_id": 298,
+      "page_title": "AMD Ryzen 5 5600T",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 490,
+      "wiki_revision_id": 490,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600T",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "14b828d2ebd675d369fb69efb76305712ed692d0fc360a5ae3a15301e422cada",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-ark",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/5000-series/amd-ryzen-5-5600t.html",
+          "applies_to": {
+            "model": "Ryzen 5 5600T"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "5dff2ada4eda4f7b"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "422cd4e9f4e38276"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "94848d472f6a33c2"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "81c20b6ed5960c9f"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 48,
+      "page_id": 308,
+      "page_title": "AMD Ryzen 5 5600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 637,
+      "wiki_revision_id": 637,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "61d43df8eda248465a126ebc8e19a5677b8c210c6994f521402f7ef20632e857",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2020-sep-5600x",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/972/amd-launches-amd-ryzen-5000-series-desktop-processors-the-fastest-gaming-cpus-in-the-world",
+          "applies_to": {
+            "model": "Ryzen 5 5600X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "e67bd371f8051f33"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "399d888ae49891a5"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "a8de76adbd77ec5b"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "6391973b2138e508"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 49,
+      "page_id": 306,
+      "page_title": "AMD Ryzen 5 5600X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 498,
+      "wiki_revision_id": 498,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600X3D",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "efe5a6155697d8b0844229793c3a0553e46b346d7d9df2eb22d2753ded2cf32b",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-model",
+          "kind": "official",
+          "url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5600x3d.html",
+          "applies_to": {
+            "model": "Ryzen 5 5600X3D"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "ee302aad99d3c1a2"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "f8dc38504840bd57"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "a2a60e9bc4c69ed2"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "b2ec4f4be9b7b4fd"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 50,
+      "page_id": 296,
+      "page_title": "AMD Ryzen 5 5600XT",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 488,
+      "wiki_revision_id": 488,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5600XT",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "65eb83345611936aa9b6e53551b977d50d5e3cb8d03f0052b232e62272fc06c8",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-exact-model",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/5000-series/amd-ryzen-5-5600xt.html",
+          "applies_to": {
+            "model": "Ryzen 5 5600XT"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "bbaa2960c82aa4e0"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "76417dc2bd16c4b3"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "6048d3c542e9752c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "4d39f6c9f2c96c5a"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 51,
+      "page_id": 320,
+      "page_title": "AMD Ryzen 5 5605G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 512,
+      "wiki_revision_id": 512,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5605G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "bcd601681e3c9c4b1aa9c62b34a51fd08947e26b8396e698646a1a31023d2fe1",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-model",
+          "kind": "official",
+          "url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5605g.html",
+          "applies_to": {
+            "model": "Ryzen 5 5605G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 10,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "4e63f7ec36b10918"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "71a69c271655e034"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "69b7a63799b4e0a4"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "2d655f2414fb7430"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "820a04261306c8f6"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 필수 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    }
+  ],
   "read_errors": [],
   "server_audit": {
     "run_id": "audit-20261106T155159Z-3164c1cc",
@@ -3892,6 +4778,6 @@
     ]
   },
   "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page",
-  "detail_count": 0,
+  "detail_count": 11,
   "status_counts": {}
 }

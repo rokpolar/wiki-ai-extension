@@ -1,0 +1,3181 @@
+{
+  "batch_id": "batch-006",
+  "batch_number": 6,
+  "mode": "AUDIT_ONLY",
+  "stage": "in_progress",
+  "product_schema_version": "2026-10-28.1",
+  "range": {
+    "start_index": 201,
+    "end_index": 240
+  },
+  "planned": [
+    {
+      "index": 201,
+      "page_id": 211,
+      "page_title": "Intel Core Ultra 5 245KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 616,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 202,
+      "page_id": 206,
+      "page_title": "Intel Core Ultra 5 250KF Plus",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 397,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 203,
+      "page_id": 205,
+      "page_title": "Intel Core Ultra 5 250K Plus",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 396,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 204,
+      "page_id": 213,
+      "page_title": "Intel Core Ultra 7 265",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 613,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 205,
+      "page_id": 214,
+      "page_title": "Intel Core Ultra 7 265F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 614,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 206,
+      "page_id": 208,
+      "page_title": "Intel Core Ultra 7 265K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 611,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 207,
+      "page_id": 209,
+      "page_title": "Intel Core Ultra 7 265KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 612,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 208,
+      "page_id": 204,
+      "page_title": "Intel Core Ultra 7 270K Plus",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 395,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 209,
+      "page_id": 212,
+      "page_title": "Intel Core Ultra 9 285",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 610,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 210,
+      "page_id": 207,
+      "page_title": "Intel Core Ultra 9 285K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 609,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 211,
+      "page_id": 199,
+      "page_title": "Intel Core i3-12100",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 387,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 212,
+      "page_id": 200,
+      "page_title": "Intel Core i3-12100F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 388,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 213,
+      "page_id": 232,
+      "page_title": "Intel Core i3-13100",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 423,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 214,
+      "page_id": 233,
+      "page_title": "Intel Core i3-13100F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 424,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 215,
+      "page_id": 250,
+      "page_title": "Intel Core i3-14100",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 441,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 216,
+      "page_id": 251,
+      "page_title": "Intel Core i3-14100F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 442,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 217,
+      "page_id": 196,
+      "page_title": "Intel Core i5-12400",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 384,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 218,
+      "page_id": 198,
+      "page_title": "Intel Core i5-12400F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 393,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 219,
+      "page_id": 197,
+      "page_title": "Intel Core i5-12500",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 385,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 220,
+      "page_id": 194,
+      "page_title": "Intel Core i5-12600K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 727,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 221,
+      "page_id": 195,
+      "page_title": "Intel Core i5-12600KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 728,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 222,
+      "page_id": 230,
+      "page_title": "Intel Core i5-13400",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 421,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 223,
+      "page_id": 231,
+      "page_title": "Intel Core i5-13400F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 422,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 224,
+      "page_id": 229,
+      "page_title": "Intel Core i5-13500",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 420,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 225,
+      "page_id": 252,
+      "page_title": "Intel Core i5-13600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 443,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 226,
+      "page_id": 227,
+      "page_title": "Intel Core i5-13600K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 721,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 227,
+      "page_id": 228,
+      "page_title": "Intel Core i5-13600KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 722,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 228,
+      "page_id": 248,
+      "page_title": "Intel Core i5-14400",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 439,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 229,
+      "page_id": 249,
+      "page_title": "Intel Core i5-14400F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 440,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 230,
+      "page_id": 247,
+      "page_title": "Intel Core i5-14500",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 438,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 231,
+      "page_id": 246,
+      "page_title": "Intel Core i5-14600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 437,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 232,
+      "page_id": 244,
+      "page_title": "Intel Core i5-14600K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 715,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 233,
+      "page_id": 245,
+      "page_title": "Intel Core i5-14600KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 716,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 234,
+      "page_id": 192,
+      "page_title": "Intel Core i7-12700K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 725,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 235,
+      "page_id": 193,
+      "page_title": "Intel Core i7-12700KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 726,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 236,
+      "page_id": 225,
+      "page_title": "Intel Core i7-13700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 693,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 237,
+      "page_id": 226,
+      "page_title": "Intel Core i7-13700F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 694,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 238,
+      "page_id": 223,
+      "page_title": "Intel Core i7-13700K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 719,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 239,
+      "page_id": 224,
+      "page_title": "Intel Core i7-13700KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 720,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 240,
+      "page_id": 242,
+      "page_title": "Intel Core i7-14700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 679,
+      "page_kind": "product_candidate"
+    }
+  ],
+  "audited": [
+    {
+      "index": 201,
+      "page_id": 211,
+      "page_title": "Intel Core Ultra 5 245KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 616,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 616,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 5 245KF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "0da9d58558680a3858e68ca10bcaefc654c1806d725efecaea41acef37a147bc",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark-intelcoreultra5245kf",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/241066/intel-core-ultra-5-processor-245kf-24m-cache-up-to-5-20-ghz/specifications.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core Ultra 5 245KF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "1c5108c32559c214"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "5a8fbda3db5f5f71"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "e4426f47676f6258"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "f7bdc90f82a5db51"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "09882d3607e454c7"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "MEMORY_SUPPORT_SPLIT_SUSPECT",
+          "field": "fields.memory_support",
+          "severity": "medium",
+          "evidence": "메모리 지원 문자열의 괄호 안 쉼표가 복수 items로 분리됨: DDR5-6400 (2채널 | 최대 256 GB)",
+          "source": "client_projection_check",
+          "recommended_action": "출처와 원래 인포박스의 한 값인지 확인한 후 구조화한다."
+        }
+      ]
+    },
+    {
+      "index": 202,
+      "page_id": 206,
+      "page_title": "Intel Core Ultra 5 250KF Plus",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 397,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 397,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 5 250KF Plus",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "816c356536e25363fca3f394cf26f309448598387a7e6bef68ac220f42115cbb",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/245689/intel-core-ultra-5-processor-250kf-plus-30m-cache-up-to-5-30-ghz/specifications.html",
+          "checked_at": "2026-10-30",
+          "applies_to": {
+            "model": "Core Ultra 5 250KF Plus"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "28e633313cf42208"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "2e7e5cbc03745243"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-7200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "97c43a1aa108dfce"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "8f93b508f19be03d"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "4c9ce489ab473bd5"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 203,
+      "page_id": 205,
+      "page_title": "Intel Core Ultra 5 250K Plus",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 396,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 396,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 5 250K Plus",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "17dc402b8f9547ba05f2e19d53e68f52d8b437a9d0cb04265541ce250efaf09e",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/245694/intel-core-ultra-5-processor-250k-plus-30m-cache-up-to-5-30-ghz/specifications.html",
+          "checked_at": "2026-10-30",
+          "applies_to": {
+            "model": "Core Ultra 5 250K Plus"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "171ee7cea0e75dea"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "4c31c45495dcdc15"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-7200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "79bccabb7ab43bf0"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "1841ffd3b912bcb7"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "3f22a0c4977b8a5b"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 204,
+      "page_id": 213,
+      "page_title": "Intel Core Ultra 7 265",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 613,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 613,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 7 265",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "ef40f649708c0c8701f471d164d928d08af7c99b346ced080ce343086d301ca0",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark-intelcoreultra7265",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/241068/intel-core-ultra-7-processor-265-30m-cache-up-to-5-30-ghz/specifications.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core Ultra 7 265"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "0c7e1d098dc77361"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "e18e4a6f4edb61a7"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "d7b48729884a8c14"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "7152a64ad6d7178a"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "01abea318db6e9ae"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "MEMORY_SUPPORT_SPLIT_SUSPECT",
+          "field": "fields.memory_support",
+          "severity": "medium",
+          "evidence": "메모리 지원 문자열의 괄호 안 쉼표가 복수 items로 분리됨: DDR5-6400 (2채널 | 최대 256 GB)",
+          "source": "client_projection_check",
+          "recommended_action": "출처와 원래 인포박스의 한 값인지 확인한 후 구조화한다."
+        }
+      ]
+    },
+    {
+      "index": 205,
+      "page_id": 214,
+      "page_title": "Intel Core Ultra 7 265F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 614,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 614,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 7 265F",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "11cb1ec9052f97b4f740b223d00e906746b3450d16490861e8ebb652b740af1f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark-intelcoreultra7265f",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/241064/intel-core-ultra-7-processor-265f-30m-cache-up-to-5-30-ghz/specifications.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core Ultra 7 265F"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "cc683afe2acdc3a3"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "1fef29df59b97c18"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "925b13b54b33639c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "08b6598a14ecc08e"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "9881ad7a9e3b72d6"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "MEMORY_SUPPORT_SPLIT_SUSPECT",
+          "field": "fields.memory_support",
+          "severity": "medium",
+          "evidence": "메모리 지원 문자열의 괄호 안 쉼표가 복수 items로 분리됨: DDR5-6400 (2채널 | 최대 256 GB)",
+          "source": "client_projection_check",
+          "recommended_action": "출처와 원래 인포박스의 한 값인지 확인한 후 구조화한다."
+        }
+      ]
+    },
+    {
+      "index": 206,
+      "page_id": 208,
+      "page_title": "Intel Core Ultra 7 265K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 611,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 611,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 7 265K",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6c7d56d07831ee71b8a00085c1cafdee8a9aa1886f58bdcc81bd796bf4120469",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark-intelcoreultra7265k",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/241063/intel-core-ultra-7-processor-265k-30m-cache-up-to-5-50-ghz/specifications.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core Ultra 7 265K"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "3d410dcca9938710"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "ae143d8e44bff739"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "8eacb24496449210"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "b05fd46598d8bbd4"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e895766b6d07c1d2"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "MEMORY_SUPPORT_SPLIT_SUSPECT",
+          "field": "fields.memory_support",
+          "severity": "medium",
+          "evidence": "메모리 지원 문자열의 괄호 안 쉼표가 복수 items로 분리됨: DDR5-6400 (2채널 | 최대 256 GB)",
+          "source": "client_projection_check",
+          "recommended_action": "출처와 원래 인포박스의 한 값인지 확인한 후 구조화한다."
+        }
+      ]
+    },
+    {
+      "index": 207,
+      "page_id": 209,
+      "page_title": "Intel Core Ultra 7 265KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 612,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 612,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 7 265KF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "0c4947a1e7b97e5b6f9c4861dd29840c3d29f2f7995c932139e23cde75888fb4",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark-intelcoreultra7265kf",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/241062/intel-core-ultra-7-processor-265kf-30m-cache-up-to-5-50-ghz/specifications.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core Ultra 7 265KF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "6a44c08453a8369d"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "8b006eceb62c32e5"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "3fbd43e869a8cf45"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "bf992256758ec047"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "b9b16615f64a9679"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "MEMORY_SUPPORT_SPLIT_SUSPECT",
+          "field": "fields.memory_support",
+          "severity": "medium",
+          "evidence": "메모리 지원 문자열의 괄호 안 쉼표가 복수 items로 분리됨: DDR5-6400 (2채널 | 최대 256 GB)",
+          "source": "client_projection_check",
+          "recommended_action": "출처와 원래 인포박스의 한 값인지 확인한 후 구조화한다."
+        }
+      ]
+    },
+    {
+      "index": 208,
+      "page_id": 204,
+      "page_title": "Intel Core Ultra 7 270K Plus",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 395,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 395,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 7 270K Plus",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "80735c4110497a6e3a6436c2e59072ef540fc91400a517f8549d3914fed3e01f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/245692/intel-core-ultra-7-processor-270k-plus-36m-cache-up-to-5-50-ghz/specifications.html",
+          "checked_at": "2026-10-30",
+          "applies_to": {
+            "model": "Core Ultra 7 270K Plus"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "8d5a5e78897df2b5"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "f4e6016a6b6bf37a"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-7200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4f5deffaa647846f"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "e3d7a15d3b221ee1"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "de8945a9763c0f71"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 209,
+      "page_id": 212,
+      "page_title": "Intel Core Ultra 9 285",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 610,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 610,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 9 285",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "702dac276e018ea7b4e6cd99f29b8ffc0a4ba28a3af87592558a7c048be35e29",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark-intelcoreultra9285",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/241061/intel-core-ultra-9-processor-285-36m-cache-up-to-5-60-ghz/specifications.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core Ultra 9 285"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "f4ad788ddf7716e3"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "bf2acde6836a2962"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4912ae65c7fc0b22"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "6cfb8e67256c0c4f"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "702aaaf206f4cfa0"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "MEMORY_SUPPORT_SPLIT_SUSPECT",
+          "field": "fields.memory_support",
+          "severity": "medium",
+          "evidence": "메모리 지원 문자열의 괄호 안 쉼표가 복수 items로 분리됨: DDR5-6400 (2채널 | 최대 256 GB)",
+          "source": "client_projection_check",
+          "recommended_action": "출처와 원래 인포박스의 한 값인지 확인한 후 구조화한다."
+        }
+      ]
+    },
+    {
+      "index": 210,
+      "page_id": 207,
+      "page_title": "Intel Core Ultra 9 285K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 609,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 609,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core Ultra 9 285K",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "d081b9151848f1f1c325eee1e4b04f6caa23acaa023cf0c9ab9bb6246d78ffbe",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-ark-intelcoreultra9285k",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/241060/intel-core-ultra-9-processor-285k-36m-cache-up-to-5-70-ghz/specifications.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core Ultra 9 285K"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "8635931961d53a1a"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "d561fb06fb243d04"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "e1f8f34374dc8fd6"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "e584f418309cf1cc"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e42a60e3473ef5a9"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "MEMORY_SUPPORT_SPLIT_SUSPECT",
+          "field": "fields.memory_support",
+          "severity": "medium",
+          "evidence": "메모리 지원 문자열의 괄호 안 쉼표가 복수 items로 분리됨: DDR5-6400 (2채널 | 최대 256 GB)",
+          "source": "client_projection_check",
+          "recommended_action": "출처와 원래 인포박스의 한 값인지 확인한 후 구조화한다."
+        }
+      ]
+    }
+  ],
+  "read_errors": [],
+  "server_audit": {
+    "run_id": "audit-20261106T164346Z-27a30c9f",
+    "generated_at": "2026-11-06T16:43:46+00:00",
+    "writes": "none",
+    "summary": {
+      "scanned": 40,
+      "high_priority": 0,
+      "medium_priority": 39,
+      "by_status": {
+        "issues": 40
+      },
+      "by_kind": {
+        "product": 40
+      },
+      "by_severity": {
+        "info": 40,
+        "low": 125,
+        "medium": 53
+      },
+      "by_code": {
+        "INFOBOX_FORMAT_NORMALIZABLE": 40,
+        "INFOBOX_VALUE_NONSTANDARD": 40,
+        "MISSING_RECOMMENDED_SPEC": 40,
+        "SOURCE_LOCATOR_PLACEHOLDER": 40,
+        "IMAGE_MISSING": 37,
+        "BODY_REPEATED_SKELETON": 16,
+        "SOURCE_SHARED_ACROSS_MODELS": 5
+      },
+      "coverage": {
+        "body.issue": 16,
+        "body.ok": 24,
+        "identity.ok": 40,
+        "image_model.not_applicable": 37,
+        "image_model.not_checked": 3,
+        "images.issue": 37,
+        "images.ok": 3,
+        "infobox.issue": 40,
+        "source_links.not_checked": 40,
+        "sources.issue": 40,
+        "structure.ok": 40
+      }
+    },
+    "pages": [
+      {
+        "page_title": "Intel Core i5-12400",
+        "page_id": 196,
+        "revision_id": 384,
+        "revision_timestamp": "2026-10-29T06:15:23Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 10,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-12500",
+        "page_id": 197,
+        "revision_id": 385,
+        "revision_timestamp": "2026-10-29T06:15:28Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 10,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-12600K",
+        "page_id": 194,
+        "revision_id": 727,
+        "revision_timestamp": "2026-11-01T11:39:01Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-12600KF",
+        "page_id": 195,
+        "revision_id": 728,
+        "revision_timestamp": "2026-11-01T11:39:09Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-13400",
+        "page_id": 230,
+        "revision_id": 421,
+        "revision_timestamp": "2026-10-30T01:47:24Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-13400F",
+        "page_id": 231,
+        "revision_id": 422,
+        "revision_timestamp": "2026-10-30T01:47:29Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-13500",
+        "page_id": 229,
+        "revision_id": 420,
+        "revision_timestamp": "2026-10-30T01:47:19Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-13600K",
+        "page_id": 227,
+        "revision_id": 721,
+        "revision_timestamp": "2026-11-01T11:37:46Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-13600KF",
+        "page_id": 228,
+        "revision_id": 722,
+        "revision_timestamp": "2026-11-01T11:37:56Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-14400",
+        "page_id": 248,
+        "revision_id": 439,
+        "revision_timestamp": "2026-10-30T01:51:17Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-14500",
+        "page_id": 247,
+        "revision_id": 438,
+        "revision_timestamp": "2026-10-30T01:51:12Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-14600",
+        "page_id": 246,
+        "revision_id": 437,
+        "revision_timestamp": "2026-10-30T01:51:07Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-14600K",
+        "page_id": 244,
+        "revision_id": 715,
+        "revision_timestamp": "2026-11-01T11:36:25Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-14600KF",
+        "page_id": 245,
+        "revision_id": 716,
+        "revision_timestamp": "2026-11-01T11:36:33Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i3-12100",
+        "page_id": 199,
+        "revision_id": 387,
+        "revision_timestamp": "2026-10-29T06:15:52Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 7,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i3-12100F",
+        "page_id": 200,
+        "revision_id": 388,
+        "revision_timestamp": "2026-10-29T06:15:55Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 7,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245KF",
+        "page_id": 211,
+        "revision_id": 616,
+        "revision_timestamp": "2026-11-01T10:26:33Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 5 250K Plus",
+        "page_id": 205,
+        "revision_id": 396,
+        "revision_timestamp": "2026-10-30T01:42:03Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 5 250KF Plus",
+        "page_id": 206,
+        "revision_id": 397,
+        "revision_timestamp": "2026-10-30T01:42:08Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 7 265",
+        "page_id": 213,
+        "revision_id": 613,
+        "revision_timestamp": "2026-11-01T10:26:01Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 7 265F",
+        "page_id": 214,
+        "revision_id": 614,
+        "revision_timestamp": "2026-11-01T10:26:11Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 7 265K",
+        "page_id": 208,
+        "revision_id": 611,
+        "revision_timestamp": "2026-11-01T10:25:38Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 7 265KF",
+        "page_id": 209,
+        "revision_id": 612,
+        "revision_timestamp": "2026-11-01T10:25:52Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 7 270K Plus",
+        "page_id": 204,
+        "revision_id": 395,
+        "revision_timestamp": "2026-10-30T01:41:57Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 9 285",
+        "page_id": 212,
+        "revision_id": 610,
+        "revision_timestamp": "2026-11-01T10:25:32Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 9 285K",
+        "page_id": 207,
+        "revision_id": 609,
+        "revision_timestamp": "2026-11-01T10:25:24Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i3-13100",
+        "page_id": 232,
+        "revision_id": 423,
+        "revision_timestamp": "2026-10-30T01:48:52Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i3-13100F",
+        "page_id": 233,
+        "revision_id": 424,
+        "revision_timestamp": "2026-10-30T01:48:58Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i3-14100",
+        "page_id": 250,
+        "revision_id": 441,
+        "revision_timestamp": "2026-10-30T01:51:40Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i3-14100F",
+        "page_id": 251,
+        "revision_id": 442,
+        "revision_timestamp": "2026-10-30T01:51:45Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-13600",
+        "page_id": 252,
+        "revision_id": 443,
+        "revision_timestamp": "2026-10-30T01:51:49Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-14400F",
+        "page_id": 249,
+        "revision_id": 440,
+        "revision_timestamp": "2026-10-30T01:51:35Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i7-12700K",
+        "page_id": 192,
+        "revision_id": 725,
+        "revision_timestamp": "2026-11-01T11:38:36Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "ok"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i7-12700KF",
+        "page_id": 193,
+        "revision_id": 726,
+        "revision_timestamp": "2026-11-01T11:38:51Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "ok"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i7-13700",
+        "page_id": 225,
+        "revision_id": 693,
+        "revision_timestamp": "2026-11-01T11:29:38Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i7-13700F",
+        "page_id": 226,
+        "revision_id": 694,
+        "revision_timestamp": "2026-11-01T11:29:46Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i7-13700K",
+        "page_id": 223,
+        "revision_id": 719,
+        "revision_timestamp": "2026-11-01T11:37:23Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i7-13700KF",
+        "page_id": 224,
+        "revision_id": 720,
+        "revision_timestamp": "2026-11-01T11:37:38Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i7-14700",
+        "page_id": 242,
+        "revision_id": 679,
+        "revision_timestamp": "2026-11-01T10:42:28Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core i5-12400F",
+        "page_id": 198,
+        "revision_id": 393,
+        "revision_timestamp": "2026-10-29T06:23:09Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "ok"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 4,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      }
+    ]
+  },
+  "detail_count": 10,
+  "status_counts": {
+    "needs_correction": 10
+  },
+  "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; manufacturer facts and source URL reachability not independently verified",
+  "audit_statistics": {
+    "audited": 10,
+    "normalized_json_present": 10,
+    "json_parsed": 10,
+    "projection_valid": 10,
+    "product_ids_present": 0,
+    "product_ids_missing": 10,
+    "missing_projection": 0,
+    "non_product": 0,
+    "read_errors": 0,
+    "facts_verified": 0,
+    "category_mix": {
+      "cpu": 10
+    }
+  },
+  "review_notes": []
+}

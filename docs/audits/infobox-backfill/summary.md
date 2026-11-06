@@ -5,8 +5,8 @@
 - Product schema: `2026-10-28.1`; projection contract: `1`
 - Full inventory: **345** namespace-0 pages, allpages continuation exhausted
 - Product-template-bearing pages: **338**; without recognized product template: **7** (not yet classified)
-- Audited: **200/345 (57.97%)**
-- Next entry: manifest index **201**, `Intel Core Ultra 5 245KF`
+- Audited: **240/345 (69.57%)**
+- Next entry: manifest index **241**, `Intel Core i7-14700F`
 
 ## Batch 001 (manifest indices 1–40)
 
@@ -81,15 +81,29 @@
 - Manufacturer specifications, source applicability, and source URL reachability remain unverified; structural projection consistency is separate from factual accuracy.
 - Detailed results: [batch-005.json](audit/batch-005.json).
 
-## Aggregate through batch 005
+## Batch 006 (manifest indices 201–240)
 
-- Completed: **200 of 345 (57.97%)**; remaining: **145**
-- Representative states: {"needs_correction":187,"needs_backfill":8,"non_product":2,"needs_evidence":3}
-- Structurally valid normalized projections: **190** (156 previous + 34 current). Three of those 190 have a Product ID; 187 do not.
+- 40 Intel CPU product pages audited at their frozen inventory MediaWiki revisions. All previously audited 200 page revisions were rechecked; none changed.
+- State: `needs_correction` 40; `needs_backfill` 0; `read_error` 0; `awaiting_user` 0.
+- 40 parseable normalized JSON projections; all 40 `projection_valid=true`, indicating structural/display consistency only.
+- Every normalized projection lacks the current Product Record `identity.product_id` (40). No identifiers were generated.
+- 37 missing images. Three pages have existing image filenames: `Intel Core i5-12400F`, `Intel Core i7-12700K`, `Intel Core i7-12700KF`; image match/reuse rights were not verified.
+- Seven Core Ultra pages have a suspected memory-support parsing defect: comma-containing parentheses were split across separate normalized `items`. This is a projection repair candidate, not a confirmed manufacturer specification error.
+- Server audit: {"INFOBOX_FORMAT_NORMALIZABLE":40,"INFOBOX_VALUE_NONSTANDARD":40,"MISSING_RECOMMENDED_SPEC":40,"SOURCE_LOCATOR_PLACEHOLDER":40,"IMAGE_MISSING":37,"BODY_REPEATED_SKELETON":16,"SOURCE_SHARED_ACROSS_MODELS":5}.
+- Five pages have `SOURCE_SHARED_ACROSS_MODELS` warnings (a common vendor PDF is used); model applicability is unresolved. Repeated body prose detected on 16 pages.
+- Manufacturer facts and source URL reachability were **not** independently verified (`facts_verified=false`). All source locator values remain generic (`본문 근거`).
+- Detailed evidence: [batch-006.json](audit/batch-006.json).
+
+## Aggregate through batch 006
+
+- Completed: **240 of 345 (69.57%)**; remaining **105**.
+- Representative states: {"needs_correction":227,"needs_backfill":8,"non_product":2,"needs_evidence":3}.
+- Structurally valid normalized projections: **230** (190 prior + 40 current). Three contain a Product ID; **227** do not.
 - Product pages missing normalized projections: **8**. Non-product pages: **2**.
-- Unresolved manufacturer fact checks: all scanned documents (`facts_verified=false`).
-- Combined issue counts: {"IMAGE_MISSING":186,"INFOBOX_FORMAT_NORMALIZABLE":124,"INFOBOX_VALUE_NONSTANDARD":182,"SOURCE_LOCATOR_PLACEHOLDER":187,"PRODUCT_ID_MISSING":187,"MISSING_RECOMMENDED_SPEC":157,"BODY_THIN":37,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":11,"NAME_MISMATCH":6,"PROJECTION_MISSING":8,"SOURCE_MISSING":7,"NORMALIZED_DATA_MISSING":8,"PRODUCT_NAME_REQUIRES_REVIEW":3,"BODY_CITATION_MISSING":38,"UNMARKED_TEST_PAGE":2,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":3,"MISSING_MANUFACTURER":5,"BODY_LANGUAGE_MIX":3,"BODY_REPEATED_SKELETON":11,"NON_PRODUCT_PAGE":1,"VERSION_SCOPE_UNCLEAR":8,"REVISION_SCOPE_REVIEW":8,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1}
+- Suspected memory-support parser splits: **7** in batch 006. These need source/representation review.
+- All scanned pages remain manufacturer-fact-unverified (`facts_verified=false`).
+- Combined issue counts through batch 006: {"IMAGE_MISSING":223,"INFOBOX_FORMAT_NORMALIZABLE":164,"INFOBOX_VALUE_NONSTANDARD":222,"SOURCE_LOCATOR_PLACEHOLDER":227,"PRODUCT_ID_MISSING":227,"MISSING_RECOMMENDED_SPEC":197,"BODY_THIN":37,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":11,"NAME_MISMATCH":6,"PROJECTION_MISSING":8,"SOURCE_MISSING":7,"NORMALIZED_DATA_MISSING":8,"PRODUCT_NAME_REQUIRES_REVIEW":3,"BODY_CITATION_MISSING":38,"UNMARKED_TEST_PAGE":2,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":3,"MISSING_MANUFACTURER":5,"BODY_LANGUAGE_MIX":3,"BODY_REPEATED_SKELETON":27,"NON_PRODUCT_PAGE":1,"VERSION_SCOPE_UNCLEAR":8,"REVISION_SCOPE_REVIEW":8,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1,"MEMORY_SUPPORT_SPLIT_SUSPECT":7,"SOURCE_SHARED_ACROSS_MODELS":5}.
 
 ## Subsequent batches
 
-Resume from `manifest.json` index **201** (`Intel Core Ultra 5 245KF`); audit at most 40 pending pages per run. Recheck prior audited revisions and queue modified pages; do not claim completion until all 345 entries have been classified.
+Resume from `manifest.json` index **241** (`Intel Core i7-14700F`); audit at most 40 pending pages per run. Recheck prior audited revisions and queue modified pages. Do not claim completion until all 345 entries have been classified.

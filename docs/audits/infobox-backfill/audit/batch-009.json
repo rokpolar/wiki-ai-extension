@@ -854,6 +854,891 @@
           "fingerprint": "bcf7ce8f65d54cd9"
         }
       ]
+    },
+    {
+      "index": 329,
+      "page_id": 445,
+      "page_title": "Thermaltake Toughpower SFX Gold 450W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 776,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 776,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermaltake",
+      "model": "Toughpower SFX Gold 450W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "a40f566940eece2e08820d7c8fdacf2deda8055ca5c84b4b494a15abad68072e",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://thermaltake.com/products/toughpower-sfx-450w-gold",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Toughpower SFX Gold 450W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "ccf35ebefddd5a43"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W, # PLUS # 전원공급장치다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "ab64d2daa5421bc4"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 358자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "9a75e5bf799c635e"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "9f398fe3bf22c9e0"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "63fe6b28905afccb"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "76a6432255df7088"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "크기",
+          "severity": "medium",
+          "evidence": "권장 사양 dimensions이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "95477926c2217383"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "bb41de6474c30513"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 330,
+      "page_id": 446,
+      "page_title": "Thermaltake Toughpower SFX Gold 550W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 777,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 777,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermaltake",
+      "model": "Toughpower SFX Gold 550W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "ba3208fdff60453ceb8dab86f671845847d69509cd495e4c86e8f7b1d5f36717",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://thermaltake.com/products/toughpower-sfx-550w-gold-tt-premium-edition",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Toughpower SFX Gold 550W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "1f3e42a2b0f4c7b1"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W, # PLUS # 전원공급장치다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "f80ec915f16f17e2"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 385자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "5030d4e8c6b182bc"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "91198db18e3a52c1"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "2a6ded730e296453"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "51f22a4e67a2e709"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "78bab25fe6ff0383"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 331,
+      "page_id": 447,
+      "page_title": "Thermaltake Toughpower SFX Gold 650W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 778,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 778,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermaltake",
+      "model": "Toughpower SFX Gold 650W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "62f8e463c305b026a00927c6f24c03acfe006cbf440926a57af5bf6bb3479af4",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://thermaltake.com/products/toughpower-sfx-650w-gold-tt-premium-edition",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Toughpower SFX Gold 650W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "dbbbad8d2b0e5ffa"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W, # PLUS # 전원공급장치다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "0d6db183835c54c7"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 377자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "d3a6e8eed627b5a1"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "40f1f92ad018dcb6"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "4bb4c7ccc0e290d7"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "7e889240d6b34093"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 332,
+      "page_id": 449,
+      "page_title": "Thermaltake Toughpower SFX Gold 750W ATX 3.0",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 780,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 780,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermaltake",
+      "model": "Toughpower SFX Gold 750W ATX 3.0",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "5c0321f700bc4362a6f8ee507b9145acd711f8f98b30e1b0e1ee791da1a1b747",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://thermaltake.com/products/toughpower-sfx-750w-gold-tt-premium-edition",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Toughpower SFX Gold 750W ATX 3.0"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "668ab8754637040a"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W, # PLUS # 전원공급장치다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "b2e4b12d83916112"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 402자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "bd33407a350954fd"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "02692112daa821a3"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "e2c58ecff74caf5f"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "5f3e87e3a108f37f"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "2d87b4d85f923b77"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 333,
+      "page_id": 450,
+      "page_title": "Thermaltake Toughpower SFX Gold 850W ATX 3.0",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 781,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 781,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermaltake",
+      "model": "Toughpower SFX Gold 850W ATX 3.0",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "67888e714e7c22ad7a8f5c4fb633dd55ba5da901d1359eef93786ae71c10b7d8",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://thermaltake.com/products/toughpower-sfx-850w-gold-tt-premium-edition",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Toughpower SFX Gold 850W ATX 3.0"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "cad678c174b38433"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W, # PLUS # 전원공급장치다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "afdb0185f268acf0"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 399자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "77bfe2287ec6b79d"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "cb56537b5720323b"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "70bad04ad049716b"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "37b71075116ebd34"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "78d6906b55e1c9ec"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 334,
+      "page_id": 430,
+      "page_title": "Thermaltake Toughpower SFX Platinum 1000W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 761,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 761,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermaltake",
+      "model": "Toughpower SFX Platinum 1000W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "8b1c04b21f1120e26f33852283682b32be87a39f603bc8313888aa4c0654c421",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://thermaltake.com/products/toughpower-sfx-platinum-1000w-tt-premium-edition",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Toughpower SFX Platinum 1000W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "e61d8dbc604fbd65"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 387자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "d3ab97825994b77d"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "e15c71357a7d1152"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "2d40dd43e02dbbb9"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀 ×1, CPU 4+4핀 ×2, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×8': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "16cba0f31d9b7292"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "fafc70fe1320a902"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 335,
+      "page_id": 428,
+      "page_title": "Thermaltake Toughpower SFX Platinum 750W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 759,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 759,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermaltake",
+      "model": "Toughpower SFX Platinum 750W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "0ae364a4214291bd3408021da2ee9396634dc1b434e598222ccdf571912817be",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://thermaltake.com/products/toughpower-sfx-platinum-750w-tt-premium-edition",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Toughpower SFX Platinum 750W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "150a9513d69bfe9a"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 388자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "1fb3340fbbdc6cc6"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "91ea7c9366d5e1d2"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "68121559dffd6398"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀 ×1, CPU 4+4핀 ×2, PCIe 6+2핀 ×2, 12V-2x6 ×1, SATA ×8': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "f687466e051dbf8c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "7ff6e1c15b95de52"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 336,
+      "page_id": 429,
+      "page_title": "Thermaltake Toughpower SFX Platinum 850W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 760,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 760,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Thermaltake",
+      "model": "Toughpower SFX Platinum 850W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "f62073cd52236f426d1867f18749c4eeb7858079d501f60df1c66d2d64fc52c5",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://thermaltake.com/products/toughpower-sfx-platinum-850w-tt-premium-edition",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Toughpower SFX Platinum 850W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "f93cf84a391c927f"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 372자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "19a519064f392bca"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "2055ee6af282ab4e"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "1e487817a9b95993"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀, CPU 4+4핀, PCIe 6+2핀, 12V-2x6, SATA': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "e6bdbd796c7e41e3"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "15990e73586075bd"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record에 필요한 Product ID가 없음",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -3127,25 +4012,25 @@
       }
     ]
   },
-  "detail_count": 8,
+  "detail_count": 16,
   "status_counts": {
     "non_product": 5,
-    "needs_correction": 3
+    "needs_correction": 11
   },
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; non-product/test status via get_wiki_page; compare legacy model names against existing projection read-only. Manufacturer facts/link reachability not independently reverified.",
   "audit_statistics": {
-    "audited": 8,
-    "normalized_json_present": 3,
-    "json_parsed": 3,
-    "projection_valid": 3,
+    "audited": 16,
+    "normalized_json_present": 11,
+    "json_parsed": 11,
+    "projection_valid": 11,
     "product_ids_present": 2,
-    "product_ids_missing": 1,
+    "product_ids_missing": 9,
     "missing_projection": 0,
     "non_product": 5,
     "read_errors": 0,
     "facts_verified": 0,
     "category_mix": {
-      "psu": 1,
+      "psu": 9,
       "ssd": 1,
       "tablet_pc": 1,
       "cpu": 1,

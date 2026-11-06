@@ -2676,6 +2676,1142 @@
           "source": "client_schema_check"
         }
       ]
+    },
+    {
+      "index": 261,
+      "page_id": 150,
+      "page_title": "LIAN LI A4-H2O",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 814,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 814,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LIAN LI",
+      "model": "A4-H2O",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "43103a1713bb27bda504fb47048fa0ee3de068c993b2255bc3ba14e48ff9aa69",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "lianli-a4h2o-official-20261106",
+          "kind": "official",
+          "url": "https://lian-li.com/product/a4h2o/",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "A4-H2O"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 1,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "8cd3a0767505d8f1"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "1202 42-Edit f2ee14166f3b.jpg",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": true, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "891f2ac694a90f16"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "94f82234053bc901"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "6c4c9904cdac47f4"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "741b9a6a72dec2d4"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 262,
+      "page_id": 123,
+      "page_title": "LIAN LI DAN B4-mATX",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 221,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 221,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": "B4-mATX",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 1,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "release_date",
+          "raw_value": "2026년 6월 26일"
+        },
+        {
+          "field": "pcie_slots",
+          "raw_value": "4"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "Micro ATX, M-ATX, Mini-ITX"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "ATX, SFX"
+        }
+      ],
+      "issues": [
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-07-06_오후_11.27.00.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "e26824a92af68dbc"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['PCIe 슬롯', '파워서플라이 호환']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "754943266abb6e6d"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "severity": "low",
+          "evidence": "'168 mm': 구성 이름과 측정값을 구분하세요.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "791ca09aefa1f035"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "severity": "low",
+          "evidence": "'358 mm (14.1 인치)': 구성 이름과 측정값을 구분하세요.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "8afb8598c7360092"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'Micro ATX, M-ATX, Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "46e661f3bea4753b"
+        },
+        {
+          "code": "MISSING_CORE_SPEC",
+          "field": "사이즈",
+          "severity": "high",
+          "evidence": "핵심 사양 dimensions이 비어 있음",
+          "recommended_action": "해당 모델의 출처를 찾아 핵심 사양을 채운다.",
+          "source": "server_audit",
+          "fingerprint": "cfef1656cf1adf01"
+        },
+        {
+          "code": "MISSING_MANUFACTURER",
+          "field": "제조사",
+          "severity": "high",
+          "evidence": "제조사 칸이 비어 있음",
+          "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+          "source": "server_audit",
+          "fingerprint": "ce1247e9d5965774"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "제목 'LIAN LI DAN B4-mATX', 이름 'B4-mATX'",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit",
+          "fingerprint": "402ae3c9386802e4"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit",
+          "fingerprint": "19b25d3c241d1dd4"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "c7e50452fd197c2e"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "severity": "high",
+          "evidence": "인포박스 정규화 사양 JSON이 없음",
+          "source": "client_projection_check"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "문서 제목과 인포박스 이름 범위를 검토해야 함 (모델/리비전/브랜드 별칭 가능)",
+          "source": "client_identity_check"
+        }
+      ]
+    },
+    {
+      "index": 263,
+      "page_id": 410,
+      "page_title": "LIAN LI SP1000P Platinum",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 741,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 741,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LIAN LI",
+      "model": "SP1000P Platinum",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "e124c93c7b0375e2a6a5bbc94feeb094641603d45fbe3e9bb5dcbea1cbf76a14",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://lian-li.com/product/sp-platinum/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "SP1000P Platinum"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "c558181a1ef85467"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W # 파워서플라이로 # PLUS # 등급을 갖춘다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "cfdaccec9e6d3ed4"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 332자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "a6da3985093c45b5"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "bbe5d84801d8c7f0"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "b5f95fdd19667a67"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'12V-2x6(600W) ×1, EPS 4+4핀 ×2, PCIe 6+2핀, SATA, PATA': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "5623128dd4172bf3"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e8a06698ab1282a0"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 264,
+      "page_id": 404,
+      "page_title": "LIAN LI SP750",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 735,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 735,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LIAN LI",
+      "model": "SP750",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "70b95f9f591bdfd6d97d6817f575d24df00a152bae3a6fa69db84f6c7534bc6c",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "manufacturer",
+          "kind": "official",
+          "url": "https://lian-li.com/product/sp750/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "SP750"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "7adf03d4b0df50b7"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 374자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "bd5818859775185c"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "f4ab219ce12adb07"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "0278ab146d996ccc"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "4a505600f0e52dd4"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "978f3639dade78d7"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 265,
+      "page_id": 407,
+      "page_title": "LIAN LI SP750 V2 Gold",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 738,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 738,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LIAN LI",
+      "model": "SP750 V2 Gold",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "57839fb8b6217d6de8bb3c7e01c866a642baa0194d3ca78f2f411327ba5d202d",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://lian-li.com/product/sp-v2/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "SP750 V2 Gold"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "e5a4c5827c065a11"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W # 파워서플라이로 # PLUS # 등급을 갖춘다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "db9b51ef74d2476d"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 313자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "bd4f09f08be5670c"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "02e8d2fd8e201de0"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "833033cb9e727884"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'12V-2x6 ×1, 메인보드·CPU·PCIe·SATA 전원 커넥터': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "459c5c6ed61cbbce"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "69306dd78962c1be"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 266,
+      "page_id": 406,
+      "page_title": "LIAN LI SP850",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 737,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 737,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LIAN LI",
+      "model": "SP850",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "5ad16999fabfd2e6b8cacb28fe2c7006eac2904e141cdfe1d1c44049b00cc597",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://lian-li.com/product/sp850/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "SP850"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "b5b7ca83f2734707"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W # 파워서플라이로 # PLUS # 등급을 갖춘다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "64cb179cead4ae77"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 295자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4aa723d35d08c58c"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "758af797fe3bcbd3"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "2088a993993c531c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "ad1c9add2290e801"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 267,
+      "page_id": 409,
+      "page_title": "LIAN LI SP850P Platinum",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 740,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 740,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LIAN LI",
+      "model": "SP850P Platinum",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "122b3938b4ccd0fe09d465e47697fe73221cb146aa4bdc0dfdbf4583e39f3451",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://lian-li.com/product/sp-platinum/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "SP850P Platinum"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "bdca9ae7aa57f9dd"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W # 파워서플라이로 # PLUS # 등급을 갖춘다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "6421dd24d08725f1"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 329자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "06ff257655fca5bd"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "d57dcd0fd82e9341"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "2a9a51c961b61204"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'12V-2x6(600W) ×1, EPS 4+4핀 ×2, PCIe 6+2핀, SATA, PATA': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "a6cc522f18d2f9ac"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e9e7b8a111d80b8f"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 268,
+      "page_id": 408,
+      "page_title": "LIAN LI SP850 V2 Gold",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 739,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 739,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LIAN LI",
+      "model": "SP850 V2 Gold",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "30e3749e5802ee82728c4aa9d33f9568f54ebdfdc774dae5cee91a00f7f2cee4",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://lian-li.com/product/sp-v2/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "SP850 V2 Gold"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "1b74a4fe8a61122a"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W # 파워서플라이로 # PLUS # 등급을 갖춘다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "3fe3bba64ad8453e"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 313자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "3491df103e9ddb20"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "f4624a8827e2bb7c"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "22cb334eb32ecf37"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'12V-2x6 ×1, 메인보드·CPU·PCIe·SATA 전원 커넥터': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "fb1982c21ccd7a57"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "cbb5aa4eb5683522"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 269,
+      "page_id": 65,
+      "page_title": "MSI GeForce RTX5080 16G INSPIRE 3X OC",
+      "category": "gpu",
+      "template": "GPU",
+      "inventory_revision_id": 824,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 824,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "MSI",
+      "model": "GeForce RTX 5080 16G INSPIRE 3X OC",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "4e4ae44dbc1454bda87657710bdab4f627067f422c4aedcec97ca6fa60c72256",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "msi-rtx5080-inspire-oc-datasheet-20261106",
+          "kind": "official",
+          "url": "https://storage-asset.msi.com/datasheet/vga/global/GeForce-RTX-5080-16G-INSPIRE-3X-OC.pdf",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "GeForce RTX 5080 16G INSPIRE 3X OC"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 13,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "0969c95da6b5ec8a"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 502자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "e7205d021821af79"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "7f64e09e5a823a99"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "'보드 전력 360 W': 값과 단위를 확인하세요: '보드 전력 360 W'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "7f80ebb98df14b3f"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "0dcd7f5153e6cb34"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "e74475a128ad2739"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "52fe386efbc39a7f"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 270,
+      "page_id": 151,
+      "page_title": "MSI MPG B650I EDGE WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 819,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 819,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "MSI",
+      "model": "MPG B650I EDGE WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "3327bcdb20c84a40d3253159e6dc7d1ce2facd10d2f67ef147eab58af595bbaa",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "msi-b650i-edge-spec-20261106",
+          "kind": "official",
+          "url": "https://us.msi.com/Motherboard/MPG-B650I-EDGE-WIFI/Specification",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "MPG B650I EDGE WIFI"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "msi-b650i-edge-vrm-20261106",
+          "kind": "official",
+          "url": "https://www.msi.com/Motherboard/MPG-B650I-EDGE-WIFI",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "MPG B650I EDGE WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "855217ce20d7d525"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "1024 98f56ec72f6d.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": true, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "f449b4c304c34ed9"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "fe0d3ff339b04c60"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "8cc8d392096e9b3a"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "c83f862152364120"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -7512,27 +8648,30 @@
       }
     ]
   },
-  "detail_count": 20,
+  "detail_count": 30,
   "status_counts": {
-    "needs_correction": 18,
-    "needs_backfill": 2
+    "needs_correction": 27,
+    "needs_backfill": 3
   },
   "source_evidence": "SFFWiki read-only audit_wiki_pages / get_wiki_product; use get_wiki_page for missing normalized projections. External manufacturer facts/link reachability not independently verified",
   "audit_statistics": {
-    "audited": 20,
-    "normalized_json_present": 18,
-    "json_parsed": 18,
-    "projection_valid": 18,
+    "audited": 30,
+    "normalized_json_present": 27,
+    "json_parsed": 27,
+    "projection_valid": 27,
     "product_ids_present": 0,
-    "product_ids_missing": 18,
-    "missing_projection": 2,
+    "product_ids_missing": 27,
+    "missing_projection": 3,
     "non_product": 0,
     "read_errors": 0,
     "facts_verified": 0,
     "category_mix": {
       "cpu": 16,
-      "case": 3,
-      "monitor": 1
+      "case": 5,
+      "monitor": 1,
+      "psu": 6,
+      "gpu": 1,
+      "motherboard": 1
     }
   },
   "review_notes": []

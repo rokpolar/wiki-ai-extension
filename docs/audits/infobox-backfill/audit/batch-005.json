@@ -9635,5 +9635,123 @@
     "non_product": 1,
     "needs_backfill": 5
   },
-  "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; get_wiki_page for unclassified"
+  "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; get_wiki_page for unclassified",
+  "audit_statistics": {
+    "audited": 40,
+    "normalized_json_present": 34,
+    "json_parsed": 34,
+    "projection_valid": 34,
+    "product_ids_present": 0,
+    "product_ids_missing": 34,
+    "missing_projection": 5,
+    "non_product": 1,
+    "read_errors": 0,
+    "facts_verified": 0,
+    "category_mix": {
+      "psu": 21,
+      "non_product": 1,
+      "case": 6,
+      "motherboard": 7,
+      "cpu": 5
+    }
+  },
+  "review_notes": [
+    {
+      "code": "MISSING_PROJECTION_BACKFILL",
+      "severity": "high",
+      "pages": [
+        "DAN C4-SFX",
+        "FormD T1 V2.1",
+        "Fractal North",
+        "Fractal Ridge",
+        "G.Skill Z5i Mini-ITX"
+      ],
+      "assessment": "Five production product candidates lack the normalized projection. Read-only audit does not create records or publish."
+    },
+    {
+      "code": "REVISION_SCOPE_UNCLEAR",
+      "severity": "medium",
+      "pages": [
+        "DAN C4-SFX",
+        "FormD T1 V2.1",
+        "GIGABYTE B650I AORUS ULTRA",
+        "GIGABYTE B760I AORUS PRO",
+        "GIGABYTE B850I AORUS PRO",
+        "GIGABYTE B860I AORUS PRO ICE",
+        "GIGABYTE X870I AORUS PRO ICE",
+        "GIGABYTE Z790I AORUS ULTRA"
+      ],
+      "assessment": "Version/revision references are not proof that multiple product revisions require separate pages or records. Check scoped source facts before backfill."
+    },
+    {
+      "code": "TITLE_IDENTITY_ALIAS_REVIEW",
+      "severity": "low",
+      "pages": [
+        "Fractal Terra"
+      ],
+      "assessment": "Title 'Fractal Terra' vs 'Fractal Design Terra' may be a valid naming/brand alias, not a confirmed identity conflict. Projection is structurally valid and has five distinct conditional configurations. Do not merge maximum CPU/GPU limits."
+    },
+    {
+      "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+      "severity": "medium",
+      "pages": [
+        "DAN C4-SFX",
+        "FormD T1 V2.1",
+        "Fractal North",
+        "Fractal Ridge",
+        "Fractal Terra",
+        "G.Skill Z5i Mini-ITX"
+      ],
+      "assessment": "An existing image file does not prove public distribution rights. No rights or publication permission inferred."
+    },
+    {
+      "code": "PROJECTION_PRODUCT_ID_MISSING",
+      "severity": "medium",
+      "pages": [
+        "Cooler Master V SFX Gold 750 ATX 3.1",
+        "Cooler Master V SFX Gold 850 ATX 3.0",
+        "Cooler Master V SFX Gold 850 ATX 3.1",
+        "Cooler Master V SFX Platinum 1100 ATX 3.0",
+        "Cooler Master V SFX Platinum 1100 ATX 3.1",
+        "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+        "EVGA SuperNOVA 450 GM",
+        "EVGA SuperNOVA 550 GM",
+        "EVGA SuperNOVA 650 GM",
+        "EVGA SuperNOVA 750 GM",
+        "EVGA SuperNOVA 850 GM",
+        "FSP DAGGER PM 1000W",
+        "FSP DAGGER PM 850W",
+        "FSP DAGGER PRO 12VO 750W",
+        "FSP DAGGER PRO 550W",
+        "FSP DAGGER PRO 650W",
+        "FSP DAGGER PRO 750W",
+        "FSP DAGGER PRO ATX 3.0 850W",
+        "FSP DAGGER PRO ATX 3.1 750W",
+        "FSP SFX PRO 350W",
+        "FSP SFX PRO 450W",
+        "Fractal Terra",
+        "GIGABYTE B650I AORUS ULTRA",
+        "GIGABYTE B760I AORUS PRO",
+        "GIGABYTE B850I AORUS PRO",
+        "GIGABYTE B860I AORUS PRO ICE",
+        "GIGABYTE X870I AORUS PRO ICE",
+        "GIGABYTE Z790I AORUS ULTRA",
+        "GIGABYTE Z890I AORUS ULTRA",
+        "Intel Core Ultra 5 225",
+        "Intel Core Ultra 5 225F",
+        "Intel Core Ultra 5 235",
+        "Intel Core Ultra 5 245",
+        "Intel Core Ultra 5 245K"
+      ],
+      "assessment": "All 34 normalized projections structurally validate but lack identity.product_id required by Product Record. Do not invent identifiers."
+    },
+    {
+      "code": "NON_PRODUCT",
+      "severity": "low",
+      "pages": [
+        "CsrfTestPage10"
+      ],
+      "assessment": "Test page uses no product template and was classified non_product; no product backfill."
+    }
+  ]
 }

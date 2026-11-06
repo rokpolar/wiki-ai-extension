@@ -1,0 +1,3895 @@
+{
+  "batch_id": "batch-001",
+  "batch_number": 1,
+  "mode": "AUDIT_ONLY",
+  "stage": "server_audit_complete_detail_pending",
+  "product_schema_version": "2026-10-28.1",
+  "range": {
+    "start_index": 1,
+    "end_index": 40
+  },
+  "planned": [
+    {
+      "index": 1,
+      "page_id": 372,
+      "page_title": "AMD Ryzen 3 1200",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 629
+    },
+    {
+      "index": 2,
+      "page_id": 371,
+      "page_title": "AMD Ryzen 3 1300X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 628
+    },
+    {
+      "index": 3,
+      "page_id": 362,
+      "page_title": "AMD Ryzen 3 2200G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 699
+    },
+    {
+      "index": 4,
+      "page_id": 363,
+      "page_title": "AMD Ryzen 3 2200GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 555
+    },
+    {
+      "index": 5,
+      "page_id": 359,
+      "page_title": "AMD Ryzen 3 2300X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 551
+    },
+    {
+      "index": 6,
+      "page_id": 349,
+      "page_title": "AMD Ryzen 3 3100",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 703
+    },
+    {
+      "index": 7,
+      "page_id": 352,
+      "page_title": "AMD Ryzen 3 3200G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 701
+    },
+    {
+      "index": 8,
+      "page_id": 353,
+      "page_title": "AMD Ryzen 3 3200GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 545
+    },
+    {
+      "index": 9,
+      "page_id": 348,
+      "page_title": "AMD Ryzen 3 3300X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 702
+    },
+    {
+      "index": 10,
+      "page_id": 329,
+      "page_title": "AMD Ryzen 3 4100",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 521
+    },
+    {
+      "index": 11,
+      "page_id": 334,
+      "page_title": "AMD Ryzen 3 4300G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 526
+    },
+    {
+      "index": 12,
+      "page_id": 335,
+      "page_title": "AMD Ryzen 3 4300GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 527
+    },
+    {
+      "index": 13,
+      "page_id": 324,
+      "page_title": "AMD Ryzen 3 5300G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 516
+    },
+    {
+      "index": 14,
+      "page_id": 322,
+      "page_title": "AMD Ryzen 3 5300GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 514
+    },
+    {
+      "index": 15,
+      "page_id": 325,
+      "page_title": "AMD Ryzen 3 5305G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 517
+    },
+    {
+      "index": 16,
+      "page_id": 326,
+      "page_title": "AMD Ryzen 3 5305GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 518
+    },
+    {
+      "index": 17,
+      "page_id": 270,
+      "page_title": "AMD Ryzen 3 8300G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 462
+    },
+    {
+      "index": 18,
+      "page_id": 273,
+      "page_title": "AMD Ryzen 3 8305G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 465
+    },
+    {
+      "index": 19,
+      "page_id": 370,
+      "page_title": "AMD Ryzen 5 1400",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 627
+    },
+    {
+      "index": 20,
+      "page_id": 369,
+      "page_title": "AMD Ryzen 5 1500X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 626
+    },
+    {
+      "index": 21,
+      "page_id": 368,
+      "page_title": "AMD Ryzen 5 1600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 625
+    },
+    {
+      "index": 22,
+      "page_id": 366,
+      "page_title": "AMD Ryzen 5 1600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 624
+    },
+    {
+      "index": 23,
+      "page_id": 360,
+      "page_title": "AMD Ryzen 5 2400G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 698
+    },
+    {
+      "index": 24,
+      "page_id": 361,
+      "page_title": "AMD Ryzen 5 2400GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 553
+    },
+    {
+      "index": 25,
+      "page_id": 358,
+      "page_title": "AMD Ryzen 5 2500X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 550
+    },
+    {
+      "index": 26,
+      "page_id": 357,
+      "page_title": "AMD Ryzen 5 2600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 633
+    },
+    {
+      "index": 27,
+      "page_id": 356,
+      "page_title": "AMD Ryzen 5 2600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 632
+    },
+    {
+      "index": 28,
+      "page_id": 351,
+      "page_title": "AMD Ryzen 5 3400G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 700
+    },
+    {
+      "index": 29,
+      "page_id": 350,
+      "page_title": "AMD Ryzen 5 3400GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 542
+    },
+    {
+      "index": 30,
+      "page_id": 347,
+      "page_title": "AMD Ryzen 5 3500",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 539
+    },
+    {
+      "index": 31,
+      "page_id": 345,
+      "page_title": "AMD Ryzen 5 3500X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 537
+    },
+    {
+      "index": 32,
+      "page_id": 346,
+      "page_title": "AMD Ryzen 5 3600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 658
+    },
+    {
+      "index": 33,
+      "page_id": 344,
+      "page_title": "AMD Ryzen 5 3600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 657
+    },
+    {
+      "index": 34,
+      "page_id": 343,
+      "page_title": "AMD Ryzen 5 3600XT",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 661
+    },
+    {
+      "index": 35,
+      "page_id": 328,
+      "page_title": "AMD Ryzen 5 4500",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 671
+    },
+    {
+      "index": 36,
+      "page_id": 332,
+      "page_title": "AMD Ryzen 5 4600G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 670
+    },
+    {
+      "index": 37,
+      "page_id": 333,
+      "page_title": "AMD Ryzen 5 4600GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 525
+    },
+    {
+      "index": 38,
+      "page_id": 312,
+      "page_title": "AMD Ryzen 5 5500",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 669
+    },
+    {
+      "index": 39,
+      "page_id": 294,
+      "page_title": "AMD Ryzen 5 5500F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 486
+    },
+    {
+      "index": 40,
+      "page_id": 323,
+      "page_title": "AMD Ryzen 5 5500GT",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 665
+    }
+  ],
+  "audited": [],
+  "read_errors": [],
+  "server_audit": {
+    "run_id": "audit-20261106T152332Z-2e93e5b8",
+    "generated_at": "2026-11-06T15:23:32+00:00",
+    "writes": "none",
+    "summary": {
+      "scanned": 40,
+      "high_priority": 0,
+      "medium_priority": 40,
+      "by_status": {
+        "issues": 40
+      },
+      "by_kind": {
+        "product": 40
+      },
+      "by_severity": {
+        "info": 26,
+        "low": 101,
+        "medium": 40
+      },
+      "by_code": {
+        "IMAGE_MISSING": 40,
+        "INFOBOX_VALUE_NONSTANDARD": 40,
+        "SOURCE_LOCATOR_PLACEHOLDER": 40,
+        "INFOBOX_FORMAT_NORMALIZABLE": 26,
+        "MISSING_RECOMMENDED_SPEC": 21
+      },
+      "coverage": {
+        "body.ok": 40,
+        "identity.ok": 40,
+        "image_model.not_applicable": 40,
+        "images.issue": 40,
+        "infobox.issue": 40,
+        "source_links.not_checked": 40,
+        "sources.issue": 40,
+        "structure.ok": 40
+      }
+    },
+    "pages": [
+      {
+        "page_title": "AMD Ryzen 3 5305G",
+        "page_id": 325,
+        "revision_id": 517,
+        "revision_timestamp": "2026-11-01T09:04:45Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 7,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305GE",
+        "page_id": 326,
+        "revision_id": 518,
+        "revision_timestamp": "2026-11-01T09:04:52Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 7,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200GE",
+        "page_id": 363,
+        "revision_id": 555,
+        "revision_timestamp": "2026-11-01T09:12:53Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 2300X",
+        "page_id": 359,
+        "revision_id": 551,
+        "revision_timestamp": "2026-11-01T09:12:21Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200GE",
+        "page_id": 353,
+        "revision_id": 545,
+        "revision_timestamp": "2026-11-01T09:10:08Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 4100",
+        "page_id": 329,
+        "revision_id": 521,
+        "revision_timestamp": "2026-11-01T09:05:37Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300G",
+        "page_id": 334,
+        "revision_id": 526,
+        "revision_timestamp": "2026-11-01T09:06:31Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300GE",
+        "page_id": 335,
+        "revision_id": 527,
+        "revision_timestamp": "2026-11-01T09:06:37Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300G",
+        "page_id": 324,
+        "revision_id": 516,
+        "revision_timestamp": "2026-11-01T09:04:16Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300GE",
+        "page_id": 322,
+        "revision_id": 514,
+        "revision_timestamp": "2026-11-01T09:04:10Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 8300G",
+        "page_id": 270,
+        "revision_id": 462,
+        "revision_timestamp": "2026-11-01T08:50:29Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 8305G",
+        "page_id": 273,
+        "revision_id": 465,
+        "revision_timestamp": "2026-11-01T08:50:35Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400GE",
+        "page_id": 361,
+        "revision_id": 553,
+        "revision_timestamp": "2026-11-01T09:12:29Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 2500X",
+        "page_id": 358,
+        "revision_id": 550,
+        "revision_timestamp": "2026-11-01T09:12:18Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400GE",
+        "page_id": 350,
+        "revision_id": 542,
+        "revision_timestamp": "2026-11-01T09:09:41Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500",
+        "page_id": 347,
+        "revision_id": 539,
+        "revision_timestamp": "2026-11-01T09:08:51Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500X",
+        "page_id": 345,
+        "revision_id": 537,
+        "revision_timestamp": "2026-11-01T09:08:46Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600GE",
+        "page_id": 333,
+        "revision_id": 525,
+        "revision_timestamp": "2026-11-01T09:06:12Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500F",
+        "page_id": 294,
+        "revision_id": 486,
+        "revision_timestamp": "2026-11-01T08:58:54Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 1200",
+        "page_id": 372,
+        "revision_id": 629,
+        "revision_timestamp": "2026-11-01T10:30:55Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 1300X",
+        "page_id": 371,
+        "revision_id": 628,
+        "revision_timestamp": "2026-11-01T10:30:48Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200G",
+        "page_id": 362,
+        "revision_id": 699,
+        "revision_timestamp": "2026-11-01T11:31:08Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 3100",
+        "page_id": 349,
+        "revision_id": 703,
+        "revision_timestamp": "2026-11-01T11:32:02Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200G",
+        "page_id": 352,
+        "revision_id": 701,
+        "revision_timestamp": "2026-11-01T11:31:39Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 3 3300X",
+        "page_id": 348,
+        "revision_id": 702,
+        "revision_timestamp": "2026-11-01T11:31:55Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 1400",
+        "page_id": 370,
+        "revision_id": 627,
+        "revision_timestamp": "2026-11-01T10:30:41Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 1500X",
+        "page_id": 369,
+        "revision_id": 626,
+        "revision_timestamp": "2026-11-01T10:30:27Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600",
+        "page_id": 368,
+        "revision_id": 625,
+        "revision_timestamp": "2026-11-01T10:30:20Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600X",
+        "page_id": 366,
+        "revision_id": 624,
+        "revision_timestamp": "2026-11-01T10:30:13Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400G",
+        "page_id": 360,
+        "revision_id": 698,
+        "revision_timestamp": "2026-11-01T11:31:00Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600",
+        "page_id": 357,
+        "revision_id": 633,
+        "revision_timestamp": "2026-11-01T10:32:44Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600X",
+        "page_id": 356,
+        "revision_id": 632,
+        "revision_timestamp": "2026-11-01T10:31:25Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400G",
+        "page_id": 351,
+        "revision_id": 700,
+        "revision_timestamp": "2026-11-01T11:31:32Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600",
+        "page_id": 346,
+        "revision_id": 658,
+        "revision_timestamp": "2026-11-01T10:37:49Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600X",
+        "page_id": 344,
+        "revision_id": 657,
+        "revision_timestamp": "2026-11-01T10:37:41Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600XT",
+        "page_id": 343,
+        "revision_id": 661,
+        "revision_timestamp": "2026-11-01T10:38:23Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 4500",
+        "page_id": 328,
+        "revision_id": 671,
+        "revision_timestamp": "2026-11-01T10:40:28Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600G",
+        "page_id": 332,
+        "revision_id": 670,
+        "revision_timestamp": "2026-11-01T10:40:19Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500",
+        "page_id": 312,
+        "revision_id": 669,
+        "revision_timestamp": "2026-11-01T10:40:11Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500GT",
+        "page_id": 323,
+        "revision_id": 665,
+        "revision_timestamp": "2026-11-01T10:39:24Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      }
+    ],
+    "issues": [
+      {
+        "page_title": "AMD Ryzen 3 1200",
+        "page_id": 372,
+        "revision_id": 629,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "832d6b7c5f13f394"
+      },
+      {
+        "page_title": "AMD Ryzen 3 1200",
+        "page_id": 372,
+        "revision_id": 629,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "38497f59ce1e09bf"
+      },
+      {
+        "page_title": "AMD Ryzen 3 1200",
+        "page_id": 372,
+        "revision_id": 629,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "5379263262e3e5f0"
+      },
+      {
+        "page_title": "AMD Ryzen 3 1200",
+        "page_id": 372,
+        "revision_id": 629,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "2cf4338a9fb0528a"
+      },
+      {
+        "page_title": "AMD Ryzen 3 1300X",
+        "page_id": 371,
+        "revision_id": 628,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "a8c623d178288c4b"
+      },
+      {
+        "page_title": "AMD Ryzen 3 1300X",
+        "page_id": 371,
+        "revision_id": 628,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "9f75ed7613a7ad9a"
+      },
+      {
+        "page_title": "AMD Ryzen 3 1300X",
+        "page_id": 371,
+        "revision_id": 628,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "35f6cde2ef979264"
+      },
+      {
+        "page_title": "AMD Ryzen 3 1300X",
+        "page_id": 371,
+        "revision_id": 628,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "1867bc3818326460"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200G",
+        "page_id": 362,
+        "revision_id": 699,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "8eb896fcd1b2663f"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200G",
+        "page_id": 362,
+        "revision_id": 699,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "e555d64073588838"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200G",
+        "page_id": 362,
+        "revision_id": 699,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "052aab790143f1d3"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200G",
+        "page_id": 362,
+        "revision_id": 699,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "57b5f1dcb24a85c0"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200GE",
+        "page_id": 363,
+        "revision_id": 555,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "dd4ee31d6baec297"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200GE",
+        "page_id": 363,
+        "revision_id": 555,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "bca81374718fb9ae"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200GE",
+        "page_id": 363,
+        "revision_id": 555,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f60b7206fb726839"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2200GE",
+        "page_id": 363,
+        "revision_id": 555,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "d9ae3e2b1cb6e3af"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2300X",
+        "page_id": 359,
+        "revision_id": 551,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "df5a76efe3bb0cc0"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2300X",
+        "page_id": 359,
+        "revision_id": 551,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "0336e49ba4bf3b9d"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2300X",
+        "page_id": 359,
+        "revision_id": 551,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "0a39ad0318d39a79"
+      },
+      {
+        "page_title": "AMD Ryzen 3 2300X",
+        "page_id": 359,
+        "revision_id": 551,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "a2185f0bddc720a9"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3100",
+        "page_id": 349,
+        "revision_id": 703,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "40181850ba8c5ed5"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3100",
+        "page_id": 349,
+        "revision_id": 703,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "89c8559f9a70e514"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3100",
+        "page_id": 349,
+        "revision_id": 703,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "e67f0a04b57735d2"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3100",
+        "page_id": 349,
+        "revision_id": 703,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "1bd5e308cea9ed3b"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200G",
+        "page_id": 352,
+        "revision_id": 701,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "df97802cc6aba6cf"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200G",
+        "page_id": 352,
+        "revision_id": 701,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "ad2662e1d022df00"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200G",
+        "page_id": 352,
+        "revision_id": 701,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "2746aa3cdb1b0006"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200G",
+        "page_id": 352,
+        "revision_id": 701,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "3bc6e7eabc5ccc80"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200GE",
+        "page_id": 353,
+        "revision_id": 545,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "19c33b9441e54672"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200GE",
+        "page_id": 353,
+        "revision_id": 545,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "370b0bb12acba32d"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200GE",
+        "page_id": 353,
+        "revision_id": 545,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "2d384be15eed4a7b"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3200GE",
+        "page_id": 353,
+        "revision_id": 545,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "1ba9d33b4afed627"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3300X",
+        "page_id": 348,
+        "revision_id": 702,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "451f9898689c503b"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3300X",
+        "page_id": 348,
+        "revision_id": 702,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "9e4e36ec05661ddf"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3300X",
+        "page_id": 348,
+        "revision_id": 702,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "7dbb7d83a453a436"
+      },
+      {
+        "page_title": "AMD Ryzen 3 3300X",
+        "page_id": 348,
+        "revision_id": 702,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "76c006ba4691ed2d"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4100",
+        "page_id": 329,
+        "revision_id": 521,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "31436359e636dda0"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4100",
+        "page_id": 329,
+        "revision_id": 521,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "a50d3cc12d0391e8"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4100",
+        "page_id": 329,
+        "revision_id": 521,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "704948255129984a"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4100",
+        "page_id": 329,
+        "revision_id": 521,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "3836ac617e88298f"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300G",
+        "page_id": 334,
+        "revision_id": 526,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "6db9893d3e67bebf"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300G",
+        "page_id": 334,
+        "revision_id": 526,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "5f489bb637aec395"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300G",
+        "page_id": 334,
+        "revision_id": 526,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f9de61afcb53933d"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300G",
+        "page_id": 334,
+        "revision_id": 526,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 2건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "b17b6303c272065a"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300GE",
+        "page_id": 335,
+        "revision_id": 527,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "2d90edc220b79df4"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300GE",
+        "page_id": 335,
+        "revision_id": 527,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "b0f36a75e961dce6"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300GE",
+        "page_id": 335,
+        "revision_id": 527,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "37f0e363207d161d"
+      },
+      {
+        "page_title": "AMD Ryzen 3 4300GE",
+        "page_id": 335,
+        "revision_id": 527,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 2건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "b97b62618aa3d465"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300G",
+        "page_id": 324,
+        "revision_id": 516,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "4235a3121dc60744"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300G",
+        "page_id": 324,
+        "revision_id": 516,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "a3acb9a3df722285"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300G",
+        "page_id": 324,
+        "revision_id": 516,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "30d5897283d30b61"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300G",
+        "page_id": 324,
+        "revision_id": 516,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "d472176877524190"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300GE",
+        "page_id": 322,
+        "revision_id": 514,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "bbf9873ecc5a5d25"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300GE",
+        "page_id": 322,
+        "revision_id": 514,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "504edcb770bc45f9"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300GE",
+        "page_id": 322,
+        "revision_id": 514,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "ec7979d231beb7af"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5300GE",
+        "page_id": 322,
+        "revision_id": 514,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "228bdc9078af59e5"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305G",
+        "page_id": 325,
+        "revision_id": 517,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "253cbea05a7a83bd"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305G",
+        "page_id": 325,
+        "revision_id": 517,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "808eec83fff8ba24"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305G",
+        "page_id": 325,
+        "revision_id": 517,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "9404e05cf9d4949f"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305G",
+        "page_id": 325,
+        "revision_id": 517,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "55289a750dfd7745"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305G",
+        "page_id": 325,
+        "revision_id": 517,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "5647d6efa1960f63"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305GE",
+        "page_id": 326,
+        "revision_id": 518,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "72d93be702371e5c"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305GE",
+        "page_id": 326,
+        "revision_id": 518,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "38d366a783f10421"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305GE",
+        "page_id": 326,
+        "revision_id": 518,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "a58e43ff1243d2df"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305GE",
+        "page_id": 326,
+        "revision_id": 518,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f50665144bb58f05"
+      },
+      {
+        "page_title": "AMD Ryzen 3 5305GE",
+        "page_id": 326,
+        "revision_id": 518,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "8fbd3b665a455f6e"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8300G",
+        "page_id": 270,
+        "revision_id": 462,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "d21ed72f7649e9e0"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8300G",
+        "page_id": 270,
+        "revision_id": 462,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "95479bd59b702a89"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8300G",
+        "page_id": 270,
+        "revision_id": 462,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "73ac5507f2552182"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8300G",
+        "page_id": 270,
+        "revision_id": 462,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "0fba372b4a9ffa67"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8300G",
+        "page_id": 270,
+        "revision_id": 462,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "fdfcd86d683b29a5"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8305G",
+        "page_id": 273,
+        "revision_id": 465,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "16e2a011895eb451"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8305G",
+        "page_id": 273,
+        "revision_id": 465,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "e440956559c8d662"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8305G",
+        "page_id": 273,
+        "revision_id": 465,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "6077a75f9664b7ce"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8305G",
+        "page_id": 273,
+        "revision_id": 465,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "839b6c688e58df26"
+      },
+      {
+        "page_title": "AMD Ryzen 3 8305G",
+        "page_id": 273,
+        "revision_id": 465,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "fd22cd333a0674b7"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1400",
+        "page_id": 370,
+        "revision_id": 627,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "4f2274596dfec463"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1400",
+        "page_id": 370,
+        "revision_id": 627,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "b8ff749291a75bb9"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1400",
+        "page_id": 370,
+        "revision_id": 627,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "bade12e76bc811da"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1400",
+        "page_id": 370,
+        "revision_id": 627,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "894eb98647a90676"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1500X",
+        "page_id": 369,
+        "revision_id": 626,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "dd2e65b6f4b0266b"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1500X",
+        "page_id": 369,
+        "revision_id": 626,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "60ea62216ed07766"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1500X",
+        "page_id": 369,
+        "revision_id": 626,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "4efe634551e22be6"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1500X",
+        "page_id": 369,
+        "revision_id": 626,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "9f95e44a719caa6a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600",
+        "page_id": 368,
+        "revision_id": 625,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "b52bb6cfb6484151"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600",
+        "page_id": 368,
+        "revision_id": 625,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "543ef57e08307cdd"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600",
+        "page_id": 368,
+        "revision_id": 625,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "2fb8a07521c8f490"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600",
+        "page_id": 368,
+        "revision_id": 625,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "8443dda0e20f46a8"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600X",
+        "page_id": 366,
+        "revision_id": 624,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "f6cfc3511bd407a7"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600X",
+        "page_id": 366,
+        "revision_id": 624,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "075d1045cdb9450f"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600X",
+        "page_id": 366,
+        "revision_id": 624,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "dac85e1f967c1c5a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 1600X",
+        "page_id": 366,
+        "revision_id": 624,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "9c0aab632ee03c5a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400G",
+        "page_id": 360,
+        "revision_id": 698,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "9cc3144d258d170c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400G",
+        "page_id": 360,
+        "revision_id": 698,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "0cf5128d14703b0b"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400G",
+        "page_id": 360,
+        "revision_id": 698,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "0705790e82743e15"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400G",
+        "page_id": 360,
+        "revision_id": 698,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "b3f93a5b801c1db7"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400GE",
+        "page_id": 361,
+        "revision_id": 553,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "821e66ce7052e24a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400GE",
+        "page_id": 361,
+        "revision_id": 553,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "7d859259d6dc33d4"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400GE",
+        "page_id": 361,
+        "revision_id": 553,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "c4b083f56455e903"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2400GE",
+        "page_id": 361,
+        "revision_id": 553,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "47c96db791d18819"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2500X",
+        "page_id": 358,
+        "revision_id": 550,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "a961083b0994683a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2500X",
+        "page_id": 358,
+        "revision_id": 550,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "d084df8e5b118d18"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2500X",
+        "page_id": 358,
+        "revision_id": 550,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "8554456960227569"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2500X",
+        "page_id": 358,
+        "revision_id": 550,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "fd041373c76291dc"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600",
+        "page_id": 357,
+        "revision_id": 633,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "3108b9c21d422cad"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600",
+        "page_id": 357,
+        "revision_id": 633,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "96655dfdd5850fd3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600",
+        "page_id": 357,
+        "revision_id": 633,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "c337560ba88193bf"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600",
+        "page_id": 357,
+        "revision_id": 633,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "e6a2aefa3167ec11"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600X",
+        "page_id": 356,
+        "revision_id": 632,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "bbecb34feaa83bba"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600X",
+        "page_id": 356,
+        "revision_id": 632,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "13fe2c547edfb140"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600X",
+        "page_id": 356,
+        "revision_id": 632,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "e4ce3c86bd8ad70c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 2600X",
+        "page_id": 356,
+        "revision_id": 632,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "e56520caaef02a81"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400G",
+        "page_id": 351,
+        "revision_id": 700,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "ef2ed4cb06e9f055"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400G",
+        "page_id": 351,
+        "revision_id": 700,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "6f5c788be3fde03d"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400G",
+        "page_id": 351,
+        "revision_id": 700,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "a2cca0b730f41beb"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400G",
+        "page_id": 351,
+        "revision_id": 700,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "ba8a665aad968d9d"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400GE",
+        "page_id": 350,
+        "revision_id": 542,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "10b927b55cec1c30"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400GE",
+        "page_id": 350,
+        "revision_id": 542,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "8d0d712f9d9f728a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400GE",
+        "page_id": 350,
+        "revision_id": 542,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "dcea2f7d4e2d2f90"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400GE",
+        "page_id": 350,
+        "revision_id": 542,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "808ea3da13773714"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3400GE",
+        "page_id": 350,
+        "revision_id": 542,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "e67d22c75892060e"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500",
+        "page_id": 347,
+        "revision_id": 539,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "e1b1e94d58607bd5"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500",
+        "page_id": 347,
+        "revision_id": 539,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "282c8b23730d077e"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500",
+        "page_id": 347,
+        "revision_id": 539,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "f68cb3ce27028bac"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500",
+        "page_id": 347,
+        "revision_id": 539,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "9b062bc8cdaebf06"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500",
+        "page_id": 347,
+        "revision_id": 539,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "9135cc6d4fad269d"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500X",
+        "page_id": 345,
+        "revision_id": 537,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "717fe2d1fbb1ba04"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500X",
+        "page_id": 345,
+        "revision_id": 537,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "6e81d21c5a65fff7"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500X",
+        "page_id": 345,
+        "revision_id": 537,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "cdecbe765c7ac6e6"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500X",
+        "page_id": 345,
+        "revision_id": 537,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f618798cad3e2627"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3500X",
+        "page_id": 345,
+        "revision_id": 537,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "6dd2cbfb05b956be"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600",
+        "page_id": 346,
+        "revision_id": 658,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "88d3e7af9b241f05"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600",
+        "page_id": 346,
+        "revision_id": 658,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "2a6baa48485306c7"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600",
+        "page_id": 346,
+        "revision_id": 658,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "2e605c375584ec63"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600",
+        "page_id": 346,
+        "revision_id": 658,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "5773c2c438dfdb90"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600X",
+        "page_id": 344,
+        "revision_id": 657,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "294bd24d920fb69e"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600X",
+        "page_id": 344,
+        "revision_id": 657,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "ad5944bdc7a711f8"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600X",
+        "page_id": 344,
+        "revision_id": 657,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "22e23e33954b12e7"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600X",
+        "page_id": 344,
+        "revision_id": 657,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "6739da9bd68f015d"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600XT",
+        "page_id": 343,
+        "revision_id": 661,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "3b8a7b46dd1fba63"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600XT",
+        "page_id": 343,
+        "revision_id": 661,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "52000b2ba6a88503"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600XT",
+        "page_id": 343,
+        "revision_id": 661,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "afe46620c7649a96"
+      },
+      {
+        "page_title": "AMD Ryzen 5 3600XT",
+        "page_id": 343,
+        "revision_id": 661,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "2fb6150b7f5ad3c0"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4500",
+        "page_id": 328,
+        "revision_id": 671,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "027e4e63565b3e44"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4500",
+        "page_id": 328,
+        "revision_id": 671,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "cfdb3c2eb17506d7"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4500",
+        "page_id": 328,
+        "revision_id": 671,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "18a644895f1c584c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4500",
+        "page_id": 328,
+        "revision_id": 671,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "54f9110786369d71"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600G",
+        "page_id": 332,
+        "revision_id": 670,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "d0600b8a051e3081"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600G",
+        "page_id": 332,
+        "revision_id": 670,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "262b54484905583a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600G",
+        "page_id": 332,
+        "revision_id": 670,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "0f429f0e99c7e9f1"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600G",
+        "page_id": 332,
+        "revision_id": 670,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "13f95e6e8e5ba9d3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600GE",
+        "page_id": 333,
+        "revision_id": 525,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "df1d7c32fbe3f345"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600GE",
+        "page_id": 333,
+        "revision_id": 525,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "4db8a69c2b993020"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600GE",
+        "page_id": 333,
+        "revision_id": 525,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "72346b76cc9b3ec2"
+      },
+      {
+        "page_title": "AMD Ryzen 5 4600GE",
+        "page_id": 333,
+        "revision_id": 525,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 2건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "e02cd215bc13dda6"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500",
+        "page_id": 312,
+        "revision_id": 669,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "917143979712f935"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500",
+        "page_id": 312,
+        "revision_id": 669,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "67af59e26228001f"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500",
+        "page_id": 312,
+        "revision_id": 669,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "e8f10e16e3ae4fe3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500",
+        "page_id": 312,
+        "revision_id": 669,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "bfea3a61a181af8b"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500F",
+        "page_id": 294,
+        "revision_id": 486,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "0030755b072a25b2"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500F",
+        "page_id": 294,
+        "revision_id": 486,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "3ef2437fadb2af79"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500F",
+        "page_id": 294,
+        "revision_id": 486,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f46448569c2589b2"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500F",
+        "page_id": 294,
+        "revision_id": 486,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "ad4c2104a8d53587"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500GT",
+        "page_id": 323,
+        "revision_id": 665,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "9f2b41c0c649c1a1"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500GT",
+        "page_id": 323,
+        "revision_id": 665,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "8f750b51b3077bba"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500GT",
+        "page_id": 323,
+        "revision_id": 665,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "434785bcdfdb34d3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500GT",
+        "page_id": 323,
+        "revision_id": 665,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "34fd3d7048b8d9e8"
+      }
+    ]
+  },
+  "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page"
+}

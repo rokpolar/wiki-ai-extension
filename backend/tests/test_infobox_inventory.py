@@ -74,9 +74,11 @@ def test_hash_valid_record_is_counted_as_agent_candidate():
     record = example_record("psu")
     normalized = normalize_record(record)
     assert normalized["ok"], normalized
-    text = "{{PSU\n" + "\n".join(
-        f"|{name}={value}" for name, value in normalized["infobox_fields"].items()
-    ) + "\n}}"
+    text = (
+        "{{PSU\n"
+        + "\n".join(f"|{name}={value}" for name, value in normalized["infobox_fields"].items())
+        + "\n}}"
+    )
     result = analyze_page(
         page("Example PSU", text, revision=42),
         entry("Example PSU"),

@@ -6,8 +6,8 @@
   "working_branch": "docs/infobox-remediation-2026-11",
   "state": "preflight_in_progress",
   "batch_size": 20,
-  "completed_items": 10,
-  "pending_items": 292,
+  "completed_items": 20,
+  "pending_items": 282,
   "categories": {
     "cpu": 183,
     "motherboard": 32,
@@ -30,8 +30,8 @@
       "group_number": 1,
       "start_queue_index": 1,
       "end_queue_index": 20,
-      "completed": 10,
-      "status": "in_progress"
+      "completed": 20,
+      "status": "preflight_complete"
     },
     {
       "group_number": 2,
@@ -317,12 +317,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 526,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen34300g",
+      "latest_publication_revision_id": 526,
+      "existing_submission_id": "sub_abcdb4e4463549a6"
     },
     {
       "queue_index": 12,
@@ -331,12 +334,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 527,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen34300ge",
+      "latest_publication_revision_id": 527,
+      "existing_submission_id": "sub_3f5dde1a3a334877"
     },
     {
       "queue_index": 13,
@@ -345,12 +351,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 516,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen35300g",
+      "latest_publication_revision_id": 516,
+      "existing_submission_id": "sub_45f279467fe6478b"
     },
     {
       "queue_index": 14,
@@ -359,12 +368,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 514,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen35300ge",
+      "latest_publication_revision_id": 514,
+      "existing_submission_id": "sub_df3af18046ba4c86"
     },
     {
       "queue_index": 15,
@@ -373,12 +385,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 517,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen35305g",
+      "latest_publication_revision_id": 517,
+      "existing_submission_id": "sub_0eff43a7b87b425b"
     },
     {
       "queue_index": 16,
@@ -387,12 +402,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 518,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen35305ge",
+      "latest_publication_revision_id": 518,
+      "existing_submission_id": "sub_6b6674e693324ebf"
     },
     {
       "queue_index": 17,
@@ -401,12 +419,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 462,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen38300g",
+      "latest_publication_revision_id": 462,
+      "existing_submission_id": "sub_fc148dcbb1a24241"
     },
     {
       "queue_index": 18,
@@ -415,12 +436,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 465,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen38305g",
+      "latest_publication_revision_id": 465,
+      "existing_submission_id": "sub_9d8a1175189347df"
     },
     {
       "queue_index": 19,
@@ -429,12 +453,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 627,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen51400",
+      "latest_publication_revision_id": 627,
+      "existing_submission_id": "sub_ff0a38924edb481b"
     },
     {
       "queue_index": 20,
@@ -443,12 +470,15 @@
       "category": "cpu",
       "expected_wiki_revision_id": 626,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "existing_product_id": "cpu:amd:ryzen51500x",
+      "latest_publication_revision_id": 626,
+      "existing_submission_id": "sub_ee11d93f00184c13"
     },
     {
       "queue_index": 21,

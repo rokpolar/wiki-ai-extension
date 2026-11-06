@@ -5,8 +5,8 @@
 - Product schema: `2026-10-28.1`; projection contract: `1`
 - Full inventory: **345** namespace-0 pages, allpages continuation exhausted
 - Product-template-bearing pages: **338**; without recognized product template: **7** (not yet classified)
-- Audited: **160/345 (46.38%)**
-- Next entry: manifest index **161**, `Cooler Master V SFX Gold 750 ATX 3.1`
+- Audited: **200/345 (57.97%)**
+- Next entry: manifest index **201**, `Intel Core Ultra 5 245KF`
 
 ## Batch 001 (manifest indices 1–40)
 
@@ -66,15 +66,30 @@
 - Source links and manufacturer specification facts were **not** independently reverified (`facts_verified=false`); `projection_valid` means only structural/display consistency.
 - [Detailed batch 004 report](audit/batch-004.json)
 
-## Aggregate through batch 004
+## Batch 005 (manifest indices 161–200)
 
-- Completed: **160 of 345 (46.38%)**; remaining: **185**
-- State totals: {"needs_correction":153,"needs_backfill":3,"non_product":1,"needs_evidence":3}
-- Product pages with structurally valid normalized projection: **156**; among them **153** still lack `product_id`
-- Additional normalized-JSON-absent product pages: **3**; non-product pages: **1**
-- Verified against original manufacturer facts: **0**; source URL reachability checks not completed
-- Aggregate issue counts: {"IMAGE_MISSING":153,"INFOBOX_FORMAT_NORMALIZABLE":97,"INFOBOX_VALUE_NONSTANDARD":139,"SOURCE_LOCATOR_PLACEHOLDER":153,"PRODUCT_ID_MISSING":153,"MISSING_RECOMMENDED_SPEC":119,"BODY_THIN":14,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":5,"NAME_MISMATCH":3,"PROJECTION_MISSING":3,"SOURCE_MISSING":3,"NORMALIZED_DATA_MISSING":3,"PRODUCT_NAME_REQUIRES_REVIEW":3,"BODY_CITATION_MISSING":16,"UNMARKED_TEST_PAGE":1,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":3,"MISSING_MANUFACTURER":1,"BODY_LANGUAGE_MIX":2}
+- 40 documents audited with MediaWiki revision matching the frozen inventory; 160 prior audited revisions rechecked, no changes.
+- Category mix: {"psu":21,"non_product":1,"case":6,"motherboard":7,"cpu":5}.
+- States: {"needs_correction":34,"non_product":1,"needs_backfill":5}; read errors 0; awaiting user 0.
+- 34 product pages have parseable normalized JSON and `projection_valid=true`, but lack the current Record `identity.product_id`. Do not fabricate missing identifiers.
+- Five product pages have no normalized projection and require backfill assessment: `DAN C4-SFX`, `FormD T1 V2.1`, `Fractal North`, `Fractal Ridge`, `G.Skill Z5i Mini-ITX`.
+- `CsrfTestPage10` has no product infobox and was classified `non_product`.
+- `VERSION_SCOPE_UNCLEAR` was reported on eight pages: `DAN C4-SFX`, `FormD T1 V2.1`, `GIGABYTE B650I AORUS ULTRA`, `GIGABYTE B760I AORUS PRO`, `GIGABYTE B850I AORUS PRO`, `GIGABYTE B860I AORUS PRO ICE`, `GIGABYTE X870I AORUS PRO ICE`, `GIGABYTE Z790I AORUS ULTRA`. No revision reorganization decision was made.
+- `Fractal Terra` has five configuration-scoped CPU/GPU constraints; do not combine maxima across configurations. The 'Fractal' vs 'Fractal Design' naming difference is not proof of a model conflict.
+- Six existing images lack adequate usage-rights evidence: `DAN C4-SFX`, `FormD T1 V2.1`, `Fractal North`, `Fractal Ridge`, `Fractal Terra`, `G.Skill Z5i Mini-ITX`.
+- Server audit findings: {"INFOBOX_VALUE_NONSTANDARD":43,"MISSING_RECOMMENDED_SPEC":38,"SOURCE_LOCATOR_PLACEHOLDER":34,"IMAGE_MISSING":33,"INFOBOX_FORMAT_NORMALIZABLE":27,"BODY_THIN":23,"BODY_CITATION_MISSING":22,"BODY_REPEATED_SKELETON":11,"VERSION_SCOPE_UNCLEAR":8,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":6,"PROJECTION_MISSING":5,"MISSING_MANUFACTURER":4,"SOURCE_MISSING":4,"NAME_MISMATCH":3,"UNMARKED_TEST_PAGE":1,"PROJECTION_IDENTITY_MISMATCH":1,"BODY_LANGUAGE_MIX":1}.
+- Manufacturer specifications, source applicability, and source URL reachability remain unverified; structural projection consistency is separate from factual accuracy.
+- Detailed results: [batch-005.json](audit/batch-005.json).
+
+## Aggregate through batch 005
+
+- Completed: **200 of 345 (57.97%)**; remaining: **145**
+- Representative states: {"needs_correction":187,"needs_backfill":8,"non_product":2,"needs_evidence":3}
+- Structurally valid normalized projections: **190** (156 previous + 34 current). Three of those 190 have a Product ID; 187 do not.
+- Product pages missing normalized projections: **8**. Non-product pages: **2**.
+- Unresolved manufacturer fact checks: all scanned documents (`facts_verified=false`).
+- Combined issue counts: {"IMAGE_MISSING":186,"INFOBOX_FORMAT_NORMALIZABLE":124,"INFOBOX_VALUE_NONSTANDARD":182,"SOURCE_LOCATOR_PLACEHOLDER":187,"PRODUCT_ID_MISSING":187,"MISSING_RECOMMENDED_SPEC":157,"BODY_THIN":37,"IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT":11,"NAME_MISMATCH":6,"PROJECTION_MISSING":8,"SOURCE_MISSING":7,"NORMALIZED_DATA_MISSING":8,"PRODUCT_NAME_REQUIRES_REVIEW":3,"BODY_CITATION_MISSING":38,"UNMARKED_TEST_PAGE":2,"NON_PRODUCT_TEMPLATE":1,"CATEGORY_ALIAS_DUPLICATE":1,"BODY_EMPTY":1,"MISSING_CORE_SPEC":3,"MISSING_MANUFACTURER":5,"BODY_LANGUAGE_MIX":3,"BODY_REPEATED_SKELETON":11,"NON_PRODUCT_PAGE":1,"VERSION_SCOPE_UNCLEAR":8,"REVISION_SCOPE_REVIEW":8,"PROJECTION_IDENTITY_MISMATCH":1,"TITLE_IDENTITY_ALIAS_REVIEW":1}
 
 ## Subsequent batches
 
-Resume from `manifest.json` index **161** (`Cooler Master V SFX Gold 750 ATX 3.1`); audit at most 40 pending pages per run. Recheck prior audited revisions and queue modified pages; do not claim completion until all 345 entries have been classified.
+Resume from `manifest.json` index **201** (`Intel Core Ultra 5 245KF`); audit at most 40 pending pages per run. Recheck prior audited revisions and queue modified pages; do not claim completion until all 345 entries have been classified.

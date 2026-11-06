@@ -1392,6 +1392,866 @@
           "source": "client_schema_check"
         }
       ]
+    },
+    {
+      "index": 131,
+      "page_id": 396,
+      "page_title": "ASRock Z790I Lightning WiFi",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 590,
+      "wiki_revision_id": 590,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "Z790I Lightning WiFi",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6141f24bc8dcb6023d869666ab2a7f05437e1c7066384f9808ca54e5a9898d5d",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asrock",
+          "kind": "official",
+          "url": "https://pg.asrock.com/mb/Intel/Z790I%20Lightning%20WiFi/index.asp",
+          "applies_to": {
+            "model": "Z790I Lightning WiFi"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "71f04501421f7d45"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "24250f60001b89fd"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "1ee4db2d1be33b66"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "a9fed991ee09cacf"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 132,
+      "page_id": 386,
+      "page_title": "ASRock Z790 PG-ITX/TB4",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 578,
+      "wiki_revision_id": 578,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "Z790 PG-ITX/TB4",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "863e820e957bf24a579246adfae3973ac6e511f62fabbfcebaebd42d4eda74f8",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asrock-z790-pg-itx-tb4",
+          "kind": "official",
+          "url": "https://www.asrock.com/mb/Intel/Z790%20PG-ITXTB4/",
+          "applies_to": {
+            "model": "Z790 PG-ITX/TB4"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "bb110be787210b02"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "3ed23395db46d5f4"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "9996affd2c342488"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "71c35f3cb9990d18"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 133,
+      "page_id": 377,
+      "page_title": "ASRock Z890I Nova WiFi",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 569,
+      "wiki_revision_id": 569,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "Z890I Nova WiFi",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "d18c396c23085a3f6538165411032904c848222da345520b814fcc67e7dad57e",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asrock-z890i-nova-wifi",
+          "kind": "official",
+          "url": "https://www.asrock.com/MB/Intel/Z890I%20Nova%20WiFi/index.kr.asp",
+          "applies_to": {
+            "model": "Z890I Nova WiFi"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "a14b953f3c03218c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "1f67a07f10272cf5"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "ab2488e3697d08fb"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "05ded4e344b1a03f"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 134,
+      "page_id": 387,
+      "page_title": "ASUS ROG STRIX B650E-I GAMING WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 579,
+      "wiki_revision_id": 579,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASUS",
+      "model": "ROG STRIX B650E-I GAMING WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "fa2335300744f30d25cb881bf90c2ef909c6a94280606b7a241e18e94a5ff8f3",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asus-rog-strix-b650e-i-gaming-wifi",
+          "kind": "official",
+          "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-b650e-i-gaming-wifi-model/spec/",
+          "applies_to": {
+            "model": "ROG STRIX B650E-I GAMING WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "b3b75edfd6e249c1"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "d0d503796cb2f4ef"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "e5d0b8dcef8303dc"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "2acee065631b345b"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 135,
+      "page_id": 391,
+      "page_title": "ASUS ROG STRIX B760-I GAMING WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 583,
+      "wiki_revision_id": 583,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASUS",
+      "model": "ROG STRIX B760-I GAMING WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "b872002ae15e8fac798cd3370c1585a42afec5d288ab5a33849daaf69475d6f8",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asus-rog-strix-b760-i-gaming-wifi",
+          "kind": "official",
+          "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-b760-i-gaming-wifi-model/spec/",
+          "applies_to": {
+            "model": "ROG STRIX B760-I GAMING WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "455277136eff54ad"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "9ab9233a8e8ddb8f"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "9173a2622f0a8d60"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "1d0e2caa468763c7"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 136,
+      "page_id": 382,
+      "page_title": "ASUS ROG STRIX B850-I GAMING WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 574,
+      "wiki_revision_id": 574,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASUS",
+      "model": "ROG STRIX B850-I GAMING WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "34ac26b347df556a68795f3bae1fb342d5a4506e0eba2c329bcb908df88b3df1",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asus-rog-strix-b850-i-gaming-wifi",
+          "kind": "official",
+          "url": "https://rog.asus.com/motherboards/rog-strix/rog-strix-b850-i-gaming-wifi/spec/",
+          "applies_to": {
+            "model": "ROG STRIX B850-I GAMING WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "386077bb5e8186ab"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "330073d9aa73f1e3"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "c14a140fa6c59f7e"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "f777f0ceaeb17a6c"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 137,
+      "page_id": 374,
+      "page_title": "ASUS ROG STRIX B860-I GAMING WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 566,
+      "wiki_revision_id": 566,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASUS",
+      "model": "ROG STRIX B860-I GAMING WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "15879225d57d3056a99ab11b671f8001bfe12bf46e8a78ee54e4501db7fb48a1",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asus-rog-strix-b860-i-gaming-wifi",
+          "kind": "official",
+          "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-b860-i-gaming-wifi/spec/",
+          "applies_to": {
+            "model": "ROG STRIX B860-I GAMING WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "a74af88665709071"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "e5b7293cdd225c63"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "fa515d3d87ec3db6"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "91b9b83e842ac056"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 138,
+      "page_id": 390,
+      "page_title": "ASUS ROG STRIX X670E-I GAMING WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 604,
+      "wiki_revision_id": 604,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASUS",
+      "model": "ROG STRIX X670E-I GAMING WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "658a930f916199bca21009f74f0e7013f6ea22f63579c08ee95c9a9a4960711a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "audited-rogstrixx670eigamingwifi",
+          "kind": "official",
+          "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-x670e-i-gaming-wifi-model/spec/",
+          "applies_to": {
+            "model": "ROG STRIX X670E-I GAMING WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "0418cf06b2aa4dca"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "2dcb8ae7d409725c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "5efd401c4b785789"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "fbbdb5dae9bbe89a"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 139,
+      "page_id": 132,
+      "page_title": "ASUS ROG STRIX X870-I GAMING WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 593,
+      "wiki_revision_id": 593,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASUS",
+      "model": "ROG STRIX X870-I GAMING WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "8109fce997a236a020555ae6813da913556424f7c53741fdfcaf781af042c7d2",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-rogstrixx870igamingwifi",
+          "kind": "official",
+          "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-x870-i-gaming-wifi/spec/",
+          "applies_to": {
+            "model": "ROG STRIX X870-I GAMING WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-07-10_오전_10.15.47.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "source": "server_audit",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "fingerprint": "cc3e76adabc7746c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "234f18acc6a5176e"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "7b40ec41c15a687b"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "f0f9143133f4df8d"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 140,
+      "page_id": 383,
+      "page_title": "ASUS ROG STRIX Z790-I GAMING WIFI",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 591,
+      "wiki_revision_id": 591,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASUS",
+      "model": "ROG STRIX Z790-I GAMING WIFI",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "390a2b6b29e3c1a9b445c20526760cdf26e19e5cce818ad688579dcaa49cf4f6",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asus",
+          "kind": "official",
+          "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z790-i-gaming-wifi-model/spec/",
+          "applies_to": {
+            "model": "ROG STRIX Z790-I GAMING WIFI"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "f0e23616d02b8022"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "b4dbac3544203322"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "source": "server_audit",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "0bff5f7f71adf2c3"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "e928dacd2203972f"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -5574,7 +6434,7 @@
       }
     ]
   },
-  "detail_count": 10,
+  "detail_count": 20,
   "status_counts": {},
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product (get_wiki_page for unclassified)"
 }

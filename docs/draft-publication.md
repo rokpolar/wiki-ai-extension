@@ -44,6 +44,26 @@ Work 항목에 Draft를 연결할 때는 동일 계정과 제품을 검사한다
 
 SQLite가 Draft별 게시 시도를 원자적으로 확보한다. MediaWiki에는 신규 `createonly`, 수정 `baserevid`/`nocreate`, 두 경우 모두 계정 assertion을 보낸다. 응답 유실은 서버 시도 표식, 작성자 ID, 부모 revision, 내용 hash가 모두 같은 실제 revision으로만 복구한다. 같은 본문이 있다는 사실만으로 성공 처리하지 않는다. 불명확한 실패는 기본 60초 뒤 같은 시도를 재시도하며 승인 만료 시 다시 승인한다.
 
+## Work·초안 정합성
+
+`python -m app.cli.work_reconcile report`는 모든 Work 항목과 초안을 공개 문서·게시 원장과 비교합니다. 쓰기는 없습니다.
+
+| 분류 | 뜻 |
+|---|---|
+| `ledger_published` | 연결 초안의 게시 원장에 실제 revision이 있다 |
+| `published_elsewhere` | 다른 경로의 게시 원장에 revision이 있고, 항목을 정리해도 되는 조건을 모두 만족한다 |
+| `open` | 공개 문서와 게시 기록이 없다 |
+| `needs_review` | 판단할 수 없다. `blockers`에 이유가 있다 |
+| `not_checked` | 위키를 읽지 못했다 |
+
+같은 본문은 게시 증거가 아닙니다. 게시 원장의 양수 revision만 인정합니다.
+
+`apply --operator NAME --reason TEXT`는 `published_elsewhere`만 삭제합니다. `awaiting_approval` 상태의 `gallery` 항목이고, lease가 없고, 연결 초안이 `mode=new`이며 게시·승인·게시 시도·버전 기록이 없고, 공개 문서가 원장 revision 이상일 때만 삭제합니다. 삭제 직전 쓰기 잠금 안에서 다시 검사하므로 두 번 실행해도 결과가 같습니다. 승인 상태는 바꾸지 않습니다.
+
+삭제되는 행은 `work_items`, `drafts`, `draft_products`, `draft_completions`, `draft_fingerprints`입니다. 전체 내용은 삭제 전에 `work_item_recoveries.previous_json`(`to_state=retired`)에 남습니다. `product_records`, `dataset_snapshots`, `photo_backfill`은 제품 자료이므로 유지합니다. 실행 전 백업을 만듭니다.
+
+`list_wiki_drafts`의 `stale_reasons`는 모든 stale 사유를 돌려줍니다. `stale_reason`은 호환을 위해 첫 사유만 유지합니다.
+
 ## 목록과 버전
 
 `list_wiki_drafts`와 `GET /api/mcp-drafts`는 현재 계정의 전체 상태를 대상으로 최근 수정 순 20건을 반환한다. 최대 100건이며 상태, category, title, mode, ISO 8601 생성·수정일 범위와 실제 게시 완료 여부로 필터한다. `next_cursor`에는 같은 필터를 사용한다. cursor의 기준 시각 뒤에 바뀐 행은 새로고침에서 다시 조회한다. 위키 조회 실패는 `stale=null`이다. 제목/revision은 최대 50개씩 묶어서 조회하며, [MediaWiki 다중 페이지 조회 계약](https://www.mediawiki.org/wiki/API:Revisions)에 따라 단일 페이지 전용 `rvlimit`를 보내지 않는다.

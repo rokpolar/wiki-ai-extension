@@ -2,7 +2,7 @@
   "batch_id": "batch-004",
   "batch_number": 4,
   "mode": "AUDIT_ONLY",
-  "stage": "server_audit_complete_detail_pending",
+  "stage": "detail_in_progress",
   "product_schema_version": "2026-10-28.1",
   "range": {
     "start_index": 121,
@@ -370,7 +370,1030 @@
       "page_kind": "product_candidate"
     }
   ],
-  "audited": [],
+  "audited": [
+    {
+      "index": 121,
+      "page_id": 287,
+      "page_title": "AMD Ryzen AI 7 450G",
+      "category": "cpu",
+      "template": "CPU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 479,
+      "wiki_revision_id": 479,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen AI 7 450G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "73df91e321d3ebd3667ff5cd9badb01379a89bac48af5633397c734175acfd66",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-ai400-ryzen-ai-7-450g",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/ai-400-series/amd-ryzen-ai-7-450G.html",
+          "applies_to": {
+            "model": "Ryzen AI 7 450G"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-mwc2026",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/1281/amd-gives-consumers-and-businesses-more-ai-pc-options-with-expanded-ryzen-ai-400-series-portfolio",
+          "applies_to": {
+            "model": "Ryzen AI 7 450G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "e3d9d983eb17cd4a",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "evidence": "대상 칸 ['출시일']",
+          "severity": "info",
+          "source": "server_audit",
+          "fingerprint": "a7f55380c1771b11",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "5c8993aedefe9cf1",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "evidence": "권장 사양 price이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "165639a54e0d099d",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "740bd0c54edbdca6",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 122,
+      "page_id": 288,
+      "page_title": "AMD Ryzen AI 7 450GE",
+      "category": "cpu",
+      "template": "CPU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 480,
+      "wiki_revision_id": 480,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen AI 7 450GE",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "dac9a2a715c035a8094c4554d0f176bdf6f2781488a895aff3db07aa1af5e91e",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-ai400-ryzen-ai-7-450ge",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/ai-400-series/amd-ryzen-ai-7-450ge.html",
+          "applies_to": {
+            "model": "Ryzen AI 7 450GE"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-mwc2026",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/1281/amd-gives-consumers-and-businesses-more-ai-pc-options-with-expanded-ryzen-ai-400-series-portfolio",
+          "applies_to": {
+            "model": "Ryzen AI 7 450GE"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "5072cf8192a8bcfa",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "evidence": "대상 칸 ['출시일']",
+          "severity": "info",
+          "source": "server_audit",
+          "fingerprint": "e09ff984b7ebe4d2",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "3e0288c861fea3d9",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "evidence": "권장 사양 price이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "8b915967e076d6a7",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "4810c546e2dbf49c",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 123,
+      "page_id": 121,
+      "page_title": "ARSYLID M24 pro",
+      "category": "case",
+      "template": "Case",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 219,
+      "wiki_revision_id": 219,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": "ARSYLID",
+      "model": "M24 프로",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "dimensions",
+          "raw_value": "193mm x 115mm x 240mm"
+        },
+        {
+          "field": "material",
+          "raw_value": "SGCC"
+        },
+        {
+          "field": "pcie_slots",
+          "raw_value": "더블 리버스 18.5cm"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "ITX (170mm x 170mm)"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "FLEX (170x81.5x40.5mm)"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "evidence": "본문 296자",
+          "severity": "info",
+          "source": "server_audit",
+          "fingerprint": "56a104081758a068",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다."
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "7530.jpg",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "20bbebb66a48c0f9",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "evidence": "대상 칸 ['부피', '파워서플라이 호환']",
+          "severity": "info",
+          "source": "server_audit",
+          "fingerprint": "eb2c77d5a7a050fb",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "evidence": "'≤47mm': 구성 이름과 측정값을 구분하세요.",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "44a86ceec920a7e9",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "evidence": "'≤190*44*150mm': 구성 이름과 측정값을 구분하세요.",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "e71ce9ba03ca6cb3",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "PCIe 슬롯",
+          "evidence": "'더블 리버스 18.5cm': 값과 단위를 확인하세요: '더블 리버스 18.5cm'",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "41f2af3886930060",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "evidence": "'ITX (170mm x 170mm)': 허용 값이 아닙니다: 'ITX'",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "f8cc180ca684866f",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "사이즈",
+          "evidence": "'193mm x 115mm x 240mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "841e8cc4ff34892d",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "b1bbd582d2337cdf",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "evidence": "제목 'ARSYLID M24 pro', 이름 'M24 프로'",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "e7432a4ea92f0cff",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다."
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "evidence": "정규화 사양 칸이 없음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "01794ae01ce48e9d",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다."
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "severity": "high",
+          "source": "server_audit",
+          "fingerprint": "207b3c2d53d2f8b3",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다."
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "evidence": "정규화 JSON 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "field": "이름",
+          "evidence": "표시 이름 M24 프로와 제목 ARSYLID M24 pro 간 식별 검토",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 124,
+      "page_id": 125,
+      "page_title": "ASROCK B850i Lightning WiFi",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 592,
+      "wiki_revision_id": 592,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "B850I Lightning WiFi",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "1dd7c6060dad2e5face7045aa5f58dc3246e87570a5f2cd4f20699238afb7c58",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-b850ilightningwifi",
+          "kind": "official",
+          "url": "https://pg.asrock.com/mb/amd/B850I%20Lightning%20WiFi/index.asp",
+          "applies_to": {
+            "model": "B850I Lightning WiFi"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "c0280b1df7339844",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "evidence": "권장 사양 price이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "735ac9d2a5d55e97",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "b12011e8c259d493",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "4213e2dce25471ff",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 125,
+      "page_id": 397,
+      "page_title": "ASRock B650E PG-ITX WiFi",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 589,
+      "wiki_revision_id": 589,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "B650E PG-ITX WiFi",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "83f52cbcd4969202a19f2a29edece89372f236fd27c98f1f4ce894a8f01651a1",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asrock-b650e-pg-itx-wifi",
+          "kind": "official",
+          "url": "https://pg.asrock.com/MB/AMD/B650E%20PG-ITX%20WiFi/index.asp",
+          "applies_to": {
+            "model": "B650E PG-ITX WiFi"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "591bddba4246e9c5",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "evidence": "권장 사양 price이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "e49d61d815d047f5",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "509efb36e8d60479",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "77cce114d11c1ac8",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 126,
+      "page_id": 388,
+      "page_title": "ASRock B650I Lightning WiFi",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 580,
+      "wiki_revision_id": 580,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "B650I Lightning WiFi",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "4357b71518857cbb1d38cee7a76676e56264016344861e2abab591a4129ed2d7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asrock-b650i-lightning-wifi",
+          "kind": "official",
+          "url": "https://www.asrock.com/MB/AMD/B650I%20Lightning%20WiFi/index.kr.asp",
+          "applies_to": {
+            "model": "B650I Lightning WiFi"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "449d489a275ace90",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "evidence": "권장 사양 price이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "baf41f9386d616ca",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "0eb1c513ad1a0134",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "d53b5d53afb51db5",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 127,
+      "page_id": 393,
+      "page_title": "ASRock B760I Lightning WiFi",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 585,
+      "wiki_revision_id": 585,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "B760I Lightning WiFi",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "5d1535bcd412f67f832d6eec9e1b94a4d08a825ee8c00337da640d82a8b4e8ca",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-asrock-b760i-lightning-wifi",
+          "kind": "official",
+          "url": "https://www.asrock.com/MB/Intel/B760I%20Lightning%20WiFi/index.kr.asp",
+          "applies_to": {
+            "model": "B760I Lightning WiFi"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "176c8cc6d2b3cbc2",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "evidence": "권장 사양 price이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "0cd20daeb18acb98",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "9710ff606ce1b53a",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "06746741fc70475f",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 128,
+      "page_id": 378,
+      "page_title": "ASRock B860I WiFi",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 603,
+      "wiki_revision_id": 603,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "B860I WiFi",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "5b9a076af8777e8f7519159cedc630b562f414808137bcaa5b0daf500ee2ea5c",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "audited-b860iwifi",
+          "kind": "official",
+          "url": "https://www.asrock.com/MB/Intel/B860I%20WiFi/index.asp",
+          "applies_to": {
+            "model": "B860I WiFi"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "379ea5b23d61657b",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "evidence": "권장 사양 price이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "3ad80b5b9f2e0db0",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "1539b61558e68efe",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "db0da7ec261d11da",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 129,
+      "page_id": 469,
+      "page_title": "ASRock Phantom Gaming PG-1000PSF",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 800,
+      "wiki_revision_id": 800,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "Phantom Gaming PG-1000PSF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "9043993c0ab396f0fc1f153b0c681daddb1dc1bf9e90c90bd23bd3b7e2565e42",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://pg.asrock.com/Power-Supply/PG-1000PSF/index.asp",
+          "applies_to": {
+            "model": "Phantom Gaming PG-1000PSF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "evidence": "본문에 각주 참조 없음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "ac823ef9e45d4f42",
+          "recommended_action": "주요 주장에 각주를 연결한다."
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "evidence": "본문 394자",
+          "severity": "info",
+          "source": "server_audit",
+          "fingerprint": "9d9963f84f4db308",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다."
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "8732ed4e8f4fc0e6",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "evidence": "대상 칸 ['80PLUS']",
+          "severity": "info",
+          "source": "server_audit",
+          "fingerprint": "e83c0dce6ff0357b",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×2, 12V-2x6 ×1, PCIe 6+2핀 ×2, SATA ×4, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "bdfe0fba7a035241",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "ab7ae2c83ea1c020",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 130,
+      "page_id": 466,
+      "page_title": "ASRock Phantom Gaming PG-850PSF",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 797,
+      "wiki_revision_id": 797,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "ASRock",
+      "model": "Phantom Gaming PG-850PSF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "3998cf617e91d676bf888738ad0e56c397c4356b1397aea895600b2e6704cf89",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://pg.asrock.com/Power-Supply/PG-850PSF/index.asp",
+          "applies_to": {
+            "model": "Phantom Gaming PG-850PSF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "evidence": "본문에 각주 참조 없음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "e64a4ece88d74266",
+          "recommended_action": "주요 주장에 각주를 연결한다."
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "evidence": "본문 408자",
+          "severity": "info",
+          "source": "server_audit",
+          "fingerprint": "a0f3800985740287",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다."
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "evidence": "사진 칸이 비어 있음",
+          "severity": "medium",
+          "source": "server_audit",
+          "fingerprint": "052d32226a2645a5",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "evidence": "대상 칸 ['80PLUS']",
+          "severity": "info",
+          "source": "server_audit",
+          "fingerprint": "0ac96d9fbdcea18a",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×2, 12V-2x6 ×1, PCIe 6+2핀 ×2, SATA ×4, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "77a54bc1d55ae0cc",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "severity": "low",
+          "source": "server_audit",
+          "fingerprint": "589c3f095c493745",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "최신 Product Record 계약 필수 product_id 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    }
+  ],
   "read_errors": [],
   "server_audit": {
     "run_id": "audit-20261106T161746Z-1deb83bd",
@@ -4551,7 +5574,7 @@
       }
     ]
   },
-  "detail_count": 0,
+  "detail_count": 10,
   "status_counts": {},
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product (get_wiki_page for unclassified)"
 }

@@ -2,7 +2,7 @@
   "batch_id": "batch-005",
   "batch_number": 5,
   "mode": "AUDIT_ONLY",
-  "stage": "server_audit_complete_detail_pending",
+  "stage": "detail_in_progress",
   "product_schema_version": "2026-10-28.1",
   "range": {
     "start_index": 161,
@@ -370,7 +370,1048 @@
       "page_kind": "product_candidate"
     }
   ],
-  "audited": [],
+  "audited": [
+    {
+      "index": 161,
+      "page_id": 413,
+      "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 744,
+      "wiki_revision_id": 744,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V SFX Gold 750 ATX 3.1",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "208107a8a2e5a925f3fe36b415987027e4f59a8c82d76763c9cca26646ac0855",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://sfcc.coolermaster.com/en-global/products/v-sfx-gold-750-atx-3-1.html",
+          "applies_to": {
+            "model": "V SFX Gold 750 ATX 3.1"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "9c69ed8c3b314cd6"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "2e50f0258db2d4a8"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 341자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "e3f3fa11d3c61fd6"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "70a05ad2d549a9e3"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "bafd20c2248a8279"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×1, EPS 8핀 ×1, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×8, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "afd203528e2d465b"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "b2d3989707ecb454"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 162,
+      "page_id": 399,
+      "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 730,
+      "wiki_revision_id": 730,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V SFX Gold 850 ATX 3.0",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "94162c538c8511ee9c48480c5e40bf12e8112b8f32321437b58749b40e434109",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/ko-kr/products/v-sfx-gold-850-atx-3.html",
+          "applies_to": {
+            "model": "V SFX Gold 850 ATX 3.0"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "016971e003d0ecdf"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 392자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "a588da432aba6de8"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "0d44c2f19edd7270"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "fb9ea10c21e47e60"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "6582d5688302e261"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "3dc0e791b0e61037"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 163,
+      "page_id": 411,
+      "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 742,
+      "wiki_revision_id": 742,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V SFX Gold 850 ATX 3.1",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6ef6204ad8d0599a2a80b34893aba9c667e500b72fa073424d0e7e1569cc7bbf",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/ko-kr/products/v-sfx-gold-850-atx-3-1.html",
+          "applies_to": {
+            "model": "V SFX Gold 850 ATX 3.1"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "1ce3c66b9d300911"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 377자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "d0338ff427c5315e"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "30c6861af8ba1751"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "fa958a1d343fcf36"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×1, EPS 8핀 ×1, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×8, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4b9f87ed265369bb"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "cbe7ba3212ae1de9"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 164,
+      "page_id": 461,
+      "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 792,
+      "wiki_revision_id": 792,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V SFX Platinum 1100 ATX 3.0",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "bbb69fce246842d422d75d2fefc199d0a80930cc34af022716b0ee355ba7d336",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/en-global/products/v-sfx-platinum-1100.html",
+          "applies_to": {
+            "model": "V SFX Platinum 1100 ATX 3.0"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "4a4409b595f777ce"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 414자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "65c027b51e2ab0e2"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "4b96d41ed74d97e2"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "cd54babc8e18f892"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "1d73f9eea8b58cd7"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 165,
+      "page_id": 439,
+      "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 770,
+      "wiki_revision_id": 770,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V SFX Platinum 1100 ATX 3.1",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "0cb4c30feddcb15f7a5da3b158efc67bf39e231614bdd730e1c11914118b0152",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/en-global/products/v-sfx-platinum-1100-atx-3-1.html",
+          "applies_to": {
+            "model": "V SFX Platinum 1100 ATX 3.1"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "dd7f649ab97e11c0"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 424자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "f618fc60cc83f8a5"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "e93366d000a84e7f"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "5036971ef0b0ead0"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×1, EPS 8핀 ×1, PCIe 6+2핀 ×3, 12V-2x6 ×1, SATA ×8, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "2a8728880bc60997"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "de7f12f0851e4b6b"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 166,
+      "page_id": 444,
+      "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 775,
+      "wiki_revision_id": 775,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Cooler Master",
+      "model": "V SFX Platinum 1300 230V ATX 3.1",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "454ee10ecffe17b0b596d23675852d44eae2fd685365fad30ae5be34cad2518a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.coolermaster.com/ko-kr/products/v-sfx-platinum-1300-atx-3-1.html",
+          "applies_to": {
+            "model": "V SFX Platinum 1300 230V ATX 3.1"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "388e997e7c0e4f4b"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 441자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "acee9d9cb53c2c7c"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "27bf1651a0ce5846"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "29a1b8888f52f05d"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×1, EPS 8핀 ×1, PCIe 6+2핀 ×3, 12V-2x6 ×1, SATA ×8, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "9f279977dc77d3fb"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "0e6058b847fc80e5"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 167,
+      "page_id": 62,
+      "page_title": "CsrfTestPage10",
+      "category": null,
+      "template": null,
+      "page_kind": "non_product",
+      "inventory_revision_id": 100,
+      "wiki_revision_id": 100,
+      "document_status": "not_applicable",
+      "status": "non_product",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "projection_valid": false,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "field": "status",
+          "severity": "low",
+          "evidence": "제목만 테스트 문서처럼 보임",
+          "source": "server_audit"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "severity": "info",
+          "field": "template",
+          "evidence": "Non-product namespace-0 content; template list: (none)"
+        }
+      ]
+    },
+    {
+      "index": 168,
+      "page_id": 86,
+      "page_title": "DAN C4-SFX",
+      "category": "case",
+      "template": "Case",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 153,
+      "wiki_revision_id": 153,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "dimensions",
+          "raw_value": "246 (H) x 166 (W) x 340 mm(D)"
+        },
+        {
+          "field": "pcie_slots",
+          "raw_value": "3.7 Slot"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "Mini-ITX, DTX, Deep-ITX"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "SFX, SFX-L"
+        }
+      ],
+      "issues": [
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-06-24_오후_4.34.13.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "8fbfca8029530a52"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "severity": "low",
+          "evidence": "'145 mm': 구성 이름과 측정값을 구분하세요.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "13b073210f4a76b7"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "severity": "low",
+          "evidence": "'3.7 Slot, 138 mm height, 72 mm width, 336 mm length': 구성 이름과 측정값을 구분하세요.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "30cba46f6e42041f"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "PCIe 슬롯",
+          "severity": "low",
+          "evidence": "'3.7 Slot': 단위를 변환하지 않습니다: Slot -> 슬롯",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "d4f4ba3effb18049"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'Mini-ITX, DTX, Deep-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "2f3b93f89e2f310f"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "사이즈",
+          "severity": "low",
+          "evidence": "'246 (H) x 166 (W) x 340 mm(D)': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "58d48473d5f1f9e5"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "파워서플라이 호환",
+          "severity": "low",
+          "evidence": "'SFX, SFX-L': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "73e754aff1b818aa"
+        },
+        {
+          "code": "MISSING_MANUFACTURER",
+          "field": "제조사",
+          "severity": "high",
+          "evidence": "제조사 칸이 비어 있음",
+          "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+          "source": "server_audit",
+          "fingerprint": "6745a53fdd3e7bdf"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "868f85f47a2dc0a7"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit",
+          "fingerprint": "9b694359b177d1fc"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "e77918991dc5111d"
+        },
+        {
+          "code": "VERSION_SCOPE_UNCLEAR",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현 ['V1', 'V2'], 정규화 revisions 없음",
+          "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+          "source": "server_audit",
+          "fingerprint": "204bd538540f91f4"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 JSON 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "REVISION_SCOPE_REVIEW",
+          "field": "revisions",
+          "severity": "low",
+          "evidence": "본문 버전 언급과 구조화 revision 범위의 관계 검토 필요",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 169,
+      "page_id": 452,
+      "page_title": "EVGA SuperNOVA 450 GM",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 783,
+      "wiki_revision_id": 783,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "EVGA",
+      "model": "SuperNOVA 450 GM",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "c1713fb27c3c577a2566dc8ebee780e5975c6372d3bd1d494c780aa23ee24fc7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "retailer",
+          "url": "https://www.newegg.com/evga-supernova-450-gm-sfx-450-w-80-plus-gold-certified-power-supply-123-gm-0450-y1/p/N82E16817438151",
+          "applies_to": {
+            "model": "SuperNOVA 450 GM"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "bb5b36ed570f1f3a"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "20bcc87c3628af71"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 435자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "2770f4bd86ccdff1"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "32ec16b939595fad"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "334657fc6f77f6ab"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "b4e4b4e25cbfacef"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 170,
+      "page_id": 453,
+      "page_title": "EVGA SuperNOVA 550 GM",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 784,
+      "wiki_revision_id": 784,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "EVGA",
+      "model": "SuperNOVA 550 GM",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "790260ed0acb440a1fdfcde56830861ea00f4a76122b3ff2e5b3d38503e26ba7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "retailer",
+          "url": "https://www.newegg.com/evga-supernova-550-gm-sfx-550-w-80-plus-gold-certified-power-supply-123-gm-0550-y1/p/N82E16817438150",
+          "applies_to": {
+            "model": "SuperNOVA 550 GM"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "2e8b2f8a1c2ebe87"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "8245d0f9fc7e591b"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 435자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "a0c2163da9ca2c77"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "49eeb3daeb0f31d3"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "2ef89e0d1cb8bcb7"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "a84e063a60501f24"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    }
+  ],
   "read_errors": [],
   "server_audit": {
     "run_id": "audit-20261106T162820Z-2b025195",
@@ -5143,7 +6184,7 @@
       }
     ]
   },
-  "detail_count": 0,
+  "detail_count": 10,
   "status_counts": {},
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; get_wiki_page for unclassified"
 }

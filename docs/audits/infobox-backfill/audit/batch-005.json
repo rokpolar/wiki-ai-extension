@@ -2730,6 +2730,1357 @@
           "source": "client_schema_check"
         }
       ]
+    },
+    {
+      "index": 183,
+      "page_id": 419,
+      "page_title": "FSP SFX PRO 450W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 750,
+      "wiki_revision_id": 750,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "SFX PRO 450W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "ed6eda317a48fb9d581df1fe2a563b989d0d6b501e3f3e4a01a3075eacfcb670",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/en/product/SFXPro450W.html",
+          "applies_to": {
+            "model": "SFX PRO 450W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "d1d7bc1f533a7c8c",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 302자",
+          "fingerprint": "df5bc86cf3046b75",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "08c0c561bd5913c3",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "fingerprint": "86d19f48e7c8ef9d",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "fingerprint": "126874f8babf1984",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "0cdf1eaabe63572a",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 184,
+      "page_id": 149,
+      "page_title": "FormD T1 V2.1",
+      "category": "case",
+      "template": "Case",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 283,
+      "wiki_revision_id": 283,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": "FormD",
+      "model": "FormD T1 V2.1 (Sandwich)",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "dimensions",
+          "raw_value": "135 × 220 × 335 mm"
+        },
+        {
+          "field": "material",
+          "raw_value": "CNC 가공 알루미늄 / 분체도장 강철"
+        },
+        {
+          "field": "pcie_slots",
+          "raw_value": "1.00–3.25슬롯 GPU 구성"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "Mini-ITX / Deep-ITX"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "SFX / SFX-L"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "fingerprint": "5408b9831354a5de",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "20230724 2.1ICON.2.Bm fff618414f39.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": true, \"upload_permission\": \"not_determined\"}",
+          "fingerprint": "99ff58861e659aa3",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "severity": "low",
+          "evidence": "'48 mm (3.25슬롯 GPU 구성)': 구성 이름과 측정값을 구분하세요.",
+          "fingerprint": "27b9826299760010",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "severity": "low",
+          "evidence": "'140 × 325 × 65 mm': 구성 이름과 측정값을 구분하세요.",
+          "fingerprint": "0a0a30f5bcded7e8",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "PCIe 슬롯",
+          "severity": "low",
+          "evidence": "'1.00–3.25슬롯 GPU 구성': 값과 단위를 확인하세요: '1.00–3.25슬롯 GPU 구성'",
+          "fingerprint": "725c0f455d120fff",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'Mini-ITX / Deep-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "e9afd80c35f52087",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "사이즈",
+          "severity": "low",
+          "evidence": "'135 × 220 × 335 mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+          "fingerprint": "aca3cd489cdfcfeb",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "파워서플라이 호환",
+          "severity": "low",
+          "evidence": "'SFX / SFX-L': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "61aa6a5b498c670a",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "50ef513b450773c3",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "low",
+          "evidence": "제목 'FormD T1 V2.1', 이름 'FormD T1 V2.1 (Sandwich)'",
+          "fingerprint": "41193e79a567effd",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "fingerprint": "ac4247a1abc27cbd",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "VERSION_SCOPE_UNCLEAR",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현 ['V2', 'V2.0'], 정규화 revisions 없음",
+          "fingerprint": "8833f7ef1aab666f",
+          "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "evidence": "정규화 JSON 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "REVISION_SCOPE_REVIEW",
+          "field": "revisions",
+          "evidence": "버전 범위와 revisions 비어 있음: 직접 검증 필요",
+          "severity": "low",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 185,
+      "page_id": 130,
+      "page_title": "Fractal North",
+      "category": "case",
+      "template": "Case",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 228,
+      "wiki_revision_id": 228,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "dimensions",
+          "raw_value": "447 x 215 x 469 mm"
+        },
+        {
+          "field": "material",
+          "raw_value": "메시, 스틸"
+        },
+        {
+          "field": "pcie_slots",
+          "raw_value": "7"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "ATX / mATX / Mini-ITX"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "ATX"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 470자",
+          "fingerprint": "1af1ec121a91e36d",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "7557.jpg",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "fingerprint": "3bcdc3ec25820959",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['PCIe 슬롯', '파워서플라이 호환']",
+          "fingerprint": "851ee6e38f0a8fd1",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "severity": "low",
+          "evidence": "'145 mm (팬 브래킷) / 170 mm (와/o)': 구성 이름과 측정값을 구분하세요.",
+          "fingerprint": "e8207c2bffe4e9f2",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "severity": "low",
+          "evidence": "'355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)': 구성 이름과 측정값을 구분하세요.",
+          "fingerprint": "406a5ec8464b7388",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'ATX / mATX / Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "b756578ab455a63b",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "사이즈",
+          "severity": "low",
+          "evidence": "'447 x 215 x 469 mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+          "fingerprint": "961025ea23c6ed85",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_MANUFACTURER",
+          "field": "제조사",
+          "severity": "high",
+          "evidence": "제조사 칸이 비어 있음",
+          "fingerprint": "67b59095b877dc6c",
+          "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "부피",
+          "severity": "low",
+          "evidence": "권장 사양 volume이 비어 있음",
+          "fingerprint": "a5f0d180ba5eceda",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "f80f241dedf1b770",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "fingerprint": "b5947952d169d289",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "fingerprint": "e27a0b4870dd6d11",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "evidence": "정규화 JSON 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 186,
+      "page_id": 112,
+      "page_title": "Fractal Ridge",
+      "category": "case",
+      "template": "Case",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 208,
+      "wiki_revision_id": 208,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "dimensions",
+          "raw_value": "Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)"
+        },
+        {
+          "field": "material",
+          "raw_value": "Steel side panels"
+        },
+        {
+          "field": "pcie_slots",
+          "raw_value": "3-slot"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "m-ITX"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "SFX, SFX-L"
+        }
+      ],
+      "issues": [
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-07-02_오후_11.06.25.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "fingerprint": "76b9c971a3875107",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "severity": "low",
+          "evidence": "'70 mm': 구성 이름과 측정값을 구분하세요.",
+          "fingerprint": "c837292ed689a261",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "severity": "low",
+          "evidence": "'325\\u202fmm (SSD 장착 시) / 335\\u202fmm (비 SSD), 125\\u202fmm (상단 팬 설치 시) / 137\\u202fmm (미설치), 57\\u202fmm (2×140\\u202fmm 팬 설치 시) / 82\\u202fmm (사이드 팬 미설치)': 구성 이름과 측정값을 구분하세요.",
+          "fingerprint": "36aed98ab39fbf17",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "PCIe 슬롯",
+          "severity": "low",
+          "evidence": "'3-slot': 단위를 변환하지 않습니다: -slot -> 슬롯",
+          "fingerprint": "d4520d5d67c1e611",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'m-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "7e994c8f1a168e99",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "사이즈",
+          "severity": "low",
+          "evidence": "'Vertical 374\\u202f×\\u202f395.4\\u202f×\\u202f110\\u202fmm, Horizontal 360\\u202f×\\u202f115\\u202f×\\u202f375\\u202fmm (발 foot 제외 355\\u202f×\\u202f375\\u202f×\\u202f94.6\\u202fmm)': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+          "fingerprint": "d22851cccc17d7e8",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "파워서플라이 호환",
+          "severity": "low",
+          "evidence": "'SFX, SFX-L': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "2695e1e9ee5c064b",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_MANUFACTURER",
+          "field": "제조사",
+          "severity": "high",
+          "evidence": "제조사 칸이 비어 있음",
+          "fingerprint": "dd9d0ad23cf9492a",
+          "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "부피",
+          "severity": "low",
+          "evidence": "권장 사양 volume이 비어 있음",
+          "fingerprint": "5dfbedbfbc767069",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "49dcd83468c010a2",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "fingerprint": "dfb9a4331c2c4924",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "fingerprint": "1bb9bc48bf4118d3",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "evidence": "정규화 JSON 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 187,
+      "page_id": 110,
+      "page_title": "Fractal Terra",
+      "category": "case",
+      "template": "Case",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 817,
+      "wiki_revision_id": 817,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Fractal Design",
+      "model": "Terra",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "4007599559663d280d52df1260390050276b0c6cdb87c8f5b5d837def3502b4f",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "fractal-terra-graphite-spec-20261106",
+          "kind": "official",
+          "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+          "applies_to": {
+            "model": "Terra"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "fractal-terra-compat-20261106",
+          "kind": "official",
+          "url": "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support",
+          "applies_to": {
+            "model": "Terra"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 5,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-07-02_오후_11.04.56.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "fingerprint": "6e6918779ea138b5",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "37368437c1c2e60d",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "6eb6bd40df16821c",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "low",
+          "evidence": "제목 'Fractal Terra', 이름 'Fractal Design Terra'",
+          "fingerprint": "2895564e4d366879",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PROJECTION_IDENTITY_MISMATCH",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "제목 'Fractal Terra', 정규화 사양 'Fractal Design Terra'",
+          "fingerprint": "057df65c012ebb54",
+          "recommended_action": "정규화 사양의 제조사·모델을 문서 제목과 맞춘다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "fingerprint": "8a085a43097eeb5a",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "TITLE_IDENTITY_ALIAS_REVIEW",
+          "field": "이름",
+          "evidence": "제목 Fractal Terra, 표시 Fractal Design Terra; 검증된 별칭 확인 필요",
+          "severity": "low",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 188,
+      "page_id": 108,
+      "page_title": "G.Skill Z5i Mini-ITX",
+      "category": "case",
+      "template": "Case",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 204,
+      "wiki_revision_id": 204,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": "Z5i",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "dimensions",
+          "raw_value": "307.5 x 190 x 417.5mm"
+        },
+        {
+          "field": "material",
+          "raw_value": "4mm Tempered Glass"
+        },
+        {
+          "field": "pcie_slots",
+          "raw_value": "3x PCIe"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "Mini-ITX"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "SFX"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_LANGUAGE_MIX",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "언어 혼합 표현 ['템pered', '템pered']",
+          "fingerprint": "880b2c16040490ab",
+          "recommended_action": "언어가 섞인 표현과 기술 용어를 한국어로 바로잡는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 513자",
+          "fingerprint": "a252e6f6cbaea9cd",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-07-02_오후_11.04.11.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "fingerprint": "272b66908cb0bf7f",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['파워서플라이 호환']",
+          "fingerprint": "01f2e1216f1273e3",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "severity": "low",
+          "evidence": "'≤70mm': 구성 이름과 측정값을 구분하세요.",
+          "fingerprint": "e3ec1bcbcb3289c7",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "severity": "low",
+          "evidence": "'330mm (230mm w/ HDD installed)': 구성 이름과 측정값을 구분하세요.",
+          "fingerprint": "fdd8a66f847d58a3",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "PCIe 슬롯",
+          "severity": "low",
+          "evidence": "'3x PCIe': 값과 단위를 확인하세요: '3x PCIe'",
+          "fingerprint": "9fd9f76ef415e8e6",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "8a06732cd139c810",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "사이즈",
+          "severity": "low",
+          "evidence": "'307.5 x 190 x 417.5mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+          "fingerprint": "399111ff7f6c8e6b",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_MANUFACTURER",
+          "field": "제조사",
+          "severity": "high",
+          "evidence": "제조사 칸이 비어 있음",
+          "fingerprint": "24a72d47835fd4cf",
+          "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "부피",
+          "severity": "low",
+          "evidence": "권장 사양 volume이 비어 있음",
+          "fingerprint": "097db3c4d5eb5fa6",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "51a870a1c5431c57",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "high",
+          "evidence": "제목 'G.Skill Z5i Mini-ITX', 이름 'Z5i'",
+          "fingerprint": "ae32c66f08ae15be",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "fingerprint": "5c4cc6325f9a3b72",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "fingerprint": "770180e9e996e9bc",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "evidence": "정규화 JSON 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 189,
+      "page_id": 389,
+      "page_title": "GIGABYTE B650I AORUS ULTRA",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 602,
+      "wiki_revision_id": 602,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "GIGABYTE",
+      "model": "B650I AORUS ULTRA",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "02af922d272dc939ba68b63ca132b4dd70948e605329fe1c24ea9cdc823ad59a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "lanes-b650iaorusultra",
+          "kind": "official",
+          "url": "https://www.gigabyte.com/kr/Motherboard/B650I-AORUS-ULTRA-rev-13/sp",
+          "applies_to": {
+            "model": "B650I AORUS ULTRA"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "9547a1ff8edba8a7",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "M.2",
+          "severity": "low",
+          "evidence": "'PCIe 5.0 x4 1개, PCIe 4.0 x4 2개(GC-B650I BTB PLUG 포함, Ryzen 7000/9000 기준)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "838e43ec3da6b22d",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "9ae586a90e3f8987",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "9187308c8be1aa55",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "846ed9bb5b6f636f",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "VERSION_SCOPE_UNCLEAR",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현 ['Rev. 1'], 정규화 revisions 없음",
+          "fingerprint": "0c11274803d7597e",
+          "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "REVISION_SCOPE_REVIEW",
+          "field": "revisions",
+          "evidence": "버전 범위와 revisions 비어 있음: 직접 검증 필요",
+          "severity": "low",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 190,
+      "page_id": 395,
+      "page_title": "GIGABYTE B760I AORUS PRO",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 597,
+      "wiki_revision_id": 597,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "GIGABYTE",
+      "model": "B760I AORUS PRO",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "4966e781e3dcda4c5c38ee12fb5c72cf86724d1a2ef0ece79c0e465b519898aa",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-b760iaoruspro",
+          "kind": "official",
+          "url": "https://www.gigabyte.com/kr/Motherboard/B760I-AORUS-PRO-rev-1x/sp",
+          "applies_to": {
+            "model": "B760I AORUS PRO"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "5b19efe7d17d4b63",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "461cea72bfceb119",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "3631a2a797d34085",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "d93f868ebc26548f",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "VERSION_SCOPE_UNCLEAR",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현 ['Rev. 1', '리비전'], 정규화 revisions 없음",
+          "fingerprint": "25bd2e8402b948bc",
+          "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "REVISION_SCOPE_REVIEW",
+          "field": "revisions",
+          "evidence": "버전 범위와 revisions 비어 있음: 직접 검증 필요",
+          "severity": "low",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 191,
+      "page_id": 381,
+      "page_title": "GIGABYTE B850I AORUS PRO",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 600,
+      "wiki_revision_id": 600,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "GIGABYTE",
+      "model": "B850I AORUS PRO",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "b7f6fd7ccba39b7eff7482cb62c9a19346751aab630e4577cafead9e6b279523",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "lanes-b850iaoruspro",
+          "kind": "official",
+          "url": "https://www.gigabyte.com/kr/Motherboard/B850I-AORUS-PRO-rev-11/sp",
+          "applies_to": {
+            "model": "B850I AORUS PRO"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "38c7f7bdfabe7b2f",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "579a67f1337cb262",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "f54ef1e0dac8a544",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "89e9a384f1bad052",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "VERSION_SCOPE_UNCLEAR",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현 ['Rev. 1', '리비전'], 정규화 revisions 없음",
+          "fingerprint": "04c10436ba3ed261",
+          "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "REVISION_SCOPE_REVIEW",
+          "field": "revisions",
+          "evidence": "버전 범위와 revisions 비어 있음: 직접 검증 필요",
+          "severity": "low",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 192,
+      "page_id": 376,
+      "page_title": "GIGABYTE B860I AORUS PRO ICE",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 598,
+      "wiki_revision_id": 598,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "GIGABYTE",
+      "model": "B860I AORUS PRO ICE",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "a62fe6b3bfd421ff1ed717ed600ad0507303a1e20370647b11260bc7e4a21883",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official-b860iaorusproice",
+          "kind": "official",
+          "url": "https://www.gigabyte.com/kr/Motherboard/B860I-AORUS-PRO-ICE/sp",
+          "applies_to": {
+            "model": "B860I AORUS PRO ICE"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "725f2cdaeedd99f8",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "776d1c9c5a49e0d5",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "fff7ee30cef7ac39",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "23f9698a41003f89",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "VERSION_SCOPE_UNCLEAR",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현 ['Rev. 1', '리비전'], 정규화 revisions 없음",
+          "fingerprint": "fe0b148dbc03e98a",
+          "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "Product Record의 필수 ID 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "REVISION_SCOPE_REVIEW",
+          "field": "revisions",
+          "evidence": "버전 범위와 revisions 비어 있음: 직접 검증 필요",
+          "severity": "low",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -7504,7 +8855,7 @@
       }
     ]
   },
-  "detail_count": 22,
+  "detail_count": 32,
   "status_counts": {},
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; get_wiki_page for unclassified"
 }

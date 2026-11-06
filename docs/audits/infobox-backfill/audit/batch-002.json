@@ -2117,6 +2117,804 @@
           "severity": "medium"
         }
       ]
+    },
+    {
+      "index": 63,
+      "page_id": 267,
+      "page_title": "AMD Ryzen 5 8605G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 459,
+      "wiki_revision_id": 459,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 8605G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "f6013362d8db795b2236a5b2affb55ca44945a4be05c7cbdffc54f0645add6a7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-8605g",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/8000-series/amd-ryzen-5-8605g.html",
+          "applies_to": {
+            "model": "Ryzen 5 8605G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "e9dacc465e9179bc"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "f1d11fbd9bd8ea01"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "c4ad1fee2f541eb0"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "96b9a657de4696bd"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "49b2e4ec96a07444"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 64,
+      "page_id": 262,
+      "page_title": "AMD Ryzen 5 9500F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 454,
+      "wiki_revision_id": 454,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 9500F",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "30f7f8043059511e4bb3d4e741d50a351019f28033a4f7fb63c1279e46d9b6c7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-9500f",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-5-9500f.html",
+          "applies_to": {
+            "model": "Ryzen 5 9500F"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "ed1bc90af1045e95"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "b7c2fd6e9732b8cb"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "3077dc3d14d29662"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "4229dbbab9387271"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 65,
+      "page_id": 261,
+      "page_title": "AMD Ryzen 5 9600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 453,
+      "wiki_revision_id": 453,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 9600",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "b82e4df87144ec23bce46740603888f927b2e21562a22ba63dccf013d5ca6704",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-9600",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-5-9600.html",
+          "applies_to": {
+            "model": "Ryzen 5 9600"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "77235f2d2345d592"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "6ec436123cc79ec3"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "9ba5996a8448f2b9"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "4c1d6413a2150b0f"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 66,
+      "page_id": 263,
+      "page_title": "AMD Ryzen 5 9600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 645,
+      "wiki_revision_id": 645,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 9600X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "95ff4105b05f2157854f87b65cfb4136e6e1d3ebd5f0719aac35d006bdbffd1d",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2024-price-ryzen59600x",
+          "kind": "official",
+          "url": "https://shop-us-en.amd.com/search.php?search_query=AMD+Ryzen+5+9600X",
+          "applies_to": {
+            "model": "Ryzen 5 9600X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "8b0db6a132f4664a"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "dcfbf11975148305"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "2d9eda9bbd937d2c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "7b136dcd963cdee8"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 67,
+      "page_id": 365,
+      "page_title": "AMD Ryzen 7 1700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 623,
+      "wiki_revision_id": 623,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 7 1700",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "cff455eff2bb28c5862c214f3ec784f05b57dbc78c5cdab7e0e9e71becfc45f2",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2017-sep-ryzen71700",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/750/innovation-and-competition-return-to-high-performance-pcs-march-2nd-with-worldwide-amd-ryzen-7-availability",
+          "applies_to": {
+            "model": "Ryzen 7 1700"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "d3b7cebfe59bf64a"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "cd6aae901deb3eac"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "0a63a333eac220fa"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "d98c17e2765681bb"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 68,
+      "page_id": 364,
+      "page_title": "AMD Ryzen 7 1700X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 622,
+      "wiki_revision_id": 622,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 7 1700X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "1eb273eaca20ab92df6f9244cd6aa2381516882a82a62736a3e1bb2848575143",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2017-sep-ryzen71700x",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/750/innovation-and-competition-return-to-high-performance-pcs-march-2nd-with-worldwide-amd-ryzen-7-availability",
+          "applies_to": {
+            "model": "Ryzen 7 1700X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "a5339cfb31b05aa7"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "2494da0c935e73a2"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "69065bc4d9e3df38"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "67af19bef3890bcc"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 69,
+      "page_id": 367,
+      "page_title": "AMD Ryzen 7 1800X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 621,
+      "wiki_revision_id": 621,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 7 1800X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "faed66ae599301a66cd9c20bacc60c266cd6df9411a1b9253cf92cba3b372137",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2017-sep-ryzen71800x",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/750/innovation-and-competition-return-to-high-performance-pcs-march-2nd-with-worldwide-amd-ryzen-7-availability",
+          "applies_to": {
+            "model": "Ryzen 7 1800X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "5820b62fc40173f9"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "d6e43d3982418105"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "163e8123d30c6664"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "520999284dcf8cca"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 70,
+      "page_id": 355,
+      "page_title": "AMD Ryzen 7 2700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 631,
+      "wiki_revision_id": 631,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 7 2700",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "1e666d702a6332c911981837c563f11bfb07b7974c0e225086e87055c4397208",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2018-sep-ryzen72700",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/823/2nd-generation-amd-ryzen-processors-ultimate-desktop-cpus-for-high-performance-computing-available-april-19-worldwide",
+          "applies_to": {
+            "model": "Ryzen 7 2700"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "2eabefd8987d8844"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "20591e1ac8147065"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "6a260fbd519048db"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "dd1d3648bc86428c"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 71,
+      "page_id": 354,
+      "page_title": "AMD Ryzen 7 2700X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 630,
+      "wiki_revision_id": 630,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 7 2700X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "26f696f53035923a86286f94a2966eb7fc336fda3c2dd93f14033d4ab7077978",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2018-sep-ryzen72700x",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/823/2nd-generation-amd-ryzen-processors-ultimate-desktop-cpus-for-high-performance-computing-available-april-19-worldwide",
+          "applies_to": {
+            "model": "Ryzen 7 2700X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "7303358b21859770"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "a58114c0db818d9a"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "0936fef58c9ae471"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "95c617f011ab9da3"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 72,
+      "page_id": 341,
+      "page_title": "AMD Ryzen 7 3700X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 656,
+      "wiki_revision_id": 656,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 7 3700X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "80c65d79fd0484b0b936df2f1c0f2383f8579bb72832128da26b945264deedc7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2019-sep-ryzen73700x",
+          "kind": "official",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2019-5-26-amd-announces-next-generation-leadership-products.html",
+          "applies_to": {
+            "model": "Ryzen 7 3700X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "efe98bce17d237ae"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일', '출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "cf5025e619c0e0cb"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "a6d98c5458a43a2c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "656e2c01df8c0ebc"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "필수 제품 식별자 없음",
+          "severity": "medium"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -5680,6 +6478,6 @@
     ]
   },
   "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page",
-  "detail_count": 22,
+  "detail_count": 32,
   "status_counts": {}
 }

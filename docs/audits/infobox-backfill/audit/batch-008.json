@@ -2181,6 +2181,1085 @@
           "source": "client_schema_check"
         }
       ]
+    },
+    {
+      "index": 297,
+      "page_id": 467,
+      "page_title": "SilverStone Extreme 550Rz Gold",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 798,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 798,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "Extreme 550Rz Gold",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6976d3dcaab0806f163cb57a9ee17729d799574ec51195a26207fdbd645d1f03",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "distributor",
+          "url": "https://www.tekwind.co.jp/SilverStone/products/entry_19355.php",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Extreme 550Rz Gold"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "000b766fcdc986f0"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 395자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "c7db71a3666966bc"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "f500ffbfd0306545"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "3d7a7fc735a223e2"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "bf06de722180848f"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "9a6c1af676ed9836"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 298,
+      "page_id": 470,
+      "page_title": "SilverStone Extreme 650Rz Gold",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 801,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 801,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "Extreme 650Rz Gold",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "1a63a6de6220fb7501e911ab844b448354003b3597f9c4e045f7e377a9dc645a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "distributor",
+          "url": "https://www.tekwind.co.jp/SilverStone/products/entry_19371.php",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Extreme 650Rz Gold"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "4f39b3e67d5de7e2"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 385자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "aa989a4f2c5130c7"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "0624ec9f21cfb7c0"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "5c5632983b3c7845"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "08027e114b7886bd"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "0ca74cfe70ce40da"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 299,
+      "page_id": 438,
+      "page_title": "SilverStone Extreme 850R Platinum",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 769,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 769,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "Extreme 850R Platinum",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "3efc03673a9052f206e52be6f62de795f1da12d27243ceffe3e8ffe6162e2035",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Extreme 850R Platinum"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 4,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "1636ae831a57dcbe"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W, # 폼팩터 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "c69d4367bfd771d4"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 391자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "5c36a7af1ebe8622"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "775bc696f5d072a8"
+        },
+        {
+          "code": "INTERNAL_NOTE_EXPOSED",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "SilverStone Extreme 시리즈의 850W 표준 SFX 모델이다. 제조사 비교표는 이 제품을 Platinum 효율 등급의 모델로 분류하며, 92mm 팬은 세미 팬리스 방식으로 제어된다. 80 PLUS와 Cybenetics 인증 명칭을 혼동하지 않도록 별도의 80 PLUS 등급",
+          "recommended_action": "작성 과정의 메모나 지시문을 본문에서 제거한다.",
+          "source": "server_audit",
+          "fingerprint": "3811e7f8757790ec"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "80PLUS",
+          "severity": "medium",
+          "evidence": "권장 사양 efficiency이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "c63dee915d5d96cc"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "9e69d3c4495f76bf"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "b6480c99b6fd9c77"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "크기",
+          "severity": "medium",
+          "evidence": "권장 사양 dimensions이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "88cdcb44030b1699"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "b689793f1f098ce6"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 13건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "0d6f11929f3c3dd1"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 300,
+      "page_id": 437,
+      "page_title": "SilverStone ST30SF",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 768,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 768,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "ST30SF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "0a53ff3b7224cc505a5ddef78dcb65218e2ae7905461954921e5ee175754438f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "ST30SF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 4,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "e33e6b16fc416285"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W, # 폼팩터 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "559cddd7c4d2c7ff"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 309자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "14daf72b68790ca9"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "d5d933424a92ef08"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "9cb89b81e8dc055f"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "냉각팬/베어링",
+          "severity": "medium",
+          "evidence": "권장 사양 fan이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "e93c25c8084259bd"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "90cf35c6762ec98a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "27a014f4bb4528b6"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "크기",
+          "severity": "medium",
+          "evidence": "권장 사양 dimensions이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "3e36083416e5c4c7"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "8049094811f2c9d1"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 13건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "7c114fae0510ee8d"
+        },
+        {
+          "code": "VERSION_SCOPE_UNCLEAR",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현 ['V2', '초기형'], 정규화 revisions 없음",
+          "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+          "source": "server_audit",
+          "fingerprint": "568a458fa923c3e1"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "REVISION_SCOPE_REVIEW",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현과 빈 정규화 revisions를 대조해야 함; 구분/통합 여부 미정",
+          "source": "client_identity_check"
+        }
+      ]
+    },
+    {
+      "index": 301,
+      "page_id": 435,
+      "page_title": "SilverStone ST45SF",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 766,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 766,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "ST45SF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "d25b4d9dc514d5adfc68f6d261d865e6e2f16a3caf71b549798db66be63bbc3d",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "ST45SF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 4,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "4cef52912998459c"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W, # 폼팩터 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "75ca56d38a3a10ee"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 325자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "a0082f40b9c4bc7b"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "2e01b53182bcf68f"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "53869e9823a9b419"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "냉각팬/베어링",
+          "severity": "medium",
+          "evidence": "권장 사양 fan이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "96834e143d944b79"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "0d09675a6e8d7bd8"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "b6926812b5a3743a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "크기",
+          "severity": "medium",
+          "evidence": "권장 사양 dimensions이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "13a22887d18a84ec"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "9caef86976fdfd4d"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 13건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "fe70e44fe30725ee"
+        },
+        {
+          "code": "VERSION_SCOPE_UNCLEAR",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현 ['V3', '리비전'], 정규화 revisions 없음",
+          "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e1b30a7c3fa6b947"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        },
+        {
+          "code": "REVISION_SCOPE_REVIEW",
+          "field": "revisions",
+          "severity": "medium",
+          "evidence": "본문의 버전 표현과 빈 정규화 revisions를 대조해야 함; 구분/통합 여부 미정",
+          "source": "client_identity_check"
+        }
+      ]
+    },
+    {
+      "index": 302,
+      "page_id": 431,
+      "page_title": "SilverStone ST45SF-G",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 762,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 762,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "ST45SF-G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "8ea70b6a4fe14837cdbdcb1d5573ee10ef4050730d8ca6cd53446683bc777ee2",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "ST45SF-G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 5,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "cd98a12ecbc4a46d"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 297자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "14320639ae5c26e9"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "b9e81346f1c145f2"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "b2c0e9f80046edb3"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "31e2b3c40be89ac5"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "957558411bea958c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "크기",
+          "severity": "medium",
+          "evidence": "권장 사양 dimensions이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "cc251fbd09607cd7"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "77cacb22fab8f656"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 13건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "f9132c29acff43a7"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 303,
+      "page_id": 434,
+      "page_title": "SilverStone SX300-B",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 765,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 765,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "SX300-B",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "7ef56adcb8f1316f0febf119396cef9a162fbdebb35ceea67170499a846ba9ca",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.silverstonetek.com/en/legacy/info/power-supplies/SX300-B/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "SX300-B"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "dc0c342ffb5a5a9c"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W, # 폼팩터 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "2e3a92f035f0a17f"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 330자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "a49eeb448b26cafd"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "8f5577d6fd3d4ed9"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "90077f243a93c489"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "74b76461cb2854bb"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "3b67bd52e94e22a6"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "c7d834a856e11b52"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 304,
+      "page_id": 433,
+      "page_title": "SilverStone SX450-B",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 764,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 764,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "SX450-B",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "7e88324f97671f228f055a2542afe65a96f20f7d40ce40f21bce2050aa3e4124",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "SX450-B"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 5,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "f7ee1a48967abb7f"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 297자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "876d6be65779b2cb"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "441727f85e1211d0"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "4a50e14ed77b2559"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "3052c464173c8ef8"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "f23dff196ffc4f1f"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "크기",
+          "severity": "medium",
+          "evidence": "권장 사양 dimensions이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "9bf14ebe74296051"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e7d9445aec23aa67"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 13건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "ef7e11ca1a01b286"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -6948,24 +8027,24 @@
       }
     ]
   },
-  "detail_count": 16,
+  "detail_count": 24,
   "status_counts": {
-    "needs_correction": 16
+    "needs_correction": 24
   },
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; test page confirmation via get_wiki_page. External manufacturer facts/link reachability not independently verified.",
   "audit_statistics": {
-    "audited": 16,
-    "normalized_json_present": 16,
-    "json_parsed": 16,
-    "projection_valid": 16,
+    "audited": 24,
+    "normalized_json_present": 24,
+    "json_parsed": 24,
+    "projection_valid": 24,
     "product_ids_present": 1,
-    "product_ids_missing": 15,
+    "product_ids_missing": 23,
     "missing_projection": 0,
     "non_product": 0,
     "read_errors": 0,
     "facts_verified": 0,
     "category_mix": {
-      "psu": 12,
+      "psu": 20,
       "cpu_cooler": 1,
       "fan": 1,
       "case": 2

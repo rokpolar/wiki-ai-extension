@@ -7450,5 +7450,35 @@
   "status_counts": {
     "needs_correction": 40
   },
-  "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page"
+  "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page",
+  "review_notes": [
+    {
+      "code": "INFOBOX_VALUE_NONSTANDARD",
+      "assessment": "potential_false_positive",
+      "evidence": "backend/app/products/format_contract.py canonical_param: any hyphen in a list is treated as a numerical range. The audit marks memory labels DDR4-3200 or DDR5-5600 and conditional module-based descriptions. These are not by themselves invalid values; do not rewrite them without checking semantically correct parsing.",
+      "affected_pages": 40
+    },
+    {
+      "code": "PRODUCT_ID_MISSING",
+      "assessment": "schema_identity_gap",
+      "evidence": "Current normalized projection identity lacks product_id; projection_valid checks display consistency but does not by itself certify complete Product Record identity.",
+      "affected_pages": 40
+    },
+    {
+      "code": "SOURCE_LOCATOR_PLACEHOLDER",
+      "assessment": "requires_locator_review",
+      "evidence": "Generic source locator is insufficient to identify exact passage, even though source URL is present. Link reachability and original claim are not independently verified.",
+      "affected_pages": 40
+    }
+  ],
+  "audit_statistics": {
+    "audited": 40,
+    "normalized_json_present": 40,
+    "json_parsed": 40,
+    "projection_valid": 40,
+    "product_id_missing": 40,
+    "missing_photo": 39,
+    "facts_verified": 0,
+    "read_errors": 0
+  }
 }

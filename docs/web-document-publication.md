@@ -23,7 +23,7 @@ ChatGPT Web에서 제품 문서와 일반 안내 문서를 작성하는 경로�
 
 ## 후보와 복구 기록
 
-Web 계약 버전은 `2026-11-01.1`입니다. 일반 문서의 출처 충돌도 `needs_user_input`으로 반환합니다.
+Web 계약 버전은 `2026-11-06.1`입니다. 일반 문서의 출처 충돌도 `needs_user_input`으로 반환합니다.
 핵심 사양 충돌의 선택지에는 단순 주장 제외를 게시 허용 수단으로 제공하지 않습니다.
 질문에 답한 뒤 후보가 달라지면 재검증하고 새 제출 키를 사용합니다. 게시 시도 자체가
 불확실하면 먼저 원래 키로 복구합니다. 늦게 도착한 이전 시도의 오류는 최신 시도의 상태나 잠금을 바꾸지 않습니다.
@@ -72,3 +72,63 @@ Work 항목과 남은 게시 잠금은 0개였습니다. 실제 Web 모델의 �
 3. ChatGPT 연결 메타데이터를 Refresh합니다. 정의 갱신으로 해결되지 않을 때만 연결을 다시 설정합니다.
 4. 새 대화에서 `prepare_document`, `validate_document`, `submit_document`, `get_document_submission`의 실제 호출과 인자를 확인합니다. 승인된 테스트 연결이 없으면 호스트 평가는 미실행으로 남기고 운영 문서를 만들지 않습니다.
 5. 호스트가 확인하지 않은 사용자 거절을 서버가 관찰했다고 기록하지 않습니다.
+
+## 사용자 질문과 재개
+
+`validate_document`가 사용자 판단을 요구하면 응답은 다음과 같습니다. 기존 필드는 그대로이고 뒤의 필드가 추가되었습니다.
+
+```json
+{
+  "outcome": "needs_user_input",
+  "ready": false,
+  "workflow_state": "awaiting_user",
+  "decision_required": true,
+  "blocking_issue": "target_identity_conflict",
+  "question_channel": "conversation",
+  "required_action": "ask_user_in_conversation",
+  "resume": {"preparation_id": "...", "run_key": "...", "candidate_hash": "...", "base_revision_id": 291}
+}
+```
+
+`workflow_state`는 `ready`, `awaiting_user`, `needs_revision`, `user_declined` 중 하나입니다. `awaiting_user`는 완료도 실패도 건너뜀도 아닙니다.
+
+서버가 보장하는 것과 클라이언트가 해야 하는 것은 다릅니다.
+
+| 서버가 보장 | 클라이언트가 수행 |
+|---|---|
+| 질문이 남으면 게시 차단 | 질문과 선택지를 대화에 표시 |
+| 질문 상태를 preparation에 보존 | 사용자의 명시적 답변을 기다림 |
+| 이후 응답의 `unresolved_questions`로 재노출 | 답변을 `answers`로 전달하고 재검증 |
+| `get_document_run`으로 문서별 상태 제공 | 최종 보고에 미해결 문서 포함 |
+
+질문 상태는 preparation payload의 `question_state`에 `issue_id`별로 있습니다. 본문은 저장하지 않고, 게시 잠금도 잡지 않습니다. 같은 질문은 한 항목으로 갱신됩니다. 후보가 더 이상 그 질문을 내지 않으면 `resolved`가 됩니다. preparation 없이 검토만 할 때는 저장하지 않습니다. 기록은 preparation과 함께 남으며 자동으로 만료되지 않습니다.
+
+답변은 같은 `preparation_id`로 `validate_document(answers=[{issue_id, effect, answer?}])`에 전달합니다. 이 preparation에서 실제로 나온 질문의 선택지만 받습니다. 답변 뒤에는 항상 다시 검증하며, 답변만으로 게시되지 않습니다. 선택은 제품 사양의 근거, 이미지 권리, 쓰기 승인이 아닙니다. `change_target`과 `review_title_change`는 이 후보를 멈추고 `needs_new_target`으로 남깁니다. 거절과 취소는 `user_declined`입니다. elicitation 미지원과 시간 초과는 답변이 아니며 질문은 그대로 대기합니다.
+
+`get_document_run(run_key)`는 문서별 상태를 돌려줍니다. 값은 `published`, `draft_saved`, `awaiting_user`, `user_declined`, `needs_new_target`, `needs_revision`, `in_progress`, `failed`입니다. `complete`는 모든 문서가 `published` 또는 `draft_saved`일 때만 참입니다. 작업을 끝냈다고 보고하기 전에 호출합니다.
+
+## 문서 제목과 제품 식별
+
+제목이 모델명이나 제조사·모델 전체와 다르면, 기존 문서의 저장된 식별 정보로 판단합니다. 문자열 유사도는 쓰지 않습니다. 결과는 `identity_resolution`에 있습니다.
+
+| 상태 | 조건 |
+|---|---|
+| `same_product` | 현재 정규화 사양, 인포박스 이름, 정규화 사양의 alias, 같은 소유자의 Product Record 연결 중 하나가 후보와 일치 |
+| `conflict` | 기존 문서의 제조사, 모델, 모델 번호, 하드웨어 버전, 변형이 후보와 다름 |
+| `unproven` | 근거가 없음 |
+| `user_decision` | `unproven`인 기존 문서에 사용자가 기존 문서 유지를 선택 |
+
+인포박스와 정규화 사양을 근거로 쓸 때는 제목이 제조사 단어 일부와 모델명으로만 이루어져야 합니다. `conflict`는 기존 문서 유지를 고를 수 없습니다. 어떤 경우에도 제목을 자동으로 바꾸지 않습니다.
+
+내부 제품 ID는 `case:fractaldesign:terra` 형식입니다.
+
+## 실제 클라이언트 수동 확인
+
+자동 테스트는 서버 동작만 검증합니다. ChatGPT의 질문 표시는 배포 후 새 대화에서 직접 확인합니다.
+
+1. metadata Refresh 후 `get_profile`에서 `get_document_run`이 보이는지 확인합니다.
+2. 식별 근거가 없는 시험 대상과 정상 문서를 함께 요청합니다. 운영 문서로 시험한다면 게시 전 단계에서 멈춥니다.
+3. 질문과 선택지가 대화에 표시되는지 확인합니다.
+4. 답하지 않고 다른 문서를 먼저 처리하게 한 뒤 응답에 `unresolved_questions`가 있고 질문을 다시 꺼내는지 확인합니다.
+5. 답변 후 같은 `preparation_id`로 재검증하는지 확인합니다.
+6. 답하지 않은 상태로 마무리를 요청해 최종 보고에 `awaiting_user` 문서가 있는지 확인합니다.

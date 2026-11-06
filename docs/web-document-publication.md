@@ -72,3 +72,7 @@ Work 항목과 남은 게시 잠금은 0개였습니다. 실제 Web 모델의 �
 3. ChatGPT 연결 메타데이터를 Refresh합니다. 정의 갱신으로 해결되지 않을 때만 연결을 다시 설정합니다.
 4. 새 대화에서 `prepare_document`, `validate_document`, `submit_document`, `get_document_submission`의 실제 호출과 인자를 확인합니다. 승인된 테스트 연결이 없으면 호스트 평가는 미실행으로 남기고 운영 문서를 만들지 않습니다.
 5. 호스트가 확인하지 않은 사용자 거절을 서버가 관찰했다고 기록하지 않습니다.
+
+## 렌더링 확인
+
+`validate_document`는 미리보기 결과를 `render_check`로 돌려줍니다. `ok`는 파서 경고가 없고 인포박스 표시값이 렌더링 결과에 보인다는 뜻이고, `warnings`는 `parse_warnings`나 `missing_values`가 있다는 뜻입니다. `not_checked`는 미리보기가 비어 있어 확인하지 못했다는 뜻입니다. 게시 단계는 미리보기를 다시 실행하지 않으므로 이 결과는 경고만 남기고 게시를 막지 않습니다.

@@ -806,3 +806,40 @@ def test_all_web_probes_and_annotations_use_real_registered_tools(wiki):
     assert mcp._tool_manager._tools["submit_document"].annotations.read_only_hint is False
     assert mcp._tool_manager._tools["validate_document"].annotations.read_only_hint is True
     assert counts()["document_submissions"] == 0 and not wiki.writes
+
+
+def rendered(wiki, monkeypatch, preview):
+    monkeypatch.setattr(pipeline, "preview", lambda *a: preview)
+    wiki.pages[CPU_TITLE] = PageSnapshot(CPU_TITLE, True, 5, "t", CPU_TEXT, "u", 42, 0)
+    return pipeline.validate(
+        PRINCIPAL,
+        {},
+        CPU_TITLE,
+        CPU_TEXT + "\n추가 문장이다.",
+        base_revision_id=5,
+        product=CPU,
+        sources=USER_DATA,
+    )
+
+
+CPU_TITLE = "Intel Core i5-12400"
+
+
+def test_render_check_passes_when_the_infobox_values_are_visible(wiki, monkeypatch):
+    html = "<table><tr><td>Intel Core i5-12400</td><td>Intel</td><td>6 코어 / 12 스레드</td><td>LGA1700</td></tr></table>"
+    result = rendered(wiki, monkeypatch, dict(rendered_html=html, parse_warnings=[]))
+    assert result["render_check"]["status"] == "ok"
+
+
+def test_render_problems_warn_and_never_block(wiki, monkeypatch):
+    html = "<table><tr><td>Intel Core i5-12400</td></tr></table>"
+    result = rendered(wiki, monkeypatch, dict(rendered_html=html, parse_warnings=["loop"]))
+    assert result["render_check"]["status"] == "warnings"
+    assert "소켓 규격" in result["render_check"]["missing_values"]
+    assert "render_check_warning" in {item["code"] for item in result["warnings"]}
+    assert "render_check_warning" not in {item["code"] for item in result["errors"]}
+
+
+def test_empty_preview_is_not_checked(wiki, monkeypatch):
+    result = rendered(wiki, monkeypatch, dict(rendered_html=""))
+    assert result["render_check"]["status"] == "not_checked"

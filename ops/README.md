@@ -32,8 +32,12 @@ python -m app.cli.request_report --run-key RUN_KEY
 python -m app.cli.request_report --since 2026-11-05T00:47 --until 2026-11-05T00:59
 ```
 
+<<<<<<< ours
+결과는 JSON입니다. 도구 순서, 소요 시간, 재시도(`retries`), 실패 코드(`failure_codes`), 게시 revision(`revisions`), 후속 조치(`follow_up`)를 담습니다. 실행 주체는 로그의 `client_id`이며 없으면 `unknown`입니다. 실제 변경 내용은 revision의 위키 diff에서 확인합니다.
+=======
 문서 품질 감사도 읽기 전용입니다. 위키와 DB에 쓰지 않습니다. 절차는 [문서 품질 감사](../docs/wiki-audit.md)를 따릅니다.
 
 ```bash
 python -m app.cli.audit_wiki_pages --output /tmp/audit.json --markdown /tmp/audit.md
 ```
+>>>>>>> theirs

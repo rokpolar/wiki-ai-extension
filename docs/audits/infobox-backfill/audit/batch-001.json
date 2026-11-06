@@ -1541,6 +1541,966 @@
           "severity": "medium"
         }
       ]
+    },
+    {
+      "index": 16,
+      "page_id": 326,
+      "page_title": "AMD Ryzen 3 5305GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 518,
+      "wiki_revision_id": 518,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 3 5305GE",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "0c8fc9ec9d6670ffc7ea3d3b2db7c610fa7c1a742afe158ee2795f9aea7604b1",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-official",
+          "url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-3-5305ge.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 3 5305GE"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 10,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "72d93be702371e5c",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "38d366a783f10421",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "a58e43ff1243d2df",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "fingerprint": "f50665144bb58f05",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "8fbd3b665a455f6e",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "page_id": 270,
+      "page_title": "AMD Ryzen 3 8300G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 462,
+      "wiki_revision_id": 462,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 3 8300G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "b82b9971d74bde0021f3e52806d5f4421aa81453ebfc126c63e2c49e4c749dbf",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-3-8300g",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/8000-series/amd-ryzen-3-8300g.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 3 8300G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "d21ed72f7649e9e0",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "fingerprint": "95479bd59b702a89",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "73ac5507f2552182",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "0fba372b4a9ffa67",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "fdfcd86d683b29a5",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "page_id": 273,
+      "page_title": "AMD Ryzen 3 8305G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 465,
+      "wiki_revision_id": 465,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 3 8305G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "9a4ed698e12b92fea5d667b4dc261d11441cb6abbf079d1453166a47f7643faf",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-3-8305g",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/8000-series/amd-ryzen-3-8305g.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 3 8305G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "16e2a011895eb451",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "fingerprint": "e440956559c8d662",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "6077a75f9664b7ce",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "839b6c688e58df26",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "fd22cd333a0674b7",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "page_id": 370,
+      "page_title": "AMD Ryzen 5 1400",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 627,
+      "wiki_revision_id": 627,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 1400",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "5f0d5a9ce0ffcb25f4203bffe01b4dbc8aad50a48db0ab3a2d2b0a0b91572526",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2017-sep-ryzen51400",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2017-4-11-worldwide-release-of-amd-ryzen-5-desktop-processor.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 1400"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "4f2274596dfec463",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "fingerprint": "b8ff749291a75bb9",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "bade12e76bc811da",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "894eb98647a90676",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "page_id": 369,
+      "page_title": "AMD Ryzen 5 1500X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 626,
+      "wiki_revision_id": 626,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 1500X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "0242fc76ba9166c0bbb8ac29beb178ae4570591bd682665873b9af899f3d0702",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2017-sep-ryzen51500x",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2017-4-11-worldwide-release-of-amd-ryzen-5-desktop-processor.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 1500X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "dd2e65b6f4b0266b",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "fingerprint": "60ea62216ed07766",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "4efe634551e22be6",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "9f95e44a719caa6a",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 21,
+      "page_id": 368,
+      "page_title": "AMD Ryzen 5 1600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 625,
+      "wiki_revision_id": 625,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 1600",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "37d71332f427864853284a49ec4d8b3b7fa1b6e80db1b709a589c77024000bfe",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2017-sep-ryzen51600",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2017-4-11-worldwide-release-of-amd-ryzen-5-desktop-processor.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 1600"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "b52bb6cfb6484151",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "fingerprint": "543ef57e08307cdd",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "2fb8a07521c8f490",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "8443dda0e20f46a8",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 22,
+      "page_id": 366,
+      "page_title": "AMD Ryzen 5 1600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 624,
+      "wiki_revision_id": 624,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 1600X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "c8589eecf43b1a35a6d73aabe9e3beff8f0a3bfee060f2e60f282c3c837cafd3",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2017-sep-ryzen51600x",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2017-4-11-worldwide-release-of-amd-ryzen-5-desktop-processor.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 1600X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "f6cfc3511bd407a7",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "fingerprint": "075d1045cdb9450f",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "dac85e1f967c1c5a",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "9c0aab632ee03c5a",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 23,
+      "page_id": 360,
+      "page_title": "AMD Ryzen 5 2400G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 698,
+      "wiki_revision_id": 698,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 2400G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "a2aa7b5dee90a285cb4c7b63512315e35bc49e3b27ee6c8f78635ad9c4c1d76a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2018-apu-ryzen52400g",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/814/first-amd-ryzen-desktop-apus-featuring-worlds-most-powerful-graphics-on-a-desktop-processor1-available-worldwide-today",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 2400G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "9cc3144d258d170c",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "fingerprint": "0cf5128d14703b0b",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "0705790e82743e15",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "b3f93a5b801c1db7",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 24,
+      "page_id": 361,
+      "page_title": "AMD Ryzen 5 2400GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 553,
+      "wiki_revision_id": 553,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 2400GE",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "977be154204b618e9ad5b8e58e6aac44a0d42b55e933278c28d558ef58f4da29",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-official",
+          "url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-2000-series/amd-ryzen-5-2400ge.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 2400GE"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "821e66ce7052e24a",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "7d859259d6dc33d4",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "c4b083f56455e903",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "47c96db791d18819",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 25,
+      "page_id": 358,
+      "page_title": "AMD Ryzen 5 2500X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 550,
+      "wiki_revision_id": 550,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 2500X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "0ac961f63a0e1b6e03d2f60ac9a87a8f434bbec922158639a0c484ea6e09c36d",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-official",
+          "url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-2000-series/amd-ryzen-5-2500x.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 2500X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "a961083b0994683a",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "d084df8e5b118d18",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "fingerprint": "8554456960227569",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "fd041373c76291dc",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 26,
+      "page_id": 357,
+      "page_title": "AMD Ryzen 5 2600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 633,
+      "wiki_revision_id": 633,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 2600",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "c4520f910aa5c2bfec13476021b1d4dcd276771ddc2b042610f3adaf56d33824",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2018-price-ryzen52600",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/823/2nd-generation-amd-ryzen-processors-ultimate-desktop-cpus-for-high-performance-computing-available-april-19-worldwide",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 2600"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "3108b9c21d422cad",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "fingerprint": "96655dfdd5850fd3",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "c337560ba88193bf",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "e6a2aefa3167ec11",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
+    },
+    {
+      "index": 27,
+      "page_id": 356,
+      "page_title": "AMD Ryzen 5 2600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 632,
+      "wiki_revision_id": 632,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 2600X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "projection_valid": true,
+        "display_hash": "d587b4388378b08cd5e700dca1ab0b4aef11c7b50908e69f725d1963b17ad2a9",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2018-sep-ryzen52600x",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/823/2nd-generation-amd-ryzen-processors-ultimate-desktop-cpus-for-high-performance-computing-available-april-19-worldwide",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 2600X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "fingerprint": "bbecb34feaa83bba",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "fingerprint": "13fe2c547edfb140",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "fingerprint": "e4ce3c86bd8ad70c",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "fingerprint": "e56520caaef02a81",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 정규화 데이터 identity에 product_id가 없음"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -5104,5 +6064,5 @@
     ]
   },
   "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page",
-  "detail_count": 15
+  "detail_count": 27
 }

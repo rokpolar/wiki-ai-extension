@@ -22,6 +22,11 @@ from app.policy.editorial import policy_document
 from app.products.schema import schema_document
 from app.services.wiki_inputs import required_title
 
+WORKFLOW_STATES = {
+    "ready": "ready",
+    "needs_user_input": "awaiting_user",
+    "needs_revision": "needs_revision",
+}
 REQUIRED_TOOLS = [
     "prepare_document",
     "validate_document",
@@ -90,6 +95,7 @@ def prepare(
                 "resolve_questions_and_revalidate",
                 "submit_document",
                 "get_document_submission",
+                "get_document_run",
             ],
             completion_requires=["main_namespace", "actual_revision_id", "page_title", "url"],
         ),
@@ -112,9 +118,18 @@ def validate(
     product=None,
     sources=None,
     conflicts=None,
+    answers=None,
     render_preview=True,
 ):
-    prepared = ledger.preparation(principal, preparation_id) if preparation_id else None
+    if answers and not preparation_id:
+        raise ValueError("preparation_required_for_answers")
+    prepared = None
+    if preparation_id:
+        prepared = (
+            ledger.record_answers(principal, preparation_id, answers)
+            if answers
+            else ledger.preparation(principal, preparation_id)
+        )
     if prepared:
         if title and not candidates.same_title(title, prepared["page_title"]):
             raise ValueError("preparation_target_conflict")
@@ -128,6 +143,8 @@ def validate(
     if snapshot.revision_id != base_revision_id:
         return dict(
             outcome="needs_revision",
+            workflow_state="needs_revision",
+            decision_required=False,
             ready=False,
             published=False,
             saved=False,
@@ -152,6 +169,8 @@ def validate(
         conflicts=conflicts,
         evidence_date=prepared.get("evidence_date") if prepared else None,
         image_selection=image_selection,
+        owner=principal.username,
+        title_decision=_title_decision(prepared),
     )
     result.update(
         preparation_id=preparation_id or None,
@@ -166,23 +185,114 @@ def validate(
         if not result["ready"]
         else "review_only; do not save without a writing request",
     )
+    resume = dict(
+        preparation_id=preparation_id or None,
+        run_key=prepared["run_key"] if prepared else None,
+        candidate_hash=result["candidate_hash"],
+        base_revision_id=base_revision_id,
+    )
     for question in result["questions"]:
-        question["resume"] = dict(
-            preparation_id=preparation_id or None,
-            run_key=prepared["run_key"] if prepared else None,
-            candidate_hash=result["candidate_hash"],
-            base_revision_id=base_revision_id,
+        question["resume"] = resume
+    result.update(
+        workflow_state=WORKFLOW_STATES[result["outcome"]],
+        decision_required=bool(result["questions"]),
+    )
+    if result["questions"]:
+        result.update(
+            blocking_issue=result["questions"][0]["code"],
+            question_channel="conversation",
+            required_action="ask_user_in_conversation",
+            resume=resume,
+        )
+    if prepared:
+        ledger.record_questions(
+            principal,
+            preparation_id,
+            result["questions"],
+            result["candidate_hash"],
+            base_revision_id,
         )
     if render_preview:
         result["preview"] = preview(title, result["wikitext"], cookies, snapshot.revision_id)
     return result
 
 
+def _title_decision(prepared):
+    for entry in ((prepared or {}).get("question_state") or {}).values():
+        if entry.get("code") == "target_identity_conflict" and entry.get("answer"):
+            return entry["answer"]["effect"]
+    return ""
+
+
+def with_pending_questions(principal, result, run_key=""):
+    """Every later response repeats unanswered questions, so skipping one does not lose it."""
+    key = run_key or (result.get("resume") or {}).get("run_key") or result.get("run_key")
+    if key:
+        pending = ledger.open_questions(principal, key)
+        if pending:
+            result["unresolved_questions"] = pending
+    return result
+
+
+def _document_status(state, questions):
+    if state == "published":
+        return "published"
+    statuses = {entry["status"] for entry in questions}
+    if ledger.QUESTION_DECLINED in statuses:
+        return "user_declined"
+    if ledger.QUESTION_OPEN in statuses:
+        return "awaiting_user"
+    if ledger.QUESTION_REDIRECTED in statuses:
+        return "needs_new_target"
+    if state in {"pending", "publishing", "uncertain"}:
+        return "in_progress"
+    if state in {"failed", "draft_saved"}:
+        return state
+    return "needs_revision"
+
+
+def run_status(principal, run_key):
+    """Per-document state of one run. Only a stored revision counts as published."""
+    if not run_key.strip():
+        raise ValueError("run_key_required")
+    newest = {}
+    for payload in ledger.run_payloads(principal, run_key):
+        latest = ledger.latest_submission(payload["preparation_id"])
+        result = json.loads(latest["result_json"]) if latest and latest["result_json"] else {}
+        questions = [
+            entry
+            for entry in (payload.get("question_state") or {}).values()
+            if entry["status"] != "resolved"
+        ]
+        newest[ledger.title_key(payload["page_title"])] = dict(
+            page_title=payload["page_title"],
+            preparation_id=payload["preparation_id"],
+            status=_document_status(latest["state"] if latest else "", questions),
+            revision_id=result.get("revision_id"),
+            url=result.get("url"),
+            questions=[
+                {k: entry.get(k) for k in ("issue_id", "code", "question", "status")}
+                for entry in questions
+            ],
+        )
+    documents = list(newest.values())
+    counts = {}
+    for item in documents:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    return dict(
+        run_key=run_key,
+        documents=documents,
+        counts=counts,
+        complete=bool(documents) and set(counts) <= {"published", "draft_saved"},
+        unresolved_questions=ledger.open_questions(principal, run_key),
+    )
+
+
 class QuestionAnswer(BaseModel):
     answer: str
 
 
-async def questions(result, ctx=None, *, use_elicitation=False):
+async def questions(result, ctx=None, *, use_elicitation=False, principal=None):
     """Content decisions only. No approval, database transaction or publication lease."""
     if not result.get("questions"):
         return result
@@ -201,9 +311,18 @@ async def questions(result, ctx=None, *, use_elicitation=False):
                 QuestionAnswer,
             )
         if answer.action != "accept":
+            if principal and result.get("preparation_id"):
+                ledger.decline_questions(
+                    principal,
+                    result["preparation_id"],
+                    [q["issue_id"] for q in result["questions"]],
+                    answer.action,
+                )
             return dict(
                 result,
                 outcome="cancelled" if answer.action == "cancel" else "user_declined",
+                workflow_state="user_declined",
+                decision_required=False,
                 elicitation_action=answer.action,
                 next_action="Ask again only if the user requests continuation.",
             )
@@ -211,6 +330,7 @@ async def questions(result, ctx=None, *, use_elicitation=False):
         return dict(
             result,
             outcome="needs_revision",
+            workflow_state="needs_revision",
             question_channel="elicitation",
             answers=dict(
                 issue_ids=[q["issue_id"] for q in result["questions"]], answer=answer.data.answer

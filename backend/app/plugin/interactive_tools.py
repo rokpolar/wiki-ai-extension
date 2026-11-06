@@ -87,14 +87,18 @@ def register_tools(mcp):
             principal = adapter._draft_principal(session)
             if capability_probe:
                 return probe(mcp, principal, "prepare_document", publication_intent)
-            return pipeline.prepare(
+            return pipeline.with_pending_questions(
                 principal,
-                session.wiki_cookies,
-                page_title,
+                pipeline.prepare(
+                    principal,
+                    session.wiki_cookies,
+                    page_title,
+                    run_key,
+                    publication_intent,
+                    product=product,
+                    draft_backend=draft_backend,
+                ),
                 run_key,
-                publication_intent,
-                product=product,
-                draft_backend=draft_backend,
             )
         except ERRORS as exc:
             return failure(exc)
@@ -149,6 +153,7 @@ def register_tools(mcp):
         product: dict | None = None,
         sources: list[dict] | None = None,
         conflicts: list[dict] | None = None,
+        answers: list[dict] | None = None,
         use_elicitation: bool = False,
         capability_probe: bool = False,
         mode: Literal["publish", "draft"] = "publish",
@@ -171,8 +176,14 @@ def register_tools(mcp):
         verify source semantics. Product units, model/version/configuration/SKU checks still apply.
         conflicts use existing {field,source_ids,details,severity:core|optional,alternatives?} format.
         ready means validation only, NEVER publication. Fix needs_revision automatically when possible.
-        For needs_user_input ask the returned questions, choices and choice impacts in THIS conversation, retain resume IDs,
-        reflect the answers and validate again. No approval URL or review draft is needed.
+        needs_user_input means workflow_state=awaiting_user: not done, not failed, not skipped.
+        Show the questions, choices and impacts in THIS conversation and wait for the user's explicit
+        answer. Do not choose for the user. You may work on other documents meanwhile, but the question
+        stays open and later responses repeat it in unresolved_questions until it is answered.
+        After the answer pass answers=[{issue_id,effect,answer?}] with the SAME preparation_id,
+        reflect it in the candidate and validate again; submit only on ready=true.
+        A choice is never product evidence, image rights or write approval.
+        Open question state is kept on the preparation; the article text is not.
         use_elicitation is optional for content questions, only used with declared form/backchannel support;
         unsupported/timeout falls back to conversation. Decline/cancel is not success or publication.
         Missing photos/optional specs/style warnings do not require approval or block the document.
@@ -193,8 +204,12 @@ def register_tools(mcp):
                 product=product,
                 sources=sources,
                 conflicts=conflicts,
+                answers=answers,
             )
-            return await pipeline.questions(result, ctx, use_elicitation=use_elicitation)
+            result = await pipeline.questions(
+                result, ctx, use_elicitation=use_elicitation, principal=principal
+            )
+            return await adapter.run_sync(pipeline.with_pending_questions, principal, result)
         except ERRORS as exc:
             return failure(exc)
 
@@ -236,7 +251,7 @@ def register_tools(mcp):
             principal = await adapter.run_sync(adapter._draft_principal, session)
             if capability_probe:
                 return probe(mcp, principal, "submit_document", mode)
-            return await pipeline.submit(
+            result = await pipeline.submit(
                 principal,
                 session.wiki_cookies,
                 preparation_id,
@@ -248,6 +263,27 @@ def register_tools(mcp):
                 conflicts=conflicts,
                 answers=answers,
             )
+            prepared = await adapter.run_sync(
+                pipeline.ledger.preparation, principal, preparation_id
+            )
+            return await adapter.run_sync(
+                pipeline.with_pending_questions, principal, result, prepared["run_key"]
+            )
+        except ERRORS as exc:
+            return failure(exc)
+
+    @mcp.tool(title="Read an interactive run's status", annotations=adapter.READ_ONLY)
+    def get_document_run(run_key: str) -> dict:
+        """Read every document of one run_key before reporting that work is finished.
+
+        Each document is published, draft_saved, awaiting_user, user_declined, needs_new_target,
+        needs_revision, in_progress or failed. complete=true only when all are published or
+        draft_saved. Report awaiting_user documents and unresolved_questions; never drop them.
+        """
+        try:
+            session = adapter._session()
+            principal = adapter._draft_principal(session)
+            return pipeline.run_status(principal, run_key)
         except ERRORS as exc:
             return failure(exc)
 

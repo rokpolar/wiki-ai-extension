@@ -1420,6 +1420,1262 @@
           "source": "client_schema_check"
         }
       ]
+    },
+    {
+      "index": 251,
+      "page_id": 218,
+      "page_title": "Intel Core i9-13900KS",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 683,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 683,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i9-13900KS",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "d26db1fbca7dce1f6bd2a060b742bff01d94d5c7d6db9e5044d8b4f70d1e44a2",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-vmin-corei913900ks",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i9-13900KS"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #는 #년에 출시된 #세대 인텔 Core 데스크톱 프로세서이다. Raptor Lake 계열의 # 소켓 제품이며 인텔 #/# 시리즈 칩셋과 호환되",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "480c59ebe165c7c1"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "82940e2e5ef9b2a6"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "ab85166d60ef7496"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "0d5ff546a9925b8e"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "9f625bc211693208"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "51eec2e5393bb40a"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 7건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "ee22591a63512e58"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 252,
+      "page_id": 238,
+      "page_title": "Intel Core i9-14900",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 675,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 675,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i9-14900",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "a491fd0a5d4daaeb87590f4885f6247e88cf75f0a233141f88769fbc6003669b",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-vmin-corei914900",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i9-14900"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 8건: #는 #년에 출시된 인텔 #세대 Core i# 데스크톱 프로세서다. Raptor Lake Refresh 계열로, # 공정과 # 소켓을 사용한다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "e93ea505bd693da3"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "ee38bd19d13bf179"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "cd79134a592c6957"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "c2c624edaf3b8429"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "099da5ac62126202"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "1677ac518b9cf565"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 7건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "b0928e25d35fc9ca"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 253,
+      "page_id": 239,
+      "page_title": "Intel Core i9-14900F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 676,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 676,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i9-14900F",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "1bfaad9727ecdf8709f99abc94795c4acce3a27258c460e593c93b9723773e96",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-vmin-corei914900f",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i9-14900F"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 8건: #는 #년에 출시된 인텔 #세대 Core i# 데스크톱 프로세서다. Raptor Lake Refresh 계열로, # 공정과 # 소켓을 사용한다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "2d2915b4da77f2eb"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "fda0745ed795ee12"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "07f8a860c8d03ddb"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "a28ccb093a08a327"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "7f648e691ee96b8f"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e468e75c4aef65ef"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 7건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "40b06c3e7c49bd21"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 254,
+      "page_id": 236,
+      "page_title": "Intel Core i9-14900K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 711,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 711,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i9-14900K",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "909aa7bf771bcd73d02d0d31e454d3785327ce2a74421f1d978bbad15aa543d4",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel14-date-corei914900k",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/newsroom/news/intel-core-14th-gen-desktop-processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i9-14900K"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 8건: #는 #년에 출시된 인텔 #세대 Core i# 데스크톱 프로세서다. Raptor Lake Refresh 계열로, # 공정과 # 소켓을 사용한다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "29ba92e7bb9dce50"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "db0f112ca2c28a21"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "bba60c455bb79d94"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "30df35231b41aee9"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "3c889b018e76da53"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "ca17b47654aa8ea9"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 255,
+      "page_id": 237,
+      "page_title": "Intel Core i9-14900KF",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 712,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 712,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i9-14900KF",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "9ab6371da84b58aaad15c9cf3b780470710a514064893a83e15167769d973976",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel14-date-corei914900kf",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/newsroom/news/intel-core-14th-gen-desktop-processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i9-14900KF"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 8건: #는 #년에 출시된 인텔 #세대 Core i# 데스크톱 프로세서다. Raptor Lake Refresh 계열로, # 공정과 # 소켓을 사용한다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "47017c313ffae09a"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "34960c7db7854d41"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "132e76313a531e81"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "6b6ad5a85bb9f1a1"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "316c5eee75b17776"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "a655b132a4972a2b"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 256,
+      "page_id": 235,
+      "page_title": "Intel Core i9-14900KS",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 672,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 672,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Intel",
+      "model": "Core i9-14900KS",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "3419c25cd83cb893ff231cb19c76bb2dde30f358476996e4fadd6d32cbc98af6",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "intel-vmin-corei914900ks",
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Core i9-14900KS"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 8건: #는 #년에 출시된 인텔 #세대 Core i# 데스크톱 프로세서다. Raptor Lake Refresh 계열로, # 공정과 # 소켓을 사용한다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "112827e925863987"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "dde95a155fcae0da"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어/스레드', '출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "04b9d9be31fd4572"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600 / DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "7be7e330f920e26c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "34e2edf11335029c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "a8639f3664091b4b"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.intel.com/content/www/us/en/support/articles/000102331/processors.html",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 7건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "58da70b81a756b7f"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 257,
+      "page_id": 117,
+      "page_title": "LAOPENG LP-P6",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 302,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 302,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": "LP-P6 V2",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "dimensions",
+          "raw_value": "234x108x232mm"
+        },
+        {
+          "field": "material",
+          "raw_value": "6061铝合金"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "ITX/DTX"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "Flex 1U 170mm"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_LANGUAGE_MIX",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "언어 혼합 표현 ['塔型', '铝合金', '래blast', '안odizing']",
+          "recommended_action": "언어가 섞인 표현과 기술 용어를 한국어로 바로잡는다.",
+          "source": "server_audit",
+          "fingerprint": "89c81917556ec0db"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "7498.jpg",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "85caa20e103ed370"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "severity": "low",
+          "evidence": "'82mm': 구성 이름과 측정값을 구분하세요.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "387d5e34f78fa4b2"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "severity": "low",
+          "evidence": "'GPU 길이 미확인; 4060LP 모델명 기재, 5060LP 호환성 미확인 (LP-P6 V2)': 구성 이름과 측정값을 구분하세요.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "8912745f5c44cb2e"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'ITX/DTX': 허용 값이 아닙니다: 'ITX/DTX'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "f3514778e5b3829d"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "사이즈",
+          "severity": "low",
+          "evidence": "'234x108x232mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "fab5edad8b2f7a47"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "파워서플라이 호환",
+          "severity": "low",
+          "evidence": "'Flex 1U 170mm': 허용 값이 아닙니다: 'Flex 1U 170mm'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "2be9bdcfa237b3e0"
+        },
+        {
+          "code": "MISSING_MANUFACTURER",
+          "field": "제조사",
+          "severity": "high",
+          "evidence": "제조사 칸이 비어 있음",
+          "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+          "source": "server_audit",
+          "fingerprint": "1660e8227ad62a9a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "PCIe 슬롯",
+          "severity": "low",
+          "evidence": "권장 사양 pcie_slots이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "c806e10e860219ee"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "부피",
+          "severity": "low",
+          "evidence": "권장 사양 volume이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "0d2370cdc42c19f9"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "4920fea84c599df2"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "제목 'LAOPENG LP-P6', 이름 'LP-P6 V2'",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit",
+          "fingerprint": "2e3abec11578c060"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit",
+          "fingerprint": "f6c260707b350546"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "0f6f37c0bf8cb360"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "severity": "high",
+          "evidence": "인포박스 정규화 사양 JSON이 없음",
+          "source": "client_projection_check"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "문서 제목과 인포박스 이름 범위를 검토해야 함 (모델/리비전/브랜드 별칭 가능)",
+          "source": "client_identity_check"
+        }
+      ]
+    },
+    {
+      "index": 258,
+      "page_id": 119,
+      "page_title": "LAOPENG LP-P8",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 217,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 217,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": "LP-P8",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 2,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "dimensions",
+          "raw_value": "330x170x262mm"
+        },
+        {
+          "field": "material",
+          "raw_value": "6061铝合金"
+        },
+        {
+          "field": "motherboard_support",
+          "raw_value": "ITX 17x17cm"
+        },
+        {
+          "field": "psu_support",
+          "raw_value": "SFX/SFX-L"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_LANGUAGE_MIX",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "언어 혼합 표현 ['铝合金']",
+          "recommended_action": "언어가 섞인 표현과 기술 용어를 한국어로 바로잡는다.",
+          "source": "server_audit",
+          "fingerprint": "8d61ca1b5236cdb7"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 244자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "95fb23f46840199e"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "7501.jpg",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "3cff8936ab56093d"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['부피']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "e147954b33528b3e"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "CPU 높이",
+          "severity": "low",
+          "evidence": "'137mm 이하': 구성 이름과 측정값을 구분하세요.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "77d03212d82481b7"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "GPU 크기",
+          "severity": "low",
+          "evidence": "'310mm x 58mm x 30mm': 구성 이름과 측정값을 구분하세요.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "b1a2f1b090e4dd9a"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'ITX 17x17cm': 허용 값이 아닙니다: 'ITX 17x17cm'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "43723540dd506549"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "사이즈",
+          "severity": "low",
+          "evidence": "'330x170x262mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "644afe970c9c2594"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "파워서플라이 호환",
+          "severity": "low",
+          "evidence": "'SFX/SFX-L': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "bf57d42b89063ab0"
+        },
+        {
+          "code": "MISSING_MANUFACTURER",
+          "field": "제조사",
+          "severity": "high",
+          "evidence": "제조사 칸이 비어 있음",
+          "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+          "source": "server_audit",
+          "fingerprint": "057430fea1bc9f8c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "PCIe 슬롯",
+          "severity": "low",
+          "evidence": "권장 사양 pcie_slots이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "ea063b0dee5b0705"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "f7517a77a81661bf"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "제목 'LAOPENG LP-P8', 이름 'LP-P8'",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit",
+          "fingerprint": "c2a8849294a141ed"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit",
+          "fingerprint": "f9ceb4702abd6bc0"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "17e90bfff8ae7a6b"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "field": "정규화 사양",
+          "severity": "high",
+          "evidence": "인포박스 정규화 사양 JSON이 없음",
+          "source": "client_projection_check"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "문서 제목과 인포박스 이름 범위를 검토해야 함 (모델/리비전/브랜드 별칭 가능)",
+          "source": "client_identity_check"
+        }
+      ]
+    },
+    {
+      "index": 259,
+      "page_id": 93,
+      "page_title": "LG 울트라기어 39GX950b",
+      "category": "monitor",
+      "template": "Monitor",
+      "inventory_revision_id": 825,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 825,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LG",
+      "model": "울트라기어 39GX950b",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "929614b9045170c7c2fdef9ff4dd7e27cfca61faa2ef58af29484e06194a8343",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "lg-39gx950b-spec-20261106",
+          "kind": "official",
+          "url": "https://www.lge.co.kr/monitors/39gx950b",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "울트라기어 39GX950b"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "945193a1daa87f3a"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-06-28_오후_7.16.27.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "bbbb9d391af3593c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "소비 전력",
+          "severity": "low",
+          "evidence": "권장 사양 power이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "9e60aba0b11bbe6a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "1614185003c233e7"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "cab8ed56c0ce40ed"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "370d60a3faba3605"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 260,
+      "page_id": 106,
+      "page_title": "LIAN LI A3-mATX",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 812,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 812,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "LIAN LI",
+      "model": "A3-mATX",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "8e0fde6f9ffba7e161acb7748447021d5de2dfdee26ecef5bb5feb70ab5167f2",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "lianli-a3-spec-20261106",
+          "kind": "official",
+          "url": "https://lian-li.com/product/a3-matx/",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "A3-mATX"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 3,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "488362528198ab20"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-07-02_오후_11.02.04.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "bb2ed6e2e92a29ad"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'Micro-ATX, Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "6c27868680934927"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "33eacd9c9fe38913"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "e237ea8b9468716e"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -6256,24 +7512,27 @@
       }
     ]
   },
-  "detail_count": 10,
+  "detail_count": 20,
   "status_counts": {
-    "needs_correction": 10
+    "needs_correction": 18,
+    "needs_backfill": 2
   },
   "source_evidence": "SFFWiki read-only audit_wiki_pages / get_wiki_product; use get_wiki_page for missing normalized projections. External manufacturer facts/link reachability not independently verified",
   "audit_statistics": {
-    "audited": 10,
-    "normalized_json_present": 10,
-    "json_parsed": 10,
-    "projection_valid": 10,
+    "audited": 20,
+    "normalized_json_present": 18,
+    "json_parsed": 18,
+    "projection_valid": 18,
     "product_ids_present": 0,
-    "product_ids_missing": 10,
-    "missing_projection": 0,
+    "product_ids_missing": 18,
+    "missing_projection": 2,
     "non_product": 0,
     "read_errors": 0,
     "facts_verified": 0,
     "category_mix": {
-      "cpu": 10
+      "cpu": 16,
+      "case": 3,
+      "monitor": 1
     }
   },
   "review_notes": []

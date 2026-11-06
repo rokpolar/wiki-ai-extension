@@ -1215,6 +1215,908 @@
           "severity": "medium"
         }
       ]
+    },
+    {
+      "index": 52,
+      "page_id": 319,
+      "page_title": "AMD Ryzen 5 5605GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 511,
+      "wiki_revision_id": 511,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 5605GE",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "e9f6579ce65097e9c152cafb08cebdddbbc5f2bdea93bdc1f531c9c7c0c1516a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-model",
+          "url": "https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5605ge.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 5605GE"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 10,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "fd637b8ef21f3687"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "19fc6f53422ff16d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "1d6d8c22f5bd5626"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "d35007c40d26da5b"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "813aca1115a7eb96"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 53,
+      "page_id": 286,
+      "page_title": "AMD Ryzen 5 7400F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 478,
+      "wiki_revision_id": 478,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 7400F",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "207feeddbbc0de1a2a441151e53a7797eef08351cc6894db673ab840b27f29be",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-7400f",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-5-7400f.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 7400F"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "4bf1cb8d57c05aa3"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "64dbe8c4c6c12500"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "546de287b05666da"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "46e7d8cf5c978a81"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 54,
+      "page_id": 285,
+      "page_title": "AMD Ryzen 5 7500F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 477,
+      "wiki_revision_id": 477,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 7500F",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "d924a2741cea3196d43062d3d664b62e31cf40164fe39bc458710403bc2766e7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-7500f",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-5-7500F.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 7500F"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "9ba11ae67c7c3817"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "889f8209d3cd621c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "dba2e66d175b6f8c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "3aa3ae5f80eac08e"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 55,
+      "page_id": 284,
+      "page_title": "AMD Ryzen 5 7500X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 476,
+      "wiki_revision_id": 476,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 7500X3D",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "75c7be31a1862afc9cfd311ec222b1a2226b6fccfb217243022fdc12176c2e3f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-7500x3d",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-5-7500x3d.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 7500X3D"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "4ab64aa192afe41b"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "b87d0e562a7e5195"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "783ac4535a254d7c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "46c3f53e589cac5e"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 56,
+      "page_id": 281,
+      "page_title": "AMD Ryzen 5 7600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 689,
+      "wiki_revision_id": 689,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 7600",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "8d9827dd74d9170c583390d2d2474dec06451263b951722386ef0b3fe35d6485",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-2023-press-ryzen57600",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 7600"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-2023-model-ryzen57600",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-5-7600.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 7600"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "992116f4f2d5a338"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일', '출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "0b19e901cbb02faf"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "2df353a2459cafa9"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "3ed2f4baf8d1d25f"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 57,
+      "page_id": 282,
+      "page_title": "AMD Ryzen 5 7600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 641,
+      "wiki_revision_id": 641,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 7600X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "c0f06345c95e059bb9e9eb670c132c746686b3f7bf22c7c4d6a9dc5399019a00",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2022-sep-7600x",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2022-8-29-amd-launches-ryzen-7000-series-desktop-processors-.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 7600X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "3e335f26ee2dd670"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "80976a1be994f911"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "46ce37f578bdc5dc"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "460bb59e58fdf756"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 58,
+      "page_id": 280,
+      "page_title": "AMD Ryzen 5 7600X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 472,
+      "wiki_revision_id": 472,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 7600X3D",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "49cd9d4ede1bff756d559310c1ee9ac4240b94676c11825579a8359a5b47c5ec",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-7600x3d",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-5-7600x3d.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 7600X3D"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "796f6ef3e7295295"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "5d97d41242996e19"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "cf82550675c148ab"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "2a1f40cc6a7d4226"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "c62f6dbaa39331ab"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 59,
+      "page_id": 272,
+      "page_title": "AMD Ryzen 5 8400F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 464,
+      "wiki_revision_id": 464,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 8400F",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "28c70028c9a3d7887317d2b71dbb269a2869092a14a60a98ec91e0c099853941",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-8400f",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/8000-series/amd-ryzen-5-8400f.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 8400F"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "2439be1a1d3e338f"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "6d95b4f84fe619cc"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "e1afb9ad1a6d29d7"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "50acbc1db4eea16c"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 60,
+      "page_id": 271,
+      "page_title": "AMD Ryzen 5 8500G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 653,
+      "wiki_revision_id": 653,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 8500G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "001402bdbfc8a0267ebfc91ac22bce39d60a579f2e91b01fe3039bc053ab0e67",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-8000g-ryzen58500g",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2024-1-8-amd-reveals-next-gen-desktop-processors-for-extrem.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 8500G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "251fe45ef468cc75"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일', '출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "72961e63c446df40"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "ea267e2ba3f4fb96"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "336b03347b0e31f9"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 61,
+      "page_id": 269,
+      "page_title": "AMD Ryzen 5 8505G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 461,
+      "wiki_revision_id": 461,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 8505G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "f3b20f2a2653a617c2f173a853895ca1455c34685e4046e6294456baedc4fc43",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-amd-ryzen-5-8505g",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/8000-series/amd-ryzen-5-8505g.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 8505G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "7bb7c8e6433b97cb"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "e022c800da467955"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "f7ef1f9e3e3fee3a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "c12ecc81d3ae5cd1"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "9d895a2413cbf96c"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "index": 62,
+      "page_id": 266,
+      "page_title": "AMD Ryzen 5 8600G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 652,
+      "wiki_revision_id": 652,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 5 8600G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "253efca50dd2ced47f1d9da04d6f59c6627483d11fe660a376477f4e781f8677",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-8000g-ryzen58600g",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2024-1-8-amd-reveals-next-gen-desktop-processors-for-extrem.html",
+          "kind": "official",
+          "applies_to": {
+            "model": "Ryzen 5 8600G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "1ddc4f4727c409be"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일', '출시가격']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "906d9a06b127611e"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "eb0d97f33e59ceea"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "567063b9950489ac"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현재 Product Schema 필수 ID 누락",
+          "severity": "medium"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -4778,6 +5680,6 @@
     ]
   },
   "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page",
-  "detail_count": 11,
+  "detail_count": 22,
   "status_counts": {}
 }

@@ -1250,6 +1250,937 @@
           "source": "client_identity_check"
         }
       ]
+    },
+    {
+      "index": 289,
+      "page_id": 159,
+      "page_title": "SSUPD Meshlicious",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 813,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 813,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SSUPD",
+      "model": "Meshlicious",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6a5a2bc6669e564abcb621da7d30e8adf0a85cc026d7accea5c0892f44ae414c",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "ssupd-meshlicious-official-20261106",
+          "kind": "official",
+          "url": "https://ssupd.co/products/cases-meshlicious",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "Meshlicious"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "ssupd-meshlicious-cooler-20261106",
+          "kind": "official",
+          "url": "https://support.ssupd.co/en/support/solutions/articles/151000019371-what-is-the-max-cpu-cooler-height-that-i-can-fit-into-meshlicious-",
+          "checked_at": "2026-11-06",
+          "applies_to": {
+            "model": "Meshlicious"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 2,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "8f3ac1d908f0b5a3"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메인보드 호환",
+          "severity": "low",
+          "evidence": "'Mini-ITX, Mini-DTX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4b9cdfb48f68985b"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "권장 사양 release_date이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "27f2a6e2bf08f549"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "ec606e2130ac46d4"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 290,
+      "page_id": 405,
+      "page_title": "Seasonic FOCUS SGX (2021) 550W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 736,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 736,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Seasonic",
+      "model": "FOCUS SGX (2021) 550W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "199bb45c3506afbdb24db59c397d9375442fdc277795e204e51de7257c1a870d",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "manufacturer",
+          "kind": "official",
+          "url": "https://seasonic.com/focus-sgx-2021/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "FOCUS SGX (2021) 550W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "29ebbbff47969821"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W 파워서플라이로, # PLUS # 인증을 받았다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "5ecc42c1a6b123ba"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 401자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "19804c77f839f15a"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "c2b4f9742cd09393"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "f1acd337f435b3dd"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "60e1c7dd94c1bfd0"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "1f74a278b2cf9c12"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 291,
+      "page_id": 403,
+      "page_title": "Seasonic FOCUS SGX (2021) 650W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 734,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 734,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Seasonic",
+      "model": "FOCUS SGX (2021) 650W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "c4f81289c052d054a247be8ff1a2d50431fccb5a6446de86042590893064521e",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "manufacturer",
+          "kind": "official",
+          "url": "https://seasonic.com/focus-sgx-2021/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "FOCUS SGX (2021) 650W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "6ede9eb197e60eea"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W 파워서플라이로, # PLUS # 인증을 받았다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "31cf592bdd3a7272"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 370자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "19ce79aaf4c70809"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "ad9549dd989b33d4"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "1466987243ea1601"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "71c735e2d5cec834"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "85f09ffe04f4ad88"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 292,
+      "page_id": 402,
+      "page_title": "Seasonic FOCUS SGX (2021) 750W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 733,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 733,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Seasonic",
+      "model": "FOCUS SGX (2021) 750W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "f05e5d9adf44f974db71081efd9a33d14b002af90233fcfe3556743903f05dd7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "manufacturer",
+          "kind": "official",
+          "url": "https://seasonic.com/focus-sgx-2021/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "FOCUS SGX (2021) 750W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "0f938d364904a6e1"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W 파워서플라이로, # PLUS # 인증을 받았다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "d6a52c3020e7606c"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 402자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "993484d285d9d2ec"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "314624783620e46d"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "4ace3f9aa422f9b3"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "7614a76bab58b625"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "bf891ac352e0fbc6"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 293,
+      "page_id": 401,
+      "page_title": "Seasonic FOCUS SPX (2021) 650W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 732,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 732,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Seasonic",
+      "model": "FOCUS SPX (2021) 650W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "2f301bdb7370e96cfc14259e18496010e71388fbc61bce604c1b0ed138c1fe7f",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "manufacturer",
+          "kind": "official",
+          "url": "https://seasonic.com/focus-spx-2021/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "FOCUS SPX (2021) 650W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "40d9d1e1f7f69eba"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W 파워서플라이로, # PLUS # 인증을 받았다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "4bec6ee5129774ad"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 381자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "88034fd92ee3d401"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "cbf28724fe95ecf9"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "49fa978d789b2531"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "3b16b36dcb65ba5c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "9f6e81e5daefa31a"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 294,
+      "page_id": 400,
+      "page_title": "Seasonic FOCUS SPX (2021) 750W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 731,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 731,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "Seasonic",
+      "model": "FOCUS SPX (2021) 750W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "16dc7e5ab2a6c02ee0fcfb7b282e1bacdd1cf1fa55b82d02669a795eac81d401",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "manufacturer",
+          "kind": "official",
+          "url": "https://seasonic.com/focus-spx-2021/",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "FOCUS SPX (2021) 750W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "1a00459e2aecf8f9"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 규격 정격 #W 파워서플라이로, # PLUS # 인증을 받았다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "290557f13c312060"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 381자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "21660c623b72c7eb"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "4045440646e9ac99"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "2603602cee0e9a80"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "5a408eb601497182"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "81e6bb368f12c073"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 295,
+      "page_id": 471,
+      "page_title": "SilverStone Extreme 1000Rz Platinum",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 802,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 802,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "Extreme 1000Rz Platinum",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "5fbdd6bc099a0677625bb955c5c7aeb2c041485222faa62b951658f0b730377e",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "distributor",
+          "url": "https://www.tekwind.co.jp/SilverStone/products/entry_20315.php",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Extreme 1000Rz Platinum"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "680e8cdbacdf6ace"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 456자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "d60c4978cfc4face"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "dac831b34f28f06d"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 20+4핀 ×1, EPS 4+4핀 ×2, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×8, Molex ×3, FDD ×1': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "d0647640638b8eed"
+        },
+        {
+          "code": "INTERNAL_NOTE_EXPOSED",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "SFX12V 4.1 및 PCIe Gen5 대응 제품으로, 12V-2x6 전원 연결 단자를 갖춘다. 일본산 전해 콘덴서, 풀 모듈러 엠보싱 케이블과 92mm FDB 냉각팬의 지능형 정지 기능을 사용한다. Cybenetics Platinum 효율 인증을 받았으며, 이는 80 PLUS Pla",
+          "recommended_action": "작성 과정의 메모나 지시문을 본문에서 제거한다.",
+          "source": "server_audit",
+          "fingerprint": "f20caaf26e9b7b1d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "80PLUS",
+          "severity": "medium",
+          "evidence": "권장 사양 efficiency이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "b62693b7745ea81b"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "c2e532235d12d7f0"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "25b1d3501e676a14"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 296,
+      "page_id": 436,
+      "page_title": "SilverStone Extreme 500 Bronze",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 767,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 767,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "SilverStone",
+      "model": "Extreme 500 Bronze",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "84fe608d5c35e756920b77765aff03ea9ea3d05ac77251db577c85b21f451274",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "checked_at": "2026-11-01",
+          "applies_to": {
+            "model": "Extreme 500 Bronze"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 5,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "be5c8d0a2e1b194d"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 정격 #W, # 폼팩터 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "source": "server_audit",
+          "fingerprint": "81aba7c46d1ac120"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 317자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "9b69c24751e0b2ab"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "647fd467e8a6786a"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "17dc90734ca8f382"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "7823544549760b1e"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "66523616d1eb5539"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "크기",
+          "severity": "medium",
+          "evidence": "권장 사양 dimensions이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "2e4f6466d3d0cf8a"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "source": "server_audit",
+          "fingerprint": "4bdf21016ef77fc6"
+        },
+        {
+          "code": "SOURCE_SHARED_ACROSS_MODELS",
+          "field": "https://www.silverstonetek.com/tw/page/PSU-comparison",
+          "severity": "low",
+          "evidence": "같은 URL을 쓰는 문서 13건",
+          "recommended_action": "가능하면 모델별 제품 페이지를 출처로 추가한다.",
+          "source": "server_audit",
+          "fingerprint": "7f08cf440ea2d81b"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현행 Product Record 필수 제품 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -6017,27 +6948,27 @@
       }
     ]
   },
-  "detail_count": 8,
+  "detail_count": 16,
   "status_counts": {
-    "needs_correction": 8
+    "needs_correction": 16
   },
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; test page confirmation via get_wiki_page. External manufacturer facts/link reachability not independently verified.",
   "audit_statistics": {
-    "audited": 8,
-    "normalized_json_present": 8,
-    "json_parsed": 8,
-    "projection_valid": 8,
+    "audited": 16,
+    "normalized_json_present": 16,
+    "json_parsed": 16,
+    "projection_valid": 16,
     "product_ids_present": 1,
-    "product_ids_missing": 7,
+    "product_ids_missing": 15,
     "missing_projection": 0,
     "non_product": 0,
     "read_errors": 0,
     "facts_verified": 0,
     "category_mix": {
-      "psu": 5,
+      "psu": 12,
       "cpu_cooler": 1,
       "fan": 1,
-      "case": 1
+      "case": 2
     }
   },
   "review_notes": []

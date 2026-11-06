@@ -156,7 +156,11 @@ def analyze_page(page: dict, entry: dict) -> dict:
         )
         fields = record.get("fields", {})
         sources = record.get("sources", [])
-        valid_sources = {source["source_id"] for source in sources if isinstance(source, dict) and source.get("source_id")}
+        valid_sources = {
+            source["source_id"]
+            for source in sources
+            if isinstance(source, dict) and source.get("source_id")
+        }
         row["source_count"] = len(valid_sources)
         row["field_count"] = len(fields)
         row["verified_field_count"] = sum(
@@ -164,9 +168,7 @@ def analyze_page(page: dict, entry: dict) -> dict:
             for value in fields.values()
             if isinstance(value, dict) and value.get("state") is None
         )
-        format_report = report_wikitext(
-            entry["page_title"], wikitext, row["wiki_revision_id"]
-        )
+        format_report = report_wikitext(entry["page_title"], wikitext, row["wiki_revision_id"])
         row["format_only_count"] = format_report.get("counts", {}).get("format_only", 0)
         if row["projection_valid"]:
             row["status"] = "valid_projection"
@@ -192,7 +194,7 @@ def scan(api, *, categories=None, max_pages=None, batch_size: int = 20) -> dict:
     entries = enumerate_product_pages(api, categories=categories, max_pages=max_pages)
     rows = []
     for i in range(0, len(entries), batch_size):
-        batch = entries[i:i + batch_size]
+        batch = entries[i : i + batch_size]
         by_title = api.fetch_pages([entry["page_title"] for entry in batch])
         for entry in batch:
             rows.append(analyze_page(by_title.get(entry["page_title"], {"missing": True}), entry))
@@ -207,7 +209,9 @@ def scan(api, *, categories=None, max_pages=None, batch_size: int = 20) -> dict:
         "writes": "none",
         "total_pages": len(rows),
         "counts": dict(sorted(counts.items())),
-        "by_category": {key: dict(sorted(value.items())) for key, value in sorted(by_category.items())},
+        "by_category": {
+            key: dict(sorted(value.items())) for key, value in sorted(by_category.items())
+        },
         "agent_ready_candidates": sum(bool(row.get("agent_ready_candidate")) for row in rows),
         "rows": rows,
     }

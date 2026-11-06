@@ -60,6 +60,23 @@ def block_network(monkeypatch):
     monkeypatch.setattr(http, "resolve_host", lambda _host: ["93.184.216.34"])
 
 
+@pytest.fixture(autouse=True)
+def no_existing_product_page(monkeypatch):
+    """New document preparation searches the wiki; tests opt in to a match."""
+    from app.plugin import document_pipeline
+
+    monkeypatch.setattr(
+        document_pipeline,
+        "find_product_pages",
+        lambda **_kwargs: {
+            "exact_match": None,
+            "probable_matches": [],
+            "search_complete": True,
+            "match_status": "no_match",
+        },
+    )
+
+
 def _override(session: dict | None) -> None:
     app.dependency_overrides.clear()
     if session is None:

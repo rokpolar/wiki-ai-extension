@@ -14,7 +14,7 @@
 1. **중복 모델 검토:** `인텔 코어 Ultra7 270K Plus` (rev 175)와 `Intel Core Ultra 7 270K Plus` (rev 395)는 공식 Intel SKU 245692 / Core Ultra 7 270K Plus를 가리키는 것으로 판단된다. 24코어·24스레드, P-코어 기본 3.7 GHz, 최대 5.5 GHz, L3 36 MB가 같다. 구문서의 '125-250W'는 별도 제품이 아니라 기본 전력 125 W와 최대 터보 전력 250 W를 하나로 표현한 것이다. 영문 문서를 기준 문서로 권장하되, 구문서는 고유 서술·사진 출처 검토 및 적절한 편집 절차 후 리다이렉트 후보로 처리한다. **실제 병합/리다이렉트는 하지 않았다.**
 2. **14개 Backfill 대상 파싱 테스트:** `dry_run_infobox_migration` 14회, 해당 리비전별 검사 완료, 쓰기 없음. 주의: 자동으로 파싱한 치수의 W/D/H 축은 `확인 필요`로 기록되며 모델별 조건/버전을 확인하기 전에는 제품 사양으로 확정하지 않는다.
 3. **저장된 기존 Record 재발견:** `FormD T1 V2.1` (`case:formd:t1-v2-1`)과 ZOTAC RTX 4080 SUPER Trinity Black (`gpu:zotac:geforce-rtx-4080-super-trinity-black-edition-16gb`)에는 기존 Product Record가 이미 있다. 둘 다 `record_saved`, private Draft는 0건. `normalize_product_record` 재검증에 오류는 없고 필요한 선택 항목은 누락으로 남아 있다. 같은 제품에 대한 새 Record나 중복 Product ID를 생성하지 말 것.
-4. **302개 Product ID 보완 대상의 실체 확인:** 정규화 JSON에 `identity.product_id`가 없는 302개를 별도 큐로 등록했다. 현재 **80/302개**의 `get_product_draft_status(wiki_title=...)` 조회에서 기존 게시 이력의 Product ID를 모두 복구했다. 게시 이력 리비전과 조사 기준 리비전은 일치한다. 21~80번은 `audit_wiki_pages`를 통해 현재 리비전도 확인했다. **80건 모두 신규 ID 발급 대상이 아닌 기존 게시 ID와 정규화 투영을 재연결할 후보**이며, 잔여 222건은 미조회 상태다.
+4. **302개 Product ID 보완 대상의 실체 확인:** 위키 정규화 JSON에 `identity.product_id`가 없는 문서 302개를 별도 큐로 등록했다. **100/302개**의 게시 이력에서 기존 Product ID를 각각 확인했다. 모든 게시 이력 리비전은 전수조사 기준 리비전과 일치하며, 21~100번은 현재 위키 리비전도 읽기 전용으로 재조회해 일치함을 확인했다. 기존 ID 100개는 모두 서로 다르다. **실제 투영 데이터 반영이나 Record 저장은 수행하지 않았다.** 잔여 202건은 아직 대조하지 않았다.
 
 ## 중대한 조건/불일치
 
@@ -31,14 +31,14 @@
 
 - `PRODUCT_ID_MISSING`은 **위키 인포박스의 정규화 JSON 투영 내부에 ID가 없다는 사실**을 가리킨다. 서버의 다른 저장소에 Product ID가 전혀 없다는 뜻은 아니다.
 - `backend/app/products/wiki_record.py`의 읽기 경로는 유효한 투영의 `identity`와 호출자 identity를 조합하므로, 투영에 없는 `product_id`를 별도 게시 이력에서 자동 복구하지 않는다. `backend/app/plugin/workflow.py`의 `get_product_draft_status`는 `document_publications`을 조회한다.
-- 첫 80개는 게시 이력 Product ID가 서로 다르며, 게시 리비전과 조사 기준 리비전이 일치한다. 21~80번은 현재 위키 revision까지 읽기 전용으로 재확인했다.
-- 나머지 222건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
+- 첫 100개는 게시 이력 Product ID가 서로 다르며, 게시 리비전과 조사 기준 리비전이 일치한다. 21~100번은 현재 위키 revision까지 읽기 전용으로 재확인했다.
+- 나머지 202건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
 
 ## 다음 체크포인트
 
 - 14개 대상의 작업 큐: [queue.json](queue.json). 단순 파싱과 전체 사실 검증을 구분한다.
-- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 80건 대조 완료(그룹 1~4), 잔여 222건.
-- 이어서 `product-id-queue.json` 그룹 5, queue index **81–100** (`AMD Ryzen 7 5700X`부터) 조회. 게시 이력/제품 Record/문서 revision을 비교하여 실제 미발급 ID와 투영 누락을 구분한다.
+- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 100건 대조 완료(그룹 1~5), 잔여 202건.
+- 이어서 `product-id-queue.json` 그룹 6, queue index **101–120** (`AMD Ryzen 9 3900XT`부터) 조회. 기존 게시 ID·Product Record 및 문서 revision을 대조하여 투영 누락과 실제 미발급 ID를 구분한다.
 - 새 제품 Record를 생성하기 전 해당 제목의 `get_product_draft_status` 및 `find_matching_product_page` 확인. 검증된 ID를 사용할 때도 최신 문서 revision을 다시 읽고 출처 충돌을 확인한다.
 - 이 단계에서는 모든 위키 쓰기를 보류한다. 게시 가능한 개별 수정안을 만들 경우 준비→검증→제출 절차와 사용자/호스트 승인 규칙을 따른다.
 
@@ -75,3 +75,13 @@
 - 읽기 전용 서버 audit run: `audit-20261106T174255Z-c0fa3ba2` (61~70번), `audit-20261106T174316Z-9fc8fc0b` (71~80번). 모두 `writes=none`.
 - 누적 진행 **80/302 (26.49%)**, 잔여 **222건**. 다음은 그룹 5의 `queue index 81–100`, 시작 문서 `AMD Ryzen 7 5700X`.
 - 주의: 게시 기록에서 ID를 찾은 것과 정규화 JSON에 ID를 실제 Backfill한 것은 다르다. 정체성·출처·최신 리비전 재확인 전에는 위키 투영을 갱신하지 않는다.
+
+## Product ID 그룹 5 결과 — queue 81~100
+
+- 검사 범위: `AMD Ryzen 7 5700X`부터 `AMD Ryzen 9 3900X`까지 CPU 문서 20개.
+- 20/20: `get_product_draft_status(wiki_title=...)`에서 기존 게시 이력의 유일한 Product ID 확인. 신규 ID 및 Product Record 저장 없음.
+- 20/20: 현재 위키 revision (`audit_wiki_pages`) = 최신 게시 이력 revision = 전수조사 manifest revision. 리비전 변경·충돌 없음.
+- 누적 100개 복구 ID의 중복 0건. 위키 수정·게시·Backfill 및 이미지 업로드 0건.
+- 읽기 전용 audit run: `audit-20261106T174757Z-80d8292d` (81~90번), `audit-20261106T174822Z-a7596519` (91~100번), 모두 `writes=none`.
+- 큐 진행: **100/302 (33.11%)**, 잔여 **202건**. 다음은 그룹 6 `queue index 101–120`의 `AMD Ryzen 9 3900XT`부터 시작한다.
+- 참고: ID가 게시 이력에 존재한다는 결과는 제조사 사양의 독립 검증이나 JSON 투영 수정 완료를 의미하지 않는다. 실제 쓰기에는 사양·제품 정체성·최신 리비전을 재확인해야 한다.

@@ -3,12 +3,19 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "checkJs": false,
     "allowJs": true,
     "strict": false,
     "skipLibCheck": true,
-    "types": ["svelte"]
+    "jsx": "react-jsx"
   },
-  "include": ["src/**/*.js", "src/**/*.svelte"]
+  "include": [
+    "src/**/*.js",
+    "src/**/*.jsx"
+  ]
 }

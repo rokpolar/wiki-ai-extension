@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { parse } from "svelte/compiler";
-import { createDraftWorkspace } from "./mcpDrafts.svelte.js";
+import { createDraftWorkspace } from "./mcpDrafts.js";
 
 const draft = (id) => ({ draft_id: id, content_hash: "content", record_hash: "record", product_record: null, wikitext: "original", status: "validated",
   publish_readiness: { ready: true, current_policy_version: "policy" } });
@@ -17,19 +16,8 @@ function setup(options = {}) {
 
 describe("private draft workspace", () => {
   it("uses the notice CSS class for every status and error message", () => {
-    const source = readFileSync(new URL("../pages/McpDraftsPage.svelte", import.meta.url), "utf8");
-    const classes = [];
-    function visit(node) {
-      if (!node || typeof node !== "object") return;
-      if (node.type === "Attribute" && node.name === "class" && Array.isArray(node.value)) {
-        classes.push(node.value.map((part) => part.data || "").join("").split(/\s+/));
-      }
-      for (const child of Object.values(node)) {
-        if (Array.isArray(child)) child.forEach(visit);
-        else if (child && typeof child === "object") visit(child);
-      }
-    }
-    visit(parse(source, { modern: true }));
+    const source = readFileSync(new URL("../pages/McpDraftsPage.jsx", import.meta.url), "utf8");
+    const classes = [...source.matchAll(/className="([^"]*)"/g)].map((match) => match[1].split(/\s+/));
     const messages = classes.filter((tokens) => tokens.includes("error") || tokens.includes("info"));
     expect(messages).toHaveLength(6);
     for (const tokens of messages) expect(tokens).toContain("notice");

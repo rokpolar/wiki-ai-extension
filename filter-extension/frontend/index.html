@@ -17,7 +17,7 @@
               : "light";
         document.documentElement.dataset.theme = theme;
       })();
-      // 접속 위치 기반 언어 조기 적용(<html lang>). 상세 로직은 i18n.svelte.js와 동일.
+      // 접속 위치 기반 언어 조기 적용(<html lang>). 상세 로직은 i18n.js와 동일.
       (function () {
         var SUP = ["ko", "en", "ja", "zh"];
         function norm(c) {
@@ -57,6 +57,6 @@
   </head>
   <body>
     <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -520,3 +520,9 @@ select:focus {
 
 /* SKU 사양은 넓은 카드에서 함께 읽고 작은 화면에서는 한 열로 표시한다. */
 .grid.memory-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+
+.card-spec-row { margin: .35rem 0; overflow-wrap: anywhere; }
+.sku-details { margin-top: .6rem; overflow-wrap: anywhere; }
+.sku-details summary { cursor: pointer; }
+.sku-details ul { padding-left: 1.2rem; }
+.sku-details li { margin: .6rem 0; }

@@ -26,7 +26,7 @@ afterEach(() => { delete globalThis.window; delete globalThis.history; });
 
 describe("dirty route transitions", () => {
   it("does not change URL or unmount route when canceled", async () => {
-    const r = await import("./router.svelte.js"); r.startRouter();
+    const r = await import("./router.js"); r.startRouter();
     r.registerNavigationGuard(() => false);
     expect(await r.navigate("/admin/dashboard")).toBe(false);
     expect(window.location.pathname).toBe("/mcp-drafts");
@@ -34,7 +34,7 @@ describe("dirty route transitions", () => {
     expect(entries).toHaveLength(1);
   });
   it("serializes overlapping navigation while a save/choice is pending", async () => {
-    const r = await import("./router.svelte.js"); r.startRouter();
+    const r = await import("./router.js"); r.startRouter();
     let resolve;
     r.registerNavigationGuard(() => new Promise(done => { resolve = done; }));
     const first = r.navigate("/admin/dashboard");
@@ -43,7 +43,7 @@ describe("dirty route transitions", () => {
     expect(r.router.route).toBe("/admin/dashboard");
   });
   it("restores back navigation before asking and preserves forward after cancel", async () => {
-    const r = await import("./router.svelte.js"); r.startRouter();
+    const r = await import("./router.js"); r.startRouter();
     await r.navigate("/admin/dashboard"); await r.navigate("/mcp-drafts");
     let resolve;
     r.registerNavigationGuard(() => new Promise(done => { resolve = done; }));

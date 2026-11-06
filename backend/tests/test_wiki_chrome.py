@@ -47,7 +47,8 @@ def test_fetches_header_with_wiki_cookies_only(monkeypatch):
     assert 'id="ai-extension-wiki-searchform"' in html
     assert 'id="ai-extension-wiki-searchInput"' in html
     assert captured == {"sffwiki_session": "s", "sffwikiUserID": "3"}
-    assert session.get.call_args.args[0] == "https://wiki.test/w/"
+    assert session.get.call_args.args[0] == "https://wiki.test/w/index.php"
+    assert session.get.call_args.kwargs["params"] == chrome.HEADER_PAGE_PARAMS
 
 
 def test_returns_empty_when_wiki_is_down(monkeypatch):

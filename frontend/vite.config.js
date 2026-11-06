@@ -1,14 +1,14 @@
-// Vite 빌드 설정 — Svelte UI를 backend/static/ui로 출력한다 (빌드 결과는 git에 커밋한다)
+// Vite 빌드 설정 — React UI를 backend/static/ui로 출력한다 (빌드 결과는 git에 커밋한다)
 //
 // base를 상대 경로("./")로 두면 청크·폰트가 서로를 상대 경로로 참조하므로
 // 서버의 공개 경로 접두사(AI_EXTENSION_BASE_PATH)와 상관없이 동작한다.
 // index.html의 에셋 경로만 scripts/postbuild.js가 서버 placeholder로 바꾼다.
-import { svelte } from "@sveltejs/vite-plugin-svelte";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "./",
-  plugins: [svelte()],
+  plugins: [react()],
   build: {
     outDir: "../backend/static/ui",
     emptyOutDir: true,

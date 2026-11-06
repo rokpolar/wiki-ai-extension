@@ -13,6 +13,11 @@ from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
 
 _PREFIX_RE = re.compile(r"^\s*(?:파일|file|image|그림)\s*:\s*", re.IGNORECASE)
+_RIGHTS_FIELDS = {
+    "source": re.compile(r"(?:출처|source)[^:\n]*:\s*\S", re.IGNORECASE),
+    "license": re.compile(r"(?:라이선스|license|licence)[^:\n]*:\s*\S", re.IGNORECASE),
+    "attribution": re.compile(r"(?:저작자|권리자|author|attribution)[^:\n]*:\s*\S", re.IGNORECASE),
+}
 
 
 def normalize_file_name(value: str) -> str | None:
@@ -24,6 +29,51 @@ def normalize_file_name(value: str) -> str | None:
     if not text or "/" in text or "{" in text or "}" in text:
         return None
     return text
+
+
+def rights_evidence(description: str | None) -> dict:
+    """What a File: page documents. Thin records mean missing evidence, never missing rights."""
+    text = description or ""
+    found = {name: bool(pattern.search(text)) for name, pattern in _RIGHTS_FIELDS.items()}
+    return {
+        "status": "documented" if found["source"] and found["license"] else "insufficient",
+        "source_documented": found["source"],
+        "license_documented": found["license"],
+        "attribution_documented": found["attribution"],
+        "upload_permission": "not_determined",
+    }
+
+
+def read_file_pages(names: list[str]) -> dict[str, dict]:
+    """Existence and rights evidence for up to 50 files. A missing file has exists=False."""
+    if not names:
+        return {}
+    if len(names) > 50:
+        raise ValueError("At most 50 files can be read together")
+    titles = {name: f"File:{name}" for name in names}
+    payload = WikiApi(timeout=30).post(
+        action="query",
+        titles="|".join(titles.values()),
+        prop="revisions|imageinfo",
+        rvprop="content",
+        rvslots="main",
+        iiprop="size|mime|sha1",
+    )
+    query = payload.get("query", {})
+    aliases = {entry["from"]: entry["to"] for entry in query.get("normalized", [])}
+    pages = {page["title"]: page for page in query.get("pages", [])}
+    result = {}
+    for name, title in titles.items():
+        page = pages.get(aliases.get(title, title), {})
+        info = (page.get("imageinfo") or [{}])[0]
+        revision = (page.get("revisions") or [{}])[0]
+        slot = revision.get("slots", {}).get("main", {})
+        result[name] = {
+            "exists": bool(not page.get("missing") and info.get("size")),
+            "sha1": info.get("sha1"),
+            "rights_evidence": rights_evidence(slot.get("content", revision.get("content"))),
+        }
+    return result
 
 
 def verify_wiki_file(filename: str) -> dict:

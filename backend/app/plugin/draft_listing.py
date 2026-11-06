@@ -168,7 +168,8 @@ def list_drafts(
         draft = {**row, "validation": json.loads(row["validation_json"])}
         publication = bool(row["confirmed_revision_id"] and row["confirmed_revision_id"] > 0)
         current = live.get(row["page_title"])
-        reason = drafts._stale_reason(draft, current) if current and not publication else None
+        reasons = drafts.stale_reasons(draft, current) if current and not publication else []
+        reason = reasons[0] if reasons else None
         stale = bool(reason) if current or publication else None
         current_record_hash = (
             store.product_record_hash(
@@ -187,6 +188,7 @@ def list_drafts(
             and current_record_hash != row["record_hash"]
         ):
             stale, reason = True, "record_changed"
+            reasons = [*reasons, reason]
         completion = completions.get(row["draft_id"])
         link = (
             {"product_id": row["product_id"], "record_hash": row["record_hash"]}
@@ -225,6 +227,7 @@ def list_drafts(
                 "review_completed": bool(completion == "draft_reported"),
                 "stale": stale,
                 "stale_reason": reason,
+                "stale_reasons": reasons,
                 "approval_status": approval["status"],
                 "approval_channel": approval["channel"],
             }

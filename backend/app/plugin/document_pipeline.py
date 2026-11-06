@@ -5,7 +5,12 @@ import time
 from datetime import UTC, datetime
 
 import anyio
+<<<<<<< ours
 import mwparserfromhell
+=======
+import mwclient.errors
+import requests
+>>>>>>> theirs
 from mcp.shared.exceptions import MCPError, NoBackChannelError
 from pydantic import BaseModel
 
@@ -13,7 +18,11 @@ from app.content import render_check
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
-from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
+from app.integrations.mediawiki.errors import (
+    WikiApiError,
+    WikiPermissionError,
+    WikiUnavailableError,
+)
 from app.integrations.mediawiki.native import preview
 from app.integrations.mediawiki.revisions import find_published_revision, get_page_snapshot
 from app.plugin import document_candidates as candidates
@@ -22,6 +31,7 @@ from app.plugin import publication, publication_engine, store
 from app.plugin.drafts import content_hash
 from app.policy.editorial import policy_document
 from app.products.schema import schema_document
+from app.products.search import find_product_pages
 from app.services.wiki_inputs import required_title
 
 REQUIRED_TOOLS = [
@@ -30,6 +40,36 @@ REQUIRED_TOOLS = [
     "submit_document",
     "get_document_submission",
 ]
+
+
+_SEARCH_ERRORS = (
+    WikiApiError,
+    WikiUnavailableError,
+    mwclient.errors.MwClientError,
+    requests.RequestException,
+    OSError,
+    ValueError,
+)
+
+
+def _existing_product_page(title, snapshot, product):
+    """Return (other page, warning) for a new title that may name an existing product."""
+    product = product if isinstance(product, dict) else {}
+    if snapshot.exists or not product.get("manufacturer") or not product.get("model"):
+        return None, None
+    name = " ".join(
+        str(product.get(key) or "") for key in ("model", "hardware_revision", "variant")
+    ).strip()
+    try:
+        found = find_product_pages(product_name=name, manufacturer=str(product["manufacturer"]))
+    except _SEARCH_ERRORS:
+        return None, "duplicate_check_incomplete"
+    exact = found.get("exact_match")
+    if exact and not candidates.same_title(exact["page_title"], title):
+        return exact["page_title"], None
+    if found.get("match_status") == "ambiguous":
+        return found["probable_matches"][0]["page_title"], None
+    return None, None if found.get("search_complete") else "duplicate_check_incomplete"
 
 
 def prepare(
@@ -45,6 +85,19 @@ def prepare(
         raise ValueError("explicit_execution_intent_required")
     snapshot = get_page_snapshot(title, wiki_cookies=cookies)
     candidates.mainspace(snapshot, title)
+    warning = None
+    if not ledger.has_preparation(principal, run_key, snapshot.page_title):
+        existing, warning = _existing_product_page(title, snapshot, product)
+        if existing:
+            return dict(
+                prepared=False,
+                published=False,
+                outcome="review",
+                error_code="existing_page_title_differs",
+                page_title=title,
+                existing_page_title=existing,
+                next_action="Confirm the product, then prepare the existing page title.",
+            )
     payload = dict(
         preparation_id=store.new_id("doc"),
         owner=principal.username,
@@ -100,6 +153,8 @@ def prepare(
     if product and product.get("category"):
         result["schema"] = schema_document(product["category"])
     result["image_acquisition"] = image_job
+    if warning:
+        result["warnings"] = [warning]
     return result
 
 

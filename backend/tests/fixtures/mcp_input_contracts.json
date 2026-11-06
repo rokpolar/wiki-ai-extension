@@ -57,5 +57,6 @@
   "get_image_job": "26ded63dce84e458938c288aca476bbae60f3649407a9fc4d0a0fb757931113a",
   "image_pipeline_metrics": "4ad1fd19c494a6978dc842361d0574a2fa68f4c924dbfef129c590857169cf84",
   "retry_image_job": "9e791842922da532e780e5354d9434a40cde764341e987f1c25929e275e0325a",
-  "find_matching_product_pages": "2414444d2812e38c24005ec5eb63f6f287412ea765e076fe69c1076d335eb9e1"
+  "find_matching_product_pages": "2414444d2812e38c24005ec5eb63f6f287412ea765e076fe69c1076d335eb9e1",
+  "audit_wiki_pages": "d5c9522ad7b52ba743985c9083ef4480e840cf02f40e0afef199fe3bffb56882"
 }

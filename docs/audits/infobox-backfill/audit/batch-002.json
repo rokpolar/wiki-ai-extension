@@ -1,0 +1,3897 @@
+{
+  "batch_id": "batch-002",
+  "batch_number": 2,
+  "mode": "AUDIT_ONLY",
+  "stage": "server_audit_complete_detail_pending",
+  "product_schema_version": "2026-10-28.1",
+  "range": {
+    "start_index": 41,
+    "end_index": 80
+  },
+  "planned": [
+    {
+      "index": 41,
+      "page_id": 293,
+      "page_title": "AMD Ryzen 5 5500X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 485
+    },
+    {
+      "index": 42,
+      "page_id": 307,
+      "page_title": "AMD Ryzen 5 5600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 668
+    },
+    {
+      "index": 43,
+      "page_id": 295,
+      "page_title": "AMD Ryzen 5 5600F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 487
+    },
+    {
+      "index": 44,
+      "page_id": 318,
+      "page_title": "AMD Ryzen 5 5600G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 510
+    },
+    {
+      "index": 45,
+      "page_id": 317,
+      "page_title": "AMD Ryzen 5 5600GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 509
+    },
+    {
+      "index": 46,
+      "page_id": 321,
+      "page_title": "AMD Ryzen 5 5600GT",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 664
+    },
+    {
+      "index": 47,
+      "page_id": 298,
+      "page_title": "AMD Ryzen 5 5600T",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 490
+    },
+    {
+      "index": 48,
+      "page_id": 308,
+      "page_title": "AMD Ryzen 5 5600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 637
+    },
+    {
+      "index": 49,
+      "page_id": 306,
+      "page_title": "AMD Ryzen 5 5600X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 498
+    },
+    {
+      "index": 50,
+      "page_id": 296,
+      "page_title": "AMD Ryzen 5 5600XT",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 488
+    },
+    {
+      "index": 51,
+      "page_id": 320,
+      "page_title": "AMD Ryzen 5 5605G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 512
+    },
+    {
+      "index": 52,
+      "page_id": 319,
+      "page_title": "AMD Ryzen 5 5605GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 511
+    },
+    {
+      "index": 53,
+      "page_id": 286,
+      "page_title": "AMD Ryzen 5 7400F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 478
+    },
+    {
+      "index": 54,
+      "page_id": 285,
+      "page_title": "AMD Ryzen 5 7500F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 477
+    },
+    {
+      "index": 55,
+      "page_id": 284,
+      "page_title": "AMD Ryzen 5 7500X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 476
+    },
+    {
+      "index": 56,
+      "page_id": 281,
+      "page_title": "AMD Ryzen 5 7600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 689
+    },
+    {
+      "index": 57,
+      "page_id": 282,
+      "page_title": "AMD Ryzen 5 7600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 641
+    },
+    {
+      "index": 58,
+      "page_id": 280,
+      "page_title": "AMD Ryzen 5 7600X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 472
+    },
+    {
+      "index": 59,
+      "page_id": 272,
+      "page_title": "AMD Ryzen 5 8400F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 464
+    },
+    {
+      "index": 60,
+      "page_id": 271,
+      "page_title": "AMD Ryzen 5 8500G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 653
+    },
+    {
+      "index": 61,
+      "page_id": 269,
+      "page_title": "AMD Ryzen 5 8505G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 461
+    },
+    {
+      "index": 62,
+      "page_id": 266,
+      "page_title": "AMD Ryzen 5 8600G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 652
+    },
+    {
+      "index": 63,
+      "page_id": 267,
+      "page_title": "AMD Ryzen 5 8605G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 459
+    },
+    {
+      "index": 64,
+      "page_id": 262,
+      "page_title": "AMD Ryzen 5 9500F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 454
+    },
+    {
+      "index": 65,
+      "page_id": 261,
+      "page_title": "AMD Ryzen 5 9600",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 453
+    },
+    {
+      "index": 66,
+      "page_id": 263,
+      "page_title": "AMD Ryzen 5 9600X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 645
+    },
+    {
+      "index": 67,
+      "page_id": 365,
+      "page_title": "AMD Ryzen 7 1700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 623
+    },
+    {
+      "index": 68,
+      "page_id": 364,
+      "page_title": "AMD Ryzen 7 1700X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 622
+    },
+    {
+      "index": 69,
+      "page_id": 367,
+      "page_title": "AMD Ryzen 7 1800X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 621
+    },
+    {
+      "index": 70,
+      "page_id": 355,
+      "page_title": "AMD Ryzen 7 2700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 631
+    },
+    {
+      "index": 71,
+      "page_id": 354,
+      "page_title": "AMD Ryzen 7 2700X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 630
+    },
+    {
+      "index": 72,
+      "page_id": 341,
+      "page_title": "AMD Ryzen 7 3700X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 656
+    },
+    {
+      "index": 73,
+      "page_id": 342,
+      "page_title": "AMD Ryzen 7 3800X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 655
+    },
+    {
+      "index": 74,
+      "page_id": 340,
+      "page_title": "AMD Ryzen 7 3800XT",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 660
+    },
+    {
+      "index": 75,
+      "page_id": 330,
+      "page_title": "AMD Ryzen 7 4700G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 522
+    },
+    {
+      "index": 76,
+      "page_id": 331,
+      "page_title": "AMD Ryzen 7 4700GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 523
+    },
+    {
+      "index": 77,
+      "page_id": 327,
+      "page_title": "AMD Ryzen 7 4700LE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 519
+    },
+    {
+      "index": 78,
+      "page_id": 311,
+      "page_title": "AMD Ryzen 7 5700",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 663
+    },
+    {
+      "index": 79,
+      "page_id": 313,
+      "page_title": "AMD Ryzen 7 5700G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 505
+    },
+    {
+      "index": 80,
+      "page_id": 315,
+      "page_title": "AMD Ryzen 7 5700GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 507
+    }
+  ],
+  "audited": [],
+  "read_errors": [],
+  "server_audit": {
+    "run_id": "audit-20261106T155159Z-3164c1cc",
+    "generated_at": "2026-11-06T15:51:59+00:00",
+    "writes": "none",
+    "summary": {
+      "scanned": 40,
+      "high_priority": 0,
+      "medium_priority": 40,
+      "by_status": {
+        "issues": 40
+      },
+      "by_kind": {
+        "product": 40
+      },
+      "by_severity": {
+        "info": 19,
+        "low": 107,
+        "medium": 40
+      },
+      "by_code": {
+        "IMAGE_MISSING": 40,
+        "INFOBOX_VALUE_NONSTANDARD": 40,
+        "SOURCE_LOCATOR_PLACEHOLDER": 40,
+        "MISSING_RECOMMENDED_SPEC": 27,
+        "INFOBOX_FORMAT_NORMALIZABLE": 19
+      },
+      "coverage": {
+        "body.ok": 40,
+        "identity.ok": 40,
+        "image_model.not_applicable": 40,
+        "images.issue": 40,
+        "infobox.issue": 40,
+        "source_links.not_checked": 40,
+        "sources.issue": 40,
+        "structure.ok": 40
+      }
+    },
+    "pages": [
+      {
+        "page_title": "AMD Ryzen 5 5600",
+        "page_id": 307,
+        "revision_id": 668,
+        "revision_timestamp": "2026-11-01T10:39:56Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 7,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605G",
+        "page_id": 320,
+        "revision_id": 512,
+        "revision_timestamp": "2026-11-01T09:03:39Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 7,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605GE",
+        "page_id": 319,
+        "revision_id": 511,
+        "revision_timestamp": "2026-11-01T09:03:36Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 7,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500X3D",
+        "page_id": 293,
+        "revision_id": 485,
+        "revision_timestamp": "2026-11-01T08:58:50Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600F",
+        "page_id": 295,
+        "revision_id": 487,
+        "revision_timestamp": "2026-11-01T08:58:57Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600G",
+        "page_id": 318,
+        "revision_id": 510,
+        "revision_timestamp": "2026-11-01T09:03:33Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GE",
+        "page_id": 317,
+        "revision_id": 509,
+        "revision_timestamp": "2026-11-01T09:03:29Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600T",
+        "page_id": 298,
+        "revision_id": 490,
+        "revision_timestamp": "2026-11-01T08:59:55Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X3D",
+        "page_id": 306,
+        "revision_id": 498,
+        "revision_timestamp": "2026-11-01T09:01:26Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600XT",
+        "page_id": 296,
+        "revision_id": 488,
+        "revision_timestamp": "2026-11-01T08:59:01Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 7400F",
+        "page_id": 286,
+        "revision_id": 478,
+        "revision_timestamp": "2026-11-01T08:53:04Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500F",
+        "page_id": 285,
+        "revision_id": 477,
+        "revision_timestamp": "2026-11-01T08:53:01Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500X3D",
+        "page_id": 284,
+        "revision_id": 476,
+        "revision_timestamp": "2026-11-01T08:52:57Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X3D",
+        "page_id": 280,
+        "revision_id": 472,
+        "revision_timestamp": "2026-11-01T08:52:23Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 8400F",
+        "page_id": 272,
+        "revision_id": 464,
+        "revision_timestamp": "2026-11-01T08:50:33Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 8505G",
+        "page_id": 269,
+        "revision_id": 461,
+        "revision_timestamp": "2026-11-01T08:50:26Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 8605G",
+        "page_id": 267,
+        "revision_id": 459,
+        "revision_timestamp": "2026-11-01T08:49:53Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 9500F",
+        "page_id": 262,
+        "revision_id": 454,
+        "revision_timestamp": "2026-11-01T08:48:44Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600",
+        "page_id": 261,
+        "revision_id": 453,
+        "revision_timestamp": "2026-11-01T08:48:42Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700G",
+        "page_id": 330,
+        "revision_id": 522,
+        "revision_timestamp": "2026-11-01T09:06:04Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700GE",
+        "page_id": 331,
+        "revision_id": 523,
+        "revision_timestamp": "2026-11-01T09:06:07Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700LE",
+        "page_id": 327,
+        "revision_id": 519,
+        "revision_timestamp": "2026-11-01T09:05:29Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700G",
+        "page_id": 313,
+        "revision_id": 505,
+        "revision_timestamp": "2026-11-01T09:02:54Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700GE",
+        "page_id": 315,
+        "revision_id": 507,
+        "revision_timestamp": "2026-11-01T09:03:01Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GT",
+        "page_id": 321,
+        "revision_id": 664,
+        "revision_timestamp": "2026-11-01T10:39:06Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X",
+        "page_id": 308,
+        "revision_id": 637,
+        "revision_timestamp": "2026-11-01T10:33:38Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600",
+        "page_id": 281,
+        "revision_id": 689,
+        "revision_timestamp": "2026-11-01T11:28:37Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X",
+        "page_id": 282,
+        "revision_id": 641,
+        "revision_timestamp": "2026-11-01T10:34:22Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 8500G",
+        "page_id": 271,
+        "revision_id": 653,
+        "revision_timestamp": "2026-11-01T10:36:55Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 8600G",
+        "page_id": 266,
+        "revision_id": 652,
+        "revision_timestamp": "2026-11-01T10:36:47Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600X",
+        "page_id": 263,
+        "revision_id": 645,
+        "revision_timestamp": "2026-11-01T10:35:16Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700",
+        "page_id": 365,
+        "revision_id": 623,
+        "revision_timestamp": "2026-11-01T10:29:57Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700X",
+        "page_id": 364,
+        "revision_id": 622,
+        "revision_timestamp": "2026-11-01T10:29:48Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 1800X",
+        "page_id": 367,
+        "revision_id": 621,
+        "revision_timestamp": "2026-11-01T10:29:38Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700",
+        "page_id": 355,
+        "revision_id": 631,
+        "revision_timestamp": "2026-11-01T10:31:18Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700X",
+        "page_id": 354,
+        "revision_id": 630,
+        "revision_timestamp": "2026-11-01T10:31:08Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 3700X",
+        "page_id": 341,
+        "revision_id": 656,
+        "revision_timestamp": "2026-11-01T10:37:27Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800X",
+        "page_id": 342,
+        "revision_id": 655,
+        "revision_timestamp": "2026-11-01T10:37:17Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800XT",
+        "page_id": 340,
+        "revision_id": 660,
+        "revision_timestamp": "2026-11-01T10:38:14Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700",
+        "page_id": 311,
+        "revision_id": 663,
+        "revision_timestamp": "2026-11-01T10:38:58Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": []
+        }
+      }
+    ],
+    "issues": [
+      {
+        "page_title": "AMD Ryzen 5 5500X3D",
+        "page_id": 293,
+        "revision_id": 485,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "b77aa87bb78cc1f3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500X3D",
+        "page_id": 293,
+        "revision_id": 485,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "ae6a7a134635ed4d"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500X3D",
+        "page_id": 293,
+        "revision_id": 485,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f2e8303c3bca0c08"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5500X3D",
+        "page_id": 293,
+        "revision_id": 485,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "70e667048d5e5007"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600",
+        "page_id": 307,
+        "revision_id": 668,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "46ab8cbe03eddf96"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600",
+        "page_id": 307,
+        "revision_id": 668,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "f9bc3c881a347080"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600",
+        "page_id": 307,
+        "revision_id": 668,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "8ffd1d9ec5061141"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600",
+        "page_id": 307,
+        "revision_id": 668,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "9e2cf50d9691f4e2"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600",
+        "page_id": 307,
+        "revision_id": 668,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "c036fb44705c0da2"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600F",
+        "page_id": 295,
+        "revision_id": 487,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "faeff1c9999b83a8"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600F",
+        "page_id": 295,
+        "revision_id": 487,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "39cef19041489cce"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600F",
+        "page_id": 295,
+        "revision_id": 487,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "7cfb0e96281586ff"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600F",
+        "page_id": 295,
+        "revision_id": 487,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "73fadf2248093048"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600G",
+        "page_id": 318,
+        "revision_id": 510,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "56c84ecd8f03c6ad"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600G",
+        "page_id": 318,
+        "revision_id": 510,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "194daa4f09560d5d"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600G",
+        "page_id": 318,
+        "revision_id": 510,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "e2f60b7042063ca3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600G",
+        "page_id": 318,
+        "revision_id": 510,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "3a67484c94fea827"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GE",
+        "page_id": 317,
+        "revision_id": 509,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "d6f80e3d55859f95"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GE",
+        "page_id": 317,
+        "revision_id": 509,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "4beed9c4c1494f02"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GE",
+        "page_id": 317,
+        "revision_id": 509,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "98988087a273d275"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GE",
+        "page_id": 317,
+        "revision_id": 509,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "37186b00f442424a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GT",
+        "page_id": 321,
+        "revision_id": 664,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "af2ebb51c229637a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GT",
+        "page_id": 321,
+        "revision_id": 664,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "cbd37ae424c944cb"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GT",
+        "page_id": 321,
+        "revision_id": 664,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "e7ec0531a67c7009"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600GT",
+        "page_id": 321,
+        "revision_id": 664,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "f28313d0d5c59b40"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600T",
+        "page_id": 298,
+        "revision_id": 490,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "5dff2ada4eda4f7b"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600T",
+        "page_id": 298,
+        "revision_id": 490,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "422cd4e9f4e38276"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600T",
+        "page_id": 298,
+        "revision_id": 490,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "94848d472f6a33c2"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600T",
+        "page_id": 298,
+        "revision_id": 490,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "81c20b6ed5960c9f"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X",
+        "page_id": 308,
+        "revision_id": 637,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "e67bd371f8051f33"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X",
+        "page_id": 308,
+        "revision_id": 637,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "399d888ae49891a5"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X",
+        "page_id": 308,
+        "revision_id": 637,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "a8de76adbd77ec5b"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X",
+        "page_id": 308,
+        "revision_id": 637,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "6391973b2138e508"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X3D",
+        "page_id": 306,
+        "revision_id": 498,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "ee302aad99d3c1a2"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X3D",
+        "page_id": 306,
+        "revision_id": 498,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "f8dc38504840bd57"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X3D",
+        "page_id": 306,
+        "revision_id": 498,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "a2a60e9bc4c69ed2"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600X3D",
+        "page_id": 306,
+        "revision_id": 498,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "b2ec4f4be9b7b4fd"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600XT",
+        "page_id": 296,
+        "revision_id": 488,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "bbaa2960c82aa4e0"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600XT",
+        "page_id": 296,
+        "revision_id": 488,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "76417dc2bd16c4b3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600XT",
+        "page_id": 296,
+        "revision_id": 488,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "6048d3c542e9752c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5600XT",
+        "page_id": 296,
+        "revision_id": 488,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "4d39f6c9f2c96c5a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605G",
+        "page_id": 320,
+        "revision_id": 512,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "4e63f7ec36b10918"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605G",
+        "page_id": 320,
+        "revision_id": 512,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "71a69c271655e034"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605G",
+        "page_id": 320,
+        "revision_id": 512,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "69b7a63799b4e0a4"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605G",
+        "page_id": 320,
+        "revision_id": 512,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "2d655f2414fb7430"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605G",
+        "page_id": 320,
+        "revision_id": 512,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "820a04261306c8f6"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605GE",
+        "page_id": 319,
+        "revision_id": 511,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "fd637b8ef21f3687"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605GE",
+        "page_id": 319,
+        "revision_id": 511,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "19fc6f53422ff16d"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605GE",
+        "page_id": 319,
+        "revision_id": 511,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "1d6d8c22f5bd5626"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605GE",
+        "page_id": 319,
+        "revision_id": 511,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "d35007c40d26da5b"
+      },
+      {
+        "page_title": "AMD Ryzen 5 5605GE",
+        "page_id": 319,
+        "revision_id": 511,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "813aca1115a7eb96"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7400F",
+        "page_id": 286,
+        "revision_id": 478,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "4bf1cb8d57c05aa3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7400F",
+        "page_id": 286,
+        "revision_id": 478,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "64dbe8c4c6c12500"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7400F",
+        "page_id": 286,
+        "revision_id": 478,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "546de287b05666da"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7400F",
+        "page_id": 286,
+        "revision_id": 478,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "46e7d8cf5c978a81"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500F",
+        "page_id": 285,
+        "revision_id": 477,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "9ba11ae67c7c3817"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500F",
+        "page_id": 285,
+        "revision_id": 477,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "889f8209d3cd621c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500F",
+        "page_id": 285,
+        "revision_id": 477,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "dba2e66d175b6f8c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500F",
+        "page_id": 285,
+        "revision_id": 477,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "3aa3ae5f80eac08e"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500X3D",
+        "page_id": 284,
+        "revision_id": 476,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "4ab64aa192afe41b"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500X3D",
+        "page_id": 284,
+        "revision_id": 476,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "b87d0e562a7e5195"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500X3D",
+        "page_id": 284,
+        "revision_id": 476,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "783ac4535a254d7c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7500X3D",
+        "page_id": 284,
+        "revision_id": 476,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "46c3f53e589cac5e"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600",
+        "page_id": 281,
+        "revision_id": 689,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "992116f4f2d5a338"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600",
+        "page_id": 281,
+        "revision_id": 689,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "0b19e901cbb02faf"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600",
+        "page_id": 281,
+        "revision_id": 689,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "2df353a2459cafa9"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600",
+        "page_id": 281,
+        "revision_id": 689,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 2건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "3ed2f4baf8d1d25f"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X",
+        "page_id": 282,
+        "revision_id": 641,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "3e335f26ee2dd670"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X",
+        "page_id": 282,
+        "revision_id": 641,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "80976a1be994f911"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X",
+        "page_id": 282,
+        "revision_id": 641,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "46ce37f578bdc5dc"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X",
+        "page_id": 282,
+        "revision_id": 641,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "460bb59e58fdf756"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X3D",
+        "page_id": 280,
+        "revision_id": 472,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "796f6ef3e7295295"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X3D",
+        "page_id": 280,
+        "revision_id": 472,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "5d97d41242996e19"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X3D",
+        "page_id": 280,
+        "revision_id": 472,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "cf82550675c148ab"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X3D",
+        "page_id": 280,
+        "revision_id": 472,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "2a1f40cc6a7d4226"
+      },
+      {
+        "page_title": "AMD Ryzen 5 7600X3D",
+        "page_id": 280,
+        "revision_id": 472,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "c62f6dbaa39331ab"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8400F",
+        "page_id": 272,
+        "revision_id": 464,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "2439be1a1d3e338f"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8400F",
+        "page_id": 272,
+        "revision_id": 464,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "6d95b4f84fe619cc"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8400F",
+        "page_id": 272,
+        "revision_id": 464,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "e1afb9ad1a6d29d7"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8400F",
+        "page_id": 272,
+        "revision_id": 464,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "50acbc1db4eea16c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8500G",
+        "page_id": 271,
+        "revision_id": 653,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "251fe45ef468cc75"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8500G",
+        "page_id": 271,
+        "revision_id": 653,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "72961e63c446df40"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8500G",
+        "page_id": 271,
+        "revision_id": 653,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "ea267e2ba3f4fb96"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8500G",
+        "page_id": 271,
+        "revision_id": 653,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "336b03347b0e31f9"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8505G",
+        "page_id": 269,
+        "revision_id": 461,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "7bb7c8e6433b97cb"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8505G",
+        "page_id": 269,
+        "revision_id": 461,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "e022c800da467955"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8505G",
+        "page_id": 269,
+        "revision_id": 461,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "f7ef1f9e3e3fee3a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8505G",
+        "page_id": 269,
+        "revision_id": 461,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "c12ecc81d3ae5cd1"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8505G",
+        "page_id": 269,
+        "revision_id": 461,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "9d895a2413cbf96c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8600G",
+        "page_id": 266,
+        "revision_id": 652,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "1ddc4f4727c409be"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8600G",
+        "page_id": 266,
+        "revision_id": 652,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "906d9a06b127611e"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8600G",
+        "page_id": 266,
+        "revision_id": 652,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "eb0d97f33e59ceea"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8600G",
+        "page_id": 266,
+        "revision_id": 652,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "567063b9950489ac"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8605G",
+        "page_id": 267,
+        "revision_id": 459,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "e9dacc465e9179bc"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8605G",
+        "page_id": 267,
+        "revision_id": 459,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "f1d11fbd9bd8ea01"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8605G",
+        "page_id": 267,
+        "revision_id": 459,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "c4ad1fee2f541eb0"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8605G",
+        "page_id": 267,
+        "revision_id": 459,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "96b9a657de4696bd"
+      },
+      {
+        "page_title": "AMD Ryzen 5 8605G",
+        "page_id": 267,
+        "revision_id": 459,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "49b2e4ec96a07444"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9500F",
+        "page_id": 262,
+        "revision_id": 454,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "ed1bc90af1045e95"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9500F",
+        "page_id": 262,
+        "revision_id": 454,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "b7c2fd6e9732b8cb"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9500F",
+        "page_id": 262,
+        "revision_id": 454,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "3077dc3d14d29662"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9500F",
+        "page_id": 262,
+        "revision_id": 454,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "4229dbbab9387271"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600",
+        "page_id": 261,
+        "revision_id": 453,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "77235f2d2345d592"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600",
+        "page_id": 261,
+        "revision_id": 453,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "6ec436123cc79ec3"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600",
+        "page_id": 261,
+        "revision_id": 453,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "9ba5996a8448f2b9"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600",
+        "page_id": 261,
+        "revision_id": 453,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "4c1d6413a2150b0f"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600X",
+        "page_id": 263,
+        "revision_id": 645,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "8b0db6a132f4664a"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600X",
+        "page_id": 263,
+        "revision_id": 645,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "dcfbf11975148305"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600X",
+        "page_id": 263,
+        "revision_id": 645,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "2d9eda9bbd937d2c"
+      },
+      {
+        "page_title": "AMD Ryzen 5 9600X",
+        "page_id": 263,
+        "revision_id": 645,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "7b136dcd963cdee8"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700",
+        "page_id": 365,
+        "revision_id": 623,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "d3b7cebfe59bf64a"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700",
+        "page_id": 365,
+        "revision_id": 623,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "cd6aae901deb3eac"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700",
+        "page_id": 365,
+        "revision_id": 623,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "0a63a333eac220fa"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700",
+        "page_id": 365,
+        "revision_id": 623,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "d98c17e2765681bb"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700X",
+        "page_id": 364,
+        "revision_id": 622,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "a5339cfb31b05aa7"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700X",
+        "page_id": 364,
+        "revision_id": 622,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "2494da0c935e73a2"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700X",
+        "page_id": 364,
+        "revision_id": 622,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "69065bc4d9e3df38"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1700X",
+        "page_id": 364,
+        "revision_id": 622,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "67af19bef3890bcc"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1800X",
+        "page_id": 367,
+        "revision_id": 621,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "5820b62fc40173f9"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1800X",
+        "page_id": 367,
+        "revision_id": 621,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "d6e43d3982418105"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1800X",
+        "page_id": 367,
+        "revision_id": 621,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2667': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "163e8123d30c6664"
+      },
+      {
+        "page_title": "AMD Ryzen 7 1800X",
+        "page_id": 367,
+        "revision_id": 621,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "520999284dcf8cca"
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700",
+        "page_id": 355,
+        "revision_id": 631,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "2eabefd8987d8844"
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700",
+        "page_id": 355,
+        "revision_id": 631,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "20591e1ac8147065"
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700",
+        "page_id": 355,
+        "revision_id": 631,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "6a260fbd519048db"
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700",
+        "page_id": 355,
+        "revision_id": 631,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "dd1d3648bc86428c"
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700X",
+        "page_id": 354,
+        "revision_id": 630,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "7303358b21859770"
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700X",
+        "page_id": 354,
+        "revision_id": 630,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "a58114c0db818d9a"
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700X",
+        "page_id": 354,
+        "revision_id": 630,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-2933': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "0936fef58c9ae471"
+      },
+      {
+        "page_title": "AMD Ryzen 7 2700X",
+        "page_id": 354,
+        "revision_id": 630,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "95c617f011ab9da3"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3700X",
+        "page_id": 341,
+        "revision_id": 656,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "efe98bce17d237ae"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3700X",
+        "page_id": 341,
+        "revision_id": 656,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "cf5025e619c0e0cb"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3700X",
+        "page_id": 341,
+        "revision_id": 656,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "a6d98c5458a43a2c"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3700X",
+        "page_id": 341,
+        "revision_id": 656,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "656e2c01df8c0ebc"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800X",
+        "page_id": 342,
+        "revision_id": 655,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "9cdc3c4fe31c0419"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800X",
+        "page_id": 342,
+        "revision_id": 655,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "e91b9fdfa536f143"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800X",
+        "page_id": 342,
+        "revision_id": 655,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "62547ac2afef4567"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800X",
+        "page_id": 342,
+        "revision_id": 655,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "1258f63d77b10b3c"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800XT",
+        "page_id": 340,
+        "revision_id": 660,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "0a227447f8d2cf84"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800XT",
+        "page_id": 340,
+        "revision_id": 660,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시일', '출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "b3a06a575d07dad9"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800XT",
+        "page_id": 340,
+        "revision_id": 660,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "15a59ff251ad31f7"
+      },
+      {
+        "page_title": "AMD Ryzen 7 3800XT",
+        "page_id": 340,
+        "revision_id": 660,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "6881203f4d118cdf"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700G",
+        "page_id": 330,
+        "revision_id": 522,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "eee7ef64ddab4ea6"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700G",
+        "page_id": 330,
+        "revision_id": 522,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "09ccbcd4bdce7ff7"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700G",
+        "page_id": 330,
+        "revision_id": 522,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "dd1919de9e6f1a27"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700G",
+        "page_id": 330,
+        "revision_id": 522,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 2건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "490c20184c2dbff0"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700GE",
+        "page_id": 331,
+        "revision_id": 523,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "161aafd13526a379"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700GE",
+        "page_id": 331,
+        "revision_id": 523,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "d88cd97900b11294"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700GE",
+        "page_id": 331,
+        "revision_id": 523,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "61fc165d1629ee3b"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700GE",
+        "page_id": 331,
+        "revision_id": 523,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 2건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "c6b2f15d766d823c"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700LE",
+        "page_id": 327,
+        "revision_id": 519,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "1aaa87a1527ad014"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700LE",
+        "page_id": 327,
+        "revision_id": 519,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "3f7b794ea0731b70"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700LE",
+        "page_id": 327,
+        "revision_id": 519,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "d43620024171e098"
+      },
+      {
+        "page_title": "AMD Ryzen 7 4700LE",
+        "page_id": 327,
+        "revision_id": 519,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "9f7178a73ae25ea4"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700",
+        "page_id": 311,
+        "revision_id": 663,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "ff44f0f2691f77fa"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700",
+        "page_id": 311,
+        "revision_id": 663,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['출시가격']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "c3660c02bf4ab79f"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700",
+        "page_id": 311,
+        "revision_id": 663,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "762308c2ce57bc4d"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700",
+        "page_id": 311,
+        "revision_id": 663,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "4a2193eadce3387a"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700G",
+        "page_id": 313,
+        "revision_id": 505,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "437013fa5cf89395"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700G",
+        "page_id": 313,
+        "revision_id": 505,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "90590d387bd74ce9"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700G",
+        "page_id": 313,
+        "revision_id": 505,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "27b3c7ebb9580c60"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700G",
+        "page_id": 313,
+        "revision_id": 505,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "7deeffe2f5cf51b0"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700GE",
+        "page_id": 315,
+        "revision_id": 507,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "06c438f0c3e17616"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700GE",
+        "page_id": 315,
+        "revision_id": 507,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR4-3200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "9b6f18d01a39b7bb"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700GE",
+        "page_id": 315,
+        "revision_id": 507,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "db056bd1667a07df"
+      },
+      {
+        "page_title": "AMD Ryzen 7 5700GE",
+        "page_id": 315,
+        "revision_id": 507,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "9792b5e84c009b34"
+      }
+    ]
+  },
+  "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page",
+  "detail_count": 0,
+  "status_counts": {}
+}

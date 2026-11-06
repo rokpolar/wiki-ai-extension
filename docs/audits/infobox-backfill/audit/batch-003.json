@@ -2,7 +2,7 @@
   "batch_id": "batch-003",
   "batch_number": 3,
   "mode": "AUDIT_ONLY",
-  "stage": "detail_in_progress",
+  "stage": "detail_complete",
   "product_schema_version": "2026-10-28.1",
   "range": {
     "start_index": 81,
@@ -2591,6 +2591,1281 @@
           "code": "PRODUCT_ID_MISSING",
           "field": "identity.product_id",
           "evidence": "현행 Product Record에서 요구하는 product_id 없음",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 107,
+      "page_id": 278,
+      "page_title": "AMD Ryzen 9 7900",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 687,
+      "wiki_revision_id": 687,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 7900",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "997b82b811504529b0585ae265767bce44914345676c6185e48b7b039f53ed52",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-2023-press-ryzen97900",
+          "kind": "official",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2023-1-4-amd-extends-its-leadership-with-the-introduction-o.html",
+          "applies_to": {
+            "model": "Ryzen 9 7900"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-2023-model-ryzen97900",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-9-7900.html",
+          "applies_to": {
+            "model": "Ryzen 9 7900"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "5e1a703d03f0607c",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "6a79e159e71fd957",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "1c84c228e16ef18b",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "96e72815cdd76f28",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 108,
+      "page_id": 277,
+      "page_title": "AMD Ryzen 9 7900X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 639,
+      "wiki_revision_id": 639,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 7900X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6d6dd8a09fc41b758f09093fdf517fddde04ce432d36d095243f0caf1dacd36c",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2022-sep-ryzen97900x",
+          "kind": "official",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2022-8-29-amd-launches-ryzen-7000-series-desktop-processors-.html",
+          "applies_to": {
+            "model": "Ryzen 9 7900X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "2a438a621442a164",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "920e2da036e4422c",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "fd8b6a55adcb9c62",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "3eb2d42dd5499de2",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 109,
+      "page_id": 276,
+      "page_title": "AMD Ryzen 9 7900X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 709,
+      "wiki_revision_id": 709,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 7900X3D",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "729e9883e83665d12906e5b08424b20754f409713a6fa7845d2e47c7cba8229a",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-x3d-price-ryzen97900x3d",
+          "kind": "official",
+          "url": "https://www.linkedin.com/posts/amd_ryzen-7000-series-processor-with-amd-3d-activity-7026598891940712450-lrzB",
+          "applies_to": {
+            "model": "Ryzen 9 7900X3D"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-x3d-model-ryzen97900x3d",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-9-7900x3d.html",
+          "applies_to": {
+            "model": "Ryzen 9 7900X3D"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "58d5f6fbb20b5d25",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "4a6df4837bd22785",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "12b24db40731861f",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "6697b6a697e7a7d1",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 110,
+      "page_id": 275,
+      "page_title": "AMD Ryzen 9 7950X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 638,
+      "wiki_revision_id": 638,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 7950X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "ac1da14c5ec5e9aab77b6ba8114a4e508ae3f128bdadf007d123b72967d4856a",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2022-sep-ryzen97950x",
+          "kind": "official",
+          "url": "https://www.amd.com/en/newsroom/press-releases/2022-8-29-amd-launches-ryzen-7000-series-desktop-processors-.html",
+          "applies_to": {
+            "model": "Ryzen 9 7950X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "a31861f44f072cd7",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "6f73fd7b05c763b3",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "b303a054cce276da",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "a7801f09415a88a3",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 111,
+      "page_id": 274,
+      "page_title": "AMD Ryzen 9 7950X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 708,
+      "wiki_revision_id": 708,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 7950X3D",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6f092eb46095a1beed696d500bd28f568fb32a359b783ad5c4e31d0f8a9b42a9",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-x3d-price-ryzen97950x3d",
+          "kind": "official",
+          "url": "https://www.linkedin.com/posts/amd_ryzen-7000-series-processor-with-amd-3d-activity-7026598891940712450-lrzB",
+          "applies_to": {
+            "model": "Ryzen 9 7950X3D"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-x3d-model-ryzen97950x3d",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-9-7950x3d.html",
+          "applies_to": {
+            "model": "Ryzen 9 7950X3D"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "3037e25db22cbe56",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "7e47565f9c9eeac8",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5200': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "223e309c526d18c4",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "2520f8abd40139bb",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 112,
+      "page_id": 257,
+      "page_title": "AMD Ryzen 9 9900X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 643,
+      "wiki_revision_id": 643,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 9900X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "ac6891cd05a8f7e104551286fc257c6fd779e796efa3e51a0d0b3075d01cb9c7",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2024-msrp-ryzen99900x",
+          "kind": "official",
+          "url": "https://shop-us-en.amd.com/gaming-personal-computing/",
+          "applies_to": {
+            "model": "Ryzen 9 9900X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "57fd46bd084784b2",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "6b30c711215163c7",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "b3e89eef17e834ab",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "e33241d5a0ec7f68",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 113,
+      "page_id": 255,
+      "page_title": "AMD Ryzen 9 9900X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 648,
+      "wiki_revision_id": 648,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 9900X3D",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "90ccd25568906bb3e8df652ccc93afd2d8110830c07f05eb9cfa3ec1ad9a5852",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-gaming-ryzen99900x3d",
+          "kind": "official",
+          "url": "https://www.youtube.com/watch?v=E7tS33FT8qs",
+          "applies_to": {
+            "model": "Ryzen 9 9900X3D"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "f9f7dc1ba1493299",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "b7edf4ce64a98b5b",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "39c47dc41a5efdf7",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "8c9e381b04a0ac4b",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 114,
+      "page_id": 256,
+      "page_title": "AMD Ryzen 9 9950X",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 642,
+      "wiki_revision_id": 642,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 9950X",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "07cfc6a4a9c169d15465010fe8e39353ec3734374b1e2fb7b89ac6be8b70b316",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2024-msrp-ryzen99950x",
+          "kind": "official",
+          "url": "https://shop-us-en.amd.com/gaming-personal-computing/",
+          "applies_to": {
+            "model": "Ryzen 9 9950X"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "4315426b088753d1",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "33a08949707e03b8",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "97e40fe2693aa02f",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "4eb2534156e49dd6",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 115,
+      "page_id": 254,
+      "page_title": "AMD Ryzen 9 9950X3D",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 647,
+      "wiki_revision_id": 647,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 9950X3D",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "79e84046eaacd78a1309b9638eeff6cf5c7c8b7d9ad47c27f94f65c3433b5e45",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-gaming-ryzen99950x3d",
+          "kind": "official",
+          "url": "https://www.youtube.com/watch?v=E7tS33FT8qs",
+          "applies_to": {
+            "model": "Ryzen 9 9950X3D"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "24d004d1eaeed58c",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "a7ff5146bca3a0b0",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "6e6aed642eb276f2",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "7413d21483494775",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 116,
+      "page_id": 253,
+      "page_title": "AMD Ryzen 9 9950X3D2 Dual Edition",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 649,
+      "wiki_revision_id": 649,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen 9 9950X3D2 Dual Edition",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "4ccce265b7451b5da0c34dd07c8128b01abf2ec80ece3450b481aa0f8d5b5c93",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "amd-2026-x3d-ryzen99950x3d2dualedition",
+          "kind": "official",
+          "url": "https://newsroom.amd.com/news/amd-launches-ryzen-9-9950x3d2-dual-edition-processor/",
+          "applies_to": {
+            "model": "Ryzen 9 9950X3D2 Dual Edition"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 12,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "7317eaf995eb2820",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시가격']",
+          "source": "server_audit",
+          "fingerprint": "92708d3f8f36c2dd",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "1a33050752bbf463",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "b67bc14502cb2cdc",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 117,
+      "page_id": 291,
+      "page_title": "AMD Ryzen AI 5 435G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 483,
+      "wiki_revision_id": 483,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen AI 5 435G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "237b7e6d48df2a7832bf4c48bc6f0a5b0e9a57f249f5c68d771d26e9d9076015",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-ai400-ryzen-ai-5-435g",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/ai-400-series/amd-ryzen-ai-5-435g.html",
+          "applies_to": {
+            "model": "Ryzen AI 5 435G"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-mwc2026",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/1281/amd-gives-consumers-and-businesses-more-ai-pc-options-with-expanded-ryzen-ai-400-series-portfolio",
+          "applies_to": {
+            "model": "Ryzen AI 5 435G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "c377331a2d79a798",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "source": "server_audit",
+          "fingerprint": "19a4c544c3898f35",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "92a09bfb4dafde51",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "925d9b1fb4fb896b",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "73cc5153c7fcde3c",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 118,
+      "page_id": 292,
+      "page_title": "AMD Ryzen AI 5 435GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 484,
+      "wiki_revision_id": 484,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen AI 5 435GE",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "dcbcdc344d1f476036445628029aac2ac528815251e7f0821fd2b0ff0d7887cf",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-ai400-435ge",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/ai-400-series/amd-ryzen-ai-5-435ge.html",
+          "applies_to": {
+            "model": "Ryzen AI 5 435GE"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-2026-announcement",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/1281/amd-gives-consumers-and-businesses-more-ai-pc-options-with-expanded-ryzen-ai-400-series-portfolio",
+          "applies_to": {
+            "model": "Ryzen AI 5 435GE"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "4f1f7fe1b9d5b32b",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "source": "server_audit",
+          "fingerprint": "02e4138cc28780aa",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "7c91ff4f4fc448d9",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "f2e04b262c153cd6",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "8f1736e664710c43",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 119,
+      "page_id": 289,
+      "page_title": "AMD Ryzen AI 5 440G",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 481,
+      "wiki_revision_id": 481,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen AI 5 440G",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "c6cb4e129072ca1e281cff7d48f2f9f0890cd52ea9ef0ef9468baf89dfbff678",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-ai400-ryzen-ai-5-440g",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/ai-400-series/amd-ryzen-ai-5-440g.html",
+          "applies_to": {
+            "model": "Ryzen AI 5 440G"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-mwc2026",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/1281/amd-gives-consumers-and-businesses-more-ai-pc-options-with-expanded-ryzen-ai-400-series-portfolio",
+          "applies_to": {
+            "model": "Ryzen AI 5 440G"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "ba6dae29172e70ce",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "source": "server_audit",
+          "fingerprint": "9a6abb48a9aac94d",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "ef3bcab53c9b894a",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "0c82042e9b601610",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "f029ba6c05890470",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
+          "severity": "medium",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 120,
+      "page_id": 290,
+      "page_title": "AMD Ryzen AI 5 440GE",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 482,
+      "wiki_revision_id": 482,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "AMD",
+      "model": "Ryzen AI 5 440GE",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "984f27343400dffb3a97dcaf84689f893e09096e548e4f02996524ac228243a5",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "amd-ai400-ryzen-ai-5-440ge",
+          "kind": "official",
+          "url": "https://www.amd.com/en/products/processors/desktops/ryzen/ai-400-series/amd-ryzen-ai-5-440ge.html",
+          "applies_to": {
+            "model": "Ryzen AI 5 440GE"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "amd-mwc2026",
+          "kind": "official",
+          "url": "https://ir.amd.com/news-events/press-releases/detail/1281/amd-gives-consumers-and-businesses-more-ai-pc-options-with-expanded-ryzen-ai-400-series-portfolio",
+          "applies_to": {
+            "model": "Ryzen AI 5 440GE"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 11,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "issues": [
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "3c833c02003b9e59",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다."
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['출시일']",
+          "source": "server_audit",
+          "fingerprint": "94cd49450d3379f4",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다."
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-5600': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "source": "server_audit",
+          "fingerprint": "1ea89f45d6fea930",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다."
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "source": "server_audit",
+          "fingerprint": "999237a5a6e0d2a6",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다."
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "source": "server_audit",
+          "fingerprint": "34ba82fc4984d210",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다."
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "evidence": "현행 Product Record 식별자 누락",
           "severity": "medium",
           "source": "client_schema_check"
         }
@@ -6171,7 +7446,9 @@
       }
     ]
   },
-  "detail_count": 26,
-  "status_counts": {},
+  "detail_count": 40,
+  "status_counts": {
+    "needs_correction": 40
+  },
   "source_evidence": "sffwiki audit_wiki_pages and get_wiki_product per page"
 }

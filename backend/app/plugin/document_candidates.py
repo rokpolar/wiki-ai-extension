@@ -15,6 +15,7 @@ from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.plugin import store
 from app.plugin.drafts import content_hash
 from app.policy.validate import validate_draft
+from app.products import page_identity
 from app.products.dimensions import axis_problem
 from app.products.format_contract import rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
@@ -39,10 +40,11 @@ def issue(code, message, *, field="", source_ids=None, question="", choices=None
     return value
 
 
-def choice(label, impact, effect):
-    return {"label": label, "impact": impact, "effect": effect}
+def choice(label, impact, effect, **details):
+    return {"label": label, "impact": impact, "effect": effect, **details}
 
 
+KEEP_PAGE = "keep_existing_page"
 JUDGMENT = [
     choice(
         "이 범위로 작성",
@@ -729,6 +731,72 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
     return record, errors, questions, warnings
 
 
+def _full_product_name(record):
+    return " ".join(
+        str(record[key])
+        for key in ("manufacturer", "model", "hardware_revision", "variant")
+        if record.get(key)
+    )
+
+
+def _resolve_title(title, record, snapshot, before, category, owner, decision):
+    from app.products.linking import current_infobox
+    from app.products.wiki_record import _json
+
+    params = current_infobox(str(before), CATEGORIES[category]["template"])
+    spec = _json(params.get(PARAMETER), {})
+    stored = store.get_product_record(record["product_id"], owner) if owner else None
+    result = page_identity.resolve(
+        title,
+        record,
+        page_exists=snapshot.exists,
+        params=params,
+        spec=spec if isinstance(spec, dict) else {},
+        bound_product_id=record["product_id"]
+        if stored and same_title(stored.get("wiki_title") or "", title)
+        else "",
+    )
+    if result["status"] == "unproven" and snapshot.exists and decision == KEEP_PAGE:
+        return {"status": "user_decision", "basis": result["basis"]}
+    return result
+
+
+def _title_question(title, record, snapshot, resolution):
+    product = _full_product_name(record)
+    keep = choice(
+        "기존 문서 유지",
+        f"'{title}' 문서를 그대로 두고 '{product}' 제품으로 연결한 뒤 다시 검증합니다. 사양 근거나 게시 승인은 아닙니다.",
+        KEEP_PAGE,
+        target=f"문서 '{title}'의 제품 식별",
+        revalidation_required=True,
+        separate_write_required=False,
+    )
+    rename = choice(
+        "제목 변경 검토",
+        f"'{product}'로 제목을 바꾸는 작업을 따로 검토합니다. 기존 링크와 리다이렉트에 영향이 있고, 이 후보는 게시하지 않습니다.",
+        "review_title_change",
+        target=f"문서 제목 '{title}'",
+        revalidation_required=True,
+        separate_write_required=True,
+    )
+    other = choice(
+        "다른 제품 지정",
+        "현재 후보를 게시하지 않고 제조사·모델·버전을 다시 지정해 새로 준비합니다.",
+        "change_target",
+        target="제조사·모델·버전",
+        revalidation_required=True,
+        separate_write_required=False,
+    )
+    return ask(
+        "target_identity_conflict",
+        f"문서 '{title}'와 후보 제품 '{product}'가 같은 제품인지 확인되지 않았습니다.",
+        f"'{title}' 문서에 '{product}' 내용을 작성할까요?",
+        choices=[keep, rename, other]
+        if snapshot.exists and resolution["status"] == "unproven"
+        else [rename, other],
+    )
+
+
 def _section_text(parsed, title):
     return [
         str(section)
@@ -747,6 +815,8 @@ def validate(
     conflicts=None,
     evidence_date=None,
     image_selection=None,
+    owner="",
+    title_decision="",
 ):
     from app.plugin.photo_acquisition import reflect_empty_photo
 
@@ -836,7 +906,7 @@ def validate(
                     choices=CORE_CONFLICT_CHOICES,
                 )
             )
-    record = None
+    record = identity_resolution = None
     template = image_param = templatedata = None
     if len(boxes) == 1:
         node, category = boxes[0]
@@ -883,30 +953,27 @@ def validate(
             category, {str(p.name).strip(): str(p.value).strip() for p in node.params}
         )
         if size:
-            before = old_boxes[0][0] if len(old_boxes) == 1 else None
+            old_box = old_boxes[0][0] if len(old_boxes) == 1 else None
             kept = (
-                before is not None
-                and before.has("크기")
-                and (str(before.get("크기").value).strip() == size["value"])
+                old_box is not None
+                and old_box.has("크기")
+                and (str(old_box.get("크기").value).strip() == size["value"])
             )
             target = errors if size["kind"] == "fixed_axis" and not kept else warnings
             target.append(issue("dimension_axis_invalid", size["message"], field="크기"))
-        if record and identity_key(title) not in {
-            identity_key(record["model"]),
-            identity_key(
-                " ".join(
-                    str(record.get(k) or "")
-                    for k in ("manufacturer", "model", "hardware_revision", "variant")
-                )
-            ),
-        }:
-            questions.append(
-                ask(
-                    "target_identity_conflict",
-                    "대상 제목과 제품이 다릅니다.",
-                    "기존 문서와 새 제품 중 어느 대상에 작성할까요?",
-                )
+        if record and not page_identity.title_names_product(title, record):
+            identity_resolution = _resolve_title(
+                title, record, snapshot, before, category, owner, title_decision
             )
+            if identity_resolution["status"] == "user_decision":
+                warnings.append(
+                    issue(
+                        "title_kept_by_user_decision",
+                        "사용자 판단으로 기존 문서 제목을 유지합니다. 사양 근거나 게시 승인은 아닙니다.",
+                    )
+                )
+            elif identity_resolution["status"] != "same_product":
+                questions.append(_title_question(title, record, snapshot, identity_resolution))
     # Changed prose requires observed evidence or trusted user data. Unchanged old text is not reasserted.
     prose = mwparserfromhell.parse(text or "")
     for node in list(prose.filter_templates(recursive=False)):
@@ -994,6 +1061,7 @@ def validate(
             "policy": EDITORIAL_POLICY_VERSION,
             "schema": PRODUCT_SCHEMA_VERSION,
             "image_selection": image_selection or {"filename": "", "evidence_digest": ""},
+            **({"title_decision": title_decision} if title_decision else {}),
         }
     )
     return dict(
@@ -1007,6 +1075,7 @@ def validate(
         base_revision_id=snapshot.revision_id,
         wikitext=candidate_text,
         product_id=record["product_id"] if record else None,
+        identity_resolution=identity_resolution,
         errors=errors,
         questions=questions,
         warnings=warnings,

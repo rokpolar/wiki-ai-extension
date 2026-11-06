@@ -1,7 +1,7 @@
 {
   "prepare_document": "7b3af53f81f0aa53105bb18a7fe266143cc3c1ca50b4211ab7df9b9b258becbf",
   "acquire_representative_image": "a20c58a488a2cc9724d15dfdb2bd0763f48803af939d5ea0d1aa8a640cb9b637",
-  "validate_document": "8f0009519dfb433a174091e047c4723bf3bc46e162dc55b977c90c5675771c29",
+  "validate_document": "b873e14022058800f08a02085cf7e28420458b4357e9cb9e7e85b33f3e23be92",
   "submit_document": "86ac7673dab5d1c4dcf4ab7379e098bca6d5fbe7af06d2e67e7d4121b02f8948",
   "get_document_submission": "441065c4cc3f015eb69fd39b75b815d70dd390b9dcc685cade7a0676c3c7f34e",
   "get_wiki_product": "e6d33bcee916055e8f57ce9bdf591021c8e2b5809850643c32cef5985fe2bc44",
@@ -58,5 +58,6 @@
   "image_pipeline_metrics": "4ad1fd19c494a6978dc842361d0574a2fa68f4c924dbfef129c590857169cf84",
   "retry_image_job": "9e791842922da532e780e5354d9434a40cde764341e987f1c25929e275e0325a",
   "find_matching_product_pages": "2414444d2812e38c24005ec5eb63f6f287412ea765e076fe69c1076d335eb9e1",
-  "audit_wiki_pages": "d5c9522ad7b52ba743985c9083ef4480e840cf02f40e0afef199fe3bffb56882"
+  "audit_wiki_pages": "d5c9522ad7b52ba743985c9083ef4480e840cf02f40e0afef199fe3bffb56882",
+  "get_document_run": "b055f9d2161090569b1d0cb44a428c15d6bf3cbc38627e4466574cd583ded331"
 }

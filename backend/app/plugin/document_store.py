@@ -153,6 +153,136 @@ def attach_image_job(principal, preparation_id, job_id):
     return payload
 
 
+QUESTION_OPEN = "open"
+QUESTION_DECLINED = "declined"
+QUESTION_REDIRECTED = "redirected"
+_REDIRECTS = {"change_target", "review_title_change"}
+_QUESTION_FIELDS = ("code", "field", "message", "question", "choices", "issue_id")
+
+
+def _update_preparation(principal, preparation_id, change):
+    with store.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
+            (preparation_id, principal.account_id, principal.wiki_id),
+        ).fetchone()
+        if not row:
+            raise PermissionError("document_preparation_not_owned")
+        payload = json.loads(row[0])
+        before = json.dumps(payload.get("question_state"), sort_keys=True)
+        change(payload)
+        if json.dumps(payload.get("question_state"), sort_keys=True) != before:
+            conn.execute(
+                "UPDATE document_preparations SET payload_json=? WHERE preparation_id=?",
+                (json.dumps(payload), preparation_id),
+            )
+    return payload
+
+
+def record_questions(principal, preparation_id, questions, candidate_hash, base_revision_id):
+    """Keep raised questions on the preparation. Text, drafts and locks are not stored.
+
+    The same issue_id updates one entry, and an issue the candidate no longer
+    raises becomes resolved. A declined or redirected question keeps that status.
+    """
+    raised = {question["issue_id"]: question for question in questions}
+
+    def change(payload):
+        state = payload.get("question_state")
+        if state is None:
+            if not raised:
+                return
+            state = payload["question_state"] = {}
+        now = time.time()
+        for issue_id, question in raised.items():
+            entry = state.get(issue_id)
+            if entry is None:
+                entry = state[issue_id] = {"status": QUESTION_OPEN, "first_seen": now}
+            elif entry["status"] == "resolved":
+                entry["status"] = QUESTION_OPEN
+            entry.update(
+                {name: question.get(name) for name in _QUESTION_FIELDS},
+                candidate_hash=candidate_hash,
+                base_revision_id=base_revision_id,
+            )
+        for issue_id, entry in state.items():
+            if issue_id not in raised and entry["status"] == QUESTION_OPEN:
+                entry.update(status="resolved", resolved_at=now)
+
+    return _update_preparation(principal, preparation_id, change)
+
+
+def record_answers(principal, preparation_id, answers):
+    """Store a choice for a question this preparation really raised."""
+
+    def change(payload):
+        state = payload.get("question_state") or {}
+        for answer in answers:
+            entry = state.get(answer.get("issue_id"))
+            effect = answer.get("effect")
+            if not entry or effect not in {c["effect"] for c in entry.get("choices") or []}:
+                raise ValueError("invalid_question_answer")
+            entry["answer"] = {"effect": effect, "text": str(answer.get("answer") or "")[:500]}
+            entry["answered_at"] = time.time()
+            if effect in _REDIRECTS:
+                entry["status"] = QUESTION_REDIRECTED
+
+    return _update_preparation(principal, preparation_id, change)
+
+
+def decline_questions(principal, preparation_id, issue_ids, action):
+    def change(payload):
+        state = payload.get("question_state") or {}
+        for issue_id in issue_ids:
+            if issue_id in state:
+                state[issue_id].update(status=QUESTION_DECLINED, declined_action=action)
+
+    return _update_preparation(principal, preparation_id, change)
+
+
+def _pending(payload):
+    return [
+        {
+            "preparation_id": payload["preparation_id"],
+            "page_title": payload["page_title"],
+            "base_revision_id": entry.get("base_revision_id"),
+            "candidate_hash": entry.get("candidate_hash"),
+            **{name: entry.get(name) for name in ("issue_id", "code", "question", "choices")},
+        }
+        for entry in (payload.get("question_state") or {}).values()
+        if entry["status"] == QUESTION_OPEN
+    ]
+
+
+def run_payloads(principal, run_key):
+    with store.connect() as conn:
+        rows = conn.execute(
+            "SELECT payload_json FROM document_preparations WHERE account_id=? AND wiki_id=? AND run_key=? ORDER BY rowid",
+            (principal.account_id, principal.wiki_id, run_key),
+        ).fetchall()
+    return [json.loads(row[0]) for row in rows]
+
+
+def open_questions(principal, run_key):
+    """Newest preparation wins when a revision conflict made a second one for a title."""
+    newest = {}
+    for payload in run_payloads(principal, run_key):
+        newest[title_key(payload["page_title"])] = _pending(payload)
+    return [item for items in newest.values() for item in items]
+
+
+def latest_submission(preparation_id):
+    with store.connect() as conn:
+        rows = conn.execute(
+            "SELECT state,result_json FROM document_submissions WHERE preparation_id=? ORDER BY updated_at",
+            (preparation_id,),
+        ).fetchall()
+    published = [row for row in rows if row["state"] == "published"]
+    row = published[-1] if published else rows[-1] if rows else None
+    return dict(row) if row else None
+
+
 def submission(preparation_id, key):
     with store.connect() as conn:
         row = conn.execute(

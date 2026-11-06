@@ -2,7 +2,7 @@
   "batch_id": "batch-009",
   "batch_number": 9,
   "mode": "AUDIT_ONLY",
-  "stage": "in_progress",
+  "stage": "detail_complete",
   "product_schema_version": "2026-10-28.1",
   "range": {
     "start_index": 321,
@@ -1737,6 +1737,629 @@
           "severity": "medium",
           "evidence": "현행 Product Record에 필요한 Product ID가 없음",
           "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 337,
+      "page_id": 148,
+      "page_title": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black",
+      "category": "gpu",
+      "template": "GPU",
+      "inventory_revision_id": 274,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 274,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 4,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "boost_clock",
+          "raw_value": "2550 MHz (Boost)"
+        },
+        {
+          "field": "cores",
+          "raw_value": "10,240"
+        },
+        {
+          "field": "memory_bus",
+          "raw_value": "256-bit"
+        },
+        {
+          "field": "board_power",
+          "raw_value": "320 W (보드 소비전력)"
+        },
+        {
+          "field": "release_date",
+          "raw_value": "2024년 1월"
+        }
+      ],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "21acb9f0067c3a33"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "source": "server_audit",
+          "fingerprint": "9c40785c7f0fe30c"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['코어 수']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "b84f3e6492d3f458"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 버스",
+          "severity": "low",
+          "evidence": "'256-bit': 단위를 변환하지 않습니다: -bit -> bit",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "35fb2474863653af"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "크기",
+          "severity": "low",
+          "evidence": "'306.8 × 119.4 × 58.5 mm': 길이, 높이, 두께, 슬롯을 서로 바꾸거나 빠뜨린 숫자를 추정하지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4f8d50639ff71228"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "580f925b29ef3865"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit",
+          "fingerprint": "e206326da1bd3324"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "severity": "high",
+          "field": "정규화 사양",
+          "evidence": "제품 인포박스 정규화 JSON이 없음. 미검증 사실에서 식별자 및 구조화 사양을 생성하지 않음.",
+          "source": "client_projection_check"
+        }
+      ]
+    },
+    {
+      "index": 338,
+      "page_id": 8,
+      "page_title": "김테스트(SF작가)",
+      "category": null,
+      "template": null,
+      "inventory_revision_id": 13,
+      "page_kind": "general",
+      "wiki_revision_id": 13,
+      "document_status": null,
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "non_product_template_or_main_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "field": "status",
+          "severity": "low",
+          "evidence": "제목만 테스트 문서처럼 보임",
+          "recommended_action": "테스트 문서인지 확인하고 표시 여부를 정한다.",
+          "source": "server_audit",
+          "fingerprint": "b56a1651bee04349"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "field": "page_kind",
+          "severity": "info",
+          "evidence": "프로덕션 제품 인포박스가 없는 일반/메인/테스트용 문서. 제품 Backfill 범위 제외.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 339,
+      "page_id": 1,
+      "page_title": "대문",
+      "category": null,
+      "template": null,
+      "inventory_revision_id": 444,
+      "page_kind": "general",
+      "wiki_revision_id": 444,
+      "document_status": null,
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "non_product_template_or_main_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "field": "page_kind",
+          "severity": "info",
+          "evidence": "프로덕션 제품 인포박스가 없는 일반/메인/테스트용 문서. 제품 Backfill 범위 제외.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 340,
+      "page_id": 91,
+      "page_title": "인텔 코어 Ultra7 270K Plus",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 175,
+      "page_kind": "product_candidate",
+      "wiki_revision_id": 175,
+      "document_status": null,
+      "status": "needs_backfill",
+      "manufacturer": null,
+      "model": "인텔 코어 Ultra 7 프로세서 270K Plus",
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [
+        {
+          "field": "rated_tdp",
+          "raw_value": "125-250W"
+        },
+        {
+          "field": "memory_support",
+          "raw_value": "DDR5-7200MHz"
+        },
+        {
+          "field": "release_date",
+          "raw_value": "2026년 1분기"
+        }
+      ],
+      "issues": [
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "field": "스크린샷_2026-06-28_오후_7.02.44.png",
+          "severity": "medium",
+          "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+          "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+          "source": "server_audit",
+          "fingerprint": "f68e9219a8897401"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['기본클럭', '최대클럭', 'L3캐시']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "source": "server_audit",
+          "fingerprint": "acd4e4439009499c"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "TDP",
+          "severity": "low",
+          "evidence": "'125-250W': 값과 단위를 확인하세요: '125-250W'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "400e8a9cff556106"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "메모리 호환",
+          "severity": "low",
+          "evidence": "'DDR5-7200MHz': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "02674a1f9da5a8a7"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "출시일",
+          "severity": "low",
+          "evidence": "'2026년 1분기': 날짜를 확인하지 못했습니다: '2026년 1분기'",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "4f19b6f710a67d92"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "코어/스레드",
+          "severity": "low",
+          "evidence": "'24코어 24스레드 (P-코어 8개, E-코어 16개)': 코어 수와 스레드 수를 각각 확인하세요. 예: 6 코어 / 12 스레드",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "source": "server_audit",
+          "fingerprint": "0ba541b6bc38aef8"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "출시가격",
+          "severity": "low",
+          "evidence": "권장 사양 price이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "source": "server_audit",
+          "fingerprint": "c37074457141a0c5"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "field": "이름",
+          "severity": "medium",
+          "evidence": "제목 '인텔 코어 Ultra7 270K Plus', 이름 '인텔 코어 Ultra 7 프로세서 270K Plus'",
+          "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+          "source": "server_audit",
+          "fingerprint": "216f10fa62519596"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "field": "정규화 사양",
+          "severity": "medium",
+          "evidence": "정규화 사양 칸이 없음",
+          "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+          "source": "server_audit",
+          "fingerprint": "78078db986531791"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "field": "sources",
+          "severity": "high",
+          "evidence": "외부 링크와 출처가 모두 없음",
+          "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+          "source": "server_audit",
+          "fingerprint": "cb505bf659579722"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "severity": "high",
+          "field": "정규화 사양",
+          "evidence": "제품 인포박스 정규화 JSON이 없음. 미검증 사실에서 식별자 및 구조화 사양을 생성하지 않음.",
+          "source": "client_projection_check"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "severity": "medium",
+          "field": "이름",
+          "evidence": "문서 제목과 인포박스 모델 표기가 서로 다름. 모델 정체성 확인 필요.",
+          "source": "client_identity_check"
+        },
+        {
+          "code": "POTENTIAL_DUPLICATE_MODEL_PAGE",
+          "severity": "high",
+          "field": "identity.model",
+          "evidence": "기존 'Intel Core Ultra 7 270K Plus' 페이지(index 208, revision 395)와 모델명·일부 CPU 핵심 사양이 일치. 기존 페이지에는 정규화 데이터와 Intel ARK 출처가 있고 이 페이지는 정규화 JSON 및 구조화 출처가 없음. 중복 여부와 출처별 사양 차이를 검증한 뒤 처리해야 함.",
+          "source": "client_cross_page_check",
+          "recommended_action": "이전 문서와 모델 동일성 및 사양 차이를 검증한 후 Backfill/병합/리다이렉트 중 결정. 자동으로 새 Product ID를 만들거나 페이지를 병합하지 않음."
+        }
+      ]
+    },
+    {
+      "index": 341,
+      "page_id": 48,
+      "page_title": "테스트",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 329,
+      "page_kind": "test",
+      "wiki_revision_id": 329,
+      "document_status": "test",
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "explicit_test_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "field": "status",
+          "severity": "info",
+          "evidence": "테스트 표시가 있는 문서",
+          "recommended_action": "삭제하지 않고 별도 정리 목록에서 처리한다.",
+          "source": "server_audit",
+          "fingerprint": "18159f47a72eb0a6"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "field": "document_status",
+          "severity": "info",
+          "evidence": "Wikitext explicit filter-test marker and status=test, excluded from production product Backfill.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 342,
+      "page_id": 12,
+      "page_title": "테스트 메인보드",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 337,
+      "page_kind": "test",
+      "wiki_revision_id": 337,
+      "document_status": "test",
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "explicit_test_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "field": "status",
+          "severity": "info",
+          "evidence": "테스트 표시가 있는 문서",
+          "recommended_action": "삭제하지 않고 별도 정리 목록에서 처리한다.",
+          "source": "server_audit",
+          "fingerprint": "70ba1bccc28d4e96"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "field": "document_status",
+          "severity": "info",
+          "evidence": "Wikitext explicit filter-test marker and status=test, excluded from production product Backfill.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 343,
+      "page_id": 9,
+      "page_title": "파이프라인테스트",
+      "category": null,
+      "template": null,
+      "inventory_revision_id": 14,
+      "page_kind": "general",
+      "wiki_revision_id": 14,
+      "document_status": null,
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "non_product_template_or_main_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "field": "status",
+          "severity": "low",
+          "evidence": "제목만 테스트 문서처럼 보임",
+          "recommended_action": "테스트 문서인지 확인하고 표시 여부를 정한다.",
+          "source": "server_audit",
+          "fingerprint": "839ef5b4b1a4b267"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "field": "page_kind",
+          "severity": "info",
+          "evidence": "프로덕션 제품 인포박스가 없는 일반/메인/테스트용 문서. 제품 Backfill 범위 제외.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 344,
+      "page_id": 43,
+      "page_title": "폼검증 테스트케이스",
+      "category": null,
+      "template": null,
+      "inventory_revision_id": 75,
+      "page_kind": "general",
+      "wiki_revision_id": 75,
+      "document_status": null,
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "non_product_template_or_main_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "field": "status",
+          "severity": "low",
+          "evidence": "제목만 테스트 문서처럼 보임",
+          "recommended_action": "테스트 문서인지 확인하고 표시 여부를 정한다.",
+          "source": "server_audit",
+          "fingerprint": "7aa9d95780171c27"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "field": "page_kind",
+          "severity": "info",
+          "evidence": "프로덕션 제품 인포박스가 없는 일반/메인/테스트용 문서. 제품 Backfill 범위 제외.",
+          "source": "client_page_kind_check"
+        }
+      ]
+    },
+    {
+      "index": 345,
+      "page_id": 84,
+      "page_title": "후기 틀 테스트",
+      "category": null,
+      "template": null,
+      "inventory_revision_id": 148,
+      "page_kind": "general",
+      "wiki_revision_id": 148,
+      "document_status": null,
+      "status": "non_product",
+      "manufacturer": null,
+      "model": null,
+      "product_id": null,
+      "projection": {
+        "present": false,
+        "json_valid": false,
+        "contract_version": null,
+        "product_schema_version": null,
+        "projection_valid": false,
+        "display_hash": null,
+        "facts_verified": false,
+        "not_applicable_reason": "non_product_template_or_main_page"
+      },
+      "source_count": 0,
+      "sources": [],
+      "field_count": 0,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "field": "status",
+          "severity": "low",
+          "evidence": "제목만 테스트 문서처럼 보임",
+          "recommended_action": "테스트 문서인지 확인하고 표시 여부를 정한다.",
+          "source": "server_audit",
+          "fingerprint": "a40225f228a5adab"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "field": "page_kind",
+          "severity": "info",
+          "evidence": "프로덕션 제품 인포박스가 없는 일반/메인/테스트용 문서. 제품 Backfill 범위 제외.",
+          "source": "client_page_kind_check"
         }
       ]
     }
@@ -4012,31 +4635,115 @@
       }
     ]
   },
-  "detail_count": 16,
+  "detail_count": 25,
   "status_counts": {
-    "non_product": 5,
-    "needs_correction": 11
+    "non_product": 12,
+    "needs_correction": 11,
+    "needs_backfill": 2
   },
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; non-product/test status via get_wiki_page; compare legacy model names against existing projection read-only. Manufacturer facts/link reachability not independently reverified.",
   "audit_statistics": {
-    "audited": 16,
+    "audited": 25,
     "normalized_json_present": 11,
     "json_parsed": 11,
     "projection_valid": 11,
     "product_ids_present": 2,
     "product_ids_missing": 9,
-    "missing_projection": 0,
-    "non_product": 5,
+    "missing_projection": 2,
+    "non_product": 12,
     "read_errors": 0,
     "facts_verified": 0,
     "category_mix": {
       "psu": 9,
       "ssd": 1,
       "tablet_pc": 1,
-      "cpu": 1,
+      "cpu": 3,
       "accessory": 1,
-      "cpu_cooler": 3
-    }
+      "cpu_cooler": 3,
+      "gpu": 1,
+      "non_product": 5,
+      "motherboard": 1
+    },
+    "test_excluded": 7,
+    "general_excluded": 5,
+    "images_missing": 11,
+    "image_rights_unverified": 2,
+    "body_repeated_skeleton": 5
   },
-  "review_notes": []
+  "review_notes": [
+    {
+      "code": "EXPLICIT_TEST_PAGES_EXCLUDED",
+      "severity": "info",
+      "pages": [
+        "TestPSU",
+        "TestSSD",
+        "TestTabletPC",
+        "Testcpu2",
+        "Test잡템",
+        "테스트",
+        "테스트 메인보드"
+      ],
+      "assessment": "Seven wikitext pages explicitly tagged sffwiki:filter-test and 문서 상태=test; counted for namespace-0 coverage but excluded from production product backfill."
+    },
+    {
+      "code": "GENERAL_NONPRODUCT_PAGES",
+      "severity": "info",
+      "pages": [
+        "김테스트(SF작가)",
+        "대문",
+        "파이프라인테스트",
+        "폼검증 테스트케이스",
+        "후기 틀 테스트"
+      ],
+      "assessment": "Five general/main/person/form/review pages contain no production product infobox. Four are test-like without explicit test markers; the home page is not a product. Do not convert, publish, or delete."
+    },
+    {
+      "code": "POTENTIAL_DUPLICATE_MODEL_PAGE",
+      "severity": "high",
+      "pages": [
+        "인텔 코어 Ultra7 270K Plus"
+      ],
+      "assessment": "Legacy Korean-titled Intel Core Ultra 7 270K Plus page has no normalized JSON or sources, while the English titled Intel Core Ultra 7 270K Plus index 208 has a structurally valid projection and manufacturer URL. Some key fields align, other displayed facts diverge (release date/power description). Block any automatic new-ID creation, page merge/redirect, or fact overwrite pending model and source verification."
+    },
+    {
+      "code": "MISSING_PROJECTION_BACKFILL",
+      "severity": "high",
+      "pages": [
+        "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black",
+        "인텔 코어 Ultra7 270K Plus"
+      ],
+      "assessment": "Two production product candidates lack normalized projections: ZOTAC RTX 4080 SUPER Trinity, and legacy Korean Intel Core Ultra 7 270K Plus. Review identity and manufacturer evidence before backfill."
+    },
+    {
+      "code": "PROJECTION_PRODUCT_ID_MISSING",
+      "severity": "medium",
+      "pages": [
+        "Thermalright AXP90-X47",
+        "Thermaltake Toughpower SFX Gold 450W",
+        "Thermaltake Toughpower SFX Gold 550W",
+        "Thermaltake Toughpower SFX Gold 650W",
+        "Thermaltake Toughpower SFX Gold 750W ATX 3.0",
+        "Thermaltake Toughpower SFX Gold 850W ATX 3.0",
+        "Thermaltake Toughpower SFX Platinum 1000W",
+        "Thermaltake Toughpower SFX Platinum 750W",
+        "Thermaltake Toughpower SFX Platinum 850W"
+      ],
+      "assessment": "Nine structurally valid normalized projections in the batch have no identity.product_id. Two Thermalright cooler documents have Product IDs. No IDs guessed."
+    },
+    {
+      "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+      "severity": "medium",
+      "pages": [
+        "Thermalright AXP90-X47 FULL",
+        "인텔 코어 Ultra7 270K Plus"
+      ],
+      "assessment": "Two existing images have insufficient reuse-rights documentation; their presence is not authorization to reuse."
+    },
+    {
+      "code": "FACTS_UNVERIFIED",
+      "severity": "info",
+      "pages": [],
+      "assessment": "All product specification claims, source link reachability and applicability, image rights, manufacturer identities, and physical revision facts remain unverified beyond structural record inspection. No wiki writes or publication performed."
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 {
   "audit_id": "infobox-backfill-2026-11",
   "mode": "AUDIT_ONLY",
-  "audit_state": "in_progress",
+  "audit_state": "complete",
   "repository": "rokpolar/wiki-ai-extension",
   "audit_branch": "docs/infobox-audit-2026-11",
   "base_branch": "main",
@@ -132,16 +132,16 @@
     "product_template_pages": 338,
     "multi_template_pages": 0,
     "without_product_template": 7,
-    "audited": 320,
-    "pending": 25,
+    "audited": 345,
+    "pending": 0,
     "by_audit_status": {
-      "needs_correction": 294,
-      "needs_backfill": 12,
-      "non_product": 11,
+      "needs_correction": 305,
+      "needs_backfill": 14,
+      "non_product": 23,
       "needs_evidence": 3
     }
   },
-  "next_unchecked_index": 321,
+  "next_unchecked_index": null,
   "active_batch": null,
   "unresolved_decisions": [],
   "pages": [
@@ -17347,12 +17347,24 @@
       "template": "PSU",
       "wiki_revision_id": 340,
       "wiki_revision_timestamp": "2026-10-24T03:23:31Z",
-      "document_status": null,
-      "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "document_status": "test",
+      "page_kind": "test",
+      "audit_status": "non_product",
+      "audited_revision_id": 340,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "severity": "info",
+          "field": "status",
+          "fingerprint": "6e08572ecb749eb7"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "severity": "info",
+          "field": "document_status"
+        }
+      ]
     },
     {
       "index": 322,
@@ -17362,12 +17374,24 @@
       "template": "SSD",
       "wiki_revision_id": 342,
       "wiki_revision_timestamp": "2026-10-24T03:23:31Z",
-      "document_status": null,
-      "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "document_status": "test",
+      "page_kind": "test",
+      "audit_status": "non_product",
+      "audited_revision_id": 342,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "severity": "info",
+          "field": "status",
+          "fingerprint": "88521a528059fae1"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "severity": "info",
+          "field": "document_status"
+        }
+      ]
     },
     {
       "index": 323,
@@ -17377,12 +17401,24 @@
       "template": "TabletPC",
       "wiki_revision_id": 347,
       "wiki_revision_timestamp": "2026-10-24T03:23:32Z",
-      "document_status": null,
-      "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "document_status": "test",
+      "page_kind": "test",
+      "audit_status": "non_product",
+      "audited_revision_id": 347,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "severity": "info",
+          "field": "status",
+          "fingerprint": "a1956f5a78878680"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "severity": "info",
+          "field": "document_status"
+        }
+      ]
     },
     {
       "index": 324,
@@ -17392,12 +17428,24 @@
       "template": "CPU",
       "wiki_revision_id": 331,
       "wiki_revision_timestamp": "2026-10-24T03:02:24Z",
-      "document_status": null,
-      "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "document_status": "test",
+      "page_kind": "test",
+      "audit_status": "non_product",
+      "audited_revision_id": 331,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "severity": "info",
+          "field": "status",
+          "fingerprint": "3a82ac5be24ab24b"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "severity": "info",
+          "field": "document_status"
+        }
+      ]
     },
     {
       "index": 325,
@@ -17407,12 +17455,24 @@
       "template": "잡템",
       "wiki_revision_id": 348,
       "wiki_revision_timestamp": "2026-10-24T03:23:32Z",
-      "document_status": null,
-      "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "document_status": "test",
+      "page_kind": "test",
+      "audit_status": "non_product",
+      "audited_revision_id": 348,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "severity": "info",
+          "field": "status",
+          "fingerprint": "e355eeb37549ebf4"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "severity": "info",
+          "field": "document_status"
+        }
+      ]
     },
     {
       "index": 326,
@@ -17422,12 +17482,61 @@
       "template": "CPU쿨러",
       "wiki_revision_id": 811,
       "wiki_revision_timestamp": "2026-11-06T03:03:55Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 811,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "93ded69ce7070e0a"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "5c4661a70b9c4b29"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "높이",
+          "fingerprint": "a0e891f16cc9526d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "TDP",
+          "fingerprint": "34fb7a820069231a"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "라디에이터크기",
+          "fingerprint": "7deb6b75fb6699e2"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "보증기간",
+          "fingerprint": "ce3a82bb16fa1f8b"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "출시가격",
+          "fingerprint": "3f278a389a2532aa"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "출시일",
+          "fingerprint": "9171bbfe19cf4dfd"
+        }
+      ]
     },
     {
       "index": 327,
@@ -17437,12 +17546,66 @@
       "template": "CPU쿨러",
       "wiki_revision_id": 818,
       "wiki_revision_timestamp": "2026-11-06T13:00:36Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 818,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "b1d5f4e3b22370f5"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "3cc472c42efc1c15"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "높이",
+          "fingerprint": "d9bfcbf41d60ea6d"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "TDP",
+          "fingerprint": "3120554c2a1f4945"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "라디에이터크기",
+          "fingerprint": "73196dca99e97232"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "보증기간",
+          "fingerprint": "12079c7a19fec04c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "출시가격",
+          "fingerprint": "2b38b8624c990fbe"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "e26e105fbb940b06"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 328,
@@ -17452,12 +17615,61 @@
       "template": "CPU쿨러",
       "wiki_revision_id": 808,
       "wiki_revision_timestamp": "2026-11-06T02:54:51Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 808,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "147fb27fa51da67f"
+        },
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "severity": "medium",
+          "field": "AXP90-X47-FULL-1 e206adfccdf8.png",
+          "fingerprint": "218d43d6c3ad5446"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "높이",
+          "fingerprint": "7376c0439f3bf04c"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "TDP",
+          "fingerprint": "6ee606f804e6f0d5"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "라디에이터크기",
+          "fingerprint": "1a6a5ea00f581392"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "보증기간",
+          "fingerprint": "0e57e2a3e0a79430"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "출시가격",
+          "fingerprint": "736ce3945df81bec"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "출시일",
+          "fingerprint": "bcf7ce8f65d54cd9"
+        }
+      ]
     },
     {
       "index": 329,
@@ -17467,12 +17679,66 @@
       "template": "PSU",
       "wiki_revision_id": 776,
       "wiki_revision_timestamp": "2026-11-01T12:11:46Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 776,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "ccf35ebefddd5a43"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "severity": "medium",
+          "field": "body",
+          "fingerprint": "ab64d2daa5421bc4"
+        },
+        {
+          "code": "BODY_THIN",
+          "severity": "info",
+          "field": "body",
+          "fingerprint": "9a75e5bf799c635e"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "9f398fe3bf22c9e0"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "63fe6b28905afccb"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "medium",
+          "field": "보증기간",
+          "fingerprint": "76a6432255df7088"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "medium",
+          "field": "크기",
+          "fingerprint": "95477926c2217383"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "bb41de6474c30513"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 330,
@@ -17482,12 +17748,60 @@
       "template": "PSU",
       "wiki_revision_id": 777,
       "wiki_revision_timestamp": "2026-11-01T12:12:56Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 777,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "1f3e42a2b0f4c7b1"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "severity": "medium",
+          "field": "body",
+          "fingerprint": "f80ec915f16f17e2"
+        },
+        {
+          "code": "BODY_THIN",
+          "severity": "info",
+          "field": "body",
+          "fingerprint": "5030d4e8c6b182bc"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "91198db18e3a52c1"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "2a6ded730e296453"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "medium",
+          "field": "커넥터",
+          "fingerprint": "51f22a4e67a2e709"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "78bab25fe6ff0383"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 331,
@@ -17497,12 +17811,54 @@
       "template": "PSU",
       "wiki_revision_id": 778,
       "wiki_revision_timestamp": "2026-11-01T12:12:58Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 778,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "dbbbad8d2b0e5ffa"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "severity": "medium",
+          "field": "body",
+          "fingerprint": "0d6db183835c54c7"
+        },
+        {
+          "code": "BODY_THIN",
+          "severity": "info",
+          "field": "body",
+          "fingerprint": "d3a6e8eed627b5a1"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "40f1f92ad018dcb6"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "4bb4c7ccc0e290d7"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "7e889240d6b34093"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 332,
@@ -17512,12 +17868,60 @@
       "template": "PSU",
       "wiki_revision_id": 780,
       "wiki_revision_timestamp": "2026-11-01T12:13:02Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 780,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "668ab8754637040a"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "severity": "medium",
+          "field": "body",
+          "fingerprint": "b2e4b12d83916112"
+        },
+        {
+          "code": "BODY_THIN",
+          "severity": "info",
+          "field": "body",
+          "fingerprint": "bd33407a350954fd"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "02692112daa821a3"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "e2c58ecff74caf5f"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "medium",
+          "field": "보증기간",
+          "fingerprint": "5f3e87e3a108f37f"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "2d87b4d85f923b77"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 333,
@@ -17527,12 +17931,60 @@
       "template": "PSU",
       "wiki_revision_id": 781,
       "wiki_revision_timestamp": "2026-11-01T12:13:04Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 781,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "cad678c174b38433"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "severity": "medium",
+          "field": "body",
+          "fingerprint": "afdb0185f268acf0"
+        },
+        {
+          "code": "BODY_THIN",
+          "severity": "info",
+          "field": "body",
+          "fingerprint": "77bfe2287ec6b79d"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "cb56537b5720323b"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "70bad04ad049716b"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "medium",
+          "field": "보증기간",
+          "fingerprint": "37b71075116ebd34"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "78d6906b55e1c9ec"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 334,
@@ -17542,12 +17994,54 @@
       "template": "PSU",
       "wiki_revision_id": 761,
       "wiki_revision_timestamp": "2026-11-01T12:09:22Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 761,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "e61d8dbc604fbd65"
+        },
+        {
+          "code": "BODY_THIN",
+          "severity": "info",
+          "field": "body",
+          "fingerprint": "d3ab97825994b77d"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "e15c71357a7d1152"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "2d40dd43e02dbbb9"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "커넥터",
+          "fingerprint": "16cba0f31d9b7292"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "fafc70fe1320a902"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 335,
@@ -17557,12 +18051,54 @@
       "template": "PSU",
       "wiki_revision_id": 759,
       "wiki_revision_timestamp": "2026-11-01T12:09:18Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 759,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "150a9513d69bfe9a"
+        },
+        {
+          "code": "BODY_THIN",
+          "severity": "info",
+          "field": "body",
+          "fingerprint": "1fb3340fbbdc6cc6"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "91ea7c9366d5e1d2"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "68121559dffd6398"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "커넥터",
+          "fingerprint": "f687466e051dbf8c"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "7ff6e1c15b95de52"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 336,
@@ -17572,12 +18108,54 @@
       "template": "PSU",
       "wiki_revision_id": 760,
       "wiki_revision_timestamp": "2026-11-01T12:09:20Z",
-      "document_status": null,
+      "document_status": "production",
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_correction",
+      "audited_revision_id": 760,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "f93cf84a391c927f"
+        },
+        {
+          "code": "BODY_THIN",
+          "severity": "info",
+          "field": "body",
+          "fingerprint": "19a519064f392bca"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "2055ee6af282ab4e"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "1e487817a9b95993"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "커넥터",
+          "fingerprint": "e6bdbd796c7e41e3"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "severity": "low",
+          "field": "sources",
+          "fingerprint": "15990e73586075bd"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "severity": "medium",
+          "field": "identity.product_id"
+        }
+      ]
     },
     {
       "index": 337,
@@ -17589,10 +18167,58 @@
       "wiki_revision_timestamp": "2026-10-03T08:06:34Z",
       "document_status": null,
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_backfill",
+      "audited_revision_id": 274,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "severity": "low",
+          "field": "body",
+          "fingerprint": "21acb9f0067c3a33"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "severity": "medium",
+          "field": "사진",
+          "fingerprint": "9c40785c7f0fe30c"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "b84f3e6492d3f458"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "메모리 버스",
+          "fingerprint": "35fb2474863653af"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "크기",
+          "fingerprint": "4f8d50639ff71228"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "출시가격",
+          "fingerprint": "580f925b29ef3865"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "severity": "medium",
+          "field": "정규화 사양",
+          "fingerprint": "e206326da1bd3324"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "severity": "high",
+          "field": "정규화 사양"
+        }
+      ]
     },
     {
       "index": 338,
@@ -17604,11 +18230,23 @@
       "wiki_revision_id": 13,
       "wiki_revision_timestamp": "2026-05-24T07:04:14Z",
       "document_status": null,
-      "page_kind": "unclassified",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "page_kind": "general",
+      "audit_status": "non_product",
+      "audited_revision_id": 13,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "severity": "low",
+          "field": "status",
+          "fingerprint": "b56a1651bee04349"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "severity": "info",
+          "field": "page_kind"
+        }
+      ]
     },
     {
       "index": 339,
@@ -17620,11 +18258,17 @@
       "wiki_revision_id": 444,
       "wiki_revision_timestamp": "2026-10-30T15:24:19Z",
       "document_status": null,
-      "page_kind": "unclassified",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "page_kind": "general",
+      "audit_status": "non_product",
+      "audited_revision_id": 444,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "severity": "info",
+          "field": "page_kind"
+        }
+      ]
     },
     {
       "index": 340,
@@ -17636,10 +18280,86 @@
       "wiki_revision_timestamp": "2026-06-28T10:03:24Z",
       "document_status": null,
       "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "audit_status": "needs_backfill",
+      "audited_revision_id": 175,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+          "severity": "medium",
+          "field": "스크린샷_2026-06-28_오후_7.02.44.png",
+          "fingerprint": "f68e9219a8897401"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "severity": "info",
+          "field": "format",
+          "fingerprint": "acd4e4439009499c"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "TDP",
+          "fingerprint": "400e8a9cff556106"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "메모리 호환",
+          "fingerprint": "02674a1f9da5a8a7"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "출시일",
+          "fingerprint": "4f19b6f710a67d92"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "severity": "low",
+          "field": "코어/스레드",
+          "fingerprint": "0ba541b6bc38aef8"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "severity": "low",
+          "field": "출시가격",
+          "fingerprint": "c37074457141a0c5"
+        },
+        {
+          "code": "NAME_MISMATCH",
+          "severity": "medium",
+          "field": "이름",
+          "fingerprint": "216f10fa62519596"
+        },
+        {
+          "code": "PROJECTION_MISSING",
+          "severity": "medium",
+          "field": "정규화 사양",
+          "fingerprint": "78078db986531791"
+        },
+        {
+          "code": "SOURCE_MISSING",
+          "severity": "high",
+          "field": "sources",
+          "fingerprint": "cb505bf659579722"
+        },
+        {
+          "code": "NORMALIZED_DATA_MISSING",
+          "severity": "high",
+          "field": "정규화 사양"
+        },
+        {
+          "code": "PRODUCT_NAME_REQUIRES_REVIEW",
+          "severity": "medium",
+          "field": "이름"
+        },
+        {
+          "code": "POTENTIAL_DUPLICATE_MODEL_PAGE",
+          "severity": "high",
+          "field": "identity.model"
+        }
+      ]
     },
     {
       "index": 341,
@@ -17649,12 +18369,24 @@
       "template": "CPU",
       "wiki_revision_id": 329,
       "wiki_revision_timestamp": "2026-10-24T03:02:24Z",
-      "document_status": null,
-      "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "document_status": "test",
+      "page_kind": "test",
+      "audit_status": "non_product",
+      "audited_revision_id": 329,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "severity": "info",
+          "field": "status",
+          "fingerprint": "18159f47a72eb0a6"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "severity": "info",
+          "field": "document_status"
+        }
+      ]
     },
     {
       "index": 342,
@@ -17664,12 +18396,24 @@
       "template": "Motherboard",
       "wiki_revision_id": 337,
       "wiki_revision_timestamp": "2026-10-24T03:23:31Z",
-      "document_status": null,
-      "page_kind": "product_candidate",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "document_status": "test",
+      "page_kind": "test",
+      "audit_status": "non_product",
+      "audited_revision_id": 337,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "TEST_PAGE",
+          "severity": "info",
+          "field": "status",
+          "fingerprint": "70ba1bccc28d4e96"
+        },
+        {
+          "code": "NON_PRODUCT_TEST_PAGE",
+          "severity": "info",
+          "field": "document_status"
+        }
+      ]
     },
     {
       "index": 343,
@@ -17681,11 +18425,23 @@
       "wiki_revision_id": 14,
       "wiki_revision_timestamp": "2026-05-24T16:51:21Z",
       "document_status": null,
-      "page_kind": "unclassified",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "page_kind": "general",
+      "audit_status": "non_product",
+      "audited_revision_id": 14,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "severity": "low",
+          "field": "status",
+          "fingerprint": "839ef5b4b1a4b267"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "severity": "info",
+          "field": "page_kind"
+        }
+      ]
     },
     {
       "index": 344,
@@ -17697,11 +18453,23 @@
       "wiki_revision_id": 75,
       "wiki_revision_timestamp": "2026-05-26T09:59:48Z",
       "document_status": null,
-      "page_kind": "unclassified",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "page_kind": "general",
+      "audit_status": "non_product",
+      "audited_revision_id": 75,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "severity": "low",
+          "field": "status",
+          "fingerprint": "7aa9d95780171c27"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "severity": "info",
+          "field": "page_kind"
+        }
+      ]
     },
     {
       "index": 345,
@@ -17713,11 +18481,23 @@
       "wiki_revision_id": 148,
       "wiki_revision_timestamp": "2026-06-19T10:44:25Z",
       "document_status": null,
-      "page_kind": "unclassified",
-      "audit_status": "pending",
-      "audited_revision_id": null,
-      "audit_batch": null,
-      "issues": []
+      "page_kind": "general",
+      "audit_status": "non_product",
+      "audited_revision_id": 148,
+      "audit_batch": "batch-009",
+      "issues": [
+        {
+          "code": "UNMARKED_TEST_PAGE",
+          "severity": "low",
+          "field": "status",
+          "fingerprint": "a40225f228a5adab"
+        },
+        {
+          "code": "NON_PRODUCT_PAGE",
+          "severity": "info",
+          "field": "page_kind"
+        }
+      ]
     }
   ],
   "completed_batches": [

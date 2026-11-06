@@ -1,0 +1,5149 @@
+{
+  "batch_id": "batch-005",
+  "batch_number": 5,
+  "mode": "AUDIT_ONLY",
+  "stage": "server_audit_complete_detail_pending",
+  "product_schema_version": "2026-10-28.1",
+  "range": {
+    "start_index": 161,
+    "end_index": 200
+  },
+  "planned": [
+    {
+      "index": 161,
+      "page_id": 413,
+      "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 744,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 162,
+      "page_id": 399,
+      "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 730,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 163,
+      "page_id": 411,
+      "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 742,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 164,
+      "page_id": 461,
+      "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 792,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 165,
+      "page_id": 439,
+      "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 770,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 166,
+      "page_id": 444,
+      "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 775,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 167,
+      "page_id": 62,
+      "page_title": "CsrfTestPage10",
+      "category": null,
+      "template": null,
+      "inventory_revision_id": 100,
+      "page_kind": "unclassified"
+    },
+    {
+      "index": 168,
+      "page_id": 86,
+      "page_title": "DAN C4-SFX",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 153,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 169,
+      "page_id": 452,
+      "page_title": "EVGA SuperNOVA 450 GM",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 783,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 170,
+      "page_id": 453,
+      "page_title": "EVGA SuperNOVA 550 GM",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 784,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 171,
+      "page_id": 454,
+      "page_title": "EVGA SuperNOVA 650 GM",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 785,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 172,
+      "page_id": 455,
+      "page_title": "EVGA SuperNOVA 750 GM",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 786,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 173,
+      "page_id": 456,
+      "page_title": "EVGA SuperNOVA 850 GM",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 787,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 174,
+      "page_id": 416,
+      "page_title": "FSP DAGGER PM 1000W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 747,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 175,
+      "page_id": 412,
+      "page_title": "FSP DAGGER PM 850W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 743,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 176,
+      "page_id": 421,
+      "page_title": "FSP DAGGER PRO 12VO 750W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 752,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 177,
+      "page_id": 417,
+      "page_title": "FSP DAGGER PRO 550W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 748,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 178,
+      "page_id": 415,
+      "page_title": "FSP DAGGER PRO 650W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 746,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 179,
+      "page_id": 414,
+      "page_title": "FSP DAGGER PRO 750W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 745,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 180,
+      "page_id": 398,
+      "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 826,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 181,
+      "page_id": 420,
+      "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 751,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 182,
+      "page_id": 418,
+      "page_title": "FSP SFX PRO 350W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 749,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 183,
+      "page_id": 419,
+      "page_title": "FSP SFX PRO 450W",
+      "category": "psu",
+      "template": "PSU",
+      "inventory_revision_id": 750,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 184,
+      "page_id": 149,
+      "page_title": "FormD T1 V2.1",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 283,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 185,
+      "page_id": 130,
+      "page_title": "Fractal North",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 228,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 186,
+      "page_id": 112,
+      "page_title": "Fractal Ridge",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 208,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 187,
+      "page_id": 110,
+      "page_title": "Fractal Terra",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 817,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 188,
+      "page_id": 108,
+      "page_title": "G.Skill Z5i Mini-ITX",
+      "category": "case",
+      "template": "Case",
+      "inventory_revision_id": 204,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 189,
+      "page_id": 389,
+      "page_title": "GIGABYTE B650I AORUS ULTRA",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 602,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 190,
+      "page_id": 395,
+      "page_title": "GIGABYTE B760I AORUS PRO",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 597,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 191,
+      "page_id": 381,
+      "page_title": "GIGABYTE B850I AORUS PRO",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 600,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 192,
+      "page_id": 376,
+      "page_title": "GIGABYTE B860I AORUS PRO ICE",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 598,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 193,
+      "page_id": 380,
+      "page_title": "GIGABYTE X870I AORUS PRO ICE",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 601,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 194,
+      "page_id": 385,
+      "page_title": "GIGABYTE Z790I AORUS ULTRA",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 607,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 195,
+      "page_id": 379,
+      "page_title": "GIGABYTE Z890I AORUS ULTRA",
+      "category": "motherboard",
+      "template": "Motherboard",
+      "inventory_revision_id": 606,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 196,
+      "page_id": 217,
+      "page_title": "Intel Core Ultra 5 225",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 619,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 197,
+      "page_id": 234,
+      "page_title": "Intel Core Ultra 5 225F",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 620,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 198,
+      "page_id": 216,
+      "page_title": "Intel Core Ultra 5 235",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 618,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 199,
+      "page_id": 215,
+      "page_title": "Intel Core Ultra 5 245",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 617,
+      "page_kind": "product_candidate"
+    },
+    {
+      "index": 200,
+      "page_id": 210,
+      "page_title": "Intel Core Ultra 5 245K",
+      "category": "cpu",
+      "template": "CPU",
+      "inventory_revision_id": 615,
+      "page_kind": "product_candidate"
+    }
+  ],
+  "audited": [],
+  "read_errors": [],
+  "server_audit": {
+    "run_id": "audit-20261106T162820Z-2b025195",
+    "generated_at": "2026-11-06T16:28:20+00:00",
+    "writes": "none",
+    "summary": {
+      "scanned": 40,
+      "high_priority": 4,
+      "medium_priority": 35,
+      "by_status": {
+        "issues": 40
+      },
+      "by_kind": {
+        "general": 1,
+        "product": 39
+      },
+      "by_severity": {
+        "high": 9,
+        "info": 50,
+        "low": 130,
+        "medium": 75
+      },
+      "by_code": {
+        "INFOBOX_VALUE_NONSTANDARD": 43,
+        "MISSING_RECOMMENDED_SPEC": 38,
+        "SOURCE_LOCATOR_PLACEHOLDER": 34,
+        "IMAGE_MISSING": 33,
+        "INFOBOX_FORMAT_NORMALIZABLE": 27,
+        "BODY_THIN": 23,
+        "BODY_CITATION_MISSING": 22,
+        "BODY_REPEATED_SKELETON": 11,
+        "VERSION_SCOPE_UNCLEAR": 8,
+        "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT": 6,
+        "PROJECTION_MISSING": 5,
+        "MISSING_MANUFACTURER": 4,
+        "SOURCE_MISSING": 4,
+        "NAME_MISMATCH": 3,
+        "UNMARKED_TEST_PAGE": 1,
+        "PROJECTION_IDENTITY_MISMATCH": 1,
+        "BODY_LANGUAGE_MIX": 1
+      },
+      "coverage": {
+        "body.issue": 23,
+        "body.not_applicable": 1,
+        "body.ok": 16,
+        "identity.issue": 12,
+        "identity.not_applicable": 1,
+        "identity.ok": 27,
+        "image_model.not_applicable": 34,
+        "image_model.not_checked": 6,
+        "images.issue": 39,
+        "images.not_applicable": 1,
+        "infobox.issue": 39,
+        "infobox.not_applicable": 1,
+        "source_links.not_applicable": 1,
+        "source_links.not_checked": 39,
+        "sources.issue": 39,
+        "sources.not_applicable": 1,
+        "structure.issue": 1,
+        "structure.ok": 39
+      }
+    },
+    "pages": [
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "revision_timestamp": "2026-07-02T14:05:07Z",
+        "category": "case",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 40,
+        "research": {
+          "missing_fields": [
+            "부피",
+            "출시일"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "revision_timestamp": "2026-06-24T17:59:00Z",
+        "category": "case",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 32,
+        "research": {
+          "missing_fields": [
+            "출시일"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "revision_timestamp": "2026-07-02T14:08:24Z",
+        "category": "case",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 30,
+        "research": {
+          "missing_fields": [
+            "부피",
+            "출시일"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "revision_timestamp": "2026-07-08T08:39:19Z",
+        "category": "case",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 28,
+        "research": {
+          "missing_fields": [
+            "부피",
+            "출시일"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "revision_timestamp": "2026-10-08T05:50:22Z",
+        "category": "case",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 18,
+        "research": {
+          "missing_fields": [
+            "출시일"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "revision_timestamp": "2026-11-01T12:06:13Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 14,
+        "research": {
+          "missing_fields": [
+            "커넥터",
+            "보증기간"
+          ],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "제품 번호·SKU",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "revision_timestamp": "2026-11-01T12:06:10Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 14,
+        "research": {
+          "missing_fields": [
+            "커넥터",
+            "보증기간"
+          ],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "제품 번호·SKU",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP DAGGER PRO 750W",
+        "page_id": 414,
+        "revision_id": 745,
+        "revision_timestamp": "2026-11-01T12:06:05Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 11,
+        "research": {
+          "missing_fields": [
+            "보증기간"
+          ],
+          "body_topics": [
+            "ATX 규격",
+            "제품 번호·SKU",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "Fractal Terra",
+        "page_id": 110,
+        "revision_id": 817,
+        "revision_timestamp": "2026-11-06T12:58:12Z",
+        "category": "case",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_checked",
+            "reason": "needs_visual_review"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 10,
+        "research": {
+          "missing_fields": [
+            "출시일"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "GIGABYTE B650I AORUS ULTRA",
+        "page_id": 389,
+        "revision_id": 602,
+        "revision_timestamp": "2026-11-01T10:15:52Z",
+        "category": "motherboard",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 10,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "GIGABYTE Z790I AORUS ULTRA",
+        "page_id": 385,
+        "revision_id": 607,
+        "revision_timestamp": "2026-11-01T10:17:13Z",
+        "category": "motherboard",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 10,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+        "page_id": 413,
+        "revision_id": 744,
+        "revision_timestamp": "2026-11-01T12:06:03Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP DAGGER PM 1000W",
+        "page_id": 416,
+        "revision_id": 747,
+        "revision_timestamp": "2026-11-01T12:06:11Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP DAGGER PM 850W",
+        "page_id": 412,
+        "revision_id": 743,
+        "revision_timestamp": "2026-11-01T12:06:01Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+        "page_id": 398,
+        "revision_id": 826,
+        "revision_timestamp": "2026-11-06T13:18:51Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "보증기간"
+          ],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "제품 번호·SKU",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "GIGABYTE B760I AORUS PRO",
+        "page_id": 395,
+        "revision_id": 597,
+        "revision_timestamp": "2026-11-01T10:14:57Z",
+        "category": "motherboard",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "GIGABYTE B850I AORUS PRO",
+        "page_id": 381,
+        "revision_id": 600,
+        "revision_timestamp": "2026-11-01T10:15:39Z",
+        "category": "motherboard",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "GIGABYTE B860I AORUS PRO ICE",
+        "page_id": 376,
+        "revision_id": 598,
+        "revision_timestamp": "2026-11-01T10:15:03Z",
+        "category": "motherboard",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "GIGABYTE X870I AORUS PRO ICE",
+        "page_id": 380,
+        "revision_id": 601,
+        "revision_timestamp": "2026-11-01T10:15:45Z",
+        "category": "motherboard",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "issue"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 9,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+        "page_id": 399,
+        "revision_id": 730,
+        "revision_timestamp": "2026-11-01T12:01:46Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [
+            "보증기간"
+          ],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "EVGA SuperNOVA 450 GM",
+        "page_id": 452,
+        "revision_id": 783,
+        "revision_timestamp": "2026-11-01T12:14:01Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "EVGA SuperNOVA 550 GM",
+        "page_id": 453,
+        "revision_id": 784,
+        "revision_timestamp": "2026-11-01T12:14:03Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "EVGA SuperNOVA 650 GM",
+        "page_id": 454,
+        "revision_id": 785,
+        "revision_timestamp": "2026-11-01T12:14:05Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "EVGA SuperNOVA 750 GM",
+        "page_id": 455,
+        "revision_id": 786,
+        "revision_timestamp": "2026-11-01T12:14:07Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "EVGA SuperNOVA 850 GM",
+        "page_id": 456,
+        "revision_id": 787,
+        "revision_timestamp": "2026-11-01T12:14:09Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP DAGGER PRO 12VO 750W",
+        "page_id": 421,
+        "revision_id": 752,
+        "revision_timestamp": "2026-11-01T12:07:03Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [
+            "커넥터"
+          ],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "팬 베어링·동작 방식",
+            "제품 번호·SKU",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP SFX PRO 350W",
+        "page_id": 418,
+        "revision_id": 749,
+        "revision_timestamp": "2026-11-01T12:06:58Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [
+            "보증기간"
+          ],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "팬 베어링·동작 방식",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP SFX PRO 450W",
+        "page_id": 419,
+        "revision_id": 750,
+        "revision_timestamp": "2026-11-01T12:07:00Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 8,
+        "research": {
+          "missing_fields": [
+            "보증기간"
+          ],
+          "body_topics": [
+            "ATX 규격",
+            "PCIe 전원 규격",
+            "팬 베어링·동작 방식",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+        "page_id": 411,
+        "revision_id": 742,
+        "revision_timestamp": "2026-11-01T12:05:06Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+        "page_id": 439,
+        "revision_id": 770,
+        "revision_timestamp": "2026-11-01T12:10:49Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+        "page_id": 444,
+        "revision_id": 775,
+        "revision_timestamp": "2026-11-01T12:11:42Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "출시 시점·출시가",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+        "page_id": 420,
+        "revision_id": 751,
+        "revision_timestamp": "2026-11-01T12:07:02Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "제품 번호·SKU",
+            "출시 시점·출시가"
+          ]
+        }
+      },
+      {
+        "page_title": "GIGABYTE Z890I AORUS ULTRA",
+        "page_id": 379,
+        "revision_id": 606,
+        "revision_timestamp": "2026-11-01T10:17:05Z",
+        "category": "motherboard",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시일",
+            "가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225",
+        "page_id": 217,
+        "revision_id": 619,
+        "revision_timestamp": "2026-11-01T10:27:09Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225F",
+        "page_id": 234,
+        "revision_id": 620,
+        "revision_timestamp": "2026-11-01T10:27:16Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 5 235",
+        "page_id": 216,
+        "revision_id": 618,
+        "revision_timestamp": "2026-11-01T10:26:57Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245",
+        "page_id": 215,
+        "revision_id": 617,
+        "revision_timestamp": "2026-11-01T10:26:40Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245K",
+        "page_id": 210,
+        "revision_id": 615,
+        "revision_timestamp": "2026-11-01T10:26:26Z",
+        "category": "cpu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "ok"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 6,
+        "research": {
+          "missing_fields": [
+            "출시가격"
+          ],
+          "body_topics": []
+        }
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+        "page_id": 461,
+        "revision_id": 792,
+        "revision_timestamp": "2026-11-01T12:15:14Z",
+        "category": "psu",
+        "page_kind": "product",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "ok"
+          },
+          "infobox": {
+            "status": "issue"
+          },
+          "sources": {
+            "status": "issue"
+          },
+          "source_links": {
+            "status": "not_checked",
+            "reason": "not_requested"
+          },
+          "body": {
+            "status": "issue"
+          },
+          "images": {
+            "status": "issue"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "ok"
+          }
+        },
+        "priority_score": 5,
+        "research": {
+          "missing_fields": [],
+          "body_topics": [
+            "팬 베어링·동작 방식",
+            "제품군 버전 차이"
+          ]
+        }
+      },
+      {
+        "page_title": "CsrfTestPage10",
+        "page_id": 62,
+        "revision_id": 100,
+        "revision_timestamp": "2026-06-06T18:05:53Z",
+        "category": null,
+        "page_kind": "general",
+        "status": "issues",
+        "checks": {
+          "identity": {
+            "status": "not_applicable"
+          },
+          "infobox": {
+            "status": "not_applicable"
+          },
+          "sources": {
+            "status": "not_applicable"
+          },
+          "source_links": {
+            "status": "not_applicable"
+          },
+          "body": {
+            "status": "not_applicable"
+          },
+          "images": {
+            "status": "not_applicable"
+          },
+          "image_model": {
+            "status": "not_applicable"
+          },
+          "structure": {
+            "status": "issue"
+          }
+        },
+        "priority_score": 1,
+        "research": {}
+      }
+    ],
+    "issues": [
+      {
+        "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+        "page_id": 413,
+        "revision_id": 744,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "9c69ed8c3b314cd6"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+        "page_id": 413,
+        "revision_id": 744,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "2e50f0258db2d4a8"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+        "page_id": 413,
+        "revision_id": 744,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 341자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "e3f3fa11d3c61fd6"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+        "page_id": 413,
+        "revision_id": 744,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "70a05ad2d549a9e3"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+        "page_id": 413,
+        "revision_id": 744,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "bafd20c2248a8279"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+        "page_id": 413,
+        "revision_id": 744,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "커넥터",
+        "severity": "low",
+        "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×1, EPS 8핀 ×1, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×8, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "afd203528e2d465b"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 750 ATX 3.1",
+        "page_id": 413,
+        "revision_id": 744,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "b2d3989707ecb454"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+        "page_id": 399,
+        "revision_id": 730,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "016971e003d0ecdf"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+        "page_id": 399,
+        "revision_id": 730,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 392자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "a588da432aba6de8"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+        "page_id": 399,
+        "revision_id": 730,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "0d44c2f19edd7270"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+        "page_id": 399,
+        "revision_id": 730,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "fb9ea10c21e47e60"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+        "page_id": 399,
+        "revision_id": 730,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "보증기간",
+        "severity": "medium",
+        "evidence": "권장 사양 warranty이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "6582d5688302e261"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.0",
+        "page_id": 399,
+        "revision_id": 730,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "3dc0e791b0e61037"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+        "page_id": 411,
+        "revision_id": 742,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "1ce3c66b9d300911"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+        "page_id": 411,
+        "revision_id": 742,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 377자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "d0338ff427c5315e"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+        "page_id": 411,
+        "revision_id": 742,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "30c6861af8ba1751"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+        "page_id": 411,
+        "revision_id": 742,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "fa958a1d343fcf36"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+        "page_id": 411,
+        "revision_id": 742,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "커넥터",
+        "severity": "low",
+        "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×1, EPS 8핀 ×1, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×8, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "4b9f87ed265369bb"
+      },
+      {
+        "page_title": "Cooler Master V SFX Gold 850 ATX 3.1",
+        "page_id": 411,
+        "revision_id": 742,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "cbe7ba3212ae1de9"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+        "page_id": 461,
+        "revision_id": 792,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "4a4409b595f777ce"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+        "page_id": 461,
+        "revision_id": 792,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 414자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "65c027b51e2ab0e2"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+        "page_id": 461,
+        "revision_id": 792,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "4b96d41ed74d97e2"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+        "page_id": 461,
+        "revision_id": 792,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "cd54babc8e18f892"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.0",
+        "page_id": 461,
+        "revision_id": 792,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "1d73f9eea8b58cd7"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+        "page_id": 439,
+        "revision_id": 770,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "dd7f649ab97e11c0"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+        "page_id": 439,
+        "revision_id": 770,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 424자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "f618fc60cc83f8a5"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+        "page_id": 439,
+        "revision_id": 770,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "e93366d000a84e7f"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+        "page_id": 439,
+        "revision_id": 770,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "5036971ef0b0ead0"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+        "page_id": 439,
+        "revision_id": 770,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "커넥터",
+        "severity": "low",
+        "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×1, EPS 8핀 ×1, PCIe 6+2핀 ×3, 12V-2x6 ×1, SATA ×8, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "2a8728880bc60997"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1100 ATX 3.1",
+        "page_id": 439,
+        "revision_id": 770,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "de7f12f0851e4b6b"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+        "page_id": 444,
+        "revision_id": 775,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "388e997e7c0e4f4b"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+        "page_id": 444,
+        "revision_id": 775,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 441자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "acee9d9cb53c2c7c"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+        "page_id": 444,
+        "revision_id": 775,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "27bf1651a0ce5846"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+        "page_id": 444,
+        "revision_id": 775,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "29a1b8888f52f05d"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+        "page_id": 444,
+        "revision_id": 775,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "커넥터",
+        "severity": "low",
+        "evidence": "'ATX 24핀 ×1, EPS 4+4핀 ×1, EPS 8핀 ×1, PCIe 6+2핀 ×3, 12V-2x6 ×1, SATA ×8, Molex ×4': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "9f279977dc77d3fb"
+      },
+      {
+        "page_title": "Cooler Master V SFX Platinum 1300 230V ATX 3.1",
+        "page_id": 444,
+        "revision_id": 775,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "0e6058b847fc80e5"
+      },
+      {
+        "page_title": "CsrfTestPage10",
+        "page_id": 62,
+        "revision_id": 100,
+        "issue_code": "UNMARKED_TEST_PAGE",
+        "field": "status",
+        "severity": "low",
+        "evidence": "제목만 테스트 문서처럼 보임",
+        "recommended_action": "테스트 문서인지 확인하고 표시 여부를 정한다.",
+        "fingerprint": "907bcd33b2edcc78"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+        "field": "스크린샷_2026-06-24_오후_4.34.13.png",
+        "severity": "medium",
+        "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+        "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+        "fingerprint": "8fbfca8029530a52"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "CPU 높이",
+        "severity": "low",
+        "evidence": "'145 mm': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "13b073210f4a76b7"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "GPU 크기",
+        "severity": "low",
+        "evidence": "'3.7 Slot, 138 mm height, 72 mm width, 336 mm length': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "30cba46f6e42041f"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "PCIe 슬롯",
+        "severity": "low",
+        "evidence": "'3.7 Slot': 단위를 변환하지 않습니다: Slot -> 슬롯",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "d4f4ba3effb18049"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메인보드 호환",
+        "severity": "low",
+        "evidence": "'Mini-ITX, DTX, Deep-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "2f3b93f89e2f310f"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "사이즈",
+        "severity": "low",
+        "evidence": "'246 (H) x 166 (W) x 340 mm(D)': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "58d48473d5f1f9e5"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "파워서플라이 호환",
+        "severity": "low",
+        "evidence": "'SFX, SFX-L': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "73e754aff1b818aa"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "MISSING_MANUFACTURER",
+        "field": "제조사",
+        "severity": "high",
+        "evidence": "제조사 칸이 비어 있음",
+        "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+        "fingerprint": "6745a53fdd3e7bdf"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "868f85f47a2dc0a7"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "PROJECTION_MISSING",
+        "field": "정규화 사양",
+        "severity": "medium",
+        "evidence": "정규화 사양 칸이 없음",
+        "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+        "fingerprint": "9b694359b177d1fc"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "SOURCE_MISSING",
+        "field": "sources",
+        "severity": "high",
+        "evidence": "외부 링크와 출처가 모두 없음",
+        "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+        "fingerprint": "e77918991dc5111d"
+      },
+      {
+        "page_title": "DAN C4-SFX",
+        "page_id": 86,
+        "revision_id": 153,
+        "issue_code": "VERSION_SCOPE_UNCLEAR",
+        "field": "revisions",
+        "severity": "medium",
+        "evidence": "본문의 버전 표현 ['V1', 'V2'], 정규화 revisions 없음",
+        "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "fingerprint": "204bd538540f91f4"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 450 GM",
+        "page_id": 452,
+        "revision_id": 783,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "bb5b36ed570f1f3a"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 450 GM",
+        "page_id": 452,
+        "revision_id": 783,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "20bcc87c3628af71"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 450 GM",
+        "page_id": 452,
+        "revision_id": 783,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 435자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "2770f4bd86ccdff1"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 450 GM",
+        "page_id": 452,
+        "revision_id": 783,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "32ec16b939595fad"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 450 GM",
+        "page_id": 452,
+        "revision_id": 783,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "334657fc6f77f6ab"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 450 GM",
+        "page_id": 452,
+        "revision_id": 783,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "b4e4b4e25cbfacef"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 550 GM",
+        "page_id": 453,
+        "revision_id": 784,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "2e8b2f8a1c2ebe87"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 550 GM",
+        "page_id": 453,
+        "revision_id": 784,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "8245d0f9fc7e591b"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 550 GM",
+        "page_id": 453,
+        "revision_id": 784,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 435자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "a0c2163da9ca2c77"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 550 GM",
+        "page_id": 453,
+        "revision_id": 784,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "49eeb3daeb0f31d3"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 550 GM",
+        "page_id": 453,
+        "revision_id": 784,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "2ef89e0d1cb8bcb7"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 550 GM",
+        "page_id": 453,
+        "revision_id": 784,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "a84e063a60501f24"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 650 GM",
+        "page_id": 454,
+        "revision_id": 785,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "2146fc295b1a75e6"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 650 GM",
+        "page_id": 454,
+        "revision_id": 785,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "1fd4309fe2040675"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 650 GM",
+        "page_id": 454,
+        "revision_id": 785,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 435자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "450fd049b8b794d4"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 650 GM",
+        "page_id": 454,
+        "revision_id": 785,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "e18354a576800281"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 650 GM",
+        "page_id": 454,
+        "revision_id": 785,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "14f7438594124d75"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 650 GM",
+        "page_id": 454,
+        "revision_id": 785,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "a37e7bf30a363a8f"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 750 GM",
+        "page_id": 455,
+        "revision_id": 786,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "50b809b1e706401c"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 750 GM",
+        "page_id": 455,
+        "revision_id": 786,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "d63e40ad8c8bbb0a"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 750 GM",
+        "page_id": 455,
+        "revision_id": 786,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 433자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "f7c3d847e8749120"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 750 GM",
+        "page_id": 455,
+        "revision_id": 786,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "0502b027162fef51"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 750 GM",
+        "page_id": 455,
+        "revision_id": 786,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "6dd5f0d620c9bc20"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 750 GM",
+        "page_id": 455,
+        "revision_id": 786,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "efe5b86b79a7f552"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 850 GM",
+        "page_id": 456,
+        "revision_id": 787,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "3db69337abfe52e1"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 850 GM",
+        "page_id": 456,
+        "revision_id": 787,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "316458ea4ca1dde2"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 850 GM",
+        "page_id": 456,
+        "revision_id": 787,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 509자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "c9945308fc95632a"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 850 GM",
+        "page_id": 456,
+        "revision_id": 787,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "aa85860dda74b99e"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 850 GM",
+        "page_id": 456,
+        "revision_id": 787,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "e7aab807387894cb"
+      },
+      {
+        "page_title": "EVGA SuperNOVA 850 GM",
+        "page_id": 456,
+        "revision_id": 787,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "83b2c1e48a1f8258"
+      },
+      {
+        "page_title": "FSP DAGGER PM 1000W",
+        "page_id": 416,
+        "revision_id": 747,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "789ec20689b7fd13"
+      },
+      {
+        "page_title": "FSP DAGGER PM 1000W",
+        "page_id": 416,
+        "revision_id": 747,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "9722eadf9a790eef"
+      },
+      {
+        "page_title": "FSP DAGGER PM 1000W",
+        "page_id": 416,
+        "revision_id": 747,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 325자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "8aa83759268b7985"
+      },
+      {
+        "page_title": "FSP DAGGER PM 1000W",
+        "page_id": 416,
+        "revision_id": 747,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "90e316b7a8e9524c"
+      },
+      {
+        "page_title": "FSP DAGGER PM 1000W",
+        "page_id": 416,
+        "revision_id": 747,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "b53a7595a0659b12"
+      },
+      {
+        "page_title": "FSP DAGGER PM 1000W",
+        "page_id": 416,
+        "revision_id": 747,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "커넥터",
+        "severity": "low",
+        "evidence": "'ATX 20+4핀 ×1, CPU 전원 8핀 ×1 및 4+4핀 ×2, PCIe 6+2핀 ×2, 12V-2x6 ×1, SATA ×6, Molex ×2': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "c4590d1df1ac4173"
+      },
+      {
+        "page_title": "FSP DAGGER PM 1000W",
+        "page_id": 416,
+        "revision_id": 747,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "7d342667420e04e6"
+      },
+      {
+        "page_title": "FSP DAGGER PM 850W",
+        "page_id": 412,
+        "revision_id": 743,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "98aca662d93438fc"
+      },
+      {
+        "page_title": "FSP DAGGER PM 850W",
+        "page_id": 412,
+        "revision_id": 743,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "2bd505a1e24f5177"
+      },
+      {
+        "page_title": "FSP DAGGER PM 850W",
+        "page_id": 412,
+        "revision_id": 743,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 318자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "4985545d8774593c"
+      },
+      {
+        "page_title": "FSP DAGGER PM 850W",
+        "page_id": 412,
+        "revision_id": 743,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "51179f43fe59e625"
+      },
+      {
+        "page_title": "FSP DAGGER PM 850W",
+        "page_id": 412,
+        "revision_id": 743,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "4a0187995b7fd750"
+      },
+      {
+        "page_title": "FSP DAGGER PM 850W",
+        "page_id": 412,
+        "revision_id": 743,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "커넥터",
+        "severity": "low",
+        "evidence": "'ATX 20+4핀 ×1, CPU 4+4핀 ×2, PCIe 6+2핀 ×2, 12V-2x6 ×1, SATA ×6, Molex ×2': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "87aea7e2a1ba7666"
+      },
+      {
+        "page_title": "FSP DAGGER PM 850W",
+        "page_id": 412,
+        "revision_id": 743,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "eb46695f0de2c743"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 12VO 750W",
+        "page_id": 421,
+        "revision_id": 752,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "5f4d5db8eec3a9a1"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 12VO 750W",
+        "page_id": 421,
+        "revision_id": 752,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 343자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "d2c031b48bd92d5b"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 12VO 750W",
+        "page_id": 421,
+        "revision_id": 752,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "5d01546e1a0ddfc2"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 12VO 750W",
+        "page_id": 421,
+        "revision_id": 752,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "f5a75909796e8c15"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 12VO 750W",
+        "page_id": 421,
+        "revision_id": 752,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "커넥터",
+        "severity": "medium",
+        "evidence": "권장 사양 connectors이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "c3c5c9c0b0fab9aa"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 12VO 750W",
+        "page_id": 421,
+        "revision_id": 752,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "0c87342599d4468a"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "06a8d0ed372c4a5b"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "35c6f85a81e8724d"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 301자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "4faae6498d636e72"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "6295bb4fd1636126"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "6fe3c699804ac53a"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "보증기간",
+        "severity": "medium",
+        "evidence": "권장 사양 warranty이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "d30d720c414f2ca4"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "커넥터",
+        "severity": "medium",
+        "evidence": "권장 사양 connectors이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f6553158e40202c3"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 550W",
+        "page_id": 417,
+        "revision_id": 748,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "2f261525f6b87df1"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "ec3db55b9a549ec1"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "199a87bc982e5f67"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 301자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "fb1a80756d17cf3e"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "948385b121288741"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "978d3a605d831e29"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "보증기간",
+        "severity": "medium",
+        "evidence": "권장 사양 warranty이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "a737734c962bde46"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "커넥터",
+        "severity": "medium",
+        "evidence": "권장 사양 connectors이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "b7cd5a970258c67e"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 650W",
+        "page_id": 415,
+        "revision_id": 746,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "ec2a4c258fa23a0a"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 750W",
+        "page_id": 414,
+        "revision_id": 745,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "fa71b9ccd5f61d6b"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 750W",
+        "page_id": 414,
+        "revision_id": 745,
+        "issue_code": "BODY_REPEATED_SKELETON",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+        "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+        "fingerprint": "4e859aecf2cb0fe0"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 750W",
+        "page_id": 414,
+        "revision_id": 745,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 330자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "19f763fcbd3fc424"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 750W",
+        "page_id": 414,
+        "revision_id": 745,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "920f9d3b1f76ecb8"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 750W",
+        "page_id": 414,
+        "revision_id": 745,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "65821f8ca590a198"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 750W",
+        "page_id": 414,
+        "revision_id": 745,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "보증기간",
+        "severity": "medium",
+        "evidence": "권장 사양 warranty이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "7a609ac0067005d5"
+      },
+      {
+        "page_title": "FSP DAGGER PRO 750W",
+        "page_id": 414,
+        "revision_id": 745,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "fe9c257610991b77"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+        "page_id": 398,
+        "revision_id": 826,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "e4b23315342b50cb"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+        "page_id": 398,
+        "revision_id": 826,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 384자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "19b19e924692c358"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+        "page_id": 398,
+        "revision_id": 826,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "8705be4de04f90f2"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+        "page_id": 398,
+        "revision_id": 826,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "커넥터",
+        "severity": "low",
+        "evidence": "'ATX 20+4핀 ×1, CPU 4+4핀 ×2, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×6, Molex ×2': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "88091a683ec50927"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+        "page_id": 398,
+        "revision_id": 826,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "보증기간",
+        "severity": "medium",
+        "evidence": "권장 사양 warranty이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f0fc4ce112e93f4a"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+        "page_id": 398,
+        "revision_id": 826,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 2건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "bdad8f872dc662a2"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+        "page_id": 420,
+        "revision_id": 751,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "25406bcfbfd239eb"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+        "page_id": 420,
+        "revision_id": 751,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 346자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "95f2e0519e7a075e"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+        "page_id": 420,
+        "revision_id": 751,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "7dd5ab34e7cdebac"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+        "page_id": 420,
+        "revision_id": 751,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "00318ba657ae21ca"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+        "page_id": 420,
+        "revision_id": 751,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "커넥터",
+        "severity": "low",
+        "evidence": "'ATX 20+4핀 ×1, CPU 4+4핀 ×2, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×6, Molex ×2': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "6f8e0bde76546367"
+      },
+      {
+        "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+        "page_id": 420,
+        "revision_id": 751,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "8c50a019e940ced1"
+      },
+      {
+        "page_title": "FSP SFX PRO 350W",
+        "page_id": 418,
+        "revision_id": 749,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "f7f19c8a4df9b9b5"
+      },
+      {
+        "page_title": "FSP SFX PRO 350W",
+        "page_id": 418,
+        "revision_id": 749,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 302자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "1a5074349d3d87e2"
+      },
+      {
+        "page_title": "FSP SFX PRO 350W",
+        "page_id": 418,
+        "revision_id": 749,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "49ab2bf0ad0fb2c8"
+      },
+      {
+        "page_title": "FSP SFX PRO 350W",
+        "page_id": 418,
+        "revision_id": 749,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "bd1d32937c8a55e8"
+      },
+      {
+        "page_title": "FSP SFX PRO 350W",
+        "page_id": 418,
+        "revision_id": 749,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "보증기간",
+        "severity": "medium",
+        "evidence": "권장 사양 warranty이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "5e5ac0b94e8dc936"
+      },
+      {
+        "page_title": "FSP SFX PRO 350W",
+        "page_id": 418,
+        "revision_id": 749,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "36ecd0f3d087985c"
+      },
+      {
+        "page_title": "FSP SFX PRO 450W",
+        "page_id": 419,
+        "revision_id": 750,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "d1d7bc1f533a7c8c"
+      },
+      {
+        "page_title": "FSP SFX PRO 450W",
+        "page_id": 419,
+        "revision_id": 750,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 302자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "df5bc86cf3046b75"
+      },
+      {
+        "page_title": "FSP SFX PRO 450W",
+        "page_id": 419,
+        "revision_id": 750,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "08c0c561bd5913c3"
+      },
+      {
+        "page_title": "FSP SFX PRO 450W",
+        "page_id": 419,
+        "revision_id": 750,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['80PLUS']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "86d19f48e7c8ef9d"
+      },
+      {
+        "page_title": "FSP SFX PRO 450W",
+        "page_id": 419,
+        "revision_id": 750,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "보증기간",
+        "severity": "medium",
+        "evidence": "권장 사양 warranty이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "126874f8babf1984"
+      },
+      {
+        "page_title": "FSP SFX PRO 450W",
+        "page_id": 419,
+        "revision_id": 750,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "0cdf1eaabe63572a"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "BODY_CITATION_MISSING",
+        "field": "body",
+        "severity": "low",
+        "evidence": "본문에 각주 참조 없음",
+        "recommended_action": "주요 주장에 각주를 연결한다.",
+        "fingerprint": "5408b9831354a5de"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+        "field": "20230724 2.1ICON.2.Bm fff618414f39.png",
+        "severity": "medium",
+        "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": true, \"upload_permission\": \"not_determined\"}",
+        "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+        "fingerprint": "99ff58861e659aa3"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "CPU 높이",
+        "severity": "low",
+        "evidence": "'48 mm (3.25슬롯 GPU 구성)': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "27b9826299760010"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "GPU 크기",
+        "severity": "low",
+        "evidence": "'140 × 325 × 65 mm': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "0a0a30f5bcded7e8"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "PCIe 슬롯",
+        "severity": "low",
+        "evidence": "'1.00–3.25슬롯 GPU 구성': 값과 단위를 확인하세요: '1.00–3.25슬롯 GPU 구성'",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "725c0f455d120fff"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메인보드 호환",
+        "severity": "low",
+        "evidence": "'Mini-ITX / Deep-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "e9afd80c35f52087"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "사이즈",
+        "severity": "low",
+        "evidence": "'135 × 220 × 335 mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "aca3cd489cdfcfeb"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "파워서플라이 호환",
+        "severity": "low",
+        "evidence": "'SFX / SFX-L': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "61aa6a5b498c670a"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "50ef513b450773c3"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "NAME_MISMATCH",
+        "field": "이름",
+        "severity": "low",
+        "evidence": "제목 'FormD T1 V2.1', 이름 'FormD T1 V2.1 (Sandwich)'",
+        "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+        "fingerprint": "41193e79a567effd"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "PROJECTION_MISSING",
+        "field": "정규화 사양",
+        "severity": "medium",
+        "evidence": "정규화 사양 칸이 없음",
+        "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+        "fingerprint": "ac4247a1abc27cbd"
+      },
+      {
+        "page_title": "FormD T1 V2.1",
+        "page_id": 149,
+        "revision_id": 283,
+        "issue_code": "VERSION_SCOPE_UNCLEAR",
+        "field": "revisions",
+        "severity": "medium",
+        "evidence": "본문의 버전 표현 ['V2', 'V2.0'], 정규화 revisions 없음",
+        "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "fingerprint": "8833f7ef1aab666f"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 470자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "1af1ec121a91e36d"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+        "field": "7557.jpg",
+        "severity": "medium",
+        "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+        "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+        "fingerprint": "3bcdc3ec25820959"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['PCIe 슬롯', '파워서플라이 호환']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "851ee6e38f0a8fd1"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "CPU 높이",
+        "severity": "low",
+        "evidence": "'145 mm (팬 브래킷) / 170 mm (와/o)': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "e8207c2bffe4e9f2"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "GPU 크기",
+        "severity": "low",
+        "evidence": "'355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "406a5ec8464b7388"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메인보드 호환",
+        "severity": "low",
+        "evidence": "'ATX / mATX / Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "b756578ab455a63b"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "사이즈",
+        "severity": "low",
+        "evidence": "'447 x 215 x 469 mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "961025ea23c6ed85"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "MISSING_MANUFACTURER",
+        "field": "제조사",
+        "severity": "high",
+        "evidence": "제조사 칸이 비어 있음",
+        "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+        "fingerprint": "67b59095b877dc6c"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "부피",
+        "severity": "low",
+        "evidence": "권장 사양 volume이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "a5f0d180ba5eceda"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f80f241dedf1b770"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "PROJECTION_MISSING",
+        "field": "정규화 사양",
+        "severity": "medium",
+        "evidence": "정규화 사양 칸이 없음",
+        "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+        "fingerprint": "b5947952d169d289"
+      },
+      {
+        "page_title": "Fractal North",
+        "page_id": 130,
+        "revision_id": 228,
+        "issue_code": "SOURCE_MISSING",
+        "field": "sources",
+        "severity": "high",
+        "evidence": "외부 링크와 출처가 모두 없음",
+        "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+        "fingerprint": "e27a0b4870dd6d11"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+        "field": "스크린샷_2026-07-02_오후_11.06.25.png",
+        "severity": "medium",
+        "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+        "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+        "fingerprint": "76b9c971a3875107"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "CPU 높이",
+        "severity": "low",
+        "evidence": "'70 mm': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "c837292ed689a261"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "GPU 크기",
+        "severity": "low",
+        "evidence": "'325\\u202fmm (SSD 장착 시) / 335\\u202fmm (비 SSD), 125\\u202fmm (상단 팬 설치 시) / 137\\u202fmm (미설치), 57\\u202fmm (2×140\\u202fmm 팬 설치 시) / 82\\u202fmm (사이드 팬 미설치)': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "36aed98ab39fbf17"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "PCIe 슬롯",
+        "severity": "low",
+        "evidence": "'3-slot': 단위를 변환하지 않습니다: -slot -> 슬롯",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "d4520d5d67c1e611"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메인보드 호환",
+        "severity": "low",
+        "evidence": "'m-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "7e994c8f1a168e99"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "사이즈",
+        "severity": "low",
+        "evidence": "'Vertical 374\\u202f×\\u202f395.4\\u202f×\\u202f110\\u202fmm, Horizontal 360\\u202f×\\u202f115\\u202f×\\u202f375\\u202fmm (발 foot 제외 355\\u202f×\\u202f375\\u202f×\\u202f94.6\\u202fmm)': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "d22851cccc17d7e8"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "파워서플라이 호환",
+        "severity": "low",
+        "evidence": "'SFX, SFX-L': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "2695e1e9ee5c064b"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "MISSING_MANUFACTURER",
+        "field": "제조사",
+        "severity": "high",
+        "evidence": "제조사 칸이 비어 있음",
+        "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+        "fingerprint": "dd9d0ad23cf9492a"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "부피",
+        "severity": "low",
+        "evidence": "권장 사양 volume이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "5dfbedbfbc767069"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "49dcd83468c010a2"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "PROJECTION_MISSING",
+        "field": "정규화 사양",
+        "severity": "medium",
+        "evidence": "정규화 사양 칸이 없음",
+        "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+        "fingerprint": "dfb9a4331c2c4924"
+      },
+      {
+        "page_title": "Fractal Ridge",
+        "page_id": 112,
+        "revision_id": 208,
+        "issue_code": "SOURCE_MISSING",
+        "field": "sources",
+        "severity": "high",
+        "evidence": "외부 링크와 출처가 모두 없음",
+        "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+        "fingerprint": "1bb9bc48bf4118d3"
+      },
+      {
+        "page_title": "Fractal Terra",
+        "page_id": 110,
+        "revision_id": 817,
+        "issue_code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+        "field": "스크린샷_2026-07-02_오후_11.04.56.png",
+        "severity": "medium",
+        "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+        "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+        "fingerprint": "6e6918779ea138b5"
+      },
+      {
+        "page_title": "Fractal Terra",
+        "page_id": 110,
+        "revision_id": 817,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메인보드 호환",
+        "severity": "low",
+        "evidence": "'Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "37368437c1c2e60d"
+      },
+      {
+        "page_title": "Fractal Terra",
+        "page_id": 110,
+        "revision_id": 817,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "6eb6bd40df16821c"
+      },
+      {
+        "page_title": "Fractal Terra",
+        "page_id": 110,
+        "revision_id": 817,
+        "issue_code": "NAME_MISMATCH",
+        "field": "이름",
+        "severity": "low",
+        "evidence": "제목 'Fractal Terra', 이름 'Fractal Design Terra'",
+        "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+        "fingerprint": "2895564e4d366879"
+      },
+      {
+        "page_title": "Fractal Terra",
+        "page_id": 110,
+        "revision_id": 817,
+        "issue_code": "PROJECTION_IDENTITY_MISMATCH",
+        "field": "정규화 사양",
+        "severity": "medium",
+        "evidence": "제목 'Fractal Terra', 정규화 사양 'Fractal Design Terra'",
+        "recommended_action": "정규화 사양의 제조사·모델을 문서 제목과 맞춘다.",
+        "fingerprint": "057df65c012ebb54"
+      },
+      {
+        "page_title": "Fractal Terra",
+        "page_id": 110,
+        "revision_id": 817,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 2건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "8a085a43097eeb5a"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "BODY_LANGUAGE_MIX",
+        "field": "body",
+        "severity": "medium",
+        "evidence": "언어 혼합 표현 ['템pered', '템pered']",
+        "recommended_action": "언어가 섞인 표현과 기술 용어를 한국어로 바로잡는다.",
+        "fingerprint": "880b2c16040490ab"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "BODY_THIN",
+        "field": "body",
+        "severity": "info",
+        "evidence": "본문 513자",
+        "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+        "fingerprint": "a252e6f6cbaea9cd"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "IMAGE_RIGHTS_EVIDENCE_INSUFFICIENT",
+        "field": "스크린샷_2026-07-02_오후_11.04.11.png",
+        "severity": "medium",
+        "evidence": "{\"status\": \"insufficient\", \"source_documented\": false, \"license_documented\": false, \"attribution_documented\": false, \"upload_permission\": \"not_determined\"}",
+        "recommended_action": "파일 설명에 출처와 라이선스 근거를 기록한다. 권리가 없다는 판정은 아니다.",
+        "fingerprint": "272b66908cb0bf7f"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['파워서플라이 호환']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "01f2e1216f1273e3"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "CPU 높이",
+        "severity": "low",
+        "evidence": "'≤70mm': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "e3ec1bcbcb3289c7"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "GPU 크기",
+        "severity": "low",
+        "evidence": "'330mm (230mm w/ HDD installed)': 구성 이름과 측정값을 구분하세요.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "fdd8a66f847d58a3"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "PCIe 슬롯",
+        "severity": "low",
+        "evidence": "'3x PCIe': 값과 단위를 확인하세요: '3x PCIe'",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "9fd9f76ef415e8e6"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메인보드 호환",
+        "severity": "low",
+        "evidence": "'Mini-ITX': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "8a06732cd139c810"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "사이즈",
+        "severity": "low",
+        "evidence": "'307.5 x 190 x 417.5mm': 치수는 축 순서를 명시한 형식만 읽습니다. 예: 135 × 335 × 220 mm (W×D×H)",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "399111ff7f6c8e6b"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "MISSING_MANUFACTURER",
+        "field": "제조사",
+        "severity": "high",
+        "evidence": "제조사 칸이 비어 있음",
+        "recommended_action": "공식 자료로 제조사를 확인해 채운다.",
+        "fingerprint": "24a72d47835fd4cf"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "부피",
+        "severity": "low",
+        "evidence": "권장 사양 volume이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "097db3c4d5eb5fa6"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "51a870a1c5431c57"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "NAME_MISMATCH",
+        "field": "이름",
+        "severity": "high",
+        "evidence": "제목 'G.Skill Z5i Mini-ITX', 이름 'Z5i'",
+        "recommended_action": "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다.",
+        "fingerprint": "ae32c66f08ae15be"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "PROJECTION_MISSING",
+        "field": "정규화 사양",
+        "severity": "medium",
+        "evidence": "정규화 사양 칸이 없음",
+        "recommended_action": "출처를 확인한 뒤 정규화 사양을 생성한다.",
+        "fingerprint": "5c4cc6325f9a3b72"
+      },
+      {
+        "page_title": "G.Skill Z5i Mini-ITX",
+        "page_id": 108,
+        "revision_id": 204,
+        "issue_code": "SOURCE_MISSING",
+        "field": "sources",
+        "severity": "high",
+        "evidence": "외부 링크와 출처가 모두 없음",
+        "recommended_action": "모델과 일치하는 출처를 찾아 연결한다.",
+        "fingerprint": "770180e9e996e9bc"
+      },
+      {
+        "page_title": "GIGABYTE B650I AORUS ULTRA",
+        "page_id": 389,
+        "revision_id": 602,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "9547a1ff8edba8a7"
+      },
+      {
+        "page_title": "GIGABYTE B650I AORUS ULTRA",
+        "page_id": 389,
+        "revision_id": 602,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "M.2",
+        "severity": "low",
+        "evidence": "'PCIe 5.0 x4 1개, PCIe 4.0 x4 2개(GC-B650I BTB PLUG 포함, Ryzen 7000/9000 기준)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "838e43ec3da6b22d"
+      },
+      {
+        "page_title": "GIGABYTE B650I AORUS ULTRA",
+        "page_id": 389,
+        "revision_id": 602,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "9ae586a90e3f8987"
+      },
+      {
+        "page_title": "GIGABYTE B650I AORUS ULTRA",
+        "page_id": 389,
+        "revision_id": 602,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "9187308c8be1aa55"
+      },
+      {
+        "page_title": "GIGABYTE B650I AORUS ULTRA",
+        "page_id": 389,
+        "revision_id": 602,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "846ed9bb5b6f636f"
+      },
+      {
+        "page_title": "GIGABYTE B650I AORUS ULTRA",
+        "page_id": 389,
+        "revision_id": 602,
+        "issue_code": "VERSION_SCOPE_UNCLEAR",
+        "field": "revisions",
+        "severity": "medium",
+        "evidence": "본문의 버전 표현 ['Rev. 1'], 정규화 revisions 없음",
+        "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "fingerprint": "0c11274803d7597e"
+      },
+      {
+        "page_title": "GIGABYTE B760I AORUS PRO",
+        "page_id": 395,
+        "revision_id": 597,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "5b19efe7d17d4b63"
+      },
+      {
+        "page_title": "GIGABYTE B760I AORUS PRO",
+        "page_id": 395,
+        "revision_id": 597,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "461cea72bfceb119"
+      },
+      {
+        "page_title": "GIGABYTE B760I AORUS PRO",
+        "page_id": 395,
+        "revision_id": 597,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "3631a2a797d34085"
+      },
+      {
+        "page_title": "GIGABYTE B760I AORUS PRO",
+        "page_id": 395,
+        "revision_id": 597,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "d93f868ebc26548f"
+      },
+      {
+        "page_title": "GIGABYTE B760I AORUS PRO",
+        "page_id": 395,
+        "revision_id": 597,
+        "issue_code": "VERSION_SCOPE_UNCLEAR",
+        "field": "revisions",
+        "severity": "medium",
+        "evidence": "본문의 버전 표현 ['Rev. 1', '리비전'], 정규화 revisions 없음",
+        "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "fingerprint": "25bd2e8402b948bc"
+      },
+      {
+        "page_title": "GIGABYTE B850I AORUS PRO",
+        "page_id": 381,
+        "revision_id": 600,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "38c7f7bdfabe7b2f"
+      },
+      {
+        "page_title": "GIGABYTE B850I AORUS PRO",
+        "page_id": 381,
+        "revision_id": 600,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "579a67f1337cb262"
+      },
+      {
+        "page_title": "GIGABYTE B850I AORUS PRO",
+        "page_id": 381,
+        "revision_id": 600,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "f54ef1e0dac8a544"
+      },
+      {
+        "page_title": "GIGABYTE B850I AORUS PRO",
+        "page_id": 381,
+        "revision_id": 600,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "89e9a384f1bad052"
+      },
+      {
+        "page_title": "GIGABYTE B850I AORUS PRO",
+        "page_id": 381,
+        "revision_id": 600,
+        "issue_code": "VERSION_SCOPE_UNCLEAR",
+        "field": "revisions",
+        "severity": "medium",
+        "evidence": "본문의 버전 표현 ['Rev. 1', '리비전'], 정규화 revisions 없음",
+        "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "fingerprint": "04c10436ba3ed261"
+      },
+      {
+        "page_title": "GIGABYTE B860I AORUS PRO ICE",
+        "page_id": 376,
+        "revision_id": 598,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "725f2cdaeedd99f8"
+      },
+      {
+        "page_title": "GIGABYTE B860I AORUS PRO ICE",
+        "page_id": 376,
+        "revision_id": 598,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "776d1c9c5a49e0d5"
+      },
+      {
+        "page_title": "GIGABYTE B860I AORUS PRO ICE",
+        "page_id": 376,
+        "revision_id": 598,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "fff7ee30cef7ac39"
+      },
+      {
+        "page_title": "GIGABYTE B860I AORUS PRO ICE",
+        "page_id": 376,
+        "revision_id": 598,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "23f9698a41003f89"
+      },
+      {
+        "page_title": "GIGABYTE B860I AORUS PRO ICE",
+        "page_id": 376,
+        "revision_id": 598,
+        "issue_code": "VERSION_SCOPE_UNCLEAR",
+        "field": "revisions",
+        "severity": "medium",
+        "evidence": "본문의 버전 표현 ['Rev. 1', '리비전'], 정규화 revisions 없음",
+        "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "fingerprint": "fe0b148dbc03e98a"
+      },
+      {
+        "page_title": "GIGABYTE X870I AORUS PRO ICE",
+        "page_id": 380,
+        "revision_id": 601,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "f9dc9ffb376153d0"
+      },
+      {
+        "page_title": "GIGABYTE X870I AORUS PRO ICE",
+        "page_id": 380,
+        "revision_id": 601,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "e52a7e0d3a3fedf7"
+      },
+      {
+        "page_title": "GIGABYTE X870I AORUS PRO ICE",
+        "page_id": 380,
+        "revision_id": 601,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "1df600e30be6785e"
+      },
+      {
+        "page_title": "GIGABYTE X870I AORUS PRO ICE",
+        "page_id": 380,
+        "revision_id": 601,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "2898a0cb68747967"
+      },
+      {
+        "page_title": "GIGABYTE X870I AORUS PRO ICE",
+        "page_id": 380,
+        "revision_id": 601,
+        "issue_code": "VERSION_SCOPE_UNCLEAR",
+        "field": "revisions",
+        "severity": "medium",
+        "evidence": "본문의 버전 표현 ['Rev. 1', '리비전'], 정규화 revisions 없음",
+        "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "fingerprint": "f8446aa2f49f723c"
+      },
+      {
+        "page_title": "GIGABYTE Z790I AORUS ULTRA",
+        "page_id": 385,
+        "revision_id": 607,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "234a49d2d0b5b67c"
+      },
+      {
+        "page_title": "GIGABYTE Z790I AORUS ULTRA",
+        "page_id": 385,
+        "revision_id": 607,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "M.2",
+        "severity": "low",
+        "evidence": "'PCIe 4.0 x4 2개(GC-Z790I BTB PLUG 카드 전후면)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "97e2ae5d52a53b0e"
+      },
+      {
+        "page_title": "GIGABYTE Z790I AORUS ULTRA",
+        "page_id": 385,
+        "revision_id": 607,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "88eabc309521da41"
+      },
+      {
+        "page_title": "GIGABYTE Z790I AORUS ULTRA",
+        "page_id": 385,
+        "revision_id": 607,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "86bd166105e106f0"
+      },
+      {
+        "page_title": "GIGABYTE Z790I AORUS ULTRA",
+        "page_id": 385,
+        "revision_id": 607,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "d7b18ee84464ecbd"
+      },
+      {
+        "page_title": "GIGABYTE Z790I AORUS ULTRA",
+        "page_id": 385,
+        "revision_id": 607,
+        "issue_code": "VERSION_SCOPE_UNCLEAR",
+        "field": "revisions",
+        "severity": "medium",
+        "evidence": "본문의 버전 표현 ['Rev. 1'], 정규화 revisions 없음",
+        "recommended_action": "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "fingerprint": "20d6a97ad200f322"
+      },
+      {
+        "page_title": "GIGABYTE Z890I AORUS ULTRA",
+        "page_id": 379,
+        "revision_id": 606,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "ed47c49f2146000f"
+      },
+      {
+        "page_title": "GIGABYTE Z890I AORUS ULTRA",
+        "page_id": 379,
+        "revision_id": 606,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "50fc4409f42d474f"
+      },
+      {
+        "page_title": "GIGABYTE Z890I AORUS ULTRA",
+        "page_id": 379,
+        "revision_id": 606,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시일",
+        "severity": "low",
+        "evidence": "권장 사양 release_date이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "ec6729b1d5603fbf"
+      },
+      {
+        "page_title": "GIGABYTE Z890I AORUS ULTRA",
+        "page_id": 379,
+        "revision_id": 606,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "9d29c5b132bb40cb"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225",
+        "page_id": 217,
+        "revision_id": 619,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "aab20a21c97c952e"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225",
+        "page_id": 217,
+        "revision_id": 619,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['코어/스레드', '출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "2e6a4ae41cc13539"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225",
+        "page_id": 217,
+        "revision_id": 619,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "d68d4b8cc3dd6227"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225",
+        "page_id": 217,
+        "revision_id": 619,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "7d56e947299c82d5"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225",
+        "page_id": 217,
+        "revision_id": 619,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "d520898ffea29fc7"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225F",
+        "page_id": 234,
+        "revision_id": 620,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "257fea3b7a0f1e26"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225F",
+        "page_id": 234,
+        "revision_id": 620,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['코어/스레드', '출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "c158c9a2ad3e603c"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225F",
+        "page_id": 234,
+        "revision_id": 620,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "3785f2669fcd41c3"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225F",
+        "page_id": 234,
+        "revision_id": 620,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "510cf69fef5fc0f6"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 225F",
+        "page_id": 234,
+        "revision_id": 620,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "f337e76715eef1b0"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 235",
+        "page_id": 216,
+        "revision_id": 618,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "b244d46fe7f463ff"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 235",
+        "page_id": 216,
+        "revision_id": 618,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['코어/스레드', '출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "404b3559e0906781"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 235",
+        "page_id": 216,
+        "revision_id": 618,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "f1f346fed423c3ba"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 235",
+        "page_id": 216,
+        "revision_id": 618,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "dceb13c15c7aeada"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 235",
+        "page_id": 216,
+        "revision_id": 618,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "c18894f567bb859e"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245",
+        "page_id": 215,
+        "revision_id": 617,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "a47af1887292c32f"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245",
+        "page_id": 215,
+        "revision_id": 617,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['코어/스레드', '출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "bbfd46e1f4fd3700"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245",
+        "page_id": 215,
+        "revision_id": 617,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "8fc4e4d3de441ee0"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245",
+        "page_id": 215,
+        "revision_id": 617,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "05ec772aca93eefc"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245",
+        "page_id": 215,
+        "revision_id": 617,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "cde28eec69b4b4b2"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245K",
+        "page_id": 210,
+        "revision_id": 615,
+        "issue_code": "IMAGE_MISSING",
+        "field": "사진",
+        "severity": "medium",
+        "evidence": "사진 칸이 비어 있음",
+        "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+        "fingerprint": "bcf04efa21e53057"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245K",
+        "page_id": 210,
+        "revision_id": 615,
+        "issue_code": "INFOBOX_FORMAT_NORMALIZABLE",
+        "field": "format",
+        "severity": "info",
+        "evidence": "대상 칸 ['코어/스레드', '출시일']",
+        "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+        "fingerprint": "9558911f1326e481"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245K",
+        "page_id": 210,
+        "revision_id": 615,
+        "issue_code": "INFOBOX_VALUE_NONSTANDARD",
+        "field": "메모리 호환",
+        "severity": "low",
+        "evidence": "'DDR5-6400 (2채널, 최대 256 GB)': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+        "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+        "fingerprint": "80e718596d7bb3b0"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245K",
+        "page_id": 210,
+        "revision_id": 615,
+        "issue_code": "MISSING_RECOMMENDED_SPEC",
+        "field": "출시가격",
+        "severity": "low",
+        "evidence": "권장 사양 price이 비어 있음",
+        "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+        "fingerprint": "e8b47c080116b4f5"
+      },
+      {
+        "page_title": "Intel Core Ultra 5 245K",
+        "page_id": 210,
+        "revision_id": 615,
+        "issue_code": "SOURCE_LOCATOR_PLACEHOLDER",
+        "field": "sources",
+        "severity": "low",
+        "evidence": "출처 1건의 위치가 구체적이지 않음",
+        "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+        "fingerprint": "9224437877b113b1"
+      }
+    ]
+  },
+  "detail_count": 0,
+  "status_counts": {},
+  "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; get_wiki_page for unclassified"
+}

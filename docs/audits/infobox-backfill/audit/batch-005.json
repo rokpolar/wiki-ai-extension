@@ -1410,6 +1410,1326 @@
           "source": "client_schema_check"
         }
       ]
+    },
+    {
+      "index": 171,
+      "page_id": 454,
+      "page_title": "EVGA SuperNOVA 650 GM",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 785,
+      "wiki_revision_id": 785,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "EVGA",
+      "model": "SuperNOVA 650 GM",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "09b81ae384a0000084e9a55094ca2de66a62d6a6a5333089abf99e10c5b452fd",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "retailer",
+          "url": "https://www.newegg.com/evga-supernova-650-gm-sfx-650-w-80-plus-gold-certified-power-supply-123-gm-0650-y1/p/N82E16817438149",
+          "applies_to": {
+            "model": "SuperNOVA 650 GM"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "2146fc295b1a75e6",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "fingerprint": "1fd4309fe2040675",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 435자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "450fd049b8b794d4",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "e18354a576800281",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "14f7438594124d75",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "a37e7bf30a363a8f",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 172,
+      "page_id": 455,
+      "page_title": "EVGA SuperNOVA 750 GM",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 786,
+      "wiki_revision_id": 786,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "EVGA",
+      "model": "SuperNOVA 750 GM",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "0c89ff6532b9210ce191bb375c791e20e438b8b6735b416b472d5081f8814d35",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "retailer",
+          "url": "https://www.newegg.com/evga-supernova-750-gm-sfx-750-w-80-plus-gold-certified-power-supplies-123-gm-0750-x1/p/N82E16817438206",
+          "applies_to": {
+            "model": "SuperNOVA 750 GM"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "50b809b1e706401c",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "fingerprint": "d63e40ad8c8bbb0a",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 433자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "f7c3d847e8749120",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "0502b027162fef51",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "6dd5f0d620c9bc20",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "efe5b86b79a7f552",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 173,
+      "page_id": 456,
+      "page_title": "EVGA SuperNOVA 850 GM",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 787,
+      "wiki_revision_id": 787,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "EVGA",
+      "model": "SuperNOVA 850 GM",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "02e15a6b06da090e66be8bebe1d53ffbd8d32ffa1401bbcafaf87fee5685f6bf",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "retailer",
+          "url": "https://www.newegg.com/evga-supernova-850-gm-850-w-80-plus-gold-certified-fully-modular-eco-mode-with-fdb-fan-includes-power-on-self-tester-sfx-form-factor-power-supply-123-gm-0850-x1/p/N82E16817438207",
+          "applies_to": {
+            "model": "SuperNOVA 850 GM"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "3db69337abfe52e1",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 5건: #은 #의 # 폼팩터 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "fingerprint": "316458ea4ca1dde2",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 509자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "c9945308fc95632a",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "aa85860dda74b99e",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "e7aab807387894cb",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "83b2c1e48a1f8258",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 174,
+      "page_id": 416,
+      "page_title": "FSP DAGGER PM 1000W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 747,
+      "wiki_revision_id": 747,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "DAGGER PM 1000W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "ad59a9f79a417a63f79c067ea8fa76c7bde053afac152f94c55577a8f52ea413",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/kr/product/DAGGERPM1000W.html",
+          "applies_to": {
+            "model": "DAGGER PM 1000W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "789ec20689b7fd13",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "fingerprint": "9722eadf9a790eef",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 325자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "8aa83759268b7985",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "90e316b7a8e9524c",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "b53a7595a0659b12",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 20+4핀 ×1, CPU 전원 8핀 ×1 및 4+4핀 ×2, PCIe 6+2핀 ×2, 12V-2x6 ×1, SATA ×6, Molex ×2': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "c4590d1df1ac4173",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "7d342667420e04e6",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 175,
+      "page_id": 412,
+      "page_title": "FSP DAGGER PM 850W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 743,
+      "wiki_revision_id": 743,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "DAGGER PM 850W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "cd5bdc324b48a63de3ff846e3819b02cfe419e553006eb36e483dbdac9aa2fb2",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/en/product/DAGGERPM850W.html",
+          "applies_to": {
+            "model": "DAGGER PM 850W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "98aca662d93438fc",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "fingerprint": "2bd505a1e24f5177",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 318자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "4985545d8774593c",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "51179f43fe59e625",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "4a0187995b7fd750",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 20+4핀 ×1, CPU 4+4핀 ×2, PCIe 6+2핀 ×2, 12V-2x6 ×1, SATA ×6, Molex ×2': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "87aea7e2a1ba7666",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "eb46695f0de2c743",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 176,
+      "page_id": 421,
+      "page_title": "FSP DAGGER PRO 12VO 750W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 752,
+      "wiki_revision_id": 752,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "DAGGER PRO 12VO 750W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "6097d328a9af67dd6b6278072af3887242e3ad2e7e3defdcd0b791b09bfd2d91",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/en/product/DAGGERPRO750W_12VO.html",
+          "applies_to": {
+            "model": "DAGGER PRO 12VO 750W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "5f4d5db8eec3a9a1",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 343자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "d2c031b48bd92d5b",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "5d01546e1a0ddfc2",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "f5a75909796e8c15",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "c3c5c9c0b0fab9aa",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "0c87342599d4468a",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 177,
+      "page_id": 417,
+      "page_title": "FSP DAGGER PRO 550W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 748,
+      "wiki_revision_id": 748,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "DAGGER PRO 550W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "0531d38b81effe487c2b51f7304f39afa1faf15bc226d0f54e25d08b442c8dc2",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/en/product/DAGGERPRO550W.html",
+          "applies_to": {
+            "model": "DAGGER PRO 550W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "06a8d0ed372c4a5b",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "fingerprint": "35c6f85a81e8724d",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 301자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "4faae6498d636e72",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "6295bb4fd1636126",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "6fe3c699804ac53a",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "d30d720c414f2ca4",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "f6553158e40202c3",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "2f261525f6b87df1",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 178,
+      "page_id": 415,
+      "page_title": "FSP DAGGER PRO 650W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 746,
+      "wiki_revision_id": 746,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "DAGGER PRO 650W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "86b52a7d4ef335153799a9baf951cf51b1a1530d6664e4a6bfe01aff6fa001ca",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/en/product/DAGGERPRO650W.html",
+          "applies_to": {
+            "model": "DAGGER PRO 650W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 6,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "ec3db55b9a549ec1",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "fingerprint": "199a87bc982e5f67",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 301자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "fb1a80756d17cf3e",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "948385b121288741",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "978d3a605d831e29",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "a737734c962bde46",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "커넥터",
+          "severity": "medium",
+          "evidence": "권장 사양 connectors이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "b7cd5a970258c67e",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "ec2a4c258fa23a0a",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 179,
+      "page_id": 414,
+      "page_title": "FSP DAGGER PRO 750W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 745,
+      "wiki_revision_id": 745,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "DAGGER PRO 750W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "9abbd9b00aa81745a659b840feb02985fe90a3ce0f97bb94fe92f6066086e8d9",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/en/product/DAGGERPRO750W.html",
+          "applies_to": {
+            "model": "DAGGER PRO 750W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "fa71b9ccd5f61d6b",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_REPEATED_SKELETON",
+          "field": "body",
+          "severity": "medium",
+          "evidence": "같은 문장 골격 6건: #은 #에서 출시한 # 폼팩터의 정격 #W, # PLUS # 파워서플라이다.",
+          "recommended_action": "사양 나열 대신 제품별 특징을 조사해 다시 쓴다.",
+          "fingerprint": "4e859aecf2cb0fe0",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 330자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "19f763fcbd3fc424",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "920f9d3b1f76ecb8",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "65821f8ca590a198",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "7a609ac0067005d5",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "fe9c257610991b77",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 180,
+      "page_id": 398,
+      "page_title": "FSP DAGGER PRO ATX 3.0 850W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 826,
+      "wiki_revision_id": 826,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "DAGGER PRO ATX 3.0 850W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "837795aa8f8a26e72535431f5046ea6cd69b53116e3f4506ae0971c74a807bb6",
+        "facts_verified": false
+      },
+      "source_count": 2,
+      "sources": [
+        {
+          "source_id": "s1",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/kr/product/DAGGERPRO850W_GEN5.html",
+          "applies_to": {
+            "model": "DAGGER PRO ATX 3.0 850W"
+          },
+          "locator": "본문 근거"
+        },
+        {
+          "source_id": "fsp-dagger-pro850-gen5-japan-dim-20261106",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/jp/product/DAGGERPRO850W_GEN5.html",
+          "applies_to": {
+            "model": "DAGGER PRO ATX 3.0 850W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "e4b23315342b50cb",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 384자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "19b19e924692c358",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "8705be4de04f90f2",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 20+4핀 ×1, CPU 4+4핀 ×2, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×6, Molex ×2': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "88091a683ec50927",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "f0fc4ce112e93f4a",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 2건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "bdad8f872dc662a2",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 181,
+      "page_id": 420,
+      "page_title": "FSP DAGGER PRO ATX 3.1 750W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 751,
+      "wiki_revision_id": 751,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "DAGGER PRO ATX 3.1 750W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "42d1f155d1a6ca1a0e7a87ec3f0515fcf1a3146e99f8afd190dbd84f211d80be",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/en/product/DAGGERPRO750W_12V2X6.html",
+          "applies_to": {
+            "model": "DAGGER PRO ATX 3.1 750W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 8,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "25406bcfbfd239eb",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 346자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "95f2e0519e7a075e",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "7dd5ab34e7cdebac",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "00318ba657ae21ca",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_VALUE_NONSTANDARD",
+          "field": "커넥터",
+          "severity": "low",
+          "evidence": "'ATX 20+4핀 ×1, CPU 4+4핀 ×2, PCIe 6+2핀 ×4, 12V-2x6 ×1, SATA ×6, Molex ×2': 범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.",
+          "recommended_action": "표준 표기로 고칠 수 있는지 값과 조건을 확인한다.",
+          "fingerprint": "6f8e0bde76546367",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "8c50a019e940ced1",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
+    },
+    {
+      "index": 182,
+      "page_id": 418,
+      "page_title": "FSP SFX PRO 350W",
+      "category": "psu",
+      "template": "PSU",
+      "page_kind": "product_candidate",
+      "inventory_revision_id": 749,
+      "wiki_revision_id": 749,
+      "document_status": "production",
+      "status": "needs_correction",
+      "manufacturer": "FSP",
+      "model": "SFX PRO 350W",
+      "product_id": null,
+      "projection": {
+        "present": true,
+        "json_valid": true,
+        "contract_version": 1,
+        "product_schema_version": null,
+        "projection_valid": true,
+        "display_hash": "3e1fb24e8420e84458fa345d603cc3c880bd51dba29f494fdf5a639d98def7fc",
+        "facts_verified": false
+      },
+      "source_count": 1,
+      "sources": [
+        {
+          "source_id": "official",
+          "kind": "official",
+          "url": "https://www.fsplifestyle.com/en/product/SFXPro350W.html",
+          "applies_to": {
+            "model": "SFX PRO 350W"
+          },
+          "locator": "본문 근거"
+        }
+      ],
+      "field_count": 7,
+      "configuration_count": 0,
+      "sku_count": 0,
+      "revision_count": 0,
+      "unresolved_fields": [],
+      "issues": [
+        {
+          "code": "BODY_CITATION_MISSING",
+          "field": "body",
+          "severity": "low",
+          "evidence": "본문에 각주 참조 없음",
+          "recommended_action": "주요 주장에 각주를 연결한다.",
+          "fingerprint": "f7f19c8a4df9b9b5",
+          "source": "server_audit"
+        },
+        {
+          "code": "BODY_THIN",
+          "field": "body",
+          "severity": "info",
+          "evidence": "본문 302자",
+          "recommended_action": "길이는 참고 지표다. 제품별 내용이 있는지 확인한다.",
+          "fingerprint": "1a5074349d3d87e2",
+          "source": "server_audit"
+        },
+        {
+          "code": "IMAGE_MISSING",
+          "field": "사진",
+          "severity": "medium",
+          "evidence": "사진 칸이 비어 있음",
+          "recommended_action": "권리가 확인된 대표 이미지를 찾는다.",
+          "fingerprint": "49ab2bf0ad0fb2c8",
+          "source": "server_audit"
+        },
+        {
+          "code": "INFOBOX_FORMAT_NORMALIZABLE",
+          "field": "format",
+          "severity": "info",
+          "evidence": "대상 칸 ['80PLUS']",
+          "recommended_action": "다음 수정 때 표준 표기로 자동 정리된다.",
+          "fingerprint": "bd1d32937c8a55e8",
+          "source": "server_audit"
+        },
+        {
+          "code": "MISSING_RECOMMENDED_SPEC",
+          "field": "보증기간",
+          "severity": "medium",
+          "evidence": "권장 사양 warranty이 비어 있음",
+          "recommended_action": "모델별 출처가 있으면 채우고, 없으면 비워 둔다.",
+          "fingerprint": "5e5ac0b94e8dc936",
+          "source": "server_audit"
+        },
+        {
+          "code": "SOURCE_LOCATOR_PLACEHOLDER",
+          "field": "sources",
+          "severity": "low",
+          "evidence": "출처 1건의 위치가 구체적이지 않음",
+          "recommended_action": "출처 안의 표나 문단 위치를 구체적으로 적는다.",
+          "fingerprint": "36ecd0f3d087985c",
+          "source": "server_audit"
+        },
+        {
+          "code": "PRODUCT_ID_MISSING",
+          "field": "identity.product_id",
+          "severity": "medium",
+          "evidence": "현재 Product Record 필수 ID 없음",
+          "source": "client_schema_check"
+        }
+      ]
     }
   ],
   "read_errors": [],
@@ -6184,7 +7504,7 @@
       }
     ]
   },
-  "detail_count": 10,
+  "detail_count": 22,
   "status_counts": {},
   "source_evidence": "SFFWiki read-only audit_wiki_pages and get_wiki_product; get_wiki_page for unclassified"
 }

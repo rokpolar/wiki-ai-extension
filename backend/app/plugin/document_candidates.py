@@ -15,6 +15,7 @@ from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.plugin import store
 from app.plugin.drafts import content_hash
 from app.policy.validate import validate_draft
+from app.products.dimensions import axis_problem
 from app.products.format_contract import rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
 from app.products.normalize import canonical_product_id, identity_key
@@ -878,6 +879,18 @@ def validate(
         errors.extend(e)
         questions.extend(q)
         warnings.extend(w)
+        size = axis_problem(
+            category, {str(p.name).strip(): str(p.value).strip() for p in node.params}
+        )
+        if size:
+            before = old_boxes[0][0] if len(old_boxes) == 1 else None
+            kept = (
+                before is not None
+                and before.has("크기")
+                and (str(before.get("크기").value).strip() == size["value"])
+            )
+            target = errors if size["kind"] == "fixed_axis" and not kept else warnings
+            target.append(issue("dimension_axis_invalid", size["message"], field="크기"))
         if record and identity_key(title) not in {
             identity_key(record["model"]),
             identity_key(

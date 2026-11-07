@@ -14,7 +14,7 @@
 1. **중복 모델 검토:** `인텔 코어 Ultra7 270K Plus` (rev 175)와 `Intel Core Ultra 7 270K Plus` (rev 395)는 공식 Intel SKU 245692 / Core Ultra 7 270K Plus를 가리키는 것으로 판단된다. 24코어·24스레드, P-코어 기본 3.7 GHz, 최대 5.5 GHz, L3 36 MB가 같다. 구문서의 '125-250W'는 별도 제품이 아니라 기본 전력 125 W와 최대 터보 전력 250 W를 하나로 표현한 것이다. 영문 문서를 기준 문서로 권장하되, 구문서는 고유 서술·사진 출처 검토 및 적절한 편집 절차 후 리다이렉트 후보로 처리한다. **실제 병합/리다이렉트는 하지 않았다.**
 2. **14개 Backfill 대상 파싱 테스트:** `dry_run_infobox_migration` 14회, 해당 리비전별 검사 완료, 쓰기 없음. 주의: 자동으로 파싱한 치수의 W/D/H 축은 `확인 필요`로 기록되며 모델별 조건/버전을 확인하기 전에는 제품 사양으로 확정하지 않는다.
 3. **저장된 기존 Record 재발견:** `FormD T1 V2.1` (`case:formd:t1-v2-1`)과 ZOTAC RTX 4080 SUPER Trinity Black (`gpu:zotac:geforce-rtx-4080-super-trinity-black-edition-16gb`)에는 기존 Product Record가 이미 있다. 둘 다 `record_saved`, private Draft는 0건. `normalize_product_record` 재검증에 오류는 없고 필요한 선택 항목은 누락으로 남아 있다. 같은 제품에 대한 새 Record나 중복 Product ID를 생성하지 말 것.
-4. **302개 Product ID 보완 대상 대조:** 총 **270/302개**를 조회했다. **263개는 기존 게시 이력에서 고유 Product ID를 확인**했다. 그중 **262개는 게시·위키·조사 기준 리비전까지 일치**하고, 1개는 게시 이력 revision 불일치로 별도 검토가 필요하다. 나머지 7개는 Product Record/게시 이력 간 서로 다른 ID가 확인되어 수동 검토 상태다. 미조회 32건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
+4. **302개 Product ID 보완 대상 대조:** 총 **302/302개**를 조회했다. **295개는 기존 게시 이력에서 고유 Product ID를 확인**했다. 그중 **294개는 게시·위키·조사 기준 리비전까지 일치**하고, 1개는 게시 이력 revision 불일치로 별도 검토가 필요하다. 나머지 7개는 Product Record/게시 이력 간 서로 다른 ID가 확인되어 수동 검토 상태다. 미조회 0건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
 
 ## 중대한 조건/불일치
 
@@ -31,14 +31,14 @@
 
 - `PRODUCT_ID_MISSING`은 **위키 인포박스의 정규화 JSON 투영 내부에 ID가 없다는 사실**을 가리킨다. 서버의 다른 저장소에 Product ID가 전혀 없다는 뜻은 아니다.
 - `backend/app/products/wiki_record.py`의 읽기 경로는 유효한 투영의 `identity`와 호출자 identity를 조합하므로, 투영에 없는 `product_id`를 별도 게시 이력에서 자동 복구하지 않는다. `backend/app/plugin/workflow.py`의 `get_product_draft_status`는 `document_publications`을 조회한다.
-- 270개 검사에서 서로 다른 기존 Product ID를 총 263개 확인했다. 이 중 262개는 현재 위키·게시 이력·조사 기준 리비전이 일치한다. 205번 Intel Core i5-12400F는 위키 revision 393 / 마지막 게시 이력 revision 386으로 다르므로 수동 revision 정합성 검토가 필요하다. 140번 ASUS Z890-I 및 175번 Fractal Terra는 두 ID 계보의 충돌로 수동 대조 상태다. GIGABYTE 메인보드 6건의 버전 범위 경고도 유지된다. 이번 배치에서 LIAN LI A3-mATX/A4-H2O, MSI MPG B850I EDGE TI, NVIDIA RTX A4000, Phanteks T30-120의 ID 이중 계보 5건과 SSUPD MESHROOM D 버전 범위 경고를 추가로 확인했다. Intel i3-12100/12100F, i5-12400/12400F/12500/12600K/12600KF, i7-12700K/12700KF 및 i9-12900K/12900KF/12900KS에는 게시 이력과 별도의 기존 비공개 Draft가 있다. Intel i9 5개 문서가 같은 공식 지원 URL을 사용하는 문제는 모델별 근거 적합성 추가 검토 대상이다.
-- 미조회 32건과 수동 검토 8건(ID 이중 계보 7건, 게시 이력 revision 불일치 1건)은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
+- 302개 검사에서 서로 다른 기존 Product ID를 총 295개 확인했다. 이 중 294개는 현재 위키·게시 이력·조사 기준 리비전이 일치한다. 205번 Intel Core i5-12400F는 위키 revision 393 / 마지막 게시 이력 revision 386으로 다르므로 수동 revision 정합성 검토가 필요하다. 140번 ASUS Z890-I 및 175번 Fractal Terra는 두 ID 계보의 충돌로 수동 대조 상태다. GIGABYTE 메인보드 6건의 버전 범위 경고도 유지된다. 이번 배치에서 LIAN LI A3-mATX/A4-H2O, MSI MPG B850I EDGE TI, NVIDIA RTX A4000, Phanteks T30-120의 ID 이중 계보 5건과 SSUPD MESHROOM D 버전 범위 경고를 추가로 확인했다. Intel i3-12100/12100F, i5-12400/12400F/12500/12600K/12600KF, i7-12700K/12700KF 및 i9-12900K/12900KF/12900KS에는 게시 이력과 별도의 기존 비공개 Draft가 있다. Intel i9 5개 문서가 같은 공식 지원 URL을 사용하는 문제는 모델별 근거 적합성 추가 검토 대상이다.
+- 미조회 0건과 수동 검토 8건(ID 이중 계보 7건, 게시 이력 revision 불일치 1건)은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
 
-## 다음 체크포인트
+## 대조 완료 후 후속 체크포인트
 
 - 14개 대상의 작업 큐: [queue.json](queue.json). 단순 파싱과 전체 사실 검증을 구분한다.
-- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 270건 조회(그룹 1~13 및 그룹 14 첫 10건), 기존 ID 확인 263건(그중 리비전 일치 262건, 불일치 1건), ID 이중 계보 7건, 미조회 32건.
-- 이어서 `product-id-queue.json` 그룹 14의 남은 queue index **271–280** (`SSUPD Meshlicious`부터) 조회 후 그룹 15로 계속한다. 예외 항목 `ASUS ROG STRIX Z890-I GAMING WIFI` (queue 140), `Fractal Terra` (queue 175)의 ID 충돌 및 `Intel Core i5-12400F` (queue 205)의 revision 불일치 검토 전 자동 적용 금지.
+- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 전체 302건 조회(그룹 1~16 전체), 기존 ID 확인 295건(그중 리비전 일치 294건, 불일치 1건), ID 이중 계보 7건, 미조회 0건.
+- 302건의 Product ID 대조는 완료했다. 다음 단계는 `product-id-queue.json`의 ID 이중 계보 7건(140·175·245·246·257·261·269), 게시 revision 불일치 1건(205)을 개별 정합성 검토하는 것이다. 이후 모델/리비전/출처 검증과 14개 프로젝션 누락 대상 Backfill 계획을 확정한다. 검토 전 자동 적용 금지.
 - 새 제품 Record를 생성하기 전 해당 제목의 `get_product_draft_status` 및 `find_matching_product_page` 확인. 검증된 ID를 사용할 때도 최신 문서 revision을 다시 읽고 출처 충돌을 확인한다.
 - 이 단계에서는 모든 위키 쓰기를 보류한다. 게시 가능한 개별 수정안을 만들 경우 준비→검증→제출 절차와 사용자/호스트 승인 규칙을 따른다.
 
@@ -188,9 +188,41 @@
 - 서버 읽기 전용 audit run `audit-20261107T023035Z-86a06685`, `writes=none`. **10/10** 현재 위키 revision = 조사 manifest revision. 이미지·출처·권장 사양 등의 품질 경고는 남아 있다.
 - 그룹 14는 **부분 완료 10/20**, 남은 271~280번은 미조회. 신규 ID 생성, Product Record 저장, Draft 생성, 위키 쓰기는 없었다.
 
-## 이번 실행의 누적 체크포인트
+## 270건 시점의 중간 체크포인트 (작업 이력)
 
 - 누적 **270/302 (89.40%)**, 기존 게시 ID 고유 확인 **263건** (게시 이력 revision까지 일치 **262건**, revision 불일치 보류 **1건**), ID 이중 계보 수동 검토 **7건** (기존 140·175 + 신규 245·246·257·261·269), 미조회 **32건**.
 - 앞선 `Intel Core i5-12400F` queue 205의 위키 393 / 게시 386 불일치는 계속 보류한다.
 - 다음 시작 문서: `SSUPD Meshlicious` (queue 271). 그룹 14 남은 10건 이후 그룹 15 (281~300) 및 그룹 16 (301~302) 진행 가능.
 - 이 기록은 `SOURCE_AND_IDENTITY_PREFLIGHT` 점검이며, 실제 정규화 JSON 투영 Backfill이나 제조사 사양 검증 완료를 의미하지 않는다. 위키·Record·Draft 변경 **0건**.
+
+## Product ID 그룹 14 잔여 결과 — queue 271~280 (그룹 14 최종 20/20)
+
+- 검사 범위: `SSUPD Meshlicious`부터 `SilverStone Extreme 650Rz Gold`까지 10건(케이스 1, PSU 9). 전부 `get_product_draft_status(wiki_title=...)`에 정상 게시 영수증과 고유 Product ID가 존재하며, 게시 revision = 현재 위키 revision = 기존 manifest revision.
+- 서버 audit `audit-20261107T024803Z-1f2b0901`, `writes=none`. 새 ID 충돌 또는 revision mismatch 0건.
+- `SilverStone Extreme 1000Rz Platinum` (queue 277, rev 802)에 `INTERNAL_NOTE_EXPOSED` 경고가 있다. 공개 본문에 작성 메모/지시문의 잔존 가능성이 있어 편집 검토가 필요하다. 감사 근거 문장 전문은 기록에 재복제하지 않는다.
+- `SilverStone Extreme 500 Bronze` (queue 278)은 동일 제조사의 비교표 출처를 다른 모델과 공유하는 `SOURCE_SHARED_ACROSS_MODELS` 대상이다. 모델 고유 제품 페이지와 출처 적용 범위를 개별 대조해야 한다.
+- 앞선 261~270의 조사 결과와 합산하여 그룹 14는 **20/20 완료**, 그룹 전체에서 기존 게시 ID 정상 확인 18건, 저장 Record/게시 ID 충돌 2건(261, 269).
+
+## Product ID 그룹 15 결과 — queue 281~300 (20/20)
+
+- 검사 범위: `SilverStone Extreme 850R Platinum`부터 `Thermaltake Toughpower SFX Platinum 1000W`까지 20건(PSU 19, CPU 쿨러 1). **20/20** 기존 게시 이력에서 서로 다른 Product ID를 확인했고, 현재 위키 revision = 최종 게시 revision = 전체 조사 manifest revision. 새 ID 충돌/리비전 불일치 0건.
+- `INTERNAL_NOTE_EXPOSED`: `SilverStone Extreme 850R Platinum` (queue 281, rev 769)에 작성 과정 메모/지시문 공개 가능성 경고(중간 심각도). 실제 본문 수정 없이 수동 편집 검토로 분류했다. 그룹 14의 queue 277과 합쳐 이번 잔여 32건에서 총 2건.
+- `VERSION_SCOPE_UNCLEAR`: `SilverStone ST30SF` (queue 282, rev 768)의 초기형/V2 서술 및 `SilverStone ST45SF` (queue 283, rev 766)의 V3/리비전 서술과 정규화 `revisions` 배열이 일치하지 않을 수 있다. 모델/리비전별 사양을 독립 확인하고 기록할 것.
+- `SOURCE_SHARED_ACROSS_MODELS`: queue 278, 281, 282, 283, 284, 286, 287, 288, 289, 290의 총 **10개 SilverStone 모델**에서 `https://www.silverstonetek.com/tw/page/PSU-comparison` 공통 사용이 감지되었다(271~290번 묶음 서버 재확인). 공유 출처 자체만으로 오류라고 단정하지 않고 모델별 사실의 적용 가능성을 검증한다.
+- 읽기 전용 audit `audit-20261107T024815Z-c0683765` (281~290) 및 `audit-20261107T024828Z-ae735dac` (291~300), 복합 점검 `audit-20261107T024849Z-0a78fe2d` (271~290). 모두 `writes=none`. 이미지/본문 인용/소스 locator/권장 사양의 구조 품질 경고도 다수 남아 있다.
+- 기존 정상 ID 복구는 실제 인포박스 투영 ID Backfill을 의미하지 않는다. 모든 검사는 `AUDIT_ONLY`다.
+
+## Product ID 그룹 16 결과 — queue 301~302 (2/2)
+
+- `Thermaltake Toughpower SFX Platinum 750W` (queue 301, revision 759) 및 `Thermaltake Toughpower SFX Platinum 850W` (queue 302, revision 760): 두 문서 모두 기존 게시 이력에서 고유 Product ID 확인. 현재/게시/manifest revision 일치. 신규 ID 충돌 없음.
+- 읽기 전용 서버 audit `audit-20261107T024841Z-5c0d4ea3`, `writes=none`. 두 문서는 이미지 미설정·출처 위치 포괄 표기 등의 품질 개선 대상으로 남아 있다.
+
+## Product ID 전체 대조 최종 체크포인트 — 302/302
+
+- **조회 범위 완료: 302/302 (100%)**, 그룹 1~16 모두 `preflight_complete`, 남은 미조회 0건.
+- 기존 게시 Product ID **295건** 확인, 중복 없이 모두 고유. 그중 **294건**은 현재 MediaWiki revision, 기존 게시 영수증 revision, 최초 조사 manifest revision이 일치한다.
+- **미해결 정체성/이력 예외 8건:** ID 이중 계보 7건 (queue 140 ASUS ROG STRIX Z890-I; 175 Fractal Terra; 245 LIAN LI A3-mATX; 246 LIAN LI A4-H2O; 257 MSI MPG B850I 엣지 TI WIFI; 261 NVIDIA RTX A4000 D6 16GB; 269 Phanteks T30-120) 및 게시 이력 revision 불일치 1건 (queue 205 Intel Core i5-12400F: 위키 rev 393 vs 게시 rev 386).
+- **별도 품질·근거 검토**: 일부 GIGABYTE 메인보드·SSUPD MESHROOM D·SilverStone ST30SF/ST45SF의 모델 리비전 구분, 여러 Intel i9 및 SilverStone PSU의 모델 간 공유 출처, 2건의 `INTERNAL_NOTE_EXPOSED` 경고. 이는 위의 8건과 중첩될 수 있으며 Product ID 충돌과 구분한다.
+- 권고 작업 순서: (1) 8건 ID/게시 이력 정합성 검토 및 canonical ID 결정; (2) 버전·SKU·출처 유효성 대조; (3) 권리 확인 후 이미지·본문·인포박스 품질 보완; (4) 재조회 및 revision guard 후 별도 승인 절차로 필요한 투영 Backfill/문서 수정.
+- **주의**: 이 완료 선언은 기존 345개 전체 문서의 **구조 전수조사 완료**와 별개로, 그 결과 발생한 **302개 Product ID 대조 큐의 조회 완료**를 뜻한다. 실제 위키의 정규화 투영 `product_id` 보완, 14개 누락 프로젝션 Backfill, 제조사 사양의 독립 사실 검증, 비공개 Draft 수정 및 공개 게시가 완료됐다는 의미는 아니다.
+- 전 과정 SFFWiki 문서 저장/게시, Product Record 생성/변경, Draft 저장, 이미지 업로드, 리다이렉트는 모두 **0건**. GitHub 조사 큐·요약 문서만 커밋함.

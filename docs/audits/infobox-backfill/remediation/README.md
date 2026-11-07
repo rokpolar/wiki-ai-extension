@@ -14,7 +14,7 @@
 1. **중복 모델 검토:** `인텔 코어 Ultra7 270K Plus` (rev 175)와 `Intel Core Ultra 7 270K Plus` (rev 395)는 공식 Intel SKU 245692 / Core Ultra 7 270K Plus를 가리키는 것으로 판단된다. 24코어·24스레드, P-코어 기본 3.7 GHz, 최대 5.5 GHz, L3 36 MB가 같다. 구문서의 '125-250W'는 별도 제품이 아니라 기본 전력 125 W와 최대 터보 전력 250 W를 하나로 표현한 것이다. 영문 문서를 기준 문서로 권장하되, 구문서는 고유 서술·사진 출처 검토 및 적절한 편집 절차 후 리다이렉트 후보로 처리한다. **실제 병합/리다이렉트는 하지 않았다.**
 2. **14개 Backfill 대상 파싱 테스트:** `dry_run_infobox_migration` 14회, 해당 리비전별 검사 완료, 쓰기 없음. 주의: 자동으로 파싱한 치수의 W/D/H 축은 `확인 필요`로 기록되며 모델별 조건/버전을 확인하기 전에는 제품 사양으로 확정하지 않는다.
 3. **저장된 기존 Record 재발견:** `FormD T1 V2.1` (`case:formd:t1-v2-1`)과 ZOTAC RTX 4080 SUPER Trinity Black (`gpu:zotac:geforce-rtx-4080-super-trinity-black-edition-16gb`)에는 기존 Product Record가 이미 있다. 둘 다 `record_saved`, private Draft는 0건. `normalize_product_record` 재검증에 오류는 없고 필요한 선택 항목은 누락으로 남아 있다. 같은 제품에 대한 새 Record나 중복 Product ID를 생성하지 말 것.
-4. **302개 Product ID 보완 대상 대조:** 총 **240/302개**를 조회했다. **238개는 기존 게시 이력에서 고유 Product ID를 확인**했다. 그중 **237개는 게시·위키·조사 기준 리비전까지 일치**하고, 1개는 게시 이력 revision 불일치로 별도 검토가 필요하다. 나머지 2개는 Product Record/게시 이력 간 서로 다른 ID가 확인되어 수동 검토 상태다. 미조회 62건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
+4. **302개 Product ID 보완 대상 대조:** 총 **270/302개**를 조회했다. **263개는 기존 게시 이력에서 고유 Product ID를 확인**했다. 그중 **262개는 게시·위키·조사 기준 리비전까지 일치**하고, 1개는 게시 이력 revision 불일치로 별도 검토가 필요하다. 나머지 7개는 Product Record/게시 이력 간 서로 다른 ID가 확인되어 수동 검토 상태다. 미조회 32건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
 
 ## 중대한 조건/불일치
 
@@ -31,14 +31,14 @@
 
 - `PRODUCT_ID_MISSING`은 **위키 인포박스의 정규화 JSON 투영 내부에 ID가 없다는 사실**을 가리킨다. 서버의 다른 저장소에 Product ID가 전혀 없다는 뜻은 아니다.
 - `backend/app/products/wiki_record.py`의 읽기 경로는 유효한 투영의 `identity`와 호출자 identity를 조합하므로, 투영에 없는 `product_id`를 별도 게시 이력에서 자동 복구하지 않는다. `backend/app/plugin/workflow.py`의 `get_product_draft_status`는 `document_publications`을 조회한다.
-- 240개 검사에서 서로 다른 기존 Product ID를 총 238개 확인했다. 이 중 237개는 현재 위키·게시 이력·조사 기준 리비전이 일치한다. 205번 Intel Core i5-12400F는 위키 revision 393 / 마지막 게시 이력 revision 386으로 다르므로 수동 revision 정합성 검토가 필요하다. 140번 ASUS Z890-I 및 175번 Fractal Terra는 두 ID 계보의 충돌로 수동 대조 상태다. GIGABYTE 메인보드 6건의 버전 범위 경고도 유지된다. Intel i3-12100/12100F, i5-12400/12400F/12500/12600K/12600KF, i7-12700K/12700KF 및 i9-12900K/12900KF/12900KS에는 게시 이력과 별도의 기존 비공개 Draft가 있다. Intel i9 5개 문서가 같은 공식 지원 URL을 사용하는 문제는 모델별 근거 적합성 추가 검토 대상이다.
-- 미조회 62건과 수동 검토 3건(ID 이중 계보 2건, 게시 이력 revision 불일치 1건)은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
+- 270개 검사에서 서로 다른 기존 Product ID를 총 263개 확인했다. 이 중 262개는 현재 위키·게시 이력·조사 기준 리비전이 일치한다. 205번 Intel Core i5-12400F는 위키 revision 393 / 마지막 게시 이력 revision 386으로 다르므로 수동 revision 정합성 검토가 필요하다. 140번 ASUS Z890-I 및 175번 Fractal Terra는 두 ID 계보의 충돌로 수동 대조 상태다. GIGABYTE 메인보드 6건의 버전 범위 경고도 유지된다. 이번 배치에서 LIAN LI A3-mATX/A4-H2O, MSI MPG B850I EDGE TI, NVIDIA RTX A4000, Phanteks T30-120의 ID 이중 계보 5건과 SSUPD MESHROOM D 버전 범위 경고를 추가로 확인했다. Intel i3-12100/12100F, i5-12400/12400F/12500/12600K/12600KF, i7-12700K/12700KF 및 i9-12900K/12900KF/12900KS에는 게시 이력과 별도의 기존 비공개 Draft가 있다. Intel i9 5개 문서가 같은 공식 지원 URL을 사용하는 문제는 모델별 근거 적합성 추가 검토 대상이다.
+- 미조회 32건과 수동 검토 8건(ID 이중 계보 7건, 게시 이력 revision 불일치 1건)은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
 
 ## 다음 체크포인트
 
 - 14개 대상의 작업 큐: [queue.json](queue.json). 단순 파싱과 전체 사실 검증을 구분한다.
-- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 240건 조회(그룹 1~12), 기존 ID 확인 238건(그중 리비전 일치 237건, 불일치 1건), ID 이중 계보 2건, 미조회 62건.
-- 이어서 `product-id-queue.json` 그룹 13, queue index **241–260** (`Intel Core i9-14900K`부터) 조회. 예외 항목 `ASUS ROG STRIX Z890-I GAMING WIFI` (queue 140), `Fractal Terra` (queue 175)의 ID 충돌 및 `Intel Core i5-12400F` (queue 205)의 revision 불일치 검토 전 자동 적용 금지.
+- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 270건 조회(그룹 1~13 및 그룹 14 첫 10건), 기존 ID 확인 263건(그중 리비전 일치 262건, 불일치 1건), ID 이중 계보 7건, 미조회 32건.
+- 이어서 `product-id-queue.json` 그룹 14의 남은 queue index **271–280** (`SSUPD Meshlicious`부터) 조회 후 그룹 15로 계속한다. 예외 항목 `ASUS ROG STRIX Z890-I GAMING WIFI` (queue 140), `Fractal Terra` (queue 175)의 ID 충돌 및 `Intel Core i5-12400F` (queue 205)의 revision 불일치 검토 전 자동 적용 금지.
 - 새 제품 Record를 생성하기 전 해당 제목의 `get_product_draft_status` 및 `find_matching_product_page` 확인. 검증된 ID를 사용할 때도 최신 문서 revision을 다시 읽고 출처 충돌을 확인한다.
 - 이 단계에서는 모든 위키 쓰기를 보류한다. 게시 가능한 개별 수정안을 만들 경우 준비→검증→제출 절차와 사용자/호스트 승인 규칙을 따른다.
 
@@ -163,3 +163,34 @@
 - 서버 읽기 전용 audit: `audit-20261107T022028Z-cda61268` (221~230번), `audit-20261107T022037Z-36b9d9df` (231~240번), 모두 `writes=none`.
 - 누적 진행: **240/302 (79.47%)** 조회, 고유 게시 ID 확인 **238건**(위키·게시 리비전 일치 **237건**, revision 수동 검토 **1건**), ID 두 계보 충돌 검토 **2건** (queue 140 ASUS Z890-I, queue 175 Fractal Terra), 미조회 **62건**. 다음은 그룹 13 `queue index 241–260`, 시작 `Intel Core i9-14900K`.
 - 이번 단계는 `SOURCE_AND_IDENTITY_PREFLIGHT`이며 실제 위키 편집·공개 게시·Product Record 저장·기존 Draft 수정·이미지 업로드·투영 Backfill은 **0건**. 제품 사양과 출처 사실의 독립 검증이 완료된 것은 아님.
+
+## Product ID 그룹 13 결과 — queue 241~260
+
+- 검사 범위: `Intel Core i9-14900K`부터 `MSI MPG Z890I EDGE TI WIFI`까지 20건 (Intel CPU 3, 모니터 1, 케이스 2, PSU 6, GPU 1, 메인보드 7).
+- **17/20**: 기존 `get_product_draft_status(wiki_title=...)` 게시 이력에서 고유 Product ID 확인. 이번 배치의 확인 ID는 기존 238개 ID 및 서로 중복되지 않음. 위키 최신 revision = 게시 이력 revision = 이전 전수조사 manifest revision.
+- **3건 보류:** `LIAN LI A3-mATX` (245, rev 812), `LIAN LI A4-H2O` (246, rev 814), `MSI MPG B850I 엣지 TI WIFI` (257, rev 595). 각 제목 조회 결과는 `ambiguous`. 개별 Product ID를 직접 조회하여 기존 *saved Record*와 기존 *published receipt*가 서로 다른 ID를 사용함을 확인했다.
+  - **245:** `case:lian-li:a3-matx` (Record hash `a682ad4c53d065341a3188becb0513347fc92a56f431a2ad7d0bef31bc23bf20`), `case:lianli:a3matx` (게시 `sub_1b4d4cf6e35a4d14`, rev 812).
+  - **246:** `case:lian-li:a4-h2o` (Record hash `f246582632288003b5484915d9af736b7bc3dbdfc3544456809fce8cd619d68a`), `case:lianli:a4h2o` (게시 `sub_6450d9b94eb74d79`, rev 814).
+  - **257:** `motherboard:msi:mpg-b850i-edge-ti-wifi` (Record hash `1f9e2edf740d246c109ed181d0db2f71417d09d8d930710622fc063bafb6488d`), `motherboard:msi:mpgb850i엣지tiwifi` (게시 `sub_2c2e576fb0eb4020`, rev 595).
+- 해당 Record는 각각 제조사 출처 링크를 포함하지만, 곧바로 ID 간 병합이나 Record 자동 이전을 허용하지 않는다. 두 ID를 포함한 상세 증거와 재검토 요구사항은 `product-id-queue.json`의 각 `conflict.candidates`에 보존했다.
+- 서버 `audit_wiki_pages`는 **20/20** 현재 위키 revision = 기존 조사 manifest revision이고 `identity` 검사 `ok`. 서버 인포박스 identity 정상과 별도 저장소의 ID 이중 계보는 독립 문제다.
+- 읽기 전용 audit run: `audit-20261107T023009Z-d946f901` (241~250), `audit-20261107T023022Z-bd266c4a` (251~260). 둘 다 `writes=none`. 이미지 누락, 출처 위치 포괄 표기, 본문 인용 부족 및 일부 이미지 권리 검토 필요 등의 기존 품질 이슈도 존재.
+- 이번 20건에 대해 새로운 Record 생성, wiki/backfill 쓰기, 병합/게시, 이미지 업로드 **0건**.
+
+## Product ID 그룹 14 부분 결과 — queue 261~270 (10/20)
+
+- 검사 범위: `NVIDIA RTX A4000 D6 16GB`부터 `SSUPD MESHROOM D`까지 10건 (GPU 3, PSU 5, 팬 1, 케이스 1).
+- **8/10** 게시 이력에서 고유 Product ID 확인. 기존 확인 ID와 중복 없으며 현재 위키 revision = 게시 이력 revision = 조사 manifest revision.
+- **2건 보류:** `NVIDIA RTX A4000 D6 16GB` (261, rev 821), `Phanteks T30-120` (269, rev 816). 제목 조회 시 각각 `ambiguous` 반환. ID별 직접 조회로 한 ID에 saved Record, 다른 ID에 해당 문서 게시 이력이 존재함을 확인했다.
+  - **261:** `gpu:nvidia:rtx-a4000-16gb` (Record hash `307aa57e63a5091b5518ecff20f4da43a6abadc756c36c4f6ee649e2bd977d97`), `gpu:nvidia:rtxa4000d616gb` (게시 `sub_7c851b63476c42d3`, rev 821).
+  - **269:** `fan:phanteks:t30-120` (Record hash `dd3686d8e5d5bdcd0cb3d596e68ca2baf89c8dec92a17292767c233c36805949`), `fan:phanteks:t30120` (게시 `sub_1933df8227754cdf`, rev 816).
+- **SSUPD MESHROOM D** (270, rev 815): 게시 Product ID `case:ssupd:meshroomd` 및 리비전은 일치하지만, `VERSION_SCOPE_UNCLEAR` 경고가 있다. 본문의 '리비전'·'초기형' 서술에 대응하는 정규화 `revisions` 배열이 비어 있으므로 제품 하드웨어 리비전 구분을 검토해야 한다.
+- 서버 읽기 전용 audit run `audit-20261107T023035Z-86a06685`, `writes=none`. **10/10** 현재 위키 revision = 조사 manifest revision. 이미지·출처·권장 사양 등의 품질 경고는 남아 있다.
+- 그룹 14는 **부분 완료 10/20**, 남은 271~280번은 미조회. 신규 ID 생성, Product Record 저장, Draft 생성, 위키 쓰기는 없었다.
+
+## 이번 실행의 누적 체크포인트
+
+- 누적 **270/302 (89.40%)**, 기존 게시 ID 고유 확인 **263건** (게시 이력 revision까지 일치 **262건**, revision 불일치 보류 **1건**), ID 이중 계보 수동 검토 **7건** (기존 140·175 + 신규 245·246·257·261·269), 미조회 **32건**.
+- 앞선 `Intel Core i5-12400F` queue 205의 위키 393 / 게시 386 불일치는 계속 보류한다.
+- 다음 시작 문서: `SSUPD Meshlicious` (queue 271). 그룹 14 남은 10건 이후 그룹 15 (281~300) 및 그룹 16 (301~302) 진행 가능.
+- 이 기록은 `SOURCE_AND_IDENTITY_PREFLIGHT` 점검이며, 실제 정규화 JSON 투영 Backfill이나 제조사 사양 검증 완료를 의미하지 않는다. 위키·Record·Draft 변경 **0건**.

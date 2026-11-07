@@ -73,6 +73,25 @@
       "case_doc": "docs/audits/infobox-backfill/remediation/nvidia-rtx-a4000-official-power-conflict.md",
       "status": "blocking_unresolved",
       "do_not_assume_wiki_error": true
+    },
+    "copy_approval": {
+      "date": "2026-11-07",
+      "approved_indices": [
+        140,
+        175,
+        245,
+        246,
+        257,
+        269
+      ],
+      "blocked_index": 261,
+      "scope": "isolated_sqlite_backup_copy_only",
+      "audit_run": "audit-20261107T072054Z-c02cf6ce",
+      "matched_current_wiki_revisions": 7,
+      "matched_record_hashes": 7,
+      "active_drafts": 0,
+      "sqlite_copy_run_executed": false,
+      "operational_record_writes": 0
     }
   },
   "mappings": [
@@ -120,7 +139,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 175,
@@ -164,7 +185,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 245,
@@ -214,7 +237,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 246,
@@ -258,7 +283,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 257,
@@ -303,7 +330,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 261,
@@ -353,7 +382,9 @@
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
       },
-      "record_write_blocker": "NVIDIA board_power 140W versus 160W unresolved across NVIDIA official documents; candidate status blocked_official_source_conflict"
+      "record_write_blocker": "NVIDIA board_power 140W versus 160W unresolved across NVIDIA official documents; candidate status blocked_official_source_conflict",
+      "copy_review_status": "blocked_official_source_conflict",
+      "approved_for_backup_copy": false
     },
     {
       "queue_index": 269,
@@ -398,7 +429,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     }
   ],
   "image_only_revision_exception": {
@@ -422,6 +455,8 @@
     "sffwiki_edits": 0,
     "product_id_alias_db_writes": 0,
     "github_documentation_only": true,
-    "normalize_product_record_dry_runs": 7
+    "normalize_product_record_dry_runs": 7,
+    "six_records_source_approved_for_copy_only": 6,
+    "one_official_conflict_blocked": 1
   }
 }

@@ -42,10 +42,9 @@ def _covered_by_optional_source_conflict(proposed, field, previous):
     """Allow a disputed optional value to move into explicit conflict evidence."""
     sources = {source.get("source_id") for source in proposed.get("sources") or []}
     for conflict in proposed.get("source_conflicts") or []:
-        if (
-            conflict.get("severity") != "optional"
-            or conflict.get("field", "").removeprefix("$.") not in (field, field.removeprefix("fields."))
-        ):
+        if conflict.get("severity") != "optional" or conflict.get("field", "").removeprefix(
+            "$."
+        ) not in (field, field.removeprefix("fields.")):
             continue
         alternatives = conflict.get("alternatives") or []
         distinct = {
@@ -58,9 +57,7 @@ def _covered_by_optional_source_conflict(proposed, field, previous):
         if not any(_fact(item) == _fact(previous) for item in alternatives):
             continue
         if not all(
-            isinstance(item, dict)
-            and item.get("source_ids")
-            and set(item["source_ids"]) <= sources
+            isinstance(item, dict) and item.get("source_ids") and set(item["source_ids"]) <= sources
             for item in alternatives
         ):
             continue
@@ -389,10 +386,7 @@ def migrate_backup_copy(
     if (
         not selected
         or not selected <= known
-        or (
-            selected_queue_indices is not None
-            and len(selected) != len(selected_queue_indices)
-        )
+        or (selected_queue_indices is not None and len(selected) != len(selected_queue_indices))
     ):
         raise ValueError("invalid_migration_selection")
     mappings = [m for m in all_mappings if m["queue_index"] in selected]

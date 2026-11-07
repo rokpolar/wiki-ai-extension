@@ -1807,7 +1807,7 @@
             "value": "mini_itx",
             "condition": "170 × 170 mm",
             "source_ids": [
-              "official-mpgb850itiwifi"
+              "s1"
             ]
           },
           "dimensions": {
@@ -1824,7 +1824,7 @@
           "vrm": {
             "value": "8+2+1 페이즈 (VCore 8×90A SPS)",
             "source_ids": [
-              "official-mpgb850itiwifi"
+              "msi-b850i-edge-ti-overview-20261013"
             ]
           },
           "m2_slots": {
@@ -1895,7 +1895,7 @@
             "url": "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
             "checked_at": "2026-11-01",
             "applies_to": {
-              "model": "MPG B850I EDGE TI WIFI"
+              "model": "MPG B850I 엣지 TI WIFI"
             },
             "locator": "본문 근거"
           }
@@ -1986,7 +1986,8 @@
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
         "Verify official facts, source scope and equivalent configurations before approving.",
-        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration.",
+        "Retained live Korean-title provenance source scope; canonical form-factor uses original MSI spec source s1 and VRM uses manufacturer overview source. Avoid converting original wiki source applies_to in place."
       ],
       "diff_fields": [
         "form_factor",
@@ -2007,7 +2008,8 @@
           "Official name MPG B850I EDGE TI WIFI",
           "2 DDR5 DIMM, maximum 128GB, 170 x 170mm Mini-ITX",
           "M.2_1 5.0 x4 for Ryzen 7000/9000 and 4.0 x4 for Ryzen 8000",
-          "M.2_2 4.0 x4 chipset slot"
+          "M.2_2 4.0 x4 chipset slot",
+          "Existing wiki source applies_to.model is retained verbatim as historical provenance instead of rewriting it to the canonical model."
         ],
         "reference_urls": [
           "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
@@ -2269,7 +2271,7 @@
             "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
             "checked_at": "2026-11-06",
             "applies_to": {
-              "model": "RTX A4000"
+              "model": "RTX A4000 D6 16GB"
             },
             "locator": "본문 근거"
           }
@@ -2514,7 +2516,8 @@
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
         "Verify official facts, source scope and equivalent configurations before approving.",
-        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration.",
+        "Preserved the live wiki's RTX A4000 D6 16GB source scope as historical evidence while keeping the canonical RTX A4000 model and manufacturer-sourced core facts."
       ],
       "diff_fields": [
         "chipset_vendor",
@@ -2549,7 +2552,8 @@
         "verified": [
           "Official name NVIDIA RTX A4000",
           "NVIDIA maximum total board power 140 W (not live wiki 160 W)",
-          "16 GB GDDR6 with ECC, 6144 CUDA cores, PCIe 4.0 x16, single slot"
+          "16 GB GDDR6 with ECC, 6144 CUDA cores, PCIe 4.0 x16, single slot",
+          "Existing wiki source applies_to.model is retained verbatim as historical provenance instead of rewriting it to the canonical model."
         ],
         "reference_urls": [
           "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
@@ -3142,6 +3146,14 @@
       "source_grounded_field_differences": 32,
       "unresolved_value_discrepancy": "RTX A4000 board_power 140W manufacturer versus 160W live wiki",
       "review_status_transition": "none; all pending official fact review before copy migration"
+    },
+    "original_wiki_source_scope_preservation": {
+      "queue_indices": [
+        257,
+        261
+      ],
+      "legacy_source_scope_preserved": true,
+      "canonical_references_repointed_to_existing_manufacturer_sources": true
     }
   }
 }

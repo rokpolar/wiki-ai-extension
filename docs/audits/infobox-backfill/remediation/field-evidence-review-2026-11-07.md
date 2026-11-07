@@ -45,7 +45,7 @@
 
 ## 마이그레이션 차단 조건 및 다음 실행
 
-- `review_status`는 7/7건 모두 `pending_official_fact_review`이며, 코드의 `review_status=approved` 검사를 통과할 수 없다. 이 문서나 필드 분류가 자동 승인 신호가 되어서는 안 된다.
+- 후속 검토에서 비충돌 6건은 `review_status=approved` 및 `approval_scope=backup_copy_only`로 전환했고, NVIDIA는 `blocked_official_source_conflict`다. 6건의 승인은 독립된 SQLite 백업 복사본 검증만 허용하며 운영 DB/위키 쓰기를 승인하는 것은 아니다.
 - 운영자 최종 검토: 제조사 명칭/버전·단독 필드·SKU의 전체 범위, 과거 원본 출처와 신규 출처의 양립, 복사본에서의 정상 조회, active Draft/제3 ID 여부, 최신 Wiki revision.
 - 향후 운영에 적용하기 전에 PR #50의 모든 CI가 성공하고, 서버 배포 후 실제 owner/account/wiki 범위를 확인하며, 변경 전 SQLite 백업과 새 DB 복사본 Dry-run이 필요하다.
 - **현재 DB 마이그레이션 0/7, Wiki 수정·이미지 업로드 0건.**

@@ -24,9 +24,17 @@ current schema and current wiki revision. The report includes:
 - review flag for obvious test-like titles (not an exclusion)
 
 `agent_ready_candidate` means only that the normalized projection is
-valid, nonempty, and each exported root field has a listed source ID.
-It **does not** independently verify accuracy of external claims,
-conditional configurations, individual SKU applicability, or permissions.
+valid, has at least one asserted root field, every asserted root field has
+**only source IDs that exist in the projection's `sources` list**, the
+explicit document status is `production`, and the title is not flagged
+as obviously test-like. Test-like titles are still **included in the inventory**
+but never suggested as agent-ready without review.
+
+The output uses `asserted_field_count` and `source_linked_field_count`;
+the older `verified_field_count` name was removed because a matching source
+ID does **not** verify the underlying claim. Source URLs, quoted specifications,
+revision scope, conditional configurations, individual SKU applicability, and
+image permissions require separate review. Nothing here is publication approval.
 
 ## Execute
 
@@ -81,3 +89,18 @@ different revisions, colors, or physical configurations.
 The preexisting `infobox_format` tool targets visible display-only
 changes. This audit is intentionally separate: formatting alone cannot
 make a legacy entry trustworthy for agent queries.
+
+## 2026-11-07 operational read-only audit
+
+The existing SFFWiki `audit_wiki_pages` tool scanned **345/345** pages in seven
+batches of at most 50: 322 product pages, 16 marked test pages, and 7 general
+pages. It reported **14 `PROJECTION_MISSING`** findings. A targeted recheck
+confirmed that the 14 Wiki revisions match the existing review queue and two
+have saved Records (FormD T1 V2.1 and ZOTAC RTX 4080 SUPER).
+
+See [operational recheck and review gates](audits/infobox-backfill/remediation/infobox-live-readonly-recheck-2026-11-07.md).
+
+**Do not equate this older audit tool's 345-page population with this CLI's
+`embeddedin` enumeration.** The CLI must be run separately to obtain its
+`valid_projection`, `legacy_without_projection`, and stale/invalid counts.
+Both scans are read-only. Neither scan authorizes wiki edits.

@@ -140,12 +140,12 @@ def analyze_page(page: dict, entry: dict) -> dict:
     if page.get("missing") or not page.get("revisions"):
         row["status"] = "missing_page_or_revision"
         return row
+    revision = page["revisions"][0]
+    row["wiki_revision_id"] = revision.get("revid")
     if len(entry["categories"]) != 1:
         row["status"] = "multiple_product_templates"
         return row
-    revision = page["revisions"][0]
-    row["wiki_revision_id"] = revision.get("revid")
-    wikitext = revision.get("slots", {}).get("main", {}).get("content", "")
+    wikitext = revision.get("slots", {}).get("main", {}).get("content")
     if not isinstance(wikitext, str):
         row["status"] = "missing_wikitext"
         return row

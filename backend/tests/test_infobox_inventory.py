@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from app.cli.infobox_inventory import analyze_page, enumerate_product_pages, scan
 from app.products.contract import example_record
 from app.products.record import normalize_record
@@ -145,7 +147,18 @@ def test_multiple_product_templates_are_not_migrated_automatically():
         },
     )
     assert result["status"] == "multiple_product_templates"
+    assert result["wiki_revision_id"] == 17
     assert not result["projection_valid"]
+
+
+@pytest.mark.parametrize("slots", [{}, {"main": {}}, {"main": {"content": None}}])
+def test_omitted_or_hidden_content_is_not_reported_as_missing_projection(slots):
+    snapshot = page("Unavailable", "")
+    snapshot["revisions"][0]["slots"] = slots
+    result = analyze_page(snapshot, entry("Unavailable"))
+    assert result["status"] == "missing_wikitext"
+    assert result["wiki_revision_id"] == 17
+    assert not result.get("agent_ready_candidate", False)
 
 
 def _normalized_psu_wikitext(*, source_ids=None):

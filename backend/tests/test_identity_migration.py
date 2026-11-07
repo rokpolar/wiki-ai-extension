@@ -2,13 +2,16 @@
 
 import json
 import sqlite3
+import time
 from copy import deepcopy
 from pathlib import Path
 
 import pytest
 
 from app.core.config import settings
+from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import identity_aliases, identity_migration, store, workflow
+from app.plugin.principal import DraftPrincipal
 from tests.test_record_contract import case_record
 
 
@@ -471,7 +474,8 @@ def test_nvidia_editorial_160w_keeps_historical_140w_evidence():
     assert asserted["value"] == 160 and asserted["unit"] == "W"
     assert outcome["normalized_record"]["source_conflicts"] == []
     evidence = next(
-        item for item in merged["unmapped_facts"]
+        item
+        for item in merged["unmapped_facts"]
         if item.get("name") == "board_power_official_document_discrepancy"
     )
     assert "140 W" in evidence["value"] and "160 W" in evidence["value"]
@@ -483,18 +487,15 @@ def test_nvidia_editorial_160w_keeps_historical_140w_evidence():
     assert candidate["source_conflict_review"]["manufacturer_disagreement_resolved"] is False
     assert candidate["approval_scope"] == "backup_copy_only"
     old_140 = {
-        "fields": {
-            "board_power": {"value": 140, "unit": "W", "source_ids": ["old-140-source"]}
-        },
+        "fields": {"board_power": {"value": 140, "unit": "W", "source_ids": ["old-140-source"]}},
         "sources": [],
     }
     identity_migration._preserve_facts(
         old_140, outcome["normalized_record"], candidate["approved_field_overrides"], "stored"
     )
     with pytest.raises(ValueError, match="unreviewed_fact_change"):
-        identity_migration._preserve_facts(
-            old_140, outcome["normalized_record"], {}, "stored"
-        )
+        identity_migration._preserve_facts(old_140, outcome["normalized_record"], {}, "stored")
+
 
 def test_copy_migration_does_not_modify_original(tmp_path):
     mappings, reviewed = [], []
@@ -622,3 +623,348 @@ def test_bad_copy_plan_leaves_no_output(tmp_path):
             account_id="account-a",
         )
     assert not output.exists()
+
+
+def seven_cases():
+    pairs = [setup_case(f"SG{i}", i) for i in range(1, 8)]
+    return {"mappings": [p[0] for p in pairs]}, {"items": [p[1] for p in pairs]}
+
+
+def test_newer_publication_blocks_stale_review():
+    mapping, review = setup_case()
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO document_publications SELECT 'newer',owner,account_id,wiki_id,"
+            "product_id,page_title,content_hash,revision_id+1,url,published_at+1,result_json "
+            "FROM document_publications WHERE submission_id=?",
+            (mapping["previous_submission_id"],),
+        )
+    with pytest.raises(ValueError, match="publication_revision_drift"):
+        execute(mapping, review)
+
+
+def test_unlinked_active_draft_for_title_blocks_migration():
+    mapping, review = setup_case()
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO drafts(draft_id,owner,page_title,mode,wikitext,content_hash,"
+            "base_revision_id,status,created_at,updated_at,policy_version,schema_version,"
+            "validation_json,refs_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "unlinked",
+                "alice",
+                "SilverStone SG13",
+                "edit",
+                "body",
+                "hash",
+                71,
+                "saved",
+                1,
+                1,
+                "policy",
+                "schema",
+                "{}",
+                "[]",
+            ),
+        )
+    with pytest.raises(ValueError, match="active_draft_requires_review"):
+        execute(mapping, review)
+
+
+@pytest.mark.parametrize("damage", ["delete_alias", "change_alias_title", "change_snapshot"])
+def test_replay_rejects_incomplete_or_changed_lineage(damage):
+    mapping, review = setup_case()
+    execute(mapping, review)
+    with store.connect() as conn:
+        if damage == "delete_alias":
+            conn.execute("DELETE FROM product_identity_aliases")
+        elif damage == "change_alias_title":
+            conn.execute("UPDATE product_identity_aliases SET wiki_title='Other page'")
+        else:
+            conn.execute("UPDATE product_identity_migrations SET original_record_json='{}'")
+    with pytest.raises(ValueError, match="identity_migration_replay_conflict"):
+        execute(mapping, review)
+
+
+def test_asus_stored_slot_count_requires_explicit_unit_review():
+    path = Path(__file__).resolve().parents[2] / "docs/audits/infobox-backfill/remediation"
+    data = json.loads((path / "canonical-merged-record-candidates.json").read_text())
+    review = next(item for item in data["items"] if item["queue_index"] == 140)
+    original = {"fields": {"memory_slots": {"value": 2, "source_ids": ["s1"]}}}
+    proposed = identity_migration.normalize_record(review["merged_record"])["normalized_record"]
+    identity_migration._preserve_facts(
+        original, proposed, review["approved_field_overrides"], "stored"
+    )
+    without_review = {
+        k: v for k, v in review["approved_field_overrides"].items() if k != "memory_slots"
+    }
+    with pytest.raises(ValueError, match="unreviewed_fact_change:stored:fields.memory_slots"):
+        identity_migration._preserve_facts(original, proposed, without_review, "stored")
+
+
+def test_copy_failure_closes_handles_and_removes_sidecars(tmp_path, monkeypatch):
+    plan, reviews = seven_cases()
+    reviews["items"][-1]["review_status"] = "not_reviewed"
+    output = tmp_path / "failed.sqlite3"
+    real_connect = sqlite3.connect
+    opened = []
+
+    class ObservedConnection(sqlite3.Connection):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            opened.append(self)
+
+    def connect(*args, **kwargs):
+        return real_connect(*args, **kwargs, factory=ObservedConnection)
+
+    monkeypatch.setattr(identity_migration.sqlite3, "connect", connect)
+    with pytest.raises(ValueError, match="merged_record_review_required"):
+        identity_migration.migrate_backup_copy(
+            settings.PLUGIN_DB_PATH,
+            output,
+            plan,
+            reviews,
+            owner="alice",
+            wiki_id="wiki-a",
+            account_id="account-a",
+        )
+    for conn in opened:
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            conn.execute("SELECT 1")
+    assert not list(tmp_path.glob("failed.sqlite3*"))
+    with real_connect(settings.PLUGIN_DB_PATH) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 7
+        assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 0
+
+
+def test_orphan_output_sidecar_is_not_overwritten(tmp_path):
+    plan, reviews = seven_cases()
+    output = tmp_path / "review.sqlite3"
+    wal = Path(str(output) + "-wal")
+    wal.write_bytes(b"pre-existing file")
+    with pytest.raises(FileExistsError):
+        identity_migration.migrate_backup_copy(
+            settings.PLUGIN_DB_PATH,
+            output,
+            plan,
+            reviews,
+            owner="alice",
+            wiki_id="wiki-a",
+            account_id="account-a",
+        )
+    assert wal.read_bytes() == b"pre-existing file"
+    assert not output.exists()
+
+
+def test_wal_snapshot_includes_commits_and_excludes_uncommitted_writes(tmp_path):
+    plan, reviews = seven_cases()
+    source = settings.PLUGIN_DB_PATH
+    output = tmp_path / "wal-review.sqlite3"
+    writer = sqlite3.connect(source)
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        writer.execute("CREATE TABLE concurrent_evidence(value INTEGER)")
+        writer.execute("INSERT INTO concurrent_evidence VALUES (1)")
+        writer.commit()
+        writer.execute("INSERT INTO concurrent_evidence VALUES (2)")
+        identity_migration.migrate_backup_copy(
+            source,
+            output,
+            plan,
+            reviews,
+            owner="alice",
+            wiki_id="wiki-a",
+            account_id="account-a",
+        )
+        with sqlite3.connect(output) as copied:
+            assert copied.execute("SELECT value FROM concurrent_evidence").fetchall() == [(1,)]
+            assert copied.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert writer.execute("SELECT value FROM concurrent_evidence").fetchall() == [(1,), (2,)]
+    finally:
+        writer.rollback()
+        writer.close()
+
+
+@pytest.mark.parametrize("failure", ["busy", "timeout"])
+def test_backup_stops_on_contention_or_deadline(tmp_path, monkeypatch, failure):
+    plan, reviews = seven_cases()
+    output = tmp_path / "aborted.sqlite3"
+    writer = sqlite3.connect(settings.PLUGIN_DB_PATH)
+    if failure == "busy":
+        writer.execute("PRAGMA journal_mode=DELETE")
+        writer.execute("BEGIN EXCLUSIVE")
+        expected = "source_database_busy"
+    else:
+        ticks = iter([0, 11])
+        monkeypatch.setattr(identity_migration.time, "monotonic", lambda: next(ticks, 11))
+        expected = "source_backup_timeout"
+    try:
+        with pytest.raises(ValueError, match=expected):
+            identity_migration.migrate_backup_copy(
+                settings.PLUGIN_DB_PATH,
+                output,
+                plan,
+                reviews,
+                owner="alice",
+                wiki_id="wiki-a",
+                account_id="account-a",
+            )
+        assert not list(tmp_path.glob("aborted.sqlite3*"))
+    finally:
+        writer.rollback()
+        writer.close()
+
+
+def test_image_job_alias_preserves_job_and_candidate_bindings(monkeypatch):
+    from app.plugin import images
+    from app.plugin import photo_acquisition as photos
+
+    mapping, review = setup_case()
+    principal = DraftPrincipal("alice", "wiki-a", 1, "account-a")
+    snapshot = PageSnapshot("SilverStone SG13", True, 71, None, "", "u", 42, 0)
+    legacy_product = {**review["merged_record"], "product_id": mapping["existing_record_id"]}
+    job_id = photos.open_for_document(principal, snapshot, legacy_product)
+    execute(mapping, review)
+    canonical = mapping["canonical_product_id"]
+    job = photos.require_image_job(job_id, "alice", "account-a", "wiki-a", canonical)
+    assert job["product_id"] == mapping["existing_record_id"]
+    assert photos.open_for_document(principal, snapshot, review["merged_record"]) == job_id
+    monkeypatch.setattr(
+        images, "fetch_external_image", lambda *_: (None, {"status": "download_failed"})
+    )
+    monkeypatch.setattr(photos, "default_html_fetcher", lambda *_: {"status": 404})
+    candidate = images.register_external_candidate(
+        "alice",
+        product_id=canonical,
+        source_page_url="https://vendor.test/product",
+        image_url="https://vendor.test/image.png",
+        match_evidence="Manufacturer model image",
+        rights_holder="Vendor",
+        reuse_basis="Needs review",
+        acquisition_job_id=job_id,
+        account_id="account-a",
+        wiki_id="wiki-a",
+    )
+    assert candidate["product_id"] == job["product_id"]
+    for owner, account, wiki in (
+        ("bob", "account-a", "wiki-a"),
+        ("alice", "other", "wiki-a"),
+        ("alice", "account-a", "other"),
+    ):
+        with pytest.raises(ValueError, match="image_job_not_owned"):
+            photos.require_image_job(job_id, owner, account, wiki, canonical)
+    with pytest.raises(ValueError, match="image_job_not_owned"):
+        photos.require_image_job(job_id, "alice", "account-a", "wiki-a", "case:other")
+
+
+def test_legacy_work_key_matches_canonical_draft_without_rewriting_history():
+    from app.collection import queue, work
+
+    mapping, review = setup_case()
+    execute(mapping, review)
+    key, canonical = mapping["existing_record_id"], mapping["canonical_product_id"]
+    item = queue.enqueue(key, owner="alice")
+    with store.connect() as conn:
+        conn.execute(
+            "UPDATE work_items SET lease_owner='alice',lease_expires_at=? WHERE item_id=?",
+            (time.time() + 60, item["item_id"]),
+        )
+        assert queue._matches_product(
+            conn, key, {"owner": "alice", "product_id": canonical, "record_hash": "hash"}
+        )
+        assert not queue._matches_product(
+            conn, key, {"owner": "bob", "product_id": canonical, "record_hash": "hash"}
+        )
+    work.saved("alice", canonical)
+    with store.connect() as conn:
+        row = conn.execute(
+            "SELECT product_key,state FROM work_items WHERE item_id=?", (item["item_id"],)
+        ).fetchone()
+        assert (row["product_key"], row["state"]) == (key, "sourced")
+    queue.enqueue(canonical, owner="alice")
+    with pytest.raises(queue.QueueError, match="여러 개"):
+        work.saved("alice", canonical)
+
+
+@pytest.mark.parametrize("hazard", ["other_wiki", "newer_revision", "third_id"])
+def test_legacy_publication_ledger_cannot_bypass_scope_or_revision_guards(hazard):
+    mapping, review = setup_case()
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO publications VALUES (?,?,?,?,?,?,?,?)",
+            (
+                "pub",
+                "old-draft",
+                "alice",
+                "SilverStone SG13",
+                "content",
+                72 if hazard == "newer_revision" else 71,
+                "web",
+                0.5,
+            ),
+        )
+        conn.execute(
+            "INSERT INTO publication_products VALUES (?,?,?,?,?,?,?)",
+            (
+                "old-draft",
+                "alice",
+                "case:third" if hazard == "third_id" else mapping["existing_record_id"],
+                "hash",
+                None,
+                "account-a",
+                "wiki-b" if hazard == "other_wiki" else "wiki-a",
+            ),
+        )
+    expected = {
+        "other_wiki": "identity_shared_across_wikis_or_titles",
+        "newer_revision": "publication_revision_drift",
+        "third_id": "unreviewed_third_product_id",
+    }[hazard]
+    with pytest.raises(ValueError, match=expected):
+        execute(mapping, review)
+
+
+@pytest.mark.parametrize(
+    "hazard", ["write_lock", "expired_unsettled_claim", "other_account_pending"]
+)
+def test_other_publication_paths_block_migration(hazard):
+    mapping, review = setup_case()
+    with store.connect() as conn:
+        if hazard == "write_lock":
+            conn.execute(
+                "INSERT INTO product_write_locks VALUES (?,?,?,?,?,?)",
+                (mapping["existing_record_id"], "alice", "prep", "key", "token", time.time() + 60),
+            )
+        elif hazard == "expired_unsettled_claim":
+            conn.execute(
+                "INSERT INTO product_preparations VALUES (?,?,?,?,?,?)",
+                (
+                    "prep",
+                    "alice",
+                    "run",
+                    "target",
+                    json.dumps({"product": {"product_id": mapping["existing_record_id"]}}),
+                    1,
+                ),
+            )
+            conn.execute(
+                "INSERT INTO product_submissions VALUES (?,?,?,?,?,?)",
+                ("prep", "key", "fingerprint", "claim", 1, None),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO document_preparations VALUES (?,?,?,?,?,?)",
+                ("prep", "other-account", "wiki-a", "run", "SilverStone SG13", "{}"),
+            )
+            conn.execute(
+                "INSERT INTO document_submissions VALUES (?,?,?,?,?,?,?,?,?)",
+                ("sub", "prep", "key", "fingerprint", "{}", "pending", None, None, 1),
+            )
+    with pytest.raises(
+        ValueError,
+        match="document_submission_unsettled"
+        if hazard == "other_account_pending"
+        else "product_submission_unsettled",
+    ):
+        execute(mapping, review)

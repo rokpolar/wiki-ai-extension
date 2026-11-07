@@ -19,6 +19,7 @@ import mwparserfromhell
 from bs4 import BeautifulSoup
 
 from app.core.config import settings
+from app.plugin import identity_aliases
 from app.plugin.image_sources import extract_image_candidates
 from app.storage.pipeline import connect, read_connection
 
@@ -204,6 +205,9 @@ def require_image_job(job_id, owner, account_id, wiki_id, product_id="", page_ti
     with connect() as conn:
         ensure(conn)
         row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
+        product_matches = bool(
+            row and identity_aliases.same_product(conn, owner, row["product_id"], product_id)
+        )
     if (
         not row
         or row["owner"] != owner
@@ -211,7 +215,7 @@ def require_image_job(job_id, owner, account_id, wiki_id, product_id="", page_ti
         or row["wiki_id"] != wiki_id
     ):
         raise ValueError("image_job_not_owned")
-    if product_id and row["product_id"] != product_id:
+    if product_id and not product_matches:
         raise ValueError("image_job_not_owned")
     if (
         page_title
@@ -987,7 +991,11 @@ def open_for_document(principal, snapshot, product):
         )
         row = _job(conn, jid)
         product_id = product.get("product_id") or ""
-        if product_id and row["product_id"] and row["product_id"] != product_id:
+        if (
+            product_id
+            and row["product_id"]
+            and not identity_aliases.same_product(conn, owner, row["product_id"], product_id)
+        ):
             raise ValueError("image_product_identity_conflict")
         if product_id and not row["product_id"]:
             conn.execute("UPDATE image_jobs SET product_id=? WHERE job_id=?", (product_id, jid))

@@ -172,7 +172,8 @@
         "revisions": []
       },
       "approved_field_overrides": {
-        "form_factor": "Same mini-ITX identity; live projection adds the 170 x 170 mm dimensional condition without changing its form-factor value. Reference: https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
+        "form_factor": "Same mini-ITX identity; live projection adds the 170 x 170 mm dimensional condition without changing its form-factor value. Reference: https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/",
+        "memory_slots": "The verified stored Record has value 2 with source s1 and no unit. Normalization adds the explicit count unit 슬롯 without changing the count or source. ASUS official specification confirms two DDR5 DIMM slots: https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
@@ -312,6 +313,18 @@
         ],
         "operational_database_approved": false,
         "wiki_write_approved": false
+      },
+      "stored_record_normalization_review": {
+        "field": "memory_slots",
+        "stored_value": 2,
+        "stored_unit": null,
+        "normalized_value": 2,
+        "normalized_unit": "슬롯",
+        "source_ids": [
+          "s1"
+        ],
+        "decision": "Retain count 2; explicitly review the normalizer-added unit. Backup copy only.",
+        "verified_against_record_hash": "fc811fa2e882984f0c7d4cd3ec315e029f6301c1e455aa187fb1fd0521ee1cd4"
       }
     },
     {

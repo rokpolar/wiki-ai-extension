@@ -60,7 +60,9 @@ def _matches_product(conn, key, draft):
         return key[5:].replace("_", " ").strip() == draft["page_title"].replace("_", " ").strip()
     if key.startswith("ambiguous:") or not draft["record_hash"]:
         return False
-    if key == draft["product_id"]:
+    from app.plugin import identity_aliases
+
+    if identity_aliases.same_product(conn, draft["owner"], key, draft["product_id"]):
         return True
     if not key.startswith("sku:") or not key[4:].strip():
         return False

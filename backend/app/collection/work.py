@@ -8,7 +8,7 @@ import uuid
 from app.collection import queue
 from app.core.config import settings
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
-from app.plugin import store
+from app.plugin import identity_aliases, store
 from app.products.normalize import identity_key
 from app.storage.pipeline import connect
 
@@ -180,10 +180,15 @@ def saved(owner, product_id, draft_id="", *, validated=False):
     """Derive active queue progress from successful domain saves, never client state names."""
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute(
-            "SELECT * FROM work_items WHERE owner=? AND product_key=?",
-            (owner, product_id),
-        ).fetchone()
+        ids = identity_aliases.lineage_ids(conn, owner, product_id)
+        marks = ",".join("?" for _ in ids)
+        rows = conn.execute(
+            "SELECT * FROM work_items WHERE owner=? AND product_key IN (" + marks + ")",
+            (owner, *ids),
+        ).fetchall()
+        if len(rows) > 1:
+            raise queue.QueueError("같은 제품의 Work 작업이 여러 개입니다. 기존 작업을 검토하세요.")
+        row = rows[0] if rows else None
         if not row or row["state"] in SETTLED or row["lease_owner"] != owner:
             return
         if (row["lease_expires_at"] or 0) <= time.time():
@@ -247,9 +252,9 @@ def finish(owner, item_id, run_id, outcome, draft_id="", product_id=""):
             ).fetchone()
             result = json.loads(found["result_json"]) if found else {}
             title_key = row["product_key"].replace("_", " ")
-            if row["product_key"] != product_id and title_key != "wiki:" + result.get(
-                "wiki_title", ""
-            ).replace("_", " "):
+            if not identity_aliases.same_product(
+                conn, owner, row["product_key"], product_id
+            ) and title_key != "wiki:" + result.get("wiki_title", "").replace("_", " "):
                 raise queue.QueueError("완료한 제품이 Work 작업과 다릅니다.")
         else:
             queue._require_matching_draft(

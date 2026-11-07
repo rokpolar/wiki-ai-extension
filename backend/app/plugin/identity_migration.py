@@ -11,6 +11,7 @@ import json
 import os
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 
 from app.core.config import settings
@@ -194,7 +195,13 @@ def _conflict_ids(conn, owner, title):
         "AND replace(d.page_title,'_',' ')=? COLLATE NOCASE",
         (owner, title.replace("_", " ")),
     ).fetchall()
-    return {r["product_id"] for r in [*records, *receipts, *drafts]}
+    legacy_receipts = conn.execute(
+        "SELECT DISTINCT i.product_id FROM publication_products i "
+        "JOIN publications p ON p.draft_id=i.draft_id AND p.owner=i.owner "
+        "WHERE i.owner=? AND replace(p.page_title,'_',' ')=? COLLATE NOCASE",
+        (owner, title.replace("_", " ")),
+    ).fetchall()
+    return {r["product_id"] for r in [*records, *receipts, *drafts, *legacy_receipts]}
 
 
 def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
@@ -255,9 +262,13 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     if any(row["wiki_title"] and row["wiki_title"] != title for row in other_records):
         raise ValueError("identity_shared_across_titles")
     other_receipts = conn.execute(
-        "SELECT page_title,account_id,wiki_id FROM document_publications "
-        "WHERE owner=? AND product_id IN (?,?,?)",
-        (owner, *scoped_ids),
+        "SELECT page_title,account_id,wiki_id,revision_id,published_at FROM document_publications "
+        "WHERE owner=? AND product_id IN (?,?,?) UNION ALL "
+        "SELECT p.page_title,i.account_id,i.wiki_id,p.revision_id,p.published_at "
+        "FROM publications p JOIN publication_products i "
+        "ON i.draft_id=p.draft_id AND i.owner=p.owner "
+        "WHERE i.owner=? AND i.product_id IN (?,?,?)",
+        (owner, *scoped_ids, owner, *scoped_ids),
     ).fetchall()
     if any(
         (row["page_title"], row["account_id"], row["wiki_id"]) != (title, account_id, wiki_id)
@@ -267,19 +278,27 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     allowed = {old_id, receipt_id, canonical}
     if not _conflict_ids(conn, owner, title) <= allowed:
         raise ValueError("unreviewed_third_product_id")
+    if any(
+        row["revision_id"] > rev or row["published_at"] > receipt["published_at"]
+        for row in other_receipts
+    ):
+        raise ValueError("publication_revision_drift")
     if conn.execute(
-        "SELECT 1 FROM draft_publish_attempts a "
-        "JOIN draft_products p ON p.draft_id=a.draft_id "
-        "WHERE p.owner=? AND p.product_id IN (?,?,?) "
+        "SELECT 1 FROM draft_publish_attempts a JOIN drafts d ON d.draft_id=a.draft_id "
+        "LEFT JOIN draft_products p ON p.draft_id=d.draft_id AND p.owner=d.owner "
+        "WHERE d.owner=? AND (p.product_id IN (?,?,?) "
+        "OR replace(d.page_title,'_',' ')=? COLLATE NOCASE) "
         "AND a.status IN ('publishing','uncertain')",
-        (owner, old_id, receipt_id, canonical),
+        (owner, old_id, receipt_id, canonical, title.replace("_", " ")),
     ).fetchone():
         raise ValueError("publication_attempt_unsettled")
     if conn.execute(
-        "SELECT 1 FROM draft_products p JOIN drafts d ON d.draft_id=p.draft_id "
-        "WHERE p.owner=? AND p.product_id IN (?,?,?) "
+        "SELECT 1 FROM drafts d LEFT JOIN draft_products p "
+        "ON p.draft_id=d.draft_id AND p.owner=d.owner "
+        "WHERE d.owner=? AND (p.product_id IN (?,?,?) "
+        "OR replace(d.page_title,'_',' ')=? COLLATE NOCASE) "
         "AND d.status NOT IN ('published','cancelled','expired')",
-        (owner, old_id, receipt_id, canonical),
+        (owner, old_id, receipt_id, canonical, title.replace("_", " ")),
     ).fetchone():
         raise ValueError("active_draft_requires_review")
     if conn.execute(
@@ -290,11 +309,28 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     if conn.execute(
         "SELECT 1 FROM document_submissions s "
         "JOIN document_preparations p ON p.preparation_id=s.preparation_id "
-        "WHERE p.account_id=? AND p.wiki_id=? AND p.title_key=? "
+        "WHERE p.wiki_id=? AND p.title_key=? "
         "AND s.state IN ('pending','publishing','uncertain')",
-        (account_id, wiki_id, title.replace("_", " ").strip()),
+        (wiki_id, title.replace("_", " ").strip()),
     ).fetchone():
         raise ValueError("document_submission_unsettled")
+    if conn.execute(
+        "SELECT 1 FROM product_write_locks WHERE product_id IN (?,?,?) AND expires_at>?",
+        (*scoped_ids, time.time()),
+    ).fetchone():
+        raise ValueError("product_submission_unsettled")
+    pending_products = conn.execute(
+        "SELECT p.payload_json FROM product_submissions s JOIN product_preparations p "
+        "ON p.preparation_id=s.preparation_id WHERE p.owner=? "
+        "AND s.result_json IS NULL AND s.claim_token IS NOT NULL",
+        (owner,),
+    ).fetchall()
+    for pending in pending_products:
+        payload = json.loads(pending["payload_json"])
+        if (payload.get("product") or {}).get("product_id") in scoped_ids or payload.get(
+            "page_title"
+        ) == title:
+            raise ValueError("product_submission_unsettled")
     if identity_aliases.resolve(conn, owner, canonical) != canonical:
         raise ValueError("canonical_id_already_alias")
     target = conn.execute(
@@ -307,10 +343,26 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         (owner, canonical),
     ).fetchone()
     if previous:
+        expected_aliases = {value: title for value in (old_id, receipt_id) if value != canonical}
+        actual_aliases = {
+            row["legacy_id"]: row["wiki_title"]
+            for row in conn.execute(
+                "SELECT legacy_id,wiki_title FROM product_identity_aliases "
+                "WHERE owner=? AND canonical_id=?",
+                (owner, canonical),
+            )
+        }
         if (
             previous["source_record_hash"] != mapping["existing_record_hash"]
             or previous["migrated_record_hash"] != candidate_hash
             or previous["submission_id"] != submitted
+            or previous["wiki_title"] != title
+            or previous["source_record_id"] != old_id
+            or previous["publication_id"] != receipt_id
+            or previous["publication_revision"] != rev
+            or previous["original_record_json"] != current["record_json"]
+            or previous["migrated_record_json"] != json.dumps(new_record, ensure_ascii=False)
+            or actual_aliases != expected_aliases
             or not target
             or store._stored_hash(target) != candidate_hash
         ):
@@ -364,6 +416,24 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     return {"canonical_product_id": canonical, "already": False}
 
 
+def _backup_copy(source, output):
+    """Copy committed WAL pages in short steps; stop on contention or a deadline."""
+    deadline = time.monotonic() + 10
+
+    def progress(status, _remaining, _total):
+        if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            raise ValueError("source_database_busy")
+        if time.monotonic() > deadline:
+            raise ValueError("source_backup_timeout")
+
+    with (
+        closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True, timeout=0.1)) as original,
+        closing(sqlite3.connect(output)) as copied,
+    ):
+        original.execute("PRAGMA query_only=ON")
+        original.backup(copied, pages=64, progress=progress, sleep=0.01)
+
+
 def migrate_backup_copy(
     source, output, plan, proposals, *, owner, wiki_id, account_id, selected_queue_indices=None
 ):
@@ -391,14 +461,15 @@ def migrate_backup_copy(
         raise ValueError("invalid_migration_selection")
     mappings = [m for m in all_mappings if m["queue_index"] in selected]
     output.parent.mkdir(parents=True, exist_ok=True)
+    sidecars = [
+        Path(str(output) + suffix) for suffix in ("-wal", "-shm", "-journal", ".initialize.lock")
+    ]
+    if any(path.exists() or path.is_symlink() for path in sidecars):
+        raise FileExistsError("output_sidecar_already_exists")
     descriptor = os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     os.close(descriptor)
     try:
-        with (
-            sqlite3.connect(source.as_uri() + "?mode=ro", uri=True) as original,
-            sqlite3.connect(output) as copied,
-        ):
-            original.backup(copied)
+        _backup_copy(source, output)
         old_path = settings.PLUGIN_DB_PATH
         try:
             settings.PLUGIN_DB_PATH = str(output)
@@ -441,7 +512,8 @@ def migrate_backup_copy(
             "deployment": "operator_review_required",
         }
     except BaseException:
-        output.unlink(missing_ok=True)
+        for path in [output, *sidecars]:
+            path.unlink(missing_ok=True)
         raise
 
 

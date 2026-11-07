@@ -60,6 +60,11 @@ def lineage_ids(conn, owner: str, product_id: str) -> list[str]:
     return [canonical_id, *(row["legacy_id"] for row in rows)]
 
 
+def same_product(conn, owner: str, first: str, second: str) -> bool:
+    """Compare identities within an already authenticated owner/account/wiki scope."""
+    return bool(first and second and resolve(conn, owner, first) == resolve(conn, owner, second))
+
+
 def register(conn, owner: str, legacy_id: str, canonical_id: str, title: str) -> None:
     """Register one immutable alias within the caller's transaction."""
     if not legacy_id or not canonical_id or not title:

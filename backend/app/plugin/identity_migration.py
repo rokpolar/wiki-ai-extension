@@ -38,7 +38,9 @@ def _identity(item):
     return item
 
 
-def _preserve_facts(original, proposed, overrides, origin, config_aliases=None):
+def _preserve_facts(
+    original, proposed, overrides, origin, config_aliases=None, unmapped_extractions=None
+):
     """Preserve every reviewed fact, including SKU details and conditional data."""
     for field, value in (original.get("fields") or {}).items():
         new_value = (proposed.get("fields") or {}).get(field)
@@ -95,11 +97,25 @@ def _preserve_facts(original, proposed, overrides, origin, config_aliases=None):
         for index, old_item in enumerate(original.get(section) or []):
             if not any(_fact(old_item) == _fact(item) for item in proposed.get(section) or []):
                 raise ValueError(f"data_loss:{origin}:{section}[{index}]")
-    original_unmapped = original.get("unmapped_facts")
-    if original_unmapped is not None and _fact(original_unmapped) != _fact(
-        proposed.get("unmapped_facts")
-    ):
-        raise ValueError(f"data_loss:{origin}:unmapped_facts")
+    original_unmapped = original.get("unmapped_facts") or []
+    proposed_unmapped = proposed.get("unmapped_facts") or []
+    extractions = unmapped_extractions or {}
+    for index, old_fact in enumerate(original_unmapped):
+        if any(_fact(old_fact) == _fact(item) for item in proposed_unmapped):
+            continue
+        name = old_fact.get("name") if isinstance(old_fact, dict) else None
+        approved = extractions.get(name) if name else None
+        if (
+            not approved
+            or not isinstance(approved, dict)
+            or not isinstance(approved.get("reason"), str)
+            or len(approved["reason"].strip()) < 30
+            or approved.get("evidence_destination")
+            != "immutable_original_record_snapshot"
+        ):
+            raise ValueError(f"data_loss:{origin}:unmapped_facts[{index}]")
+        if any(item.get("name") == name for item in proposed_unmapped):
+            raise ValueError(f"unmapped_fact_changed_instead_of_extracted:{name}")
     old_aliases = {identity_key(alias) for alias in original.get("aliases") or [] if alias}
     new_aliases = {identity_key(alias) for alias in proposed.get("aliases") or [] if alias}
     if not old_aliases <= new_aliases:
@@ -187,8 +203,9 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         raise ValueError("original_record_page_changed")
     original = json.loads(current["record_json"])
     aliases = reviewed.get("approved_configuration_aliases") or {}
-    _preserve_facts(original, new_record, overrides, "stored", aliases)
-    _preserve_facts(live_record, new_record, overrides, "wiki", aliases)
+    extracts = reviewed.get("approved_unmapped_fact_extractions") or {}
+    _preserve_facts(original, new_record, overrides, "stored", aliases, extracts)
+    _preserve_facts(live_record, new_record, overrides, "wiki", aliases, extracts)
     receipt = conn.execute(
         "SELECT * FROM document_publications WHERE owner=? AND account_id=? "
         "AND wiki_id=? AND submission_id=? AND product_id=? "

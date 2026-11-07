@@ -5,7 +5,7 @@ import json
 
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.plugin import drafts as draft_service
-from app.plugin import store
+from app.plugin import identity_aliases, store
 from app.products.linking import revision_document_errors
 from app.products.normalize import identity_key
 from app.products.record import normalize_record
@@ -24,16 +24,21 @@ def record_diff(before, after):
 
 
 def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, draft_only=False):
+    requested_product_id = product_id
     if not product_id:
         if not wiki_title:
             raise ValueError("product_id or wiki_title is required")
-        ids = store.product_ids_for_title(wiki_title, owner)
+        raw_ids = store.product_ids_for_title(wiki_title, owner)
         with store.connect() as conn:
             web_ids = conn.execute(
-                "SELECT DISTINCT product_id FROM document_publications WHERE owner=? AND page_title=? AND product_id IS NOT NULL",
+                "SELECT DISTINCT product_id FROM document_publications "
+                "WHERE owner=? AND page_title=? AND product_id IS NOT NULL",
                 (owner, wiki_title),
             ).fetchall()
-        ids = sorted(set(ids) | {row[0] for row in web_ids})
+            raw_ids.extend(row["product_id"] for row in web_ids)
+            ids = sorted(
+                {identity_aliases.resolve(conn, owner, raw_id) for raw_id in raw_ids}
+            )
         if len(ids) != 1:
             return {
                 "state": "ambiguous" if ids else "not_started",
@@ -43,10 +48,22 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, draft_only
                 "next_actions": ["select product_id" if ids else "save_product_record"],
             }
         product_id = ids[0]
+    with store.connect() as conn:
+        product_id = identity_aliases.resolve(conn, owner, product_id)
+        lineage = identity_aliases.lineage_ids(conn, owner, product_id)
+    alias_info = (
+        {
+            "canonical_product_id": product_id,
+            "historical_product_ids": lineage[1:],
+            "requested_product_id": requested_product_id or product_id,
+        }
+        if len(lineage) > 1
+        else {}
+    )
     record = store.get_product_record(product_id, owner)
     from app.plugin.publication_history import for_product
 
-    published = for_product(owner, product_id)
+    published = for_product(owner, product_id, include_aliases=True)
     if not record:
         if published:
             return dict(
@@ -58,6 +75,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, draft_only
                 publication=published[0],
                 drafts=[],
                 next_actions=["get_wiki_page before preparing another edit"],
+                **alias_info,
             )
         return {
             "product_id": product_id,
@@ -65,6 +83,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, draft_only
             "outcome": None,
             "last_successful_step": None,
             "next_actions": ["save_product_record"],
+            **alias_info,
         }
     if wiki_title and record["wiki_title"] and wiki_title != record["wiki_title"]:
         raise ValueError("product_title_conflict")
@@ -111,6 +130,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, draft_only
         "next_actions": ["complete_product_draft"] if candidates else ["save_wiki_draft"],
     }
     result["publications"] = published
+    result.update(alias_info)
     current_publication = next(
         (
             p

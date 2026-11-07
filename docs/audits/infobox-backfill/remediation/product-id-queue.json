@@ -3067,7 +3067,9 @@
         "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
         "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
         "wiki_writes": 0,
-        "record_writes": 0
+        "record_writes": 0,
+        "normalize_record_ok": true,
+        "pending_data_merge": true
       }
     },
     {
@@ -3874,7 +3876,9 @@
         "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
         "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
         "wiki_writes": 0,
-        "record_writes": 0
+        "record_writes": 0,
+        "normalize_record_ok": true,
+        "pending_data_merge": true
       }
     },
     {
@@ -5543,7 +5547,9 @@
         "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
         "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
         "wiki_writes": 0,
-        "record_writes": 0
+        "record_writes": 0,
+        "normalize_record_ok": true,
+        "pending_data_merge": true
       }
     },
     {
@@ -5634,7 +5640,9 @@
         "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
         "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
         "wiki_writes": 0,
-        "record_writes": 0
+        "record_writes": 0,
+        "normalize_record_ok": true,
+        "pending_data_merge": true
       }
     },
     {
@@ -5935,7 +5943,9 @@
         "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
         "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
         "wiki_writes": 0,
-        "record_writes": 0
+        "record_writes": 0,
+        "normalize_record_ok": true,
+        "pending_data_merge": true
       }
     },
     {
@@ -6092,7 +6102,9 @@
         "wiki_writes": 0,
         "record_writes": 0,
         "verified_official_board_power_watts": 140,
-        "outdated_live_board_power_watts": 160
+        "outdated_live_board_power_watts": 160,
+        "normalize_record_ok": true,
+        "pending_data_merge": true
       }
     },
     {
@@ -6330,7 +6342,9 @@
         "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
         "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
         "wiki_writes": 0,
-        "record_writes": 0
+        "record_writes": 0,
+        "normalize_record_ok": true,
+        "pending_data_merge": true
       }
     },
     {

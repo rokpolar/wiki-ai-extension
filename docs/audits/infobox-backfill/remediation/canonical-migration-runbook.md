@@ -31,12 +31,12 @@
 - Fractal Terra는 옛 구성 2개와 공개 구성 2개의 중복을 제조사 Spine 1·7 수치로 확인한 후 합쳤다. 정규화 후보에는 5개 대표 구성만 남기되, 7단계×GPU 높이 2종의 전체 호환성 표를 `official_spine_reference`에 유지하고 구 구성명은 `approved_configuration_aliases`에서 대응시킨다.
 - `identity_migration._preserve_facts`는 이제 단순히 SKU/구성 이름의 존재만 확인하지 않고, **SKU 옵션·색상, 각 구성의 조건·수치까지 비교**한다. 동일 이름으로 내용을 변경하거나 누락하면 차단한다. 구성명을 바꾸는 경우에도 동일 수치와 20자 이상의 제조사 근거가 포함된 별칭 매핑이 있어야 한다.
 - A3-mATX 기본형 SKU는 `A3-mATX BLACK`/`A3-mATX WHITE` 두 개로 보충했다. Wood Edition과 Glass Edition은 현재 기본형 스틸 재질 사양에서 제외해 별도 버전/옵션 적용 범위를 추후 결정한다.
-- NVIDIA RTX A4000의 기존 Wiki 160W는 제조사 공식 자료에 명시된 140W와 다르다. `approved_field_overrides`의 해당 필드에서 어느 공식 자료를 채택했는지 추적하고, 원본 Wiki 편집은 별도 revision guard로 처리한다.
+- NVIDIA RTX A4000 공식 자료는 140 W(제품 페이지·gtcs21 PDF)와 160 W(products/workstations PDF)로 상충한다. 위키 160 W를 오기라고 단정할 수 없으므로 후보 board_power를 확정하지 않고 `source_conflicts`에 두 값/출처를 보존한다. 위키 수정은 보류한다.
 
 
 ### 변경 근거 적용 전 체크
 
-- [필드별 출처 검증 결과](canonical-merged-record-candidates.json)의 각 `field_review`에서 32개 공통 필드 차이의 공식 URL/이유를 볼 수 있다. 단위·번역·조건 차이가 대부분이며 NVIDIA 전력 160W→140W는 실제 정정이다.
+- [필드별 출처 검증 결과](canonical-merged-record-candidates.json)는 31개의 근거가 연결된 공통 필드 차이와 **NVIDIA 보드 전력 1개 공식 자료 충돌**을 별도로 구분한다. NVIDIA 140/160 W 중 어떤 값을 채택할지는 정하지 않는다.
 - A4-H2O는 공식 유통사 [Dirac 제품 사양](https://dirac.co.jp/a4h2o/)에서 PCIe 3.0/4.0 출시형을 확인했다. 라이저 세대는 SKU별 `option`에 기록하고 섀시 하드웨어 리비전이라고 단정하지 않는다.
 - MSI `MPG B850I EDGE TI WIFI`와 NVIDIA `RTX A4000`의 기존 공개 문서 출처에 들어 있던 한국어·유통명 적용 범위를 덮어쓰지 않는다. 현재 후보는 기존 출처 `applies_to`를 보존하며, 새 제조사 공식 모델의 필드는 이미 검증된 다른 공식 출처에 연결한다.
 - `identity_migration._preserve_facts`가 위키 투영과 후보의 SKU·구성 세부값, Revision, 미정규 사실, source scope를 직접 검사한다. 회귀 테스트 `test_all_seven_real_candidates_preserve_live_projection_without_approval`가 모든 후보에서 이를 확인하도록 추가됐다.
@@ -50,7 +50,7 @@
 - 새로운 `gpu:nvidia:rtxa4000` Record 후보에는 기술적 `unmapped_facts` **13개만** 포함한다. 관리 메모 원문은 `historical_evidence_note.original_entry`와 원래 Legacy Record에 남긴다.
 - `approved_unmapped_fact_extractions.wiki_identity_note`는 명시적 사유와 `evidence_destination=immutable_original_record_snapshot`을 갖는다. 백업 복사본 마이그레이션에서 원본 `record_json` 전체를 `product_identity_migrations.original_record_json`에 보관한다. 누락 사유가 없는 `unmapped_facts` 삭제나 동일 이름 값 변경은 거부한다.
 - `review_status=approved` 검사는 여전히 전체 Record 단계의 수동 검토가 필요하다. 후보에 추출 근거가 존재한다고 해서 자동 승인하거나 DB에 쓰지 않는다.
-- 별도 위키 사양 수정은 이 단계 밖의 작업이며 NVIDIA 160 W → 공식 140 W를 revision guard로 교정해야 한다.
+- 별도 위키 사양 수정은 이 단계 밖의 작업이다. NVIDIA 160 W를 140 W로 자동 교정하지 않으며, [공식 출처 충돌](nvidia-rtx-a4000-official-power-conflict.md)이 해소될 때까지 전력 표기를 그대로 유지한다.
 
 ## 적용 전 필수 검증
 
@@ -58,7 +58,7 @@
 - 기존 저장 Record의 `record_hash`, 게시 영수증 `submission_id`/revision이 계획과 다르면 적용 중단.
 - MSI와 NVIDIA의 새 ID에 예상 밖의 활성 Record/Draft/게시 이력이 생겼으면 적용 중단.
 - SKU/옵션 손실 검사를 한다: Fractal Terra 3색 SKU와 5개 대표 구성, A4-H2O X3/A3(PCIe 3.0)·X4/A4(PCIe 4.0)·X5/A5(PCIe 5.0) 총 6개 SKU, Phanteks T30-120 단품/3팩 및 3개 모드.
-- 사양 충돌 검사를 한다: NVIDIA RTX A4000의 위키 `board_power=160 W`는 공식 제품 페이지 및 NVIDIA 공식 데이터시트 **모두 140 W**인 것과 다르므로 별도 revision-guarded Wiki 수정 필요. 160 W를 새 Record에 복사하지 않는다.
+- 사양 충돌 검사를 한다: NVIDIA 공식 제품 페이지 및 gtcs21 PDF는 140 W, products/workstations PDF는 160 W이므로 하나를 유일한 정답으로 채택하지 않는다. `source_conflicts`의 양쪽 대체값을 보존하며 GPU 이관은 보류한다.
 - 기존 게시 ID 재사용을 선택한 5건도 **Record 이전 전에는** 제목 기준 조회가 `ambiguous`일 수 있다. 계획만으로 서버 상태가 해결됐다고 보고하지 않는다.
 
 
@@ -81,10 +81,21 @@ python -m app.plugin.identity_migration \
   --reviewed-records ../docs/audits/infobox-backfill/remediation/canonical-merged-record-candidates.json \
   --owner '<verified-owner>' \
   --wiki-id '<verified-wiki-id>' \
-  --account-id '<verified-account-id>'
+  --account-id '<verified-account-id>' \
+  --queue-indices 140 175 245 246 257 269
 ```
 
 `--source`와 `--output`이 같은 경로이거나 출력 파일이 이미 있으면 거부한다. 데이터 검증에 실패하면 신규 출력 파일을 삭제하며 기존 DB는 변경하지 않는다. **백업 복사본 실행 성공이 운영 배포를 의미하지는 않는다.**
+
+
+## 부분 이관: NVIDIA 공식 출처 충돌 제외
+
+- [NVIDIA 공식 PDF 출처 충돌](nvidia-rtx-a4000-official-power-conflict.md)을 확인했으므로 queue **261**은 `blocked_official_source_conflict` 상태이며 GPU 이관과 위키 전력 자동 수정이 금지된다.
+- 이 버전의 마이그레이터는 `--queue-indices`로 **선택한 항목만** 새 SQLite 복사본에서 이관할 수 있다. 261을 제외한 대상은 140, 175, 245, 246, 257, 269이다.
+- `--queue-indices`를 주지 않으면 기존과 같이 7건 전체를 선택하며, 261의 승인 상태가 보류돼 있으므로 실패해야 정상이다.
+- 부분 이관도 원본 DB를 수정하지 않는다. 빠진 제품의 구 Record/게시 영수증은 원본대로 남겨두며, 다른 6건은 동일한 트랜잭션과 원본 해시·위키 revision 검사를 통과해야 한다.
+- `--queue-indices 140 175 245 246 257 269`는 운영 DB를 직접 수정하는 명령이 아니라 **새 SQLite 사본만 생성하는 명령**이다.
+- 실서버 원본 SQLite 파일과 `owner`/`account_id`/`wiki_id`를 이 대화에서 직접 확보하지 못했다. 운영 배포·DB 원본 교체·wiki 수정은 별도 검증 후 처리한다.
 
 ## 적용 순서 및 되돌리기
 

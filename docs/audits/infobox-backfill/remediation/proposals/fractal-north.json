@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "mode": "PREPARE_ONLY",
+  "checked_at": "2026-11-07T16:04:53.223365+00:00",
+  "base_main_commit": "757866a9f2f6093b68ed0ae25b72ac408a5dffb2",
+  "audit_index": 185,
+  "page_title": "Fractal North",
+  "category": "case",
+  "status": "READY_FOR_REVIEW",
+  "reasons": [],
+  "identity_review": "원형 North의 4개 색상/패널 SKU를 한 모델에 보존. XL/Momentum 사양은 제외.",
+  "official_evidence_summary": "제품표 pp.5-7에서 Mesh145/170 mm와 TG170 mm, GPU355/300 mm 조건, L447/W215/H469 mm를 대조.",
+  "required_decisions": [
+    "Mesh/TG 조건 및 SKU를 포함하는 인포박스 diff 승인 필요. 현재 본문·사진은 보존."
+  ],
+  "writes": {
+    "wiki": false,
+    "product_record": false,
+    "draft": false,
+    "publication_receipt": false,
+    "image": false,
+    "deployment": false
+  },
+  "approval": {
+    "status": "not_requested",
+    "publish_authorized": false,
+    "ready_for_review_is_not_publication_approval": true
+  },
+  "wiki_guard": {
+    "page_id": 130,
+    "expected_revision_id": 228,
+    "old_queue_revision_id": 228,
+    "revision_matches_queue": true,
+    "wikitext_sha256": "e2edb82f7d87143d1e533686dc0b3886c0ee121b94056fd0ad367b6eb010098f",
+    "infobox_sha256": "92a6993f6a455c8787d311917242fd2e25f5f5a1d2ce5ed196436039aef431f3",
+    "revision_timestamp": "2026-07-08T08:39:19Z",
+    "final_recheck": {
+      "checked_at": "2026-11-07T16:09:57.899653+00:00",
+      "revision_unchanged": true,
+      "wikitext_sha256_unchanged": true
+    }
+  },
+  "current_infobox": {
+    "사이즈": "447 x 215 x 469 mm",
+    "재질": "메시, 스틸",
+    "CPU 높이": "145 mm (팬 브래킷) / 170 mm (와/o)",
+    "GPU 크기": "355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)",
+    "PCIe 슬롯": "7",
+    "메인보드 호환": "ATX / mATX / Mini-ITX",
+    "파워서플라이 호환": "ATX",
+    "사진": "7557.jpg"
+  },
+  "before_infobox_wikitext": "{{Case\n|사이즈=447 x 215 x 469 mm\n|재질=메시, 스틸\n|CPU 높이=145 mm (팬 브래킷) / 170 mm (와/o)\n|GPU 크기=355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)\n|PCIe 슬롯=7\n|메인보드 호환=ATX / mATX / Mini-ITX\n|파워서플라이 호환=ATX\n|사진=7557.jpg\n}}",
+  "existing_storage": {
+    "checked_at": "2026-11-07T15:51:43.348898+00:00",
+    "access": "SQLite mode=ro/query_only; SELECT-only snapshot",
+    "lookup_scope": "initial exact-title snapshot across owners; later ID/alias recheck recorded in identity_guard.snapshot_preflight; scope must be reverified before any write",
+    "record_count": 0,
+    "records": [],
+    "publication_count": 0,
+    "publication_revisions": [],
+    "publication_snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "draft_count": 0
+  },
+  "identity_guard": {
+    "product_id_allocation": "proposal_only_not_allocated",
+    "must_recheck_owner_account_wiki_scope": true,
+    "must_recheck_record_hash_and_active_drafts_before_any_future_save": true,
+    "must_recheck_global_id_alias_title_collision_before_any_new_id": true,
+    "snapshot_preflight": {
+      "checked_at": "2026-11-07T16:07:15.985693+00:00",
+      "access": "mode=ro/query_only; SELECT only",
+      "lookup_scope": "all owners; exact title OR proposed Product ID; aliases by title/legacy/canonical ID",
+      "record_hashes_unchanged_since_initial_read": true,
+      "proposed_product_id": "case:fractal-design:north",
+      "matching_records": [],
+      "matching_aliases": [],
+      "publication_count": 0,
+      "draft_count": 0,
+      "collision_found": false,
+      "authorizes_allocation_or_write": false
+    }
+  },
+  "official_sources": [
+    {
+      "url": "https://assets.fractal-design.com/files/uxzbxy2o/production/23a01a08f4b1cecd7b3efda20f85d8dcee09d891.pdf",
+      "locator": "Product Sheet pp.5-7: compatibility, Mesh/TG conditions, L×W×H dimensions, SKU table",
+      "checked_at": "2026-11-08"
+    },
+    {
+      "url": "https://www.fractal-design.com/products/cases/north-series/north/north-charcoal-black/",
+      "locator": "Specifications: motherboard/PSU, expansion slots, logistics; original North, not XL/Momentum",
+      "checked_at": "2026-11-08"
+    }
+  ],
+  "source_search": {
+    "primary_sources_required_for_new_assertions": true,
+    "queries": [],
+    "result": "official_sources_reviewed"
+  },
+  "proposed_record": {
+    "product_id": "case:fractal-design:north",
+    "category": "case",
+    "manufacturer": "Fractal Design",
+    "model": "North",
+    "variant": null,
+    "hardware_revision": null,
+    "model_number": null,
+    "aliases": [],
+    "document_status": "production",
+    "fields": {
+      "dimensions": {
+        "axes": {
+          "W": 215,
+          "D": 447,
+          "H": 469
+        },
+        "unit": "mm",
+        "source_ids": [
+          "north-sheet-20261108"
+        ],
+        "condition": "외형 L447×W215×H469 mm를 W/D/H로 매핑; 돌출부/발 포함"
+      },
+      "material": {
+        "items": [
+          {
+            "value": "스틸; Mesh SKU 측면 메시 / TG SKU 측면 3 mm 강화유리"
+          }
+        ],
+        "source_ids": [
+          "north-sheet-20261108"
+        ]
+      },
+      "pcie_slots": {
+        "value": 7,
+        "source_ids": [
+          "north-sheet-20261108"
+        ],
+        "unit": "슬롯"
+      },
+      "motherboard_support": {
+        "items": [
+          {
+            "value": "mini_itx"
+          },
+          {
+            "value": "micro_atx"
+          },
+          {
+            "value": "atx"
+          }
+        ],
+        "source_ids": [
+          "north-sheet-20261108"
+        ]
+      },
+      "psu_support": {
+        "items": [
+          {
+            "value": "atx"
+          }
+        ],
+        "source_ids": [
+          "north-sheet-20261108"
+        ]
+      }
+    },
+    "configurations": [
+      {
+        "name": "Mesh, 측면 브래킷 있음",
+        "condition": "Mesh 패널, 팬 브래킷 장착",
+        "cpu_cooler_max_height": {
+          "value": 145,
+          "source_ids": [
+            "north-sheet-20261108"
+          ],
+          "unit": "mm"
+        }
+      },
+      {
+        "name": "Mesh, 측면 브래킷 없음",
+        "condition": "Mesh 패널, 팬 브래킷 제거",
+        "cpu_cooler_max_height": {
+          "value": 170,
+          "source_ids": [
+            "north-sheet-20261108"
+          ],
+          "unit": "mm"
+        }
+      },
+      {
+        "name": "TG",
+        "condition": "TG 패널",
+        "cpu_cooler_max_height": {
+          "value": 170,
+          "source_ids": [
+            "north-sheet-20261108"
+          ],
+          "unit": "mm"
+        }
+      },
+      {
+        "name": "전면 팬",
+        "condition": "전면 팬 장착",
+        "gpu_max_length": {
+          "value": 355,
+          "source_ids": [
+            "north-sheet-20261108"
+          ],
+          "unit": "mm"
+        }
+      },
+      {
+        "name": "전면 360 mm 라디에이터",
+        "condition": "전면 360 mm 라디에이터 장착",
+        "gpu_max_length": {
+          "value": 300,
+          "source_ids": [
+            "north-sheet-20261108"
+          ],
+          "unit": "mm"
+        }
+      }
+    ],
+    "skus": [
+      {
+        "sku": "FD-C-NOR1C-01",
+        "color": "Charcoal Black",
+        "option": "Mesh",
+        "source_ids": [
+          "north-sheet-20261108"
+        ]
+      },
+      {
+        "sku": "FD-C-NOR1C-02",
+        "color": "Charcoal Black",
+        "option": "TG Dark",
+        "source_ids": [
+          "north-sheet-20261108"
+        ]
+      },
+      {
+        "sku": "FD-C-NOR1C-03",
+        "color": "Chalk White",
+        "option": "Mesh",
+        "source_ids": [
+          "north-sheet-20261108"
+        ]
+      },
+      {
+        "sku": "FD-C-NOR1C-04",
+        "color": "Chalk White",
+        "option": "TG Clear",
+        "source_ids": [
+          "north-sheet-20261108"
+        ]
+      }
+    ],
+    "revisions": [],
+    "sources": [
+      {
+        "source_id": "north-sheet-20261108",
+        "kind": "official",
+        "url": "https://assets.fractal-design.com/files/uxzbxy2o/production/23a01a08f4b1cecd7b3efda20f85d8dcee09d891.pdf",
+        "checked_at": "2026-11-08",
+        "locator": "Product Sheet pp.5-7: compatibility, Mesh/TG conditions, L×W×H dimensions, SKU table",
+        "applies_to": {
+          "model": "North"
+        },
+        "read_method": "other",
+        "read_status": "observed"
+      },
+      {
+        "source_id": "north-product-20261108",
+        "kind": "official",
+        "url": "https://www.fractal-design.com/products/cases/north-series/north/north-charcoal-black/",
+        "checked_at": "2026-11-08",
+        "locator": "Specifications: motherboard/PSU, expansion slots, logistics; original North, not XL/Momentum",
+        "applies_to": {
+          "model": "North"
+        },
+        "read_method": "other",
+        "read_status": "observed"
+      }
+    ],
+    "notes": [
+      "Original North; exclude North XL and Momentum Edition. Product sheet p.7 associates the four color/panel SKUs.",
+      "CPU and GPU rows are independent constraints; their maxima do not certify a combined build. Product sheet p.6: rear radiator limits fan-bracket placement to the bottom position.",
+      "External case dimensions differ from without-feet/protrusions/screws dimensions 433.5×215×450 mm (L×W×H); no box-volume computation is substituted."
+    ]
+  },
+  "record_candidate_scope": "review_only; no product ID allocation or DB save",
+  "candidate_record_sha256": "ff4599675a1a3cc872c02c8712e8027ffbf09bfea17be85504f7ff7e9509462a",
+  "field_evidence": [
+    {
+      "path": "$.fields.dimensions",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": "외형 L447×W215×H469 mm를 W/D/H로 매핑; 돌출부/발 포함"
+    },
+    {
+      "path": "$.fields.material",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.pcie_slots",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.motherboard_support",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.psu_support",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[0].cpu_cooler_max_height",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[1].cpu_cooler_max_height",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[2].cpu_cooler_max_height",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[3].gpu_max_length",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[4].gpu_max_length",
+      "source_ids": [
+        "north-sheet-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    }
+  ],
+  "historical_record_preservation": {
+    "original_storage_unchanged": true,
+    "existing_product_id_reused": null,
+    "original_sources_retained": null,
+    "original_aliases_retained": null
+  },
+  "patch": {
+    "format": "replace_single_product_infobox",
+    "replace_occurrences_required": 1,
+    "scope": "infobox_only",
+    "before": "{{Case\n|사이즈=447 x 215 x 469 mm\n|재질=메시, 스틸\n|CPU 높이=145 mm (팬 브래킷) / 170 mm (와/o)\n|GPU 크기=355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)\n|PCIe 슬롯=7\n|메인보드 호환=ATX / mATX / Mini-ITX\n|파워서플라이 호환=ATX\n|사진=7557.jpg\n}}",
+    "after": "{{Case\n|사이즈=215 × 447 × 469 mm (W×D×H) (외형 L447×W215×H469 mm를 W/D/H로 매핑; 돌출부/발 포함)\n|재질=스틸; Mesh SKU 측면 메시 / TG SKU 측면 3 mm 강화유리\n|CPU 높이=Mesh, 측면 브래킷 있음 (Mesh 패널, 팬 브래킷 장착): 최대 145 mm; Mesh, 측면 브래킷 없음 (Mesh 패널, 팬 브래킷 제거): 최대 170 mm; TG (TG 패널): 최대 170 mm\n|GPU 크기=전면 팬 (전면 팬 장착): 길이 355 mm; 전면 360 mm 라디에이터 (전면 360 mm 라디에이터 장착): 길이 300 mm\n|PCIe 슬롯=7 슬롯\n|메인보드 호환=Mini-ITX, Micro-ATX, ATX\n|파워서플라이 호환=atx\n|사진=7557.jpg\n|이름=Fractal Design North\n\n|제조사=Fractal Design\n\n|문서 상태=production\n\n|정규화 사양=<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"CPU 높이\",\"GPU 크기\",\"PCIe 슬롯\",\"메인보드 호환\",\"문서 상태\",\"사이즈\",\"이름\",\"재질\",\"제조사\",\"파워서플라이 호환\"],\"display_hash\":\"7a54ad8a40ee3c62c821945676b437b4bb52db7b4f35258feb815df001779412\",\"category\":\"case\",\"identity\":{\"product_id\":\"case:fractal-design:north\",\"category\":\"case\",\"manufacturer\":\"Fractal Design\",\"model\":\"North\",\"variant\":null,\"hardware_revision\":null,\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"north-sheet-20261108\",\"kind\":\"official\",\"url\":\"https://assets.fractal-design.com/files/uxzbxy2o/production/23a01a08f4b1cecd7b3efda20f85d8dcee09d891.pdf\",\"checked_at\":\"2026-11-08\",\"locator\":\"Product Sheet pp.5-7: compatibility, Mesh/TG conditions, L×W×H dimensions, SKU table\",\"applies_to\":{\"model\":\"North\"},\"read_method\":\"other\",\"read_status\":\"observed\"},{\"source_id\":\"north-product-20261108\",\"kind\":\"official\",\"url\":\"https://www.fractal-design.com/products/cases/north-series/north/north-charcoal-black/\",\"checked_at\":\"2026-11-08\",\"locator\":\"Specifications: motherboard/PSU, expansion slots, logistics; original North, not XL/Momentum\",\"applies_to\":{\"model\":\"North\"},\"read_method\":\"other\",\"read_status\":\"observed\"}],\"skus\":[{\"sku\":\"FD-C-NOR1C-01\",\"color\":\"Charcoal Black\",\"option\":\"Mesh\",\"source_ids\":[\"north-sheet-20261108\"]},{\"sku\":\"FD-C-NOR1C-02\",\"color\":\"Charcoal Black\",\"option\":\"TG Dark\",\"source_ids\":[\"north-sheet-20261108\"]},{\"sku\":\"FD-C-NOR1C-03\",\"color\":\"Chalk White\",\"option\":\"Mesh\",\"source_ids\":[\"north-sheet-20261108\"]},{\"sku\":\"FD-C-NOR1C-04\",\"color\":\"Chalk White\",\"option\":\"TG Clear\",\"source_ids\":[\"north-sheet-20261108\"]}],\"revisions\":[],\"fields\":{\"dimensions\":{\"axes\":{\"W\":215,\"D\":447,\"H\":469},\"unit\":\"mm\",\"source_ids\":[\"north-sheet-20261108\"],\"condition\":\"외형 L447×W215×H469 mm를 W/D/H로 매핑; 돌출부/발 포함\"},\"material\":{\"items\":[{\"value\":\"스틸; Mesh SKU 측면 메시 / TG SKU 측면 3 mm 강화유리\"}],\"source_ids\":[\"north-sheet-20261108\"]},\"pcie_slots\":{\"value\":7,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"슬롯\"},\"motherboard_support\":{\"items\":[{\"value\":\"mini_itx\"},{\"value\":\"micro_atx\"},{\"value\":\"atx\"}],\"source_ids\":[\"north-sheet-20261108\"]},\"psu_support\":{\"items\":[{\"value\":\"atx\"}],\"source_ids\":[\"north-sheet-20261108\"]}},\"configurations\":[{\"name\":\"Mesh, 측면 브래킷 있음\",\"condition\":\"Mesh 패널, 팬 브래킷 장착\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":145,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}},{\"name\":\"Mesh, 측면 브래킷 없음\",\"condition\":\"Mesh 패널, 팬 브래킷 제거\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":170,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}},{\"name\":\"TG\",\"condition\":\"TG 패널\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":170,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}},{\"name\":\"전면 팬\",\"condition\":\"전면 팬 장착\",\"fields\":{\"gpu_max_length\":{\"value\":355,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}},{\"name\":\"전면 360 mm 라디에이터\",\"condition\":\"전면 360 mm 라디에이터 장착\",\"fields\":{\"gpu_max_length\":{\"value\":300,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}}]}</nowiki>\n\n}}",
+    "unified_diff": "--- Fractal North@228\n+++ Fractal North@REVIEW_ONLY\n@@ -1,10 +1,18 @@\n {{Case\n-|사이즈=447 x 215 x 469 mm\n-|재질=메시, 스틸\n-|CPU 높이=145 mm (팬 브래킷) / 170 mm (와/o)\n-|GPU 크기=355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)\n-|PCIe 슬롯=7\n-|메인보드 호환=ATX / mATX / Mini-ITX\n-|파워서플라이 호환=ATX\n+|사이즈=215 × 447 × 469 mm (W×D×H) (외형 L447×W215×H469 mm를 W/D/H로 매핑; 돌출부/발 포함)\n+|재질=스틸; Mesh SKU 측면 메시 / TG SKU 측면 3 mm 강화유리\n+|CPU 높이=Mesh, 측면 브래킷 있음 (Mesh 패널, 팬 브래킷 장착): 최대 145 mm; Mesh, 측면 브래킷 없음 (Mesh 패널, 팬 브래킷 제거): 최대 170 mm; TG (TG 패널): 최대 170 mm\n+|GPU 크기=전면 팬 (전면 팬 장착): 길이 355 mm; 전면 360 mm 라디에이터 (전면 360 mm 라디에이터 장착): 길이 300 mm\n+|PCIe 슬롯=7 슬롯\n+|메인보드 호환=Mini-ITX, Micro-ATX, ATX\n+|파워서플라이 호환=atx\n |사진=7557.jpg\n+|이름=Fractal Design North\n+\n+|제조사=Fractal Design\n+\n+|문서 상태=production\n+\n+|정규화 사양=<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"CPU 높이\",\"GPU 크기\",\"PCIe 슬롯\",\"메인보드 호환\",\"문서 상태\",\"사이즈\",\"이름\",\"재질\",\"제조사\",\"파워서플라이 호환\"],\"display_hash\":\"7a54ad8a40ee3c62c821945676b437b4bb52db7b4f35258feb815df001779412\",\"category\":\"case\",\"identity\":{\"product_id\":\"case:fractal-design:north\",\"category\":\"case\",\"manufacturer\":\"Fractal Design\",\"model\":\"North\",\"variant\":null,\"hardware_revision\":null,\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"north-sheet-20261108\",\"kind\":\"official\",\"url\":\"https://assets.fractal-design.com/files/uxzbxy2o/production/23a01a08f4b1cecd7b3efda20f85d8dcee09d891.pdf\",\"checked_at\":\"2026-11-08\",\"locator\":\"Product Sheet pp.5-7: compatibility, Mesh/TG conditions, L×W×H dimensions, SKU table\",\"applies_to\":{\"model\":\"North\"},\"read_method\":\"other\",\"read_status\":\"observed\"},{\"source_id\":\"north-product-20261108\",\"kind\":\"official\",\"url\":\"https://www.fractal-design.com/products/cases/north-series/north/north-charcoal-black/\",\"checked_at\":\"2026-11-08\",\"locator\":\"Specifications: motherboard/PSU, expansion slots, logistics; original North, not XL/Momentum\",\"applies_to\":{\"model\":\"North\"},\"read_method\":\"other\",\"read_status\":\"observed\"}],\"skus\":[{\"sku\":\"FD-C-NOR1C-01\",\"color\":\"Charcoal Black\",\"option\":\"Mesh\",\"source_ids\":[\"north-sheet-20261108\"]},{\"sku\":\"FD-C-NOR1C-02\",\"color\":\"Charcoal Black\",\"option\":\"TG Dark\",\"source_ids\":[\"north-sheet-20261108\"]},{\"sku\":\"FD-C-NOR1C-03\",\"color\":\"Chalk White\",\"option\":\"Mesh\",\"source_ids\":[\"north-sheet-20261108\"]},{\"sku\":\"FD-C-NOR1C-04\",\"color\":\"Chalk White\",\"option\":\"TG Clear\",\"source_ids\":[\"north-sheet-20261108\"]}],\"revisions\":[],\"fields\":{\"dimensions\":{\"axes\":{\"W\":215,\"D\":447,\"H\":469},\"unit\":\"mm\",\"source_ids\":[\"north-sheet-20261108\"],\"condition\":\"외형 L447×W215×H469 mm를 W/D/H로 매핑; 돌출부/발 포함\"},\"material\":{\"items\":[{\"value\":\"스틸; Mesh SKU 측면 메시 / TG SKU 측면 3 mm 강화유리\"}],\"source_ids\":[\"north-sheet-20261108\"]},\"pcie_slots\":{\"value\":7,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"슬롯\"},\"motherboard_support\":{\"items\":[{\"value\":\"mini_itx\"},{\"value\":\"micro_atx\"},{\"value\":\"atx\"}],\"source_ids\":[\"north-sheet-20261108\"]},\"psu_support\":{\"items\":[{\"value\":\"atx\"}],\"source_ids\":[\"north-sheet-20261108\"]}},\"configurations\":[{\"name\":\"Mesh, 측면 브래킷 있음\",\"condition\":\"Mesh 패널, 팬 브래킷 장착\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":145,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}},{\"name\":\"Mesh, 측면 브래킷 없음\",\"condition\":\"Mesh 패널, 팬 브래킷 제거\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":170,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}},{\"name\":\"TG\",\"condition\":\"TG 패널\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":170,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}},{\"name\":\"전면 팬\",\"condition\":\"전면 팬 장착\",\"fields\":{\"gpu_max_length\":{\"value\":355,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}},{\"name\":\"전면 360 mm 라디에이터\",\"condition\":\"전면 360 mm 라디에이터 장착\",\"fields\":{\"gpu_max_length\":{\"value\":300,\"source_ids\":[\"north-sheet-20261108\"],\"unit\":\"mm\"}}}]}</nowiki>\n+\n }}",
+    "parameter_changes": [
+      {
+        "param": "사이즈",
+        "before": "447 x 215 x 469 mm",
+        "after": "215 × 447 × 469 mm (W×D×H) (외형 L447×W215×H469 mm를 W/D/H로 매핑; 돌출부/발 포함)",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "재질",
+        "before": "메시, 스틸",
+        "after": "스틸; Mesh SKU 측면 메시 / TG SKU 측면 3 mm 강화유리",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "CPU 높이",
+        "before": "145 mm (팬 브래킷) / 170 mm (와/o)",
+        "after": "Mesh, 측면 브래킷 있음 (Mesh 패널, 팬 브래킷 장착): 최대 145 mm; Mesh, 측면 브래킷 없음 (Mesh 패널, 팬 브래킷 제거): 최대 170 mm; TG (TG 패널): 최대 170 mm",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "GPU 크기",
+        "before": "355 mm (전면 팬 장착) / 300 mm (360 mm 라디에이터 장착)",
+        "after": "전면 팬 (전면 팬 장착): 길이 355 mm; 전면 360 mm 라디에이터 (전면 360 mm 라디에이터 장착): 길이 300 mm",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "PCIe 슬롯",
+        "before": "7",
+        "after": "7 슬롯",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "메인보드 호환",
+        "before": "ATX / mATX / Mini-ITX",
+        "after": "Mini-ITX, Micro-ATX, ATX",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "파워서플라이 호환",
+        "before": "ATX",
+        "after": "atx",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "이름",
+        "before": null,
+        "after": "Fractal Design North",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "제조사",
+        "before": null,
+        "after": "Fractal Design",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "문서 상태",
+        "before": null,
+        "after": "production",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      }
+    ],
+    "unchanged_parameters": [
+      "사진"
+    ],
+    "after_wikitext_sha256": "5b97e457f795572f3673bd2db8831037a90b420bc818a77884132c7de5e26947",
+    "outside_infobox_sha256_before": "f97f6f01778ee35c514b3989cc8dcc171197577c0031ab8919f84b17dafe2e75",
+    "outside_infobox_sha256_after": "f97f6f01778ee35c514b3989cc8dcc171197577c0031ab8919f84b17dafe2e75",
+    "image_parameters_before": [
+      "7557.jpg"
+    ],
+    "image_parameters_after": [
+      "7557.jpg"
+    ],
+    "uncovered_legacy_parameters": [],
+    "preserved_pending_review_parameters": [],
+    "semantic_display_gaps": [],
+    "publish_allowed": false
+  },
+  "validation": {
+    "record_normalization": "PASS",
+    "normalization_errors": [],
+    "normalization_warnings": [],
+    "missing_fields": [
+      "부피",
+      "출시일",
+      "수냉"
+    ],
+    "unmapped_facts": [],
+    "all_nested_source_references_valid": true,
+    "projection_round_trip": "PASS",
+    "projection_valid": true,
+    "outside_infobox_preserved": true,
+    "images_preserved": true,
+    "all_legacy_spec_parameters_covered": true,
+    "semantic_display_gaps": [],
+    "ready_gate_pass": true
+  },
+  "risks": []
+}

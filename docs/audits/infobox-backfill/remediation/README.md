@@ -1,5 +1,7 @@
 # SFFWiki 정규화/Backfill 후속 작업 (Phase 1)
 
+Phase 2 준비 결과(2026-11-08 KST): PR #55 병합 후 338개 제품 틀 문서를 검사하고 14개 누락 대상을 검토했다. [준비 보고서](backfill-readiness-report.md)와 [인벤토리 비교](../inventory/inventory-comparison.md)를 참조한다. 이번 단계는 PREPARE_ONLY이며 운영 DB·Wiki·서비스를 변경하지 않았다.
+
 최신 운영 상태(2026-11-07): PR #50 → remediation, PR #53 → main 병합 후 `0.18.0 / f2ffdde9…`를 실제 운영에 배포했다. 운영 SQLite에 Canonical Record 7건·마이그레이션 이력 7건·별칭 9건을 적용하고, 기존 Record/영수증 437건·비대상 테이블 52개 보존 및 실제 MCP 컨테이너 조회를 검증했다. [운영 적용 결과](production-migration-2026-11-07.md), [수치 JSON](production-migration-2026-11-07.json)을 우선한다. 아래 미실행/미승인 표기는 이전 단계의 이력이다. 공개 Wiki 편집·게시와 이미지 업로드는 0건이다.
 
 최신 검증(2026-11-07): 실제 운영 SQLite 사본에서 7개 Canonical Record/7개 마이그레이션 이력/별칭 9개 증가를 확인했다. 기존 영수증 437개와 비대상 테이블 52개가 동일하며, NVIDIA 신규 160W·기존 140W와 출처가 보존됐다. [최종 보고서](backup-copy-validation-2026-11-07.md), [검증 결과 JSON](backup-copy-validation-2026-11-07.json), [운영 교체·복구 절차](canonical-migration-runbook.md#운영-교체와-롤백--별도-승인-후-실행)를 참고한다. 아래 감사 기록은 시간순 이력이다.
@@ -304,3 +306,7 @@
 - Canonical Record는 160 W 확정 필드를 보존하고, `unmapped_facts.board_power_official_document_discrepancy`에 140 W/160 W 출처 차이를 별도 기록한다. 이전 데이터 및 게시 영수증은 변경하지 않는다.
 - SQLite 사본에서는 **7개 신규 정규 Record, 7개 마이그레이션 이력, 9개 별칭 증가**가 예상되며 실제 DB 접근과 검증 전에는 실행 완료로 보고하지 않는다.
 - [운영 DB 사본 점검 절차](canonical-migration-runbook.md), [제품 병합 후보](canonical-merged-record-candidates.json), [NVIDIA 결정/출처 이력](nvidia-rtx-a4000-official-power-conflict.md), [사전 점검 기록](backup-copy-preflight-2026-11-07.md) 참고.
+
+## Phase 2 준비 결과 (2026-11-08 KST)
+
+PR #55 병합 후 공개 GET 전수조사와 14개 후보 검토를 수행했다. [준비 보고서](backfill-readiness-report.md), [기계 판독 요약](backfill-readiness.json), [인벤토리 모집단 비교](../inventory/inventory-comparison.md)를 참조한다. READY3 / NEEDS_REVIEW6 / BLOCKED4 / NOT_APPLICABLE1이며, READY도 게시 승인이 아니다. 이번 준비 단계에서는 운영 DB, Draft, Wiki, 이미지, 배포·서비스를 변경하지 않았다.

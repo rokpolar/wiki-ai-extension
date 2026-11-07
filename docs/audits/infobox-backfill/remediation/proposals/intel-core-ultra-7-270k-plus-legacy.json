@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "mode": "PREPARE_ONLY",
+  "checked_at": "2026-11-07T16:04:53.223365+00:00",
+  "base_main_commit": "757866a9f2f6093b68ed0ae25b72ac408a5dffb2",
+  "audit_index": 340,
+  "page_title": "인텔 코어 Ultra7 270K Plus",
+  "category": "cpu",
+  "status": "NOT_APPLICABLE",
+  "reasons": [
+    "동일270K Plus의 정상 투영 표준 문서가 존재"
+  ],
+  "identity_review": "공식 Intel SKU245692 및24코어/24스레드/36MB/3.7–5.5GHz/LGA1851은 두 제목의 동일 모델을 가리킴.",
+  "official_evidence_summary": "Intel ARK는125W base/250W maximum turbo를 구분. 이는 서로 다른 CPU SKU가 아님. 표준 문서는 revision395이며 현재 투영 유효.",
+  "required_decisions": [
+    "별도 문서 통합/리다이렉트 승인 및 고유 본문·사진 권리 검토; 이번에는 어느 문서도 편집하지 않음."
+  ],
+  "writes": {
+    "wiki": false,
+    "product_record": false,
+    "draft": false,
+    "publication_receipt": false,
+    "image": false,
+    "deployment": false
+  },
+  "approval": {
+    "status": "not_requested",
+    "publish_authorized": false,
+    "ready_for_review_is_not_publication_approval": true
+  },
+  "wiki_guard": {
+    "page_id": 91,
+    "expected_revision_id": 175,
+    "old_queue_revision_id": 175,
+    "revision_matches_queue": true,
+    "wikitext_sha256": "de9f385e8796fb02fa7e6ed16e3e382a668ff577163ffa9f86f88548fbff0346",
+    "infobox_sha256": "96913d1d88381dbe3cbf0c29f45d4f86f71edaf21cf288d2df199704c7a99a8b",
+    "revision_timestamp": "2026-06-28T10:03:24Z",
+    "final_recheck": {
+      "checked_at": "2026-11-07T16:09:57.899653+00:00",
+      "revision_unchanged": true,
+      "wikitext_sha256_unchanged": true
+    }
+  },
+  "current_infobox": {
+    "이름": "인텔 코어 Ultra 7 프로세서 270K Plus",
+    "제조사": "인텔",
+    "소켓 규격": "LGA1851",
+    "코어/스레드": "24코어 24스레드 (P-코어 8개, E-코어 16개)",
+    "기본클럭": "3.7GHz",
+    "최대클럭": "5.5GHz",
+    "L3캐시": "36MB",
+    "TDP": "125-250W",
+    "공정": "TSMC 3nm",
+    "내장그래픽": "인텔 그래픽스(Xe LPG)",
+    "메모리 호환": "DDR5-7200MHz",
+    "출시일": "2026년 1분기",
+    "사진": "스크린샷_2026-06-28_오후_7.02.44.png"
+  },
+  "before_infobox_wikitext": "{{CPU\n|이름=인텔 코어 Ultra 7 프로세서 270K Plus\n|제조사=인텔\n|소켓 규격=LGA1851\n|코어/스레드=24코어 24스레드 (P-코어 8개, E-코어 16개)\n|기본클럭=3.7GHz\n|최대클럭=5.5GHz\n|L3캐시=36MB\n|TDP=125-250W\n|공정=TSMC 3nm\n|내장그래픽=인텔 그래픽스(Xe LPG)\n|메모리 호환=DDR5-7200MHz\n|출시일=2026년 1분기\n|사진=스크린샷_2026-06-28_오후_7.02.44.png\n}}",
+  "existing_storage": {
+    "checked_at": "2026-11-07T15:51:43.348898+00:00",
+    "access": "SQLite mode=ro/query_only; SELECT-only snapshot",
+    "lookup_scope": "initial exact-title snapshot across owners; later ID/alias recheck recorded in identity_guard.snapshot_preflight; scope must be reverified before any write",
+    "record_count": 0,
+    "records": [],
+    "publication_count": 0,
+    "publication_revisions": [],
+    "publication_snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "draft_count": 0
+  },
+  "identity_guard": {
+    "product_id_allocation": "not_applicable",
+    "must_recheck_owner_account_wiki_scope": true,
+    "must_recheck_record_hash_and_active_drafts_before_any_future_save": true,
+    "must_recheck_global_id_alias_title_collision_before_any_new_id": true,
+    "snapshot_preflight": {
+      "checked_at": "2026-11-07T16:07:15.985693+00:00",
+      "access": "mode=ro/query_only; SELECT only",
+      "lookup_scope": "all owners; exact title OR proposed Product ID; aliases by title/legacy/canonical ID",
+      "record_hashes_unchanged_since_initial_read": true,
+      "proposed_product_id": null,
+      "matching_records": [],
+      "matching_aliases": [],
+      "publication_count": 0,
+      "draft_count": 0,
+      "collision_found": false,
+      "authorizes_allocation_or_write": false
+    }
+  },
+  "official_sources": [
+    {
+      "url": "https://www.intel.com/content/www/us/en/products/sku/245692/intel-core-ultra-7-processor-270k-plus-36m-cache-up-to-5-50-ghz/specifications.html",
+      "locator": "Intel ARK는125W base/250W maximum turbo를 구분. 이는 서로 다른 CPU SKU가 아님. 표준 문서는 revision395이며 현재 투영 유효.",
+      "checked_at": "2026-11-08"
+    }
+  ],
+  "source_search": {
+    "primary_sources_required_for_new_assertions": true,
+    "queries": [],
+    "result": "official_sources_reviewed"
+  },
+  "proposed_record": null,
+  "record_candidate_scope": "review_only; no product ID allocation or DB save",
+  "candidate_record_sha256": null,
+  "field_evidence": [],
+  "historical_record_preservation": {
+    "original_storage_unchanged": true,
+    "existing_product_id_reused": null,
+    "original_sources_retained": null,
+    "original_aliases_retained": null
+  },
+  "patch": null,
+  "validation": {
+    "record_normalization": "NOT_APPLICABLE",
+    "projection_round_trip": "NOT_EXECUTED",
+    "all_nested_source_references_valid": null
+  },
+  "risks": [
+    "동일270K Plus의 정상 투영 표준 문서가 존재"
+  ],
+  "duplicate_comparison": {
+    "canonical_title": "Intel Core Ultra 7 270K Plus",
+    "page_id": 204,
+    "wiki_revision_id": 395,
+    "projection_valid": true,
+    "official_intel_sku": "245692",
+    "matching_identity_facts": [
+      "270K Plus",
+      "24 cores/24 threads",
+      "36MB cache",
+      "3.7GHz P-core base/5.5GHz max",
+      "LGA1851"
+    ],
+    "power_conditions": "125W processor base power and250W maximum turbo power are different conditions of the same CPU",
+    "merge_or_redirect_executed": false
+  }
+}

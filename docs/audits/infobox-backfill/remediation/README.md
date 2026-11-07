@@ -1,5 +1,8 @@
 # SFFWiki 정규화/Backfill 후속 작업 (Phase 1)
 
+> **최신 결정(2026-11-07):** RTX A4000의 SFFWiki 전력 기준을 **160 W**로 선택했다. 기존 140 W 공식 자료/Legacy Record는 이력으로 보존한다. Canonical Product ID 병합 후보 **7/7건**이 격리 SQLite 사본 이전 전용으로 승인됐으며, 운영 DB/위키 쓰기 및 PR 병합은 미승인이다. 아래의 과거 "6건 승인·NVIDIA 보류" 기록은 당시 진행 이력이며 [최신 결정](#최신-결정-7건-사본-이전-승인-및-nvidia-160-w)을 우선한다.
+
+
 - 기준 전수조사: `docs/infobox-audit-2026-11` / `345/345` 문서
 - 작업 브랜치: `docs/infobox-remediation-2026-11`
 - 실행일: 2026-11-07 (Asia/Seoul)
@@ -288,3 +291,12 @@
 - NVIDIA RTX A4000(261)은 `blocked_official_source_conflict`: 제품 페이지/gtcs21 PDF 140W vs products/workstations PDF 160W. 정규 Record 후보는 `fields.board_power`를 확정하지 않고 `source_conflicts`에서 두 값을 보존하며 위키는 수정하지 않는다.
 - 구현은 `--queue-indices 140 175 245 246 257 269` 선택으로 6건을 **새 SQLite 사본에만** 검사하도록 지원한다. 7건 전체 기본 실행은 의도적으로 거부된다.
 - [안전한 사본 실행 방법](canonical-migration-runbook.md), [NVIDIA 원문 충돌 보고서](nvidia-rtx-a4000-official-power-conflict.md).
+
+## 최신 결정: 7건 사본 이전 승인 및 NVIDIA 160 W (2026-11-07)
+
+- 사용자 지시에 따라 NVIDIA RTX A4000(queue 261)의 Canonical Record `board_power=160 W`를 선택했다. 근거는 NVIDIA의 [products/workstations 공식 PDF](https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf)다.
+- NVIDIA 제품 페이지와 [gtcs21 공식 PDF](https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf)의 **140 W**는 공식 출처 차이 이력과 원본 Record 스냅샷에 유지한다. 제조사 자료의 불일치가 해결됐다고 주장하지 않는다.
+- 7개 Product ID 병합 후보(queue **140, 175, 245, 246, 257, 261, 269**) 모두 `approved` / `approval_scope=backup_copy_only`. 기존 위키 RTX A4000 표기도 160 W이므로 수정 불필요하다.
+- Canonical Record는 160 W 확정 필드를 보존하고, `unmapped_facts.board_power_official_document_discrepancy`에 140 W/160 W 출처 차이를 별도 기록한다. 이전 데이터 및 게시 영수증은 변경하지 않는다.
+- SQLite 사본에서는 **7개 신규 정규 Record, 7개 마이그레이션 이력, 9개 별칭 증가**가 예상되며 실제 DB 접근과 검증 전에는 실행 완료로 보고하지 않는다.
+- [운영 DB 사본 점검 절차](canonical-migration-runbook.md), [제품 병합 후보](canonical-merged-record-candidates.json), [NVIDIA 결정/출처 이력](nvidia-rtx-a4000-official-power-conflict.md), [사전 점검 기록](backup-copy-preflight-2026-11-07.md) 참고.

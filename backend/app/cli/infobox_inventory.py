@@ -69,10 +69,14 @@ class MediaWikiReadAPI:
             rvslots="main",
             titles="|".join(titles),
         )
-        return {page["title"]: page for page in result.get("query", {}).get("pages", [])}
+        return {
+            page["title"]: page for page in result.get("query", {}).get("pages", [])
+        }
 
 
-def enumerate_product_pages(api, categories=None, max_pages: int | None = None) -> list[dict]:
+def enumerate_product_pages(
+    api, categories=None, max_pages: int | None = None
+) -> list[dict]:
     categories = CATEGORIES if categories is None else categories
     found = {}
     for category, info in categories.items():
@@ -88,7 +92,9 @@ def enumerate_product_pages(api, categories=None, max_pages: int | None = None) 
             if info["template"] not in found[page_id]["templates"]:
                 found[page_id]["templates"].append(info["template"])
                 found[page_id]["categories"].append(category)
-    rows = sorted(found.values(), key=lambda row: (row["page_title"].casefold(), row["page_id"]))
+    rows = sorted(
+        found.values(), key=lambda row: (row["page_title"].casefold(), row["page_id"])
+    )
     return rows[:max_pages] if max_pages is not None else rows
 
 
@@ -110,14 +116,16 @@ def _explicit_status(infobox: dict, record: dict) -> str:
     return "unspecified"
 
 
-
 def _has_known_sources(value: dict, valid_sources: set[str]) -> bool:
     ids = value.get("source_ids")
     return (
         isinstance(ids, list)
         and bool(ids)
-        and all(isinstance(source_id, str) and source_id in valid_sources for source_id in ids)
+        and all(
+            isinstance(source_id, str) and source_id in valid_sources for source_id in ids
+        )
     )
+
 
 def analyze_page(page: dict, entry: dict) -> dict:
     row = {
@@ -135,7 +143,9 @@ def analyze_page(page: dict, entry: dict) -> dict:
         "asserted_field_count": 0,
         "field_count": 0,
         "document_status": "unspecified",
-        "review_test_title": bool(re.match(r"^(?:test|테스트|시험)", entry["page_title"], re.I)),
+        "review_test_title": bool(
+            re.match(r"^(?:test|테스트|시험)", entry["page_title"], re.I)
+        ),
     }
     if page.get("missing") or not page.get("revisions"):
         row["status"] = "missing_page_or_revision"
@@ -151,7 +161,11 @@ def analyze_page(page: dict, entry: dict) -> dict:
         return row
     category = entry["categories"][0]
     try:
-        identity = {"category": category, "manufacturer": "", "model": entry["page_title"]}
+        identity = {
+            "category": category,
+            "manufacturer": "",
+            "model": entry["page_title"],
+        }
         result = read_wiki_record(
             SimpleNamespace(wikitext=wikitext, revision_id=row["wiki_revision_id"]),
             identity,
@@ -184,7 +198,9 @@ def analyze_page(page: dict, entry: dict) -> dict:
         row["source_linked_field_count"] = sum(
             _has_known_sources(value, valid_sources) for value in asserted
         )
-        format_report = report_wikitext(entry["page_title"], wikitext, row["wiki_revision_id"])
+        format_report = report_wikitext(
+            entry["page_title"], wikitext, row["wiki_revision_id"]
+        )
         row["format_only_count"] = format_report.get("counts", {}).get("format_only", 0)
         if row["projection_valid"]:
             row["status"] = "valid_projection"
@@ -214,7 +230,9 @@ def scan(api, *, categories=None, max_pages=None, batch_size: int = 20) -> dict:
         batch = entries[i : i + batch_size]
         by_title = api.fetch_pages([entry["page_title"] for entry in batch])
         for entry in batch:
-            rows.append(analyze_page(by_title.get(entry["page_title"], {"missing": True}), entry))
+            rows.append(
+                analyze_page(by_title.get(entry["page_title"], {"missing": True}), entry)
+            )
     counts = Counter(row["status"] for row in rows)
     by_category = defaultdict(Counter)
     for row in rows:
@@ -227,9 +245,12 @@ def scan(api, *, categories=None, max_pages=None, batch_size: int = 20) -> dict:
         "total_pages": len(rows),
         "counts": dict(sorted(counts.items())),
         "by_category": {
-            key: dict(sorted(value.items())) for key, value in sorted(by_category.items())
+            key: dict(sorted(value.items()))
+            for key, value in sorted(by_category.items())
         },
-        "agent_ready_candidates": sum(bool(row.get("agent_ready_candidate")) for row in rows),
+        "agent_ready_candidates": sum(
+            bool(row.get("agent_ready_candidate")) for row in rows
+        ),
         "rows": rows,
     }
 

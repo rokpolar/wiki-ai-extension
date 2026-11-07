@@ -78,7 +78,9 @@ def test_hash_valid_record_is_counted_as_agent_candidate():
     assert normalized["ok"], normalized
     text = (
         "{{PSU\n"
-        + "\n".join(f"|{name}={value}" for name, value in normalized["infobox_fields"].items())
+        + "\n".join(
+            f"|{name}={value}" for name, value in normalized["infobox_fields"].items()
+        )
         + "\n}}"
     )
     result = analyze_page(
@@ -160,7 +162,11 @@ def _normalized_psu_wikitext(*, source_ids=None):
         params["정규화 사양"] = (
             "<nowiki>" + json.dumps(payload, ensure_ascii=False) + "</nowiki>"
         )
-    return "{{PSU\n" + "\n".join(f"|{key}={value}" for key, value in params.items()) + "\n}}"
+    return (
+        "{{PSU\n"
+        + "\n".join(f"|{key}={value}" for key, value in params.items())
+        + "\n}}"
+    )
 
 
 def test_source_linked_field_count_never_claims_external_verification():

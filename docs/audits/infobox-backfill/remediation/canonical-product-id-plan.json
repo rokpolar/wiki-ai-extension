@@ -96,9 +96,19 @@
       "matched_current_wiki_revisions": 7,
       "matched_record_hashes": 7,
       "active_drafts": 0,
-      "sqlite_copy_run_executed": false,
+      "sqlite_copy_run_executed": true,
       "operational_record_writes": 0,
       "notes": "Seven records approved for isolated SQLite copy validation. NVIDIA 160 W is an explicit editorial choice, not resolution of conflicting official 140 W documents."
+    },
+    "production_copy_validation": {
+      "report": "backup-copy-validation-2026-11-07.md",
+      "status": "PASS",
+      "validated_code_commit": "4d603603fd1d490ac1203d3c5348965f339c700b",
+      "canonical_records_added": 7,
+      "migration_rows_added": 7,
+      "alias_rows_added": 9,
+      "production_original_modified": false,
+      "deployment_executed": false
     }
   },
   "mappings": [
@@ -455,16 +465,17 @@
     "Implement alias registry + guarded atomic transfer; block unexpected third ID, pending or uncertain publication, conflicting active record, and unreviewed source facts.",
     "Do not mutate historical document_publications; expose canonical lookup through aliases and retain source product_id on every receipt.",
     "After alias migration, rerun status by page title and every old/new ID; verify exactly one canonical identity, all receipts and raw backups preserved.",
-    "Do not choose NVIDIA board_power or edit live wiki until NVIDIA 140W-vs-160W official-document conflict is resolved; optionally stage other six approved records on a copy only."
+    "Use user-approved NVIDIA board_power=160 W for isolated SQLite copy validation only. Retain the legacy 140 W Record and both official source claims; production DB replacement and Wiki writes require separate authorization."
   ],
   "operations_performed": {
     "sffwiki_record_saves": 0,
     "sffwiki_edits": 0,
     "product_id_alias_db_writes": 0,
-    "github_documentation_only": true,
+    "github_documentation_only": false,
     "normalize_product_record_dry_runs": 7,
     "seven_records_source_approved_for_copy_only": 7,
     "official_document_discrepancies_documented": 1,
-    "official_conflict_migration_blocked": 0
+    "official_conflict_migration_blocked": 0,
+    "production_sqlite_copy_validations": 7
   }
 }

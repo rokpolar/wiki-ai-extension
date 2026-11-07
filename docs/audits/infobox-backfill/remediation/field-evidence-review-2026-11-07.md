@@ -56,3 +56,7 @@
 - 최초 보류 단계에서는 NVIDIA 후보의 `fields.board_power`를 제거하고 optional `source_conflicts`의 140/160 W 대체값으로 보존했다. 이후 사용자 결정으로 **160 W 확정 필드로 변경**, 140 W 공식 자료는 `sources`와 새 미정규 출처 이력 메모로 이전했다.
 - 정규화 필드 69개를 대상으로 하며 NVIDIA 160 W는 그중 1개다. 기존 저장 Record 140 W는 불변 원본과 스냅샷으로, 공식 자료 차이는 새 정규 Record의 출처 이력으로 보존한다.
 - NVIDIA도 `approved` / `backup_copy_only`가 되었으며 **7건 전체 사본 검증**을 진행한다. 제조사 자료 차이가 해결되었다고 주장하지 않는다.
+
+## 실제 사본 검증 후 갱신
+
+7건 전체의 운영 데이터 사본 이전과 원본 보존 검증을 완료했다. ASUS 저장 Record의 메모리 슬롯 수량 2에 정규화 단위 `슬롯`이 추가되는 차이는 공식 출처 `s1`과 원본 해시를 근거로 `approved_field_overrides.memory_slots`에 명시했다. 값이나 무결성 검사는 변경하지 않았다. NVIDIA의 Canonical 160W와 Legacy 140W 및 공식 출처 차이도 사본에서 보존됐다. 상세 결과는 [최종 검증 보고서](backup-copy-validation-2026-11-07.md)를 참고한다. 운영 DB 변경과 Wiki 게시는 0건이다.

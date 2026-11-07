@@ -34,6 +34,8 @@
 
 ## 남은 단계
 
+후속 [실제 사본 검증](backup-copy-validation-2026-11-07.md)에서 아래의 조회/사본 검사 단계를 완료했다. Canonical 160W, Legacy 및 원본 스냅샷 140W, 양쪽 공식 출처와 과거 메모를 확인했다. 운영 적용과 Wiki 게시는 실행하지 않았다.
+
 - 최신 Wiki revision, legacy Record hash, 게시 receipt, owner/account/wiki 범위를 서버에서 재확인한다.
 - queue 261을 포함한 **7건 전체**의 SQLite 백업 사본 이전을 검증한다.
 - 사본에서 canonical `board_power=160 W`, 원본 저장 Record `140 W`, 양쪽 출처, 7건 계보와 게시 영수증 보존을 확인한다.

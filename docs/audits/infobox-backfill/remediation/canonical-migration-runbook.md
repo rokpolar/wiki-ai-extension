@@ -1,7 +1,7 @@
 # Canonical Product ID 마이그레이션 Runbook
 
 실행 환경: SFFWiki 운영 백엔드 / GitHub `rokpolar/wiki-ai-extension`.
-상태: **PR #50에 구현/테스트 및 병합 후보 기록, 운영 DB 마이그레이션과 위키 수정 미실행**.
+상태: 운영 데이터 사본 7건 검증 PASS. 운영 DB 교체·배포·위키 수정 미실행. [최종 검증 보고서](backup-copy-validation-2026-11-07.md) 참고.
 이 문서는 [정규 ID 계획](canonical-product-id-plan.json)을 기준으로 한다. 기존 302개 감사 큐와 7개 ID 계보를 삭제하지 않는다.
 
 ## 결정된 기준
@@ -13,7 +13,7 @@
 
 ## 기술적 선행 조건
 
-현재 `backend/app/plugin/workflow.py:status()`는 `product_records`와 `document_publications`의 **원본** Product ID를 제목별로 합친다. 기존 Record를 새로운 ID로 단순 복제하면 상태가 계속 `ambiguous`가 된다.
+현재 운영 배포본 `5cc00b384bc7`의 `workflow.status()`는 원본 Product ID를 제목별로 합친다. PR #50의 코드는 별칭을 먼저 해석한다. 구 코드에 새 DB만 연결하면 실제 사본에서 7개 제목 모두 `ambiguous`가 되므로 코드와 DB를 함께 적용해야 한다.
 
 따라서 단순히 `save_product_record`를 7회 호출하지 않는다. 다음 처리가 배포되어야 한다.
 
@@ -21,7 +21,7 @@
 2. 읽기 경로: `product_ids_for_title` 및 `workflow.status`에서 별칭을 정규 ID로 해석한 뒤 후보 수를 계산. 과거 게시 이력은 원본 Product ID와 `submission_id`를 변경하지 않으면서 정규 ID 조회에 함께 표시한다.
 3. 쓰기 경로: 검증된 병합 Record를 정규 ID의 새 행으로 생성하고, 원본 Legacy Record 행과 `record_hash`, 출처, 이력은 삭제하지 않는다. 원본 ID는 별칭 등록 후 신규 Record·Draft 저장을 차단한다. Wiki의 더 최신 구성별 사양과 SKU를 검증 후 병합하며 last-write-wins를 금지한다.
 4. `BEGIN IMMEDIATE` 단일 트랜잭션 안에서 제3 ID·기존 활성 Draft·미확정 게시 시도·제출한 Wiki revision 증거·원본 Record hash·게시 영수증을 검사한 후 별칭/Record 생성. 현재 서버 Wiki revision의 실시간 재조회는 별도 운영 단계에서 수행해야 하며 이 스크립트는 입력 revision 일치만 검증한다. 실패 시 백업 복사본을 삭제한다.
-5. 기존 이미지 작업·작업 큐·완료 이력의 원본 ID 참조를 보존한다. 이 경로들은 아직 완전한 alias-aware 조회로 검증되지 않았으며 운영 적용 전 점검이 필요하다. 공개 게시 영수증 테이블은 일괄 UPDATE하지 않는다.
+5. 기존 이미지 작업·작업 큐·완료 이력의 원본 ID 참조를 보존한다. 실제 사본에서 기존 이미지 작업 5건의 Canonical ID 조회를 검증했다. 이미지 작업/후보의 기존 ID 결합은 유지하며 Work 큐 비교와 저장 진행은 별칭을 해석한다. 실제 대상 큐/완료/Draft 링크는 0건이므로 큐별칭과 중복 차단은 fixture로 검증했다. 공개 게시 영수증과 완료 기록은 일괄 UPDATE하지 않는다.
 6. 새 Record가 없는 이전 ID로 직접 조회해도 정규 ID를 반환하도록 하되, 과거 ID와 기록은 사용자에게 추적 가능하게 제공한다.
 
 ## 공식 사양 검증 및 구성명 병합
@@ -70,22 +70,24 @@
 - 7개 후보 모두 `review_status=approved` 및 `approval_scope=backup_copy_only`다. 실행 시 Wiki revision·Record hash·게시 영수증·계정 범위를 다시 확인하고, 새 SQLite 복사본에서만 적용한다. NVIDIA 공식 자료 차이는 편집 선택과 구별해 이력으로 보존한다.
 - 운영 백엔드 코드에 없는 별칭 기능을 플러그인 도구만으로 우회하려 하지 않는다. PR #50을 검증·배포하기 전 `save_product_record` 7회 호출은 금지한다.
 
-운영자에게 승인된 검증 파일과 DB 백업이 준비된 뒤, 다음 명령으로 **원본을 변경하지 않는 복사본**을 만든다. 값 `<...>`은 실제 연결/운영 정보를 확인한 뒤 채운다.
+운영 원본의 확인된 경로는 호스트 `/var/lib/docker/volumes/wiki_ai_extension_plugin_data/_data/plugin.sqlite3`와 컨테이너 `/data/plugin/plugin.sqlite3`다. 배포된 컨테이너에는 아직 PR #50이 없으므로 그 안에서 신규 모듈을 실행하지 않는다.
+
+SQLite Backup API로 만든 비공개 원본 사본을 준비한 뒤, PR #50 체크아웃의 격리 환경에서 다음 명령을 사용한다. 실제 검증도 이 두 단계로 수행했다. `<...>`에는 확인된 비공개 경로/계정 범위를 넣는다. 출력은 원본과 다른 새 파일이어야 한다.
 
 ```bash
 cd backend
 python -m app.plugin.identity_migration \
-  --source /srv/sffwiki/data/plugin.sqlite3 \
-  --output /srv/sffwiki/data/identity-migration-review.sqlite3 \
+  --source '<sqlite-backup-api-snapshot>' \
+  --output '<new-private-review-copy>' \
   --plan ../docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json \
   --reviewed-records ../docs/audits/infobox-backfill/remediation/canonical-merged-record-candidates.json \
-  --owner '<verified-owner>' \
+  --owner 'Sffwikibot' \
   --wiki-id '<verified-wiki-id>' \
   --account-id '<verified-account-id>' \
   --queue-indices 140 175 245 246 257 261 269
 ```
 
-`--source`와 `--output`이 같은 경로이거나 출력 파일이 이미 있으면 거부한다. 데이터 검증에 실패하면 신규 출력 파일을 삭제하며 기존 DB는 변경하지 않는다. **백업 복사본 실행 성공이 운영 배포를 의미하지는 않는다.**
+`--source`와 `--output`이 같은 경로이거나 출력/출력 보조 파일이 이미 있으면 거부한다. CLI는 읽기 전용 원본 연결에서 64페이지씩 백업하고 BUSY/LOCKED 또는 10초 초과 시 중단한다. 데이터 검증에 실패하면 연결을 닫고 신규 출력과 생성된 보조 파일을 삭제한다. 기존 DB는 변경하지 않는다. 백업 복사본 실행 성공은 운영 배포 승인이 아니다.
 
 
 ## 전체 7건 사본 이전: NVIDIA 160 W 편집 선택 포함
@@ -95,7 +97,7 @@ python -m app.plugin.identity_migration \
 - NVIDIA 공식 페이지·gtcs21 PDF의 140 W와 workstations PDF의 160 W가 서로 다르다는 사실은 유지한다. 이전 저장 Record의 140 W는 불변 원본 Record 및 마이그레이션 이력에 남고, Canonical Record의 `unmapped_facts.board_power_official_document_discrepancy`에도 근거를 기록한다.
 - 현재 `normalize_record`는 `source_conflicts`에 활성 optional 충돌이 있으면 대상 확정 필드를 렌더링에서 제거한다. 그러므로 신규 Canonical Record의 활성 `source_conflicts`에서 해당 항목을 비우고, 근거 차이는 `sources`, `unmapped_facts`, 검토 메타데이터 및 불변 원본 스냅샷에 보존한다.
 - 7건 전체 실행이라도 단일 트랜잭션·Wiki revision·원본 Record hash·게시 영수증/owner/account/wiki/제3 ID 검사·출처 보존은 완화하지 않는다.
-- 실서버 원본 SQLite 파일과 `owner`/`account_id`/`wiki_id`를 이 대화에서 직접 확보하지 못했다. 운영 배포·DB 원본 교체·Wiki 수정은 별도 승인 후 처리한다.
+- 실제 원본 SQLite 경로와 7건의 단일 owner/account/wiki 범위를 확인하고 사본 검증을 완료했다. 전체 계정 식별자는 비공개 로그에 보관한다. 운영 배포·DB 원본 교체·Wiki 수정은 별도 승인 후 처리한다.
 
 ## 적용 순서 및 되돌리기
 
@@ -118,6 +120,23 @@ python -m app.plugin.identity_migration \
 - 서로 다른 공식 모델/하드웨어 리비전으로의 잘못된 alias 생성 거부.
 - 위키 쓰기와 이미지 업로드가 마이그레이션 과정에서 발생하지 않음.
 
-2026-11-07 SFFWiki 재조회 결과(위키 리비전 7/7, 저장 Record 해시 7/7 일치, 조회 상태 7/7 ambiguous)와 운영 DB 미접근 상태는 [복사본 이전 사전 점검 기록](backup-copy-preflight-2026-11-07.md)을 참고한다.
+2026-11-07의 초기 점검은 [사전 점검 기록](backup-copy-preflight-2026-11-07.md)에, 이후 실제 운영 사본 검증(7개 Record/7개 원장/별칭 9개 증가, 비대상 52개 테이블 동일)은 [최종 검증 보고서](backup-copy-validation-2026-11-07.md)에 기록했다. 원본과 공개 Wiki는 변경하지 않았다.
 
 이 문서는 **적용 준비 문서**다. 현재 서버에는 아직 별칭 기능/마이그레이션이 배포되지 않았으며 SFFWiki의 Product Record와 위키 문서는 변경하지 않았다.
+
+## 운영 교체와 롤백 — 별도 승인 후 실행
+
+아래 절차는 이번 검증에서 실행하지 않았다. 운영 DB 교체·배포·서비스 중단/재시작은 별도 승인 대상이다. 현재 사본을 나중에 운영 파일에 그대로 덮어쓰지 않는다.
+
+1. 최종 PR HEAD의 CI와 운영 적용 승인을 확인한다. 유지보수 시간에 외부 쓰기 진입과 큐 소비를 막고 진행 중인 게시/이미지 작업을 정리한다. 확인된 DB 공유 컨테이너는 `ai_extension_plugin`, `ai_extension_api`, `ai_extension_source_worker`다. 추가 컨테이너·호스트 작업·SQLite 연결이 있는지 다시 조사한다.
+2. 모든 DB 작성자를 중단하고 기존 SQLite 연결이 닫혔는지 확인한다. 파일 경로만 바꾸면 기존 프로세스는 이전 inode와 WAL을 계속 사용할 수 있다. 실행 중 파일 교체나 일부 서비스만의 순차 재시작을 허용하지 않는다.
+3. 중단 시점의 실제 경로, 파일 uid/gid/mode, DB/WAL 상태, owner/account/wiki 범위를 다시 확인한다. SQLite Backup API로 별도 0700 디렉터리에 새로운 원본 백업을 만들고 0600으로 보관한다. `integrity_check=ok`, 원본 Record hash 7개와 최신 게시 영수증, 양쪽 게시 원장, 활성/미확정 작업을 재검사한다. 백업 API가 커밋된 WAL 페이지를 포함하므로 원본 main 파일만 복사하는 방법으로 대체하지 않는다.
+4. 중단된 상태에서 새 백업으로만 마이그레이션 CLI를 실행한다. 신규 Record/원장/별칭은 한 트랜잭션에 생성된다. 초기화에 따른 스키마 준비는 사본에서 그 전에 실행된다. 이전 검증 보고서의 고정 사본은 이 시점의 새 운영 데이터 대신 사용할 수 없다.
+5. 원본 백업 대비 기존 모든 행을 비교하고 신규 7/7/9 증가량, SKU·구성·Revision·출처, NVIDIA 신규 160W/기존 140W, `integrity_check`를 검사한다. 출력에 연결한 격리 코드로 제목·옛 ID·새 ID와 이미지/큐 참조를 확인한다. 외부 Wiki의 현재 revision 7개는 마이그레이션 직전과 교체 직전에 읽는다. CLI 자체는 실시간 Wiki API를 조회하지 않으므로 이 검사를 생략하지 않는다. 하나라도 달라지면 교체를 중단하고 재검토한다.
+6. 사본을 연 검증 프로세스까지 모두 종료한다. SQLite Backup API로 검증된 출력에서 별도 설치용 DB 이미지를 생성하고 연결을 닫는다. WAL에만 남은 데이터를 누락한 파일을 설치하지 않는다. 설치 이미지의 무결성·전체 행·파일 해시와 운영 uid/gid/mode를 확인한다.
+7. 구 코드 release와 중단 시점 원본 백업을 한 복구 세트로 보존한다. DB를 바꿀 때 기존 main/WAL을 서로 일치하는 세트로 격리한다. 이전 DB의 `-wal`/`-shm`/`-journal`을 새 main 옆에 남기거나 새 DB의 보조 파일과 섞지 않는다. 새 DB는 새 연결에서 필요한 보조 파일을 만들게 한다. SHM은 복원할 데이터 스냅샷으로 취급하지 않는다.
+8. 새 코드와 설치 DB를 함께 적용한 뒤 외부 쓰기와 worker 소비는 계속 막는다. 필요한 API/plugin만 시작해 상태·별칭·원본 영수증/해시·NVIDIA 출처·DB 무결성을 읽기 전용으로 확인한다. 모든 검사가 통과한 뒤 나머지 worker와 외부 쓰기를 연다. 실제 Wiki 편집/게시 승인은 이 배포 승인에 포함하지 않는다.
+9. 쓰기를 열기 전에 실패하면 모든 새 연결을 닫고 실패한 DB 세트를 보존한다. 중단 시점 백업에서 SQLite Backup API로 복구용 이미지를 만들고 구 코드와 함께 복원한다. 새 DB의 WAL/SHM을 복구 이미지에 붙이지 않는다. 무결성, 기존 행·receipt/revision·원본 ID 조회를 검사한 뒤 재개한다. 구 코드만 되돌리고 Canonical DB를 남겨 두면 7건의 `ambiguous`가 재현된다.
+10. 쓰기를 다시 연 뒤 실패하면 오래된 백업으로 즉시 덮어쓰지 않는다. 먼저 쓰기를 중단하고 사건 시점 DB를 SQLite Backup API로 보존한다. 백업 이후 새 게시 영수증·Record·이미지/큐 작업을 대조해 복구 계획을 별도로 결정한다. 추가 쓰기를 확인하지 않은 복구는 신규 데이터를 잃을 수 있으므로 중단한다.
+
+실행한 리허설은 오프라인 사본 복구까지다. 구 코드와 복구 사본에서 원본 54개 테이블의 행 및 무결성이 같음을 확인했다. 실제 서비스 중단·파일 교체·재시작을 검증했다고 해석하지 않는다.

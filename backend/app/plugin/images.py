@@ -152,7 +152,9 @@ def register_external_candidate(
     if acquisition_job_id:
         from app.plugin.photo_acquisition import require_image_job
 
-        require_image_job(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
+        job = require_image_job(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
+        # Keep the job's immutable ID binding across canonical identity migration.
+        required["product_id"] = job["product_id"]
     _, check = fetch_external_image(image_url.strip())
     metadata = {
         **{key: value.strip() for key, value in required.items()},

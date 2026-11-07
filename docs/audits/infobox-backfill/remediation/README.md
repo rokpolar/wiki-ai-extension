@@ -1,13 +1,18 @@
 # SFFWiki 정규화/Backfill 후속 작업 (Phase 1)
 
+최신 검증(2026-11-07): 실제 운영 SQLite 사본에서 7개 Canonical Record/7개 마이그레이션 이력/별칭 9개 증가를 확인했다. 기존 영수증 437개와 비대상 테이블 52개가 동일하며, NVIDIA 신규 160W·기존 140W와 출처가 보존됐다. [최종 보고서](backup-copy-validation-2026-11-07.md), [검증 결과 JSON](backup-copy-validation-2026-11-07.json), [운영 교체·복구 절차](canonical-migration-runbook.md#운영-교체와-롤백--별도-승인-후-실행)를 참고한다. 아래 감사 기록은 시간순 이력이다.
+
+> **최신 결정(2026-11-07):** RTX A4000의 SFFWiki 전력 기준을 **160 W**로 선택했다. 기존 140 W 공식 자료/Legacy Record는 이력으로 보존한다. Canonical Product ID 병합 후보 **7/7건**이 격리 SQLite 사본 이전 전용으로 승인됐으며, 운영 DB/위키 쓰기 및 PR 병합은 미승인이다. 아래의 과거 "6건 승인·NVIDIA 보류" 기록은 당시 진행 이력이며 [최신 결정](#최신-결정-7건-사본-이전-승인-및-nvidia-160-w)을 우선한다.
+
+
 - 기준 전수조사: `docs/infobox-audit-2026-11` / `345/345` 문서
 - 작업 브랜치: `docs/infobox-remediation-2026-11`
 - 실행일: 2026-11-07 (Asia/Seoul)
-- 단계: `SOURCE_AND_IDENTITY_PREFLIGHT`
+- 단계: `PRODUCTION_COPY_VALIDATED` (코드/사본 검증 브랜치: `feat/canonical-product-id-alias-migration`, PR #50)
 - SFFWiki 실제 문서 수정/게시: **0건**
-- Product Record 생성/변경: **0건**
+- 운영 Product Record 생성/변경: **0건** (격리 사본에만 Canonical Record 7건 추가)
 - 이미지 업로드/리다이렉트: **0건**
-- GitHub 작업 기록만 새 브랜치에 커밋함
+- 코드와 검증 문서는 기존 PR #50에 기록함. 운영 DB 교체·배포·Wiki 게시는 미실행.
 
 ## 이번 실행에서 완료한 사항
 
@@ -232,7 +237,7 @@
 - [8개 예외 정밀 검토 보고서](identity-reconciliation-2026-11-07.md)를 추가했다. 위키/Record/Draft 수정 없이 `get_product_draft_status`, 현재 위키 투영, 저장 Record, 서버 코드 및 MediaWiki revision diff를 재확인했다.
 - **7개 이중 Product ID**: 원인과 차이 필드를 대조했다. 후속 사용자 지시로 정규 ID를 확정했으며, 기존 게시 ID 유지 5건 및 공식 모델 기반 신규 ID 2건(MSI B850I, NVIDIA RTX A4000)이다. DB 이전·alias 적용·백필은 아직 미실행.
 - **Intel Core i5-12400F** (queue 205): 게시 rev 386에서 현재 rev 393으로 바뀐 것은 `사진` 인포박스 필드 추가 한 줄뿐임을 MediaWiki diff로 확인했다. 따라서 기술 사양/ID 충돌이 아닌 후속 이미지 편집으로 설명된다. 역사적 게시 영수증 rev 386은 그대로 보존한다.
-- **NVIDIA RTX A4000** (queue 261, 2026-11-07 사실 확인 정정): NVIDIA 공식 제품 페이지와 2종의 MAY22 공식 PDF는 모두 **140 W**를 표기한다. 이전의 'NVIDIA 공식 자료 140/160 W 충돌' 서술은 오류였으며, 실제 불일치는 현재 위키 **160 W**와 공식 자료 **140 W** 사이에 있다. 별도 수정 전 Wiki revision 및 출처 확인 필요.
+- **NVIDIA RTX A4000** (queue 261, 재검증 정정): NVIDIA 제품 페이지·gtcs21 공식 PDF는 **140 W**, products/workstations 공식 PDF는 **160 W**다. 두 공식 PDF(©2022 MAY22)의 수치가 서로 달라 공식 출처 충돌이 확인됐다. 기존 위키 160 W를 오기라고 단정하지 않으며 단일 사양 채택·위키 자동 수정 금지. [상세 검토](nvidia-rtx-a4000-official-power-conflict.md).
 - 큐 `preflight_status`는 앞선 조사 당시의 결과를 보존하고, 이번 별도 검토는 각 대상의 `reconciliation_review` 및 상단 `reconciliation_review_summary`에 추가했다. 8건을 검토했으나 실제 정규화 수정/ID 병합은 0건.
 
 ## 정규 Product ID 선택 및 이전 준비 — 2026-11-07
@@ -243,8 +248,57 @@
 - 공식 모델명 기반의 신규 정규 ID 2건: `motherboard:msi:mpgb850iedgetiwifi`, `gpu:nvidia:rtxa4000`. 서버 직접 조회에서 두 ID 모두 `not_started` 확인. 신규 Product Record는 아직 생성하지 않았다.
 - 기존 제목/ID/게시 영수증은 별칭/이력으로 보존한다. 신설 ID를 지금 즉시 `save_product_record`에 입력하면 기존 제목의 `ambiguous` 상태가 해결되지 않거나 심화할 수 있다. **별칭과 이력 병합 기능을 배포한 후에만** 실제 DB 마이그레이션을 실행한다.
 - Fractal Terra 색상 SKU, LIAN LI A4-H2O 라이저 옵션, Phanteks T30-120 팬 모드·패키지 등 기존의 출처/조건별 데이터를 보존해야 한다.
-- **NVIDIA RTX A4000 정정**: NVIDIA [제품 페이지](https://www.nvidia.com/en-us/products/workstations/rtx-a4000/), [공식 PDF A](https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf), [공식 PDF B](https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf) 모두 140 W. 현재 위키 160 W는 별도 수정 대상이다.
+- **NVIDIA RTX A4000 자료 정정**: [제품 페이지 140W](https://www.nvidia.com/en-us/products/workstations/rtx-a4000/), [products/workstations PDF 160W](https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf), [gtcs21 PDF 140W](https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf). 출처 자체가 충돌하므로 확정값 및 위키 수정은 보류한다.
 - 원인 확인된 `Intel Core i5-12400F`의 rev 386→393 차이는 사진 필드 추가만 해당한다. 이력은 그대로 둔다.
 - 현재 진행 상태: **302/302 ID 조회 완료, 7/7 canonical 선택 완료, DB 별칭/Record 이전 0/7, Wiki 수정 0건**. 해당 문서는 구현 명세 및 마이그레이션 준비 단계이며 운영 데이터가 이미 정리됐다는 의미는 아니다.
 
 - 7건 모두 기존 저장 Record의 `product_id`만 선택된 정규 ID로 치환한 **읽기 전용 `normalize_product_record` 검증**이 통과했다(7/7, 오류 0). 다만 사실 검증/병합이 끝난 것은 아니다. A3-mATX는 저장 Record의 권장 표시 필드 8개가 누락돼 현재 위키 사실을 보존해야 하고, NVIDIA는 선택적 `unmapped_facts` 1건을 보존해야 한다.
+
+## 정규 ID 별칭 백엔드 구현 — PR #50 (2026-11-07)
+
+- [PR #50](https://github.com/rokpolar/wiki-ai-extension/pull/50)에서 `product_identity_aliases` 및 `product_identity_migrations` 테이블, 이전 ID의 쓰기 차단, title/ID 상태 조회에서 alias 병합, 게시 영수증 이력 원본 보존을 구현했다.
+- `backend/app/plugin/identity_migration.py`는 운영 DB를 직접 변경하지 않고, `--queue-indices`로 명시적으로 선택한 제품만 **새 SQLite 복사본**에서 단일 트랜잭션으로 검증한다. `review_status=approved`와 `approval_scope=backup_copy_only`, hash/리비전/이력/원본 무손실 검사를 통과해야 한다.
+- [canonical-merged-record-candidates.json](canonical-merged-record-candidates.json)은 7개 병합 후보를 저장한다. 7/7 스키마 검증 통과, **6개는 사본 전용 검증 승인**, NVIDIA 1개는 140/160W 공식 출처 충돌로 보류했다.
+- 모델/조건별 자료 보존: Fractal Terra 3색 SKU·7개 구성 후보(중복 의미의 조건 검토 필요), A4-H2O X5/A5 2종 SKU·2개 구성, Phanteks T30-120 2종 SKU·3개 모드, MSI 공식 모델명, NVIDIA 공식 자료 간 140/160 W 충돌과 기존 위키의 160 W를 별도 기록한다.
+- 배포 전 검증: PR CI 통과, 운영 SQLite 백업 및 새 DB 복사본 Dry-run, 이미지 작업/다른 Product ID 참조 경로 확인, 현재 위키 revision 재조회, 공개 내용 변경 시 별도 승인 필요.
+- **운영 상태**: 신규 별칭/Record 이전 0건, 위키 실제 수정/게시 0건. 이전 302/302 조사 완료 기록은 유지.
+
+## 7개 병합 후보 제조사 검증 및 데이터 보존 검사 — 2026-11-07
+
+- [공식 자료 검증 보고서](official-fact-verification-2026-11-07.md)를 추가했다. ASUS, Fractal Design, LIAN LI, MSI, NVIDIA, Phanteks의 제조사 원문에서 핵심 사양·SKU·조건을 재검증했다.
+- Fractal Terra는 중복된 극단 구성 2개를 근거 있는 별칭으로 병합하여 7개 → 5개 대표 구성으로 정리하고, 제조사의 7단계/2가지 GPU 높이 제한 표를 `official_spine_reference`에 그대로 보존했다.
+- LIAN LI A3-mATX 기본 강철형의 Black/White 모델 번호를 SKU 2개로 추가했다. Wood/Glass Edition은 별도 재질·에디션 범위 검토 대상으로 남겼다.
+- 해당 두 제품의 병합 후보는 `normalize_product_record` 재검사에서 모두 오류·경고 0건으로 통과했다. 7개 전체 후보의 Record 스키마 검증 통과 상태는 유지한다.
+- 마이그레이션 검사 개선: 기존에는 SKU/구성 이름만 비교했지만 현재 PR은 변경된 옵션·조건·수치를 직접 비교하며, 제조사 근거가 있는 구성명 통합만 허용한다. 기존 값이 빠졌거나 승인되지 않은 수치 변경은 차단한다.
+- 후속 검토에서 6개 후보는 `approved`+`backup_copy_only`, NVIDIA 1개는 `blocked_official_source_conflict`로 구분했다. 실제 운영 DB 이관이나 위키 수정은 실행하지 않았다.
+
+## 정규 ID 필드 전체 검토 및 역사적 노트 분리 — 2026-11-07
+
+- [69개 정규화 필드 검토 기록](field-evidence-review-2026-11-07.md)을 추가했다. 7개 후보의 검토 대상 69개 중 확정 기재 가능 68개는 차이 31개(공식 출처 근거), 동일값 22개, 제조사 근거로 추가한 단독 필드 9개, `unknown` 6개로 구분된다. NVIDIA board_power 1개는 공식 자료 충돌로 **단일 값 미확정** 처리한다.
+- NVIDIA RTX A4000의 기존 `unmapped_facts` 14개 중 13개는 기술 사실이지만 `wiki_identity_note` 1개는 과거 Wiki rev 102를 인용하는 관리 메모였다. 현행 Wiki rev 821과 혼동될 수 있어 신규 정규 Record 후보에서만 분리했고, 원본과 후보의 감사 메타데이터에 보존했다.
+- 마이그레이션 코드/테스트에 근거 있는 관리 메모 분리 및 원본 Record 스냅샷 보존 규칙을 추가했다. 임의의 미정규 사실 삭제/변조는 여전히 거부한다.
+- 7개 후보 모두 스키마 검증은 통과했으며 6개는 격리 DB 사본 검증 전용으로 승인, NVIDIA는 공식 자료 충돌 때문에 보류했다. 운영 DB 이전과 위키 수정은 아직 실행하지 않았다.
+
+## 중요 사실 정정: NVIDIA RTX A4000 공식 데이터시트 상충 — 2026-11-07
+
+- [자료 충돌 원문 비교 및 후속 차단 기록](nvidia-rtx-a4000-official-power-conflict.md)을 작성했다. 동일 NVIDIA RTX A4000의 공식 제품 페이지와 gtcs21 PDF는 140 W, products/workstations PDF는 160 W다.
+- 이전 보고서의 'NVIDIA PDF 두 건 모두 140 W' 및 '위키 160 W는 오기'라는 설명은 **오류**이므로 철회한다. PDF 첫 페이지를 각각 직접 대조했다.
+- NVIDIA 후보는 단일 `board_power` 값을 정규 사실에서 제외하고, `source_conflicts`에 140 W·160 W 양쪽 원본/출처를 유지한다. 상태 `blocked_official_source_conflict`.
+- SKU/필드 조사 69개 중 충돌 1개를 분리했으며, 68개 항목만 확정 또는 명시적 unknown 상태다. 운영 DB 마이그레이션/위키 수정 0건.
+
+## 부분 마이그레이션 준비 체크포인트 — 2026-11-07
+
+- `audit-20261107T072054Z-c02cf6ce` 읽기 전용 검사: 7개 위키 rev 7/7 일치, 원본 Record hash 7/7 일치, 활성 Draft 0.
+- 공식 출처 기준 비충돌 6개(140, 175, 245, 246, 257, 269)는 `approved` / `approval_scope=backup_copy_only`로 제한적 승인했다. **정규 ID 실제 적용은 0건**.
+- NVIDIA RTX A4000(261)은 `blocked_official_source_conflict`: 제품 페이지/gtcs21 PDF 140W vs products/workstations PDF 160W. 정규 Record 후보는 `fields.board_power`를 확정하지 않고 `source_conflicts`에서 두 값을 보존하며 위키는 수정하지 않는다.
+- 구현은 `--queue-indices 140 175 245 246 257 269` 선택으로 6건을 **새 SQLite 사본에만** 검사하도록 지원한다. 7건 전체 기본 실행은 의도적으로 거부된다.
+- [안전한 사본 실행 방법](canonical-migration-runbook.md), [NVIDIA 원문 충돌 보고서](nvidia-rtx-a4000-official-power-conflict.md).
+
+## 최신 결정: 7건 사본 이전 승인 및 NVIDIA 160 W (2026-11-07)
+
+- 사용자 지시에 따라 NVIDIA RTX A4000(queue 261)의 Canonical Record `board_power=160 W`를 선택했다. 근거는 NVIDIA의 [products/workstations 공식 PDF](https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf)다.
+- NVIDIA 제품 페이지와 [gtcs21 공식 PDF](https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf)의 **140 W**는 공식 출처 차이 이력과 원본 Record 스냅샷에 유지한다. 제조사 자료의 불일치가 해결됐다고 주장하지 않는다.
+- 7개 Product ID 병합 후보(queue **140, 175, 245, 246, 257, 261, 269**) 모두 `approved` / `approval_scope=backup_copy_only`. 기존 위키 RTX A4000 표기도 160 W이므로 수정 불필요하다.
+- Canonical Record는 160 W 확정 필드를 보존하고, `unmapped_facts.board_power_official_document_discrepancy`에 140 W/160 W 출처 차이를 별도 기록한다. 이전 데이터 및 게시 영수증은 변경하지 않는다.
+- SQLite 사본에서는 **7개 신규 정규 Record, 7개 마이그레이션 이력, 9개 별칭 증가**가 예상되며 실제 DB 접근과 검증 전에는 실행 완료로 보고하지 않는다.
+- [운영 DB 사본 점검 절차](canonical-migration-runbook.md), [제품 병합 후보](canonical-merged-record-candidates.json), [NVIDIA 결정/출처 이력](nvidia-rtx-a4000-official-power-conflict.md), [사전 점검 기록](backup-copy-preflight-2026-11-07.md) 참고.

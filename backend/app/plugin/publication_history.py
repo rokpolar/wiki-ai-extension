@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import json
 
-from app.plugin import store
+from app.plugin import identity_aliases, store
 
 
 def initialize(conn):
@@ -92,17 +92,27 @@ def remember(conn, draft_id, owner, bound, revision_id, *, settled_hash=None):
     )
 
 
-def for_product(owner, product_id):
+def for_product(owner, product_id, *, include_aliases=False):
+    """Keep each receipt's original ID, optionally loading the complete lineage."""
     with store.connect() as conn:
+        ids = (
+            identity_aliases.lineage_ids(conn, owner, product_id)
+            if include_aliases
+            else [product_id]
+        )
+        marks = ",".join("?" for _ in ids)
         rows = conn.execute(
             "SELECT p.*,i.product_id,i.record_hash,i.settled_record_hash,i.account_id,i.wiki_id "
-            "FROM publications p JOIN publication_products i ON i.draft_id=p.draft_id AND i.owner=p.owner "
-            "WHERE p.owner=? AND i.product_id=? AND p.revision_id>0 ORDER BY p.published_at DESC,p.publication_id DESC",
-            (owner, product_id),
+            "FROM publications p JOIN publication_products i ON i.draft_id=p.draft_id "
+            "AND i.owner=p.owner WHERE p.owner=? AND i.product_id IN ("
+            + marks
+            + ") AND p.revision_id>0 ORDER BY p.published_at DESC,p.publication_id DESC",
+            (owner, *ids),
         ).fetchall()
         web = conn.execute(
-            "SELECT * FROM document_publications WHERE owner=? AND product_id=? AND revision_id>0",
-            (owner, product_id),
+            "SELECT * FROM document_publications "
+            "WHERE owner=? AND product_id IN (" + marks + ") AND revision_id>0",
+            (owner, *ids),
         ).fetchall()
     results = [dict(row, published_revision_id=row["revision_id"]) for row in rows]
     results.extend(

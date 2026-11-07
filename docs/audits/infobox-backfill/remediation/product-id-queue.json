@@ -3069,7 +3069,8 @@
         "wiki_writes": 0,
         "record_writes": 0,
         "normalize_record_ok": true,
-        "pending_data_merge": true
+        "pending_data_merge": true,
+        "copy_approval_status": "approved_backup_copy_only"
       }
     },
     {
@@ -3878,7 +3879,8 @@
         "wiki_writes": 0,
         "record_writes": 0,
         "normalize_record_ok": true,
-        "pending_data_merge": true
+        "pending_data_merge": true,
+        "copy_approval_status": "approved_backup_copy_only"
       }
     },
     {
@@ -5549,7 +5551,8 @@
         "wiki_writes": 0,
         "record_writes": 0,
         "normalize_record_ok": true,
-        "pending_data_merge": true
+        "pending_data_merge": true,
+        "copy_approval_status": "approved_backup_copy_only"
       }
     },
     {
@@ -5642,7 +5645,8 @@
         "wiki_writes": 0,
         "record_writes": 0,
         "normalize_record_ok": true,
-        "pending_data_merge": true
+        "pending_data_merge": true,
+        "copy_approval_status": "approved_backup_copy_only"
       }
     },
     {
@@ -5945,7 +5949,8 @@
         "wiki_writes": 0,
         "record_writes": 0,
         "normalize_record_ok": true,
-        "pending_data_merge": true
+        "pending_data_merge": true,
+        "copy_approval_status": "approved_backup_copy_only"
       }
     },
     {
@@ -6067,18 +6072,18 @@
       "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected.",
       "reconciliation_review": {
         "reviewed_on": "2026-11-07",
-        "review_status": "read_only_evidence_complete",
+        "review_status": "official_source_conflict_confirmed",
         "audit_run": "audit-20261107T025346Z-71e761f7",
         "live_wiki_revision_id": 821,
         "record_candidate_product_id": "gpu:nvidia:rtx-a4000-16gb",
         "publication_candidate_product_id": "gpu:nvidia:rtxa4000d616gb",
         "canonical_selection": "selected_not_migrated",
         "recommendation": "block_on_official_source_conflict",
-        "evidence_summary": "NVIDIA 공식 제품 페이지와 두 공식 PDF는 RTX A4000 board_power 140 W로 일치. 현재 위키 rev 821의 160 W가 불일치한다. 저장 Record 140 W와 공식 모델명 NVIDIA RTX A4000을 검증. 기존 D6 16GB 제목은 alias로 보존할 것.",
+        "evidence_summary": "NVIDIA 공식 제품 페이지·gtcs21 PDF는 140W이지만, products/workstations 공식 PDF는 160W. 저장 Record 140W·현재 위키 rev 821의 160W 모두 공식 출처와 연결된다. 동일 MAY22 자료 간 불일치로 단일 보드 전력 확정 보류.",
         "blocking_checks": [
-          "현재 위키 160 W를 공식 140 W로 정정하는 별도 revision-guarded 편집",
-          "기존 두 Product ID를 신설 정규 ID gpu:nvidia:rtxa4000으로 별칭/이력 이전",
-          "기존 wiki title D6 16GB를 정규 이름의 alias로 보존"
+          "NVIDIA 공식 자료 140W/160W의 revision 또는 정오표·적용 범위 확인; 제조사 근거 없이 위키 160W를 오기로 간주하지 말 것",
+          "원본 140W와 위키 160W를 source_conflicts alternatives로 보존하고 단일 board_power assertion을 제외",
+          "기존 두 Product ID를 신규 gpu:nvidia:rtxa4000에 연결할 때 계보·원본 영수증 보존; GPU 마이그레이션은 최종 conflict 검토 전 차단"
         ],
         "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
         "wiki_write": false,
@@ -6101,10 +6106,15 @@
         "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
         "wiki_writes": 0,
         "record_writes": 0,
-        "verified_official_board_power_watts": 140,
-        "outdated_live_board_power_watts": 160,
         "normalize_record_ok": true,
-        "pending_data_merge": true
+        "pending_data_merge": true,
+        "official_conflicting_board_power_watts": [
+          140,
+          160
+        ],
+        "review_status": "blocked_official_source_conflict",
+        "review_evidence": "docs/audits/infobox-backfill/remediation/nvidia-rtx-a4000-official-power-conflict.md",
+        "copy_approval_status": "blocked_official_source_conflict"
       }
     },
     {
@@ -6344,7 +6354,8 @@
         "wiki_writes": 0,
         "record_writes": 0,
         "normalize_record_ok": true,
-        "pending_data_merge": true
+        "pending_data_merge": true,
+        "copy_approval_status": "approved_backup_copy_only"
       }
     },
     {
@@ -7154,7 +7165,16 @@
     "identity_conflicts_reviewed": 7,
     "canonical_decisions_pending": 0,
     "publication_drift_explained": 1,
-    "source_conflicts_found": [],
+    "source_conflicts_found": [
+      {
+        "queue_index": 261,
+        "field": "board_power",
+        "official_values_watts": [
+          140,
+          160
+        ]
+      }
+    ],
     "wiki_writes": 0,
     "product_record_writes": 0,
     "report_path": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
@@ -7164,7 +7184,7 @@
     "source_conflicts_found_at_original_review": [
       "NVIDIA RTX A4000 board_power 140W manufacturer product webpage vs 160W manufacturer 2022 datasheet"
     ],
-    "corrected_source_observation": "The prior NVIDIA official 140W-vs-160W claim was incorrect. All checked NVIDIA official references report 140W. Current wiki 160W is discrepant."
+    "corrected_source_observation": "NVIDIA official product webpage and gtcs21 PDF say 140W; products/workstations official PDF says 160W. Prior 'both PDFs 140W' statements were wrong. Treat as unresolved official source conflict; no automatic wiki correction."
   },
   "canonical_identity_plan_summary": {
     "plan_path": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
@@ -7175,7 +7195,20 @@
     "db_aliases_applied": 0,
     "records_saved": 0,
     "wiki_pages_modified": 0,
-    "source_correction": "NVIDIA official product page and two official 2022 datasheets report 140W, not 160W. Live wiki value 160W requires a separate revision guarded correction.",
-    "state": "mapping_selected_db_migration_pending"
+    "source_correction": "NVIDIA official product webpage and gtcs21 PDF say 140W; products/workstations official PDF says 160W. Prior 'both PDFs 140W' statements were wrong. Treat as unresolved official source conflict; no automatic wiki correction.",
+    "state": "mapping_selected_db_migration_pending",
+    "source_review_status": "6 approved for isolated backup-copy migration; 1 NVIDIA blocked due conflicting official 140W/160W data",
+    "copy_approval_count": 6,
+    "copy_approval_indices": [
+      140,
+      175,
+      245,
+      246,
+      257,
+      269
+    ],
+    "source_conflict_blocked_indices": [
+      261
+    ]
   }
 }

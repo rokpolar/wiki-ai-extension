@@ -42,7 +42,7 @@
       {
         "kind": "NVIDIA",
         "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
-        "board_power_watts": 140
+        "board_power_watts": 160
       },
       {
         "kind": "NVIDIA",
@@ -60,8 +60,55 @@
       "observations": [
         "LIAN LI A3-mATX stored Record has 8 missing recommended display fields; current wiki has published fields and configurations which must not be lost.",
         "ASUS stored Record lacks published VRM and M.2 facts.",
-        "NVIDIA record retains one unsupported optional unmapped_facts field and the 140 W official correction must not copy old wiki 160 W."
+        "NVIDIA legacy Record is 140 W while live Wiki revision 821 is 160 W. Explicit user editorial selection 160 W references official workstations PDF; other 140 W official sources remain recorded in provenance."
       ]
+    },
+    "official_conflict": {
+      "queue_index": 261,
+      "field": "board_power",
+      "values_watts": [
+        140,
+        160
+      ],
+      "case_doc": "docs/audits/infobox-backfill/remediation/nvidia-rtx-a4000-official-power-conflict.md",
+      "status": "official_discrepancy_not_manufacturer_resolved_user_selected_160w_for_record",
+      "do_not_assume_wiki_error": true,
+      "selected_board_power_watts": 160,
+      "selected_source_url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+      "editorial_selection_date": "2026-11-07",
+      "approved_scope": "backup_copy_only",
+      "manufacturer_disagreement_resolved": false
+    },
+    "copy_approval": {
+      "date": "2026-11-07",
+      "approved_indices": [
+        140,
+        175,
+        245,
+        246,
+        257,
+        261,
+        269
+      ],
+      "blocked_index": null,
+      "scope": "isolated_sqlite_backup_copy_only",
+      "audit_run": "audit-20261107T072054Z-c02cf6ce",
+      "matched_current_wiki_revisions": 7,
+      "matched_record_hashes": 7,
+      "active_drafts": 0,
+      "sqlite_copy_run_executed": true,
+      "operational_record_writes": 0,
+      "notes": "Seven records approved for isolated SQLite copy validation. NVIDIA 160 W is an explicit editorial choice, not resolution of conflicting official 140 W documents."
+    },
+    "production_copy_validation": {
+      "report": "backup-copy-validation-2026-11-07.md",
+      "status": "PASS",
+      "validated_code_commit": "4d603603fd1d490ac1203d3c5348965f339c700b",
+      "canonical_records_added": 7,
+      "migration_rows_added": 7,
+      "alias_rows_added": 9,
+      "production_original_modified": false,
+      "deployment_executed": false
     }
   },
   "mappings": [
@@ -109,7 +156,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 175,
@@ -153,7 +202,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 245,
@@ -203,7 +254,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 246,
@@ -247,7 +300,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 257,
@@ -292,7 +347,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     },
     {
       "queue_index": 261,
@@ -315,9 +372,9 @@
       ],
       "historical_preservation": "alias_entries_and_immutable_publication_receipts",
       "source_merge_requirements": [
-        "Official NVIDIA page and two NVIDIA datasheets agree on Total Board Power 140 W; live wiki 160 W needs correction",
-        "Record 16 GB GDDR6 ECC and full-height single-slot information",
-        "Treat D6 16GB as display alias, not a distinct official hardware revision"
+        "Select 160 W from official NVIDIA products/workstations PDF as the editor-approved board_power, matching published Wiki; retain competing 140 W product/gtcs21 sources in canonical Record provenance and immutable original Record snapshot.",
+        "Preserve the legacy Record's original 140 W and current Wiki's 160 W, with source IDs and historical evidence; do not rewrite any old receipt or live Wiki content.",
+        "Record 16 GB GDDR6 ECC and single-slot specifications; D6 16GB is title alias, not a proven hardware revision."
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
       "data_migration_status": "not_executed",
@@ -341,7 +398,10 @@
         ],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_editorial_160w_for_backup_copy",
+      "approved_for_backup_copy": true,
+      "record_write_scope": "approved for isolated SQLite backup-copy migration only (160 W selected from official NVIDIA workstations PDF; official 140 W disagreement documented)"
     },
     {
       "queue_index": 269,
@@ -386,7 +446,9 @@
         "unsupported_fields": [],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "copy_review_status": "approved_source_evidence_only",
+      "approved_for_backup_copy": true
     }
   ],
   "image_only_revision_exception": {
@@ -403,13 +465,17 @@
     "Implement alias registry + guarded atomic transfer; block unexpected third ID, pending or uncertain publication, conflicting active record, and unreviewed source facts.",
     "Do not mutate historical document_publications; expose canonical lookup through aliases and retain source product_id on every receipt.",
     "After alias migration, rerun status by page title and every old/new ID; verify exactly one canonical identity, all receipts and raw backups preserved.",
-    "Reconcile NVIDIA wiki board_power 160 W to official 140 W only with an explicit reviewed wiki edit and revision guard."
+    "Use user-approved NVIDIA board_power=160 W for isolated SQLite copy validation only. Retain the legacy 140 W Record and both official source claims; production DB replacement and Wiki writes require separate authorization."
   ],
   "operations_performed": {
     "sffwiki_record_saves": 0,
     "sffwiki_edits": 0,
     "product_id_alias_db_writes": 0,
-    "github_documentation_only": true,
-    "normalize_product_record_dry_runs": 7
+    "github_documentation_only": false,
+    "normalize_product_record_dry_runs": 7,
+    "seven_records_source_approved_for_copy_only": 7,
+    "official_document_discrepancies_documented": 1,
+    "official_conflict_migration_blocked": 0,
+    "production_sqlite_copy_validations": 7
   }
 }

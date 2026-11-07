@@ -246,7 +246,7 @@ _WORK_COLUMNS = {
 
 
 def initialize(conn):
-    from app.plugin import document_store, publication_history
+    from app.plugin import document_store, identity_aliases, publication_history
     from app.plugin.publication_store import initialize as initialize_publication
     from app.plugin.store import _migrate_pipeline
 
@@ -289,6 +289,7 @@ def initialize(conn):
     initialize_publication(conn)
     document_store.initialize(conn)
     publication_history.initialize(conn)
+    identity_aliases.ensure(conn)
     from app.plugin.photo_acquisition import ensure
 
     ensure(conn)

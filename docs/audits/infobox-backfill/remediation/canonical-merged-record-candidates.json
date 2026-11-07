@@ -1,0 +1,2623 @@
+{
+  "schema": "sffwiki.canonical-merged-record-candidates.v1",
+  "created_on": "2026-11-07",
+  "source_plan": "canonical-product-id-plan.json",
+  "status": "candidate_only_not_approved",
+  "sffwiki_writes": 0,
+  "items": [
+    {
+      "queue_index": 140,
+      "canonical_product_id": "motherboard:asus:rogstrixz890igamingwifi",
+      "current_page_title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+      "review_status": "pending_official_fact_review",
+      "verified_live_revision_id": 594,
+      "original_record_hash": "fc811fa2e882984f0c7d4cd3ec315e029f6301c1e455aa187fb1fd0521ee1cd4",
+      "merged_record": {
+        "product_id": "motherboard:asus:rogstrixz890igamingwifi",
+        "category": "motherboard",
+        "manufacturer": "ASUS",
+        "model": "ROG STRIX Z890-I GAMING WIFI",
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [
+          "ASUS ROG STRIX Z890-I GAMING WIFI"
+        ],
+        "fields": {
+          "socket": {
+            "value": "LGA1851",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "chipset": {
+            "value": "Intel Z890",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "memory_type": {
+            "value": "DDR5",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "memory_slots": {
+            "value": 2,
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "memory_max_capacity": {
+            "value": 128,
+            "unit": "GB",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "form_factor": {
+            "value": "mini_itx",
+            "condition": "170 × 170 mm",
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          },
+          "vrm": {
+            "value": "10(110A)+1(90A)+2(90A)+1(80A) 파워 스테이지",
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          },
+          "m2_slots": {
+            "items": [
+              {
+                "value": "PCIe 5.0 x4 2개 (M.2_2 사용 시 그래픽 슬롯 x8)"
+              }
+            ],
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          }
+        },
+        "configurations": [],
+        "sources": [
+          {
+            "source_id": "s1",
+            "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/",
+            "checked_at": "2026-10-11",
+            "locator": "기술 스펙: 메인 칩셋, 메인 메모리, 폼팩터",
+            "applies_to": {
+              "model": "ROG STRIX Z890-I GAMING WIFI"
+            },
+            "kind": "official"
+          },
+          {
+            "source_id": "official-rogstrixz890igamingwifi",
+            "kind": "official",
+            "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/",
+            "checked_at": "2026-11-01",
+            "applies_to": {
+              "model": "ROG STRIX Z890-I GAMING WIFI"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "skus": []
+      },
+      "live_projection_record": {
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [],
+        "category": "motherboard",
+        "manufacturer": "ASUS",
+        "model": "ROG STRIX Z890-I GAMING WIFI",
+        "fields": {
+          "socket": {
+            "value": "LGA1851",
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          },
+          "chipset": {
+            "value": "Intel Z890",
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          },
+          "memory_type": {
+            "value": "DDR5",
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          },
+          "form_factor": {
+            "value": "mini_itx",
+            "condition": "170 × 170 mm",
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          },
+          "vrm": {
+            "value": "10(110A)+1(90A)+2(90A)+1(80A) 파워 스테이지",
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          },
+          "m2_slots": {
+            "items": [
+              {
+                "value": "PCIe 5.0 x4 2개 (M.2_2 사용 시 그래픽 슬롯 x8)"
+              }
+            ],
+            "source_ids": [
+              "official-rogstrixz890igamingwifi"
+            ]
+          }
+        },
+        "configurations": [],
+        "skus": [],
+        "sources": [
+          {
+            "source_id": "official-rogstrixz890igamingwifi",
+            "kind": "official",
+            "url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/",
+            "checked_at": "2026-11-01",
+            "applies_to": {
+              "model": "ROG STRIX Z890-I GAMING WIFI"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "revisions": []
+      },
+      "approved_field_overrides": {
+        "form_factor": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+      },
+      "review_notes": [
+        "Candidate based on saved Record and live projection. Not approved for actual migration.",
+        "Verify official facts, source scope and equivalent configurations before approving."
+      ],
+      "diff_fields": [
+        "form_factor"
+      ],
+      "schema_validation": {
+        "status": "pending"
+      }
+    },
+    {
+      "queue_index": 175,
+      "canonical_product_id": "case:fractaldesign:terra",
+      "current_page_title": "Fractal Terra",
+      "review_status": "pending_official_fact_review",
+      "verified_live_revision_id": 817,
+      "original_record_hash": "e3cc1b5a7508e1b0e72043f02fba965119a3523122b860071969fd60691c38dc",
+      "merged_record": {
+        "product_id": "case:fractaldesign:terra",
+        "category": "case",
+        "manufacturer": "Fractal Design",
+        "model": "Terra",
+        "model_number": "Terra",
+        "aliases": [
+          "Fractal Terra"
+        ],
+        "sources": [
+          {
+            "source_id": "fd_terra_graphite",
+            "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+            "checked_at": "2026-10-11",
+            "locator": "Specifications (Expansion slots, Compatibility, Logistics, SKU); Features",
+            "applies_to": {
+              "manufacturer": "Fractal Design",
+              "model": "Terra",
+              "color": "graphite",
+              "sku": "FD-C-TER1N-01"
+            },
+            "kind": "official"
+          },
+          {
+            "source_id": "fd_terra_silver",
+            "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/",
+            "checked_at": "2026-10-11",
+            "locator": "Specifications (Expansion slots, Compatibility, Logistics, SKU); Features",
+            "applies_to": {
+              "manufacturer": "Fractal Design",
+              "model": "Terra",
+              "color": "silver",
+              "sku": "FD-C-TER1N-02"
+            },
+            "kind": "official"
+          },
+          {
+            "source_id": "fd_terra_jade",
+            "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/",
+            "checked_at": "2026-10-11",
+            "locator": "Specifications (Expansion slots, Compatibility, Logistics, SKU); Features",
+            "applies_to": {
+              "manufacturer": "Fractal Design",
+              "model": "Terra",
+              "color": "jade",
+              "sku": "FD-C-TER1N-03"
+            },
+            "kind": "official"
+          },
+          {
+            "source_id": "fd_terra_compat",
+            "url": "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support",
+            "checked_at": "2026-10-11",
+            "locator": "Terra CPU cooler/GPU support > seven-position compatibility table and maximum GPU length with radiator",
+            "applies_to": {
+              "manufacturer": "Fractal Design",
+              "model": "Terra"
+            },
+            "kind": "official"
+          },
+          {
+            "source_id": "fractal-terra-graphite-spec-20261106",
+            "kind": "official",
+            "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "Terra"
+            },
+            "locator": "본문 근거"
+          },
+          {
+            "source_id": "fractal-terra-compat-20261106",
+            "kind": "official",
+            "url": "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "Terra"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "fields": {
+          "dimensions": {
+            "axes": {
+              "W": 153,
+              "D": 343,
+              "H": 218
+            },
+            "unit": "mm",
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "volume": {
+            "value": 10.4,
+            "unit": "L",
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "volume_method": {
+            "value": "manufacturer_stated",
+            "source_ids": [
+              "fd_terra_graphite",
+              "fd_terra_silver",
+              "fd_terra_jade"
+            ]
+          },
+          "material": {
+            "items": [
+              {
+                "value": "아노다이징 알루미늄",
+                "source_ids": [
+                  "fd_terra_graphite",
+                  "fd_terra_silver",
+                  "fd_terra_jade"
+                ]
+              },
+              {
+                "value": "FSC 인증 호두나무",
+                "source_ids": [
+                  "fd_terra_graphite",
+                  "fd_terra_silver",
+                  "fd_terra_jade"
+                ]
+              }
+            ],
+            "source_ids": [
+              "fd_terra_graphite",
+              "fd_terra_silver",
+              "fd_terra_jade"
+            ]
+          },
+          "pcie_slots": {
+            "value": 2,
+            "unit": "슬롯",
+            "condition": "제품 페이지 기본 표기, GPU 최대 공간 구성에서는 3 슬롯",
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "motherboard_support": {
+            "items": [
+              {
+                "value": "mini_itx",
+                "source_ids": [
+                  "fd_terra_graphite",
+                  "fd_terra_silver",
+                  "fd_terra_jade"
+                ]
+              }
+            ],
+            "source_ids": [
+              "fd_terra_graphite",
+              "fd_terra_silver",
+              "fd_terra_jade"
+            ]
+          },
+          "psu_support": {
+            "items": [
+              {
+                "value": "sfx",
+                "source_ids": [
+                  "fd_terra_graphite",
+                  "fd_terra_silver",
+                  "fd_terra_jade"
+                ]
+              },
+              {
+                "value": "sfx_l",
+                "source_ids": [
+                  "fd_terra_graphite",
+                  "fd_terra_silver",
+                  "fd_terra_jade"
+                ]
+              }
+            ],
+            "source_ids": [
+              "fd_terra_graphite",
+              "fd_terra_silver",
+              "fd_terra_jade"
+            ]
+          },
+          "radiator_support": {
+            "value": "측면 120 mm (설치 시 GPU 최대 길이 200 mm)",
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          }
+        },
+        "configurations": [
+          {
+            "name": "GPU 공간 최대 (GPU 높이 131 mm 이하)",
+            "cpu_cooler_max_height": {
+              "value": 48,
+              "unit": "mm",
+              "source_ids": [
+                "fd_terra_compat"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fd_terra_compat"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 72,
+              "unit": "mm",
+              "source_ids": [
+                "fd_terra_compat"
+              ]
+            }
+          },
+          {
+            "name": "CPU 쿨러 공간 최대 (GPU 높이 131 mm 이하)",
+            "cpu_cooler_max_height": {
+              "value": 77,
+              "unit": "mm",
+              "source_ids": [
+                "fd_terra_compat"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fd_terra_compat"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 43,
+              "unit": "mm",
+              "source_ids": [
+                "fd_terra_compat"
+              ]
+            }
+          },
+          {
+            "name": "GPU 공간 우선 131",
+            "condition": "spine 7, GPU 높이 131 mm 이하",
+            "cpu_cooler_max_height": {
+              "value": 48,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 72,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          },
+          {
+            "name": "GPU 공간 우선 145",
+            "condition": "spine 7, GPU 높이 131~145 mm",
+            "cpu_cooler_max_height": {
+              "value": 48,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 62,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          },
+          {
+            "name": "CPU 공간 우선 131",
+            "condition": "spine 1, GPU 높이 131 mm 이하",
+            "cpu_cooler_max_height": {
+              "value": 77,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 43,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          },
+          {
+            "name": "CPU 공간 우선 145",
+            "condition": "spine 1, GPU 높이 131~145 mm",
+            "cpu_cooler_max_height": {
+              "value": 77,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 33,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          },
+          {
+            "name": "120 mm 라디에이터",
+            "condition": "측면 120 mm 라디에이터 장착",
+            "gpu_max_length": {
+              "value": 200,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          }
+        ],
+        "skus": [
+          {
+            "sku": "FD-C-TER1N-01",
+            "color": "graphite",
+            "source_ids": [
+              "fd_terra_graphite"
+            ]
+          },
+          {
+            "sku": "FD-C-TER1N-02",
+            "color": "silver",
+            "source_ids": [
+              "fd_terra_silver"
+            ]
+          },
+          {
+            "sku": "FD-C-TER1N-03",
+            "color": "jade",
+            "source_ids": [
+              "fd_terra_jade"
+            ]
+          }
+        ]
+      },
+      "live_projection_record": {
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [],
+        "category": "case",
+        "manufacturer": "Fractal Design",
+        "model": "Terra",
+        "fields": {
+          "dimensions": {
+            "axes": {
+              "W": 153,
+              "D": 343,
+              "H": 218
+            },
+            "unit": "mm",
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "volume": {
+            "value": 10.4,
+            "unit": "L",
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "material": {
+            "items": [
+              {
+                "value": "아노다이징 알루미늄"
+              },
+              {
+                "value": "FSC 인증 호두나무"
+              }
+            ],
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "radiator_support": {
+            "value": "측면 120 mm (설치 시 GPU 최대 길이 200 mm)",
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "pcie_slots": {
+            "value": 2,
+            "unit": "슬롯",
+            "condition": "제품 페이지 기본 표기, GPU 최대 공간 구성에서는 3 슬롯",
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "motherboard_support": {
+            "items": [
+              {
+                "value": "mini_itx"
+              }
+            ],
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          },
+          "psu_support": {
+            "items": [
+              {
+                "value": "sfx"
+              },
+              {
+                "value": "sfx_l"
+              }
+            ],
+            "source_ids": [
+              "fractal-terra-graphite-spec-20261106",
+              "fractal-terra-compat-20261106"
+            ]
+          }
+        },
+        "configurations": [
+          {
+            "name": "GPU 공간 우선 131",
+            "condition": "spine 7, GPU 높이 131 mm 이하",
+            "cpu_cooler_max_height": {
+              "value": 48,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 72,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          },
+          {
+            "name": "GPU 공간 우선 145",
+            "condition": "spine 7, GPU 높이 131~145 mm",
+            "cpu_cooler_max_height": {
+              "value": 48,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 62,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          },
+          {
+            "name": "CPU 공간 우선 131",
+            "condition": "spine 1, GPU 높이 131 mm 이하",
+            "cpu_cooler_max_height": {
+              "value": 77,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 43,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          },
+          {
+            "name": "CPU 공간 우선 145",
+            "condition": "spine 1, GPU 높이 131~145 mm",
+            "cpu_cooler_max_height": {
+              "value": 77,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 33,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          },
+          {
+            "name": "120 mm 라디에이터",
+            "condition": "측면 120 mm 라디에이터 장착",
+            "gpu_max_length": {
+              "value": 200,
+              "unit": "mm",
+              "source_ids": [
+                "fractal-terra-graphite-spec-20261106",
+                "fractal-terra-compat-20261106"
+              ]
+            }
+          }
+        ],
+        "skus": [],
+        "sources": [
+          {
+            "source_id": "fractal-terra-graphite-spec-20261106",
+            "kind": "official",
+            "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "Terra"
+            },
+            "locator": "본문 근거"
+          },
+          {
+            "source_id": "fractal-terra-compat-20261106",
+            "kind": "official",
+            "url": "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "Terra"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "revisions": []
+      },
+      "approved_field_overrides": {
+        "dimensions": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "volume": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "pcie_slots": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "radiator_support": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+      },
+      "review_notes": [
+        "Candidate based on saved Record and live projection. Not approved for actual migration.",
+        "Verify official facts, source scope and equivalent configurations before approving."
+      ],
+      "diff_fields": [
+        "dimensions",
+        "volume",
+        "pcie_slots",
+        "radiator_support"
+      ],
+      "schema_validation": {
+        "status": "pending"
+      }
+    },
+    {
+      "queue_index": 245,
+      "canonical_product_id": "case:lianli:a3matx",
+      "current_page_title": "LIAN LI A3-mATX",
+      "review_status": "pending_official_fact_review",
+      "verified_live_revision_id": 812,
+      "original_record_hash": "a682ad4c53d065341a3188becb0513347fc92a56f431a2ad7d0bef31bc23bf20",
+      "merged_record": {
+        "product_id": "case:lianli:a3matx",
+        "category": "case",
+        "manufacturer": "LIAN LI",
+        "model": "A3-mATX",
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [
+          "LIAN LI A3-mATX"
+        ],
+        "fields": {
+          "volume": {
+            "value": 26.3,
+            "unit": "L",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "volume_method": {
+            "value": "manufacturer_stated",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "pcie_slots": {
+            "value": 4,
+            "unit": "슬롯",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "dimensions": {
+            "axes": {
+              "W": 194,
+              "D": 443,
+              "H": 321.5
+            },
+            "unit": "mm",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "material": {
+            "items": [
+              {
+                "value": "강철"
+              }
+            ],
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "radiator_support": {
+            "value": "상단 360/240 mm, 측면 360/280/240 mm, 하단 240 mm (PSU·GPU 배치에 따라 간섭 가능)",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "motherboard_support": {
+            "items": [
+              {
+                "value": "micro_atx"
+              },
+              {
+                "value": "mini_itx"
+              }
+            ],
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "psu_support": {
+            "items": [
+              {
+                "value": "atx"
+              },
+              {
+                "value": "sfx"
+              },
+              {
+                "value": "sfx_l"
+              }
+            ],
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          }
+        },
+        "configurations": [
+          {
+            "name": "표준 구성",
+            "condition": "측면 냉각장치 간섭 없는 경우",
+            "cpu_cooler_max_height": {
+              "value": 165,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a3-spec-20261106"
+              ]
+            }
+          },
+          {
+            "name": "GPU 길이 최대 구성",
+            "condition": "PSU와 라디에이터 간섭 없는 경우",
+            "gpu_max_length": {
+              "value": 415,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a3-spec-20261106"
+              ]
+            }
+          },
+          {
+            "name": "하단 팬 장착",
+            "condition": "25 mm 두께 팬 사용",
+            "gpu_max_thickness": {
+              "value": 61,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a3-spec-20261106"
+              ]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "source_id": "s1",
+            "url": "https://lian-li.com/product/a3-matx/",
+            "checked_at": "2026-10-12",
+            "locator": "SPECIFICATIONS table",
+            "applies_to": {
+              "model": "A3-mATX",
+              "hardware_revision": null
+            },
+            "kind": "official"
+          },
+          {
+            "source_id": "lianli-a3-spec-20261106",
+            "kind": "official",
+            "url": "https://lian-li.com/product/a3-matx/",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "A3-mATX"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "skus": []
+      },
+      "live_projection_record": {
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [],
+        "category": "case",
+        "manufacturer": "LIAN LI",
+        "model": "A3-mATX",
+        "fields": {
+          "dimensions": {
+            "axes": {
+              "W": 194,
+              "D": 443,
+              "H": 321.5
+            },
+            "unit": "mm",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "volume": {
+            "value": 26.3,
+            "unit": "L",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "material": {
+            "items": [
+              {
+                "value": "강철"
+              }
+            ],
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "radiator_support": {
+            "value": "상단 360/240 mm, 측면 360/280/240 mm, 하단 240 mm (PSU·GPU 배치에 따라 간섭 가능)",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "pcie_slots": {
+            "value": 4,
+            "unit": "슬롯",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "motherboard_support": {
+            "items": [
+              {
+                "value": "micro_atx"
+              },
+              {
+                "value": "mini_itx"
+              }
+            ],
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          "psu_support": {
+            "items": [
+              {
+                "value": "atx"
+              },
+              {
+                "value": "sfx"
+              },
+              {
+                "value": "sfx_l"
+              }
+            ],
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          }
+        },
+        "configurations": [
+          {
+            "name": "표준 구성",
+            "condition": "측면 냉각장치 간섭 없는 경우",
+            "cpu_cooler_max_height": {
+              "value": 165,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a3-spec-20261106"
+              ]
+            }
+          },
+          {
+            "name": "GPU 길이 최대 구성",
+            "condition": "PSU와 라디에이터 간섭 없는 경우",
+            "gpu_max_length": {
+              "value": 415,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a3-spec-20261106"
+              ]
+            }
+          },
+          {
+            "name": "하단 팬 장착",
+            "condition": "25 mm 두께 팬 사용",
+            "gpu_max_thickness": {
+              "value": 61,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a3-spec-20261106"
+              ]
+            }
+          }
+        ],
+        "skus": [],
+        "sources": [
+          {
+            "source_id": "lianli-a3-spec-20261106",
+            "kind": "official",
+            "url": "https://lian-li.com/product/a3-matx/",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "A3-mATX"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "revisions": []
+      },
+      "approved_field_overrides": {
+        "pcie_slots": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+      },
+      "review_notes": [
+        "Candidate based on saved Record and live projection. Not approved for actual migration.",
+        "Verify official facts, source scope and equivalent configurations before approving."
+      ],
+      "diff_fields": [
+        "pcie_slots"
+      ],
+      "schema_validation": {
+        "status": "pending"
+      }
+    },
+    {
+      "queue_index": 246,
+      "canonical_product_id": "case:lianli:a4h2o",
+      "current_page_title": "LIAN LI A4-H2O",
+      "review_status": "pending_official_fact_review",
+      "verified_live_revision_id": 814,
+      "original_record_hash": "f246582632288003b5484915d9af736b7bc3dbdfc3544456809fce8cd619d68a",
+      "merged_record": {
+        "product_id": "case:lianli:a4h2o",
+        "category": "case",
+        "manufacturer": "LIAN LI",
+        "model": "A4-H2O",
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [
+          "A4H2O",
+          "A4 H2O",
+          "LIAN LI A4-H2O"
+        ],
+        "schema_version": "2026-10-12.1",
+        "fields": {
+          "dimensions": {
+            "axes": {
+              "W": 140,
+              "D": 326,
+              "H": 244
+            },
+            "unit": "mm",
+            "source_ids": [
+              "lian-li-a4h2o-official-20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "volume": {
+            "value": 11,
+            "unit": "L",
+            "source_ids": [
+              "lian-li-a4h2o-official-20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "volume_method": {
+            "value": "manufacturer_stated",
+            "source_ids": [
+              "lian-li-a4h2o-official-20261013"
+            ]
+          },
+          "material": {
+            "items": [
+              {
+                "value": "외부 알루미늄"
+              },
+              {
+                "value": "내부 SPCC 강철"
+              }
+            ],
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          },
+          "motherboard_support": {
+            "items": [
+              {
+                "value": "mini_itx",
+                "source_ids": [
+                  "lian-li-a4h2o-official-20261013"
+                ]
+              }
+            ],
+            "source_ids": [
+              "lian-li-a4h2o-official-20261013"
+            ]
+          },
+          "psu_support": {
+            "items": [
+              {
+                "value": "sfx",
+                "source_ids": [
+                  "lian-li-a4h2o-official-20261013"
+                ]
+              },
+              {
+                "value": "sfx_l",
+                "source_ids": [
+                  "lian-li-a4h2o-official-20261013"
+                ]
+              }
+            ],
+            "source_ids": [
+              "lian-li-a4h2o-official-20261013"
+            ]
+          },
+          "pcie_slots": {
+            "value": 3,
+            "unit": "슬롯",
+            "source_ids": [
+              "lian-li-a4h2o-official-20261013"
+            ]
+          },
+          "radiator_support": {
+            "value": "상단 240 mm (라디에이터와 팬 합계 두께 최대 55 mm)",
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          }
+        },
+        "configurations": [
+          {
+            "name": "공식 기본 구성",
+            "condition": "LIAN LI A4-H2O (X5/A5, PCIe 5.0 riser)",
+            "cpu_cooler_max_height": {
+              "value": 55,
+              "unit": "mm",
+              "source_ids": [
+                "lian-li-a4h2o-official-20261013"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "lian-li-a4h2o-official-20261013"
+              ]
+            },
+            "radiator_mounts": {
+              "items": [
+                {
+                  "position": "top",
+                  "size": 240,
+                  "count": 1,
+                  "unit": "mm",
+                  "source_ids": [
+                    "lian-li-a4h2o-official-20261013"
+                  ]
+                }
+              ],
+              "source_ids": [
+                "lian-li-a4h2o-official-20261013"
+              ]
+            },
+            "fan_mounts": {
+              "items": [
+                {
+                  "position": "top",
+                  "size": 120,
+                  "count": 2,
+                  "unit": "mm",
+                  "source_ids": [
+                    "lian-li-a4h2o-official-20261013"
+                  ]
+                }
+              ],
+              "source_ids": [
+                "lian-li-a4h2o-official-20261013"
+              ]
+            }
+          },
+          {
+            "name": "3슬롯 GPU 구성",
+            "condition": "기본 장착 공간",
+            "cpu_cooler_max_height": {
+              "value": 55,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a4h2o-official-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a4h2o-official-20261106"
+              ]
+            }
+          }
+        ],
+        "skus": [
+          {
+            "sku": "A4 H2OX5",
+            "color": "Anodized Black Exterior",
+            "option": "PCIe 5.0 riser",
+            "source_ids": [
+              "lian-li-a4h2o-official-20261013"
+            ]
+          },
+          {
+            "sku": "A4 H2OA5",
+            "color": "Silver Exterior",
+            "option": "PCIe 5.0 riser",
+            "source_ids": [
+              "lian-li-a4h2o-official-20261013"
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "source_id": "lian-li-a4h2o-official-20261013",
+            "url": "https://lian-li.com/product/a4h2o/",
+            "checked_at": "2026-10-13",
+            "locator": "A4-H2O product description; SPECIFICATIONS table; Optimized airflow for 2 slots GPUs; PCIe 5.0 Riser Cable",
+            "applies_to": {
+              "model": "A4-H2O",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "official",
+            "read_method": "mcp",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "lianli-a4h2o-official-20261106",
+            "kind": "official",
+            "url": "https://lian-li.com/product/a4h2o/",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "A4-H2O"
+            },
+            "locator": "본문 근거"
+          }
+        ]
+      },
+      "live_projection_record": {
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [],
+        "category": "case",
+        "manufacturer": "LIAN LI",
+        "model": "A4-H2O",
+        "fields": {
+          "dimensions": {
+            "axes": {
+              "W": 140,
+              "D": 326,
+              "H": 244
+            },
+            "unit": "mm",
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          },
+          "volume": {
+            "value": 11,
+            "unit": "L",
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          },
+          "material": {
+            "items": [
+              {
+                "value": "외부 알루미늄"
+              },
+              {
+                "value": "내부 SPCC 강철"
+              }
+            ],
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          },
+          "radiator_support": {
+            "value": "상단 240 mm (라디에이터와 팬 합계 두께 최대 55 mm)",
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          },
+          "pcie_slots": {
+            "value": 3,
+            "unit": "슬롯",
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          },
+          "motherboard_support": {
+            "items": [
+              {
+                "value": "mini_itx"
+              }
+            ],
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          },
+          "psu_support": {
+            "items": [
+              {
+                "value": "sfx"
+              },
+              {
+                "value": "sfx_l"
+              }
+            ],
+            "source_ids": [
+              "lianli-a4h2o-official-20261106"
+            ]
+          }
+        },
+        "configurations": [
+          {
+            "name": "3슬롯 GPU 구성",
+            "condition": "기본 장착 공간",
+            "cpu_cooler_max_height": {
+              "value": 55,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a4h2o-official-20261106"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 322,
+              "unit": "mm",
+              "source_ids": [
+                "lianli-a4h2o-official-20261106"
+              ]
+            }
+          }
+        ],
+        "skus": [],
+        "sources": [
+          {
+            "source_id": "lianli-a4h2o-official-20261106",
+            "kind": "official",
+            "url": "https://lian-li.com/product/a4h2o/",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "A4-H2O"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "revisions": []
+      },
+      "approved_field_overrides": {
+        "dimensions": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "volume": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "material": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "radiator_support": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+      },
+      "review_notes": [
+        "Candidate based on saved Record and live projection. Not approved for actual migration.",
+        "Verify official facts, source scope and equivalent configurations before approving."
+      ],
+      "diff_fields": [
+        "dimensions",
+        "volume",
+        "material",
+        "radiator_support"
+      ],
+      "schema_validation": {
+        "status": "pending"
+      }
+    },
+    {
+      "queue_index": 257,
+      "canonical_product_id": "motherboard:msi:mpgb850iedgetiwifi",
+      "current_page_title": "MSI MPG B850I 엣지 TI WIFI",
+      "review_status": "pending_official_fact_review",
+      "verified_live_revision_id": 595,
+      "original_record_hash": "1f9e2edf740d246c109ed181d0db2f71417d09d8d930710622fc063bafb6488d",
+      "merged_record": {
+        "product_id": "motherboard:msi:mpgb850iedgetiwifi",
+        "category": "motherboard",
+        "manufacturer": "MSI",
+        "model": "MPG B850I EDGE TI WIFI",
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [
+          "MSI MPG B850I 엣지 TI WIFI"
+        ],
+        "fields": {
+          "socket": {
+            "value": "AM5",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "chipset": {
+            "value": "AMD B850",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "memory_type": {
+            "value": "DDR5",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "memory_slots": {
+            "value": 2,
+            "source_ids": [
+              "s1"
+            ],
+            "unit": "슬롯"
+          },
+          "memory_max_capacity": {
+            "value": 128,
+            "unit": "GB",
+            "source_ids": [
+              "s1"
+            ]
+          },
+          "form_factor": {
+            "value": "mini_itx",
+            "condition": "170 × 170 mm",
+            "source_ids": [
+              "official-mpgb850itiwifi"
+            ]
+          },
+          "dimensions": {
+            "axes": {
+              "W": 170,
+              "D": 170
+            },
+            "unit": "mm",
+            "source_ids": [
+              "msi-b850i-edge-ti-spec-20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "vrm": {
+            "value": "8+2+1 페이즈 (VCore 8×90A SPS)",
+            "source_ids": [
+              "official-mpgb850itiwifi"
+            ]
+          },
+          "m2_slots": {
+            "items": [
+              {
+                "value": "M.2_1 PCIe 5.0 x4; 2280",
+                "condition": "Ryzen 7000/9000: PCIe 5.0 x4; Ryzen 8000: PCIe 4.0 x4",
+                "source_ids": [
+                  "msi-b850i-edge-ti-spec-20261013"
+                ]
+              },
+              {
+                "value": "M.2_2 PCIe 4.0 x4; 2280",
+                "condition": "B850 chipset; PCIe 4.0 x4",
+                "source_ids": [
+                  "msi-b850i-edge-ti-spec-20261013"
+                ]
+              }
+            ],
+            "source_ids": [
+              "msi-b850i-edge-ti-spec-20261013"
+            ]
+          }
+        },
+        "configurations": [],
+        "sources": [
+          {
+            "source_id": "s1",
+            "url": "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+            "checked_at": "2026-10-11",
+            "locator": "공식 제품 사양: Chipset, CPU, Memory, Storage, PCB Info",
+            "applies_to": {
+              "model": "MPG B850I EDGE TI WIFI"
+            },
+            "kind": "official"
+          },
+          {
+            "source_id": "msi-b850i-edge-ti-spec-20261013",
+            "url": "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+            "checked_at": "2026-10-13",
+            "locator": "MPG B850I EDGE TI WIFI official specification: CPU/Chipset/Memory/Slot/Storage/USB/LAN/WLAN/PCB Info",
+            "applies_to": {
+              "model": "MPG B850I EDGE TI WIFI",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "official",
+            "read_method": "browser",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "msi-b850i-edge-ti-overview-20261013",
+            "url": "https://www.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/",
+            "checked_at": "2026-10-13",
+            "locator": "MPG B850I EDGE TI WIFI official overview: 8+2+1 phases, 90A power stages, dual M.2, PCIe, 5G LAN",
+            "applies_to": {
+              "model": "MPG B850I EDGE TI WIFI",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "official",
+            "read_method": "browser",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "official-mpgb850itiwifi",
+            "kind": "official",
+            "url": "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+            "checked_at": "2026-11-01",
+            "applies_to": {
+              "model": "MPG B850I EDGE TI WIFI"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "skus": [],
+        "schema_version": "2026-10-12.1",
+        "notes": [
+          "Manufacturer technical specs: M.2_1 CPU-attached PCIe 5.0 x4 for Ryzen 7000/9000 and PCIe 4.0 x4 for Ryzen 8000; M.2_2 chipset PCIe 4.0 x4; both support 2280.",
+          "PCIe_E1 x16 lane mode depends on CPU: Ryzen 7000/9000 PCIe 5.0 x16; Ryzen 8700/8600/8400 PCIe 4.0 x8; Ryzen 8500/8300 PCIe 4.0 x4.",
+          "Official manufacturer spec lists 2 SATA 6G ports, rear 2 USB 5G Type-A, 3 USB 10G Type-A, 1 USB 20G Type-C, Realtek 8126 5G LAN, Wi-Fi 7; live wiki revision 212 has inaccurate SATA/USB numbers."
+        ]
+      },
+      "live_projection_record": {
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [],
+        "category": "motherboard",
+        "manufacturer": "MSI",
+        "model": "MPG B850I 엣지 TI WIFI",
+        "fields": {
+          "socket": {
+            "value": "AM5",
+            "source_ids": [
+              "official-mpgb850itiwifi"
+            ]
+          },
+          "chipset": {
+            "value": "AMD B850",
+            "source_ids": [
+              "official-mpgb850itiwifi"
+            ]
+          },
+          "memory_type": {
+            "value": "DDR5",
+            "source_ids": [
+              "official-mpgb850itiwifi"
+            ]
+          },
+          "form_factor": {
+            "value": "mini_itx",
+            "condition": "170 × 170 mm",
+            "source_ids": [
+              "official-mpgb850itiwifi"
+            ]
+          },
+          "vrm": {
+            "value": "8+2+1 페이즈 (VCore 8×90A SPS)",
+            "source_ids": [
+              "official-mpgb850itiwifi"
+            ]
+          },
+          "m2_slots": {
+            "items": [
+              {
+                "value": "M2_1: PCIe 5.0 x4"
+              },
+              {
+                "value": "M2_2: PCIe 4.0 x4"
+              }
+            ],
+            "source_ids": [
+              "official-mpgb850itiwifi"
+            ]
+          }
+        },
+        "configurations": [],
+        "skus": [],
+        "sources": [
+          {
+            "source_id": "official-mpgb850itiwifi",
+            "kind": "official",
+            "url": "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+            "checked_at": "2026-11-01",
+            "applies_to": {
+              "model": "MPG B850I 엣지 TI WIFI"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "revisions": []
+      },
+      "approved_field_overrides": {
+        "form_factor": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "vrm": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "m2_slots": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+      },
+      "review_notes": [
+        "Candidate based on saved Record and live projection. Not approved for actual migration.",
+        "Verify official facts, source scope and equivalent configurations before approving."
+      ],
+      "diff_fields": [
+        "form_factor",
+        "vrm",
+        "m2_slots"
+      ],
+      "schema_validation": {
+        "status": "pending"
+      }
+    },
+    {
+      "queue_index": 261,
+      "canonical_product_id": "gpu:nvidia:rtxa4000",
+      "current_page_title": "NVIDIA RTX A4000 D6 16GB",
+      "review_status": "pending_official_fact_review",
+      "verified_live_revision_id": 821,
+      "original_record_hash": "307aa57e63a5091b5518ecff20f4da43a6abadc756c36c4f6ee649e2bd977d97",
+      "merged_record": {
+        "product_id": "gpu:nvidia:rtxa4000",
+        "category": "gpu",
+        "manufacturer": "NVIDIA",
+        "model": "RTX A4000",
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [
+          "NVIDIA RTX A4000",
+          "RTX A4000 16GB",
+          "NVIDIA RTX A4000 16GB",
+          "NVIDIA RTX A4000 D6 16GB",
+          "RTX A4000 D6 16GB"
+        ],
+        "schema_version": "2026-10-12.1",
+        "fields": {
+          "chipset_vendor": {
+            "value": "NVIDIA",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "chipset": {
+            "value": "NVIDIA RTX A4000 (Ampere)",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "boost_clock": {
+            "state": "unknown"
+          },
+          "cores": {
+            "value": 6144,
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated",
+            "unit": "개",
+            "condition": "CUDA 코어 수(192개 Tensor 코어 및 48개 RT 코어와 별도)"
+          },
+          "memory_type": {
+            "value": "GDDR6 ECC",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "memory_size": {
+            "value": 16,
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "value_origin": "manufacturer_stated",
+            "unit": "GB"
+          },
+          "memory_bus": {
+            "value": 256,
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated",
+            "unit": "bit"
+          },
+          "interface": {
+            "value": "PCI Express 4.0 x16",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "length": {
+            "value": 241.3,
+            "source_ids": [
+              "bhphoto_pny_a4000_dimensions_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "value_origin": "manufacturer_stated",
+            "unit": "mm",
+            "condition": "PNY VCNRTXA4000-PB 유통사 B&H의 241.3mm(9.5in) 제품 길이; NVIDIA 공식 데이터시트에도 9.5in로 기재"
+          },
+          "height": {
+            "value": 111.8,
+            "source_ids": [
+              "bhphoto_pny_a4000_dimensions_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "value_origin": "manufacturer_stated",
+            "unit": "mm",
+            "condition": "PNY VCNRTXA4000-PB 유통사 B&H의 111.8mm(4.4in) 높이; NVIDIA 공식 데이터시트에도 4.4in로 기재"
+          },
+          "thickness": {
+            "state": "unknown",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "condition": "NVIDIA는 싱글 슬롯 규격만 명시하며 밀리미터 두께는 별도 명시하지 않음"
+          },
+          "slot_width": {
+            "value": 1,
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated",
+            "unit": "슬롯",
+            "condition": "풀하이트 싱글 슬롯, 로우프로파일이 아님"
+          },
+          "board_power": {
+            "value": 140,
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "value_origin": "manufacturer_stated",
+            "unit": "W",
+            "condition": "NVIDIA 최대 총 보드 소비전력(Total Board Power), GPU 칩 단독 TDP와 구분"
+          },
+          "chip_tdp": {
+            "state": "unknown"
+          },
+          "recommended_psu": {
+            "state": "unknown"
+          },
+          "release_date": {
+            "state": "unknown"
+          },
+          "price": {
+            "state": "unknown"
+          }
+        },
+        "configurations": [],
+        "skus": [],
+        "sources": [
+          {
+            "source_id": "nvidia_rtx_a4000_official_product_20261013",
+            "url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+            "checked_at": "2026-10-12T19:28:23Z",
+            "locator": "NVIDIA official RTX A4000 product specs: 16GB GDDR6 ECC, PCIe 4.0 x16, single-slot full-height 4.4in H x 9.5in L, 140W, active thermal; exact official model 'NVIDIA RTX A4000'",
+            "applies_to": {
+              "model": "RTX A4000",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "official",
+            "read_method": "mcp",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "nvidia_rtx_a4000_official_ko_20261013",
+            "url": "https://www.nvidia.com/ko-kr/products/workstations/rtx-a4000/",
+            "checked_at": "2026-10-12T19:28:24Z",
+            "locator": "NVIDIA RTX A4000 Korean official page; NVIDIA Ampere, 16GB GDDR6 ECC, 140W, single slot, 4.4in by 9.5in, 4x DisplayPort",
+            "applies_to": {
+              "model": "RTX A4000",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "official",
+            "read_method": "mcp",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "nvidia_rtx_a4000_official_datasheet_20261013",
+            "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "checked_at": "2026-10-13",
+            "locator": "NVIDIA official May 2022 RTX A4000 1-page PDF datasheet, read via web PDF screenshot: 6144 CUDA, 192 Tensor, 48 RT, 16GB ECC, 256bit, 448GB/s, PCIe4x16, board power 140W, 6pin, 4xDP1.4a, active, 4.4in H x 9.5in L 1slot, AV1 decode, 4x4096x2160@120Hz",
+            "applies_to": {
+              "model": "RTX A4000",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "official",
+            "read_method": "browser",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "pny_rtx_a4000_official_20261013",
+            "url": "https://www.pny.com/nvidia-rtx-a4000",
+            "checked_at": "2026-10-12T19:29:34Z",
+            "locator": "PNY official NVIDIA RTX A4000 partner card spec VCNRTXA4000-PB, matches NVIDIA reference: 6144 CUDA, 256-bit/448GB/s, 16GB GDDR6 ECC, 140W, single slot, 6pin, 4xDP1.4a",
+            "applies_to": {
+              "model": "RTX A4000",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "official",
+            "read_method": "mcp",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "bhphoto_pny_a4000_dimensions_20261013",
+            "url": "https://www.bhphotovideo.com/c/product/1644218-REG/pny_technologies_vcnrtxa4000_pb_nvidia_rtx_a4000_graphics.html/specs",
+            "checked_at": "2026-10-13",
+            "locator": "B&H specifications for PNY VCNRTXA4000-PB A4000 retail board: Full-height single-slot, height 4.4in / 111.8mm and length 9.5in / 241.3mm, agrees with NVIDIA reference inch dimensions",
+            "applies_to": {
+              "model": "RTX A4000",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "retailer",
+            "read_method": "browser",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "nvidia-rtxa4000-datasheet-20261106",
+            "kind": "official",
+            "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "RTX A4000"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "unmapped_facts": [
+          {
+            "name": "cuda_cores",
+            "value": 6144,
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ]
+          },
+          {
+            "name": "tensor_cores",
+            "value": 192,
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ],
+            "condition": "3세대 Tensor 코어"
+          },
+          {
+            "name": "rt_cores",
+            "value": 48,
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ],
+            "condition": "2세대 RT 코어"
+          },
+          {
+            "name": "memory_bandwidth",
+            "value": 448,
+            "unit": "GB/s",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ]
+          },
+          {
+            "name": "fp32_compute_performance",
+            "value": 19.2,
+            "unit": "TFLOPS",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ],
+            "condition": "공식 데이터시트 기준 GPU Boost 동작 시 최대"
+          },
+          {
+            "name": "rt_performance",
+            "value": 37.4,
+            "unit": "TFLOPS",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ],
+            "condition": "공식 GPU Boost 최대 이론값"
+          },
+          {
+            "name": "tensor_performance",
+            "value": 153.4,
+            "unit": "TFLOPS",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ],
+            "condition": "구조적 희소성(sparsity) 적용 효과치"
+          },
+          {
+            "name": "external_gpu_power_connector",
+            "value": "PCIe 6-pin ×1",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ]
+          },
+          {
+            "name": "display_outputs",
+            "value": "DisplayPort 1.4a ×4",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ]
+          },
+          {
+            "name": "max_simultaneous_displays",
+            "value": "4× 4096×2160 @120Hz; 4× 5120×2880 @60Hz; 2× 7680×4320 @60Hz",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "condition": "NVIDIA 데이터시트가 명시한 별도의 동시 모니터 구성"
+          },
+          {
+            "name": "nvenc_nvdec",
+            "value": "NVENC 1×, NVDEC 1×, AV1 디코드 지원",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
+              "pny_rtx_a4000_official_20261013"
+            ]
+          },
+          {
+            "name": "cooling",
+            "value": "Active thermal solution",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ]
+          },
+          {
+            "name": "original_dimensions",
+            "value": "Height 4.4 in, length 9.5 in, single-slot",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "condition": "NVIDIA 본사 제품 자료의 치수 표기, 지역 유통사 표기 mm 치수는 부품별 오차 가능"
+          },
+          {
+            "name": "wiki_identity_note",
+            "value": "SFFWiki existing title 'NVIDIA RTX A4000 D6 16GB' rev 102; infobox and body 6144 CUDA, 16GB GDDR6 ECC, 256bit, 140W, single-slot identify same official NVIDIA RTX A4000. No new duplicate page.",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ]
+          }
+        ]
+      },
+      "live_projection_record": {
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [],
+        "category": "gpu",
+        "manufacturer": "NVIDIA",
+        "model": "RTX A4000 D6 16GB",
+        "fields": {
+          "memory_size": {
+            "value": 16,
+            "unit": "GB",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "memory_type": {
+            "value": "GDDR6",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "length": {
+            "value": 241.3,
+            "unit": "mm",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "height": {
+            "value": 111.8,
+            "unit": "mm",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "slot_width": {
+            "value": 1,
+            "unit": "슬롯",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "chipset_vendor": {
+            "value": "NVIDIA",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "chipset": {
+            "value": "NVIDIA RTX A4000 (Ampere)",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "cores": {
+            "value": 6144,
+            "unit": "개",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "memory_bus": {
+            "value": 256,
+            "unit": "bit",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "interface": {
+            "value": "PCIe 4.0 x16",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          },
+          "board_power": {
+            "value": 160,
+            "unit": "W",
+            "source_ids": [
+              "nvidia-rtxa4000-datasheet-20261106"
+            ]
+          }
+        },
+        "configurations": [],
+        "skus": [],
+        "sources": [
+          {
+            "source_id": "nvidia-rtxa4000-datasheet-20261106",
+            "kind": "official",
+            "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "RTX A4000 D6 16GB"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "revisions": []
+      },
+      "approved_field_overrides": {
+        "chipset_vendor": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "chipset": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "cores": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "memory_type": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "memory_size": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "memory_bus": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "interface": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "length": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "height": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "slot_width": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "board_power": "NVIDIA official product page and two manufacturer datasheets specify 140W, whereas current wiki says 160W."
+      },
+      "review_notes": [
+        "Candidate based on saved Record and live projection. Not approved for actual migration.",
+        "Verify official facts, source scope and equivalent configurations before approving."
+      ],
+      "diff_fields": [
+        "chipset_vendor",
+        "chipset",
+        "cores",
+        "memory_type",
+        "memory_size",
+        "memory_bus",
+        "interface",
+        "length",
+        "height",
+        "slot_width",
+        "board_power"
+      ],
+      "schema_validation": {
+        "status": "pending"
+      }
+    },
+    {
+      "queue_index": 269,
+      "canonical_product_id": "fan:phanteks:t30120",
+      "current_page_title": "Phanteks T30-120",
+      "review_status": "pending_official_fact_review",
+      "verified_live_revision_id": 816,
+      "original_record_hash": "dd3686d8e5d5bdcd0cb3d596e68ca2baf89c8dec92a17292767c233c36805949",
+      "merged_record": {
+        "product_id": "fan:phanteks:t30120",
+        "category": "fan",
+        "manufacturer": "Phanteks",
+        "model": "T30-120",
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": "T30-120",
+        "aliases": [
+          "Phanteks T30-120",
+          "PH-F120T30_BG",
+          "PH-F120T30_BG_3P"
+        ],
+        "schema_version": "2026-10-12.1",
+        "fields": {
+          "size": {
+            "value": 120,
+            "unit": "mm",
+            "condition": "정사각형 프레임 크기 120 × 120 mm",
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "thickness": {
+            "value": 30,
+            "unit": "mm",
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "bearing": {
+            "value": "VAPO bearing system",
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ]
+          },
+          "speed_modes": {
+            "items": [
+              {
+                "value": 1200,
+                "unit": "RPM",
+                "condition": "Hybrid 모드 최대, 허용차 ±75 RPM; PWM 신호 50% 미만에서 팬 정지"
+              },
+              {
+                "value": 2000,
+                "unit": "RPM",
+                "condition": "Performance 모드 최대, 허용차 ±100 RPM"
+              },
+              {
+                "value": 3000,
+                "unit": "RPM",
+                "condition": "Advanced 모드 최대, 허용차 ±150 RPM"
+              }
+            ],
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "max_airflow": {
+            "items": [
+              {
+                "value": 40.3,
+                "unit": "CFM",
+                "condition": "Hybrid 모드 최대"
+              },
+              {
+                "value": 67,
+                "unit": "CFM",
+                "condition": "Performance 모드 최대"
+              },
+              {
+                "value": 100.9,
+                "unit": "CFM",
+                "condition": "Advanced 모드 최대"
+              }
+            ],
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "max_pressure": {
+            "items": [
+              {
+                "value": 1.27,
+                "unit": "mmH2O",
+                "condition": "Hybrid 모드 최대"
+              },
+              {
+                "value": 3.3,
+                "unit": "mmH2O",
+                "condition": "Performance 모드 최대"
+              },
+              {
+                "value": 7.37,
+                "unit": "mmH2O",
+                "condition": "Advanced 모드 최대"
+              }
+            ],
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "max_noise": {
+            "items": [
+              {
+                "value": 9.8,
+                "unit": "dBA",
+                "condition": "Hybrid 모드 최대"
+              },
+              {
+                "value": 27.3,
+                "unit": "dBA",
+                "condition": "Performance 모드 최대"
+              },
+              {
+                "value": 39.7,
+                "unit": "dBA",
+                "condition": "Advanced 모드 최대"
+              }
+            ],
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ],
+            "value_origin": "manufacturer_stated"
+          },
+          "connector": {
+            "value": "4pin_pwm",
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ]
+          },
+          "rgb": {
+            "value": false,
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ],
+            "condition": "제조사 표기 D-RGB Connector —"
+          },
+          "daisy_chain": {
+            "value": "4핀 PWM 데이지 체인",
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ]
+          },
+          "warranty": {
+            "years": 6,
+            "region": "제조사 제품 사양서(적용 지역 미지정)",
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ]
+          }
+        },
+        "configurations": [
+          {
+            "name": "Hybrid",
+            "condition": "최대 1200 ±75 RPM, 50% 미만 PWM 신호에서 0 RPM"
+          },
+          {
+            "name": "Performance",
+            "condition": "최대 2000 ±100 RPM"
+          },
+          {
+            "name": "Advanced",
+            "condition": "최대 3000 ±150 RPM"
+          }
+        ],
+        "skus": [
+          {
+            "sku": "PH-F120T30_BG",
+            "color": "Grey",
+            "option": "단품(1개)",
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ]
+          },
+          {
+            "sku": "PH-F120T30_BG_3P",
+            "color": "Grey",
+            "option": "3개 묶음",
+            "source_ids": [
+              "phanteks_t30_120_official_20261013"
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "source_id": "phanteks_t30_120_official_20261013",
+            "url": "https://phanteks.com/product/t30-120/",
+            "checked_at": "2026-10-13",
+            "locator": "T30-120 product page — Specifications > General, Technical Details, Fan Profile Specifications, Single Pack, Triple Pack",
+            "applies_to": {
+              "model": "T30-120",
+              "hardware_revision": null,
+              "variant": null
+            },
+            "kind": "official",
+            "read_method": "mcp",
+            "read_status": "observed"
+          },
+          {
+            "source_id": "phanteks-t30-spec-20261106",
+            "kind": "official",
+            "url": "https://phanteks.com/product/t30-120/",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "T30-120"
+            },
+            "locator": "본문 근거"
+          }
+        ]
+      },
+      "live_projection_record": {
+        "variant": null,
+        "hardware_revision": null,
+        "model_number": null,
+        "aliases": [],
+        "category": "fan",
+        "manufacturer": "Phanteks",
+        "model": "T30-120",
+        "fields": {
+          "size": {
+            "value": 120,
+            "unit": "mm",
+            "condition": "두께 30 mm",
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "bearing": {
+            "value": "VAPO bearing system",
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "speed_modes": {
+            "items": [
+              {
+                "value": 1200,
+                "unit": "RPM"
+              },
+              {
+                "value": 2000,
+                "unit": "RPM"
+              },
+              {
+                "value": 3000,
+                "unit": "RPM"
+              }
+            ],
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "max_airflow": {
+            "items": [
+              {
+                "value": 40.3,
+                "unit": "CFM"
+              },
+              {
+                "value": 67,
+                "unit": "CFM"
+              },
+              {
+                "value": 100.9,
+                "unit": "CFM"
+              }
+            ],
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "max_pressure": {
+            "items": [
+              {
+                "value": 1.27,
+                "unit": "mmH2O"
+              },
+              {
+                "value": 3.3,
+                "unit": "mmH2O"
+              },
+              {
+                "value": 7.37,
+                "unit": "mmH2O"
+              }
+            ],
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "max_noise": {
+            "items": [
+              {
+                "value": 9.8,
+                "unit": "dBA"
+              },
+              {
+                "value": 27.3,
+                "unit": "dBA"
+              },
+              {
+                "value": 39.7,
+                "unit": "dBA"
+              }
+            ],
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "connector": {
+            "value": "4pin_pwm",
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "rgb": {
+            "value": false,
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "daisy_chain": {
+            "value": "데이지 체인",
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          },
+          "warranty": {
+            "years": 6,
+            "source_ids": [
+              "phanteks-t30-spec-20261106"
+            ]
+          }
+        },
+        "configurations": [],
+        "skus": [],
+        "sources": [
+          {
+            "source_id": "phanteks-t30-spec-20261106",
+            "kind": "official",
+            "url": "https://phanteks.com/product/t30-120/",
+            "checked_at": "2026-11-06",
+            "applies_to": {
+              "model": "T30-120"
+            },
+            "locator": "본문 근거"
+          }
+        ],
+        "revisions": []
+      },
+      "approved_field_overrides": {
+        "size": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "speed_modes": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "max_airflow": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "max_pressure": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "max_noise": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "rgb": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "daisy_chain": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
+        "warranty": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+      },
+      "review_notes": [
+        "Candidate based on saved Record and live projection. Not approved for actual migration.",
+        "Verify official facts, source scope and equivalent configurations before approving."
+      ],
+      "diff_fields": [
+        "size",
+        "speed_modes",
+        "max_airflow",
+        "max_pressure",
+        "max_noise",
+        "rgb",
+        "daisy_chain",
+        "warranty"
+      ],
+      "schema_validation": {
+        "status": "pending"
+      }
+    }
+  ]
+}

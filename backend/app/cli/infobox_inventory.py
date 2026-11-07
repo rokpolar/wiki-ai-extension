@@ -122,7 +122,8 @@ def analyze_page(page: dict, entry: dict) -> dict:
         "unresolved_fields": [],
         "format_only_count": 0,
         "source_count": 0,
-        "verified_field_count": 0,
+        "source_linked_field_count": 0,
+        "asserted_field_count": 0,
         "field_count": 0,
         "document_status": "unspecified",
         "review_test_title": bool(re.match(r"^(?:test|테스트|시험)", entry["page_title"], re.I)),
@@ -163,10 +164,19 @@ def analyze_page(page: dict, entry: dict) -> dict:
         }
         row["source_count"] = len(valid_sources)
         row["field_count"] = len(fields)
-        row["verified_field_count"] = sum(
-            bool(valid_sources.intersection(value.get("source_ids") or []))
+        asserted = [
+            value
             for value in fields.values()
-            if isinstance(value, dict) and value.get("state") is None
+            if isinstance(value, dict) and not value.get("state")
+        ]
+        row["asserted_field_count"] = len(asserted)
+        # This is a reference-integrity check, not verification of source claims.
+        # Every asserted root field must reference at least one known source ID.
+        row["source_linked_field_count"] = sum(
+            bool(ids) and ids.issubset(valid_sources)
+            for value in asserted
+            if isinstance(value.get("source_ids"), list)
+            for ids in [set(value["source_ids"])]
         )
         format_report = report_wikitext(entry["page_title"], wikitext, row["wiki_revision_id"])
         row["format_only_count"] = format_report.get("counts", {}).get("format_only", 0)
@@ -178,9 +188,10 @@ def analyze_page(page: dict, entry: dict) -> dict:
             row["status"] = "legacy_without_projection"
         row["agent_ready_candidate"] = (
             row["projection_valid"]
-            and row["field_count"] > 0
-            and row["verified_field_count"] == row["field_count"]
-            and row["document_status"] != "test"
+            and row["asserted_field_count"] > 0
+            and row["source_linked_field_count"] == row["asserted_field_count"]
+            and row["document_status"] == "production"
+            and not row["review_test_title"]
         )
     except Exception as exc:
         row["status"] = "audit_error"

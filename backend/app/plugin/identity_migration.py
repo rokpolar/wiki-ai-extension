@@ -59,8 +59,7 @@ def _preserve_facts(original, proposed, overrides, origin):
                 None,
             )
             if key and not any(
-                identity_key(str(other.get(key) or ""))
-                == identity_key(str(item[key]))
+                identity_key(str(other.get(key) or "")) == identity_key(str(item[key]))
                 for other in after
             ):
                 raise ValueError(f"data_loss:{origin}:{section}.{item[key]}")
@@ -107,10 +106,8 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         raise ValueError("proposed_canonical_id_mismatch")
     if (
         new_record.get("category") != mapping["category"]
-        or identity_key(new_record.get("manufacturer", ""))
-        != identity_key(mapping["manufacturer"])
-        or identity_key(new_record.get("model", ""))
-        != identity_key(mapping["official_model"])
+        or identity_key(new_record.get("manufacturer", "")) != identity_key(mapping["manufacturer"])
+        or identity_key(new_record.get("model", "")) != identity_key(mapping["official_model"])
     ):
         raise ValueError("official_model_identity_mismatch")
     validation = normalize_record(new_record)
@@ -155,8 +152,7 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     ).fetchone():
         raise ValueError("active_draft_requires_review")
     if conn.execute(
-        "SELECT 1 FROM publication_targets WHERE wiki_id=? "
-        "AND title_key=?",
+        "SELECT 1 FROM publication_targets WHERE wiki_id=? " "AND title_key=?",
         (wiki_id, title.replace("_", " ").strip()),
     ).fetchone():
         raise ValueError("publication_target_locked")
@@ -176,8 +172,7 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     ).fetchone()
     candidate_hash = store.product_record_hash(new_record, title, None, None)
     previous = conn.execute(
-        "SELECT * FROM product_identity_migrations "
-        "WHERE owner=? AND canonical_id=?",
+        "SELECT * FROM product_identity_migrations " "WHERE owner=? AND canonical_id=?",
         (owner, canonical),
     ).fetchone()
     if previous:
@@ -193,8 +188,7 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     if target:
         raise ValueError("canonical_record_already_exists")
     if conn.execute(
-        "SELECT 1 FROM product_identity_aliases "
-        "WHERE owner=? AND canonical_id=?",
+        "SELECT 1 FROM product_identity_aliases " "WHERE owner=? AND canonical_id=?",
         (owner, canonical),
     ).fetchone():
         raise ValueError("partial_alias_migration")

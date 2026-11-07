@@ -11,6 +11,7 @@ import json
 import time
 import uuid
 
+from app.plugin import identity_aliases
 from app.storage.pipeline import connect
 
 
@@ -312,6 +313,8 @@ def save_draft(
     fingerprint = digest(fingerprint_input)
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        if product_id and identity_aliases.resolve(conn, owner, product_id) != product_id:
+            raise ValueError("legacy_product_id_read_only")
         if source_draft_id:
             parent = conn.execute(
                 "SELECT * FROM drafts WHERE draft_id=? AND owner=?", (source_draft_id, owner)
@@ -455,6 +458,13 @@ def save_product_record(
 ) -> dict:
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        if identity_aliases.resolve(conn, owner, record["product_id"]) != record["product_id"]:
+            return {
+                "saved": False,
+                "error_code": "legacy_product_id_read_only",
+                "outcome": "review",
+                "next_action": "use canonical_product_id",
+            }
         current = conn.execute(
             "SELECT * FROM product_records WHERE product_id=? AND owner=?",
             (record["product_id"], owner),

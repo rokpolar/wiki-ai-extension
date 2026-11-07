@@ -1,0 +1,333 @@
+"""Guarded canonical-ID migration on an SQLite BACKUP COPY, never the live DB.
+
+The input includes reviewed merged Records and the corresponding current wiki
+projections. Historical Records, drafts and publication receipts are immutable.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+import time
+from pathlib import Path
+
+from app.core.config import settings
+from app.plugin import identity_aliases, store
+from app.products.normalize import identity_key
+from app.products.record import normalize_record
+
+
+def _fact(value):
+    """Compare a factual claim without source-id naming differences."""
+    if isinstance(value, dict):
+        return {
+            k: _fact(v)
+            for k, v in value.items()
+            if k not in {"source_ids", "source_id", "checked_at"}
+        }
+    if isinstance(value, list):
+        return [_fact(item) for item in value]
+    return value
+
+
+def _identity(item):
+    if not isinstance(item, dict):
+        raise ValueError("invalid_reconciliation_item")
+    return item
+
+
+def _preserve_facts(original, proposed, overrides, origin):
+    for field, value in (original.get("fields") or {}).items():
+        new_value = (proposed.get("fields") or {}).get(field)
+        if new_value is None:
+            raise ValueError(f"data_loss:{origin}:fields.{field}")
+        if _fact(value) != _fact(new_value):
+            reason = overrides.get(field)
+            if not isinstance(reason, str) or len(reason.strip()) < 16:
+                raise ValueError(f"unreviewed_fact_change:{origin}:fields.{field}")
+    for section in ("configurations", "skus"):
+        before = original.get(section) or []
+        after = proposed.get(section) or []
+        if len(after) < len(before):
+            raise ValueError(f"data_loss:{origin}:{section}")
+        for item in before:
+            # Identity is stable by SKU or configuration name, never by list index.
+            key = next(
+                (k for k in ("sku", "model_number", "name") if item.get(k)),
+                None,
+            )
+            if key and not any(
+                identity_key(str(other.get(key) or ""))
+                == identity_key(str(item[key]))
+                for other in after
+            ):
+                raise ValueError(f"data_loss:{origin}:{section}.{item[key]}")
+    before_urls = {s["url"] for s in original.get("sources") or [] if s.get("url")}
+    after_urls = {s["url"] for s in proposed.get("sources") or [] if s.get("url")}
+    if not before_urls <= after_urls:
+        raise ValueError(f"source_provenance_lost:{origin}")
+
+
+def _conflict_ids(conn, owner, title):
+    records = conn.execute(
+        "SELECT product_id FROM product_records WHERE owner=? AND "
+        "replace(wiki_title,'_',' ')=? COLLATE NOCASE",
+        (owner, title.replace("_", " ")),
+    ).fetchall()
+    receipts = conn.execute(
+        "SELECT DISTINCT product_id FROM document_publications "
+        "WHERE owner=? AND replace(page_title,'_',' ')=? COLLATE NOCASE "
+        "AND product_id IS NOT NULL",
+        (owner, title.replace("_", " ")),
+    ).fetchall()
+    drafts = conn.execute(
+        "SELECT DISTINCT p.product_id FROM draft_products p "
+        "JOIN drafts d ON d.draft_id=p.draft_id WHERE p.owner=? "
+        "AND replace(d.page_title,'_',' ')=? COLLATE NOCASE",
+        (owner, title.replace("_", " ")),
+    ).fetchall()
+    return {r["product_id"] for r in [*records, *receipts, *drafts]}
+
+
+def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
+    canonical = mapping["canonical_product_id"]
+    old_id = mapping["existing_record_id"]
+    receipt_id = mapping["previous_publication_id"]
+    title = mapping["current_page_title"]
+    rev = mapping["expected_wiki_revision_id"]
+    submitted = mapping["previous_submission_id"]
+    new_record = _identity(reviewed["merged_record"])
+    live_record = _identity(reviewed["live_projection_record"])
+    overrides = reviewed.get("approved_field_overrides") or {}
+    if reviewed.get("verified_live_revision_id") != rev:
+        raise ValueError("wiki_revision_drift")
+    if new_record.get("product_id") != canonical:
+        raise ValueError("proposed_canonical_id_mismatch")
+    if (
+        new_record.get("category") != mapping["category"]
+        or identity_key(new_record.get("manufacturer", ""))
+        != identity_key(mapping["manufacturer"])
+        or identity_key(new_record.get("model", ""))
+        != identity_key(mapping["official_model"])
+    ):
+        raise ValueError("official_model_identity_mismatch")
+    validation = normalize_record(new_record)
+    if not validation["ok"]:
+        raise ValueError("invalid_merged_record")
+    new_record = validation["normalized_record"]
+    current = conn.execute(
+        "SELECT * FROM product_records WHERE owner=? AND product_id=?",
+        (owner, old_id),
+    ).fetchone()
+    if not current or store._stored_hash(current) != mapping["existing_record_hash"]:
+        raise ValueError("original_record_hash_changed")
+    if current["wiki_title"] != title:
+        raise ValueError("original_record_page_changed")
+    original = json.loads(current["record_json"])
+    _preserve_facts(original, new_record, overrides, "stored")
+    _preserve_facts(live_record, new_record, overrides, "wiki")
+    receipt = conn.execute(
+        "SELECT * FROM document_publications WHERE owner=? AND account_id=? "
+        "AND wiki_id=? AND submission_id=? AND product_id=? "
+        "AND page_title=? AND revision_id=?",
+        (owner, account_id, wiki_id, submitted, receipt_id, title, rev),
+    ).fetchone()
+    if not receipt:
+        raise ValueError("publication_receipt_changed")
+    allowed = {old_id, receipt_id, canonical}
+    if not _conflict_ids(conn, owner, title) <= allowed:
+        raise ValueError("unreviewed_third_product_id")
+    if conn.execute(
+        "SELECT 1 FROM draft_publish_attempts a "
+        "JOIN draft_products p ON p.draft_id=a.draft_id "
+        "WHERE p.owner=? AND p.product_id IN (?,?,?) "
+        "AND a.status IN ('publishing','uncertain')",
+        (owner, old_id, receipt_id, canonical),
+    ).fetchone():
+        raise ValueError("publication_attempt_unsettled")
+    if conn.execute(
+        "SELECT 1 FROM draft_products p JOIN drafts d ON d.draft_id=p.draft_id "
+        "WHERE p.owner=? AND p.product_id IN (?,?,?) "
+        "AND d.status NOT IN ('published','cancelled','expired')",
+        (owner, old_id, receipt_id, canonical),
+    ).fetchone():
+        raise ValueError("active_draft_requires_review")
+    if conn.execute(
+        "SELECT 1 FROM publication_targets WHERE wiki_id=? "
+        "AND title_key=?",
+        (wiki_id, title.replace("_", " ").strip()),
+    ).fetchone():
+        raise ValueError("publication_target_locked")
+    if conn.execute(
+        "SELECT 1 FROM document_submissions s "
+        "JOIN document_preparations p ON p.preparation_id=s.preparation_id "
+        "WHERE p.account_id=? AND p.wiki_id=? AND p.title_key=? "
+        "AND s.state IN ('pending','publishing','uncertain')",
+        (account_id, wiki_id, title.replace("_", " ").strip()),
+    ).fetchone():
+        raise ValueError("document_submission_unsettled")
+    if identity_aliases.resolve(conn, owner, canonical) != canonical:
+        raise ValueError("canonical_id_already_alias")
+    target = conn.execute(
+        "SELECT * FROM product_records WHERE owner=? AND product_id=?",
+        (owner, canonical),
+    ).fetchone()
+    candidate_hash = store.product_record_hash(new_record, title, None, None)
+    previous = conn.execute(
+        "SELECT * FROM product_identity_migrations "
+        "WHERE owner=? AND canonical_id=?",
+        (owner, canonical),
+    ).fetchone()
+    if previous:
+        if (
+            previous["source_record_hash"] != mapping["existing_record_hash"]
+            or previous["migrated_record_hash"] != candidate_hash
+            or previous["submission_id"] != submitted
+            or not target
+            or store._stored_hash(target) != candidate_hash
+        ):
+            raise ValueError("identity_migration_replay_conflict")
+        return {"canonical_product_id": canonical, "already": True}
+    if target:
+        raise ValueError("canonical_record_already_exists")
+    if conn.execute(
+        "SELECT 1 FROM product_identity_aliases "
+        "WHERE owner=? AND canonical_id=?",
+        (owner, canonical),
+    ).fetchone():
+        raise ValueError("partial_alias_migration")
+    # No source record is deleted. No receipt or draft ID is rewritten.
+    conn.execute(
+        "INSERT INTO product_records VALUES (?,?,?,?,?,?,?)",
+        (
+            canonical,
+            owner,
+            json.dumps(new_record, ensure_ascii=False),
+            title,
+            None,
+            None,
+            time.time(),
+        ),
+    )
+    saved = conn.execute(
+        "SELECT * FROM product_records WHERE owner=? AND product_id=?",
+        (owner, canonical),
+    ).fetchone()
+    store._remember_record(conn, current)
+    store._remember_record(conn, saved)
+    identity_aliases.register(conn, owner, old_id, canonical, title)
+    identity_aliases.register(conn, owner, receipt_id, canonical, title)
+    conn.execute(
+        "INSERT INTO product_identity_migrations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            owner,
+            canonical,
+            title,
+            old_id,
+            mapping["existing_record_hash"],
+            receipt_id,
+            submitted,
+            rev,
+            candidate_hash,
+            current["record_json"],
+            json.dumps(new_record, ensure_ascii=False),
+            time.time(),
+        ),
+    )
+    return {"canonical_product_id": canonical, "already": False}
+
+
+def migrate_backup_copy(source, output, plan, proposals, *, owner, wiki_id, account_id):
+    """Make a new DB from SQLite backup and atomically stage all mappings there."""
+    source, output = Path(source).resolve(), Path(output).resolve()
+    if source == output or not source.is_file():
+        raise ValueError("source_and_new_output_required")
+    if not owner or not wiki_id or not account_id:
+        raise ValueError("owner_account_wiki_scope_required")
+    mappings = plan["mappings"]
+    if len(mappings) != 7 or len({m["canonical_product_id"] for m in mappings}) != 7:
+        raise ValueError("unexpected_identity_plan")
+    proposed = {p["queue_index"]: p for p in proposals["items"]}
+    if set(proposed) != {m["queue_index"] for m in mappings}:
+        raise ValueError("missing_or_extra_reviewed_record")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(descriptor)
+    try:
+        with (
+            sqlite3.connect(source.as_uri() + "?mode=ro", uri=True) as original,
+            sqlite3.connect(output) as copied,
+        ):
+            original.backup(copied)
+        old_path = settings.PLUGIN_DB_PATH
+        try:
+            settings.PLUGIN_DB_PATH = str(output)
+            with store.connect() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                results = [
+                    _migration(
+                        conn,
+                        owner,
+                        wiki_id,
+                        account_id,
+                        mapping,
+                        proposed[mapping["queue_index"]],
+                    )
+                    for mapping in mappings
+                ]
+            with store.connect() as conn:
+                integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+                receipts = conn.execute(
+                    "SELECT COUNT(*) FROM document_publications WHERE owner=? AND wiki_id=?",
+                    (owner, wiki_id),
+                ).fetchone()[0]
+                alias_count = conn.execute(
+                    "SELECT COUNT(*) FROM product_identity_aliases WHERE owner=?",
+                    (owner,),
+                ).fetchone()[0]
+            if integrity != "ok":
+                raise ValueError("backup_copy_integrity_failure")
+        finally:
+            settings.PLUGIN_DB_PATH = old_path
+        return {
+            "source_unchanged": True,
+            "backup_copy": str(output),
+            "results": results,
+            "aliases_count": alias_count,
+            "receipts_count": receipts,
+            "integrity": integrity,
+            "deployment": "operator_review_required",
+        }
+    except BaseException:
+        output.unlink(missing_ok=True)
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--reviewed-records", type=Path, required=True)
+    parser.add_argument("--owner", required=True)
+    parser.add_argument("--wiki-id", required=True)
+    parser.add_argument("--account-id", required=True)
+    args = parser.parse_args()
+    plan = json.loads(args.plan.read_text(encoding="utf-8"))
+    proposals = json.loads(args.reviewed_records.read_text(encoding="utf-8"))
+    outcome = migrate_backup_copy(
+        args.source,
+        args.output,
+        plan,
+        proposals,
+        owner=args.owner,
+        wiki_id=args.wiki_id,
+        account_id=args.account_id,
+    )
+    print(json.dumps(outcome, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

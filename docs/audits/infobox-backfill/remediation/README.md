@@ -248,3 +248,12 @@
 - 현재 진행 상태: **302/302 ID 조회 완료, 7/7 canonical 선택 완료, DB 별칭/Record 이전 0/7, Wiki 수정 0건**. 해당 문서는 구현 명세 및 마이그레이션 준비 단계이며 운영 데이터가 이미 정리됐다는 의미는 아니다.
 
 - 7건 모두 기존 저장 Record의 `product_id`만 선택된 정규 ID로 치환한 **읽기 전용 `normalize_product_record` 검증**이 통과했다(7/7, 오류 0). 다만 사실 검증/병합이 끝난 것은 아니다. A3-mATX는 저장 Record의 권장 표시 필드 8개가 누락돼 현재 위키 사실을 보존해야 하고, NVIDIA는 선택적 `unmapped_facts` 1건을 보존해야 한다.
+
+## 정규 ID 별칭 백엔드 구현 — PR #50 (2026-11-07)
+
+- [PR #50](https://github.com/rokpolar/wiki-ai-extension/pull/50)에서 `product_identity_aliases` 및 `product_identity_migrations` 테이블, 이전 ID의 쓰기 차단, title/ID 상태 조회에서 alias 병합, 게시 영수증 이력 원본 보존을 구현했다.
+- `backend/app/plugin/identity_migration.py`는 기존 DB를 직접 수정하지 않고 **새 SQLite 복사본**에서 7건의 Record/alias를 단일 트랜잭션으로 검증·생성한다. 수동 승인 `review_status=approved`, 출처·필드 보존 검사, 기존 Record hash·게시 영수증·제3 ID·미확정 게시/초안 검사를 통과해야 실행된다.
+- [canonical-merged-record-candidates.json](canonical-merged-record-candidates.json)은 기존 저장 Record 및 위키 투영으로부터 병합된 7건의 **후보 데이터**이다. 전체 스키마 검증 **7/7 통과**했지만 공식 사실 검토를 마치지 않았으므로 `pending_official_fact_review`다. 곧바로 운영 이전 가능한 상태가 아니다.
+- 모델/조건별 자료 보존: Fractal Terra 3색 SKU·7개 구성 후보(중복 의미의 조건 검토 필요), A4-H2O X5/A5 2종 SKU·2개 구성, Phanteks T30-120 2종 SKU·3개 모드, MSI 공식 모델명, NVIDIA 공식 140 W 대 현재 위키 160 W 차이를 별도 기록한다.
+- 배포 전 검증: PR CI 통과, 운영 SQLite 백업 및 새 DB 복사본 Dry-run, 이미지 작업/다른 Product ID 참조 경로 확인, 현재 위키 revision 재조회, 공개 내용 변경 시 별도 승인 필요.
+- **운영 상태**: 신규 별칭/Record 이전 0건, 위키 실제 수정/게시 0건. 이전 302/302 조사 완료 기록은 유지.

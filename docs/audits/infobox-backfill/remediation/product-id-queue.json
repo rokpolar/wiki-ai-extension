@@ -6,8 +6,8 @@
   "working_branch": "docs/infobox-remediation-2026-11",
   "state": "preflight_in_progress",
   "batch_size": 20,
-  "completed_items": 240,
-  "pending_items": 62,
+  "completed_items": 270,
+  "pending_items": 32,
   "categories": {
     "cpu": 183,
     "motherboard": 32,
@@ -114,15 +114,15 @@
       "group_number": 13,
       "start_queue_index": 241,
       "end_queue_index": 260,
-      "completed": 0,
-      "status": "pending"
+      "completed": 20,
+      "status": "preflight_complete"
     },
     {
       "group_number": 14,
       "start_queue_index": 261,
       "end_queue_index": 280,
-      "completed": 0,
-      "status": "pending"
+      "completed": 10,
+      "status": "preflight_in_progress"
     },
     {
       "group_number": 15,
@@ -5289,12 +5289,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 711,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 711,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "published",
+      "publication_count": 3,
+      "latest_publication_revision_id": 711,
+      "existing_product_id": "cpu:intel:corei914900k",
+      "existing_submission_id": "sub_5c1f440ad2ad4580"
     },
     {
       "queue_index": 242,
@@ -5303,12 +5310,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 712,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 712,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "published",
+      "publication_count": 3,
+      "latest_publication_revision_id": 712,
+      "existing_product_id": "cpu:intel:corei914900kf",
+      "existing_submission_id": "sub_5fbd66638ff649e4"
     },
     {
       "queue_index": 243,
@@ -5317,12 +5331,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 672,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 672,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 672,
+      "existing_product_id": "cpu:intel:corei914900ks",
+      "existing_submission_id": "sub_a564066cb28149df"
     },
     {
       "queue_index": 244,
@@ -5331,12 +5352,19 @@
       "category": "monitor",
       "expected_wiki_revision_id": 825,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 825,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 825,
+      "existing_product_id": "monitor:lg:울트라기어39gx950b",
+      "existing_submission_id": "sub_de5087466e3b4098"
     },
     {
       "queue_index": 245,
@@ -5345,12 +5373,53 @@
       "category": "case",
       "expected_wiki_revision_id": 812,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "needs_manual_ledger_reconciliation",
+      "identity_status": "blocked_dual_product_id_record_vs_publication",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 812,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "ambiguous",
+      "publication_count": 0,
+      "latest_publication_revision_id": null,
+      "existing_product_id": null,
+      "existing_submission_id": null,
+      "candidate_product_ids": [
+        "case:lian-li:a3-matx",
+        "case:lianli:a3matx"
+      ],
+      "conflict": {
+        "code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+        "severity": "high",
+        "title": "LIAN LI A3-mATX",
+        "wiki_revision_id": 812,
+        "candidates": [
+          {
+            "product_id": "case:lian-li:a3-matx",
+            "source": "stored_product_record",
+            "state": "record_saved",
+            "record_hash": "a682ad4c53d065341a3188becb0513347fc92a56f431a2ad7d0bef31bc23bf20",
+            "wiki_title": "LIAN LI A3-mATX",
+            "publication_count": 0,
+            "official_source_url": "https://lian-li.com/product/a3-matx/"
+          },
+          {
+            "product_id": "case:lianli:a3matx",
+            "source": "publication_receipt",
+            "state": "published",
+            "latest_published_revision_id": 812,
+            "submission_id": "sub_1b4d4cf6e35a4d14",
+            "wiki_title": "LIAN LI A3-mATX"
+          }
+        ],
+        "review_required": true,
+        "product_record_write": false,
+        "wiki_write": false,
+        "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
+      },
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
     },
     {
       "queue_index": 246,
@@ -5359,12 +5428,53 @@
       "category": "case",
       "expected_wiki_revision_id": 814,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "needs_manual_ledger_reconciliation",
+      "identity_status": "blocked_dual_product_id_record_vs_publication",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 814,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "ambiguous",
+      "publication_count": 0,
+      "latest_publication_revision_id": null,
+      "existing_product_id": null,
+      "existing_submission_id": null,
+      "candidate_product_ids": [
+        "case:lian-li:a4-h2o",
+        "case:lianli:a4h2o"
+      ],
+      "conflict": {
+        "code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+        "severity": "high",
+        "title": "LIAN LI A4-H2O",
+        "wiki_revision_id": 814,
+        "candidates": [
+          {
+            "product_id": "case:lian-li:a4-h2o",
+            "source": "stored_product_record",
+            "state": "record_saved",
+            "record_hash": "f246582632288003b5484915d9af736b7bc3dbdfc3544456809fce8cd619d68a",
+            "wiki_title": "LIAN LI A4-H2O",
+            "publication_count": 0,
+            "official_source_url": "https://lian-li.com/product/a4h2o/"
+          },
+          {
+            "product_id": "case:lianli:a4h2o",
+            "source": "publication_receipt",
+            "state": "published",
+            "latest_published_revision_id": 814,
+            "submission_id": "sub_6450d9b94eb74d79",
+            "wiki_title": "LIAN LI A4-H2O"
+          }
+        ],
+        "review_required": true,
+        "product_record_write": false,
+        "wiki_write": false,
+        "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
+      },
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
     },
     {
       "queue_index": 247,
@@ -5373,12 +5483,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 741,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 741,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 741,
+      "existing_product_id": "psu:lianli:sp1000pplatinum",
+      "existing_submission_id": "sub_dfd1e88ec6f04069"
     },
     {
       "queue_index": 248,
@@ -5387,12 +5504,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 735,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 735,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 735,
+      "existing_product_id": "psu:lianli:sp750",
+      "existing_submission_id": "sub_c2ad7f174cba46a4"
     },
     {
       "queue_index": 249,
@@ -5401,12 +5525,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 738,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 738,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 738,
+      "existing_product_id": "psu:lianli:sp750v2gold",
+      "existing_submission_id": "sub_2fbc803a10474295"
     },
     {
       "queue_index": 250,
@@ -5415,12 +5546,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 737,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 737,
+      "preflight_checked_in_audit_run": "audit-20261107T023009Z-d946f901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 737,
+      "existing_product_id": "psu:lianli:sp850",
+      "existing_submission_id": "sub_9f9472ee4b2747a0"
     },
     {
       "queue_index": 251,
@@ -5429,12 +5567,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 740,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 740,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 740,
+      "existing_product_id": "psu:lianli:sp850pplatinum",
+      "existing_submission_id": "sub_396f82e653db4f17"
     },
     {
       "queue_index": 252,
@@ -5443,12 +5588,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 739,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 739,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 739,
+      "existing_product_id": "psu:lianli:sp850v2gold",
+      "existing_submission_id": "sub_85f079181df14b11"
     },
     {
       "queue_index": 253,
@@ -5457,12 +5609,19 @@
       "category": "gpu",
       "expected_wiki_revision_id": 824,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 824,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 824,
+      "existing_product_id": "gpu:msi:geforcertx508016ginspire3xoc",
+      "existing_submission_id": "sub_5f4baf54f0b04c2a"
     },
     {
       "queue_index": 254,
@@ -5471,12 +5630,19 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 819,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 819,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 819,
+      "existing_product_id": "motherboard:msi:mpgb650iedgewifi",
+      "existing_submission_id": "sub_d997ff0fbf334040"
     },
     {
       "queue_index": 255,
@@ -5485,12 +5651,19 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 584,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 584,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 584,
+      "existing_product_id": "motherboard:msi:mpgb760iedgewifi",
+      "existing_submission_id": "sub_960973b75147434d"
     },
     {
       "queue_index": 256,
@@ -5499,12 +5672,19 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 586,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 586,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 586,
+      "existing_product_id": "motherboard:msi:mpgb760iedgewifiddr4",
+      "existing_submission_id": "sub_c0eb26f73aeb4ae5"
     },
     {
       "queue_index": 257,
@@ -5513,12 +5693,53 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 595,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "needs_manual_ledger_reconciliation",
+      "identity_status": "blocked_dual_product_id_record_vs_publication",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 595,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "ambiguous",
+      "publication_count": 0,
+      "latest_publication_revision_id": null,
+      "existing_product_id": null,
+      "existing_submission_id": null,
+      "candidate_product_ids": [
+        "motherboard:msi:mpg-b850i-edge-ti-wifi",
+        "motherboard:msi:mpgb850i엣지tiwifi"
+      ],
+      "conflict": {
+        "code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+        "severity": "high",
+        "title": "MSI MPG B850I 엣지 TI WIFI",
+        "wiki_revision_id": 595,
+        "candidates": [
+          {
+            "product_id": "motherboard:msi:mpg-b850i-edge-ti-wifi",
+            "source": "stored_product_record",
+            "state": "record_saved",
+            "record_hash": "1f9e2edf740d246c109ed181d0db2f71417d09d8d930710622fc063bafb6488d",
+            "wiki_title": "MSI MPG B850I 엣지 TI WIFI",
+            "publication_count": 0,
+            "official_source_url": "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification"
+          },
+          {
+            "product_id": "motherboard:msi:mpgb850i엣지tiwifi",
+            "source": "publication_receipt",
+            "state": "published",
+            "latest_published_revision_id": 595,
+            "submission_id": "sub_2c2e576fb0eb4020",
+            "wiki_title": "MSI MPG B850I 엣지 TI WIFI"
+          }
+        ],
+        "review_required": true,
+        "product_record_write": false,
+        "wiki_write": false,
+        "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
+      },
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
     },
     {
       "queue_index": 258,
@@ -5527,12 +5748,19 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 605,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 605,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 605,
+      "existing_product_id": "motherboard:msi:mpgb860iedgetiwifi",
+      "existing_submission_id": "sub_d95e1eac27244e0f"
     },
     {
       "queue_index": 259,
@@ -5541,12 +5769,19 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 576,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 576,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 576,
+      "existing_product_id": "motherboard:msi:mpgz790iedgewifi",
+      "existing_submission_id": "sub_72a7eb3157cb43ea"
     },
     {
       "queue_index": 260,
@@ -5555,12 +5790,19 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 599,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 599,
+      "preflight_checked_in_audit_run": "audit-20261107T023022Z-bd266c4a",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 599,
+      "existing_product_id": "motherboard:msi:mpgz890iedgetiwifi",
+      "existing_submission_id": "sub_e80907ebdafa4ce8"
     },
     {
       "queue_index": 261,
@@ -5569,12 +5811,53 @@
       "category": "gpu",
       "expected_wiki_revision_id": 821,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "needs_manual_ledger_reconciliation",
+      "identity_status": "blocked_dual_product_id_record_vs_publication",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 821,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "ambiguous",
+      "publication_count": 0,
+      "latest_publication_revision_id": null,
+      "existing_product_id": null,
+      "existing_submission_id": null,
+      "candidate_product_ids": [
+        "gpu:nvidia:rtx-a4000-16gb",
+        "gpu:nvidia:rtxa4000d616gb"
+      ],
+      "conflict": {
+        "code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+        "severity": "high",
+        "title": "NVIDIA RTX A4000 D6 16GB",
+        "wiki_revision_id": 821,
+        "candidates": [
+          {
+            "product_id": "gpu:nvidia:rtx-a4000-16gb",
+            "source": "stored_product_record",
+            "state": "record_saved",
+            "record_hash": "307aa57e63a5091b5518ecff20f4da43a6abadc756c36c4f6ee649e2bd977d97",
+            "wiki_title": "NVIDIA RTX A4000 D6 16GB",
+            "publication_count": 0,
+            "official_source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/"
+          },
+          {
+            "product_id": "gpu:nvidia:rtxa4000d616gb",
+            "source": "publication_receipt",
+            "state": "published",
+            "latest_published_revision_id": 821,
+            "submission_id": "sub_7c851b63476c42d3",
+            "wiki_title": "NVIDIA RTX A4000 D6 16GB"
+          }
+        ],
+        "review_required": true,
+        "product_record_write": false,
+        "wiki_write": false,
+        "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
+      },
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
     },
     {
       "queue_index": 262,
@@ -5583,12 +5866,19 @@
       "category": "gpu",
       "expected_wiki_revision_id": 822,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 822,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 822,
+      "existing_product_id": "gpu:nvidia:rtxpro500072gbblackwell",
+      "existing_submission_id": "sub_401d2651add34ece"
     },
     {
       "queue_index": 263,
@@ -5597,12 +5887,19 @@
       "category": "gpu",
       "expected_wiki_revision_id": 823,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 823,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 823,
+      "existing_product_id": "gpu:nvidia:rtxpro6000blackwellworkstationedition",
+      "existing_submission_id": "sub_a79ade6e16ce4f44"
     },
     {
       "queue_index": 264,
@@ -5611,12 +5908,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 791,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 791,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 791,
+      "existing_product_id": "psu:nzxt:c850sfxgoldatx3.1",
+      "existing_submission_id": "sub_7899211d8c7e4d5c"
     },
     {
       "queue_index": 265,
@@ -5625,12 +5929,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 779,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 779,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 779,
+      "existing_product_id": "psu:phanteks:revoltsfx650wgold",
+      "existing_submission_id": "sub_0ff54bdee0fa4a1f"
     },
     {
       "queue_index": 266,
@@ -5639,12 +5950,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 782,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 782,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 782,
+      "existing_product_id": "psu:phanteks:revoltsfx750wgold",
+      "existing_submission_id": "sub_95b58cfdc5cc42b7"
     },
     {
       "queue_index": 267,
@@ -5653,12 +5971,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 788,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 788,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 788,
+      "existing_product_id": "psu:phanteks:revoltsfx750wplatinum",
+      "existing_submission_id": "sub_f54c4163b9264faa"
     },
     {
       "queue_index": 268,
@@ -5667,12 +5992,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 774,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 774,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 774,
+      "existing_product_id": "psu:phanteks:revoltsfx850wplatinum",
+      "existing_submission_id": "sub_ee8845ac1d53454c"
     },
     {
       "queue_index": 269,
@@ -5681,12 +6013,53 @@
       "category": "fan",
       "expected_wiki_revision_id": 816,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "needs_manual_ledger_reconciliation",
+      "identity_status": "blocked_dual_product_id_record_vs_publication",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 816,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "ambiguous",
+      "publication_count": 0,
+      "latest_publication_revision_id": null,
+      "existing_product_id": null,
+      "existing_submission_id": null,
+      "candidate_product_ids": [
+        "fan:phanteks:t30-120",
+        "fan:phanteks:t30120"
+      ],
+      "conflict": {
+        "code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+        "severity": "high",
+        "title": "Phanteks T30-120",
+        "wiki_revision_id": 816,
+        "candidates": [
+          {
+            "product_id": "fan:phanteks:t30-120",
+            "source": "stored_product_record",
+            "state": "record_saved",
+            "record_hash": "dd3686d8e5d5bdcd0cb3d596e68ca2baf89c8dec92a17292767c233c36805949",
+            "wiki_title": "Phanteks T30-120",
+            "publication_count": 0,
+            "official_source_url": "https://phanteks.com/product/t30-120/"
+          },
+          {
+            "product_id": "fan:phanteks:t30120",
+            "source": "publication_receipt",
+            "state": "published",
+            "latest_published_revision_id": 816,
+            "submission_id": "sub_1933df8227754cdf",
+            "wiki_title": "Phanteks T30-120"
+          }
+        ],
+        "review_required": true,
+        "product_record_write": false,
+        "wiki_write": false,
+        "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
+      },
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
     },
     {
       "queue_index": 270,
@@ -5695,14 +6068,22 @@
       "category": "case",
       "expected_wiki_revision_id": 815,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "VERSION_SCOPE_UNCLEAR"
-      ]
+      ],
+      "live_wiki_revision_id": 815,
+      "preflight_checked_in_audit_run": "audit-20261107T023035Z-86a06685",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 815,
+      "existing_product_id": "case:ssupd:meshroomd",
+      "existing_submission_id": "sub_d6bae8635cb34035",
+      "preflight_notes": "Server audit reports VERSION_SCOPE_UNCLEAR: body mentions initial version/revision but normalized revisions array absent. Check model revision scope against official sources before edits."
     },
     {
       "queue_index": 271,
@@ -6182,6 +6563,46 @@
       "status": "needs_revision_reconciliation",
       "wiki_revision_id": 393,
       "last_publication_revision_id": 386
+    },
+    {
+      "queue_index": 245,
+      "wiki_title": "LIAN LI A3-mATX",
+      "issue_code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+      "severity": "high",
+      "status": "needs_manual_ledger_reconciliation",
+      "wiki_revision_id": 812
+    },
+    {
+      "queue_index": 246,
+      "wiki_title": "LIAN LI A4-H2O",
+      "issue_code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+      "severity": "high",
+      "status": "needs_manual_ledger_reconciliation",
+      "wiki_revision_id": 814
+    },
+    {
+      "queue_index": 257,
+      "wiki_title": "MSI MPG B850I 엣지 TI WIFI",
+      "issue_code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+      "severity": "high",
+      "status": "needs_manual_ledger_reconciliation",
+      "wiki_revision_id": 595
+    },
+    {
+      "queue_index": 261,
+      "wiki_title": "NVIDIA RTX A4000 D6 16GB",
+      "issue_code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+      "severity": "high",
+      "status": "needs_manual_ledger_reconciliation",
+      "wiki_revision_id": 821
+    },
+    {
+      "queue_index": 269,
+      "wiki_title": "Phanteks T30-120",
+      "issue_code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+      "severity": "high",
+      "status": "needs_manual_ledger_reconciliation",
+      "wiki_revision_id": 816
     }
   ]
 }

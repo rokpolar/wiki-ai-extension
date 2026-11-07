@@ -337,6 +337,7 @@ def test_source_scope_cannot_change_during_identity_merge():
     with pytest.raises(ValueError, match="source_provenance_lost:stored"):
         identity_migration._preserve_facts(before, after, {}, "stored")
 
+
 def test_all_seven_real_candidates_preserve_live_projection_without_approval():
     """Check the checked-in migration records without touching the live service."""
     root = Path(__file__).resolve().parents[2]
@@ -371,7 +372,6 @@ def test_all_seven_real_candidates_preserve_live_projection_without_approval():
             "wiki",
             entry.get("approved_configuration_aliases"),
         )
-
 
 
 def test_copy_migration_does_not_modify_original(tmp_path):

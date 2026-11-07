@@ -6,8 +6,8 @@
   "working_branch": "docs/infobox-remediation-2026-11",
   "state": "preflight_in_progress",
   "batch_size": 20,
-  "completed_items": 180,
-  "pending_items": 122,
+  "completed_items": 200,
+  "pending_items": 102,
   "categories": {
     "cpu": 183,
     "motherboard": 32,
@@ -93,8 +93,8 @@
       "group_number": 10,
       "start_queue_index": 181,
       "end_queue_index": 200,
-      "completed": 0,
-      "status": "pending"
+      "completed": 20,
+      "status": "preflight_complete"
     },
     {
       "group_number": 11,
@@ -3932,14 +3932,22 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 607,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "VERSION_SCOPE_UNCLEAR"
-      ]
+      ],
+      "live_wiki_revision_id": 607,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 607,
+      "existing_product_id": "motherboard:gigabyte:z790iaorusultra",
+      "existing_submission_id": "sub_fbf098782ae343ad",
+      "preflight_notes": "Server audit reports VERSION_SCOPE_UNCLEAR: body mentions Rev. 1 but normalized revisions array is absent. Verify Gigabyte hardware revision scope before migration."
     },
     {
       "queue_index": 182,
@@ -3948,12 +3956,19 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 606,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 606,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 606,
+      "existing_product_id": "motherboard:gigabyte:z890iaorusultra",
+      "existing_submission_id": "sub_e048326ccf1143d4"
     },
     {
       "queue_index": 183,
@@ -3962,12 +3977,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 619,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 619,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 619,
+      "existing_product_id": "cpu:intel:coreultra5225",
+      "existing_submission_id": "sub_e24687606d0f44bd"
     },
     {
       "queue_index": 184,
@@ -3976,12 +3998,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 620,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 620,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 620,
+      "existing_product_id": "cpu:intel:coreultra5225f",
+      "existing_submission_id": "sub_933f4c617c014080"
     },
     {
       "queue_index": 185,
@@ -3990,12 +4019,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 618,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 618,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 618,
+      "existing_product_id": "cpu:intel:coreultra5235",
+      "existing_submission_id": "sub_1b78473d3b5649ea"
     },
     {
       "queue_index": 186,
@@ -4004,12 +4040,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 617,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 617,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 617,
+      "existing_product_id": "cpu:intel:coreultra5245",
+      "existing_submission_id": "sub_ce0ff2c862654ec2"
     },
     {
       "queue_index": 187,
@@ -4018,12 +4061,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 615,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 615,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 615,
+      "existing_product_id": "cpu:intel:coreultra5245k",
+      "existing_submission_id": "sub_b304894f4578484f"
     },
     {
       "queue_index": 188,
@@ -4032,14 +4082,21 @@
       "category": "cpu",
       "expected_wiki_revision_id": 616,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "MEMORY_SUPPORT_SPLIT_SUSPECT"
-      ]
+      ],
+      "live_wiki_revision_id": 616,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 616,
+      "existing_product_id": "cpu:intel:coreultra5245kf",
+      "existing_submission_id": "sub_7012bf26d88d47f8"
     },
     {
       "queue_index": 189,
@@ -4048,12 +4105,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 397,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 397,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 397,
+      "existing_product_id": "cpu:intel:coreultra5250kfplus",
+      "existing_submission_id": "sub_3460818f4f0b447a"
     },
     {
       "queue_index": 190,
@@ -4062,12 +4126,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 396,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 396,
+      "preflight_checked_in_audit_run": "audit-20261107T020149Z-77620872",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 396,
+      "existing_product_id": "cpu:intel:coreultra5250kplus",
+      "existing_submission_id": "sub_b4b2beee96bd4fdc"
     },
     {
       "queue_index": 191,
@@ -4076,14 +4147,21 @@
       "category": "cpu",
       "expected_wiki_revision_id": 613,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "MEMORY_SUPPORT_SPLIT_SUSPECT"
-      ]
+      ],
+      "live_wiki_revision_id": 613,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 613,
+      "existing_product_id": "cpu:intel:coreultra7265",
+      "existing_submission_id": "sub_a4703439009b498d"
     },
     {
       "queue_index": 192,
@@ -4092,14 +4170,21 @@
       "category": "cpu",
       "expected_wiki_revision_id": 614,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "MEMORY_SUPPORT_SPLIT_SUSPECT"
-      ]
+      ],
+      "live_wiki_revision_id": 614,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 614,
+      "existing_product_id": "cpu:intel:coreultra7265f",
+      "existing_submission_id": "sub_12d23da1d2bf4096"
     },
     {
       "queue_index": 193,
@@ -4108,14 +4193,21 @@
       "category": "cpu",
       "expected_wiki_revision_id": 611,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "MEMORY_SUPPORT_SPLIT_SUSPECT"
-      ]
+      ],
+      "live_wiki_revision_id": 611,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 611,
+      "existing_product_id": "cpu:intel:coreultra7265k",
+      "existing_submission_id": "sub_da66999ddd664d97"
     },
     {
       "queue_index": 194,
@@ -4124,14 +4216,21 @@
       "category": "cpu",
       "expected_wiki_revision_id": 612,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "MEMORY_SUPPORT_SPLIT_SUSPECT"
-      ]
+      ],
+      "live_wiki_revision_id": 612,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 612,
+      "existing_product_id": "cpu:intel:coreultra7265kf",
+      "existing_submission_id": "sub_41966f0755d94039"
     },
     {
       "queue_index": 195,
@@ -4140,12 +4239,22 @@
       "category": "cpu",
       "expected_wiki_revision_id": 395,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "POTENTIAL_DUPLICATE_MODEL_PAGE"
+      ],
+      "live_wiki_revision_id": 395,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 395,
+      "existing_product_id": "cpu:intel:coreultra7270kplus",
+      "existing_submission_id": "sub_3732a9af674d418f",
+      "preflight_notes": "This English-title page has a published ID matching revision 395. Earlier source review identified Korean-title 인텔 코어 Ultra7 270K Plus (rev 175) as likely same official Intel Core Ultra 7 270K Plus model; preserve separate audit evidence and do not merge/redirect automatically."
     },
     {
       "queue_index": 196,
@@ -4154,14 +4263,21 @@
       "category": "cpu",
       "expected_wiki_revision_id": 610,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "MEMORY_SUPPORT_SPLIT_SUSPECT"
-      ]
+      ],
+      "live_wiki_revision_id": 610,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 610,
+      "existing_product_id": "cpu:intel:coreultra9285",
+      "existing_submission_id": "sub_81332ce240894800"
     },
     {
       "queue_index": 197,
@@ -4170,14 +4286,21 @@
       "category": "cpu",
       "expected_wiki_revision_id": 609,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "MEMORY_SUPPORT_SPLIT_SUSPECT"
-      ]
+      ],
+      "live_wiki_revision_id": 609,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 609,
+      "existing_product_id": "cpu:intel:coreultra9285k",
+      "existing_submission_id": "sub_9d26d75eb54244d2"
     },
     {
       "queue_index": 198,
@@ -4186,12 +4309,23 @@
       "category": "cpu",
       "expected_wiki_revision_id": 387,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 387,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "draft_saved",
+      "publication_count": 1,
+      "latest_publication_revision_id": 387,
+      "existing_product_id": "cpu:intel:corei312100",
+      "existing_submission_id": "sub_e7417fcc02c9460a",
+      "draft_count": 1,
+      "latest_draft_id": "drf_65fcab11532b40ed",
+      "latest_draft_status": "preview_verified",
+      "preflight_notes": "get_product_draft_status state=draft_saved with existing preview-verified private draft, but previous published receipt rev 387 exists. No draft or publication mutation in audit."
     },
     {
       "queue_index": 199,
@@ -4200,12 +4334,23 @@
       "category": "cpu",
       "expected_wiki_revision_id": 388,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 388,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "draft_saved",
+      "publication_count": 1,
+      "latest_publication_revision_id": 388,
+      "existing_product_id": "cpu:intel:corei312100f",
+      "existing_submission_id": "sub_175e3d87f37f4357",
+      "draft_count": 1,
+      "latest_draft_id": "drf_eee88dcf542d4d17",
+      "latest_draft_status": "preview_verified",
+      "preflight_notes": "get_product_draft_status state=draft_saved with existing preview-verified private draft, but previous published receipt rev 388 exists. No draft or publication mutation in audit."
     },
     {
       "queue_index": 200,
@@ -4214,12 +4359,19 @@
       "category": "cpu",
       "expected_wiki_revision_id": 423,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 423,
+      "preflight_checked_in_audit_run": "audit-20261107T020155Z-a416a4e9",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 423,
+      "existing_product_id": "cpu:intel:corei313100",
+      "existing_submission_id": "sub_0a4ce8eb796c495a"
     },
     {
       "queue_index": 201,

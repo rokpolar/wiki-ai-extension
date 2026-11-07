@@ -1,7 +1,9 @@
 """Canonical identity migration: no wiki writes, no source DB mutation."""
 
+import json
 import sqlite3
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
@@ -334,6 +336,42 @@ def test_source_scope_cannot_change_during_identity_merge():
     after["sources"] = []
     with pytest.raises(ValueError, match="source_provenance_lost:stored"):
         identity_migration._preserve_facts(before, after, {}, "stored")
+
+def test_all_seven_real_candidates_preserve_live_projection_without_approval():
+    """Check the checked-in migration records without touching the live service."""
+    root = Path(__file__).resolve().parents[2]
+    path = (
+        root
+        / "docs"
+        / "audits"
+        / "infobox-backfill"
+        / "remediation"
+        / "canonical-merged-record-candidates.json"
+    )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    entries = data["items"]
+    assert {entry["queue_index"] for entry in entries} == {
+        140,
+        175,
+        245,
+        246,
+        257,
+        261,
+        269,
+    }
+    for entry in entries:
+        assert entry["review_status"] == "pending_official_fact_review"
+        record = deepcopy(entry["merged_record"])
+        outcome = identity_migration.normalize_record(record)
+        assert outcome["ok"], (entry["queue_index"], outcome["errors"])
+        identity_migration._preserve_facts(
+            entry["live_projection_record"],
+            outcome["normalized_record"],
+            entry["approved_field_overrides"],
+            "wiki",
+            entry.get("approved_configuration_aliases"),
+        )
+
 
 
 def test_copy_migration_does_not_modify_original(tmp_path):

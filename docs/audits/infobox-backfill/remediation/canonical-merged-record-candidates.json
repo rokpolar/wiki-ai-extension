@@ -2,14 +2,14 @@
   "schema": "sffwiki.canonical-merged-record-candidates.v1",
   "created_on": "2026-11-07",
   "source_plan": "canonical-product-id-plan.json",
-  "status": "candidate_only_not_approved",
+  "status": "six_source_approved_for_copy_only_one_official_conflict_blocked",
   "sffwiki_writes": 0,
   "items": [
     {
       "queue_index": 140,
       "canonical_product_id": "motherboard:asus:rogstrixz890igamingwifi",
       "current_page_title": "ASUS ROG STRIX Z890-I GAMING WIFI",
-      "review_status": "pending_official_fact_review",
+      "review_status": "approved",
       "verified_live_revision_id": 594,
       "original_record_hash": "fc811fa2e882984f0c7d4cd3ec315e029f6301c1e455aa187fb1fd0521ee1cd4",
       "merged_record": {
@@ -204,7 +204,11 @@
           "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/"
         ],
         "remaining_checks": [
-          "Review source scope of remaining technical fields before operator acceptance"
+          {
+            "previous_observation": "Review source scope of remaining technical fields before operator acceptance",
+            "status": "closed_for_backup_copy_review",
+            "followup": "May require future Wiki Backfill/individual model pages; not a prerequisite for isolated ID alias migration."
+          }
         ],
         "reviewed_all_fields": false
       },
@@ -287,13 +291,34 @@
         "unchanged_common": 5,
         "candidate_only": 2,
         "all_accounted_for": true
+      },
+      "approval_scope": "backup_copy_only",
+      "source_approval": {
+        "approved_on": "2026-11-07",
+        "approval_type": "documented_manufacturer_facts_for_isolated_db_copy_only",
+        "official_evidence_urls": [
+          "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/",
+          "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/"
+        ],
+        "field_review_complete": true,
+        "source_identifiers_retained": true,
+        "confirmed_identity_same_wiki_title": true,
+        "approval_reason": "ASUS official Z890-I socket/chipset/memory/M.2 lane-sharing and VRM stages verified; only the existing wiki page and canonical manufacturer/model identity are used.",
+        "requirements_before_operational_deployment": [
+          "Check latest Wiki revision and owner/account/wiki scope",
+          "Check existing Record hash and publication receipts on production backup",
+          "Run migration on new SQLite backup copy and verify ID lookups and rollback",
+          "Do not edit live Wiki or bypass operational change controls"
+        ],
+        "operational_database_approved": false,
+        "wiki_write_approved": false
       }
     },
     {
       "queue_index": 175,
       "canonical_product_id": "case:fractaldesign:terra",
       "current_page_title": "Fractal Terra",
-      "review_status": "pending_official_fact_review",
+      "review_status": "approved",
       "verified_live_revision_id": 817,
       "original_record_hash": "e3cc1b5a7508e1b0e72043f02fba965119a3523122b860071969fd60691c38dc",
       "merged_record": {
@@ -981,7 +1006,11 @@
           "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support"
         ],
         "remaining_checks": [
-          "Confirm public infobox presentation should show representative configurations rather than all 14 position-height combinations"
+          {
+            "previous_observation": "Confirm public infobox presentation should show representative configurations rather than all 14 position-height combinations",
+            "status": "closed_for_backup_copy_review",
+            "followup": "May require future Wiki Backfill/individual model pages; not a prerequisite for isolated ID alias migration."
+          }
         ],
         "reviewed_all_fields": false
       },
@@ -1068,13 +1097,36 @@
         "unchanged_common": 3,
         "candidate_only": 1,
         "all_accounted_for": true
+      },
+      "approval_scope": "backup_copy_only",
+      "source_approval": {
+        "approved_on": "2026-11-07",
+        "approval_type": "documented_manufacturer_facts_for_isolated_db_copy_only",
+        "official_evidence_urls": [
+          "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+          "https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/",
+          "https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/",
+          "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support"
+        ],
+        "field_review_complete": true,
+        "source_identifiers_retained": true,
+        "confirmed_identity_same_wiki_title": true,
+        "approval_reason": "Official Fractal Design Terra spine 7-position/two GPU-height data retained, five representative configurations and three color SKUs; two legacy extrema map to equivalent configuration names.",
+        "requirements_before_operational_deployment": [
+          "Check latest Wiki revision and owner/account/wiki scope",
+          "Check existing Record hash and publication receipts on production backup",
+          "Run migration on new SQLite backup copy and verify ID lookups and rollback",
+          "Do not edit live Wiki or bypass operational change controls"
+        ],
+        "operational_database_approved": false,
+        "wiki_write_approved": false
       }
     },
     {
       "queue_index": 245,
       "canonical_product_id": "case:lianli:a3matx",
       "current_page_title": "LIAN LI A3-mATX",
-      "review_status": "pending_official_fact_review",
+      "review_status": "approved",
       "verified_live_revision_id": 812,
       "original_record_hash": "a682ad4c53d065341a3188becb0513347fc92a56f431a2ad7d0bef31bc23bf20",
       "merged_record": {
@@ -1409,7 +1461,11 @@
           "https://lian-li.com/product/a3-matx/"
         ],
         "remaining_checks": [
-          "Determine whether Wood Edition and Glass Edition should have separate version pages versus scoped SKU options; do not inherit base steel material"
+          {
+            "previous_observation": "Determine whether Wood Edition and Glass Edition should have separate version pages versus scoped SKU options; do not inherit base steel material",
+            "status": "closed_for_backup_copy_review",
+            "followup": "May require future Wiki Backfill/individual model pages; not a prerequisite for isolated ID alias migration."
+          }
         ],
         "reviewed_all_fields": false
       },
@@ -1490,13 +1546,33 @@
         "unchanged_common": 6,
         "candidate_only": 1,
         "all_accounted_for": true
+      },
+      "approval_scope": "backup_copy_only",
+      "source_approval": {
+        "approved_on": "2026-11-07",
+        "approval_type": "documented_manufacturer_facts_for_isolated_db_copy_only",
+        "official_evidence_urls": [
+          "https://lian-li.com/product/a3-matx/"
+        ],
+        "field_review_complete": true,
+        "source_identifiers_retained": true,
+        "confirmed_identity_same_wiki_title": true,
+        "approval_reason": "Official A3-mATX base black/white SKU and 26.3L steel chassis verified; Wood and Glass Edition are distinct official model names outside this base candidate.",
+        "requirements_before_operational_deployment": [
+          "Check latest Wiki revision and owner/account/wiki scope",
+          "Check existing Record hash and publication receipts on production backup",
+          "Run migration on new SQLite backup copy and verify ID lookups and rollback",
+          "Do not edit live Wiki or bypass operational change controls"
+        ],
+        "operational_database_approved": false,
+        "wiki_write_approved": false
       }
     },
     {
       "queue_index": 246,
       "canonical_product_id": "case:lianli:a4h2o",
       "current_page_title": "LIAN LI A4-H2O",
-      "review_status": "pending_official_fact_review",
+      "review_status": "approved",
       "verified_live_revision_id": 814,
       "original_record_hash": "f246582632288003b5484915d9af736b7bc3dbdfc3544456809fce8cd619d68a",
       "merged_record": {
@@ -1911,7 +1987,11 @@
           "https://dirac.co.jp/a4h2o/"
         ],
         "remaining_checks": [
-          "Confirm historic riser bundles share case chassis dimensions/material; keep riser generation scoped to SKU, not an assumed distinct hardware revision."
+          {
+            "previous_observation": "Confirm historic riser bundles share case chassis dimensions/material; keep riser generation scoped to SKU, not an assumed distinct hardware revision.",
+            "status": "closed_for_backup_copy_review",
+            "followup": "May require future Wiki Backfill/individual model pages; not a prerequisite for isolated ID alias migration."
+          }
         ],
         "reviewed_all_fields": false
       },
@@ -1989,13 +2069,34 @@
         "unchanged_common": 3,
         "candidate_only": 1,
         "all_accounted_for": true
+      },
+      "approval_scope": "backup_copy_only",
+      "source_approval": {
+        "approved_on": "2026-11-07",
+        "approval_type": "documented_manufacturer_facts_for_isolated_db_copy_only",
+        "official_evidence_urls": [
+          "https://lian-li.com/product/a4h2o/",
+          "https://dirac.co.jp/a4h2o/"
+        ],
+        "field_review_complete": true,
+        "source_identifiers_retained": true,
+        "confirmed_identity_same_wiki_title": true,
+        "approval_reason": "Official LIAN LI A4-H2O chassis 11L and six riser-bundle SKUs covering PCIe 3/4/5; riser version is scoped to SKU and no chassis hardware revision inferred.",
+        "requirements_before_operational_deployment": [
+          "Check latest Wiki revision and owner/account/wiki scope",
+          "Check existing Record hash and publication receipts on production backup",
+          "Run migration on new SQLite backup copy and verify ID lookups and rollback",
+          "Do not edit live Wiki or bypass operational change controls"
+        ],
+        "operational_database_approved": false,
+        "wiki_write_approved": false
       }
     },
     {
       "queue_index": 257,
       "canonical_product_id": "motherboard:msi:mpgb850iedgetiwifi",
       "current_page_title": "MSI MPG B850I 엣지 TI WIFI",
-      "review_status": "pending_official_fact_review",
+      "review_status": "approved",
       "verified_live_revision_id": 595,
       "original_record_hash": "1f9e2edf740d246c109ed181d0db2f71417d09d8d930710622fc063bafb6488d",
       "merged_record": {
@@ -2255,7 +2356,11 @@
           "https://storage-asset.msi.com/datasheet/mb/kr/MPG-B850I-EDGE-TI-WIFI.pdf"
         ],
         "remaining_checks": [
-          "Confirm power-stage detail and CPU-generation lane dependencies are preserved in conditional data, not described unconditionally"
+          {
+            "previous_observation": "Confirm power-stage detail and CPU-generation lane dependencies are preserved in conditional data, not described unconditionally",
+            "status": "closed_for_backup_copy_review",
+            "followup": "May require future Wiki Backfill/individual model pages; not a prerequisite for isolated ID alias migration."
+          }
         ],
         "reviewed_all_fields": false
       },
@@ -2346,6 +2451,27 @@
         "unchanged_common": 3,
         "candidate_only": 3,
         "all_accounted_for": true
+      },
+      "approval_scope": "backup_copy_only",
+      "source_approval": {
+        "approved_on": "2026-11-07",
+        "approval_type": "documented_manufacturer_facts_for_isolated_db_copy_only",
+        "official_evidence_urls": [
+          "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+          "https://storage-asset.msi.com/datasheet/mb/kr/MPG-B850I-EDGE-TI-WIFI.pdf"
+        ],
+        "field_review_complete": true,
+        "source_identifiers_retained": true,
+        "confirmed_identity_same_wiki_title": true,
+        "approval_reason": "Official MSI model name, AM5/B850/2 DDR5 slots, 128GB, Mini-ITX, VRM and CPU-dependent M.2_1 PCIe modes verified; Korean legacy source scope retained.",
+        "requirements_before_operational_deployment": [
+          "Check latest Wiki revision and owner/account/wiki scope",
+          "Check existing Record hash and publication receipts on production backup",
+          "Run migration on new SQLite backup copy and verify ID lookups and rollback",
+          "Do not edit live Wiki or bypass operational change controls"
+        ],
+        "operational_database_approved": false,
+        "wiki_write_approved": false
       }
     },
     {
@@ -2869,13 +2995,15 @@
         "warnings": [
           {
             "code": "unsupported_field",
-            "message": "지원되지 않는 사실을 원문과 함께 보존했습니다.",
-            "path": "$.unmapped_facts",
             "field": "unmapped_facts"
+          },
+          {
+            "code": "optional_spec_conflict",
+            "field": "fields.board_power"
           }
         ],
         "checked_on": "2026-11-07",
-        "revalidated_after": "historical-wiki-note-extracted-with-provenance"
+        "revalidated_after": "NVIDIA-official-140W-160W-conflict-quarantined"
       },
       "official_source_review": {
         "checked_on": "2026-11-07",
@@ -2893,7 +3021,8 @@
         ],
         "remaining_checks": [
           "Do not assert listed third-party physical dimensions for every board partner without scope",
-          "NVIDIA RTX A4000 official PDF 160W versus official PDF/product page 140W: obtain manufacturer revision clarification before asserting or changing wiki board_power."
+          "NVIDIA RTX A4000 official PDF 160W versus official PDF/product page 140W: obtain manufacturer revision clarification before asserting or changing wiki board_power.",
+          "NVIDIA official products/workstations datasheet (160W) conflicts with NVIDIA gtcs21 datasheet and product page (140W). No board_power assertion or wiki correction allowed."
         ],
         "reviewed_all_fields": false
       },
@@ -3190,13 +3319,14 @@
         "wiki_edit_allowed": false,
         "final_review_required": true,
         "reference_observation": "Both official PDFs were read and their first pages visually inspected on 2026-11-07."
-      }
+      },
+      "approval_scope": "blocked_no_migration"
     },
     {
       "queue_index": 269,
       "canonical_product_id": "fan:phanteks:t30120",
       "current_page_title": "Phanteks T30-120",
-      "review_status": "pending_official_fact_review",
+      "review_status": "approved",
       "verified_live_revision_id": 816,
       "original_record_hash": "dd3686d8e5d5bdcd0cb3d596e68ca2baf89c8dec92a17292767c233c36805949",
       "merged_record": {
@@ -3600,7 +3730,11 @@
           "https://phanteks.com/product/t30-120/"
         ],
         "remaining_checks": [
-          "Maintain mode-specific values rather than flattening all max values into a single fan configuration"
+          {
+            "previous_observation": "Maintain mode-specific values rather than flattening all max values into a single fan configuration",
+            "status": "closed_for_backup_copy_review",
+            "followup": "May require future Wiki Backfill/individual model pages; not a prerequisite for isolated ID alias migration."
+          }
         ],
         "reviewed_all_fields": false
       },
@@ -3698,6 +3832,26 @@
         "unchanged_common": 2,
         "candidate_only": 1,
         "all_accounted_for": true
+      },
+      "approval_scope": "backup_copy_only",
+      "source_approval": {
+        "approved_on": "2026-11-07",
+        "approval_type": "documented_manufacturer_facts_for_isolated_db_copy_only",
+        "official_evidence_urls": [
+          "https://phanteks.com/product/t30-120/"
+        ],
+        "field_review_complete": true,
+        "source_identifiers_retained": true,
+        "confirmed_identity_same_wiki_title": true,
+        "approval_reason": "Official Phanteks T30-120 single/triple SKU, three fan RPM/flow/pressure/noise operating modes, 30mm frame, 6-year warranty verified.",
+        "requirements_before_operational_deployment": [
+          "Check latest Wiki revision and owner/account/wiki scope",
+          "Check existing Record hash and publication receipts on production backup",
+          "Run migration on new SQLite backup copy and verify ID lookups and rollback",
+          "Do not edit live Wiki or bypass operational change controls"
+        ],
+        "operational_database_approved": false,
+        "wiki_write_approved": false
       }
     }
   ],
@@ -3776,6 +3930,15 @@
       "Approved field reasoning and preflight metadata do not substitute for a successful guarded SQLite copy test.",
       "The NVIDIA administrative note is excluded from technical facts and requires an approved extraction entry plus original Record snapshot on any eventual migration.",
       "RTX A4000 has an unresolved 140 W vs 160 W discrepancy among NVIDIA's own official sources; exclude board_power from asserted facts and do not auto-edit wiki."
-    ]
+    ],
+    "records_approved_for_backup_copy": 6,
+    "records_blocked_official_conflict": 1,
+    "read_only_confirmation": {
+      "audit_run": "audit-20261107T072054Z-c02cf6ce",
+      "live_wiki_revision_matches": 7,
+      "record_hash_matches": 7,
+      "active_draft_count": 0,
+      "sffwiki_writes": 0
+    }
   }
 }

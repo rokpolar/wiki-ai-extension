@@ -36,9 +36,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, draft_only
                 (owner, wiki_title),
             ).fetchall()
             raw_ids.extend(row["product_id"] for row in web_ids)
-            ids = sorted(
-                {identity_aliases.resolve(conn, owner, raw_id) for raw_id in raw_ids}
-            )
+            ids = sorted({identity_aliases.resolve(conn, owner, raw_id) for raw_id in raw_ids})
         if len(ids) != 1:
             return {
                 "state": "ambiguous" if ids else "not_started",

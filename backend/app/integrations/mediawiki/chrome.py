@@ -1,4 +1,4 @@
-"""위키 Vector 헤더 — 위키 대문의 상단 바 HTML을 가져와 AI Extension 화면 위에 그대로 쓴다.
+"""위키 Vector 헤더 — 위키 스킨의 상단 바 HTML을 가져와 AI Extension 화면 위에 그대로 쓴다.
 
 브라우저의 위키 로그인 쿠키를 넘겨 받아오므로 사용자 메뉴도 위키와 같게 보인다.
 HTML은 스크립트·이벤트 속성·javascript: URL을 지운 뒤에만 돌려준다.
@@ -24,6 +24,8 @@ WIKI_STYLE_MODULES = (
     "ext.sffwiki.notoSans"
 )
 FETCH_TIMEOUT_SEC = 10
+# 대문과 일반 문서는 Next.js 읽기 화면이 맡으므로 MediaWiki가 그리는 빈 특수 문서에서 헤더를 읽는다.
+HEADER_PAGE_PARAMS = {"title": "Special:BlankPage", "useskin": "vector-2022"}
 _OWN_COOKIES = frozenset({"ai_extension_session"})
 _URL_ATTRS = frozenset({"href", "src", "action", "xlink:href", "formaction"})
 _DANGEROUS_TAGS = ["script", "iframe", "object", "embed", "style", "link", "meta", "base"]
@@ -80,14 +82,16 @@ def sanitize_header_html(html: str) -> str:
 
 
 def fetch_wiki_header_html(cookies: Mapping[str, str]) -> str:
-    """위키 대문에서 Vector 헤더 컨테이너를 추출한다. 실패하면 빈 문자열."""
+    """MediaWiki 화면에서 Vector 헤더 컨테이너를 추출한다. 실패하면 빈 문자열."""
     origin = wiki_public_origin()
     if not origin:
         return ""
     session = build_session()
     session.cookies.update(wiki_session_cookies(cookies))
     try:
-        response = session.get(f"{origin}/", timeout=FETCH_TIMEOUT_SEC)
+        response = session.get(
+            f"{origin}/index.php", params=HEADER_PAGE_PARAMS, timeout=FETCH_TIMEOUT_SEC
+        )
         response.raise_for_status()
     except requests.RequestException as exc:
         logger.warning("위키 헤더를 가져오지 못했습니다: %s", exc)
@@ -95,7 +99,7 @@ def fetch_wiki_header_html(cookies: Mapping[str, str]) -> str:
 
     container = BeautifulSoup(response.text, "html.parser").select_one(".vector-header-container")
     if container is None:
-        logger.warning("위키 대문에서 .vector-header-container를 찾지 못했습니다.")
+        logger.warning("위키 화면에서 .vector-header-container를 찾지 못했습니다.")
         return ""
     html = str(container)
     for old, new in _ID_RENAMES.items():

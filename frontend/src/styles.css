@@ -800,3 +800,42 @@ textarea:focus {
 .navigation-scrim { position: fixed; inset: 0; z-index: 10000; background: #0008; display: grid; place-items: center; padding: 1rem; }
 .navigation-dialog { max-width: 36rem; padding: 1.5rem; border-radius: .5rem; background: var(--bg, white); color: var(--text, #182331); }
 .navigation-dialog button { margin: .25rem; }
+
+.mcp-drafts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: 100%; min-width: 0; color: var(--ws-fg, var(--text)); }
+.mcp-drafts p { overflow-wrap: anywhere; }
+.mcp-drafts .lookup { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.mcp-drafts .lookup input { flex: 1; min-width: 14rem; }
+.mcp-drafts section { min-width: 0; padding: 1rem; border: 1px solid var(--ws-line, var(--line)); border-radius: .7rem; }
+.mcp-drafts h2 { margin-top: 0; color: inherit; }
+.mcp-drafts .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
+.mcp-drafts .review-heading { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.mcp-drafts .review-heading p { margin-bottom: .4rem; }
+.mcp-drafts .review-toolbar { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+.mcp-drafts .review-decisions { position: sticky; top: var(--wiki-header-height, 0px); z-index: 2; background: var(--ws-bg, var(--surface)); padding: .6rem 0; border-bottom: 1px solid var(--ws-line, var(--line)); }
+.mcp-drafts .review-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1rem; }
+.mcp-drafts .source-pane, .mcp-drafts .preview-pane { min-width: 0; }
+.mcp-drafts .source-pane label, .mcp-drafts .preview-status { display: block; font-weight: 600; min-height: 1.7rem; }
+.mcp-drafts .source-pane textarea { margin-top: 0; height: 68vh; min-height: 24rem; resize: vertical; line-height: 1.6; tab-size: 2; }
+.mcp-drafts iframe { display: block; width: 100%; height: 68vh; min-height: 24rem; border: 1px solid #a2a9b1; border-radius: .35rem; background: white; box-sizing: border-box; }
+.mcp-drafts .preview-empty { min-height: 24rem; display: grid; place-items: center; border: 1px dashed #8888; padding: 1rem; }
+.mcp-drafts .preview-note { font-size: .85rem; opacity: .8; }
+@media (max-width: 1000px) { .mcp-drafts .review-grid { grid-template-columns: minmax(0, 1fr); } .mcp-drafts .source-pane textarea { height: 22rem; min-height: 12rem; } }
+.mcp-drafts .hash { overflow-wrap: anywhere; font: .85rem monospace; }
+.mcp-drafts .filters { display: flex; gap: .7rem; flex-wrap: wrap; align-items: end; }
+.mcp-drafts .filters label { display: grid; gap: .3rem; flex: 1 1 12rem; min-width: 0; max-width: 100%; }
+.mcp-drafts .filters input, .mcp-drafts .filters select { min-width: 0; box-sizing: border-box; }
+.mcp-drafts .table-wrap { overflow: auto; width: 100%; min-width: 0; }
+.mcp-drafts table { width: 100%; border-collapse: collapse; text-align: left; }
+.mcp-drafts th, .mcp-drafts td { padding: .65rem; border-bottom: 1px solid #8885; }
+.mcp-drafts td small { display: block; overflow-wrap: anywhere; margin-top: .4rem; }
+.mcp-drafts ul { padding-left: 1.4rem; }
+.mcp-drafts li { margin: .5rem 0; overflow-wrap: anywhere; }
+.mcp-drafts input[type="checkbox"] { width: auto; min-height: 0; }
+.mcp-drafts textarea { width: 100%; box-sizing: border-box; margin-top: .7rem; font: .85rem monospace; }
+.mcp-drafts pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40rem; overflow: auto; font-size: .85rem; }
+
+.admin-dashboard form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.admin-dashboard label { display: grid; gap: .3rem; }
+.admin-dashboard .log-table { overflow: auto; }
+.admin-dashboard table { border-collapse: collapse; width: 100%; }
+.admin-dashboard th, .admin-dashboard td { padding: .6rem; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }

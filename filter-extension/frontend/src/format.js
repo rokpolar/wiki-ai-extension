@@ -1,5 +1,5 @@
 /** 숫자/표시 포맷 헬퍼. */
-import { i18n } from "./i18n.svelte.js";
+import { i18n } from "./i18n.js";
 
 export function fmtNum(n) {
   if (n === null || n === undefined || Number.isNaN(n)) return "";

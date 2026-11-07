@@ -1,10 +1,10 @@
-// Vite 빌드 설정: Svelte UI를 backend/static/filter-ui로 출력한다
-import { svelte } from "@sveltejs/vite-plugin-svelte";
+// Vite 빌드 설정: React UI를 backend/static/filter-ui로 출력한다
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "/filter-extension/static/filter-ui/",
-  plugins: [svelte()],
+  plugins: [react()],
   build: {
     outDir: "../backend/static/filter-ui",
     emptyOutDir: true,

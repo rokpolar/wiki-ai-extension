@@ -1,7 +1,7 @@
 # filter-extension
 
 sffwiki에 등록된 부품을 **부품군(인포박스 틀)별로 골라 패싯 필터로 비교/탐색**하는 읽기 전용 플러그인.
-ai-extension과 동일한 구조(FastAPI 백엔드 + Svelte 프런트 + nginx 서브경로)로 동작한다.
+ai-extension과 동일한 구조(FastAPI 백엔드 + React 프런트 + nginx 서브경로)로 동작한다.
 
 - 공개 URL: `https://sffwiki.org/filter-extension/`
 - 백엔드: `127.0.0.1:49216` (nginx가 `/filter-extension/` → 프록시)

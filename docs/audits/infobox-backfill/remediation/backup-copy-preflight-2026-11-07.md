@@ -11,7 +11,7 @@
 | 245 | LIAN LI A3-mATX | 812 | 812 | 일치 | ambiguous | 승인 |
 | 246 | LIAN LI A4-H2O | 814 | 814 | 일치 | ambiguous | 승인 |
 | 257 | MSI MPG B850I EDGE TI WIFI | 595 | 595 | 일치 | ambiguous | 승인 |
-| 261 | NVIDIA RTX A4000 | 821 | 821 | 일치 | ambiguous | 차단: 공식 140W/160W 충돌 |
+| 261 | NVIDIA RTX A4000 | 821 | 821 | 일치 | ambiguous | 승인: 160 W 편집 기준, 사본 전용 |
 | 269 | Phanteks T30-120 | 816 | 816 | 일치 | ambiguous | 승인 |
 
 - 위키 revision: **7/7 일치**. `get_wiki_page` 각 1회.
@@ -24,7 +24,7 @@
 ## 코드 경로 확인
 
 - `identity_migration.migrate_backup_copy`는 원본 SQLite를 읽기 모드로 열고 `sqlite3.Connection.backup`으로 출력 경로에 새 사본을 생성한다. 입력 원본 대신 생성한 사본에 별칭과 신규 Record를 기록하도록 설계했다.
-- 선택 큐 `140 175 245 246 257 269`만 `review_status=approved`, `approval_scope=backup_copy_only` 검사를 통과한다. 선택을 생략한 7건 실행은 NVIDIA 후보에서 실패해야 한다.
+- 사용자 160 W 편집 결정 이후 7개 큐 `140 175 245 246 257 261 269` 모두 `review_status=approved`, `approval_scope=backup_copy_only` 검사를 통과할 수 있다. 실제 운영 SQLite 사본 실행 성공은 아직 확인되지 않았다.
 - 코드가 검증하는 항목: 원본 Record hash, 현재 계획 revision과 검토 자료 revision의 일치, 기존 게시 receipt의 `owner/account_id/wiki_id/submission_id/revision_id`, 예상 밖 제3 ID, 활성 Draft 및 미완료 게시 시도, 구성/출처 범위의 사실 보존.
 - 단, 실제 운영 Wiki revision의 실시간 재조회는 Python 마이그레이터 내부에서 수행하지 않는다. 이 문서의 API 읽기는 실행 전 시점 검사이며, 서버에서 복사할 때 재확인해야 한다.
 
@@ -33,16 +33,22 @@
 1. 운영자의 실제 `owner`, `account_id`, `wiki_id`, SQLite 원본 경로를 확인한다. 이번 연결에서 확인한 소유자 표시명은 `Sffwikibot`이나 DB 값은 운영자가 검증한다.
 2. 백업 경로와 출력 경로, 서비스 쓰기 중단 또는 일관된 스냅샷 확보 방법을 확인한다. 원본 전체·WAL 상태를 포함하여 복구 가능성이 입증된 백업을 만든다.
 3. 위키 7개 revision과 Record hash 7개 및 미완료 제출/활성 Draft를 새로 재검사한다.
-4. 승인 6개만 명시 선택한다. NVIDIA queue 261은 포함하지 않는다.
-5. 복사본 생성 후 **원본 Record/영수증/비대상 테이블 내용이 변하지 않았는지**, 원본 대비 신규 canonical Record 6건·마이그레이션 이력 6건·별칭 **7건 증가**(6개 기존 Record ID 및 MSI 과거 게시 ID)했는지 확인한다. 전체 별칭 수가 7이라는 가정은 하지 않는다.
-6. `PRAGMA integrity_check`, 7개 기존 Wiki revision/Record provenance, 6개 제품 SKU와 구성 및 source scope, 복사본에서 옛 ID와 제목으로 조회 시 canonical ID가 유일한지 확인한다.
+4. 승인된 7개 `140 175 245 246 257 261 269`를 명시 선택한다. NVIDIA는 편집 기준 160W를 채택하되, 공식 140W 자료와 과거 저장 Record 값은 보존한다.
+5. 복사본 생성 후 **원본 Record/영수증/비대상 테이블 내용이 변하지 않았는지**, 원본 대비 신규 canonical Record 7건·마이그레이션 이력 7건·별칭 **9건 증가**(7개 기존 Record ID 및 MSI/NVIDIA 과거 게시 ID 각 1개)했는지 확인한다. 전체 별칭 수가 7이라는 가정은 하지 않는다.
+6. `PRAGMA integrity_check`, 7개 기존 Wiki revision/Record provenance, 7개 제품 SKU와 구성 및 source scope, 복사본에서 옛 ID와 제목으로 조회 시 canonical ID가 유일한지 확인한다.
 7. 사용 중인 이미지/작업 큐/완료 기록의 별칭 처리 경로는 운영 배포 전 별도 검증한다. 해당 경로의 전체 alias-aware 조회 검증은 현재 runbook에도 미완료로 기록되어 있다.
+
+## 2026-11-07 편집 결정 이후 추가 사항
+
+- 이전 사전 점검은 6건 승인/RTX A4000 보류 기준으로 수행되었다. 이후 사용자가 NVIDIA RTX A4000의 `board_power` 표기값을 160 W로 명시 결정했다.
+- 병합 후보와 정규 ID 계획에 7건 `approved` / `backup_copy_only`로 반영했다. 새 Canonical Record는 160 W지만, 기존 Record 140 W와 NVIDIA 공식 140 W 문서는 출처 이력에 보존한다.
+- 현재 `get_product_draft_status`의 `ambiguous` 결과는 운영 DB가 아직 변경되지 않았기 때문이다. 최신 GitHub 커밋의 CI와 사본 이전은 Codex에서 재검증해야 한다.
 
 ## 결과 및 허용 범위
 
 - **PASS:** 현재 시점 Wiki revision 7/7; 저장 Record hash 7/7; PR #50의 해당 head 기준 CI 6/6.
 - **NOT EXECUTED:** 실제 SQLite 복사본 이전, 복사본 정합성/롤백 검사, 서버 배포, 운영 DB 교체.
-- **BLOCKED:** NVIDIA RTX A4000 공식 사양 충돌. 정규 Record 마이그레이션과 위키 전력 자동 수정 금지.
+- **DOCUMENTED SOURCE DISCREPANCY:** NVIDIA RTX A4000 공식 자료 140W/160W 차이는 남지만, 사용자가 160W 편집 기준을 선택해 복사본 이전에는 포함한다. 실제 Wiki 편집은 미승인이다.
 - **운영 DB 변경 0건 / 위키 변경 0건**. GitHub 문서 변경만 수행.
 - 복사본 생성 성공 또는 녹색 CI는 운영 이전 승인이 아니다. 운영 적용은 별도 승인과 검증 필요.
 

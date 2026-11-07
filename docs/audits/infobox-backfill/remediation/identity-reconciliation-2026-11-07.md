@@ -28,7 +28,7 @@
 | 175 | Fractal Terra | `fractal-design-terra` | `case:fractaldesign:terra` | 게시 ID 유지 검토 |
 | 245 | LIAN LI A3-mATX | `case:lian-li:a3-matx` | `case:lianli:a3matx` | 게시 ID 유지 검토 |
 | 246 | LIAN LI A4-H2O | `case:lian-li:a4-h2o` | `case:lianli:a4h2o` | 게시 ID 조건부 검토 |
-| 257 | MSI MPG B850I 엣지 TI WIFI | `motherboard:msi:mpg-b850i-edge-ti-wifi` | `motherboard:msi:mpgb850i엣지tiwifi` | 모델/출처 정책 확인 후 결정 |
+| 257 | MSI MPG B850I 엣지 TI WIFI | `motherboard:msi:mpg-b850i-edge-ti-wifi` | `motherboard:msi:mpgb850i엣지tiwifi` | 공식 모델 정규 ID 선택 / 데이터 이전 대기 |
 | 261 | NVIDIA RTX A4000 D6 16GB | `gpu:nvidia:rtx-a4000-16gb` | `gpu:nvidia:rtxa4000d616gb` | 모델/출처 정책 확인 후 결정 |
 | 269 | Phanteks T30-120 | `fan:phanteks:t30-120` | `fan:phanteks:t30120` | 게시 ID 유지 검토 |
 
@@ -112,7 +112,7 @@
 - NVIDIA 공식 제품 페이지 `https://www.nvidia.com/en-us/products/workstations/rtx-a4000/`: Max Power Consumption **140 W**.
 - NVIDIA 공식 PDF 데이터시트(©2022 MAY22) `https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf`: Total Board Power **140 W**. 2026-11-07 PDF 화면 재검증 결과 **140 W**로 확인했다. 동일한 140 W는 별도 NVIDIA PDF `https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf`에도 표기되어 있다.
 - SFFWiki 저장 Record는 **140 W**, 현재 위키 rev 821은 **160 W**이다. 공식 출처 3곳(제품 페이지 1곳, NVIDIA PDF 2곳)은 모두 140 W이므로 과거의 '공식 출처 충돌' 판정은 잘못됐고, 공식 근거를 재검증한 뒤 위키를 140 W로 교정할 대상으로 분류한다. 게시 시점 이력은 유지한다.
-- 공식 모델 표기는 **NVIDIA RTX A4000**이며 `D6 16GB`가 현재 위키 제목에 추가된 표현이다. 공식 제품명은 NVIDIA RTX A4000으로, `D6 16GB`는 기존 문서의 별칭으로 유지한다. 사용자 지시에 따라 신규 정규 ID `gpu:nvidia:rtxa4000`을 채택하되, 실제 Product Record 이전 전에는 임의 저장하거나 새 위키 문서를 생성하지 않는다.
+- 공식 제품명은 **NVIDIA RTX A4000**이다. 현재 문서 제목의 `D6 16GB` 표현은 구 제목/별칭으로 보존한다. 사용자 지시에 따라 신규 정규 ID `gpu:nvidia:rtxa4000`을 채택하되, 실제 Product Record 이전 전에는 임의 저장하거나 새 위키 문서를 생성하지 않는다.
 
 ## 승인/후속 작업
 

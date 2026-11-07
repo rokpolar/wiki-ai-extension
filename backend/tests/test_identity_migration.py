@@ -227,7 +227,6 @@ def test_alias_chains_and_retargeting_are_rejected():
             identity_aliases.register(conn, "alice", "case:old", "case:other", "Maker Model")
 
 
-
 def test_configuration_and_sku_value_changes_need_review():
     before = {
         "fields": {},

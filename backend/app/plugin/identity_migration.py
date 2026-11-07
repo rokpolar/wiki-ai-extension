@@ -137,8 +137,7 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         raise ValueError("publication_receipt_changed")
     scoped_ids = (old_id, receipt_id, canonical)
     other_records = conn.execute(
-        "SELECT wiki_title FROM product_records WHERE owner=? "
-        "AND product_id IN (?,?,?)",
+        "SELECT wiki_title FROM product_records WHERE owner=? " "AND product_id IN (?,?,?)",
         (owner, *scoped_ids),
     ).fetchall()
     if any(row["wiki_title"] and row["wiki_title"] != title for row in other_records):
@@ -149,8 +148,7 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         (owner, *scoped_ids),
     ).fetchall()
     if any(
-        (row["page_title"], row["account_id"], row["wiki_id"])
-        != (title, account_id, wiki_id)
+        (row["page_title"], row["account_id"], row["wiki_id"]) != (title, account_id, wiki_id)
         for row in other_receipts
     ):
         raise ValueError("identity_shared_across_wikis_or_titles")

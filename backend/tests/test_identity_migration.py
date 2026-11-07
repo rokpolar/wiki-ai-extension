@@ -227,6 +227,63 @@ def test_alias_chains_and_retargeting_are_rejected():
             identity_aliases.register(conn, "alice", "case:old", "case:other", "Maker Model")
 
 
+
+def test_configuration_and_sku_value_changes_need_review():
+    before = {
+        "fields": {},
+        "sources": [{"url": "https://vendor.test/product"}],
+        "configurations": [
+            {"name": "CPU max", "cpu_cooler_max_height": {"value": 77, "unit": "mm"}}
+        ],
+        "skus": [{"sku": "SKU-1", "option": "PCIe 5.0"}],
+    }
+    after = deepcopy(before)
+    after["configurations"][0]["cpu_cooler_max_height"]["value"] = 75
+    with pytest.raises(ValueError, match="unreviewed_fact_change:wiki:configurations"):
+        identity_migration._preserve_facts(before, after, {}, "wiki")
+    after = deepcopy(before)
+    after["skus"][0]["option"] = "PCIe 4.0"
+    with pytest.raises(ValueError, match="unreviewed_fact_change:stored:skus"):
+        identity_migration._preserve_facts(before, after, {}, "stored")
+
+
+def test_evidence_backed_configuration_deduplication():
+    before = {
+        "fields": {},
+        "sources": [{"url": "https://vendor.test/compatibility"}],
+        "configurations": [
+            {"name": "Legacy CPU max", "cpu_cooler_max_height": {"value": 77, "unit": "mm"}},
+            {"name": "Radiator", "gpu_max_length": {"value": 200, "unit": "mm"}},
+        ],
+    }
+    after = deepcopy(before)
+    after["configurations"][0]["name"] = "Spine 1"
+    aliases = {
+        "Legacy CPU max": {
+            "to": "Spine 1",
+            "reason": "Manufacturer compatibility table confirms identical clearance.",
+        }
+    }
+    with pytest.raises(ValueError, match="data_loss:stored:configurations"):
+        identity_migration._preserve_facts(before, after, {}, "stored")
+    identity_migration._preserve_facts(before, after, {}, "stored", aliases)
+    after["configurations"][0]["cpu_cooler_max_height"]["value"] = 72
+    with pytest.raises(ValueError, match="unreviewed_fact_change:stored:configurations"):
+        identity_migration._preserve_facts(before, after, {}, "stored", aliases)
+
+
+def test_sku_missing_details_is_not_identity_preservation():
+    before = {
+        "fields": {},
+        "sources": [],
+        "skus": [{"sku": "A4 H2OX5", "option": "PCIe 5.0", "color": "Black"}],
+    }
+    after = deepcopy(before)
+    del after["skus"][0]["option"]
+    with pytest.raises(ValueError, match="data_loss:stored:skus"):
+        identity_migration._preserve_facts(before, after, {}, "stored")
+
+
 def test_copy_migration_does_not_modify_original(tmp_path):
     mappings, reviewed = [], []
     for i in range(1, 8):

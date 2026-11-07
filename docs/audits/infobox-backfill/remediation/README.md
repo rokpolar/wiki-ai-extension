@@ -226,3 +226,11 @@
 - 권고 작업 순서: (1) 8건 ID/게시 이력 정합성 검토 및 canonical ID 결정; (2) 버전·SKU·출처 유효성 대조; (3) 권리 확인 후 이미지·본문·인포박스 품질 보완; (4) 재조회 및 revision guard 후 별도 승인 절차로 필요한 투영 Backfill/문서 수정.
 - **주의**: 이 완료 선언은 기존 345개 전체 문서의 **구조 전수조사 완료**와 별개로, 그 결과 발생한 **302개 Product ID 대조 큐의 조회 완료**를 뜻한다. 실제 위키의 정규화 투영 `product_id` 보완, 14개 누락 프로젝션 Backfill, 제조사 사양의 독립 사실 검증, 비공개 Draft 수정 및 공개 게시가 완료됐다는 의미는 아니다.
 - 전 과정 SFFWiki 문서 저장/게시, Product Record 생성/변경, Draft 저장, 이미지 업로드, 리다이렉트는 모두 **0건**. GitHub 조사 큐·요약 문서만 커밋함.
+
+## Product ID 정합성 2차 검토 — 2026-11-07
+
+- [8개 예외 정밀 검토 보고서](identity-reconciliation-2026-11-07.md)를 추가했다. 위키/Record/Draft 수정 없이 `get_product_draft_status`, 현재 위키 투영, 저장 Record, 서버 코드 및 MediaWiki revision diff를 재확인했다.
+- **7개 이중 Product ID**: 원인과 차이 필드를 대조했고, 5개는 기존 게시 ID 유지 우선 검토, 2개(MSI B850I, NVIDIA RTX A4000)는 공식 모델명/언어 정책과 출처 충돌에 대한 추가 결정이 필요하다. canonical 결정·DB 이전·백필은 미실행.
+- **Intel Core i5-12400F** (queue 205): 게시 rev 386에서 현재 rev 393으로 바뀐 것은 `사진` 인포박스 필드 추가 한 줄뿐임을 MediaWiki diff로 확인했다. 따라서 기술 사양/ID 충돌이 아닌 후속 이미지 편집으로 설명된다. 역사적 게시 영수증 rev 386은 그대로 보존한다.
+- **NVIDIA RTX A4000** (queue 261): NVIDIA 공식 제품 페이지는 140 W, NVIDIA 공식 MAY22 PDF 데이터시트는 160 W로 상충한다. 저장 Record 140 W와 현재 위키 160 W의 차이를 제조사 원문 충돌로 기록했다. 모델/리비전 해석 전 자동 수정 금지.
+- 큐 `preflight_status`는 앞선 조사 당시의 결과를 보존하고, 이번 별도 검토는 각 대상의 `reconciliation_review` 및 상단 `reconciliation_review_summary`에 추가했다. 8건을 검토했으나 실제 정규화 수정/ID 병합은 0건.

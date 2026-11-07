@@ -813,7 +813,15 @@
         "radiator_support"
       ],
       "schema_validation": {
-        "status": "pending_recheck_after_semantic_deduplication"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "missing_fields": [
+          "출시일"
+        ],
+        "checked_on": "2026-11-07",
+        "revalidated_after": "official-source-review-configuration-or-sku-update"
       },
       "approved_configuration_aliases": {
         "GPU 공간 최대 (GPU 높이 131 mm 이하)": {
@@ -1211,7 +1219,15 @@
         "pcie_slots"
       ],
       "schema_validation": {
-        "status": "pending_recheck_after_base_color_skus"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "missing_fields": [
+          "출시일"
+        ],
+        "checked_on": "2026-11-07",
+        "revalidated_after": "official-source-review-configuration-or-sku-update"
       },
       "official_source_review": {
         "checked_on": "2026-11-07",

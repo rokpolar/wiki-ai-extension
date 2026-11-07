@@ -67,6 +67,7 @@ def setup_case(model="SG13", number=1, *, owner="alice"):
         "live_projection_record": live,
         "verified_live_revision_id": 70 + number,
         "approved_field_overrides": {},
+        "review_status": "approved",
     }
     return mapping, review
 

@@ -3032,7 +3032,25 @@
         "motherboard:asus:rog-strix-z890-i-gaming-wifi",
         "motherboard:asus:rogstrixz890igamingwifi"
       ],
-      "preflight_notes": "Workflow lookup by wiki_title returned state=ambiguous and two candidate IDs. Explicit status lookup: hyphenated ID has saved Record but no publication; compact ID has published receipt matching wiki revision 594 but no saved Record. Hold identity resolution."
+      "preflight_notes": "Workflow lookup by wiki_title returned state=ambiguous and two candidate IDs. Explicit status lookup: hyphenated ID has saved Record but no publication; compact ID has published receipt matching wiki revision 594 but no saved Record. Hold identity resolution.",
+      "reconciliation_review": {
+        "reviewed_on": "2026-11-07",
+        "review_status": "read_only_evidence_complete",
+        "audit_run": "audit-20261107T025346Z-71e761f7",
+        "live_wiki_revision_id": 594,
+        "record_candidate_product_id": "motherboard:asus:rog-strix-z890-i-gaming-wifi",
+        "publication_candidate_product_id": "motherboard:asus:rogstrixz890igamingwifi",
+        "canonical_selection": "pending_approval",
+        "recommendation": "prefer_existing_publication_id_after_approval",
+        "evidence_summary": "저장 Record는 RAM 슬롯 2개·최대 128 GB를 포함하지만, 공개 투영은 VRM·M.2 정보를 포함함. 공통 필드 소켓/칩셋/메모리 규격은 일치",
+        "blocking_checks": [
+          "두 저장소의 필드 합집합을 공식 출처로 검증",
+          "기존 기록의 canonical ID 변경/별칭 매핑 정책 승인"
+        ],
+        "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
+        "wiki_write": false,
+        "product_record_write": false
+      }
     },
     {
       "queue_index": 141,
@@ -3803,7 +3821,25 @@
         "wiki_write": false,
         "recommended_action": "Determine canonical Product ID from saved sourced Fractal Design Terra Record and published page revision. Review normalized projection/display title mismatch, color SKU variants and published facts. Do not mint or select ID automatically."
       },
-      "preflight_notes": "Title lookup returned ambiguous with two candidates. Direct ID checks: fractal-design-terra has sourced Record (Graphite/Silver/Jade) but no publication; case:fractaldesign:terra has published receipt matching page revision 817. Wiki current projection lacks product_id; identity name differs from title. Hold reconciliation."
+      "preflight_notes": "Title lookup returned ambiguous with two candidates. Direct ID checks: fractal-design-terra has sourced Record (Graphite/Silver/Jade) but no publication; case:fractaldesign:terra has published receipt matching page revision 817. Wiki current projection lacks product_id; identity name differs from title. Hold reconciliation.",
+      "reconciliation_review": {
+        "reviewed_on": "2026-11-07",
+        "review_status": "read_only_evidence_complete",
+        "audit_run": "audit-20261107T025346Z-71e761f7",
+        "live_wiki_revision_id": 817,
+        "record_candidate_product_id": "fractal-design-terra",
+        "publication_candidate_product_id": "case:fractaldesign:terra",
+        "canonical_selection": "pending_approval",
+        "recommendation": "prefer_existing_publication_id_after_approval",
+        "evidence_summary": "저장 Record 구성 2개, 공개 위키 구성 5개. 저장 Record는 Graphite/Silver/Jade의 3종 SKU 범위 출처를 갖지만 skus 배열은 비어 있음. 제목 Fractal Terra와 인포박스 Fractal Design Terra가 다름",
+        "blocking_checks": [
+          "현재 구성 5개와 저장 Record의 조건별 사양 병합 검증",
+          "제조사 색상 SKU 3종에 대한 skus 구조화 및 제목 정책 결정"
+        ],
+        "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
+        "wiki_write": false,
+        "product_record_write": false
+      }
     },
     {
       "queue_index": 176,
@@ -4498,6 +4534,23 @@
         "record_write": false,
         "wiki_write": false,
         "review_required": true
+      },
+      "reconciliation_review": {
+        "reviewed_on": "2026-11-07",
+        "review_status": "revision_delta_explained_image_only",
+        "audit_run": "audit-20261107T025346Z-71e761f7",
+        "existing_product_id": "cpu:intel:corei512400f",
+        "receipt_revision_id": 386,
+        "live_wiki_revision_id": 393,
+        "mediawiki_parent_revision_id": 386,
+        "latest_revision_author": "Sffwikibot",
+        "latest_revision_timestamp": "2026-10-29T06:23:09Z",
+        "mediawiki_diff_summary": "Only one new photo infobox parameter line added; normalized product specs unchanged.",
+        "reviewer_conclusion": "publication receipt is historical, and later media-only edit explains current revision mismatch",
+        "ledger_updated": false,
+        "wiki_write": false,
+        "product_record_write": false,
+        "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md"
       }
     },
     {
@@ -5419,7 +5472,25 @@
         "wiki_write": false,
         "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
       },
-      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected.",
+      "reconciliation_review": {
+        "reviewed_on": "2026-11-07",
+        "review_status": "read_only_evidence_complete",
+        "audit_run": "audit-20261107T025346Z-71e761f7",
+        "live_wiki_revision_id": 812,
+        "record_candidate_product_id": "case:lian-li:a3-matx",
+        "publication_candidate_product_id": "case:lianli:a3matx",
+        "canonical_selection": "pending_approval",
+        "recommendation": "prefer_existing_publication_id_after_approval",
+        "evidence_summary": "저장 Record 사양 필드 3개·구성 0개, 현재 위키 사양 필드 7개·구성 3개. 저장 Record만으로 재투영하면 현행 치수·재질·냉각/호환성 정보가 유실될 수 있음",
+        "blocking_checks": [
+          "현재 위키의 사양/배치 조건을 보존하면서 공식 제품 사양 재검증",
+          "현재 게시 ID를 유지하고 구 Record를 이전/참조할지 결정"
+        ],
+        "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
+        "wiki_write": false,
+        "product_record_write": false
+      }
     },
     {
       "queue_index": 246,
@@ -5474,7 +5545,25 @@
         "wiki_write": false,
         "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
       },
-      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected.",
+      "reconciliation_review": {
+        "reviewed_on": "2026-11-07",
+        "review_status": "read_only_evidence_complete",
+        "audit_run": "audit-20261107T025346Z-71e761f7",
+        "live_wiki_revision_id": 814,
+        "record_candidate_product_id": "case:lian-li:a4-h2o",
+        "publication_candidate_product_id": "case:lianli:a4h2o",
+        "canonical_selection": "pending_approval",
+        "recommendation": "conditional_prefer_publication_id",
+        "evidence_summary": "두 기록의 치수/부피/PCIe 슬롯 등 기본 사양은 호환되지만 저장 Record에는 PCIe 5.0 라이저의 X5/A5 SKU 2개가 있고 공개 투영 skus는 0개. 모델/라이저 옵션 범위 확인 필요",
+        "blocking_checks": [
+          "X5/A5 및 실제 공개 문서의 라이저 버전·옵션 범위 확인",
+          "하드웨어 revision 분리 필요 여부와 canonical ID 승인"
+        ],
+        "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
+        "wiki_write": false,
+        "product_record_write": false
+      }
     },
     {
       "queue_index": 247,
@@ -5739,7 +5828,25 @@
         "wiki_write": false,
         "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
       },
-      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected.",
+      "reconciliation_review": {
+        "reviewed_on": "2026-11-07",
+        "review_status": "read_only_evidence_complete",
+        "audit_run": "audit-20261107T025346Z-71e761f7",
+        "live_wiki_revision_id": 595,
+        "record_candidate_product_id": "motherboard:msi:mpg-b850i-edge-ti-wifi",
+        "publication_candidate_product_id": "motherboard:msi:mpgb850i엣지tiwifi",
+        "canonical_selection": "pending_approval",
+        "recommendation": "canonical_model_language_policy_required",
+        "evidence_summary": "저장 Record 모델명은 MPG B850I EDGE TI WIFI(영문 공식 표기), 공개 투영은 MPG B850I 엣지 TI WIFI(혼용). 저장 Record에 메모리 슬롯/최대 용량/치수 및 M.2 조건 정보가 더 있음",
+        "blocking_checks": [
+          "영문 공식 표기와 한국어 문서 제목의 정체성/별칭 정책 결정",
+          "이전 ID 재사용 또는 공개 ID 유지의 데이터 이전 절차 결정"
+        ],
+        "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
+        "wiki_write": false,
+        "product_record_write": false
+      }
     },
     {
       "queue_index": 258,
@@ -5857,7 +5964,26 @@
         "wiki_write": false,
         "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
       },
-      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected.",
+      "reconciliation_review": {
+        "reviewed_on": "2026-11-07",
+        "review_status": "read_only_evidence_complete",
+        "audit_run": "audit-20261107T025346Z-71e761f7",
+        "live_wiki_revision_id": 821,
+        "record_candidate_product_id": "gpu:nvidia:rtx-a4000-16gb",
+        "publication_candidate_product_id": "gpu:nvidia:rtxa4000d616gb",
+        "canonical_selection": "pending_approval",
+        "recommendation": "block_on_official_source_conflict",
+        "evidence_summary": "저장 Record의 board_power=140 W, 현재 위키 board_power=160 W. NVIDIA 공식 제품 페이지 최대 전력 140 W와 2022년 5월 공식 PDF Total board power 160 W가 서로 상충. 메모리 표기 GDDR6 ECC/GDDR6 및 공식 모델명 RTX A4000과 문서명 D6 16GB 차이도 존재",
+        "blocking_checks": [
+          "NVIDIA 공식 페이지와 PDF의 140/160 W 충돌을 모델·리비전·발행 시점 기준으로 검토",
+          "공식 모델명 RTX A4000과 문서 제목의 유통명 D6 16GB 정체성 정책 결정",
+          "해결 전 board_power 자동 채택·ID 합병·공개 갱신 금지"
+        ],
+        "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
+        "wiki_write": false,
+        "product_record_write": false
+      }
     },
     {
       "queue_index": 262,
@@ -6059,7 +6185,25 @@
         "wiki_write": false,
         "recommended_action": "Preserve both candidate IDs and verify model/SKU identity, stored Record and existing page before selecting canonical Product ID; do not create, merge or backfill automatically."
       },
-      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected."
+      "preflight_notes": "Title-based lookup returned ambiguous. Direct lookup of both candidate IDs established a saved sourced Record under the first ID and a publication receipt matching current wiki revision under the second. No identity automatically selected.",
+      "reconciliation_review": {
+        "reviewed_on": "2026-11-07",
+        "review_status": "read_only_evidence_complete",
+        "audit_run": "audit-20261107T025346Z-71e761f7",
+        "live_wiki_revision_id": 816,
+        "record_candidate_product_id": "fan:phanteks:t30-120",
+        "publication_candidate_product_id": "fan:phanteks:t30120",
+        "canonical_selection": "pending_approval",
+        "recommendation": "prefer_existing_publication_id_after_approval",
+        "evidence_summary": "저장 Record에는 팬 두께 30mm, 속도 모드 Hybrid/Performance/Advanced 3개 구성, 단품/3팩 SKU 2개가 있으나 공개 투영에는 해당 조건/sku 배열이 없음. 팬 속도·풍량·풍압의 주요 수치는 양쪽에서 일치",
+        "blocking_checks": [
+          "속도별 조건과 SKU 2개를 공식 제품 근거로 확인 후 보존",
+          "기존 게시 ID를 canonical로 재사용할지 승인"
+        ],
+        "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
+        "wiki_write": false,
+        "product_record_write": false
+      }
     },
     {
       "queue_index": 270,
@@ -6860,5 +7004,20 @@
       "status": "needs_manual_ledger_reconciliation",
       "wiki_revision_id": 816
     }
-  ]
+  ],
+  "reconciliation_review_summary": {
+    "phase": "READ_ONLY_IDENTITY_REVIEW",
+    "reviewed_on": "2026-11-07",
+    "issues_examined": 8,
+    "identity_conflicts_reviewed": 7,
+    "canonical_decisions_pending": 7,
+    "publication_drift_explained": 1,
+    "source_conflicts_found": [
+      "NVIDIA RTX A4000 board_power 140W manufacturer product webpage vs 160W manufacturer 2022 datasheet"
+    ],
+    "wiki_writes": 0,
+    "product_record_writes": 0,
+    "report_path": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
+    "note": "Queue preflight_status values remain as historical audit states; review outcomes are additive. Do not interpret read-only review as canonical resolution or successful backfill."
+  }
 }

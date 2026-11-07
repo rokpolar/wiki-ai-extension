@@ -187,6 +187,25 @@
         "errors": [],
         "warnings": [],
         "checked_on": "2026-11-07"
+      },
+      "official_source_review": {
+        "checked_on": "2026-11-07",
+        "method": "manufacturer_webpage_or_PDF_visual_review",
+        "verified": [
+          "LGA1851",
+          "Intel Z890",
+          "2 x DDR5 DIMM, 128GB",
+          "10(110A)+1(90A)+2(90A)+1(80A) VRM",
+          "2 PCIe 5.0 x4 M.2 slots; M.2_2 installation reduces x16 slot to x8"
+        ],
+        "reference_urls": [
+          "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/",
+          "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/"
+        ],
+        "remaining_checks": [
+          "Review source scope of remaining technical fields before operator acceptance"
+        ],
+        "reviewed_all_fields": false
       }
     },
     {
@@ -391,54 +410,6 @@
           }
         },
         "configurations": [
-          {
-            "name": "GPU 공간 최대 (GPU 높이 131 mm 이하)",
-            "cpu_cooler_max_height": {
-              "value": 48,
-              "unit": "mm",
-              "source_ids": [
-                "fd_terra_compat"
-              ]
-            },
-            "gpu_max_length": {
-              "value": 322,
-              "unit": "mm",
-              "source_ids": [
-                "fd_terra_compat"
-              ]
-            },
-            "gpu_max_thickness": {
-              "value": 72,
-              "unit": "mm",
-              "source_ids": [
-                "fd_terra_compat"
-              ]
-            }
-          },
-          {
-            "name": "CPU 쿨러 공간 최대 (GPU 높이 131 mm 이하)",
-            "cpu_cooler_max_height": {
-              "value": 77,
-              "unit": "mm",
-              "source_ids": [
-                "fd_terra_compat"
-              ]
-            },
-            "gpu_max_length": {
-              "value": 322,
-              "unit": "mm",
-              "source_ids": [
-                "fd_terra_compat"
-              ]
-            },
-            "gpu_max_thickness": {
-              "value": 43,
-              "unit": "mm",
-              "source_ids": [
-                "fd_terra_compat"
-              ]
-            }
-          },
           {
             "name": "GPU 공간 우선 131",
             "condition": "spine 7, GPU 높이 131 mm 이하",
@@ -832,7 +803,8 @@
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
-        "Verify official facts, source scope and equivalent configurations before approving."
+        "Verify official facts, source scope and equivalent configurations before approving.",
+        "Duplicate legacy extreme configurations now map to their matching source-backed live names, with numeric values preserved. Five representative configurations remain."
       ],
       "diff_fields": [
         "dimensions",
@@ -841,11 +813,87 @@
         "radiator_support"
       ],
       "schema_validation": {
-        "ok": true,
-        "error_count": 0,
-        "errors": [],
-        "warnings": [],
-        "checked_on": "2026-11-07"
+        "status": "pending_recheck_after_semantic_deduplication"
+      },
+      "approved_configuration_aliases": {
+        "GPU 공간 최대 (GPU 높이 131 mm 이하)": {
+          "to": "GPU 공간 우선 131",
+          "reason": "Fractal Design Terra support chart: spine 7 offers 48 mm CPU cooler and 72 mm GPU thickness at height <=131 mm."
+        },
+        "CPU 쿨러 공간 최대 (GPU 높이 131 mm 이하)": {
+          "to": "CPU 공간 우선 131",
+          "reason": "Fractal Design Terra support chart: spine 1 offers 77 mm CPU cooler and 43 mm GPU thickness at height <=131 mm."
+        }
+      },
+      "official_spine_reference": {
+        "url": "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support",
+        "gpu_max_length_mm": 322,
+        "radiator_install_gpu_max_length_mm": 200,
+        "positions": [
+          {
+            "position": 1,
+            "cpu_cooler_height_mm": 77,
+            "gpu_thickness_max_height_131_mm": 43,
+            "gpu_thickness_max_height_145_mm": 33
+          },
+          {
+            "position": 2,
+            "cpu_cooler_height_mm": 72,
+            "gpu_thickness_max_height_131_mm": 48,
+            "gpu_thickness_max_height_145_mm": 38
+          },
+          {
+            "position": 3,
+            "cpu_cooler_height_mm": 67,
+            "gpu_thickness_max_height_131_mm": 53,
+            "gpu_thickness_max_height_145_mm": 43
+          },
+          {
+            "position": 4,
+            "cpu_cooler_height_mm": 62,
+            "gpu_thickness_max_height_131_mm": 58,
+            "gpu_thickness_max_height_145_mm": 48
+          },
+          {
+            "position": 5,
+            "cpu_cooler_height_mm": 57,
+            "gpu_thickness_max_height_131_mm": 63,
+            "gpu_thickness_max_height_145_mm": 53
+          },
+          {
+            "position": 6,
+            "cpu_cooler_height_mm": 53,
+            "gpu_thickness_max_height_131_mm": 67,
+            "gpu_thickness_max_height_145_mm": 57
+          },
+          {
+            "position": 7,
+            "cpu_cooler_height_mm": 48,
+            "gpu_thickness_max_height_131_mm": 72,
+            "gpu_thickness_max_height_145_mm": 62
+          }
+        ],
+        "note": "Full seven-position table preserved as review evidence. Public infobox candidate keeps 5 representative conditional configurations, without duplicating equivalent legacy extremes."
+      },
+      "official_source_review": {
+        "checked_on": "2026-11-07",
+        "method": "manufacturer_webpage_or_PDF_visual_review",
+        "verified": [
+          "Graphite FD-C-TER1N-01; Silver FD-C-TER1N-02; Jade FD-C-TER1N-03",
+          "343 x 153 x 218 mm, 10.4 L, 2 expansion slots",
+          "7 spine positions with height-specific CPU/GPU thickness",
+          "GPU 322 mm maximum, 200 mm with 120 mm radiator"
+        ],
+        "reference_urls": [
+          "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+          "https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/",
+          "https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/",
+          "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support"
+        ],
+        "remaining_checks": [
+          "Confirm public infobox presentation should show representative configurations rather than all 14 position-height combinations"
+        ],
+        "reviewed_all_fields": false
       }
     },
     {
@@ -1002,7 +1050,24 @@
             "locator": "본문 근거"
           }
         ],
-        "skus": []
+        "skus": [
+          {
+            "sku": "A3-mATX BLACK",
+            "color": "Black",
+            "option": "Base steel edition",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          },
+          {
+            "sku": "A3-mATX WHITE",
+            "color": "White",
+            "option": "Base steel edition",
+            "source_ids": [
+              "lianli-a3-spec-20261106"
+            ]
+          }
+        ]
       },
       "live_projection_record": {
         "variant": null,
@@ -1139,17 +1204,31 @@
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
-        "Verify official facts, source scope and equivalent configurations before approving."
+        "Verify official facts, source scope and equivalent configurations before approving.",
+        "Official model table distinguishes A3-mATX base (Black, White), A3-mATX Wood Edition and A3-mATX Glass Edition. Only base steel edition color SKUs included; other editions must not inherit base steel material without scope review."
       ],
       "diff_fields": [
         "pcie_slots"
       ],
       "schema_validation": {
-        "ok": true,
-        "error_count": 0,
-        "errors": [],
-        "warnings": [],
-        "checked_on": "2026-11-07"
+        "status": "pending_recheck_after_base_color_skus"
+      },
+      "official_source_review": {
+        "checked_on": "2026-11-07",
+        "method": "manufacturer_webpage_or_PDF_visual_review",
+        "verified": [
+          "A3-mATX base Black/White model numbers",
+          "26.3 L, 443 x 194 x 321.5 mm with feet",
+          "Steel applies only to base edition; Wood and Glass are explicitly named editions",
+          "4 expansion slots; CPU clearance 165mm and GPU length max 415mm, dependent on fan/radiator layout"
+        ],
+        "reference_urls": [
+          "https://lian-li.com/product/a3-matx/"
+        ],
+        "remaining_checks": [
+          "Determine whether Wood Edition and Glass Edition should have separate version pages versus scoped SKU options; do not inherit base steel material"
+        ],
+        "reviewed_all_fields": false
       }
     },
     {
@@ -1508,6 +1587,23 @@
         "errors": [],
         "warnings": [],
         "checked_on": "2026-11-07"
+      },
+      "official_source_review": {
+        "checked_on": "2026-11-07",
+        "method": "manufacturer_webpage_or_PDF_visual_review",
+        "verified": [
+          "A4 H2OX5 Black / A4 H2OA5 Silver, both listed with PCIe 5.0 risers",
+          "11 L, 326 x 140 x 244 mm",
+          "240mm top radiator with fans max 55 mm thickness",
+          "322 mm GPU length, 55 mm CPU cooler limit"
+        ],
+        "reference_urls": [
+          "https://lian-li.com/product/a4h2o/"
+        ],
+        "remaining_checks": [
+          "Check historical PCIe 4.0 riser options or revisions before merging earlier catalog versions into X5/A5"
+        ],
+        "reviewed_all_fields": false
       }
     },
     {
@@ -1756,6 +1852,24 @@
         "errors": [],
         "warnings": [],
         "checked_on": "2026-11-07"
+      },
+      "official_source_review": {
+        "checked_on": "2026-11-07",
+        "method": "manufacturer_webpage_or_PDF_visual_review",
+        "verified": [
+          "Official name MPG B850I EDGE TI WIFI",
+          "2 DDR5 DIMM, maximum 128GB, 170 x 170mm Mini-ITX",
+          "M.2_1 5.0 x4 for Ryzen 7000/9000 and 4.0 x4 for Ryzen 8000",
+          "M.2_2 4.0 x4 chipset slot"
+        ],
+        "reference_urls": [
+          "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+          "https://storage-asset.msi.com/datasheet/mb/kr/MPG-B850I-EDGE-TI-WIFI.pdf"
+        ],
+        "remaining_checks": [
+          "Confirm power-stage detail and CPU-generation lane dependencies are preserved in conditional data, not described unconditionally"
+        ],
+        "reviewed_all_fields": false
       }
     },
     {
@@ -2257,6 +2371,24 @@
           }
         ],
         "checked_on": "2026-11-07"
+      },
+      "official_source_review": {
+        "checked_on": "2026-11-07",
+        "method": "manufacturer_webpage_or_PDF_visual_review",
+        "verified": [
+          "Official name NVIDIA RTX A4000",
+          "NVIDIA maximum total board power 140 W (not live wiki 160 W)",
+          "16 GB GDDR6 with ECC, 6144 CUDA cores, PCIe 4.0 x16, single slot"
+        ],
+        "reference_urls": [
+          "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf"
+        ],
+        "remaining_checks": [
+          "Revision-guarded wiki correction 160W to 140W still not executed",
+          "Do not assert listed third-party physical dimensions for every board partner without scope"
+        ],
+        "reviewed_all_fields": false
       }
     },
     {
@@ -2652,7 +2784,41 @@
         "errors": [],
         "warnings": [],
         "checked_on": "2026-11-07"
+      },
+      "official_source_review": {
+        "checked_on": "2026-11-07",
+        "method": "manufacturer_webpage_or_PDF_visual_review",
+        "verified": [
+          "Hybrid/Performance/Advanced: 1200/2000/3000 rpm max",
+          "Airflow 40.3/67.0/100.9 CFM, pressure 1.27/3.30/7.37 mmH2O",
+          "Fan model PH-F120T30_BG single pack and PH-F120T30_BG_3P triple pack",
+          "120 x 120 x 30 mm, 4-pin PWM daisy chain, 6-year warranty"
+        ],
+        "reference_urls": [
+          "https://phanteks.com/product/t30-120/"
+        ],
+        "remaining_checks": [
+          "Maintain mode-specific values rather than flattening all max values into a single fan configuration"
+        ],
+        "reviewed_all_fields": false
       }
     }
-  ]
+  ],
+  "source_review_summary": {
+    "manufacturer_product_pages_checked": 7,
+    "source_link_count": 13,
+    "configuration_deduplication": {
+      "queue_index": 175,
+      "from": 7,
+      "to": 5,
+      "aliases": 2
+    },
+    "base_model_color_skus_added": {
+      "queue_index": 245,
+      "count": 2
+    },
+    "outstanding_human_fact_review": true,
+    "operational_record_writes": 0,
+    "wiki_edits": 0
+  }
 }

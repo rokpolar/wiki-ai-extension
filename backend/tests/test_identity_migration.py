@@ -374,6 +374,87 @@ def test_all_seven_real_candidates_preserve_live_projection_without_approval():
         )
 
 
+def test_historical_non_product_note_extraction_requires_immutable_backup():
+    before = {
+        "fields": {},
+        "sources": [],
+        "unmapped_facts": [
+            {"name": "cuda_cores", "value": 6144},
+            {"name": "wiki_identity_note", "value": "Historical wiki revision 102"},
+        ],
+    }
+    after = deepcopy(before)
+    after["unmapped_facts"] = [before["unmapped_facts"][0]]
+    with pytest.raises(ValueError, match="data_loss:stored:unmapped_facts"):
+        identity_migration._preserve_facts(before, after, {}, "stored")
+    extraction = {
+        "wiki_identity_note": {
+            "reason": (
+                "The wiki revision statement belongs in the immutable migration "
+                "history rather than product technical specifications."
+            ),
+            "evidence_destination": "immutable_original_record_snapshot",
+        }
+    }
+    identity_migration._preserve_facts(
+        before, after, {}, "stored", unmapped_extractions=extraction
+    )
+    after["unmapped_facts"].append(
+        {"name": "wiki_identity_note", "value": "Revision 999"}
+    )
+    with pytest.raises(ValueError, match="unmapped_fact_changed_instead_of_extracted"):
+        identity_migration._preserve_facts(
+            before, after, {}, "stored", unmapped_extractions=extraction
+        )
+
+
+def test_reviewed_candidates_include_complete_field_evidence_inventory():
+    root = Path(__file__).resolve().parents[2]
+    path = (
+        root
+        / "docs"
+        / "audits"
+        / "infobox-backfill"
+        / "remediation"
+        / "canonical-merged-record-candidates.json"
+    )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["field_review_completion"]["coverage"] == {
+        "fields": 69,
+        "differences": 32,
+        "unchanged": 22,
+        "candidateOnly": 15,
+        "knownExclusive": 9,
+        "explicitUnknown": 6,
+        "unmapped": 13,
+        "historical_extractions": 1,
+    }
+    for item in data["items"]:
+        keys = set(item["merged_record"]["fields"])
+        counted = (
+            {entry["field"] for entry in item["field_review"]}
+            | {entry["field"] for entry in item["candidate_only_field_review"]}
+            | {entry["field"] for entry in item["unchanged_common_field_review"]}
+        )
+        assert counted == keys
+        assert item["field_coverage"]["all_accounted_for"]
+        assert item["review_status"] == "pending_official_fact_review"
+    nvidia = next(item for item in data["items"] if item["queue_index"] == 261)
+    assert not any(
+        entry.get("name") == "wiki_identity_note"
+        for entry in nvidia["merged_record"]["unmapped_facts"]
+    )
+    assert nvidia["historical_evidence_note"]["original_entry"]["name"] == (
+        "wiki_identity_note"
+    )
+    assert (
+        nvidia["approved_unmapped_fact_extractions"]["wiki_identity_note"][
+            "evidence_destination"
+        ]
+        == "immutable_original_record_snapshot"
+    )
+
+
 def test_copy_migration_does_not_modify_original(tmp_path):
     mappings, reviewed = [], []
     for i in range(1, 8):

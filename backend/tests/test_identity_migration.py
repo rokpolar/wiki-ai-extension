@@ -74,9 +74,7 @@ def setup_case(model="SG13", number=1, *, owner="alice"):
 def execute(mapping, review, owner="alice"):
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        return identity_migration._migration(
-            conn, owner, "wiki-a", "account-a", mapping, review
-        )
+        return identity_migration._migration(conn, owner, "wiki-a", "account-a", mapping, review)
 
 
 def test_alias_reconciles_title_and_retains_original_receipt():
@@ -108,8 +106,11 @@ def test_legacy_write_rejected_and_idempotent_migration():
     record = deepcopy(review["merged_record"])
     record["product_id"] = mapping["existing_record_id"]
     saved = store.save_product_record(
-        "alice", record, wiki_title="SilverStone SG13",
-        wiki_revision_id=71, infobox_hash=None,
+        "alice",
+        record,
+        wiki_title="SilverStone SG13",
+        wiki_revision_id=71,
+        infobox_hash=None,
     )
     assert saved["error_code"] == "legacy_product_id_read_only"
     with store.connect() as conn:
@@ -122,9 +123,17 @@ def test_third_id_blocks_transaction_and_preserves_receipts():
         conn.execute(
             "INSERT INTO document_publications VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (
-                "sub-third", "alice", "account-a", "wiki-a",
-                "case:silverstone:unreviewed", "SilverStone SG13",
-                "content", 71, "https://wiki.test", 2.0, "{}",
+                "sub-third",
+                "alice",
+                "account-a",
+                "wiki-a",
+                "case:silverstone:unreviewed",
+                "SilverStone SG13",
+                "content",
+                71,
+                "https://wiki.test",
+                2.0,
+                "{}",
             ),
         )
     with pytest.raises(ValueError, match="unreviewed_third_product_id"):
@@ -174,19 +183,13 @@ def test_unreviewed_changed_fact_is_rejected():
 def test_alias_chains_and_retargeting_are_rejected():
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        identity_aliases.register(
-            conn, "alice", "case:old", "case:canonical", "Maker Model"
-        )
+        identity_aliases.register(conn, "alice", "case:old", "case:canonical", "Maker Model")
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         with pytest.raises(ValueError, match="canonical_id_is_legacy_alias"):
-            identity_aliases.register(
-                conn, "alice", "case:older", "case:old", "Maker Model"
-            )
+            identity_aliases.register(conn, "alice", "case:older", "case:old", "Maker Model")
         with pytest.raises(ValueError, match="identity_alias_conflict"):
-            identity_aliases.register(
-                conn, "alice", "case:old", "case:other", "Maker Model"
-            )
+            identity_aliases.register(conn, "alice", "case:old", "case:other", "Maker Model")
 
 
 def test_copy_migration_does_not_modify_original(tmp_path):
@@ -198,9 +201,7 @@ def test_copy_migration_does_not_modify_original(tmp_path):
     source = settings.PLUGIN_DB_PATH
     output = tmp_path / "identity-migrated.sqlite3"
     with sqlite3.connect(source) as conn:
-        original = conn.execute(
-            "SELECT COUNT(*) FROM product_records"
-        ).fetchone()[0]
+        original = conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0]
     result = identity_migration.migrate_backup_copy(
         source,
         output,
@@ -219,9 +220,7 @@ def test_copy_migration_does_not_modify_original(tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM document_publications").fetchone()[0] == 7
     with sqlite3.connect(output) as conn:
         assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 14
-        assert conn.execute(
-            "SELECT COUNT(*) FROM document_publications"
-        ).fetchone()[0] == 7
+        assert conn.execute("SELECT COUNT(*) FROM document_publications").fetchone()[0] == 7
     assert output.is_file()
     with pytest.raises(FileExistsError):
         identity_migration.migrate_backup_copy(

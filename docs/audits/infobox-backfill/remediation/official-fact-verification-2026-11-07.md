@@ -27,8 +27,8 @@
 
 ## 남은 차단 조건
 
-1. **후속 승인 상태:** 7건 모두 스키마를 통과했다. 6건은 공식 사양·SKU·출처 범위 대조 후 `approved` 및 `approval_scope=backup_copy_only`로 변경, NVIDIA 1건은 공식 140W/160W 자료 충돌로 `blocked_official_source_conflict`다. 운영 DB 이전과 Wiki 수정은 승인·실행하지 않았다.
-2. 저장/위키 공통 필드 중 31개 차이에는 공식 출처 URL과 구체적 이유를 연결했으며, **NVIDIA board_power 1개는 공식 제조사 자료 간 140W·160W가 충돌**하여 별도 정리했다. 나머지 단독 필드와 원본 출처 범위는 최종 검토 후 승인한다.
+1. **후속 승인 상태:** 7건 모두 스키마를 통과했다. 처음에는 6건을 `approved`로 두고 NVIDIA를 공식 140W/160W 자료 충돌로 보류했으나, 이후 사용자 결정으로 160W를 선택하여 7건 모두 `approved` 및 `approval_scope=backup_copy_only`로 변경했다. 운영 DB 이전과 Wiki 수정은 승인·실행하지 않았다.
+2. 저장/위키 공통 필드 차이 32개(사용자 선택 160W NVIDIA board_power 포함)에 출처 URL과 구체적 이유를 연결했다. NVIDIA 공식 140W·160W 자료 차이는 [이력 보고서](nvidia-rtx-a4000-official-power-conflict.md)에 별도로 기록했다. 나머지 단독 필드와 원본 출처 범위는 최종 검토 후 승인한다.
 3. Wiki title에 따라 ID를 찾아주는 서버 조회, 기존 영수증 이력, 외부 이미지/작업 큐 참조 경로가 모두 정규 ID를 사용하도록 검증한다.
 4. 운영 코드 PR #50 병합 및 배포 후 DB 사본 Dry-run을 거쳐야 운영 이관을 판단할 수 있다.
 5. 현 시점 위키 문서 수정, 신규 Product Record 저장, 운영 DB 별칭 이전 **0건**.
@@ -38,7 +38,7 @@
 - **LIAN LI A4-H2O**: LIAN LI 현재 제품 페이지는 X5(검정)·A5(은색) PCIe 5.0 번들을 설명한다. 공식 일본 유통사 Dirac의 동일 제품 페이지와 2022년 초기 출시 자료에서 X3/A3 PCIe 3.0, X4/A4 PCIe 4.0을 확인했다. 이에 따라 [병합 후보](canonical-merged-record-candidates.json)에 역사적 SKU 4개를 더해 **총 6개**로 기록했다. 새로운 하드웨어 리비전 ID나 별도 위키 페이지는 아직 생성하지 않았다. 변경 후 SFFWiki 정규화 검증은 오류·경고 0건.
 - **Fractal Terra**: [공식 Product Sheet](https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf)의 5페이지에서 CPU 공간 최대 구성은 확장 슬롯 2개, GPU 공간 최대 구성은 3개라고 구분한다. 따라서 현재 정규화 투영의 기본 2개 + GPU 우선 조건 3개 설명을 사실 근거 있는 구성별 표기로 분류한다.
 - **MSI/NVIDIA 출처 적용 범위 보존**: 공개 위키의 기존 소스에는 한국어/유통명 기준 `applies_to.model`이 들어 있다. 이를 새 공식 모델명으로 직접 덮어쓰지 않고, 원본 출처 범위는 유지했다. MSI의 `form_factor`와 `vrm` 필드는 동일 제조사의 공식 사양/제품 소개 출처 ID로 다시 연결했다. NVIDIA 기존 출처의 유통명 적용 범위도 역사적 증거로 유지했다. 두 후보 모두 SFFWiki 정규화 검증을 다시 통과했다.
-- **필드별 검토**: 저장 Record와 공개 위키 공통 차이 31개에는 필드별 공식 URL과 이유를 기록했다. NVIDIA board_power 1개는 공식 문서 140W/160W가 동시에 존재하므로 단일 값을 선택하지 않고 `source_conflicts`에 보존했다. 최종 Record 승인/운영 적용은 보류한다.
+- **필드별 검토**: 저장 Record와 공개 위키 공통 차이 32개에는 필드별 공식 URL과 이유를 기록했다. NVIDIA board_power는 사용자 요청대로 공식 workstations PDF의 160W를 선택하고, 기존 140W Record와 공식 140W 출처는 이력으로 보존했다. 운영 DB 적용은 승인하지 않는다.
 - **마이그레이션 코드**: 조건별 SKU 수치/색상뿐 아니라 `revisions`, `source_conflicts`, `unmapped_facts`, 기존 `aliases`, 하드웨어 리비전과 출처 `applies_to` 범위를 보호한다. 오프라인 후보 7건을 공개 투영과 비교하는 회귀 테스트를 추가했다.
 - 실제 운영 DB alias/Record 이전·위키 편집·이미지 업로드 **0건**.
 
@@ -46,5 +46,11 @@
 
 - 이전 이 보고서에는 'NVIDIA 공식 자료 140W이므로 위키 160W가 잘못됐다'고 설명했으나, NVIDIA 공식 PDF `products/workstations` 경로의 첫 페이지는 **160 W**, `gtcs21` 경로의 첫 페이지는 **140 W**다.
 - 두 파일이 모두 ©2022 MAY22임을 화면으로 재확인했다. 제조사 공식 출처만으로 어느 값이 올바른지 확정할 수 없다.
-- 따라서 GPU 후보의 `review_status=blocked_official_source_conflict`, `fields.board_power` 미기재, `source_conflicts`에 대체값 2개 보존으로 변경했다. 기존 Wiki rev 821의 160 W는 변경하지 않았다.
+- 이 발견 직후에는 GPU 후보를 `blocked_official_source_conflict`로 보류하고 확정 board_power를 제외했다. 이후 사용자의 160W 선택 결정에 따라 `board_power=160W`, `review_status=approved`, `approval_scope=backup_copy_only`로 재변경했다. 공식 140W 출처 차이는 역사적 증거로 보존하며 Wiki rev 821의 160W는 변경하지 않는다.
 - [상충 증거 정리](nvidia-rtx-a4000-official-power-conflict.md)를 우선 참조한다.
+
+## 후속 편집 결정: SFFWiki 기준 160 W (2026-11-07)
+
+- 공식 PDF와 제품 페이지 사이의 불일치는 유효한 조사 결과다. 다만 사용자가 `board_power=160 W`를 SFFWiki 기준값으로 명시 결정했다.
+- `canonical-merged-record-candidates.json`의 queue 261은 160W가 확정 필드이며 140W 공식 출처는 원본 데이터와 역사적 증거에 남는다.
+- 7개 제품 모두 `approved` / `backup_copy_only`이다. PR #50의 실제 SQLite 사본 마이그레이션은 아직 수행하지 않았다. 운영 DB와 Wiki의 수정 승인은 별도 단계다.

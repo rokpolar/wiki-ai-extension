@@ -1,4 +1,4 @@
-# SFFWiki 정규 ID 병합 후보 — 69개 정규화 필드 검토
+# SFFWiki 정규 ID 병합 후보 — 68개 정규화 필드 및 공식 출처 충돌 1개
 
 - 날짜: 2026-11-07
 - 작업 브랜치: `feat/canonical-product-id-alias-migration` / Draft PR #50
@@ -15,15 +15,15 @@
 | LIAN LI A3-mATX (245) | 8 | 1 | 6 | 1 |
 | LIAN LI A4-H2O (246) | 8 | 4 | 3 | 1 |
 | MSI MPG B850I (257) | 9 | 3 | 3 | 3 |
-| NVIDIA RTX A4000 (261) | 17 | 11 | 0 | 6 |
+| NVIDIA RTX A4000 (261) | 16 | 10 | 0 | 6 |
 | Phanteks T30-120 (269) | 11 | 8 | 2 | 1 |
-| **계** | **69** | **32** | **22** | **15** |
+| **확정/unknown 계** | **68** | **31** | **22** | **15** |
 
-- **차이 32개**: 기입 내용·조건·단위 차이에 제조사 URL과 필드별 사유를 연결했다. NVIDIA 전력은 실질적인 오류(제조사 140 W vs 현재 위키 160 W)로 별도 위키 교정이 필요하다.
+- **값/표기 차이 31개**: 공식 제조사 URL과 필드별 이유를 연결했다. NVIDIA `board_power` 1개는 공식 제품 페이지·gtcs21 PDF가 140W, products/workstations PDF가 160W로 충돌해 단일 정규값으로 확정하지 않았다.
 - **같은 값 22개**: 저장 Record와 현재 위키의 주요 값이 일치하고, 병합 후보에도 그 값을 유지한다. 각 항목의 기존 소스 ID와 제조사 URL이 유지됐는지 기록했다. '같다'는 사실 자체만으로 외부 근거를 새로 검증했다고 주장하지 않는다.
 - **후보 전용 필드 15개**: 9개는 공식 제조사 사양이 근거다. ASUS 메모리 슬롯·용량, Terra/A3/A4의 제조사 표기 용적 방식, MSI 메모리 슬롯·용량·170×170 mm 크기, Phanteks 30 mm 두께.
 - **나머지 6개**: NVIDIA 후보의 boost_clock, thickness, chip_tdp, recommended_psu, release_date, price는 근거 부족에 따른 `state=unknown`. 제품값을 임의로 생성하지 않았다.
-- 정규화 필드 **69/69**에 구체적인 검토 분류를 연결했다. 이는 *필드 검토 기록의 완성*을 뜻하며 별칭 마이그레이션 승인과는 다르다.
+- 총 **69개 검토 항목(정규화 후보 68개 + 공식 출처 충돌 1개)**을 분류했다. 68개는 근거가 연결되거나 명시적인 unknown이며, NVIDIA 보드 전력은 `source_conflicts`로 이동해 렌더링에서 제외했다. 필드 분류 완료가 운영 Record 마이그레이션 승인을 뜻하지는 않는다.
 
 ## NVIDIA 미정규 사실의 사양/이력 구분
 
@@ -40,7 +40,7 @@
 - [LIAN LI A3-mATX](https://lian-li.com/product/a3-matx/): 기본 강철형 Black/White는 같은 모델의 SKU로 보존하며, Wood/Glass Edition의 재질은 기본형 사양에서 분리한다.
 - [LIAN LI A4-H2O](https://lian-li.com/product/a4h2o/), [공식 일본 유통사 Dirac](https://dirac.co.jp/a4h2o/): PCIe 3.0(X3/A3), PCIe 4.0(X4/A4), PCIe 5.0(X5/A5) 라이저 번들 6종. 섀시 자체의 새 하드웨어 revision으로 자동 처리하지 않는다.
 - [MSI B850I 기술 사양](https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification): 2 DDR5 DIMM, 128 GB, Mini-ITX 170×170 mm, Ryzen 세대별 PCIe M.2 지원. 이전 한글 문서명 출처의 `applies_to.model`은 원본 증거로 보존한다.
-- [NVIDIA RTX A4000](https://www.nvidia.com/en-us/products/workstations/rtx-a4000/): 16GB ECC GDDR6, 싱글 슬롯, 4.4×9.5인치, 140 W. 공개 위키 160 W는 독립 리비전 보호를 거쳐 정정한다.
+- [NVIDIA RTX A4000 공식 제품](https://www.nvidia.com/en-us/products/workstations/rtx-a4000/): 16GB ECC GDDR6, 싱글 슬롯, 4.4×9.5인치 확인. 보드 전력은 [공식 PDF A(140W)](https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf)와 [공식 PDF B(160W)](https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf)가 서로 달라 **확정하지 않는다**. [충돌 보고서](nvidia-rtx-a4000-official-power-conflict.md).
 - [Phanteks T30-120](https://phanteks.com/product/t30-120/): 120×120×30 mm, 세 작동 모드, 단품/3팩 SKU, 6년 보증.
 
 ## 마이그레이션 차단 조건 및 다음 실행
@@ -49,3 +49,10 @@
 - 운영자 최종 검토: 제조사 명칭/버전·단독 필드·SKU의 전체 범위, 과거 원본 출처와 신규 출처의 양립, 복사본에서의 정상 조회, active Draft/제3 ID 여부, 최신 Wiki revision.
 - 향후 운영에 적용하기 전에 PR #50의 모든 CI가 성공하고, 서버 배포 후 실제 owner/account/wiki 범위를 확인하며, 변경 전 SQLite 백업과 새 DB 복사본 Dry-run이 필요하다.
 - **현재 DB 마이그레이션 0/7, Wiki 수정·이미지 업로드 0건.**
+
+## 공식 PDF 값 재검증 정정 (2026-11-07)
+
+- 동일 모델에 대한 두 NVIDIA 공식 데이터시트(모두 ©2022 MAY22)의 Total Board Power가 각각 140W·160W임을 PDF 원문 화면으로 확인했다. 기존의 '두 PDF 모두 140W' 및 '위키 160W 오기' 판정은 오류였다.
+- NVIDIA 후보에서는 `fields.board_power`를 확정값으로 남기지 않고 `source_conflicts[0]`의 `severity=optional` 및 `alternatives`(140/160W)로 보존했다.
+- 정규화 레코드 확정값·unknown 68개와 비확정 충돌 1개를 합쳐 69개 검토 항목이다. 저장 Record 140W와 공개 위키 160W는 해당 conflicts의 alternative로 보존한다.
+- NVIDIA는 `blocked_official_source_conflict`로 계속 보류하며 다른 6개 제품의 데이터 검토와 분리한다.

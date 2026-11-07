@@ -2655,7 +2655,7 @@
           {
             "source_id": "nvidia_rtx_a4000_official_datasheet_20261013",
             "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
-            "checked_at": "2026-10-13",
+            "checked_at": "2026-11-07",
             "locator": "NVIDIA official May 2022 RTX A4000 1-page PDF datasheet, read via web PDF screenshot: 6144 CUDA, 192 Tensor, 48 RT, 16GB ECC, 256bit, 448GB/s, PCIe4x16, board power 160W, 6pin, 4xDP1.4a, active, 4.4in H x 9.5in L 1slot, AV1 decode, 4x4096x2160@120Hz",
             "applies_to": {
               "model": "RTX A4000",
@@ -3311,7 +3311,7 @@
         "conflict_preserved_in": "merged_record.source_conflicts[0]",
         "wiki_edit_allowed": false,
         "final_review_required": false,
-        "reference_observation": "Both official PDFs were read and their first pages visually inspected on 2026-11-07.",
+        "reference_observation": "NVIDIA PDF first pages visually compared on 2026-11-07. Workstations PDF 160 W vs gtcs21 PDF 140 W. Editorial selection is 160 W.",
         "explicit_user_decision_date": "2026-11-07",
         "manufacturer_disagreement_resolved": false,
         "record_provenance_preservation": "merged_record.unmapped_facts.board_power_official_document_discrepancy, sources, plus immutable legacy Record snapshot",

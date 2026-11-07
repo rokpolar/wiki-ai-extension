@@ -70,6 +70,7 @@ def setup_case(model="SG13", number=1, *, owner="alice"):
         "verified_live_revision_id": 70 + number,
         "approved_field_overrides": {},
         "review_status": "approved",
+        "approval_scope": "backup_copy_only",
     }
     return mapping, review
 
@@ -364,8 +365,10 @@ def test_all_seven_real_candidates_preserve_live_projection_without_approval():
         assert entry["review_status"] == (
             "blocked_official_source_conflict"
             if entry["queue_index"] == 261
-            else "pending_official_fact_review"
+            else "approved"
         )
+        if entry["queue_index"] != 261:
+            assert entry["approval_scope"] == "backup_copy_only"
         record = deepcopy(entry["merged_record"])
         outcome = identity_migration.normalize_record(record)
         assert outcome["ok"], (entry["queue_index"], outcome["errors"])
@@ -443,7 +446,7 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
         assert item["review_status"] == (
             "blocked_official_source_conflict"
             if item["queue_index"] == 261
-            else "pending_official_fact_review"
+            else "approved"
         )
     nvidia = next(item for item in data["items"] if item["queue_index"] == 261)
     assert not any(
@@ -526,6 +529,80 @@ def test_copy_migration_does_not_modify_original(tmp_path):
             wiki_id="wiki-a",
             account_id="account-a",
         )
+
+
+def test_selected_copy_migration_skips_unresolved_record(tmp_path):
+    mappings, reviewed = [], []
+    for i in range(1, 8):
+        mapping, review = setup_case(f"SG{i}", i)
+        if i == 6:
+            review["review_status"] = "blocked_official_source_conflict"
+            review["approval_scope"] = "blocked"
+        mappings.append(mapping)
+        reviewed.append(review)
+    selected = [1, 2, 3, 4, 5, 7]
+    source = settings.PLUGIN_DB_PATH
+    output = tmp_path / "selected-approved.sqlite3"
+    result = identity_migration.migrate_backup_copy(
+        source,
+        output,
+        {"mappings": mappings},
+        {"items": reviewed},
+        owner="alice",
+        wiki_id="wiki-a",
+        account_id="account-a",
+        selected_queue_indices=selected,
+    )
+    assert result["selected_queue_indices"] == selected
+    assert result["skipped_queue_indices"] == [6]
+    assert result["aliases_count"] == 6
+    assert len(result["results"]) == 6
+    assert result["source_unchanged"]
+    with sqlite3.connect(source) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 7
+    with sqlite3.connect(output) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 13
+        assert conn.execute(
+            "SELECT COUNT(*) FROM product_identity_aliases"
+        ).fetchone()[0] == 6
+        assert conn.execute(
+            "SELECT COUNT(*) FROM document_publications"
+        ).fetchone()[0] == 7
+    all_output = tmp_path / "full-must-fail.sqlite3"
+    with pytest.raises(ValueError, match="merged_record_review_required"):
+        identity_migration.migrate_backup_copy(
+            source,
+            all_output,
+            {"mappings": mappings},
+            {"items": reviewed},
+            owner="alice",
+            wiki_id="wiki-a",
+            account_id="account-a",
+        )
+    assert not all_output.exists()
+    for indices in ([], [1, 1], [8], [1, 2, 8]):
+        path = tmp_path / ("bad-selection-" + "-".join(map(str, indices)) + ".db")
+        with pytest.raises(ValueError, match="invalid_migration_selection"):
+            identity_migration.migrate_backup_copy(
+                source,
+                path,
+                {"mappings": mappings},
+                {"items": reviewed},
+                owner="alice",
+                wiki_id="wiki-a",
+                account_id="account-a",
+                selected_queue_indices=indices,
+            )
+        assert not path.exists()
+
+
+def test_backup_copy_approval_scope_required():
+    mapping, reviewed = setup_case()
+    del reviewed["approval_scope"]
+    with pytest.raises(ValueError, match="merged_record_review_required"):
+        execute(mapping, reviewed)
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 0
 
 
 def test_bad_copy_plan_leaves_no_output(tmp_path):

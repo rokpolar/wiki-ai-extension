@@ -133,3 +133,12 @@
 - 오류 정정에 대한 재정정: 과거 '공식 PDF 160 W' 기록이 오히려 맞았던 한 PDF가 존재한다. NVIDIA의 products/workstations PDF는 160 W이고 gtcs21 PDF는 140 W다. '두 공식 PDF 모두 140 W'라는 직전 수정 기록은 사실 오류였으므로 철회한다. [공식 출처 충돌 분석](nvidia-rtx-a4000-official-power-conflict.md).
 
 참고: 2026-11-07 후속 검증에 따른 최신 정정은 [NVIDIA RTX A4000 공식 전력 출처 충돌 보고서](nvidia-rtx-a4000-official-power-conflict.md)를 우선한다. 본 문서의 초기 조사 기록은 위키에 반영된 결정이 아니다.
+
+## 후속 확정: NVIDIA RTX A4000 160 W 편집 선택 (2026-11-07)
+
+위의 NVIDIA 140 W/160 W 조사·보류 문단은 당시 이력이다. **최신 결정은 다음과 같다.**
+
+- 사용자 지시로 SFFWiki 정규 `gpu:nvidia:rtxa4000`의 `board_power` 값을 **160 W**로 채택한다. 공식 근거는 [NVIDIA products/workstations PDF](https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf)다.
+- 공식 제품 페이지/gtcs21 PDF의 140 W는 정오표로 확인된 값이 아니므로 잘못된 출처라고 단정하지 않는다. 140 W Legacy Record, 양쪽 공식 링크, 출처 차이 메모 및 원본 스냅샷을 모두 보존한다.
+- RTX A4000도 `approved` / `backup_copy_only`에 포함하며 7건 전체의 SQLite **사본** 이전을 검증한다. 원본 DB·실제 Wiki 수정·PR 병합은 여전히 별도 승인 대상이다.
+- 새 Record의 활성 `source_conflicts`는 비워 160 W가 렌더링되도록 하고, 출처 차이는 `unmapped_facts.board_power_official_document_discrepancy`와 [결정 문서](nvidia-rtx-a4000-official-power-conflict.md)에 보존한다.

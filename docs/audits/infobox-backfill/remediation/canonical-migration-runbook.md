@@ -33,12 +33,21 @@
 - A3-mATX 기본형 SKU는 `A3-mATX BLACK`/`A3-mATX WHITE` 두 개로 보충했다. Wood Edition과 Glass Edition은 현재 기본형 스틸 재질 사양에서 제외해 별도 버전/옵션 적용 범위를 추후 결정한다.
 - NVIDIA RTX A4000의 기존 Wiki 160W는 제조사 공식 자료에 명시된 140W와 다르다. `approved_field_overrides`의 해당 필드에서 어느 공식 자료를 채택했는지 추적하고, 원본 Wiki 편집은 별도 revision guard로 처리한다.
 
+
+### 변경 근거 적용 전 체크
+
+- [필드별 출처 검증 결과](canonical-merged-record-candidates.json)의 각 `field_review`에서 32개 공통 필드 차이의 공식 URL/이유를 볼 수 있다. 단위·번역·조건 차이가 대부분이며 NVIDIA 전력 160W→140W는 실제 정정이다.
+- A4-H2O는 공식 유통사 [Dirac 제품 사양](https://dirac.co.jp/a4h2o/)에서 PCIe 3.0/4.0 출시형을 확인했다. 라이저 세대는 SKU별 `option`에 기록하고 섀시 하드웨어 리비전이라고 단정하지 않는다.
+- MSI `MPG B850I EDGE TI WIFI`와 NVIDIA `RTX A4000`의 기존 공개 문서 출처에 들어 있던 한국어·유통명 적용 범위를 덮어쓰지 않는다. 현재 후보는 기존 출처 `applies_to`를 보존하며, 새 제조사 공식 모델의 필드는 이미 검증된 다른 공식 출처에 연결한다.
+- `identity_migration._preserve_facts`가 위키 투영과 후보의 SKU·구성 세부값, Revision, 미정규 사실, source scope를 직접 검사한다. 회귀 테스트 `test_all_seven_real_candidates_preserve_live_projection_without_approval`가 모든 후보에서 이를 확인하도록 추가됐다.
+- 후보 `review_status`는 전부 `pending_official_fact_review`다. 공식 출처 범위 및 모든 단독 필드가 검토되기 전에는 `approved`로 바꾸지 않는다. 별칭/DB 이전 자체는 미실행이다.
+
 ## 적용 전 필수 검증
 
 - `canonical-product-id-plan.json`의 7개 `canonical_product_id`가 서로 고유하고 실제 위키 현재 revision이 manifest와 일치하는지 확인한다.
 - 기존 저장 Record의 `record_hash`, 게시 영수증 `submission_id`/revision이 계획과 다르면 적용 중단.
 - MSI와 NVIDIA의 새 ID에 예상 밖의 활성 Record/Draft/게시 이력이 생겼으면 적용 중단.
-- SKU/옵션 손실 검사를 한다: Fractal Terra 3색 SKU와 5개 현재 구성, A4-H2O X5/A5 두 SKU, Phanteks T30-120 단품/3팩 및 3개 모드.
+- SKU/옵션 손실 검사를 한다: Fractal Terra 3색 SKU와 5개 대표 구성, A4-H2O X3/A3(PCIe 3.0)·X4/A4(PCIe 4.0)·X5/A5(PCIe 5.0) 총 6개 SKU, Phanteks T30-120 단품/3팩 및 3개 모드.
 - 사양 충돌 검사를 한다: NVIDIA RTX A4000의 위키 `board_power=160 W`는 공식 제품 페이지 및 NVIDIA 공식 데이터시트 **모두 140 W**인 것과 다르므로 별도 revision-guarded Wiki 수정 필요. 160 W를 새 Record에 복사하지 않는다.
 - 기존 게시 ID 재사용을 선택한 5건도 **Record 이전 전에는** 제목 기준 조회가 `ambiguous`일 수 있다. 계획만으로 서버 상태가 해결됐다고 보고하지 않는다.
 
@@ -82,7 +91,7 @@ python -m app.plugin.identity_migration \
 - 각 과거 ID로 조회 시 동일 canonical ID에 도달하고 게시 영수증 원본 ID/revision은 보존.
 - 동일 마이그레이션 재실행 시 무변경(idempotent).
 - 중간에 새 Record/세 번째 ID/새 Draft/실패한 hash/달라진 Wiki revision/미완료 게시 시도가 있으면 트랜잭션 중단.
-- SKU, revisions, configurations, sources, source_conflicts가 손실되지 않음.
+- SKU 수량/옵션과 조건별 수치, `revisions`, `configurations`, `sources`와 원본 `applies_to`, `source_conflicts`, `unmapped_facts`, 과거 `aliases`가 손실되지 않음.
 - 서로 다른 공식 모델/하드웨어 리비전으로의 잘못된 alias 생성 거부.
 - 위키 쓰기와 이미지 업로드가 마이그레이션 과정에서 발생하지 않음.
 

@@ -172,11 +172,12 @@
         "revisions": []
       },
       "approved_field_overrides": {
-        "form_factor": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+        "form_factor": "Same mini-ITX identity; live projection adds the 170 x 170 mm dimensional condition without changing its form-factor value. Reference: https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
-        "Verify official facts, source scope and equivalent configurations before approving."
+        "Verify official facts, source scope and equivalent configurations before approving.",
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
       ],
       "diff_fields": [
         "form_factor"
@@ -206,7 +207,16 @@
           "Review source scope of remaining technical fields before operator acceptance"
         ],
         "reviewed_all_fields": false
-      }
+      },
+      "field_review": [
+        {
+          "field": "form_factor",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/",
+          "reason": "Same mini-ITX identity; live projection adds the 170 x 170 mm dimensional condition without changing its form-factor value.",
+          "requires_wiki_correction": false
+        }
+      ]
     },
     {
       "queue_index": 175,
@@ -796,15 +806,16 @@
         "revisions": []
       },
       "approved_field_overrides": {
-        "dimensions": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "volume": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "pcie_slots": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "radiator_support": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+        "dimensions": "Identical W153 x D343 x H218 numerical axes; merged value explicitly records manufacturer units in mm. Reference: https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf",
+        "volume": "Identical manufacturer-stated volume 10.4; merged value adds L unit and does not change the quantity. Reference: https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf",
+        "pcie_slots": "Fractal official sheet specifies 3 expansion slots in max-GPU configuration and 2 in max-CPU-cooler configuration; merged value preserves 2 with a scoped note for 3. Reference: https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf",
+        "radiator_support": "Both sources specify side 120 mm radiator support; Fractal support states GPU length drops to 200 mm with that radiator, preserved as conditional clearance. Reference: https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
         "Verify official facts, source scope and equivalent configurations before approving.",
-        "Duplicate legacy extreme configurations now map to their matching source-backed live names, with numeric values preserved. Five representative configurations remain."
+        "Duplicate legacy extreme configurations now map to their matching source-backed live names, with numeric values preserved. Five representative configurations remain.",
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
       ],
       "diff_fields": [
         "dimensions",
@@ -902,7 +913,37 @@
           "Confirm public infobox presentation should show representative configurations rather than all 14 position-height combinations"
         ],
         "reviewed_all_fields": false
-      }
+      },
+      "field_review": [
+        {
+          "field": "dimensions",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf",
+          "reason": "Identical W153 x D343 x H218 numerical axes; merged value explicitly records manufacturer units in mm.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "volume",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf",
+          "reason": "Identical manufacturer-stated volume 10.4; merged value adds L unit and does not change the quantity.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "pcie_slots",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf",
+          "reason": "Fractal official sheet specifies 3 expansion slots in max-GPU configuration and 2 in max-CPU-cooler configuration; merged value preserves 2 with a scoped note for 3.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "radiator_support",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://support.fractal-design.com/support/solutions/articles/4000194849-terra-cpu-cooler-gpu-support",
+          "reason": "Both sources specify side 120 mm radiator support; Fractal support states GPU length drops to 200 mm with that radiator, preserved as conditional clearance.",
+          "requires_wiki_correction": false
+        }
+      ]
     },
     {
       "queue_index": 245,
@@ -1208,12 +1249,13 @@
         "revisions": []
       },
       "approved_field_overrides": {
-        "pcie_slots": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+        "pcie_slots": "Both records give four expansion slots; merged value adds the documented slots unit but leaves the number 4 unchanged. Reference: https://lian-li.com/product/a3-matx/"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
         "Verify official facts, source scope and equivalent configurations before approving.",
-        "Official model table distinguishes A3-mATX base (Black, White), A3-mATX Wood Edition and A3-mATX Glass Edition. Only base steel edition color SKUs included; other editions must not inherit base steel material without scope review."
+        "Official model table distinguishes A3-mATX base (Black, White), A3-mATX Wood Edition and A3-mATX Glass Edition. Only base steel edition color SKUs included; other editions must not inherit base steel material without scope review.",
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
       ],
       "diff_fields": [
         "pcie_slots"
@@ -1245,7 +1287,16 @@
           "Determine whether Wood Edition and Glass Edition should have separate version pages versus scoped SKU options; do not inherit base steel material"
         ],
         "reviewed_all_fields": false
-      }
+      },
+      "field_review": [
+        {
+          "field": "pcie_slots",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://lian-li.com/product/a3-matx/",
+          "reason": "Both records give four expansion slots; merged value adds the documented slots unit but leaves the number 4 unchanged.",
+          "requires_wiki_correction": false
+        }
+      ]
     },
     {
       "queue_index": 246,
@@ -1626,15 +1677,16 @@
         "revisions": []
       },
       "approved_field_overrides": {
-        "dimensions": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "volume": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "material": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "radiator_support": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+        "dimensions": "Original and live both state D326 x W140 x H244 mm; keeping the manufacturer's value_origin metadata is not a dimensional change. Reference: https://lian-li.com/product/a4h2o/",
+        "volume": "Original and live both state 11 L; retaining manufacturer_stated provenance is not a change in case capacity. Reference: https://lian-li.com/product/a4h2o/",
+        "material": "English Aluminum exterior / SPCC steel interior is equivalent to the live Korean exterior aluminum / interior SPCC steel labels; no material substitutions. Reference: https://lian-li.com/product/a4h2o/",
+        "radiator_support": "English and Korean phrasings both specify top 240 mm radiator with combined radiator and fans <=55 mm; formatting only. Reference: https://lian-li.com/product/a4h2o/"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
         "Verify official facts, source scope and equivalent configurations before approving.",
-        "Four historical PCIe 3.0/4.0 bundle SKUs added from authorized distributor specifications; two existing PCIe 5.0 SKUs unchanged. No new hardware revision inferred."
+        "Four historical PCIe 3.0/4.0 bundle SKUs added from authorized distributor specifications; two existing PCIe 5.0 SKUs unchanged. No new hardware revision inferred.",
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
       ],
       "diff_fields": [
         "dimensions",
@@ -1668,7 +1720,37 @@
           "Confirm historic riser bundles share case chassis dimensions/material; keep riser generation scoped to SKU, not an assumed distinct hardware revision."
         ],
         "reviewed_all_fields": false
-      }
+      },
+      "field_review": [
+        {
+          "field": "dimensions",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://lian-li.com/product/a4h2o/",
+          "reason": "Original and live both state D326 x W140 x H244 mm; keeping the manufacturer's value_origin metadata is not a dimensional change.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "volume",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://lian-li.com/product/a4h2o/",
+          "reason": "Original and live both state 11 L; retaining manufacturer_stated provenance is not a change in case capacity.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "material",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://lian-li.com/product/a4h2o/",
+          "reason": "English Aluminum exterior / SPCC steel interior is equivalent to the live Korean exterior aluminum / interior SPCC steel labels; no material substitutions.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "radiator_support",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://lian-li.com/product/a4h2o/",
+          "reason": "English and Korean phrasings both specify top 240 mm radiator with combined radiator and fans <=55 mm; formatting only.",
+          "requires_wiki_correction": false
+        }
+      ]
     },
     {
       "queue_index": 257,
@@ -1897,13 +1979,14 @@
         "revisions": []
       },
       "approved_field_overrides": {
-        "form_factor": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "vrm": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "m2_slots": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+        "form_factor": "mini-ITX is unchanged; manufacturer official board-size specification 170x170 mm has been added as a scoped condition. Reference: https://www.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+        "vrm": "MSI explicitly specifies direct 8+2+1 stages with Vcore 8x90A SPS; merged Korean text only translates the same manufacturer information. Reference: https://www.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/",
+        "m2_slots": "The live projection is abbreviated; merged record retains original M.2_1 PCIe 5.0 x4 for Ryzen 7000/9000, PCIe 4.0 x4 for Ryzen 8000 and chipset M.2_2 PCIe 4.0 x4 with 2280 dimensions. Reference: https://www.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
-        "Verify official facts, source scope and equivalent configurations before approving."
+        "Verify official facts, source scope and equivalent configurations before approving.",
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
       ],
       "diff_fields": [
         "form_factor",
@@ -1934,7 +2017,30 @@
           "Confirm power-stage detail and CPU-generation lane dependencies are preserved in conditional data, not described unconditionally"
         ],
         "reviewed_all_fields": false
-      }
+      },
+      "field_review": [
+        {
+          "field": "form_factor",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+          "reason": "mini-ITX is unchanged; manufacturer official board-size specification 170x170 mm has been added as a scoped condition.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "vrm",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/",
+          "reason": "MSI explicitly specifies direct 8+2+1 stages with Vcore 8x90A SPS; merged Korean text only translates the same manufacturer information.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "m2_slots",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+          "reason": "The live projection is abbreviated; merged record retains original M.2_1 PCIe 5.0 x4 for Ryzen 7000/9000, PCIe 4.0 x4 for Ryzen 8000 and chipset M.2_2 PCIe 4.0 x4 with 2280 dimensions.",
+          "requires_wiki_correction": false
+        }
+      ]
     },
     {
       "queue_index": 261,
@@ -2393,21 +2499,22 @@
         "revisions": []
       },
       "approved_field_overrides": {
-        "chipset_vendor": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "chipset": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "cores": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "memory_type": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "memory_size": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "memory_bus": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "interface": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "length": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "height": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "slot_width": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "board_power": "NVIDIA official product page and two manufacturer datasheets specify 140W, whereas current wiki says 160W."
+        "chipset_vendor": "Vendor NVIDIA is identical; manufacturer_stated provenance was retained. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "chipset": "NVIDIA RTX A4000 Ampere is identical in both; manufacturer_stated provenance was retained. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "cores": "6144 CUDA cores matches existing wiki and official specification; merged version retains core-type distinction and manufacturer provenance. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "memory_type": "NVIDIA official page states 16GB GDDR6 with ECC, so original GDDR6 ECC is more precise than live GDDR6-only. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "memory_size": "Both entries state 16 GB; only manufacturer provenance was added. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "memory_bus": "Both records state 256-bit bus; manufacturer provenance was retained. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "interface": "PCI Express 4.0 x16 and PCIe 4.0 x16 are synonymous labels for the identical interface. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "length": "NVIDIA official physical length is 9.5 inches (241.3 mm); preserve that exact manufacturer-compatible dimension with partner SKU conditions. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "height": "NVIDIA official height 4.4 inches (111.76 mm), recorded to one decimal 111.8 mm; retained explicit source scope. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "slot_width": "Both records specify a single full-height slot; merged field adds manufacturer wording and full-height clarification. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "board_power": "Official NVIDIA product page lists Max Power Consumption 140 W and two NVIDIA datasheets also show 140 W; current wiki says 160 W. Keep 140 W as corrected manufacturer-sourced value pending separate revision-guarded wiki edit. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
-        "Verify official facts, source scope and equivalent configurations before approving."
+        "Verify official facts, source scope and equivalent configurations before approving.",
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
       ],
       "diff_fields": [
         "chipset_vendor",
@@ -2453,7 +2560,86 @@
           "Do not assert listed third-party physical dimensions for every board partner without scope"
         ],
         "reviewed_all_fields": false
-      }
+      },
+      "field_review": [
+        {
+          "field": "chipset_vendor",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "Vendor NVIDIA is identical; manufacturer_stated provenance was retained.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "chipset",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "NVIDIA RTX A4000 Ampere is identical in both; manufacturer_stated provenance was retained.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "cores",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "6144 CUDA cores matches existing wiki and official specification; merged version retains core-type distinction and manufacturer provenance.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "memory_type",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "NVIDIA official page states 16GB GDDR6 with ECC, so original GDDR6 ECC is more precise than live GDDR6-only.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "memory_size",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "Both entries state 16 GB; only manufacturer provenance was added.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "memory_bus",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "Both records state 256-bit bus; manufacturer provenance was retained.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "interface",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "PCI Express 4.0 x16 and PCIe 4.0 x16 are synonymous labels for the identical interface.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "length",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "NVIDIA official physical length is 9.5 inches (241.3 mm); preserve that exact manufacturer-compatible dimension with partner SKU conditions.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "height",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "NVIDIA official height 4.4 inches (111.76 mm), recorded to one decimal 111.8 mm; retained explicit source scope.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "slot_width",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "Both records specify a single full-height slot; merged field adds manufacturer wording and full-height clarification.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "board_power",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+          "reason": "Official NVIDIA product page lists Max Power Consumption 140 W and two NVIDIA datasheets also show 140 W; current wiki says 160 W. Keep 140 W as corrected manufacturer-sourced value pending separate revision-guarded wiki edit.",
+          "requires_wiki_correction": true
+        }
+      ]
     },
     {
       "queue_index": 269,
@@ -2819,18 +3005,19 @@
         "revisions": []
       },
       "approved_field_overrides": {
-        "size": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "speed_modes": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "max_airflow": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "max_pressure": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "max_noise": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "rgb": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "daisy_chain": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting.",
-        "warranty": "Candidate preserves detailed model-specific conditions/units or display wording; require independent official-source review before accepting."
+        "size": "120 mm fan-frame width agrees with live wiki; merged condition explains square frame is 120 x 120 mm while thickness is separately 30 mm. Reference: https://phanteks.com/product/t30-120/",
+        "speed_modes": "Official Hybrid/Performance/Advanced maximum speeds are 1200/2000/3000 RPM; merged condition preserves tolerance and 0-RPM Hybrid threshold. Reference: https://phanteks.com/product/t30-120/",
+        "max_airflow": "Manufacturer mode-wise flow 40.3/67.0/100.9 CFM equals live numbers; merged values label mode for each number. Reference: https://phanteks.com/product/t30-120/",
+        "max_pressure": "Manufacturer mode-wise pressure 1.27/3.30/7.37 mmH2O equals live numbers; merged values label mode for each number. Reference: https://phanteks.com/product/t30-120/",
+        "max_noise": "Manufacturer mode-wise noise 9.8/27.3/39.7 dBA equals live numbers; merged values label mode for each number. Reference: https://phanteks.com/product/t30-120/",
+        "rgb": "Official T30-120 specification has no D-RGB connector; false is unchanged and the merged condition cites that exclusion. Reference: https://phanteks.com/product/t30-120/",
+        "daisy_chain": "Official connector is 4-pin PWM daisy-chain; more precise original wording is retained over unqualified daisy-chain. Reference: https://phanteks.com/product/t30-120/",
+        "warranty": "Official T30-120 single/triple packs each specify 6 years; original region-not-specified qualifier is preserved. Reference: https://phanteks.com/product/t30-120/"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
-        "Verify official facts, source scope and equivalent configurations before approving."
+        "Verify official facts, source scope and equivalent configurations before approving.",
+        "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration."
       ],
       "diff_fields": [
         "size",
@@ -2865,7 +3052,65 @@
           "Maintain mode-specific values rather than flattening all max values into a single fan configuration"
         ],
         "reviewed_all_fields": false
-      }
+      },
+      "field_review": [
+        {
+          "field": "size",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://phanteks.com/product/t30-120/",
+          "reason": "120 mm fan-frame width agrees with live wiki; merged condition explains square frame is 120 x 120 mm while thickness is separately 30 mm.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "speed_modes",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://phanteks.com/product/t30-120/",
+          "reason": "Official Hybrid/Performance/Advanced maximum speeds are 1200/2000/3000 RPM; merged condition preserves tolerance and 0-RPM Hybrid threshold.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "max_airflow",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://phanteks.com/product/t30-120/",
+          "reason": "Manufacturer mode-wise flow 40.3/67.0/100.9 CFM equals live numbers; merged values label mode for each number.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "max_pressure",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://phanteks.com/product/t30-120/",
+          "reason": "Manufacturer mode-wise pressure 1.27/3.30/7.37 mmH2O equals live numbers; merged values label mode for each number.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "max_noise",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://phanteks.com/product/t30-120/",
+          "reason": "Manufacturer mode-wise noise 9.8/27.3/39.7 dBA equals live numbers; merged values label mode for each number.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "rgb",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://phanteks.com/product/t30-120/",
+          "reason": "Official T30-120 specification has no D-RGB connector; false is unchanged and the merged condition cites that exclusion.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "daisy_chain",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://phanteks.com/product/t30-120/",
+          "reason": "Official connector is 4-pin PWM daisy-chain; more precise original wording is retained over unqualified daisy-chain.",
+          "requires_wiki_correction": false
+        },
+        {
+          "field": "warranty",
+          "review_status": "documented_against_official_source",
+          "source_url": "https://phanteks.com/product/t30-120/",
+          "reason": "Official T30-120 single/triple packs each specify 6 years; original region-not-specified qualifier is preserved.",
+          "requires_wiki_correction": false
+        }
+      ]
     }
   ],
   "source_review_summary": {
@@ -2891,6 +3136,12 @@
       "total": 6,
       "authorized_distributor": "https://dirac.co.jp/a4h2o/",
       "hardware_revision_assigned": false
+    },
+    "field_difference_evidence": {
+      "reviewed_cases": 7,
+      "source_grounded_field_differences": 32,
+      "unresolved_value_discrepancy": "RTX A4000 board_power 140W manufacturer versus 160W live wiki",
+      "review_status_transition": "none; all pending official fact review before copy migration"
     }
   }
 }

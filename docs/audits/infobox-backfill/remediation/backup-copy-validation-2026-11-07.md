@@ -1,5 +1,7 @@
 # PR #50 — 운영 SQLite 사본 7건 최종 검증 (2026-11-07)
 
+후속 운영 적용 완료: [2026-11-07 운영 결과](production-migration-2026-11-07.md). 아래는 해당 검증/편집 결정 시점의 기록이며, 운영 DB 적용 여부는 후속 보고서를 기준으로 한다. 공개 Wiki 편집·게시는 수행하지 않았다.
+
 검증 코드: `4d603603fd1d490ac1203d3c5348965f339c700b`. 최초 확인한 GitHub HEAD는 `04257091dc596315880473e6d684e16d3667cb1c`였다. 작업 브랜치는 `feat/canonical-product-id-alias-migration`, PR 대상은 `docs/infobox-remediation-2026-11`이다.
 
 판정: 운영 데이터 사본 검증 PASS. 운영 적용은 BLOCKED(별도 승인 및 전체 DB 쓰기 중단 필요). 운영 DB 교체·서버 배포·Wiki 게시·PR 병합은 NOT EXECUTED.

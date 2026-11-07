@@ -396,12 +396,8 @@ def test_historical_non_product_note_extraction_requires_immutable_backup():
             "evidence_destination": "immutable_original_record_snapshot",
         }
     }
-    identity_migration._preserve_facts(
-        before, after, {}, "stored", unmapped_extractions=extraction
-    )
-    after["unmapped_facts"].append(
-        {"name": "wiki_identity_note", "value": "Revision 999"}
-    )
+    identity_migration._preserve_facts(before, after, {}, "stored", unmapped_extractions=extraction)
+    after["unmapped_facts"].append({"name": "wiki_identity_note", "value": "Revision 999"})
     with pytest.raises(ValueError, match="unmapped_fact_changed_instead_of_extracted"):
         identity_migration._preserve_facts(
             before, after, {}, "stored", unmapped_extractions=extraction
@@ -444,13 +440,9 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
         entry.get("name") == "wiki_identity_note"
         for entry in nvidia["merged_record"]["unmapped_facts"]
     )
-    assert nvidia["historical_evidence_note"]["original_entry"]["name"] == (
-        "wiki_identity_note"
-    )
+    assert nvidia["historical_evidence_note"]["original_entry"]["name"] == ("wiki_identity_note")
     assert (
-        nvidia["approved_unmapped_fact_extractions"]["wiki_identity_note"][
-            "evidence_destination"
-        ]
+        nvidia["approved_unmapped_fact_extractions"]["wiki_identity_note"]["evidence_destination"]
         == "immutable_original_record_snapshot"
     )
 

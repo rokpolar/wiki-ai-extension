@@ -37,7 +37,6 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: python ../scripts/check-product-projection.py
       - run: ruff check .
-      - run: ruff format --diff app/cli/infobox_inventory.py tests/test_infobox_inventory.py || true
       - run: ruff format --check .
       - run: pytest -q
 

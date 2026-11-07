@@ -361,7 +361,11 @@ def test_all_seven_real_candidates_preserve_live_projection_without_approval():
         269,
     }
     for entry in entries:
-        assert entry["review_status"] == "pending_official_fact_review"
+        assert entry["review_status"] == (
+            "blocked_official_source_conflict"
+            if entry["queue_index"] == 261
+            else "pending_official_fact_review"
+        )
         record = deepcopy(entry["merged_record"])
         outcome = identity_migration.normalize_record(record)
         assert outcome["ok"], (entry["queue_index"], outcome["errors"])
@@ -416,14 +420,16 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
     )
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["field_review_completion"]["coverage"] == {
-        "fields": 69,
-        "differences": 32,
+        "fields": 68,
+        "differences": 31,
         "unchanged": 22,
         "candidateOnly": 15,
         "knownExclusive": 9,
         "explicitUnknown": 6,
         "unmapped": 13,
         "historical_extractions": 1,
+        "conflicting_and_not_asserted": 1,
+        "evidence_items_total": 69,
     }
     for item in data["items"]:
         keys = set(item["merged_record"]["fields"])
@@ -434,7 +440,11 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
         )
         assert counted == keys
         assert item["field_coverage"]["all_accounted_for"]
-        assert item["review_status"] == "pending_official_fact_review"
+        assert item["review_status"] == (
+            "blocked_official_source_conflict"
+            if item["queue_index"] == 261
+            else "pending_official_fact_review"
+        )
     nvidia = next(item for item in data["items"] if item["queue_index"] == 261)
     assert not any(
         entry.get("name") == "wiki_identity_note"
@@ -445,6 +455,35 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
         nvidia["approved_unmapped_fact_extractions"]["wiki_identity_note"]["evidence_destination"]
         == "immutable_original_record_snapshot"
     )
+
+
+def test_disputed_official_value_is_preserved_without_asserting_one_number():
+    path = (
+        Path(__file__).resolve().parents[2]
+        / "docs"
+        / "audits"
+        / "infobox-backfill"
+        / "remediation"
+        / "canonical-merged-record-candidates.json"
+    )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    candidate = next(item for item in data["items"] if item["queue_index"] == 261)
+    merged = candidate["merged_record"]
+    outcome = identity_migration.normalize_record(deepcopy(merged))
+    assert outcome["ok"]
+    assert "board_power" not in outcome["normalized_record"]["fields"]
+    conflict = outcome["normalized_record"]["source_conflicts"][0]
+    assert conflict["field"] == "fields.board_power"
+    assert conflict["severity"] == "optional"
+    assert {alternative["value"] for alternative in conflict["alternatives"]} == {140, 160}
+    assert any(warning["code"] == "optional_spec_conflict" for warning in outcome["warnings"])
+    for alternative in conflict["alternatives"]:
+        original = {"fields": {"board_power": alternative}, "sources": []}
+        identity_migration._preserve_facts(original, merged, {}, "stored")
+        unreviewed = deepcopy(merged)
+        unreviewed["source_conflicts"][0]["alternatives"] = [alternative]
+        with pytest.raises(ValueError, match="data_loss:stored:fields.board_power"):
+            identity_migration._preserve_facts(original, unreviewed, {}, "stored")
 
 
 def test_copy_migration_does_not_modify_original(tmp_path):

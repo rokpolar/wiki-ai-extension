@@ -3,7 +3,7 @@
 - 실행 시각: **2026-11-07 23:54~23:55 KST** (UTC `14:54:56~14:55:04`)
 - 실행 경로: SFFWiki MCP `audit_wiki_pages` (limit=50, offset=0/50/100/150/200/250/300; 350에서 0건 확인)
 - 모드: **AUDIT_ONLY / writes=none**
-- 연계 작업: 기존 345개 문서 전수조사·14개 투영 누락 대상 및 [인포박스 inventory 기능](../../../../infobox-inventory.md)
+- 연계 작업: 기존 345개 문서 전수조사·14개 투영 누락 대상 및 [인포박스 inventory 기능](../../../infobox-inventory.md)
 - 주의: 이 검사는 `audit_wiki_pages` 기반 **구조·품질 감사**다. PR #48에서 구현한 `infobox_inventory` CLI의 `embeddedin` 전수 열거 및 `wiki_record.read` 판정은 아직 이 운영 스냅샷에 실행되지 않았다. 두 도구의 모집단과 판정값을 혼동하지 않는다.
 
 ## 전체 재감사

@@ -1,0 +1,293 @@
+{
+  "schema": "sffwiki.canonical-product-id-plan.v1",
+  "created_on": "2026-11-07",
+  "repository": "rokpolar/wiki-ai-extension",
+  "branch": "docs/infobox-remediation-2026-11",
+  "mode": "STAGED_ONLY",
+  "policy": {
+    "format": "category:identity_key(official_manufacturer):identity_key(official_model)",
+    "identity_key": "Unicode NFKC casefold; discard spaces/hyphens/formatting, retain model-defining numbers and version tokens",
+    "display_name": "official manufacturer + official model, not slug",
+    "variants": "Color/package/riser options belong to skus unless a distinct official hardware revision justifies separate model",
+    "historical_ids": "Never rewrite or delete published submission receipts. Alias all historical IDs to chosen canonical ID.",
+    "records": "Snapshot existing raw Record and record_hash, then merge independently verified live facts and saved Record facts, not last-write-wins.",
+    "visibility": "Never create duplicate wiki pages for an ID rename; prefer existing title and optional reviewed rename/redirect later.",
+    "rollback": "Preserve dated pre-migration snapshot, reversible alias mapping, and exact revision/hash guards",
+    "no_automatic_db_write": true,
+    "no_automatic_wiki_write": true
+  },
+  "verification": {
+    "source_queue_completed": 302,
+    "cases": 7,
+    "retain_published_id": 5,
+    "new_official_model_id": 2,
+    "preflight_conflicts": 7,
+    "all_expected_revisions_confirmed": true,
+    "new_ids_not_started_confirmed": [
+      "motherboard:msi:mpgb850iedgetiwifi",
+      "gpu:nvidia:rtxa4000"
+    ],
+    "manufacturer_checks": [
+      {
+        "kind": "MSI",
+        "url": "https://www.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification",
+        "official_model": "MPG B850I EDGE TI WIFI"
+      },
+      {
+        "kind": "NVIDIA",
+        "url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+        "official_model": "NVIDIA RTX A4000",
+        "board_power_watts": 140
+      },
+      {
+        "kind": "NVIDIA",
+        "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+        "board_power_watts": 140
+      },
+      {
+        "kind": "NVIDIA",
+        "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf",
+        "board_power_watts": 140
+      }
+    ]
+  },
+  "mappings": [
+    {
+      "queue_index": 140,
+      "category": "motherboard",
+      "manufacturer": "ASUS",
+      "official_model": "ROG STRIX Z890-I GAMING WIFI",
+      "canonical_product_id": "motherboard:asus:rogstrixz890igamingwifi",
+      "display_name": "ASUS ROG STRIX Z890-I GAMING WIFI",
+      "current_page_title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+      "expected_wiki_revision_id": 594,
+      "mapping_policy": "retain_existing_publication_id",
+      "existing_record_id": "motherboard:asus:rog-strix-z890-i-gaming-wifi",
+      "existing_record_hash": "fc811fa2e882984f0c7d4cd3ec315e029f6301c1e455aa187fb1fd0521ee1cd4",
+      "previous_publication_id": "motherboard:asus:rogstrixz890igamingwifi",
+      "previous_submission_id": "sub_2921c6f72d0240d3",
+      "previous_publication_revision_id": 594,
+      "historical_ids": [
+        "motherboard:asus:rog-strix-z890-i-gaming-wifi",
+        "motherboard:asus:rogstrixz890igamingwifi"
+      ],
+      "historical_preservation": "alias_entries_and_immutable_publication_receipts",
+      "source_merge_requirements": [
+        "Preserve 2 DDR5 slots/128 GB from stored Record",
+        "Preserve VRM and M.2 information from published projection"
+      ],
+      "canonical_choice_status": "approved_by_user_for_staging",
+      "data_migration_status": "not_executed",
+      "wiki_update_status": "not_executed",
+      "record_written": false,
+      "publication_written": false
+    },
+    {
+      "queue_index": 175,
+      "category": "case",
+      "manufacturer": "Fractal Design",
+      "official_model": "Terra",
+      "canonical_product_id": "case:fractaldesign:terra",
+      "display_name": "Fractal Design Terra",
+      "current_page_title": "Fractal Terra",
+      "expected_wiki_revision_id": 817,
+      "mapping_policy": "retain_existing_publication_id",
+      "existing_record_id": "fractal-design-terra",
+      "existing_record_hash": "e3cc1b5a7508e1b0e72043f02fba965119a3523122b860071969fd60691c38dc",
+      "previous_publication_id": "case:fractaldesign:terra",
+      "previous_submission_id": "sub_7abb2eb97fea4a49",
+      "previous_publication_revision_id": 817,
+      "historical_ids": [
+        "fractal-design-terra",
+        "case:fractaldesign:terra"
+      ],
+      "historical_preservation": "alias_entries_and_immutable_publication_receipts",
+      "source_merge_requirements": [
+        "Retain the 5 live GPU/CPU clearance configurations",
+        "Record Graphite/Silver/Jade SKU variants and supporting manufacturer URLs",
+        "Keep Fractal Terra as title alias until redirects are reviewed"
+      ],
+      "canonical_choice_status": "approved_by_user_for_staging",
+      "data_migration_status": "not_executed",
+      "wiki_update_status": "not_executed",
+      "record_written": false,
+      "publication_written": false
+    },
+    {
+      "queue_index": 245,
+      "category": "case",
+      "manufacturer": "LIAN LI",
+      "official_model": "A3-mATX",
+      "canonical_product_id": "case:lianli:a3matx",
+      "display_name": "LIAN LI A3-mATX",
+      "current_page_title": "LIAN LI A3-mATX",
+      "expected_wiki_revision_id": 812,
+      "mapping_policy": "retain_existing_publication_id",
+      "existing_record_id": "case:lian-li:a3-matx",
+      "existing_record_hash": "a682ad4c53d065341a3188becb0513347fc92a56f431a2ad7d0bef31bc23bf20",
+      "previous_publication_id": "case:lianli:a3matx",
+      "previous_submission_id": "sub_1b4d4cf6e35a4d14",
+      "previous_publication_revision_id": 812,
+      "historical_ids": [
+        "case:lian-li:a3-matx",
+        "case:lianli:a3matx"
+      ],
+      "historical_preservation": "alias_entries_and_immutable_publication_receipts",
+      "source_merge_requirements": [
+        "Keep the published dimensions, materials, and 3 installation conditions",
+        "Retain source metadata and previously verified record fields"
+      ],
+      "canonical_choice_status": "approved_by_user_for_staging",
+      "data_migration_status": "not_executed",
+      "wiki_update_status": "not_executed",
+      "record_written": false,
+      "publication_written": false
+    },
+    {
+      "queue_index": 246,
+      "category": "case",
+      "manufacturer": "LIAN LI",
+      "official_model": "A4-H2O",
+      "canonical_product_id": "case:lianli:a4h2o",
+      "display_name": "LIAN LI A4-H2O",
+      "current_page_title": "LIAN LI A4-H2O",
+      "expected_wiki_revision_id": 814,
+      "mapping_policy": "retain_existing_publication_id",
+      "existing_record_id": "case:lian-li:a4-h2o",
+      "existing_record_hash": "f246582632288003b5484915d9af736b7bc3dbdfc3544456809fce8cd619d68a",
+      "previous_publication_id": "case:lianli:a4h2o",
+      "previous_submission_id": "sub_6450d9b94eb74d79",
+      "previous_publication_revision_id": 814,
+      "historical_ids": [
+        "case:lian-li:a4-h2o",
+        "case:lianli:a4h2o"
+      ],
+      "historical_preservation": "alias_entries_and_immutable_publication_receipts",
+      "source_merge_requirements": [
+        "Retain X5/A5 PCIe 5.0 riser SKU options from the saved Record",
+        "Keep published layout and clearance facts",
+        "Review PCIe 4.0 versus 5.0 option/revision scopes"
+      ],
+      "canonical_choice_status": "approved_by_user_for_staging",
+      "data_migration_status": "not_executed",
+      "wiki_update_status": "not_executed",
+      "record_written": false,
+      "publication_written": false
+    },
+    {
+      "queue_index": 257,
+      "category": "motherboard",
+      "manufacturer": "MSI",
+      "official_model": "MPG B850I EDGE TI WIFI",
+      "canonical_product_id": "motherboard:msi:mpgb850iedgetiwifi",
+      "display_name": "MSI MPG B850I EDGE TI WIFI",
+      "current_page_title": "MSI MPG B850I 엣지 TI WIFI",
+      "expected_wiki_revision_id": 595,
+      "mapping_policy": "create_fresh_official_model_id",
+      "existing_record_id": "motherboard:msi:mpg-b850i-edge-ti-wifi",
+      "existing_record_hash": "1f9e2edf740d246c109ed181d0db2f71417d09d8d930710622fc063bafb6488d",
+      "previous_publication_id": "motherboard:msi:mpgb850i엣지tiwifi",
+      "previous_submission_id": "sub_2c2e576fb0eb4020",
+      "previous_publication_revision_id": 595,
+      "historical_ids": [
+        "motherboard:msi:mpg-b850i-edge-ti-wifi",
+        "motherboard:msi:mpgb850i엣지tiwifi"
+      ],
+      "historical_preservation": "alias_entries_and_immutable_publication_receipts",
+      "source_merge_requirements": [
+        "Use official English model in identity; retain Korean title as alias",
+        "Preserve Ryzen-series-specific PCIe/M.2 restrictions and 128 GB memory capacity",
+        "Check page-title rename before creating a redirect"
+      ],
+      "canonical_choice_status": "approved_by_user_for_staging",
+      "data_migration_status": "not_executed",
+      "wiki_update_status": "not_executed",
+      "record_written": false,
+      "publication_written": false
+    },
+    {
+      "queue_index": 261,
+      "category": "gpu",
+      "manufacturer": "NVIDIA",
+      "official_model": "RTX A4000",
+      "canonical_product_id": "gpu:nvidia:rtxa4000",
+      "display_name": "NVIDIA RTX A4000",
+      "current_page_title": "NVIDIA RTX A4000 D6 16GB",
+      "expected_wiki_revision_id": 821,
+      "mapping_policy": "create_fresh_official_model_id",
+      "existing_record_id": "gpu:nvidia:rtx-a4000-16gb",
+      "existing_record_hash": "307aa57e63a5091b5518ecff20f4da43a6abadc756c36c4f6ee649e2bd977d97",
+      "previous_publication_id": "gpu:nvidia:rtxa4000d616gb",
+      "previous_submission_id": "sub_7c851b63476c42d3",
+      "previous_publication_revision_id": 821,
+      "historical_ids": [
+        "gpu:nvidia:rtx-a4000-16gb",
+        "gpu:nvidia:rtxa4000d616gb"
+      ],
+      "historical_preservation": "alias_entries_and_immutable_publication_receipts",
+      "source_merge_requirements": [
+        "Official NVIDIA page and two NVIDIA datasheets agree on Total Board Power 140 W; live wiki 160 W needs correction",
+        "Record 16 GB GDDR6 ECC and full-height single-slot information",
+        "Treat D6 16GB as display alias, not a distinct official hardware revision"
+      ],
+      "canonical_choice_status": "approved_by_user_for_staging",
+      "data_migration_status": "not_executed",
+      "wiki_update_status": "not_executed",
+      "record_written": false,
+      "publication_written": false
+    },
+    {
+      "queue_index": 269,
+      "category": "fan",
+      "manufacturer": "Phanteks",
+      "official_model": "T30-120",
+      "canonical_product_id": "fan:phanteks:t30120",
+      "display_name": "Phanteks T30-120",
+      "current_page_title": "Phanteks T30-120",
+      "expected_wiki_revision_id": 816,
+      "mapping_policy": "retain_existing_publication_id",
+      "existing_record_id": "fan:phanteks:t30-120",
+      "existing_record_hash": "dd3686d8e5d5bdcd0cb3d596e68ca2baf89c8dec92a17292767c233c36805949",
+      "previous_publication_id": "fan:phanteks:t30120",
+      "previous_submission_id": "sub_1933df8227754cdf",
+      "previous_publication_revision_id": 816,
+      "historical_ids": [
+        "fan:phanteks:t30-120",
+        "fan:phanteks:t30120"
+      ],
+      "historical_preservation": "alias_entries_and_immutable_publication_receipts",
+      "source_merge_requirements": [
+        "Keep three fan operating modes and their speed/flow/pressure limits",
+        "Preserve single-pack and 3-pack SKUs",
+        "Keep 30 mm thickness separate from 120 mm diameter"
+      ],
+      "canonical_choice_status": "approved_by_user_for_staging",
+      "data_migration_status": "not_executed",
+      "wiki_update_status": "not_executed",
+      "record_written": false,
+      "publication_written": false
+    }
+  ],
+  "image_only_revision_exception": {
+    "queue_index": 205,
+    "canonical_product_id": "cpu:intel:corei512400f",
+    "last_publication_revision_id": 386,
+    "current_wiki_revision_id": 393,
+    "explained_by": "Only one photo infobox line added after publishing. Keep original receipt and current revision distinct.",
+    "migration_required": false
+  },
+  "execution_guards": [
+    "Operator-managed backend migration required before any new canonical Record save. The active status() joins product_records with document_publications by title and would otherwise remain ambiguous.",
+    "Verify owner/account/wiki scope and both legacy record hashes, confirmed published submission, and latest MediaWiki revision immediately before any mutation.",
+    "Implement alias registry + guarded atomic transfer; block unexpected third ID, pending or uncertain publication, conflicting active record, and unreviewed source facts.",
+    "Do not mutate historical document_publications; expose canonical lookup through aliases and retain source product_id on every receipt.",
+    "After alias migration, rerun status by page title and every old/new ID; verify exactly one canonical identity, all receipts and raw backups preserved.",
+    "Reconcile NVIDIA wiki board_power 160 W to official 140 W only with an explicit reviewed wiki edit and revision guard."
+  ],
+  "operations_performed": {
+    "sffwiki_record_saves": 0,
+    "sffwiki_edits": 0,
+    "product_id_alias_db_writes": 0,
+    "github_documentation_only": true
+  }
+}

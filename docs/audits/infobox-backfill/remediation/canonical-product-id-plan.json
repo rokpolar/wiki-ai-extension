@@ -42,7 +42,7 @@
       {
         "kind": "NVIDIA",
         "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
-        "board_power_watts": 140
+        "board_power_watts": 160
       },
       {
         "kind": "NVIDIA",
@@ -62,6 +62,17 @@
         "ASUS stored Record lacks published VRM and M.2 facts.",
         "NVIDIA record retains one unsupported optional unmapped_facts field and the 140 W official correction must not copy old wiki 160 W."
       ]
+    },
+    "official_conflict": {
+      "queue_index": 261,
+      "field": "board_power",
+      "values_watts": [
+        140,
+        160
+      ],
+      "case_doc": "docs/audits/infobox-backfill/remediation/nvidia-rtx-a4000-official-power-conflict.md",
+      "status": "blocking_unresolved",
+      "do_not_assume_wiki_error": true
     }
   },
   "mappings": [
@@ -315,9 +326,9 @@
       ],
       "historical_preservation": "alias_entries_and_immutable_publication_receipts",
       "source_merge_requirements": [
-        "Official NVIDIA page and two NVIDIA datasheets agree on Total Board Power 140 W; live wiki 160 W needs correction",
-        "Record 16 GB GDDR6 ECC and full-height single-slot information",
-        "Treat D6 16GB as display alias, not a distinct official hardware revision"
+        "NVIDIA official page and gtcs21 PDF report 140 W; products/workstations official MAY22 PDF reports 160 W. Preserve both as optional source conflict without asserting board_power or editing Wiki.",
+        "Keep original recorded 140 W and current Wiki 160 W with original source IDs in immutable provenance and conflict alternatives.",
+        "Record 16 GB GDDR6 ECC and single-slot specifications; D6 16GB is title alias, not a proven hardware revision."
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
       "data_migration_status": "not_executed",
@@ -341,7 +352,8 @@
         ],
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
-      }
+      },
+      "record_write_blocker": "NVIDIA board_power 140W versus 160W unresolved across NVIDIA official documents; candidate status blocked_official_source_conflict"
     },
     {
       "queue_index": 269,
@@ -403,7 +415,7 @@
     "Implement alias registry + guarded atomic transfer; block unexpected third ID, pending or uncertain publication, conflicting active record, and unreviewed source facts.",
     "Do not mutate historical document_publications; expose canonical lookup through aliases and retain source product_id on every receipt.",
     "After alias migration, rerun status by page title and every old/new ID; verify exactly one canonical identity, all receipts and raw backups preserved.",
-    "Reconcile NVIDIA wiki board_power 160 W to official 140 W only with an explicit reviewed wiki edit and revision guard."
+    "Do not choose NVIDIA board_power or edit live wiki until NVIDIA 140W-vs-160W official-document conflict is resolved; optionally stage other six approved records on a copy only."
   ],
   "operations_performed": {
     "sffwiki_record_saves": 0,

@@ -1,5 +1,7 @@
 # NVIDIA RTX A4000 — 160 W 편집 기준 확정 및 공식 자료 차이 이력
 
+후속 운영 적용 완료: [2026-11-07 운영 결과](production-migration-2026-11-07.md). 아래는 해당 검증/편집 결정 시점의 기록이며, 운영 DB 적용 여부는 후속 보고서를 기준으로 한다. 공개 Wiki 편집·게시는 수행하지 않았다.
+
 - 확인·편집 결정일: 2026-11-07
 - 적용 대상: queue 261, 위키 문서 `NVIDIA RTX A4000 D6 16GB` (재검사 당시 revision 821).
 - Canonical Product ID: `gpu:nvidia:rtxa4000`

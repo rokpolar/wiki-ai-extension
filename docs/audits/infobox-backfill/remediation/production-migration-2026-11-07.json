@@ -1,0 +1,171 @@
+{
+  "status": "PASS",
+  "completed_at_kst": "2026-11-07T22:13:50.792271+09:00",
+  "commit": "f2ffdde9d1bd7d54168411fafbeb90735f137a30",
+  "version": "0.18.0",
+  "old_release": "/home/ubuntu/projects/wiki_ai_extension_release_3cb572fc5e2c",
+  "new_release": "/home/ubuntu/projects/wiki_ai_extension_release_f2ffdde9d1bd",
+  "backup_directory": "/var/backups/sffwiki/canonical-product-id/20261107-f2ffdde9d1bd-final-1794056550",
+  "products": [
+    {
+      "queue_index": 140,
+      "canonical_product_id": "motherboard:asus:rogstrixz890igamingwifi",
+      "revision_id": 594,
+      "legacy_snapshot_preserved": true,
+      "skus": 0,
+      "configurations": 0
+    },
+    {
+      "queue_index": 175,
+      "canonical_product_id": "case:fractaldesign:terra",
+      "revision_id": 817,
+      "legacy_snapshot_preserved": true,
+      "skus": 3,
+      "configurations": 5
+    },
+    {
+      "queue_index": 245,
+      "canonical_product_id": "case:lianli:a3matx",
+      "revision_id": 812,
+      "legacy_snapshot_preserved": true,
+      "skus": 2,
+      "configurations": 3
+    },
+    {
+      "queue_index": 246,
+      "canonical_product_id": "case:lianli:a4h2o",
+      "revision_id": 814,
+      "legacy_snapshot_preserved": true,
+      "skus": 6,
+      "configurations": 2
+    },
+    {
+      "queue_index": 257,
+      "canonical_product_id": "motherboard:msi:mpgb850iedgetiwifi",
+      "revision_id": 595,
+      "legacy_snapshot_preserved": true,
+      "skus": 0,
+      "configurations": 0
+    },
+    {
+      "queue_index": 261,
+      "canonical_product_id": "gpu:nvidia:rtxa4000",
+      "revision_id": 821,
+      "legacy_snapshot_preserved": true,
+      "skus": 0,
+      "configurations": 0
+    },
+    {
+      "queue_index": 269,
+      "canonical_product_id": "fan:phanteks:t30120",
+      "revision_id": 816,
+      "legacy_snapshot_preserved": true,
+      "skus": 2,
+      "configurations": 3
+    }
+  ],
+  "actual_running_plugin_queries": [
+    {
+      "queue_index": 140,
+      "canonical_product_id": "motherboard:asus:rogstrixz890igamingwifi",
+      "state": "record_saved"
+    },
+    {
+      "queue_index": 175,
+      "canonical_product_id": "case:fractaldesign:terra",
+      "state": "record_saved"
+    },
+    {
+      "queue_index": 245,
+      "canonical_product_id": "case:lianli:a3matx",
+      "state": "record_saved"
+    },
+    {
+      "queue_index": 246,
+      "canonical_product_id": "case:lianli:a4h2o",
+      "state": "record_saved"
+    },
+    {
+      "queue_index": 257,
+      "canonical_product_id": "motherboard:msi:mpgb850iedgetiwifi",
+      "state": "record_saved"
+    },
+    {
+      "queue_index": 261,
+      "canonical_product_id": "gpu:nvidia:rtxa4000",
+      "state": "record_saved"
+    },
+    {
+      "queue_index": 269,
+      "canonical_product_id": "fan:phanteks:t30120",
+      "state": "record_saved"
+    }
+  ],
+  "record_delta": 7,
+  "migration_delta": 7,
+  "alias_delta": 9,
+  "record_history_delta": 7,
+  "receipts_preserved": 437,
+  "unchanged_table_count_at_install": 52,
+  "image_jobs_checked": 5,
+  "nvidia": {
+    "canonical_watts": 160,
+    "legacy_and_snapshot_watts": 140,
+    "official_discrepancy_and_original_note_preserved": true
+  },
+  "integrity_check": "ok",
+  "journal_mode": "wal",
+  "post_start_counts": {
+    "product_records": 36,
+    "product_record_history": 47,
+    "product_identity_aliases": 9,
+    "product_identity_migrations": 7,
+    "document_publications": 437
+  },
+  "frozen_original_preserved": true,
+  "nginx_restored": true,
+  "api_plugin_ready": true,
+  "source_worker_pong": true,
+  "source_queue_consumed": true,
+  "wiki_revisions_unchanged_at_cutover": true,
+  "wiki_writes_executed": false,
+  "image_uploads_executed": false,
+  "public_origin_status": {
+    "/ai-extension/readyz": 200,
+    "/.well-known/oauth-authorization-server": 200,
+    "/mcp": 401,
+    "/api.php?action=query&format=json&meta=siteinfo": 200
+  },
+  "initial_worker_probe": "No reply before worker consumer was ready; subsequent ping and source queue verification passed.",
+  "schema": "sffwiki.canonical-product-id-production-execution.v1",
+  "date": "2026-11-07",
+  "pr50_merge_commit": "ba137126a9698c8286fb9f38f63a29e05ae8d8b9",
+  "production_code_ci": {
+    "run_id": 42371965414,
+    "status": "PASS",
+    "jobs_passed": 6
+  },
+  "local_backend_tests": {
+    "passed": 1559,
+    "skipped": 1,
+    "skip_reason": "optional PDF dependencies not installed"
+  },
+  "migration_regression_tests_passed": 43,
+  "initial_issues_resolved": [
+    {
+      "issue": "Nginx reload had not yet converged to 503",
+      "database_swapped": false,
+      "resolution": "Require stable 503 responses before stopping writers; original configuration restored."
+    },
+    {
+      "issue": "Verifier container did not include new backend on PYTHONPATH",
+      "database_swapped": false,
+      "resolution": "Set PYTHONPATH explicitly and verify all rows and standalone installation image offline before the next maintenance window."
+    },
+    {
+      "issue": "Initial source worker ping did not reply during startup",
+      "database_swapped": true,
+      "resolution": "Keep the new database after public reopening; retry after worker readiness and confirm pong and sources queue consumption."
+    }
+  ]
+}

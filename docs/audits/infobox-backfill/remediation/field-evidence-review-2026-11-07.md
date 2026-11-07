@@ -1,5 +1,7 @@
 # SFFWiki 정규 ID 병합 후보 — 69개 정규화 필드, NVIDIA 160 W 편집 선택
 
+후속 운영 적용 완료: [2026-11-07 운영 결과](production-migration-2026-11-07.md). 아래는 해당 검증/편집 결정 시점의 기록이며, 운영 DB 적용 여부는 후속 보고서를 기준으로 한다. 공개 Wiki 편집·게시는 수행하지 않았다.
+
 - 날짜: 2026-11-07
 - 작업 브랜치: `feat/canonical-product-id-alias-migration` / Draft PR #50
 - 범위: ID 이중 계보 7개 (queue 140, 175, 245, 246, 257, 261, 269)

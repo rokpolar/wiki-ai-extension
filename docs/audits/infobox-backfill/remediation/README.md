@@ -1,5 +1,7 @@
 # SFFWiki 정규화/Backfill 후속 작업 (Phase 1)
 
+최신 운영 상태(2026-11-07): PR #50 → remediation, PR #53 → main 병합 후 `0.18.0 / f2ffdde9…`를 실제 운영에 배포했다. 운영 SQLite에 Canonical Record 7건·마이그레이션 이력 7건·별칭 9건을 적용하고, 기존 Record/영수증 437건·비대상 테이블 52개 보존 및 실제 MCP 컨테이너 조회를 검증했다. [운영 적용 결과](production-migration-2026-11-07.md), [수치 JSON](production-migration-2026-11-07.json)을 우선한다. 아래 미실행/미승인 표기는 이전 단계의 이력이다. 공개 Wiki 편집·게시와 이미지 업로드는 0건이다.
+
 최신 검증(2026-11-07): 실제 운영 SQLite 사본에서 7개 Canonical Record/7개 마이그레이션 이력/별칭 9개 증가를 확인했다. 기존 영수증 437개와 비대상 테이블 52개가 동일하며, NVIDIA 신규 160W·기존 140W와 출처가 보존됐다. [최종 보고서](backup-copy-validation-2026-11-07.md), [검증 결과 JSON](backup-copy-validation-2026-11-07.json), [운영 교체·복구 절차](canonical-migration-runbook.md#운영-교체와-롤백--별도-승인-후-실행)를 참고한다. 아래 감사 기록은 시간순 이력이다.
 
 > **최신 결정(2026-11-07):** RTX A4000의 SFFWiki 전력 기준을 **160 W**로 선택했다. 기존 140 W 공식 자료/Legacy Record는 이력으로 보존한다. Canonical Product ID 병합 후보 **7/7건**이 격리 SQLite 사본 이전 전용으로 승인됐으며, 운영 DB/위키 쓰기 및 PR 병합은 미승인이다. 아래의 과거 "6건 승인·NVIDIA 보류" 기록은 당시 진행 이력이며 [최신 결정](#최신-결정-7건-사본-이전-승인-및-nvidia-160-w)을 우선한다.
@@ -8,11 +10,11 @@
 - 기준 전수조사: `docs/infobox-audit-2026-11` / `345/345` 문서
 - 작업 브랜치: `docs/infobox-remediation-2026-11`
 - 실행일: 2026-11-07 (Asia/Seoul)
-- 단계: `PRODUCTION_COPY_VALIDATED` (코드/사본 검증 브랜치: `feat/canonical-product-id-alias-migration`, PR #50)
+- 단계: `PRODUCTION_MIGRATED` (운영 코드: main PR #53, `f2ffdde9…`)
 - SFFWiki 실제 문서 수정/게시: **0건**
-- 운영 Product Record 생성/변경: **0건** (격리 사본에만 Canonical Record 7건 추가)
+- 운영 Product Record: Canonical 7건 추가, 기존 Legacy Record 변경·삭제 0건
 - 이미지 업로드/리다이렉트: **0건**
-- 코드와 검증 문서는 기존 PR #50에 기록함. 운영 DB 교체·배포·Wiki 게시는 미실행.
+- 코드·검증·운영 적용은 PR #50/#53과 후속 운영 결과 문서에 기록함. 운영 DB 교체·배포 완료, Wiki 게시는 미실행.
 
 ## 이번 실행에서 완료한 사항
 

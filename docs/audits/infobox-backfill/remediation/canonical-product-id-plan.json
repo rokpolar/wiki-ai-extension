@@ -3,7 +3,7 @@
   "created_on": "2026-11-07",
   "repository": "rokpolar/wiki-ai-extension",
   "branch": "docs/infobox-remediation-2026-11",
-  "mode": "STAGED_ONLY",
+  "mode": "PRODUCTION_APPLIED_WITH_LEGACY_HISTORY_PRESERVED",
   "policy": {
     "format": "category:identity_key(official_manufacturer):identity_key(official_model)",
     "identity_key": "Unicode NFKC casefold; discard spaces/hyphens/formatting, retain model-defining numbers and version tokens",
@@ -137,9 +137,9 @@
         "Preserve VRM and M.2 information from published projection"
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
-      "data_migration_status": "not_executed",
+      "data_migration_status": "applied_to_production_with_legacy_history_preserved",
       "wiki_update_status": "not_executed",
-      "record_written": false,
+      "record_written": true,
       "publication_written": false,
       "read_only_record_validation": {
         "performed_on": "2026-11-07",
@@ -158,7 +158,8 @@
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
       },
       "copy_review_status": "approved_source_evidence_only",
-      "approved_for_backup_copy": true
+      "approved_for_backup_copy": true,
+      "production_execution_report": "production-migration-2026-11-07.md"
     },
     {
       "queue_index": 175,
@@ -186,9 +187,9 @@
         "Keep Fractal Terra as title alias until redirects are reviewed"
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
-      "data_migration_status": "not_executed",
+      "data_migration_status": "applied_to_production_with_legacy_history_preserved",
       "wiki_update_status": "not_executed",
-      "record_written": false,
+      "record_written": true,
       "publication_written": false,
       "read_only_record_validation": {
         "performed_on": "2026-11-07",
@@ -204,7 +205,8 @@
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
       },
       "copy_review_status": "approved_source_evidence_only",
-      "approved_for_backup_copy": true
+      "approved_for_backup_copy": true,
+      "production_execution_report": "production-migration-2026-11-07.md"
     },
     {
       "queue_index": 245,
@@ -231,9 +233,9 @@
         "Retain source metadata and previously verified record fields"
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
-      "data_migration_status": "not_executed",
+      "data_migration_status": "applied_to_production_with_legacy_history_preserved",
       "wiki_update_status": "not_executed",
-      "record_written": false,
+      "record_written": true,
       "publication_written": false,
       "read_only_record_validation": {
         "performed_on": "2026-11-07",
@@ -256,7 +258,8 @@
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
       },
       "copy_review_status": "approved_source_evidence_only",
-      "approved_for_backup_copy": true
+      "approved_for_backup_copy": true,
+      "production_execution_report": "production-migration-2026-11-07.md"
     },
     {
       "queue_index": 246,
@@ -284,9 +287,9 @@
         "Review PCIe 4.0 versus 5.0 option/revision scopes"
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
-      "data_migration_status": "not_executed",
+      "data_migration_status": "applied_to_production_with_legacy_history_preserved",
       "wiki_update_status": "not_executed",
-      "record_written": false,
+      "record_written": true,
       "publication_written": false,
       "read_only_record_validation": {
         "performed_on": "2026-11-07",
@@ -302,7 +305,8 @@
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
       },
       "copy_review_status": "approved_source_evidence_only",
-      "approved_for_backup_copy": true
+      "approved_for_backup_copy": true,
+      "production_execution_report": "production-migration-2026-11-07.md"
     },
     {
       "queue_index": 257,
@@ -330,9 +334,9 @@
         "Check page-title rename before creating a redirect"
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
-      "data_migration_status": "not_executed",
+      "data_migration_status": "applied_to_production_with_legacy_history_preserved",
       "wiki_update_status": "not_executed",
-      "record_written": false,
+      "record_written": true,
       "publication_written": false,
       "read_only_record_validation": {
         "performed_on": "2026-11-07",
@@ -349,7 +353,8 @@
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
       },
       "copy_review_status": "approved_source_evidence_only",
-      "approved_for_backup_copy": true
+      "approved_for_backup_copy": true,
+      "production_execution_report": "production-migration-2026-11-07.md"
     },
     {
       "queue_index": 261,
@@ -377,9 +382,9 @@
         "Record 16 GB GDDR6 ECC and single-slot specifications; D6 16GB is title alias, not a proven hardware revision."
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
-      "data_migration_status": "not_executed",
+      "data_migration_status": "applied_to_production_with_legacy_history_preserved",
       "wiki_update_status": "not_executed",
-      "record_written": false,
+      "record_written": true,
       "publication_written": false,
       "read_only_record_validation": {
         "performed_on": "2026-11-07",
@@ -401,7 +406,8 @@
       },
       "copy_review_status": "approved_editorial_160w_for_backup_copy",
       "approved_for_backup_copy": true,
-      "record_write_scope": "approved for isolated SQLite backup-copy migration only (160 W selected from official NVIDIA workstations PDF; official 140 W disagreement documented)"
+      "record_write_scope": "approved for isolated SQLite backup-copy migration only (160 W selected from official NVIDIA workstations PDF; official 140 W disagreement documented)",
+      "production_execution_report": "production-migration-2026-11-07.md"
     },
     {
       "queue_index": 269,
@@ -429,9 +435,9 @@
         "Keep 30 mm thickness separate from 120 mm diameter"
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
-      "data_migration_status": "not_executed",
+      "data_migration_status": "applied_to_production_with_legacy_history_preserved",
       "wiki_update_status": "not_executed",
-      "record_written": false,
+      "record_written": true,
       "publication_written": false,
       "read_only_record_validation": {
         "performed_on": "2026-11-07",
@@ -448,7 +454,8 @@
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
       },
       "copy_review_status": "approved_source_evidence_only",
-      "approved_for_backup_copy": true
+      "approved_for_backup_copy": true,
+      "production_execution_report": "production-migration-2026-11-07.md"
     }
   ],
   "image_only_revision_exception": {
@@ -460,7 +467,7 @@
     "migration_required": false
   },
   "execution_guards": [
-    "Operator-managed backend migration required before any new canonical Record save. The active status() joins product_records with document_publications by title and would otherwise remain ambiguous.",
+    "Current workflow.status resolves verified aliases before title reconciliation. Never manually clone or overwrite legacy Records; use the guarded copy workflow and separately authorized installation.",
     "Verify owner/account/wiki scope and both legacy record hashes, confirmed published submission, and latest MediaWiki revision immediately before any mutation.",
     "Implement alias registry + guarded atomic transfer; block unexpected third ID, pending or uncertain publication, conflicting active record, and unreviewed source facts.",
     "Do not mutate historical document_publications; expose canonical lookup through aliases and retain source product_id on every receipt.",
@@ -470,12 +477,39 @@
   "operations_performed": {
     "sffwiki_record_saves": 0,
     "sffwiki_edits": 0,
-    "product_id_alias_db_writes": 0,
+    "product_id_alias_db_writes": 9,
     "github_documentation_only": false,
     "normalize_product_record_dry_runs": 7,
     "seven_records_source_approved_for_copy_only": 7,
     "official_document_discrepancies_documented": 1,
     "official_conflict_migration_blocked": 0,
-    "production_sqlite_copy_validations": 7
+    "production_sqlite_copy_validations": 7,
+    "canonical_records_inserted_by_sqlite_migration": 7,
+    "production_identity_migration_rows": 7
+  },
+  "production_execution": {
+    "date": "2026-11-07",
+    "status": "PASS",
+    "deployment_commit": "f2ffdde9d1bd7d54168411fafbeb90735f137a30",
+    "version": "0.18.0",
+    "report": "production-migration-2026-11-07.md",
+    "queue_indices": [
+      140,
+      175,
+      245,
+      246,
+      257,
+      261,
+      269
+    ],
+    "canonical_records_added": 7,
+    "migration_rows_added": 7,
+    "alias_rows_added": 9,
+    "legacy_records_preserved": true,
+    "original_publication_receipts_preserved": 437,
+    "wiki_writes": 0,
+    "images_uploaded": 0,
+    "journal_mode": "wal",
+    "separate_production_authorization": true
   }
 }

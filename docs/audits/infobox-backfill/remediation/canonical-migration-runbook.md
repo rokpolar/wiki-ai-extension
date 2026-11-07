@@ -1,7 +1,7 @@
 # Canonical Product ID 마이그레이션 Runbook
 
 실행 환경: SFFWiki 운영 백엔드 / GitHub `rokpolar/wiki-ai-extension`.
-상태: 운영 데이터 사본 7건 검증 PASS. 운영 DB 교체·배포·위키 수정 미실행. [최종 검증 보고서](backup-copy-validation-2026-11-07.md) 참고.
+상태: 별도 승인 후 운영 DB 교체·main 배포 및 7건 조회 검증 완료. 공개 Wiki 수정 미실행. [실제 운영 결과](production-migration-2026-11-07.md)와 이전 [사본 검증 보고서](backup-copy-validation-2026-11-07.md) 참고.
 이 문서는 [정규 ID 계획](canonical-product-id-plan.json)을 기준으로 한다. 기존 302개 감사 큐와 7개 ID 계보를 삭제하지 않는다.
 
 ## 결정된 기준
@@ -13,7 +13,7 @@
 
 ## 기술적 선행 조건
 
-현재 운영 배포본 `5cc00b384bc7`의 `workflow.status()`는 원본 Product ID를 제목별로 합친다. PR #50의 코드는 별칭을 먼저 해석한다. 구 코드에 새 DB만 연결하면 실제 사본에서 7개 제목 모두 `ambiguous`가 되므로 코드와 DB를 함께 적용해야 한다.
+이전 운영 코드 `5cc00b384bc7`/`3cb572fc5e2c`는 원본 Product ID를 제목별로 합쳤다. 현재 배포 `f2ffdde9…`는 별칭을 먼저 해석한다. 구 코드에 새 DB만 연결하면 실제 사본에서 7개 제목 모두 `ambiguous`가 되므로 코드와 DB를 함께 적용해야 한다.
 
 따라서 단순히 `save_product_record`를 7회 호출하지 않는다. 다음 처리가 배포되어야 한다.
 
@@ -27,7 +27,7 @@
 ## 공식 사양 검증 및 구성명 병합
 
 - [제조사 공식 자료 재검증 보고서](official-fact-verification-2026-11-07.md)에서 7개 제품의 URL별 확인 항목을 관리한다.
-- 정규화 후보 7개 모두 스키마 검증 통과. **7개 전부** `approved` + `approval_scope=backup_copy_only`다. RTX A4000은 공식 자료 간 140W/160W 차이를 유지하되 사용자 편집 결정에 따라 160W를 기준값으로 선택했다. 운영 DB 승인/이전은 아직 없다.
+- 정규화 후보 7개 모두 스키마 검증 통과. **7개 전부** `approved` + `approval_scope=backup_copy_only`다. RTX A4000은 공식 자료 간 140W/160W 차이를 유지하되 사용자 편집 결정에 따라 160W를 기준값으로 선택했다. 이 사본 검토 승인과 구별되는 별도 운영 승인 후 실제 이전을 완료했다. [운영 결과](production-migration-2026-11-07.md)를 참고한다.
 - Fractal Terra는 옛 구성 2개와 공개 구성 2개의 중복을 제조사 Spine 1·7 수치로 확인한 후 합쳤다. 정규화 후보에는 5개 대표 구성만 남기되, 7단계×GPU 높이 2종의 전체 호환성 표를 `official_spine_reference`에 유지하고 구 구성명은 `approved_configuration_aliases`에서 대응시킨다.
 - `identity_migration._preserve_facts`는 이제 단순히 SKU/구성 이름의 존재만 확인하지 않고, **SKU 옵션·색상, 각 구성의 조건·수치까지 비교**한다. 동일 이름으로 내용을 변경하거나 누락하면 차단한다. 구성명을 바꾸는 경우에도 동일 수치와 20자 이상의 제조사 근거가 포함된 별칭 매핑이 있어야 한다.
 - A3-mATX 기본형 SKU는 `A3-mATX BLACK`/`A3-mATX WHITE` 두 개로 보충했다. Wood Edition과 Glass Edition은 현재 기본형 스틸 재질 사양에서 제외해 별도 버전/옵션 적용 범위를 추후 결정한다.
@@ -70,7 +70,7 @@
 - 7개 후보 모두 `review_status=approved` 및 `approval_scope=backup_copy_only`다. 실행 시 Wiki revision·Record hash·게시 영수증·계정 범위를 다시 확인하고, 새 SQLite 복사본에서만 적용한다. NVIDIA 공식 자료 차이는 편집 선택과 구별해 이력으로 보존한다.
 - 운영 백엔드 코드에 없는 별칭 기능을 플러그인 도구만으로 우회하려 하지 않는다. PR #50을 검증·배포하기 전 `save_product_record` 7회 호출은 금지한다.
 
-운영 원본의 확인된 경로는 호스트 `/var/lib/docker/volumes/wiki_ai_extension_plugin_data/_data/plugin.sqlite3`와 컨테이너 `/data/plugin/plugin.sqlite3`다. 배포된 컨테이너에는 아직 PR #50이 없으므로 그 안에서 신규 모듈을 실행하지 않는다.
+운영 원본의 확인된 경로는 호스트 `/var/lib/docker/volumes/wiki_ai_extension_plugin_data/_data/plugin.sqlite3`와 컨테이너 `/data/plugin/plugin.sqlite3`다. 현재 배포에는 PR #50/#53의 구현이 포함돼 있다. 재실행 시에도 운영 파일을 직접 변경하는 대신 새 원본 사본과 격리 환경에서 검사한다.
 
 SQLite Backup API로 만든 비공개 원본 사본을 준비한 뒤, PR #50 체크아웃의 격리 환경에서 다음 명령을 사용한다. 실제 검증도 이 두 단계로 수행했다. `<...>`에는 확인된 비공개 경로/계정 범위를 넣는다. 출력은 원본과 다른 새 파일이어야 한다.
 
@@ -122,11 +122,11 @@ python -m app.plugin.identity_migration \
 
 2026-11-07의 초기 점검은 [사전 점검 기록](backup-copy-preflight-2026-11-07.md)에, 이후 실제 운영 사본 검증(7개 Record/7개 원장/별칭 9개 증가, 비대상 52개 테이블 동일)은 [최종 검증 보고서](backup-copy-validation-2026-11-07.md)에 기록했다. 원본과 공개 Wiki는 변경하지 않았다.
 
-이 문서는 **적용 준비 문서**다. 현재 서버에는 아직 별칭 기능/마이그레이션이 배포되지 않았으며 SFFWiki의 Product Record와 위키 문서는 변경하지 않았다.
+이 문서의 초기 준비 단계를 거쳐 별칭 기능과 7건 이전을 운영에 적용했다. Legacy Record와 게시 영수증은 보존했으며 Wiki 문서는 변경하지 않았다. 최신 상태는 [운영 결과](production-migration-2026-11-07.md)에 있다.
 
 ## 운영 교체와 롤백 — 별도 승인 후 실행
 
-아래 절차는 이번 검증에서 실행하지 않았다. 운영 DB 교체·배포·서비스 중단/재시작은 별도 승인 대상이다. 현재 사본을 나중에 운영 파일에 그대로 덮어쓰지 않는다.
+아래 절차는 별도 승인 후 2026-11-07 운영 적용에 사용했다. 구체적인 실행/실패 복구 결과는 [운영 보고서](production-migration-2026-11-07.md)에 있다. 향후 재실행도 별도 승인과 새 원본 백업이 필요하며, 이전 검증 사본을 운영 파일에 그대로 덮어쓰지 않는다.
 
 1. 최종 PR HEAD의 CI와 운영 적용 승인을 확인한다. 유지보수 시간에 외부 쓰기 진입과 큐 소비를 막고 진행 중인 게시/이미지 작업을 정리한다. 확인된 DB 공유 컨테이너는 `ai_extension_plugin`, `ai_extension_api`, `ai_extension_source_worker`다. 추가 컨테이너·호스트 작업·SQLite 연결이 있는지 다시 조사한다.
 2. 모든 DB 작성자를 중단하고 기존 SQLite 연결이 닫혔는지 확인한다. 파일 경로만 바꾸면 기존 프로세스는 이전 inode와 WAL을 계속 사용할 수 있다. 실행 중 파일 교체나 일부 서비스만의 순차 재시작을 허용하지 않는다.
@@ -139,4 +139,6 @@ python -m app.plugin.identity_migration \
 9. 쓰기를 열기 전에 실패하면 모든 새 연결을 닫고 실패한 DB 세트를 보존한다. 중단 시점 백업에서 SQLite Backup API로 복구용 이미지를 만들고 구 코드와 함께 복원한다. 새 DB의 WAL/SHM을 복구 이미지에 붙이지 않는다. 무결성, 기존 행·receipt/revision·원본 ID 조회를 검사한 뒤 재개한다. 구 코드만 되돌리고 Canonical DB를 남겨 두면 7건의 `ambiguous`가 재현된다.
 10. 쓰기를 다시 연 뒤 실패하면 오래된 백업으로 즉시 덮어쓰지 않는다. 먼저 쓰기를 중단하고 사건 시점 DB를 SQLite Backup API로 보존한다. 백업 이후 새 게시 영수증·Record·이미지/큐 작업을 대조해 복구 계획을 별도로 결정한다. 추가 쓰기를 확인하지 않은 복구는 신규 데이터를 잃을 수 있으므로 중단한다.
 
-실행한 리허설은 오프라인 사본 복구까지다. 구 코드와 복구 사본에서 원본 54개 테이블의 행 및 무결성이 같음을 확인했다. 실제 서비스 중단·파일 교체·재시작을 검증했다고 해석하지 않는다.
+초기 사본 검증 단계에서는 오프라인 복구까지만 확인했다. 이후 별도 승인된 운영 단계에서 실제 서비스 중단·새 백업·DB 교체·재시작·운영 조회를 검증했다. DB 교체 전 검증 환경 오류에서는 기존 서비스를 복구했고, 공개 재개 후 worker 검사 지연에서는 새 DB를 유지한 채 pong/큐 소비를 재확인했다. 향후에도 공개 재개 후에는 신규 쓰기를 잃는 자동 원복을 하지 않는다.
+
+유지보수 프록시는 Nginx 재로드 명령 종료만으로 판단하지 않고 실제 503 응답이 안정될 때까지 확인한다. 검증 컨테이너에는 새 backend의 `PYTHONPATH`를 명시한다. source worker는 시작 직후 한 번의 ping 무응답만으로 실패를 확정하지 않고, ready 이후 제한 시간 안에 ping과 `sources` 큐를 재검사한다. 실제 공개 AI readiness 경로는 `/ai-extension/readyz`이며 `/api/health` 경로를 가정하지 않는다.

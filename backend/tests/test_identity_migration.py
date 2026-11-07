@@ -1,6 +1,5 @@
 """Canonical identity migration: no wiki writes, no source DB mutation."""
 
-import json
 import sqlite3
 from copy import deepcopy
 
@@ -180,7 +179,7 @@ def test_alias_chains_and_retargeting_are_rejected():
         )
     with store.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        with pytest.raises(ValueError, match="identity_alias_chain_forbidden"):
+        with pytest.raises(ValueError, match="canonical_id_is_legacy_alias"):
             identity_aliases.register(
                 conn, "alice", "case:older", "case:old", "Maker Model"
             )

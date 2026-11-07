@@ -1508,7 +1508,7 @@
             "applies_to": {
               "model": "A4-H2O"
             },
-            "read_method": "web",
+            "read_method": "browser",
             "read_status": "observed"
           }
         ]
@@ -1643,7 +1643,12 @@
         "radiator_support"
       ],
       "schema_validation": {
-        "status": "pending_recheck_after_historical_sku_evidence"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "checked_on": "2026-11-07",
+        "revalidated_after": "historical-pcie3-4-bundle-sku-addition"
       },
       "official_source_review": {
         "checked_on": "2026-11-07",

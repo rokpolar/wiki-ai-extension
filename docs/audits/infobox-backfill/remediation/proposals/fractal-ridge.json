@@ -1,0 +1,418 @@
+{
+  "schema_version": 1,
+  "mode": "PREPARE_ONLY",
+  "checked_at": "2026-11-07T16:04:53.223365+00:00",
+  "base_main_commit": "757866a9f2f6093b68ed0ae25b72ac408a5dffb2",
+  "audit_index": 186,
+  "page_title": "Fractal Ridge",
+  "category": "case",
+  "status": "NEEDS_REVIEW",
+  "reasons": [
+    "기존 Wiki가 초기/개선 라이저 중 어느 범위인지 미확정",
+    "방향·발·SSD·팬별 치수를 전부 보존하는 투영이 아직 없음"
+  ],
+  "identity_review": "공식 FAQ는 초기 -01/-02와 개선 -11/-12를 명시. 사진/색상만으로 revision을 단정하지 않음.",
+  "official_evidence_summary": "현재 검정 제품표는 -11이며 CPU70 mm, 수직 L374/W110/H395.4 mm. 초기·개선형 모두 PCIe4 규격이므로 PCIe 세대만으로 revision 판별 불가.",
+  "required_decisions": [
+    "일반 Ridge 문서의 버전별 절/공통값 범위 결정",
+    "매뉴얼에서 설치 방향과 SSD·팬 조건을 대조하고 원문 한도를 보존"
+  ],
+  "writes": {
+    "wiki": false,
+    "product_record": false,
+    "draft": false,
+    "publication_receipt": false,
+    "image": false,
+    "deployment": false
+  },
+  "approval": {
+    "status": "not_requested",
+    "publish_authorized": false,
+    "ready_for_review_is_not_publication_approval": true
+  },
+  "wiki_guard": {
+    "page_id": 112,
+    "expected_revision_id": 208,
+    "old_queue_revision_id": 208,
+    "revision_matches_queue": true,
+    "wikitext_sha256": "5ffb00d7862a45303800fff97be02de99348a480af8615b3a4ba0b16b25de894",
+    "infobox_sha256": "85b80b392f5e97affd2a22862eb13b3c25669806617a37b0bee24be81cc6186f",
+    "revision_timestamp": "2026-07-02T14:08:24Z",
+    "final_recheck": {
+      "checked_at": "2026-11-07T16:09:57.899653+00:00",
+      "revision_unchanged": true,
+      "wikitext_sha256_unchanged": true
+    }
+  },
+  "current_infobox": {
+    "사이즈": "Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)",
+    "재질": "Steel side panels",
+    "CPU 높이": "70 mm",
+    "GPU 크기": "325 mm (SSD 장착 시) / 335 mm (비 SSD), 125 mm (상단 팬 설치 시) / 137 mm (미설치), 57 mm (2×140 mm 팬 설치 시) / 82 mm (사이드 팬 미설치)",
+    "PCIe 슬롯": "3-slot",
+    "메인보드 호환": "m-ITX",
+    "파워서플라이 호환": "SFX, SFX-L",
+    "사진": "스크린샷_2026-07-02_오후_11.06.25.png"
+  },
+  "before_infobox_wikitext": "{{Case\n|사이즈=Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)\n|재질=Steel side panels\n|CPU 높이=70 mm\n|GPU 크기=325 mm (SSD 장착 시) / 335 mm (비 SSD), 125 mm (상단 팬 설치 시) / 137 mm (미설치), 57 mm (2×140 mm 팬 설치 시) / 82 mm (사이드 팬 미설치)\n|PCIe 슬롯=3-slot\n|메인보드 호환=m-ITX\n|파워서플라이 호환=SFX, SFX-L\n|사진=스크린샷_2026-07-02_오후_11.06.25.png\n}}",
+  "existing_storage": {
+    "checked_at": "2026-11-07T15:51:43.348898+00:00",
+    "access": "SQLite mode=ro/query_only; SELECT-only snapshot",
+    "lookup_scope": "initial exact-title snapshot across owners; later ID/alias recheck recorded in identity_guard.snapshot_preflight; scope must be reverified before any write",
+    "record_count": 0,
+    "records": [],
+    "publication_count": 0,
+    "publication_revisions": [],
+    "publication_snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "draft_count": 0
+  },
+  "identity_guard": {
+    "product_id_allocation": "proposal_only_not_allocated",
+    "must_recheck_owner_account_wiki_scope": true,
+    "must_recheck_record_hash_and_active_drafts_before_any_future_save": true,
+    "must_recheck_global_id_alias_title_collision_before_any_new_id": true,
+    "snapshot_preflight": {
+      "checked_at": "2026-11-07T16:07:15.985693+00:00",
+      "access": "mode=ro/query_only; SELECT only",
+      "lookup_scope": "all owners; exact title OR proposed Product ID; aliases by title/legacy/canonical ID",
+      "record_hashes_unchanged_since_initial_read": true,
+      "proposed_product_id": "case:fractal-design:ridge:revised-riser",
+      "matching_records": [],
+      "matching_aliases": [],
+      "publication_count": 0,
+      "draft_count": 0,
+      "collision_found": false,
+      "authorizes_allocation_or_write": false
+    }
+  },
+  "official_sources": [
+    {
+      "url": "https://support.fractal-design.com/support/solutions/articles/4000188965-ridge",
+      "locator": "FAQ: affected -01/-02 versus revised -11/-12; distinguish physical riser; PCIe4 with PCIe5 BIOS setting",
+      "checked_at": "2026-11-08"
+    },
+    {
+      "url": "https://www.fractal-design.com/products/cases/ridge-series/ridge/ridge-pcie-4-0-black/",
+      "locator": "Specifications/Logistics: SKU FD-C-RID1N-11, L374×W110×H395.4 mm, CPU70, GPU335/57/125",
+      "checked_at": "2026-11-08"
+    }
+  ],
+  "source_search": {
+    "primary_sources_required_for_new_assertions": true,
+    "queries": [],
+    "result": "official_sources_reviewed"
+  },
+  "proposed_record": {
+    "product_id": "case:fractal-design:ridge:revised-riser",
+    "category": "case",
+    "manufacturer": "Fractal Design",
+    "model": "Ridge",
+    "variant": null,
+    "hardware_revision": "revised riser",
+    "model_number": null,
+    "aliases": [],
+    "document_status": "production",
+    "fields": {
+      "dimensions": {
+        "axes": {
+          "W": 110,
+          "D": 374,
+          "H": 395.4
+        },
+        "unit": "mm",
+        "source_ids": [
+          "ridge-revised-20261108"
+        ],
+        "condition": "현재 -11 수직 설치 외형; 다른 방향 치수는 아직 이 후보에 적용하지 않음"
+      },
+      "pcie_slots": {
+        "value": 3,
+        "source_ids": [
+          "ridge-revised-20261108"
+        ],
+        "unit": "슬롯"
+      },
+      "motherboard_support": {
+        "items": [
+          {
+            "value": "mini_itx"
+          }
+        ],
+        "source_ids": [
+          "ridge-revised-20261108"
+        ]
+      },
+      "psu_support": {
+        "items": [
+          {
+            "value": "sfx"
+          },
+          {
+            "value": "sfx_l"
+          }
+        ],
+        "source_ids": [
+          "ridge-revised-20261108"
+        ]
+      }
+    },
+    "configurations": [
+      {
+        "name": "현재 제품표 기본",
+        "condition": "-11 revised-riser SKU의 기본 팬 구성",
+        "cpu_cooler_max_height": {
+          "value": 70,
+          "source_ids": [
+            "ridge-revised-20261108"
+          ],
+          "unit": "mm"
+        },
+        "gpu_max_length": {
+          "value": 335,
+          "source_ids": [
+            "ridge-revised-20261108"
+          ],
+          "unit": "mm"
+        },
+        "gpu_max_height": {
+          "value": 125,
+          "source_ids": [
+            "ridge-revised-20261108"
+          ],
+          "unit": "mm"
+        },
+        "gpu_max_thickness": {
+          "value": 57,
+          "source_ids": [
+            "ridge-revised-20261108"
+          ],
+          "unit": "mm"
+        }
+      }
+    ],
+    "skus": [
+      {
+        "sku": "FD-C-RID1N-11",
+        "color": "Black",
+        "hardware_revision": "revised riser",
+        "source_ids": [
+          "ridge-revised-20261108"
+        ]
+      }
+    ],
+    "revisions": [],
+    "sources": [
+      {
+        "source_id": "ridge-revised-20261108",
+        "kind": "official",
+        "url": "https://www.fractal-design.com/products/cases/ridge-series/ridge/ridge-pcie-4-0-black/",
+        "checked_at": "2026-11-08",
+        "locator": "Specifications/Logistics: SKU FD-C-RID1N-11, L374×W110×H395.4 mm, CPU70, GPU335/57/125",
+        "applies_to": {
+          "model": "Ridge",
+          "hardware_revision": "revised riser"
+        },
+        "read_method": "other",
+        "read_status": "observed"
+      },
+      {
+        "source_id": "ridge-revision-map-20261108",
+        "kind": "official",
+        "url": "https://support.fractal-design.com/support/solutions/articles/4000188965-ridge",
+        "checked_at": "2026-11-08",
+        "locator": "FAQ: affected -01/-02 versus revised -11/-12; distinguish physical riser; PCIe4 with PCIe5 BIOS setting",
+        "applies_to": {
+          "model": "Ridge"
+        },
+        "read_method": "other",
+        "read_status": "observed"
+      }
+    ],
+    "notes": [
+      "Existing page has no SKU/riser revision evidence. This partial candidate is scoped to the current -11 SKU only, not an assertion about the existing photo/build.",
+      "Old FD-C-RID1N-01/-02 and revised -11/-12 must remain hardware revisions, not mere color aliases.",
+      "Preserve all legacy horizontal/vertical/feet and SSD/fan-conditioned clearances until the manufacturer manual is matched."
+    ]
+  },
+  "record_candidate_scope": "review_only; no product ID allocation or DB save",
+  "candidate_record_sha256": "dcbae5006682d6f726efa019642d32aabe5315cd6857dc70a3d6d96a7fe0068f",
+  "field_evidence": [
+    {
+      "path": "$.fields.dimensions",
+      "source_ids": [
+        "ridge-revised-20261108"
+      ],
+      "state": "asserted",
+      "condition": "현재 -11 수직 설치 외형; 다른 방향 치수는 아직 이 후보에 적용하지 않음"
+    },
+    {
+      "path": "$.fields.pcie_slots",
+      "source_ids": [
+        "ridge-revised-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.motherboard_support",
+      "source_ids": [
+        "ridge-revised-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.psu_support",
+      "source_ids": [
+        "ridge-revised-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[0].cpu_cooler_max_height",
+      "source_ids": [
+        "ridge-revised-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[0].gpu_max_length",
+      "source_ids": [
+        "ridge-revised-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[0].gpu_max_height",
+      "source_ids": [
+        "ridge-revised-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[0].gpu_max_thickness",
+      "source_ids": [
+        "ridge-revised-20261108"
+      ],
+      "state": "asserted",
+      "condition": ""
+    }
+  ],
+  "historical_record_preservation": {
+    "original_storage_unchanged": true,
+    "existing_product_id_reused": null,
+    "original_sources_retained": null,
+    "original_aliases_retained": null
+  },
+  "patch": {
+    "format": "replace_single_product_infobox",
+    "replace_occurrences_required": 1,
+    "scope": "infobox_only",
+    "before": "{{Case\n|사이즈=Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)\n|재질=Steel side panels\n|CPU 높이=70 mm\n|GPU 크기=325 mm (SSD 장착 시) / 335 mm (비 SSD), 125 mm (상단 팬 설치 시) / 137 mm (미설치), 57 mm (2×140 mm 팬 설치 시) / 82 mm (사이드 팬 미설치)\n|PCIe 슬롯=3-slot\n|메인보드 호환=m-ITX\n|파워서플라이 호환=SFX, SFX-L\n|사진=스크린샷_2026-07-02_오후_11.06.25.png\n}}",
+    "after": "{{Case\n|사이즈=Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)\n|재질=Steel side panels\n|CPU 높이=현재 제품표 기본 (-11 revised-riser SKU의 기본 팬 구성): 최대 70 mm\n|GPU 크기=325 mm (SSD 장착 시) / 335 mm (비 SSD), 125 mm (상단 팬 설치 시) / 137 mm (미설치), 57 mm (2×140 mm 팬 설치 시) / 82 mm (사이드 팬 미설치)\n|PCIe 슬롯=3 슬롯\n|메인보드 호환=Mini-ITX\n|파워서플라이 호환=sfx, sfx_l\n|사진=스크린샷_2026-07-02_오후_11.06.25.png\n|이름=Fractal Design Ridge revised riser\n\n|제조사=Fractal Design\n\n|문서 상태=production\n\n|정규화 사양=<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"CPU 높이\",\"GPU 크기\",\"PCIe 슬롯\",\"메인보드 호환\",\"문서 상태\",\"사이즈\",\"이름\",\"제조사\",\"파워서플라이 호환\"],\"display_hash\":\"e125aa35cf9259d19889c7ecf5684576cf2e07e384174ce2807acd519f7f3c18\",\"category\":\"case\",\"identity\":{\"product_id\":\"case:fractal-design:ridge:revised-riser\",\"category\":\"case\",\"manufacturer\":\"Fractal Design\",\"model\":\"Ridge\",\"variant\":null,\"hardware_revision\":\"revised riser\",\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"ridge-revised-20261108\",\"kind\":\"official\",\"url\":\"https://www.fractal-design.com/products/cases/ridge-series/ridge/ridge-pcie-4-0-black/\",\"checked_at\":\"2026-11-08\",\"locator\":\"Specifications/Logistics: SKU FD-C-RID1N-11, L374×W110×H395.4 mm, CPU70, GPU335/57/125\",\"applies_to\":{\"model\":\"Ridge\",\"hardware_revision\":\"revised riser\"},\"read_method\":\"other\",\"read_status\":\"observed\"},{\"source_id\":\"ridge-revision-map-20261108\",\"kind\":\"official\",\"url\":\"https://support.fractal-design.com/support/solutions/articles/4000188965-ridge\",\"checked_at\":\"2026-11-08\",\"locator\":\"FAQ: affected -01/-02 versus revised -11/-12; distinguish physical riser; PCIe4 with PCIe5 BIOS setting\",\"applies_to\":{\"model\":\"Ridge\"},\"read_method\":\"other\",\"read_status\":\"observed\"}],\"skus\":[{\"sku\":\"FD-C-RID1N-11\",\"color\":\"Black\",\"hardware_revision\":\"revised riser\",\"source_ids\":[\"ridge-revised-20261108\"]}],\"revisions\":[],\"fields\":{\"dimensions\":{\"axes\":{\"W\":110,\"D\":374,\"H\":395.4},\"unit\":\"mm\",\"source_ids\":[\"ridge-revised-20261108\"],\"condition\":\"현재 -11 수직 설치 외형; 다른 방향 치수는 아직 이 후보에 적용하지 않음\"},\"pcie_slots\":{\"value\":3,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"슬롯\"},\"motherboard_support\":{\"items\":[{\"value\":\"mini_itx\"}],\"source_ids\":[\"ridge-revised-20261108\"]},\"psu_support\":{\"items\":[{\"value\":\"sfx\"},{\"value\":\"sfx_l\"}],\"source_ids\":[\"ridge-revised-20261108\"]}},\"configurations\":[{\"name\":\"현재 제품표 기본\",\"condition\":\"-11 revised-riser SKU의 기본 팬 구성\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":70,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"mm\"},\"gpu_max_length\":{\"value\":335,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"mm\"},\"gpu_max_thickness\":{\"value\":57,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"mm\"},\"gpu_max_height\":{\"value\":125,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"mm\"}}}]}</nowiki>\n\n}}",
+    "unified_diff": "--- Fractal Ridge@208\n+++ Fractal Ridge@REVIEW_ONLY\n@@ -1,10 +1,18 @@\n {{Case\n |사이즈=Vertical 374 × 395.4 × 110 mm, Horizontal 360 × 115 × 375 mm (발 foot 제외 355 × 375 × 94.6 mm)\n |재질=Steel side panels\n-|CPU 높이=70 mm\n+|CPU 높이=현재 제품표 기본 (-11 revised-riser SKU의 기본 팬 구성): 최대 70 mm\n |GPU 크기=325 mm (SSD 장착 시) / 335 mm (비 SSD), 125 mm (상단 팬 설치 시) / 137 mm (미설치), 57 mm (2×140 mm 팬 설치 시) / 82 mm (사이드 팬 미설치)\n-|PCIe 슬롯=3-slot\n-|메인보드 호환=m-ITX\n-|파워서플라이 호환=SFX, SFX-L\n+|PCIe 슬롯=3 슬롯\n+|메인보드 호환=Mini-ITX\n+|파워서플라이 호환=sfx, sfx_l\n |사진=스크린샷_2026-07-02_오후_11.06.25.png\n+|이름=Fractal Design Ridge revised riser\n+\n+|제조사=Fractal Design\n+\n+|문서 상태=production\n+\n+|정규화 사양=<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"CPU 높이\",\"GPU 크기\",\"PCIe 슬롯\",\"메인보드 호환\",\"문서 상태\",\"사이즈\",\"이름\",\"제조사\",\"파워서플라이 호환\"],\"display_hash\":\"e125aa35cf9259d19889c7ecf5684576cf2e07e384174ce2807acd519f7f3c18\",\"category\":\"case\",\"identity\":{\"product_id\":\"case:fractal-design:ridge:revised-riser\",\"category\":\"case\",\"manufacturer\":\"Fractal Design\",\"model\":\"Ridge\",\"variant\":null,\"hardware_revision\":\"revised riser\",\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"ridge-revised-20261108\",\"kind\":\"official\",\"url\":\"https://www.fractal-design.com/products/cases/ridge-series/ridge/ridge-pcie-4-0-black/\",\"checked_at\":\"2026-11-08\",\"locator\":\"Specifications/Logistics: SKU FD-C-RID1N-11, L374×W110×H395.4 mm, CPU70, GPU335/57/125\",\"applies_to\":{\"model\":\"Ridge\",\"hardware_revision\":\"revised riser\"},\"read_method\":\"other\",\"read_status\":\"observed\"},{\"source_id\":\"ridge-revision-map-20261108\",\"kind\":\"official\",\"url\":\"https://support.fractal-design.com/support/solutions/articles/4000188965-ridge\",\"checked_at\":\"2026-11-08\",\"locator\":\"FAQ: affected -01/-02 versus revised -11/-12; distinguish physical riser; PCIe4 with PCIe5 BIOS setting\",\"applies_to\":{\"model\":\"Ridge\"},\"read_method\":\"other\",\"read_status\":\"observed\"}],\"skus\":[{\"sku\":\"FD-C-RID1N-11\",\"color\":\"Black\",\"hardware_revision\":\"revised riser\",\"source_ids\":[\"ridge-revised-20261108\"]}],\"revisions\":[],\"fields\":{\"dimensions\":{\"axes\":{\"W\":110,\"D\":374,\"H\":395.4},\"unit\":\"mm\",\"source_ids\":[\"ridge-revised-20261108\"],\"condition\":\"현재 -11 수직 설치 외형; 다른 방향 치수는 아직 이 후보에 적용하지 않음\"},\"pcie_slots\":{\"value\":3,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"슬롯\"},\"motherboard_support\":{\"items\":[{\"value\":\"mini_itx\"}],\"source_ids\":[\"ridge-revised-20261108\"]},\"psu_support\":{\"items\":[{\"value\":\"sfx\"},{\"value\":\"sfx_l\"}],\"source_ids\":[\"ridge-revised-20261108\"]}},\"configurations\":[{\"name\":\"현재 제품표 기본\",\"condition\":\"-11 revised-riser SKU의 기본 팬 구성\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":70,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"mm\"},\"gpu_max_length\":{\"value\":335,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"mm\"},\"gpu_max_thickness\":{\"value\":57,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"mm\"},\"gpu_max_height\":{\"value\":125,\"source_ids\":[\"ridge-revised-20261108\"],\"unit\":\"mm\"}}}]}</nowiki>\n+\n }}",
+    "parameter_changes": [
+      {
+        "param": "CPU 높이",
+        "before": "70 mm",
+        "after": "현재 제품표 기본 (-11 revised-riser SKU의 기본 팬 구성): 최대 70 mm",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "PCIe 슬롯",
+        "before": "3-slot",
+        "after": "3 슬롯",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "메인보드 호환",
+        "before": "m-ITX",
+        "after": "Mini-ITX",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "파워서플라이 호환",
+        "before": "SFX, SFX-L",
+        "after": "sfx, sfx_l",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "이름",
+        "before": null,
+        "after": "Fractal Design Ridge revised riser",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "제조사",
+        "before": null,
+        "after": "Fractal Design",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "문서 상태",
+        "before": null,
+        "after": "production",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      }
+    ],
+    "unchanged_parameters": [
+      "사이즈",
+      "재질",
+      "GPU 크기",
+      "사진"
+    ],
+    "after_wikitext_sha256": "a71e11a6137444c36c8f086580f768b1b7f1662c0112b49ef35ef814f77cf0e3",
+    "outside_infobox_sha256_before": "32abf65d334ad0f015291e59ad9532ea2b91ac35c683ef63b8d5e61dfe6b4263",
+    "outside_infobox_sha256_after": "32abf65d334ad0f015291e59ad9532ea2b91ac35c683ef63b8d5e61dfe6b4263",
+    "image_parameters_before": [
+      "스크린샷_2026-07-02_오후_11.06.25.png"
+    ],
+    "image_parameters_after": [
+      "스크린샷_2026-07-02_오후_11.06.25.png"
+    ],
+    "uncovered_legacy_parameters": [
+      "재질"
+    ],
+    "preserved_pending_review_parameters": [
+      "사이즈",
+      "GPU 크기"
+    ],
+    "semantic_display_gaps": [],
+    "publish_allowed": false
+  },
+  "validation": {
+    "record_normalization": "PASS",
+    "normalization_errors": [],
+    "normalization_warnings": [],
+    "missing_fields": [
+      "부피",
+      "재질",
+      "출시일",
+      "수냉"
+    ],
+    "unmapped_facts": [
+      {
+        "field": "configurations[0].gpu_max_height",
+        "rendered": "125 mm",
+        "reason": "틀에 해당 칸이 없음"
+      }
+    ],
+    "all_nested_source_references_valid": true,
+    "projection_round_trip": "FAIL",
+    "projection_valid": false,
+    "outside_infobox_preserved": true,
+    "images_preserved": true,
+    "all_legacy_spec_parameters_covered": false,
+    "semantic_display_gaps": [],
+    "ready_gate_pass": false
+  },
+  "risks": [
+    "기존 Wiki가 초기/개선 라이저 중 어느 범위인지 미확정",
+    "방향·발·SSD·팬별 치수를 전부 보존하는 투영이 아직 없음",
+    "제안 Record 정규화 성공만으로 게시 가능성을 뜻하지 않음. 미해결 필드·조건·원문 값을 유지한 부분 preview이며 전체 투영 완료로 취급 금지."
+  ]
+}

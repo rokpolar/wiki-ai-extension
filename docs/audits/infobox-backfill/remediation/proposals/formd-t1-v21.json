@@ -1,0 +1,571 @@
+{
+  "schema_version": 1,
+  "mode": "PREPARE_ONLY",
+  "checked_at": "2026-11-07T16:04:53.223365+00:00",
+  "base_main_commit": "757866a9f2f6093b68ed0ae25b72ac408a5dffb2",
+  "audit_index": 184,
+  "page_title": "FormD T1 V2.1",
+  "category": "case",
+  "status": "NEEDS_REVIEW",
+  "reasons": [
+    "치수 숫자는 확인됐으나 W/D/H 축 라벨을 독립 확정하지 못함",
+    "렌더러에서 Deep-ITX, 1.00–3.25슬롯 범위와 GPU 높이 표시 누락 위험"
+  ],
+  "identity_review": "기존 case:formd:t1-v2-1 및 V2.1 Sandwich Record 재사용. V2.5는 별도 매뉴얼.",
+  "official_evidence_summary": "공식 V2.1 선택과 매뉴얼 링크 확인. 9.95 L, 치수13.5×22×33.5 cm, GPU140×325×65 mm, 3.25슬롯 CPU48 mm, AIO120/240 합산46 mm 근거 존재.",
+  "required_decisions": [
+    "도면으로 치수 축 확정",
+    "Deep-ITX/소수 슬롯/높이를 보존하는 표시안을 결정; 기존 원본 Record 변경 금지"
+  ],
+  "writes": {
+    "wiki": false,
+    "product_record": false,
+    "draft": false,
+    "publication_receipt": false,
+    "image": false,
+    "deployment": false
+  },
+  "approval": {
+    "status": "not_requested",
+    "publish_authorized": false,
+    "ready_for_review_is_not_publication_approval": true
+  },
+  "wiki_guard": {
+    "page_id": 149,
+    "expected_revision_id": 283,
+    "old_queue_revision_id": 283,
+    "revision_matches_queue": true,
+    "wikitext_sha256": "b32c287dcd110da600df111c85abafdac8c3d60daf761f66d06ad8eec84c598c",
+    "infobox_sha256": "4b7e5e652d6190e4ae9a61b7119148fbcb2050becab1f6388398f46e13de253e",
+    "revision_timestamp": "2026-10-08T05:50:22Z",
+    "final_recheck": {
+      "checked_at": "2026-11-07T16:09:57.899653+00:00",
+      "revision_unchanged": true,
+      "wikitext_sha256_unchanged": true
+    }
+  },
+  "current_infobox": {
+    "이름": "FormD T1 V2.1 (Sandwich)",
+    "사진": "20230724 2.1ICON.2.Bm fff618414f39.png",
+    "제조사": "FormD",
+    "사이즈": "135 × 220 × 335 mm",
+    "부피": "9.95 L",
+    "재질": "CNC 가공 알루미늄 / 분체도장 강철",
+    "CPU 높이": "48 mm (3.25슬롯 GPU 구성)",
+    "수냉": "120 / 240 mm AIO, 팬 포함 최대 46 mm",
+    "GPU 크기": "140 × 325 × 65 mm",
+    "PCIe 슬롯": "1.00–3.25슬롯 GPU 구성",
+    "메인보드 호환": "Mini-ITX / Deep-ITX",
+    "파워서플라이 호환": "SFX / SFX-L"
+  },
+  "before_infobox_wikitext": "{{Case\n|이름=FormD T1 V2.1 (Sandwich)\n|사진=20230724 2.1ICON.2.Bm fff618414f39.png\n|제조사=FormD\n|사이즈=135 × 220 × 335 mm\n|부피=9.95 L\n|재질=CNC 가공 알루미늄 / 분체도장 강철\n|CPU 높이=48 mm (3.25슬롯 GPU 구성)\n|수냉=120 / 240 mm AIO, 팬 포함 최대 46 mm\n|GPU 크기=140 × 325 × 65 mm\n|PCIe 슬롯=1.00–3.25슬롯 GPU 구성\n|메인보드 호환=Mini-ITX / Deep-ITX\n|파워서플라이 호환=SFX / SFX-L\n}}",
+  "existing_storage": {
+    "checked_at": "2026-11-07T15:51:43.348898+00:00",
+    "access": "SQLite mode=ro/query_only; SELECT-only snapshot",
+    "lookup_scope": "initial exact-title snapshot across owners; later ID/alias recheck recorded in identity_guard.snapshot_preflight; scope must be reverified before any write",
+    "record_count": 1,
+    "records": [
+      {
+        "product_id": "case:formd:t1-v2-1",
+        "record_hash": "de12787efb0d7010d0319c7bf96522eb5a523bb531e0363f0f325b1d856a1f70",
+        "wiki_title": "FormD T1 V2.1",
+        "wiki_revision_id": 283,
+        "history_hashes": [
+          "c65c2dce9c0ab49ae08dad5e92f4524bfe4fe48fba5944f414b4243ddc45936d",
+          "de12787efb0d7010d0319c7bf96522eb5a523bb531e0363f0f325b1d856a1f70"
+        ]
+      }
+    ],
+    "publication_count": 0,
+    "publication_revisions": [],
+    "publication_snapshot_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "draft_count": 0
+  },
+  "identity_guard": {
+    "product_id_allocation": "reuse_existing_id",
+    "must_recheck_owner_account_wiki_scope": true,
+    "must_recheck_record_hash_and_active_drafts_before_any_future_save": true,
+    "must_recheck_global_id_alias_title_collision_before_any_new_id": true,
+    "snapshot_preflight": {
+      "checked_at": "2026-11-07T16:07:15.985693+00:00",
+      "access": "mode=ro/query_only; SELECT only",
+      "lookup_scope": "all owners; exact title OR proposed Product ID; aliases by title/legacy/canonical ID",
+      "record_hashes_unchanged_since_initial_read": true,
+      "proposed_product_id": "case:formd:t1-v2-1",
+      "matching_records": [
+        {
+          "product_id": "case:formd:t1-v2-1",
+          "wiki_title": "FormD T1 V2.1",
+          "record_hash": "de12787efb0d7010d0319c7bf96522eb5a523bb531e0363f0f325b1d856a1f70"
+        }
+      ],
+      "matching_aliases": [],
+      "publication_count": 0,
+      "draft_count": 0,
+      "collision_found": false,
+      "authorizes_allocation_or_write": false
+    }
+  },
+  "official_sources": [
+    {
+      "url": "https://formdt1.com/products/t1customize",
+      "locator": "Version 2.1 option; Volume & Footprint; Dimension; Material; Components Support; Liquid Cooling Support; 2024 Update Notes",
+      "checked_at": "2026-11-08"
+    },
+    {
+      "url": "https://formdworks.com/pages/t1-user-manuals",
+      "locator": "공식 V2.1 선택과 매뉴얼 링크 확인. 9.95 L, 치수13.5×22×33.5 cm, GPU140×325×65 mm, 3.25슬롯 CPU48 mm, AIO120/240 합산46 mm 근거 존재.",
+      "checked_at": "2026-11-08"
+    }
+  ],
+  "source_search": {
+    "primary_sources_required_for_new_assertions": true,
+    "queries": [],
+    "result": "official_sources_reviewed"
+  },
+  "proposed_record": {
+    "product_id": "case:formd:t1-v2-1",
+    "category": "case",
+    "manufacturer": "FormD",
+    "model": "T1 V2.1",
+    "variant": "Sandwich",
+    "hardware_revision": null,
+    "model_number": null,
+    "aliases": [
+      "FormD T1 V2.1",
+      "T1 Version 2.1",
+      "FormD T1 V2.1 (Sandwich)"
+    ],
+    "schema_version": "2026-10-12.1",
+    "fields": {
+      "volume": {
+        "value": 9.95,
+        "unit": "L",
+        "source_ids": [
+          "formd-t1-customize-20261013"
+        ],
+        "value_origin": "manufacturer_stated"
+      },
+      "volume_method": {
+        "value": "manufacturer_stated",
+        "source_ids": [
+          "formd-t1-customize-20261013"
+        ]
+      },
+      "material": {
+        "items": [
+          {
+            "value": "CNC-machined anodized aluminum",
+            "source_ids": [
+              "formd-t1-customize-20261013"
+            ]
+          },
+          {
+            "value": "Powder-coated carbon steel",
+            "source_ids": [
+              "formd-t1-customize-20261013"
+            ]
+          }
+        ],
+        "source_ids": [
+          "formd-t1-customize-20261013"
+        ]
+      },
+      "motherboard_support": {
+        "items": [
+          {
+            "value": "mini_itx",
+            "source_ids": [
+              "formd-t1-customize-20261013"
+            ]
+          }
+        ],
+        "source_ids": [
+          "formd-t1-customize-20261013"
+        ],
+        "condition": "Deep-ITX also supported (no schema enum)"
+      },
+      "psu_support": {
+        "items": [
+          {
+            "value": "sfx",
+            "source_ids": [
+              "formd-t1-customize-20261013"
+            ]
+          },
+          {
+            "value": "sfx_l",
+            "source_ids": [
+              "formd-t1-customize-20261013"
+            ]
+          }
+        ],
+        "source_ids": [
+          "formd-t1-customize-20261013"
+        ],
+        "condition": "SFX-L not recommended with AIO"
+      },
+      "radiator_support": {
+        "value": "120/240 mm AIO; 46 mm combined radiator and fan thickness",
+        "source_ids": [
+          "formd-t1-customize-20261013"
+        ]
+      }
+    },
+    "configurations": [
+      {
+        "name": "3.25-slot GPU configuration",
+        "condition": "GPU space set to 3.25 slots",
+        "cpu_cooler_max_height": {
+          "value": 48,
+          "unit": "mm",
+          "source_ids": [
+            "formd-t1-customize-20261013"
+          ]
+        }
+      },
+      {
+        "name": "Manufacturer published GPU clearance",
+        "condition": "GPU size published; allowance varies with adjustable GPU/CPU partition",
+        "gpu_max_length": {
+          "value": 325,
+          "unit": "mm",
+          "source_ids": [
+            "formd-t1-customize-20261013"
+          ]
+        },
+        "gpu_max_height": {
+          "value": 140,
+          "unit": "mm",
+          "source_ids": [
+            "formd-t1-customize-20261013"
+          ]
+        },
+        "gpu_max_thickness": {
+          "value": 65,
+          "unit": "mm",
+          "source_ids": [
+            "formd-t1-customize-20261013"
+          ]
+        }
+      }
+    ],
+    "skus": [],
+    "notes": [
+      "FormD dimensions: 13.5 × 22 × 33.5 cm; equivalent 135 × 220 × 335 mm in existing wiki. Original-unit dimensional facts are retained separately because schema supports only mm.",
+      "Deep-ITX support is not in the normalized motherboard_support enum.",
+      "FormD 2024-07 update: all cases come with SilverMix PCIe cable.",
+      "GPU slot range 1.00–3.25 is fractional and cannot be represented by the integer PCIe slot field.",
+      "2026-11-08: Version2.1 option and dedicated V2.1 manual were independently rechecked; no V2.5 specifications were imported.",
+      "Manufacturer dimension sequence 13.5×22×33.5 cm lacks visible axis labels; legacy original_dimensions_cm axes are historical assertions, not newly verified axes.",
+      "Current renderer omits fractional GPU slot range, Deep-ITX display and GPU height; do not overwrite these legacy facts with an incomplete projection."
+    ],
+    "original_dimensions_cm": {
+      "axes": {
+        "W": 13.5,
+        "D": 22,
+        "H": 33.5
+      },
+      "unit": "cm",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ]
+    },
+    "sources": [
+      {
+        "source_id": "formd-t1-customize-20261013",
+        "url": "https://formdt1.com/products/t1customize",
+        "checked_at": "2026-10-13",
+        "locator": "Version 2.1 option; Volume & Footprint; Dimension; Material; Components Support; Liquid Cooling Support; 2024 Update Notes",
+        "applies_to": {
+          "model": "T1 V2.1",
+          "hardware_revision": null,
+          "variant": "Sandwich"
+        },
+        "kind": "official",
+        "read_method": "mcp",
+        "read_status": "observed"
+      },
+      {
+        "source_id": "formd-v21-recheck-20261108",
+        "kind": "official",
+        "url": "https://formdt1.com/products/t1customize",
+        "checked_at": "2026-11-08",
+        "locator": "Version2.1 selector; GPU Clearance; Volume & Footprint; Dimension; Components Support; Liquid Cooling Support",
+        "applies_to": {
+          "model": "T1 V2.1",
+          "variant": "Sandwich"
+        },
+        "read_method": "other",
+        "read_status": "observed"
+      }
+    ]
+  },
+  "record_candidate_scope": "review_only; no product ID allocation or DB save",
+  "candidate_record_sha256": "1c36b22f9de129dbe5e477cbc7c842a093bce9a82cd23fe9ea1913f1fb87aae2",
+  "field_evidence": [
+    {
+      "path": "$.fields.volume",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.volume_method",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.material",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.material.items[0]",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.material.items[1]",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.motherboard_support",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": "Deep-ITX also supported (no schema enum)"
+    },
+    {
+      "path": "$.fields.motherboard_support.items[0]",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.psu_support",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": "SFX-L not recommended with AIO"
+    },
+    {
+      "path": "$.fields.psu_support.items[0]",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.psu_support.items[1]",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.fields.radiator_support",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[0].cpu_cooler_max_height",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[1].gpu_max_length",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[1].gpu_max_height",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.configurations[1].gpu_max_thickness",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    },
+    {
+      "path": "$.original_dimensions_cm",
+      "source_ids": [
+        "formd-t1-customize-20261013"
+      ],
+      "state": "asserted",
+      "condition": ""
+    }
+  ],
+  "historical_record_preservation": {
+    "original_storage_unchanged": true,
+    "existing_product_id_reused": true,
+    "original_sources_retained": true,
+    "original_aliases_retained": true
+  },
+  "patch": {
+    "format": "replace_single_product_infobox",
+    "replace_occurrences_required": 1,
+    "scope": "infobox_only",
+    "before": "{{Case\n|이름=FormD T1 V2.1 (Sandwich)\n|사진=20230724 2.1ICON.2.Bm fff618414f39.png\n|제조사=FormD\n|사이즈=135 × 220 × 335 mm\n|부피=9.95 L\n|재질=CNC 가공 알루미늄 / 분체도장 강철\n|CPU 높이=48 mm (3.25슬롯 GPU 구성)\n|수냉=120 / 240 mm AIO, 팬 포함 최대 46 mm\n|GPU 크기=140 × 325 × 65 mm\n|PCIe 슬롯=1.00–3.25슬롯 GPU 구성\n|메인보드 호환=Mini-ITX / Deep-ITX\n|파워서플라이 호환=SFX / SFX-L\n}}",
+    "after": "{{Case\n|이름=FormD T1 V2.1 Sandwich\n|사진=20230724 2.1ICON.2.Bm fff618414f39.png\n|제조사=FormD\n|사이즈=135 × 220 × 335 mm\n|부피=9.95 L (제조사 표기)\n|재질=CNC-machined anodized aluminum, Powder-coated carbon steel\n|CPU 높이=3.25-slot GPU configuration (GPU space set to 3.25 slots): 최대 48 mm\n|수냉=120/240 mm AIO; 46 mm combined radiator and fan thickness\n|GPU 크기=140 × 325 × 65 mm\n|PCIe 슬롯=1.00–3.25슬롯 GPU 구성\n|메인보드 호환=Mini-ITX / Deep-ITX\n|파워서플라이 호환=sfx, sfx_l\n|문서 상태=production\n\n|정규화 사양=<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"CPU 높이\",\"GPU 크기\",\"메인보드 호환\",\"문서 상태\",\"부피\",\"수냉\",\"이름\",\"재질\",\"제조사\",\"파워서플라이 호환\"],\"display_hash\":\"5b54e32a1e2fb69fb0c8dac68bdf311fa6705bd4af64eb3e134443f14727d6ec\",\"category\":\"case\",\"identity\":{\"product_id\":\"case:formd:t1-v2-1\",\"category\":\"case\",\"manufacturer\":\"FormD\",\"model\":\"T1 V2.1\",\"variant\":\"Sandwich\",\"hardware_revision\":null,\"model_number\":null,\"aliases\":[\"FormD T1 V2.1\",\"T1 Version 2.1\",\"FormD T1 V2.1 (Sandwich)\"]},\"sources\":[{\"source_id\":\"formd-t1-customize-20261013\",\"url\":\"https://formdt1.com/products/t1customize\",\"checked_at\":\"2026-10-13\",\"locator\":\"Version 2.1 option; Volume & Footprint; Dimension; Material; Components Support; Liquid Cooling Support; 2024 Update Notes\",\"applies_to\":{\"model\":\"T1 V2.1\",\"hardware_revision\":null,\"variant\":\"Sandwich\"},\"kind\":\"official\",\"read_method\":\"mcp\",\"read_status\":\"observed\"},{\"source_id\":\"formd-v21-recheck-20261108\",\"kind\":\"official\",\"url\":\"https://formdt1.com/products/t1customize\",\"checked_at\":\"2026-11-08\",\"locator\":\"Version2.1 selector; GPU Clearance; Volume & Footprint; Dimension; Components Support; Liquid Cooling Support\",\"applies_to\":{\"model\":\"T1 V2.1\",\"variant\":\"Sandwich\"},\"read_method\":\"other\",\"read_status\":\"observed\"}],\"skus\":[],\"revisions\":[],\"fields\":{\"volume\":{\"value\":9.95,\"unit\":\"L\",\"source_ids\":[\"formd-t1-customize-20261013\"],\"value_origin\":\"manufacturer_stated\"},\"volume_method\":{\"value\":\"manufacturer_stated\",\"source_ids\":[\"formd-t1-customize-20261013\"]},\"material\":{\"items\":[{\"value\":\"CNC-machined anodized aluminum\",\"source_ids\":[\"formd-t1-customize-20261013\"]},{\"value\":\"Powder-coated carbon steel\",\"source_ids\":[\"formd-t1-customize-20261013\"]}],\"source_ids\":[\"formd-t1-customize-20261013\"]},\"radiator_support\":{\"value\":\"120/240 mm AIO; 46 mm combined radiator and fan thickness\",\"source_ids\":[\"formd-t1-customize-20261013\"]},\"motherboard_support\":{\"items\":[{\"value\":\"mini_itx\",\"source_ids\":[\"formd-t1-customize-20261013\"]}],\"source_ids\":[\"formd-t1-customize-20261013\"],\"condition\":\"Deep-ITX also supported (no schema enum)\"},\"psu_support\":{\"items\":[{\"value\":\"sfx\",\"source_ids\":[\"formd-t1-customize-20261013\"]},{\"value\":\"sfx_l\",\"source_ids\":[\"formd-t1-customize-20261013\"]}],\"source_ids\":[\"formd-t1-customize-20261013\"],\"condition\":\"SFX-L not recommended with AIO\"}},\"configurations\":[{\"name\":\"3.25-slot GPU configuration\",\"condition\":\"GPU space set to 3.25 slots\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":48,\"unit\":\"mm\",\"source_ids\":[\"formd-t1-customize-20261013\"]}}},{\"name\":\"Manufacturer published GPU clearance\",\"condition\":\"GPU size published; allowance varies with adjustable GPU/CPU partition\",\"fields\":{\"gpu_max_length\":{\"value\":325,\"unit\":\"mm\",\"source_ids\":[\"formd-t1-customize-20261013\"]},\"gpu_max_thickness\":{\"value\":65,\"unit\":\"mm\",\"source_ids\":[\"formd-t1-customize-20261013\"]},\"gpu_max_height\":{\"value\":140,\"unit\":\"mm\",\"source_ids\":[\"formd-t1-customize-20261013\"]}}}]}</nowiki>\n\n}}",
+    "unified_diff": "--- FormD T1 V2.1@283\n+++ FormD T1 V2.1@REVIEW_ONLY\n@@ -1,14 +1,18 @@\n {{Case\n-|이름=FormD T1 V2.1 (Sandwich)\n+|이름=FormD T1 V2.1 Sandwich\n |사진=20230724 2.1ICON.2.Bm fff618414f39.png\n |제조사=FormD\n |사이즈=135 × 220 × 335 mm\n-|부피=9.95 L\n-|재질=CNC 가공 알루미늄 / 분체도장 강철\n-|CPU 높이=48 mm (3.25슬롯 GPU 구성)\n-|수냉=120 / 240 mm AIO, 팬 포함 최대 46 mm\n+|부피=9.95 L (제조사 표기)\n+|재질=CNC-machined anodized aluminum, Powder-coated carbon steel\n+|CPU 높이=3.25-slot GPU configuration (GPU space set to 3.25 slots): 최대 48 mm\n+|수냉=120/240 mm AIO; 46 mm combined radiator and fan thickness\n |GPU 크기=140 × 325 × 65 mm\n |PCIe 슬롯=1.00–3.25슬롯 GPU 구성\n |메인보드 호환=Mini-ITX / Deep-ITX\n-|파워서플라이 호환=SFX / SFX-L\n+|파워서플라이 호환=sfx, sfx_l\n+|문서 상태=production\n+\n+|정규화 사양=<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"CPU 높이\",\"GPU 크기\",\"메인보드 호환\",\"문서 상태\",\"부피\",\"수냉\",\"이름\",\"재질\",\"제조사\",\"파워서플라이 호환\"],\"display_hash\":\"5b54e32a1e2fb69fb0c8dac68bdf311fa6705bd4af64eb3e134443f14727d6ec\",\"category\":\"case\",\"identity\":{\"product_id\":\"case:formd:t1-v2-1\",\"category\":\"case\",\"manufacturer\":\"FormD\",\"model\":\"T1 V2.1\",\"variant\":\"Sandwich\",\"hardware_revision\":null,\"model_number\":null,\"aliases\":[\"FormD T1 V2.1\",\"T1 Version 2.1\",\"FormD T1 V2.1 (Sandwich)\"]},\"sources\":[{\"source_id\":\"formd-t1-customize-20261013\",\"url\":\"https://formdt1.com/products/t1customize\",\"checked_at\":\"2026-10-13\",\"locator\":\"Version 2.1 option; Volume & Footprint; Dimension; Material; Components Support; Liquid Cooling Support; 2024 Update Notes\",\"applies_to\":{\"model\":\"T1 V2.1\",\"hardware_revision\":null,\"variant\":\"Sandwich\"},\"kind\":\"official\",\"read_method\":\"mcp\",\"read_status\":\"observed\"},{\"source_id\":\"formd-v21-recheck-20261108\",\"kind\":\"official\",\"url\":\"https://formdt1.com/products/t1customize\",\"checked_at\":\"2026-11-08\",\"locator\":\"Version2.1 selector; GPU Clearance; Volume & Footprint; Dimension; Components Support; Liquid Cooling Support\",\"applies_to\":{\"model\":\"T1 V2.1\",\"variant\":\"Sandwich\"},\"read_method\":\"other\",\"read_status\":\"observed\"}],\"skus\":[],\"revisions\":[],\"fields\":{\"volume\":{\"value\":9.95,\"unit\":\"L\",\"source_ids\":[\"formd-t1-customize-20261013\"],\"value_origin\":\"manufacturer_stated\"},\"volume_method\":{\"value\":\"manufacturer_stated\",\"source_ids\":[\"formd-t1-customize-20261013\"]},\"material\":{\"items\":[{\"value\":\"CNC-machined anodized aluminum\",\"source_ids\":[\"formd-t1-customize-20261013\"]},{\"value\":\"Powder-coated carbon steel\",\"source_ids\":[\"formd-t1-customize-20261013\"]}],\"source_ids\":[\"formd-t1-customize-20261013\"]},\"radiator_support\":{\"value\":\"120/240 mm AIO; 46 mm combined radiator and fan thickness\",\"source_ids\":[\"formd-t1-customize-20261013\"]},\"motherboard_support\":{\"items\":[{\"value\":\"mini_itx\",\"source_ids\":[\"formd-t1-customize-20261013\"]}],\"source_ids\":[\"formd-t1-customize-20261013\"],\"condition\":\"Deep-ITX also supported (no schema enum)\"},\"psu_support\":{\"items\":[{\"value\":\"sfx\",\"source_ids\":[\"formd-t1-customize-20261013\"]},{\"value\":\"sfx_l\",\"source_ids\":[\"formd-t1-customize-20261013\"]}],\"source_ids\":[\"formd-t1-customize-20261013\"],\"condition\":\"SFX-L not recommended with AIO\"}},\"configurations\":[{\"name\":\"3.25-slot GPU configuration\",\"condition\":\"GPU space set to 3.25 slots\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":48,\"unit\":\"mm\",\"source_ids\":[\"formd-t1-customize-20261013\"]}}},{\"name\":\"Manufacturer published GPU clearance\",\"condition\":\"GPU size published; allowance varies with adjustable GPU/CPU partition\",\"fields\":{\"gpu_max_length\":{\"value\":325,\"unit\":\"mm\",\"source_ids\":[\"formd-t1-customize-20261013\"]},\"gpu_max_thickness\":{\"value\":65,\"unit\":\"mm\",\"source_ids\":[\"formd-t1-customize-20261013\"]},\"gpu_max_height\":{\"value\":140,\"unit\":\"mm\",\"source_ids\":[\"formd-t1-customize-20261013\"]}}}]}</nowiki>\n+\n }}",
+    "parameter_changes": [
+      {
+        "param": "이름",
+        "before": "FormD T1 V2.1 (Sandwich)",
+        "after": "FormD T1 V2.1 Sandwich",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "부피",
+        "before": "9.95 L",
+        "after": "9.95 L (제조사 표기)",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "재질",
+        "before": "CNC 가공 알루미늄 / 분체도장 강철",
+        "after": "CNC-machined anodized aluminum, Powder-coated carbon steel",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "CPU 높이",
+        "before": "48 mm (3.25슬롯 GPU 구성)",
+        "after": "3.25-slot GPU configuration (GPU space set to 3.25 slots): 최대 48 mm",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "수냉",
+        "before": "120 / 240 mm AIO, 팬 포함 최대 46 mm",
+        "after": "120/240 mm AIO; 46 mm combined radiator and fan thickness",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "파워서플라이 호환",
+        "before": "SFX / SFX-L",
+        "after": "sfx, sfx_l",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      },
+      {
+        "param": "문서 상태",
+        "before": null,
+        "after": "production",
+        "reason": "reviewed source-backed projection or explicit normalized display; requires separate publication approval"
+      }
+    ],
+    "unchanged_parameters": [
+      "사진",
+      "제조사",
+      "사이즈",
+      "GPU 크기",
+      "PCIe 슬롯",
+      "메인보드 호환"
+    ],
+    "after_wikitext_sha256": "09653e23148e844b83cd8c90ba7d44810e2818c807893067d16a94dd1ebce3f0",
+    "outside_infobox_sha256_before": "956089466308c599e10af49d0a2724885df7b96bc7f7dc1a94bbdb54c63b3c64",
+    "outside_infobox_sha256_after": "956089466308c599e10af49d0a2724885df7b96bc7f7dc1a94bbdb54c63b3c64",
+    "image_parameters_before": [
+      "20230724 2.1ICON.2.Bm fff618414f39.png"
+    ],
+    "image_parameters_after": [
+      "20230724 2.1ICON.2.Bm fff618414f39.png"
+    ],
+    "uncovered_legacy_parameters": [
+      "사이즈",
+      "PCIe 슬롯"
+    ],
+    "preserved_pending_review_parameters": [
+      "GPU 크기",
+      "메인보드 호환"
+    ],
+    "semantic_display_gaps": [
+      "Deep-ITX visible support",
+      "fractional 1.00–3.25 slot range",
+      "GPU height140mm visible display"
+    ],
+    "publish_allowed": false
+  },
+  "validation": {
+    "record_normalization": "PASS",
+    "normalization_errors": [],
+    "normalization_warnings": [
+      {
+        "code": "unsupported_field",
+        "message": "지원되지 않는 사실을 원문과 함께 보존했습니다.",
+        "path": "$.original_dimensions_cm",
+        "field": "original_dimensions_cm"
+      }
+    ],
+    "missing_fields": [
+      "사이즈",
+      "출시일",
+      "PCIe 슬롯"
+    ],
+    "unmapped_facts": [
+      {
+        "field": "volume_method",
+        "rendered": "manufacturer_stated",
+        "reason": "틀에 해당 칸이 없음"
+      },
+      {
+        "field": "configurations[1].gpu_max_height",
+        "rendered": "140 mm",
+        "reason": "틀에 해당 칸이 없음"
+      }
+    ],
+    "all_nested_source_references_valid": true,
+    "projection_round_trip": "FAIL",
+    "projection_valid": false,
+    "outside_infobox_preserved": true,
+    "images_preserved": true,
+    "all_legacy_spec_parameters_covered": false,
+    "semantic_display_gaps": [
+      "Deep-ITX visible support",
+      "fractional 1.00–3.25 slot range",
+      "GPU height140mm visible display"
+    ],
+    "ready_gate_pass": false
+  },
+  "risks": [
+    "치수 숫자는 확인됐으나 W/D/H 축 라벨을 독립 확정하지 못함",
+    "렌더러에서 Deep-ITX, 1.00–3.25슬롯 범위와 GPU 높이 표시 누락 위험",
+    "제안 Record 정규화 성공만으로 게시 가능성을 뜻하지 않음. 미해결 필드·조건·원문 값을 유지한 부분 preview이며 전체 투영 완료로 취급 금지."
+  ]
+}

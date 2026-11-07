@@ -1,0 +1,269 @@
+{
+  "kind": "sffwiki_infobox_backfill_readiness",
+  "schema_version": 1,
+  "mode": "PREPARE_ONLY",
+  "checked_at": "2026-11-07T16:04:53.223365+00:00",
+  "base_main_commit": "757866a9f2f6093b68ed0ae25b72ac408a5dffb2",
+  "merged_pr": 55,
+  "merged_pr_url": "https://github.com/rokpolar/wiki-ai-extension/pull/55",
+  "writes": "none",
+  "publication_authorized": false,
+  "total_targets": 14,
+  "counts": {
+    "BLOCKED": 4,
+    "NEEDS_REVIEW": 6,
+    "READY_FOR_REVIEW": 3,
+    "NOT_APPLICABLE": 1
+  },
+  "record_candidates": 9,
+  "complete_review_previews": 3,
+  "items": [
+    {
+      "audit_index": 123,
+      "page_title": "ARSYLID M24 pro",
+      "category": "case",
+      "wiki_revision_id": 219,
+      "status": "BLOCKED",
+      "proposal": "proposals/arsylid-m24-pro.json",
+      "record_normalization": "NOT_EXECUTED",
+      "projection_round_trip": "NOT_EXECUTED",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "제조사·공식 판매점의 원본 도면/매뉴얼 및 실제 모델 증빙 제공"
+      ]
+    },
+    {
+      "audit_index": 154,
+      "page_title": "Colorful RTX5070 mini",
+      "category": "gpu",
+      "wiki_revision_id": 77,
+      "status": "BLOCKED",
+      "proposal": "proposals/colorful-rtx-5070-mini.json",
+      "record_normalization": "NOT_EXECUTED",
+      "projection_round_trip": "NOT_EXECUTED",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "박스/라벨 또는 원본 출처로 정확한 Mini 모델·SKU·색상/리비전을 확정"
+      ]
+    },
+    {
+      "audit_index": 156,
+      "page_title": "Colorful iGame RTX5050 Ultra OC 8GB",
+      "category": "gpu",
+      "wiki_revision_id": 185,
+      "status": "NEEDS_REVIEW",
+      "proposal": "proposals/colorful-igame-rtx-5050-ultra-w-oc.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "FAIL",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "W OC 모델 표기와 지역 SKU 확인",
+        "8pin은 보조전원임을 분리하고 버스/클럭/PSU 공식 사양 확보"
+      ]
+    },
+    {
+      "audit_index": 168,
+      "page_title": "DAN C4-SFX",
+      "category": "case",
+      "wiki_revision_id": 153,
+      "status": "NEEDS_REVIEW",
+      "proposal": "proposals/dan-c4-sfx.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "FAIL",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "일반 문서에 버전 절을 둘지, V2 전용 문서로 다룰지 결정",
+        "Deep-ITX 및 소수 슬롯 한도의 표시 방식을 결정"
+      ]
+    },
+    {
+      "audit_index": 184,
+      "page_title": "FormD T1 V2.1",
+      "category": "case",
+      "wiki_revision_id": 283,
+      "status": "NEEDS_REVIEW",
+      "proposal": "proposals/formd-t1-v21.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "FAIL",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "도면으로 치수 축 확정",
+        "Deep-ITX/소수 슬롯/높이를 보존하는 표시안을 결정; 기존 원본 Record 변경 금지"
+      ]
+    },
+    {
+      "audit_index": 185,
+      "page_title": "Fractal North",
+      "category": "case",
+      "wiki_revision_id": 228,
+      "status": "READY_FOR_REVIEW",
+      "proposal": "proposals/fractal-north.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "PASS",
+      "ready_gate_pass": true,
+      "remaining_decisions": [
+        "Mesh/TG 조건 및 SKU를 포함하는 인포박스 diff 승인 필요. 현재 본문·사진은 보존."
+      ]
+    },
+    {
+      "audit_index": 186,
+      "page_title": "Fractal Ridge",
+      "category": "case",
+      "wiki_revision_id": 208,
+      "status": "NEEDS_REVIEW",
+      "proposal": "proposals/fractal-ridge.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "FAIL",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "일반 Ridge 문서의 버전별 절/공통값 범위 결정",
+        "매뉴얼에서 설치 방향과 SSD·팬 조건을 대조하고 원문 한도를 보존"
+      ]
+    },
+    {
+      "audit_index": 188,
+      "page_title": "G.Skill Z5i Mini-ITX",
+      "category": "case",
+      "wiki_revision_id": 204,
+      "status": "READY_FOR_REVIEW",
+      "proposal": "proposals/gskill-z5i.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "PASS",
+      "ready_gate_pass": true,
+      "remaining_decisions": [
+        "GPU/HDD 조건을 분리한 수정안과 치수 축 매핑을 검토·승인해야 함."
+      ]
+    },
+    {
+      "audit_index": 257,
+      "page_title": "LAOPENG LP-P6",
+      "category": "case",
+      "wiki_revision_id": 302,
+      "status": "BLOCKED",
+      "proposal": "proposals/laopeng-lp-p6.json",
+      "record_normalization": "NOT_EXECUTED",
+      "projection_round_trip": "NOT_EXECUTED",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "V2 실제 모델 증빙, 치수 축, GPU 길이/PSU 장착 조건의 원본 제조사 자료 필요"
+      ]
+    },
+    {
+      "audit_index": 258,
+      "page_title": "LAOPENG LP-P8",
+      "category": "case",
+      "wiki_revision_id": 217,
+      "status": "BLOCKED",
+      "proposal": "proposals/laopeng-lp-p8.json",
+      "record_normalization": "NOT_EXECUTED",
+      "projection_round_trip": "NOT_EXECUTED",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "공식 도면/매뉴얼 및 모델 라벨 확보"
+      ]
+    },
+    {
+      "audit_index": 262,
+      "page_title": "LIAN LI DAN B4-mATX",
+      "category": "case",
+      "wiki_revision_id": 221,
+      "status": "NEEDS_REVIEW",
+      "proposal": "proposals/lian-li-dan-b4-matx.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "FAIL",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "제조사 자료 적용 revision/브래킷 조건 또는 수동 기준값 결정",
+        "SFX/ATX 라디에이터 조건 및 Mesh/Wood SKU 매핑 확정"
+      ]
+    },
+    {
+      "audit_index": 278,
+      "page_title": "NVIDIA RTX PRO 5000 48GB Blackwell",
+      "category": "gpu",
+      "wiki_revision_id": 235,
+      "status": "NEEDS_REVIEW",
+      "proposal": "proposals/nvidia-rtx-pro-5000-48gb-blackwell.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "FAIL",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "메모리 버스512→384 및 chipset vendor 교정 승인",
+        "25/07 출시일 근거와 치수 단위/축을 확인하거나 보존 방식 결정"
+      ]
+    },
+    {
+      "audit_index": 337,
+      "page_title": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black",
+      "category": "gpu",
+      "wiki_revision_id": 274,
+      "status": "READY_FOR_REVIEW",
+      "proposal": "proposals/zotac-rtx-4080-super-trinity-black.json",
+      "record_normalization": "PASS",
+      "projection_round_trip": "PASS",
+      "ready_gate_pass": true,
+      "remaining_decisions": [
+        "최소 인포박스 diff와 글로벌 판매일 표기를 승인해야 함; READY는 게시 승인이 아님."
+      ]
+    },
+    {
+      "audit_index": 340,
+      "page_title": "인텔 코어 Ultra7 270K Plus",
+      "category": "cpu",
+      "wiki_revision_id": 175,
+      "status": "NOT_APPLICABLE",
+      "proposal": "proposals/intel-core-ultra-7-270k-plus-legacy.json",
+      "record_normalization": "NOT_APPLICABLE",
+      "projection_round_trip": "NOT_EXECUTED",
+      "ready_gate_pass": false,
+      "remaining_decisions": [
+        "별도 문서 통합/리다이렉트 승인 및 고유 본문·사진 권리 검토; 이번에는 어느 문서도 편집하지 않음."
+      ]
+    }
+  ],
+  "execution": {
+    "public_api": "PASS",
+    "inventory_cli": "PASS",
+    "population_comparison": "PASS",
+    "stored_record_hash_readonly_check": "PASS",
+    "official_sources": "mixed; per-product evidence required",
+    "db_record_or_draft_save": "NOT_EXECUTED",
+    "wiki_or_image_write": "NOT_EXECUTED",
+    "deployment_or_restart": "NOT_EXECUTED",
+    "id_alias_collision_readonly_check": "PASS; no unexpected exact ID/title/alias collisions; new IDs remain unallocated",
+    "final_public_wiki_guard_recheck": {
+      "checked_at": "2026-11-07T16:09:57.899653+00:00",
+      "all_inventory_revisions_unchanged": 338,
+      "proposal_full_text_hashes_unchanged": 14
+    }
+  },
+  "future_publish_prerequisites": [
+    "Separate explicit approval for exact titles, candidate hashes and infobox diffs",
+    "Re-read current Wiki revision and full-page/infobox hashes; abort on drift",
+    "Recheck owner/account/wiki scope, canonical ID/aliases/title collision, current Record hash and active drafts/publish attempts",
+    "Reuse FormD/ZOTAC existing IDs and preserve all historical sources, receipts and records",
+    "Resolve every NEEDS_REVIEW/BLOCKED decision before promoting its status",
+    "Publish one approved READY page first; round-trip validate revision/projection/facts/body/images, then at most two per batch; stop on first conflict",
+    "Persist new review evidence/history under approved write workflow; no bulk overwrite or rollback over a newer third-party edit"
+  ],
+  "validation": {
+    "local_backend": {
+      "passed": 1590,
+      "skipped": 1,
+      "failed": 0
+    },
+    "new_offline_artifact_tests": {
+      "passed": 18,
+      "failed": 0
+    },
+    "ruff_lint": "PASS",
+    "ruff_format": "PASS",
+    "product_projection_contract": "PASS",
+    "pr55_ci": {
+      "conclusion": "PASS",
+      "passed_jobs": 6,
+      "run_id": 42388078141
+    },
+    "preparation_pr_ci": "See preparation PR latest checks; final result recorded in its validation comment"
+  }
+}

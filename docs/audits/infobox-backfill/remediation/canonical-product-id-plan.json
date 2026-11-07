@@ -60,7 +60,7 @@
       "observations": [
         "LIAN LI A3-mATX stored Record has 8 missing recommended display fields; current wiki has published fields and configurations which must not be lost.",
         "ASUS stored Record lacks published VRM and M.2 facts.",
-        "NVIDIA record retains one unsupported optional unmapped_facts field and the 140 W official correction must not copy old wiki 160 W."
+        "NVIDIA legacy Record is 140 W while live Wiki revision 821 is 160 W. Explicit user editorial selection 160 W references official workstations PDF; other 140 W official sources remain recorded in provenance."
       ]
     },
     "official_conflict": {
@@ -71,8 +71,13 @@
         160
       ],
       "case_doc": "docs/audits/infobox-backfill/remediation/nvidia-rtx-a4000-official-power-conflict.md",
-      "status": "blocking_unresolved",
-      "do_not_assume_wiki_error": true
+      "status": "official_discrepancy_not_manufacturer_resolved_user_selected_160w_for_record",
+      "do_not_assume_wiki_error": true,
+      "selected_board_power_watts": 160,
+      "selected_source_url": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+      "editorial_selection_date": "2026-11-07",
+      "approved_scope": "backup_copy_only",
+      "manufacturer_disagreement_resolved": false
     },
     "copy_approval": {
       "date": "2026-11-07",
@@ -82,16 +87,18 @@
         245,
         246,
         257,
+        261,
         269
       ],
-      "blocked_index": 261,
+      "blocked_index": null,
       "scope": "isolated_sqlite_backup_copy_only",
       "audit_run": "audit-20261107T072054Z-c02cf6ce",
       "matched_current_wiki_revisions": 7,
       "matched_record_hashes": 7,
       "active_drafts": 0,
       "sqlite_copy_run_executed": false,
-      "operational_record_writes": 0
+      "operational_record_writes": 0,
+      "notes": "Seven records approved for isolated SQLite copy validation. NVIDIA 160 W is an explicit editorial choice, not resolution of conflicting official 140 W documents."
     }
   },
   "mappings": [
@@ -355,8 +362,8 @@
       ],
       "historical_preservation": "alias_entries_and_immutable_publication_receipts",
       "source_merge_requirements": [
-        "NVIDIA official page and gtcs21 PDF report 140 W; products/workstations official MAY22 PDF reports 160 W. Preserve both as optional source conflict without asserting board_power or editing Wiki.",
-        "Keep original recorded 140 W and current Wiki 160 W with original source IDs in immutable provenance and conflict alternatives.",
+        "Select 160 W from official NVIDIA products/workstations PDF as the editor-approved board_power, matching published Wiki; retain competing 140 W product/gtcs21 sources in canonical Record provenance and immutable original Record snapshot.",
+        "Preserve the legacy Record's original 140 W and current Wiki's 160 W, with source IDs and historical evidence; do not rewrite any old receipt or live Wiki content.",
         "Record 16 GB GDDR6 ECC and single-slot specifications; D6 16GB is title alias, not a proven hardware revision."
       ],
       "canonical_choice_status": "approved_by_user_for_staging",
@@ -382,9 +389,9 @@
         "ready_to_migrate": false,
         "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
       },
-      "record_write_blocker": "NVIDIA board_power 140W versus 160W unresolved across NVIDIA official documents; candidate status blocked_official_source_conflict",
-      "copy_review_status": "blocked_official_source_conflict",
-      "approved_for_backup_copy": false
+      "copy_review_status": "approved_editorial_160w_for_backup_copy",
+      "approved_for_backup_copy": true,
+      "record_write_scope": "approved for isolated SQLite backup-copy migration only (160 W selected from official NVIDIA workstations PDF; official 140 W disagreement documented)"
     },
     {
       "queue_index": 269,
@@ -456,7 +463,8 @@
     "product_id_alias_db_writes": 0,
     "github_documentation_only": true,
     "normalize_product_record_dry_runs": 7,
-    "six_records_source_approved_for_copy_only": 6,
-    "one_official_conflict_blocked": 1
+    "seven_records_source_approved_for_copy_only": 7,
+    "official_document_discrepancies_documented": 1,
+    "official_conflict_migration_blocked": 0
   }
 }

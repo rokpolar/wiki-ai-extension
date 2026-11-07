@@ -170,6 +170,41 @@ def test_identity_guards(change, error):
         assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 0
 
 
+
+def test_cross_wiki_receipt_rejects_unsafe_alias():
+    mapping, review = setup_case()
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO document_publications VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "sub-other-wiki",
+                "alice",
+                "account-a",
+                "wiki-b",
+                mapping["previous_publication_id"],
+                "SilverStone SG13",
+                "other-hash",
+                71,
+                "https://other-wiki.test",
+                2.0,
+                "{}",
+            ),
+        )
+    with pytest.raises(ValueError, match="identity_shared_across_wikis_or_titles"):
+        execute(mapping, review)
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 0
+
+
+def test_rejected_pending_review_never_creates_canonical_record():
+    mapping, review = setup_case()
+    review["review_status"] = "pending_official_fact_review"
+    with pytest.raises(ValueError, match="merged_record_review_required"):
+        execute(mapping, review)
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 1
+
+
 def test_unreviewed_changed_fact_is_rejected():
     mapping, review = setup_case()
     review["merged_record"]["fields"]["volume"]["value"] = 12.0

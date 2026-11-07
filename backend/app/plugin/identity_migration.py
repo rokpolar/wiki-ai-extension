@@ -38,7 +38,8 @@ def _identity(item):
     return item
 
 
-def _preserve_facts(original, proposed, overrides, origin):
+def _preserve_facts(original, proposed, overrides, origin, config_aliases=None):
+    """Preserve every reviewed fact, including SKU details and conditional data."""
     for field, value in (original.get("fields") or {}).items():
         new_value = (proposed.get("fields") or {}).get(field)
         if new_value is None:
@@ -50,19 +51,46 @@ def _preserve_facts(original, proposed, overrides, origin):
     for section in ("configurations", "skus"):
         before = original.get(section) or []
         after = proposed.get(section) or []
-        if len(after) < len(before):
+        if len(after) < len(before) and section != "configurations":
             raise ValueError(f"data_loss:{origin}:{section}")
-        for item in before:
-            # Identity is stable by SKU or configuration name, never by list index.
-            key = next(
-                (k for k in ("sku", "model_number", "name") if item.get(k)),
-                None,
-            )
-            if key and not any(
-                identity_key(str(other.get(key) or "")) == identity_key(str(item[key]))
-                for other in after
-            ):
-                raise ValueError(f"data_loss:{origin}:{section}.{item[key]}")
+        for index, item in enumerate(before):
+            if not isinstance(item, dict):
+                raise ValueError(f"invalid_original:{origin}:{section}[{index}]")
+            key = next((k for k in ("sku", "model_number", "name") if item.get(k)), None)
+            if key is None:
+                raise ValueError(f"missing_identity:{origin}:{section}[{index}]")
+            old_identity = str(item[key])
+            target = old_identity
+            if section == "configurations":
+                alias = (config_aliases or {}).get(old_identity)
+                if alias is not None:
+                    if (
+                        not isinstance(alias, dict)
+                        or not isinstance(alias.get("to"), str)
+                        or not isinstance(alias.get("reason"), str)
+                        or len(alias["reason"].strip()) < 20
+                    ):
+                        raise ValueError(f"unreviewed_configuration_alias:{old_identity}")
+                    target = alias["to"]
+            matches = [
+                candidate
+                for candidate in after
+                if identity_key(str(candidate.get(key) or "")) == identity_key(target)
+            ]
+            if len(matches) != 1:
+                raise ValueError(f"data_loss:{origin}:{section}.{old_identity}")
+            new_item = matches[0]
+            for name, value in item.items():
+                if name == key or name == "source_ids":
+                    continue
+                if name not in new_item:
+                    raise ValueError(f"data_loss:{origin}:{section}.{old_identity}.{name}")
+                if _fact(value) != _fact(new_item[name]):
+                    reason = overrides.get(f"{section}.{old_identity}.{name}")
+                    if not isinstance(reason, str) or len(reason.strip()) < 16:
+                        raise ValueError(
+                            f"unreviewed_fact_change:{origin}:{section}.{old_identity}.{name}"
+                        )
     before_urls = {s["url"] for s in original.get("sources") or [] if s.get("url")}
     after_urls = {s["url"] for s in proposed.get("sources") or [] if s.get("url")}
     if not before_urls <= after_urls:
@@ -125,8 +153,9 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     if current["wiki_title"] != title:
         raise ValueError("original_record_page_changed")
     original = json.loads(current["record_json"])
-    _preserve_facts(original, new_record, overrides, "stored")
-    _preserve_facts(live_record, new_record, overrides, "wiki")
+    aliases = reviewed.get("approved_configuration_aliases") or {}
+    _preserve_facts(original, new_record, overrides, "stored", aliases)
+    _preserve_facts(live_record, new_record, overrides, "wiki", aliases)
     receipt = conn.execute(
         "SELECT * FROM document_publications WHERE owner=? AND account_id=? "
         "AND wiki_id=? AND submission_id=? AND product_id=? "

@@ -2830,7 +2830,19 @@
         "board_power"
       ],
       "schema_validation": {
-        "status": "pending_recheck_after_audit_note_extraction"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [
+          {
+            "code": "unsupported_field",
+            "message": "지원되지 않는 사실을 원문과 함께 보존했습니다.",
+            "path": "$.unmapped_facts",
+            "field": "unmapped_facts"
+          }
+        ],
+        "checked_on": "2026-11-07",
+        "revalidated_after": "historical-wiki-note-extracted-with-provenance"
       },
       "official_source_review": {
         "checked_on": "2026-11-07",

@@ -49,7 +49,20 @@
         "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf",
         "board_power_watts": 140
       }
-    ]
+    ],
+    "read_only_record_validation": {
+      "checked": 7,
+      "valid_schema": 7,
+      "failed_schema": 0,
+      "record_saves": 0,
+      "wiki_writes": 0,
+      "not_ready_to_apply": 7,
+      "observations": [
+        "LIAN LI A3-mATX stored Record has 8 missing recommended display fields; current wiki has published fields and configurations which must not be lost.",
+        "ASUS stored Record lacks published VRM and M.2 facts.",
+        "NVIDIA record retains one unsupported optional unmapped_facts field and the 140 W official correction must not copy old wiki 160 W."
+      ]
+    }
   },
   "mappings": [
     {
@@ -80,7 +93,23 @@
       "data_migration_status": "not_executed",
       "wiki_update_status": "not_executed",
       "record_written": false,
-      "publication_written": false
+      "publication_written": false,
+      "read_only_record_validation": {
+        "performed_on": "2026-11-07",
+        "tool": "normalize_product_record",
+        "procedure": "Take original saved Record unchanged except for proposed product_id; validate only, do not save or publish.",
+        "ok": true,
+        "errors": [],
+        "missing_fields": [
+          "전원부",
+          "M.2",
+          "출시일",
+          "가격"
+        ],
+        "unsupported_fields": [],
+        "ready_to_migrate": false,
+        "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
+      }
     },
     {
       "queue_index": 175,
@@ -111,7 +140,20 @@
       "data_migration_status": "not_executed",
       "wiki_update_status": "not_executed",
       "record_written": false,
-      "publication_written": false
+      "publication_written": false,
+      "read_only_record_validation": {
+        "performed_on": "2026-11-07",
+        "tool": "normalize_product_record",
+        "procedure": "Take original saved Record unchanged except for proposed product_id; validate only, do not save or publish.",
+        "ok": true,
+        "errors": [],
+        "missing_fields": [
+          "출시일"
+        ],
+        "unsupported_fields": [],
+        "ready_to_migrate": false,
+        "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
+      }
     },
     {
       "queue_index": 245,
@@ -141,7 +183,27 @@
       "data_migration_status": "not_executed",
       "wiki_update_status": "not_executed",
       "record_written": false,
-      "publication_written": false
+      "publication_written": false,
+      "read_only_record_validation": {
+        "performed_on": "2026-11-07",
+        "tool": "normalize_product_record",
+        "procedure": "Take original saved Record unchanged except for proposed product_id; validate only, do not save or publish.",
+        "ok": true,
+        "errors": [],
+        "missing_fields": [
+          "사이즈",
+          "재질",
+          "출시일",
+          "수냉",
+          "메인보드 호환",
+          "파워서플라이 호환",
+          "CPU 높이",
+          "GPU 크기"
+        ],
+        "unsupported_fields": [],
+        "ready_to_migrate": false,
+        "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
+      }
     },
     {
       "queue_index": 246,
@@ -172,7 +234,20 @@
       "data_migration_status": "not_executed",
       "wiki_update_status": "not_executed",
       "record_written": false,
-      "publication_written": false
+      "publication_written": false,
+      "read_only_record_validation": {
+        "performed_on": "2026-11-07",
+        "tool": "normalize_product_record",
+        "procedure": "Take original saved Record unchanged except for proposed product_id; validate only, do not save or publish.",
+        "ok": true,
+        "errors": [],
+        "missing_fields": [
+          "출시일"
+        ],
+        "unsupported_fields": [],
+        "ready_to_migrate": false,
+        "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
+      }
     },
     {
       "queue_index": 257,
@@ -203,7 +278,21 @@
       "data_migration_status": "not_executed",
       "wiki_update_status": "not_executed",
       "record_written": false,
-      "publication_written": false
+      "publication_written": false,
+      "read_only_record_validation": {
+        "performed_on": "2026-11-07",
+        "tool": "normalize_product_record",
+        "procedure": "Take original saved Record unchanged except for proposed product_id; validate only, do not save or publish.",
+        "ok": true,
+        "errors": [],
+        "missing_fields": [
+          "출시일",
+          "가격"
+        ],
+        "unsupported_fields": [],
+        "ready_to_migrate": false,
+        "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
+      }
     },
     {
       "queue_index": 261,
@@ -234,7 +323,25 @@
       "data_migration_status": "not_executed",
       "wiki_update_status": "not_executed",
       "record_written": false,
-      "publication_written": false
+      "publication_written": false,
+      "read_only_record_validation": {
+        "performed_on": "2026-11-07",
+        "tool": "normalize_product_record",
+        "procedure": "Take original saved Record unchanged except for proposed product_id; validate only, do not save or publish.",
+        "ok": true,
+        "errors": [],
+        "missing_fields": [
+          "클럭",
+          "권장 파워",
+          "출시일",
+          "출시가격"
+        ],
+        "unsupported_fields": [
+          "unmapped_facts"
+        ],
+        "ready_to_migrate": false,
+        "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
+      }
     },
     {
       "queue_index": 269,
@@ -265,7 +372,21 @@
       "data_migration_status": "not_executed",
       "wiki_update_status": "not_executed",
       "record_written": false,
-      "publication_written": false
+      "publication_written": false,
+      "read_only_record_validation": {
+        "performed_on": "2026-11-07",
+        "tool": "normalize_product_record",
+        "procedure": "Take original saved Record unchanged except for proposed product_id; validate only, do not save or publish.",
+        "ok": true,
+        "errors": [],
+        "missing_fields": [
+          "출시일",
+          "출시가격"
+        ],
+        "unsupported_fields": [],
+        "ready_to_migrate": false,
+        "reason": "Schema validation is not fact/source or live projection reconciliation; missing fields and SKU/configuration preservation must be reviewed."
+      }
     }
   ],
   "image_only_revision_exception": {
@@ -288,6 +409,7 @@
     "sffwiki_record_saves": 0,
     "sffwiki_edits": 0,
     "product_id_alias_db_writes": 0,
-    "github_documentation_only": true
+    "github_documentation_only": true,
+    "normalize_product_record_dry_runs": 7
   }
 }

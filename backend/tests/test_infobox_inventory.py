@@ -1,5 +1,7 @@
 """Regression tests for read-only, revision-pinned product infobox inventory."""
 
+import json
+
 from app.cli.infobox_inventory import analyze_page, enumerate_product_pages, scan
 from app.products.contract import example_record
 from app.products.record import normalize_record
@@ -144,3 +146,51 @@ def test_multiple_product_templates_are_not_migrated_automatically():
     )
     assert result["status"] == "multiple_product_templates"
     assert not result["projection_valid"]
+
+
+def _normalized_psu_wikitext(*, source_ids=None):
+    normalized = normalize_record(example_record("psu"))
+    assert normalized["ok"], normalized["errors"]
+    params = dict(normalized["infobox_fields"])
+    if source_ids is not None:
+        payload = json.loads(
+            params["정규화 사양"].removeprefix("<nowiki>").removesuffix("</nowiki>")
+        )
+        payload["fields"]["rated_output"]["source_ids"] = source_ids
+        params["정규화 사양"] = (
+            "<nowiki>" + json.dumps(payload, ensure_ascii=False) + "</nowiki>"
+        )
+    return "{{PSU\n" + "\n".join(f"|{key}={value}" for key, value in params.items()) + "\n}}"
+
+
+def test_source_linked_field_count_never_claims_external_verification():
+    report = analyze_page(
+        page("Source-linked PSU", _normalized_psu_wikitext()),
+        entry("Source-linked PSU"),
+    )
+    assert report["status"] == "valid_projection"
+    assert report["asserted_field_count"] > 0
+    assert report["source_linked_field_count"] == report["asserted_field_count"]
+    assert report["agent_ready_candidate"] is True
+    assert "verified_field_count" not in report
+
+
+def test_valid_projection_with_dangling_or_malformed_source_refs_is_not_ready():
+    for source_ids in (["unlisted"], ["s1", "unlisted"], [["invalid"]], []):
+        report = analyze_page(
+            page("Unverified PSU", _normalized_psu_wikitext(source_ids=source_ids)),
+            entry("Unverified PSU"),
+        )
+        assert report["status"] == "valid_projection"
+        assert report["source_linked_field_count"] < report["asserted_field_count"]
+        assert report["agent_ready_candidate"] is False
+
+
+def test_valid_test_title_is_audited_but_not_marked_agent_ready():
+    report = analyze_page(
+        page("Test Example PSU", _normalized_psu_wikitext()),
+        entry("Test Example PSU"),
+    )
+    assert report["status"] == "valid_projection"
+    assert report["review_test_title"] is True
+    assert report["agent_ready_candidate"] is False

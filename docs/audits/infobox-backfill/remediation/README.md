@@ -14,7 +14,7 @@
 1. **중복 모델 검토:** `인텔 코어 Ultra7 270K Plus` (rev 175)와 `Intel Core Ultra 7 270K Plus` (rev 395)는 공식 Intel SKU 245692 / Core Ultra 7 270K Plus를 가리키는 것으로 판단된다. 24코어·24스레드, P-코어 기본 3.7 GHz, 최대 5.5 GHz, L3 36 MB가 같다. 구문서의 '125-250W'는 별도 제품이 아니라 기본 전력 125 W와 최대 터보 전력 250 W를 하나로 표현한 것이다. 영문 문서를 기준 문서로 권장하되, 구문서는 고유 서술·사진 출처 검토 및 적절한 편집 절차 후 리다이렉트 후보로 처리한다. **실제 병합/리다이렉트는 하지 않았다.**
 2. **14개 Backfill 대상 파싱 테스트:** `dry_run_infobox_migration` 14회, 해당 리비전별 검사 완료, 쓰기 없음. 주의: 자동으로 파싱한 치수의 W/D/H 축은 `확인 필요`로 기록되며 모델별 조건/버전을 확인하기 전에는 제품 사양으로 확정하지 않는다.
 3. **저장된 기존 Record 재발견:** `FormD T1 V2.1` (`case:formd:t1-v2-1`)과 ZOTAC RTX 4080 SUPER Trinity Black (`gpu:zotac:geforce-rtx-4080-super-trinity-black-edition-16gb`)에는 기존 Product Record가 이미 있다. 둘 다 `record_saved`, private Draft는 0건. `normalize_product_record` 재검증에 오류는 없고 필요한 선택 항목은 누락으로 남아 있다. 같은 제품에 대한 새 Record나 중복 Product ID를 생성하지 말 것.
-4. **302개 Product ID 보완 대상 대조:** 총 **180/302개**를 조회했다. 이 중 **178개는 기존 게시 이력 Product ID를 유일하게 확인**했고, 게시·위키·조사 기준 리비전이 일치한다. **2개는 서로 다른 Product ID의 Record/게시 이력 충돌**로 수동 검토가 필요하다. 미조회 122건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
+4. **302개 Product ID 보완 대상 대조:** 총 **200/302개**를 조회했다. 이 중 **198개는 기존 게시 이력 Product ID를 유일하게 확인**했고, 게시·위키·조사 기준 리비전이 일치한다. **2개는 서로 다른 Product ID의 Record/게시 이력 충돌**로 수동 검토가 필요하다. 미조회 102건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
 
 ## 중대한 조건/불일치
 
@@ -31,14 +31,14 @@
 
 - `PRODUCT_ID_MISSING`은 **위키 인포박스의 정규화 JSON 투영 내부에 ID가 없다는 사실**을 가리킨다. 서버의 다른 저장소에 Product ID가 전혀 없다는 뜻은 아니다.
 - `backend/app/products/wiki_record.py`의 읽기 경로는 유효한 투영의 `identity`와 호출자 identity를 조합하므로, 투영에 없는 `product_id`를 별도 게시 이력에서 자동 복구하지 않는다. `backend/app/plugin/workflow.py`의 `get_product_draft_status`는 `document_publications`을 조회한다.
-- 180개 검사 중 게시 이력 ID를 정상 복구한 178개는 서로 다른 Product ID다. 그룹 9의 161~180번 위키 리비전은 전수조사 기준과 일치하나, 175번 Fractal Terra는 저장된 Record ID와 게시 ID가 다르다. 140번 ASUS Z890-I 충돌과 함께 수동 대조 상태다. GIGABYTE 메인보드 5개는 버전 범위 구조화 검토가 필요하다.
-- 미조회 122건과 수동 검토 2건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
+- 200개 검사 중 게시 이력 ID를 정상 복구한 198개는 서로 다른 Product ID다. 그룹 10의 181~200번은 모두 현재 위키·게시 이력·조사 기준 리비전이 일치한다. 140번 ASUS Z890-I 및 175번 Fractal Terra의 ID 이중 계보는 수동 대조 상태다. GIGABYTE 메인보드 6개(그룹 9 5건 + 그룹 10 1건)는 버전 범위 구조화 검토가 필요하며, Intel i3-12100/12100F는 게시 이력과 별도로 기존 검증된 비공개 Draft가 존재한다.
+- 미조회 102건과 수동 검토 2건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
 
 ## 다음 체크포인트
 
 - 14개 대상의 작업 큐: [queue.json](queue.json). 단순 파싱과 전체 사실 검증을 구분한다.
-- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 180건 조회(그룹 1~9), 기존 ID 정상 복구 178건, ID 충돌 2건, 미조회 122건.
-- 이어서 `product-id-queue.json` 그룹 10, queue index **181–200** (`GIGABYTE Z790I AORUS ULTRA`부터) 조회. 예외 항목 `ASUS ROG STRIX Z890-I GAMING WIFI` (queue 140) 및 `Fractal Terra` (queue 175)는 두 ID 충돌 검토 전 자동 적용 금지.
+- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 200건 조회(그룹 1~10), 기존 ID 정상 복구 198건, ID 충돌 2건, 미조회 102건.
+- 이어서 `product-id-queue.json` 그룹 11, queue index **201–220** (`Intel Core i3-13100F`부터) 조회. 예외 항목 `ASUS ROG STRIX Z890-I GAMING WIFI` (queue 140) 및 `Fractal Terra` (queue 175)는 두 ID 충돌 검토 전 자동 적용 금지.
 - 새 제품 Record를 생성하기 전 해당 제목의 `get_product_draft_status` 및 `find_matching_product_page` 확인. 검증된 ID를 사용할 때도 최신 문서 revision을 다시 읽고 출처 충돌을 확인한다.
 - 이 단계에서는 모든 위키 쓰기를 보류한다. 게시 가능한 개별 수정안을 만들 경우 준비→검증→제출 절차와 사용자/호스트 승인 규칙을 따른다.
 
@@ -131,3 +131,14 @@
 - 서버 읽기 전용 audit run: `audit-20261107T015922Z-501ecaaa` (161~170번), `audit-20261107T015928Z-44c531a0` (171~180번), 예외 재확인 `audit-20261107T015935Z-b428b4aa` (Fractal Terra 및 GIGABYTE 5개). 모두 `writes=none`.
 - 누적 진행: **180/302 (59.60%)** 조회, 정상 게시 ID 확인 **178**, ID 이중 계보 수동 검토 **2** (queue 140, 175), 미조회 **122**. 다음 체크포인트는 그룹 10, `queue index 181–200`, 시작 `GIGABYTE Z790I AORUS ULTRA`.
 - 미확인 제조사 공식 모델·출처 정보는 독립 사실 검증 대상이며 이 조사에서 Product Record/정규화 JSON 수정, 위키 편집, 사진 업로드는 하지 않았다.
+
+## Product ID 그룹 10 결과 — queue 181~200
+
+- 검사 범위: `GIGABYTE Z790I AORUS ULTRA`부터 `Intel Core i3-13100`까지 메인보드 2건·Intel CPU 18건, 총 20문서.
+- **20/20**: `get_product_draft_status(wiki_title=...)`에서 기존 게시 이력의 각 고유 Product ID를 확인. 앞선 정상 확인 178건과 이번 ID 20건 사이 중복 없음. 기존 게시 이력 최종 revision = `audit_wiki_pages` 현재 revision = 전체 전수조사 manifest revision. 신규 ID 생성·위키 편집 없음.
+- **GIGABYTE Z790I AORUS ULTRA (queue 181, rev 607):** `VERSION_SCOPE_UNCLEAR` 경고. 본문의 `Rev. 1` 표현에 대응하는 정규화 `revisions`가 없으므로 모델/하드웨어 리비전 범위 확인 후 수정할 것. `GIGABYTE Z890I AORUS ULTRA` (queue 182, rev 606)은 이번 검사에서 정체성 경고가 발견되지 않았다.
+- **Intel Core Ultra 7 270K Plus (queue 195, rev 395):** 기존 게시 Product ID는 `cpu:intel:coreultra7270kplus`로 확인. 별도 한국어 문서 `인텔 코어 Ultra7 270K Plus` (rev 175)와의 동일 모델 관계는 이미 이전 출처 검토에서 지적했다. 두 문서 병합·리다이렉트·새 ID 발급을 이번 조회 결과만으로 자동 실행하지 않는다.
+- **Intel Core i3-12100 (queue 198) 및 i3-12100F (queue 199):** 각 문서에는 기존 게시 이력과 일치하는 ID·리비전(387, 388)이 있지만 현재 `get_product_draft_status` 상태는 `draft_saved`다. 각각 기존 비공개 Draft `drf_65fcab11532b40ed`, `drf_eee88dcf542d4d17` (`preview_verified`)가 발견됐다. 게시 이력 복구는 성공으로 집계하되 해당 Draft가 게시 완료되었다고 간주하거나 중복 Draft를 만들지 않는다.
+- 서버 읽기 전용 audit run: `audit-20261107T020149Z-77620872` (181~190번) 및 `audit-20261107T020155Z-a416a4e9` (191~200번). 모두 `writes=none`; 모든 문서 리비전 일치. 메인보드 1개 이외 이번 구간의 identity 검사 경고는 없음.
+- 누적 진행: **200/302 (66.23%)**, 기존 게시 ID 정상 확인 **198건**, 수동 ID 이중 계보 검토 **2건** (queue 140 ASUS Z890-I, queue 175 Fractal Terra), 미조회 **102건**. 다음은 그룹 11 `queue index 201–220`, 시작 `Intel Core i3-13100F`.
+- 기존 정규화 사양 투영의 Product ID backfill, 저장된 Draft 변경, Product Record 생성/수정, 위키 게시/수정, 이미지 업로드는 모두 미실행. 제조사 공식 사양/버전 범위의 독립 확인은 별도 단계다.

@@ -38,6 +38,38 @@ def _identity(item):
     return item
 
 
+def _covered_by_optional_source_conflict(proposed, field, previous):
+    """Allow a disputed optional value to move into explicit conflict evidence."""
+    sources = {source.get("source_id") for source in proposed.get("sources") or []}
+    for conflict in proposed.get("source_conflicts") or []:
+        if (
+            conflict.get("severity") != "optional"
+            or conflict.get("field", "").removeprefix("$.") not in (field, field.removeprefix("fields."))
+        ):
+            continue
+        alternatives = conflict.get("alternatives") or []
+        distinct = {
+            json.dumps(_fact(item.get("value")), sort_keys=True, ensure_ascii=False)
+            for item in alternatives
+            if isinstance(item, dict) and "value" in item
+        }
+        if len(distinct) < 2:
+            continue
+        if not any(_fact(item) == _fact(previous) for item in alternatives):
+            continue
+        if not all(
+            isinstance(item, dict)
+            and item.get("source_ids")
+            and set(item["source_ids"]) <= sources
+            for item in alternatives
+        ):
+            continue
+        if not set(conflict.get("source_ids") or []) <= sources:
+            continue
+        return True
+    return False
+
+
 def _preserve_facts(
     original, proposed, overrides, origin, config_aliases=None, unmapped_extractions=None
 ):
@@ -45,6 +77,8 @@ def _preserve_facts(
     for field, value in (original.get("fields") or {}).items():
         new_value = (proposed.get("fields") or {}).get(field)
         if new_value is None:
+            if _covered_by_optional_source_conflict(proposed, f"fields.{field}", value):
+                continue
             raise ValueError(f"data_loss:{origin}:fields.{field}")
         if _fact(value) != _fact(new_value):
             reason = overrides.get(field)

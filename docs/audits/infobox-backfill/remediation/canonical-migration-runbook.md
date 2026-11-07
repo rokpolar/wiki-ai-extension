@@ -42,6 +42,16 @@
 - `identity_migration._preserve_facts`가 위키 투영과 후보의 SKU·구성 세부값, Revision, 미정규 사실, source scope를 직접 검사한다. 회귀 테스트 `test_all_seven_real_candidates_preserve_live_projection_without_approval`가 모든 후보에서 이를 확인하도록 추가됐다.
 - 후보 `review_status`는 전부 `pending_official_fact_review`다. 공식 출처 범위 및 모든 단독 필드가 검토되기 전에는 `approved`로 바꾸지 않는다. 별칭/DB 이전 자체는 미실행이다.
 
+
+## 69개 정규화 필드 및 위키 이력 메모 분리
+
+- [필드 검토 기록](field-evidence-review-2026-11-07.md) 및 [정규화 병합 후보](canonical-merged-record-candidates.json)에서 69개 전체 필드를 분류했다: 변경값/표기 차이 32개(공식 URL 및 사유), 저장/공개 일치 22개(기존 출처 유지), 후보에만 있는 공식 근거 9개, `state=unknown` 6개.
+- NVIDIA RTX A4000의 기존 `unmapped_facts` 14개에는 실제 기술 사실 13개와 오래된 위키 revision 102를 언급한 관리 메모 1개가 혼재했다. 공개 Wiki 현재 revision은 821이며 과거 메모를 최신 리비전 증거로 해석하지 않는다.
+- 새로운 `gpu:nvidia:rtxa4000` Record 후보에는 기술적 `unmapped_facts` **13개만** 포함한다. 관리 메모 원문은 `historical_evidence_note.original_entry`와 원래 Legacy Record에 남긴다.
+- `approved_unmapped_fact_extractions.wiki_identity_note`는 명시적 사유와 `evidence_destination=immutable_original_record_snapshot`을 갖는다. 백업 복사본 마이그레이션에서 원본 `record_json` 전체를 `product_identity_migrations.original_record_json`에 보관한다. 누락 사유가 없는 `unmapped_facts` 삭제나 동일 이름 값 변경은 거부한다.
+- `review_status=approved` 검사는 여전히 전체 Record 단계의 수동 검토가 필요하다. 후보에 추출 근거가 존재한다고 해서 자동 승인하거나 DB에 쓰지 않는다.
+- 별도 위키 사양 수정은 이 단계 밖의 작업이며 NVIDIA 160 W → 공식 140 W를 revision guard로 교정해야 한다.
+
 ## 적용 전 필수 검증
 
 - `canonical-product-id-plan.json`의 7개 `canonical_product_id`가 서로 고유하고 실제 위키 현재 revision이 manifest와 일치하는지 확인한다.

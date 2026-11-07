@@ -230,7 +230,19 @@
 ## Product ID 정합성 2차 검토 — 2026-11-07
 
 - [8개 예외 정밀 검토 보고서](identity-reconciliation-2026-11-07.md)를 추가했다. 위키/Record/Draft 수정 없이 `get_product_draft_status`, 현재 위키 투영, 저장 Record, 서버 코드 및 MediaWiki revision diff를 재확인했다.
-- **7개 이중 Product ID**: 원인과 차이 필드를 대조했고, 5개는 기존 게시 ID 유지 우선 검토, 2개(MSI B850I, NVIDIA RTX A4000)는 공식 모델명/언어 정책과 출처 충돌에 대한 추가 결정이 필요하다. canonical 결정·DB 이전·백필은 미실행.
+- **7개 이중 Product ID**: 원인과 차이 필드를 대조했다. 후속 사용자 지시로 정규 ID를 확정했으며, 기존 게시 ID 유지 5건 및 공식 모델 기반 신규 ID 2건(MSI B850I, NVIDIA RTX A4000)이다. DB 이전·alias 적용·백필은 아직 미실행.
 - **Intel Core i5-12400F** (queue 205): 게시 rev 386에서 현재 rev 393으로 바뀐 것은 `사진` 인포박스 필드 추가 한 줄뿐임을 MediaWiki diff로 확인했다. 따라서 기술 사양/ID 충돌이 아닌 후속 이미지 편집으로 설명된다. 역사적 게시 영수증 rev 386은 그대로 보존한다.
-- **NVIDIA RTX A4000** (queue 261): NVIDIA 공식 제품 페이지는 140 W, NVIDIA 공식 MAY22 PDF 데이터시트는 160 W로 상충한다. 저장 Record 140 W와 현재 위키 160 W의 차이를 제조사 원문 충돌로 기록했다. 모델/리비전 해석 전 자동 수정 금지.
+- **NVIDIA RTX A4000** (queue 261, 2026-11-07 사실 확인 정정): NVIDIA 공식 제품 페이지와 2종의 MAY22 공식 PDF는 모두 **140 W**를 표기한다. 이전의 'NVIDIA 공식 자료 140/160 W 충돌' 서술은 오류였으며, 실제 불일치는 현재 위키 **160 W**와 공식 자료 **140 W** 사이에 있다. 별도 수정 전 Wiki revision 및 출처 확인 필요.
 - 큐 `preflight_status`는 앞선 조사 당시의 결과를 보존하고, 이번 별도 검토는 각 대상의 `reconciliation_review` 및 상단 `reconciliation_review_summary`에 추가했다. 8건을 검토했으나 실제 정규화 수정/ID 병합은 0건.
+
+## 정규 Product ID 선택 및 이전 준비 — 2026-11-07
+
+- 사용자 기준: 새 ID를 허용하되 향후 데이터와 모델 이름을 일관되게 관리한다. 규칙은 `카테고리:정규화된 제조사:정규화된 공식 모델명`이다.
+- 정규 ID 결정은 [canonical-product-id-plan.json](canonical-product-id-plan.json)에, 별칭/Record/게시 영수증 이전 방법과 테스트 조건은 [canonical-migration-runbook.md](canonical-migration-runbook.md)에 기록했다.
+- 7건 중 5건은 기존 게시 ID 그대로 채택: `motherboard:asus:rogstrixz890igamingwifi`, `case:fractaldesign:terra`, `case:lianli:a3matx`, `case:lianli:a4h2o`, `fan:phanteks:t30120`.
+- 공식 모델명 기반의 신규 정규 ID 2건: `motherboard:msi:mpgb850iedgetiwifi`, `gpu:nvidia:rtxa4000`. 서버 직접 조회에서 두 ID 모두 `not_started` 확인. 신규 Product Record는 아직 생성하지 않았다.
+- 기존 제목/ID/게시 영수증은 별칭/이력으로 보존한다. 신설 ID를 지금 즉시 `save_product_record`에 입력하면 기존 제목의 `ambiguous` 상태가 해결되지 않거나 심화할 수 있다. **별칭과 이력 병합 기능을 배포한 후에만** 실제 DB 마이그레이션을 실행한다.
+- Fractal Terra 색상 SKU, LIAN LI A4-H2O 라이저 옵션, Phanteks T30-120 팬 모드·패키지 등 기존의 출처/조건별 데이터를 보존해야 한다.
+- **NVIDIA RTX A4000 정정**: NVIDIA [제품 페이지](https://www.nvidia.com/en-us/products/workstations/rtx-a4000/), [공식 PDF A](https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf), [공식 PDF B](https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf) 모두 140 W. 현재 위키 160 W는 별도 수정 대상이다.
+- 원인 확인된 `Intel Core i5-12400F`의 rev 386→393 차이는 사진 필드 추가만 해당한다. 이력은 그대로 둔다.
+- 현재 진행 상태: **302/302 ID 조회 완료, 7/7 canonical 선택 완료, DB 별칭/Record 이전 0/7, Wiki 수정 0건**. 해당 문서는 구현 명세 및 마이그레이션 준비 단계이며 운영 데이터가 이미 정리됐다는 의미는 아니다.

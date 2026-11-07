@@ -283,7 +283,6 @@ def test_sku_missing_details_is_not_identity_preservation():
         identity_migration._preserve_facts(before, after, {}, "stored")
 
 
-
 def test_migration_preserves_version_conflicts_and_unmapped_facts():
     before = {
         "fields": {},

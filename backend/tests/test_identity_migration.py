@@ -363,9 +363,7 @@ def test_all_seven_real_candidates_preserve_live_projection_without_approval():
     }
     for entry in entries:
         assert entry["review_status"] == (
-            "blocked_official_source_conflict"
-            if entry["queue_index"] == 261
-            else "approved"
+            "blocked_official_source_conflict" if entry["queue_index"] == 261 else "approved"
         )
         if entry["queue_index"] != 261:
             assert entry["approval_scope"] == "backup_copy_only"
@@ -444,9 +442,7 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
         assert counted == keys
         assert item["field_coverage"]["all_accounted_for"]
         assert item["review_status"] == (
-            "blocked_official_source_conflict"
-            if item["queue_index"] == 261
-            else "approved"
+            "blocked_official_source_conflict" if item["queue_index"] == 261 else "approved"
         )
     nvidia = next(item for item in data["items"] if item["queue_index"] == 261)
     assert not any(
@@ -562,12 +558,8 @@ def test_selected_copy_migration_skips_unresolved_record(tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 7
     with sqlite3.connect(output) as conn:
         assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 13
-        assert conn.execute(
-            "SELECT COUNT(*) FROM product_identity_aliases"
-        ).fetchone()[0] == 6
-        assert conn.execute(
-            "SELECT COUNT(*) FROM document_publications"
-        ).fetchone()[0] == 7
+        assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 6
+        assert conn.execute("SELECT COUNT(*) FROM document_publications").fetchone()[0] == 7
     all_output = tmp_path / "full-must-fail.sqlite3"
     with pytest.raises(ValueError, match="merged_record_review_required"):
         identity_migration.migrate_backup_copy(

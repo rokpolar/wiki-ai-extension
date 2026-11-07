@@ -339,7 +339,7 @@ def test_source_scope_cannot_change_during_identity_merge():
         identity_migration._preserve_facts(before, after, {}, "stored")
 
 
-def test_all_seven_real_candidates_preserve_live_projection_without_approval():
+def test_all_seven_real_candidates_preserve_live_projection():
     """Check the checked-in migration records without touching the live service."""
     root = Path(__file__).resolve().parents[2]
     path = (
@@ -362,11 +362,8 @@ def test_all_seven_real_candidates_preserve_live_projection_without_approval():
         269,
     }
     for entry in entries:
-        assert entry["review_status"] == (
-            "blocked_official_source_conflict" if entry["queue_index"] == 261 else "approved"
-        )
-        if entry["queue_index"] != 261:
-            assert entry["approval_scope"] == "backup_copy_only"
+        assert entry["review_status"] == "approved"
+        assert entry["approval_scope"] == "backup_copy_only"
         record = deepcopy(entry["merged_record"])
         outcome = identity_migration.normalize_record(record)
         assert outcome["ok"], (entry["queue_index"], outcome["errors"])
@@ -421,15 +418,15 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
     )
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["field_review_completion"]["coverage"] == {
-        "fields": 68,
-        "differences": 31,
+        "fields": 69,
+        "differences": 32,
         "unchanged": 22,
         "candidateOnly": 15,
         "knownExclusive": 9,
         "explicitUnknown": 6,
-        "unmapped": 13,
+        "unmapped": 14,
         "historical_extractions": 1,
-        "conflicting_and_not_asserted": 1,
+        "conflicting_and_not_asserted": 0,
         "evidence_items_total": 69,
     }
     for item in data["items"]:
@@ -441,9 +438,8 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
         )
         assert counted == keys
         assert item["field_coverage"]["all_accounted_for"]
-        assert item["review_status"] == (
-            "blocked_official_source_conflict" if item["queue_index"] == 261 else "approved"
-        )
+        assert item["review_status"] == "approved"
+        assert item["approval_scope"] == "backup_copy_only"
     nvidia = next(item for item in data["items"] if item["queue_index"] == 261)
     assert not any(
         entry.get("name") == "wiki_identity_note"
@@ -456,7 +452,8 @@ def test_reviewed_candidates_include_complete_field_evidence_inventory():
     )
 
 
-def test_disputed_official_value_is_preserved_without_asserting_one_number():
+def test_nvidia_editorial_160w_keeps_historical_140w_evidence():
+    """An explicit editorial choice is not a claim of manufacturer consensus."""
     path = (
         Path(__file__).resolve().parents[2]
         / "docs"
@@ -469,21 +466,35 @@ def test_disputed_official_value_is_preserved_without_asserting_one_number():
     candidate = next(item for item in data["items"] if item["queue_index"] == 261)
     merged = candidate["merged_record"]
     outcome = identity_migration.normalize_record(deepcopy(merged))
-    assert outcome["ok"]
-    assert "board_power" not in outcome["normalized_record"]["fields"]
-    conflict = outcome["normalized_record"]["source_conflicts"][0]
-    assert conflict["field"] == "fields.board_power"
-    assert conflict["severity"] == "optional"
-    assert {alternative["value"] for alternative in conflict["alternatives"]} == {140, 160}
-    assert any(warning["code"] == "optional_spec_conflict" for warning in outcome["warnings"])
-    for alternative in conflict["alternatives"]:
-        original = {"fields": {"board_power": alternative}, "sources": []}
-        identity_migration._preserve_facts(original, merged, {}, "stored")
-        unreviewed = deepcopy(merged)
-        unreviewed["source_conflicts"][0]["alternatives"] = [alternative]
-        with pytest.raises(ValueError, match="data_loss:stored:fields.board_power"):
-            identity_migration._preserve_facts(original, unreviewed, {}, "stored")
-
+    assert outcome["ok"], outcome["errors"]
+    asserted = outcome["normalized_record"]["fields"]["board_power"]
+    assert asserted["value"] == 160 and asserted["unit"] == "W"
+    assert outcome["normalized_record"]["source_conflicts"] == []
+    evidence = next(
+        item for item in merged["unmapped_facts"]
+        if item.get("name") == "board_power_official_document_discrepancy"
+    )
+    assert "140 W" in evidence["value"] and "160 W" in evidence["value"]
+    sources = {item["source_id"]: item for item in merged["sources"]}
+    assert sources[asserted["source_ids"][0]]["url"].endswith(
+        "/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
+    )
+    assert any("gtcs21/rtx-a4000" in item["url"] for item in sources.values())
+    assert candidate["source_conflict_review"]["manufacturer_disagreement_resolved"] is False
+    assert candidate["approval_scope"] == "backup_copy_only"
+    old_140 = {
+        "fields": {
+            "board_power": {"value": 140, "unit": "W", "source_ids": ["old-140-source"]}
+        },
+        "sources": [],
+    }
+    identity_migration._preserve_facts(
+        old_140, outcome["normalized_record"], candidate["approved_field_overrides"], "stored"
+    )
+    with pytest.raises(ValueError, match="unreviewed_fact_change"):
+        identity_migration._preserve_facts(
+            old_140, outcome["normalized_record"], {}, "stored"
+        )
 
 def test_copy_migration_does_not_modify_original(tmp_path):
     mappings, reviewed = [], []

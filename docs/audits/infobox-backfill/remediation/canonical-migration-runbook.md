@@ -102,9 +102,11 @@ python -m app.plugin.identity_migration \
 1. 운영 DB 백업 및 연결 계정/위키 범위 재확인.
 2. 읽기 전용 Dry-run으로 7개 변경 전·후 ID, Wiki revision, 출처별 값 차이, SKU/옵션 유지 여부 출력.
 3. `backend/app/plugin/identity_migration.py`를 사용해 **백업 복사본만** 생성한다. 각 건의 원본 Record와 게시 영수증은 원본 행 그대로 보존하고 신규 매핑 이력만 추가한다. 이미지 작업 등 기타 참조 테이블은 변경하지 않는다.
-4. `get_product_draft_status(wiki_title=...)`와 옛/새 Product ID 조회를 재실행하여 각 제목의 정규 ID는 **1개**이고 이전 게시 이력/Record 사실은 보존됐는지 확인한다.
-5. MSI/NVIDIA의 공개 표제/사양 및 나머지 구성별 보완은 별도 위키 편집 승인 절차와 현재 revision guard를 거쳐 적용한다. 이 과정에서도 기존 문서 대신 새 문서를 만드는 것은 금지.
-6. 검증 실패 시 운영 DB를 백업/마이그레이션 전 상태로 되돌리고 결과를 이력에 추가. 과거 게시 영수증은 원래 revision 그대로 둔다.
+4. **운영 서버와 분리된 SQLite 복사본에서만** 검증한다. 원본 대비 (a) 새 canonical Record 6건, (b) 지정 legacy ID의 정규 별칭, (c) `product_identity_migrations` 이력 6건, (d) `document_publications`의 원본 영수증/리비전 보존, (e) 원본 Record·비대상 NVIDIA Record·Draft·이미지 작업 데이터 불변, (f) `PRAGMA integrity_check` 결과를 확인한다. 예상 별칭 증가량은 7건(기존 Record ID 6개 + MSI의 기존 게시 ID 1개)이며 기존 별칭 수와 **차이값**으로 비교한다. 정규화 결과가 모두 단일 ID로 해석되는지는 복사본에 연결한 격리 테스트에서 확인한다.
+5. **운영 SFFWiki 도구 호출은 복사본 검증을 대체하지 못한다.** 복사본을 만들기만 한 상태에서 `get_product_draft_status(wiki_title=...)`는 여전히 운영 원본 DB를 읽으므로 `ambiguous`가 유지될 수 있다. 이를 복사본 이전 실패로 판정하지 말고, 복사본 SQL/격리 테스트 결과와 구분해 보고한다.
+6. 복사본 검증을 통과해도 운영 적용은 자동으로 승인되지 않는다. PR 코드 리뷰, 별칭 의존 조회 경로(이미지/작업 큐 등) 검사, 배포 창구 및 운영 DB 교체·복구 계획을 별도 승인받는다. **승인된 운영 적용 이후에만** SFFWiki 도구로 제목/옛 ID/새 ID를 재조회하여 canonical ID 1건과 기존 게시 기록 보존을 확인한다.
+7. 공개 표제/사양 및 나머지 구성별 보완은 별도 위키 편집 승인과 최신 revision guard 이후 적용한다. NVIDIA RTX A4000은 공식 사양 충돌 해소 전 이관·자동 편집 금지. 기존 문서를 중복 생성하지 않는다.
+8. 복사본 검증 실패 시 복사본을 폐기한다. 향후 별도 승인된 운영 배포에서 실패하면 사전 백업으로 복구하고 결과를 이력에 추가한다. 원본 게시 영수증 revision은 유지한다.
 
 ## 회귀 테스트
 
@@ -115,5 +117,7 @@ python -m app.plugin.identity_migration \
 - SKU 수량/옵션과 조건별 수치, `revisions`, `configurations`, `sources`와 원본 `applies_to`, `source_conflicts`, `unmapped_facts`, 과거 `aliases`가 손실되지 않음.
 - 서로 다른 공식 모델/하드웨어 리비전으로의 잘못된 alias 생성 거부.
 - 위키 쓰기와 이미지 업로드가 마이그레이션 과정에서 발생하지 않음.
+
+2026-11-07 SFFWiki 재조회 결과(위키 리비전 7/7, 저장 Record 해시 7/7 일치, 조회 상태 7/7 ambiguous)와 운영 DB 미접근 상태는 [복사본 이전 사전 점검 기록](backup-copy-preflight-2026-11-07.md)을 참고한다.
 
 이 문서는 **적용 준비 문서**다. 현재 서버에는 아직 별칭 기능/마이그레이션이 배포되지 않았으며 SFFWiki의 Product Record와 위키 문서는 변경하지 않았다.

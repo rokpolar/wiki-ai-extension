@@ -14,7 +14,7 @@
 1. **중복 모델 검토:** `인텔 코어 Ultra7 270K Plus` (rev 175)와 `Intel Core Ultra 7 270K Plus` (rev 395)는 공식 Intel SKU 245692 / Core Ultra 7 270K Plus를 가리키는 것으로 판단된다. 24코어·24스레드, P-코어 기본 3.7 GHz, 최대 5.5 GHz, L3 36 MB가 같다. 구문서의 '125-250W'는 별도 제품이 아니라 기본 전력 125 W와 최대 터보 전력 250 W를 하나로 표현한 것이다. 영문 문서를 기준 문서로 권장하되, 구문서는 고유 서술·사진 출처 검토 및 적절한 편집 절차 후 리다이렉트 후보로 처리한다. **실제 병합/리다이렉트는 하지 않았다.**
 2. **14개 Backfill 대상 파싱 테스트:** `dry_run_infobox_migration` 14회, 해당 리비전별 검사 완료, 쓰기 없음. 주의: 자동으로 파싱한 치수의 W/D/H 축은 `확인 필요`로 기록되며 모델별 조건/버전을 확인하기 전에는 제품 사양으로 확정하지 않는다.
 3. **저장된 기존 Record 재발견:** `FormD T1 V2.1` (`case:formd:t1-v2-1`)과 ZOTAC RTX 4080 SUPER Trinity Black (`gpu:zotac:geforce-rtx-4080-super-trinity-black-edition-16gb`)에는 기존 Product Record가 이미 있다. 둘 다 `record_saved`, private Draft는 0건. `normalize_product_record` 재검증에 오류는 없고 필요한 선택 항목은 누락으로 남아 있다. 같은 제품에 대한 새 Record나 중복 Product ID를 생성하지 말 것.
-4. **302개 Product ID 보완 대상 대조:** 총 **160/302개**를 조회했다. 이 중 **159개는 기존 게시 이력 Product ID를 유일하게 확인**했고, 게시·위키·조사 기준 리비전이 일치한다. **1개는 서로 다른 두 Product ID의 Record/게시 이력 충돌**로 수동 검토가 필요하다. 미조회 142건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
+4. **302개 Product ID 보완 대상 대조:** 총 **180/302개**를 조회했다. 이 중 **178개는 기존 게시 이력 Product ID를 유일하게 확인**했고, 게시·위키·조사 기준 리비전이 일치한다. **2개는 서로 다른 Product ID의 Record/게시 이력 충돌**로 수동 검토가 필요하다. 미조회 122건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
 
 ## 중대한 조건/불일치
 
@@ -31,14 +31,14 @@
 
 - `PRODUCT_ID_MISSING`은 **위키 인포박스의 정규화 JSON 투영 내부에 ID가 없다는 사실**을 가리킨다. 서버의 다른 저장소에 Product ID가 전혀 없다는 뜻은 아니다.
 - `backend/app/products/wiki_record.py`의 읽기 경로는 유효한 투영의 `identity`와 호출자 identity를 조합하므로, 투영에 없는 `product_id`를 별도 게시 이력에서 자동 복구하지 않는다. `backend/app/plugin/workflow.py`의 `get_product_draft_status`는 `document_publications`을 조회한다.
-- 160개 검사 중 게시 이력 ID를 정상 복구한 159개는 서로 다른 Product ID다. 그룹 8의 141~160번도 현재 위키·게시 이력·조사 기준 리비전이 일치한다. 140번 ASUS Z890-I는 저장된 Record ID와 게시 ID가 달라 수동 대조 상태다.
-- 미조회 142건과 수동 검토 1건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
+- 180개 검사 중 게시 이력 ID를 정상 복구한 178개는 서로 다른 Product ID다. 그룹 9의 161~180번 위키 리비전은 전수조사 기준과 일치하나, 175번 Fractal Terra는 저장된 Record ID와 게시 ID가 다르다. 140번 ASUS Z890-I 충돌과 함께 수동 대조 상태다. GIGABYTE 메인보드 5개는 버전 범위 구조화 검토가 필요하다.
+- 미조회 122건과 수동 검토 2건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
 
 ## 다음 체크포인트
 
 - 14개 대상의 작업 큐: [queue.json](queue.json). 단순 파싱과 전체 사실 검증을 구분한다.
-- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 160건 조회(그룹 1~8), 기존 ID 정상 복구 159건, ID 충돌 1건, 미조회 142건.
-- 이어서 `product-id-queue.json` 그룹 9, queue index **161–180** (`EVGA SuperNOVA 550 GM`부터) 조회. 예외 항목 `ASUS ROG STRIX Z890-I GAMING WIFI` (queue 140)은 두 ID 충돌 검토 전 자동 적용 금지.
+- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 180건 조회(그룹 1~9), 기존 ID 정상 복구 178건, ID 충돌 2건, 미조회 122건.
+- 이어서 `product-id-queue.json` 그룹 10, queue index **181–200** (`GIGABYTE Z790I AORUS ULTRA`부터) 조회. 예외 항목 `ASUS ROG STRIX Z890-I GAMING WIFI` (queue 140) 및 `Fractal Terra` (queue 175)는 두 ID 충돌 검토 전 자동 적용 금지.
 - 새 제품 Record를 생성하기 전 해당 제목의 `get_product_draft_status` 및 `find_matching_product_page` 확인. 검증된 ID를 사용할 때도 최신 문서 revision을 다시 읽고 출처 충돌을 확인한다.
 - 이 단계에서는 모든 위키 쓰기를 보류한다. 게시 가능한 개별 수정안을 만들 경우 준비→검증→제출 절차와 사용자/호스트 승인 규칙을 따른다.
 
@@ -117,3 +117,17 @@
 - 구조적 품질 이슈(이미지·출처 근거 위치·본문 인용·정보상자 값 표기 등)는 여전히 남아 있으며, 게시 이력에서 ID를 확인했다는 것과 정상화 JSON 투영에 기록했다는 것은 구분해야 한다.
 - 누적 진행: **160/302 (52.98%)**, 기존 게시 ID 정상 복구 **159**, 수동 ID 충돌 검토 **1** (queue 140 ASUS Z890-I), 미조회 **142**. 다음은 그룹 9의 `queue index 161–180`, 시작 `EVGA SuperNOVA 550 GM`.
 - 실제 위키 편집/게시/Backfill·Product Record 변경·이미지 업로드 0건.
+
+## Product ID 그룹 9 결과 — queue 161~180
+
+- 검사 범위: `EVGA SuperNOVA 550 GM`부터 `GIGABYTE X870I AORUS PRO ICE`까지 20개 문서. PSU 14건, 케이스 1건, 메인보드 5건.
+- **19/20**: `get_product_draft_status(wiki_title=...)` 및 게시 이력에서 각각 고유한 기존 Product ID 확인. 현재 위키 revision = 최신 게시 이력 revision = 이전 전수조사 manifest revision. 이전 정상 확인 ID 159건과 이번 ID 19건 사이에 중복 없음.
+- **20/20**: `audit_wiki_pages` 최신 위키 revision = 기존 manifest revision. 기존 문서의 수정/게시 없음.
+- **예외 queue 175: Fractal Terra** (wiki revision 817)는 제목 기준 조회가 `ambiguous`; 단일 정규 ID를 선택하지 않았다.
+  - `fractal-design-terra`: 기존의 출처가 포함된 케이스 Product Record (Graphite/Silver/Jade SKU 출처) 저장, `record_hash=e3cc1b5a7508e1b0e72043f02fba965119a3523122b860071969fd60691c38dc`, 해당 ID 게시 이력 없음.
+  - `case:fractaldesign:terra`: 해당 위키 제목에 대한 게시 이력 `submission_id=sub_7abb2eb97fea4a49`, revision 817. 이 ID 기준으로 저장된 Record 존재 여부는 별도로 확정하지 않았다.
+  - 현재 문서는 제목 `Fractal Terra`와 인포박스 이름·정규화 사양 `Fractal Design Terra`의 불일치가 있어 `NAME_MISMATCH`, `PROJECTION_IDENTITY_MISMATCH` 경고가 나타난다. 색상 SKU, 기존 저장 Record, 게시 이력, 현재 투영의 정합성을 검토할 때까지 두 ID를 자동 병합하거나 신규 발급하지 않는다.
+- **GIGABYTE 메인보드 5건 (176~180)**: 기존 게시 Product ID와 리비전은 확인했지만 `VERSION_SCOPE_UNCLEAR` 경고가 5건. 본문에는 `Rev. 1`/리비전 언급이 있는데 정규화 `revisions` 배열은 비어 있다. 제조사 버전과 공통/버전별 사양 범위를 확인하기 전에는 표준화 데이터를 덮어쓰지 않는다.
+- 서버 읽기 전용 audit run: `audit-20261107T015922Z-501ecaaa` (161~170번), `audit-20261107T015928Z-44c531a0` (171~180번), 예외 재확인 `audit-20261107T015935Z-b428b4aa` (Fractal Terra 및 GIGABYTE 5개). 모두 `writes=none`.
+- 누적 진행: **180/302 (59.60%)** 조회, 정상 게시 ID 확인 **178**, ID 이중 계보 수동 검토 **2** (queue 140, 175), 미조회 **122**. 다음 체크포인트는 그룹 10, `queue index 181–200`, 시작 `GIGABYTE Z790I AORUS ULTRA`.
+- 미확인 제조사 공식 모델·출처 정보는 독립 사실 검증 대상이며 이 조사에서 Product Record/정규화 JSON 수정, 위키 편집, 사진 업로드는 하지 않았다.

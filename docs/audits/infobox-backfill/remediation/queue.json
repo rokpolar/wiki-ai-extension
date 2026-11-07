@@ -1,0 +1,344 @@
+{
+  "kind": "sffwiki_infobox_remediation_queue",
+  "version": 1,
+  "generated_as_of": "2026-11-07",
+  "source_audit_branch": "docs/infobox-audit-2026-11",
+  "working_branch": "docs/infobox-remediation-2026-11",
+  "policy": {
+    "wiki_write": false,
+    "product_record_write": false,
+    "image_upload": false,
+    "git_branch_only": true,
+    "revision_guards": true,
+    "do_not_invent_unsupported_facts": true
+  },
+  "totals": {
+    "audited_pages": 345,
+    "product_candidates": 322,
+    "needs_backfill": 14,
+    "normalized_product_id_missing": 302,
+    "existing_saved_records_reused": 2
+  },
+  "stage": "phase1_queued_identity_and_source_preflight",
+  "items": [
+    {
+      "audit_index": 123,
+      "wiki_title": "ARSYLID M24 pro",
+      "category": "case",
+      "expected_revision_id": 219,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "needs_identity_and_primary_source",
+      "priority": "P2",
+      "blockers": [
+        "title_vs_infobox_M24_pro",
+        "missing_source"
+      ],
+      "sources": [],
+      "note": "M24 pro title vs M24 프로 infobox; no source on wiki."
+    },
+    {
+      "audit_index": 154,
+      "wiki_title": "Colorful RTX5070 mini",
+      "category": "gpu",
+      "expected_revision_id": 77,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "hold_ambiguous_model",
+      "priority": "P1",
+      "blockers": [
+        "manufacturer_missing",
+        "model_missing",
+        "source_missing",
+        "core_gpu_spec_missing"
+      ],
+      "sources": [],
+      "note": "Only GeForce RTX 5070 appears in infobox; cannot infer exact Colorful SKU."
+    },
+    {
+      "audit_index": 156,
+      "wiki_title": "Colorful iGame RTX5050 Ultra OC 8GB",
+      "category": "gpu",
+      "expected_revision_id": 185,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "hold_model_variant_verification",
+      "priority": "P1",
+      "blockers": [
+        "RTX5050_Ultra_W_OC_vs_title",
+        "source_missing",
+        "chipset_missing"
+      ],
+      "sources": [],
+      "note": "Infobox names Ultra W OC while title omits W; official model/SKU match required."
+    },
+    {
+      "audit_index": 168,
+      "wiki_title": "DAN C4-SFX",
+      "category": "case",
+      "expected_revision_id": 153,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "revision_scope_review",
+      "priority": "P1",
+      "blockers": [
+        "v1_v2_dimensions_differ",
+        "no_wiki_sources"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://www.dan-cases.com/c4sfx_spec.html",
+          "detail": "C4-SFXv2 246x166x340mm/13.88L; historical V1 253x166x350mm/14.70L"
+        }
+      ],
+      "note": "Existing infobox measurements match official V2, but title does not scope revision."
+    },
+    {
+      "audit_index": 184,
+      "wiki_title": "FormD T1 V2.1",
+      "category": "case",
+      "expected_revision_id": 283,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "reuse_saved_record_then_verify_version",
+      "priority": "P1",
+      "blockers": [
+        "v2_1_vs_v2_5_source_scope",
+        "official_identity_ambiguity"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://formdworks.com/pages/t1-user-manuals",
+          "detail": "V2.1 Sandwich manual listed separately from V2.5"
+        },
+        {
+          "kind": "saved_record",
+          "url": "https://formdt1.com/products/t1customize",
+          "detail": "Pre-existing SFFWiki Record's original V2.1 source"
+        }
+      ],
+      "existing_record": {
+        "product_id": "case:formd:t1-v2-1",
+        "record_hash": "de12787efb0d7010d0319c7bf96522eb5a523bb531e0363f0f325b1d856a1f70",
+        "state": "record_saved",
+        "draft_count": 0,
+        "normalization_ok": true
+      },
+      "note": "Do not copy current V2.5 reference-kit specs into V2.1 Sandwich."
+    },
+    {
+      "audit_index": 185,
+      "wiki_title": "Fractal North",
+      "category": "case",
+      "expected_revision_id": 228,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "source_located_conditioned_specs",
+      "priority": "P2",
+      "blockers": [
+        "mesh_TG_conditioned_limits",
+        "missing_wiki_sources"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://www.fractal-design.com/ko/news/introducing-north/",
+          "detail": "Original North; up to 355mm GPU or 300mm with 360mm front radiator"
+        }
+      ],
+      "note": "Mesh and TG panel variants have conditional CPU and fan clearance; retain in model-specific configurations."
+    },
+    {
+      "audit_index": 186,
+      "wiki_title": "Fractal Ridge",
+      "category": "case",
+      "expected_revision_id": 208,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "source_located_revision_scope_review",
+      "priority": "P1",
+      "blockers": [
+        "PCIe4_riser_initial_vs_revised",
+        "model_SKU_mapping_missing"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://support.fractal-design.com/support/solutions/articles/4000188965-ridge",
+          "detail": "Early FD-C-RID1N-01/-02 risers vs revised -11/-12; both PCIe4"
+        }
+      ],
+      "note": "Do not collapse riser hardware revisions or infer the affected case revision from color alone."
+    },
+    {
+      "audit_index": 188,
+      "wiki_title": "G.Skill Z5i Mini-ITX",
+      "category": "case",
+      "expected_revision_id": 204,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "source_located_model_confirmed",
+      "priority": "P2",
+      "blockers": [
+        "rebuild_record_from_sources",
+        "axes_and_GPU_condition"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://www.gskill.com/specification/365/368/1624267006/Z5i-Mini-ITX-Case-Specification",
+          "detail": "Official model Z5i / part GC-MKGW1-Z5I and compatibility conditions"
+        }
+      ],
+      "note": "GPU max 330mm, 230mm with HDD installed; keep conditional limits."
+    },
+    {
+      "audit_index": 257,
+      "wiki_title": "LAOPENG LP-P6",
+      "category": "case",
+      "expected_revision_id": 302,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "hold_revision_identity",
+      "priority": "P1",
+      "blockers": [
+        "title_LP_P6_vs_infobox_LP_P6_V2",
+        "GPU_length_unverified",
+        "manufacturer_source_missing"
+      ],
+      "sources": [],
+      "note": "No official maker source identified; 4060LP/5060LP are GPU model labels, not lengths."
+    },
+    {
+      "audit_index": 258,
+      "wiki_title": "LAOPENG LP-P8",
+      "category": "case",
+      "expected_revision_id": 217,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "needs_primary_source",
+      "priority": "P2",
+      "blockers": [
+        "manufacturer_source_missing",
+        "dimensions_axes_unverified"
+      ],
+      "sources": [],
+      "note": "Current infobox values alone are insufficient for sourced backfill."
+    },
+    {
+      "audit_index": 262,
+      "wiki_title": "LIAN LI DAN B4-mATX",
+      "category": "case",
+      "expected_revision_id": 221,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "hold_core_spec_discrepancy",
+      "priority": "P1",
+      "blockers": [
+        "cpu_cooler_height_168_wiki_vs_165_official",
+        "panel_and_color_sku_mapping"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://lian-li.com/product/b4-matx/",
+          "detail": "Manufacturer specification: 165mm CPU cooler, 159mm with side fan bracket; 420x191x288mm; Mesh/Wood options"
+        },
+        {
+          "kind": "official",
+          "url": "https://lian-li.com/lian-li-unveils-b4-matx/",
+          "detail": "Launch announcement June 26 2026; 21.3L, options; press summary mentions 162mm"
+        }
+      ],
+      "note": "Existing wiki states 168mm, current detailed official specs say 165/159. Do not publish without adjudicating manufacturer conflict."
+    },
+    {
+      "audit_index": 278,
+      "wiki_title": "NVIDIA RTX PRO 5000 48GB Blackwell",
+      "category": "gpu",
+      "expected_revision_id": 235,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "source_located_model_name_correction",
+      "priority": "P2",
+      "blockers": [
+        "infobox_generic_NVIDIA_Blackwell",
+        "preserve_48GB_vs_72GB"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://www.nvidia.com/ko-kr/products/workstations/professional-desktop-gpus/rtx-pro-5000/",
+          "detail": "RTX PRO 5000 Blackwell 48GB ECC GDDR7, 300W; distinguish 72GB configuration"
+        }
+      ],
+      "note": "Brand/model name is overgeneric in legacy infobox. Must not mix 48GB model with 72GB page."
+    },
+    {
+      "audit_index": 337,
+      "wiki_title": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black",
+      "category": "gpu",
+      "expected_revision_id": 274,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "reuse_saved_record_after_source_review",
+      "priority": "P1",
+      "blockers": [
+        "record_saved_but_wiki_projection_missing",
+        "existing_page_revision_guard",
+        "image_missing"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://www.zotac.com/kr/product/graphics_card/zotac-gaming-geforce-rtx-4080-super-trinity-black-edition-16gb-gddr6x",
+          "detail": "SKU ZT-D40820D-10P, 2550 MHz, 16 GB GDDR6X, 320 W; browser verified, MCP remote_block"
+        }
+      ],
+      "existing_record": {
+        "product_id": "gpu:zotac:geforce-rtx-4080-super-trinity-black-edition-16gb",
+        "record_hash": "b1a8385ee2380a3f51eadf8a8bcc65ce030bc407911c13d150f60a4620e10bc3",
+        "state": "record_saved",
+        "draft_count": 0,
+        "normalization_ok": true
+      },
+      "note": "Do not create another Record; previous legacy Record normalizes successfully against current schema, missing release date/price are optional."
+    },
+    {
+      "audit_index": 340,
+      "wiki_title": "인텔 코어 Ultra7 270K Plus",
+      "category": "cpu",
+      "expected_revision_id": 175,
+      "mode": "PREPARE_ONLY",
+      "dry_run_infobox_migration": "completed_read_only",
+      "status": "duplicate_same_official_model_redirect_candidate",
+      "priority": "P0",
+      "blockers": [
+        "legacy_page_has_no_sources",
+        "duplicate_canonical_identity",
+        "user_redirect_merge_decision",
+        "image_rights_unknown"
+      ],
+      "sources": [
+        {
+          "kind": "official",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/245692/intel-core-ultra-7-processor-270k-plus-36m-cache-up-to-5-50-ghz/specifications.html",
+          "detail": "SKU 245692; 24 cores/24 threads, 3.7/5.5GHz, 125W base and 250W turbo, Q1 2026"
+        }
+      ],
+      "canonical_page": {
+        "title": "Intel Core Ultra 7 270K Plus",
+        "audit_index": 208,
+        "revision_id": 395
+      },
+      "note": "Same model according to official CPU identity and displayed specs. Legacy 125-250W is combined power ranges, not separate CPU SKU; propose redirect after retaining unique content and image rights review. No page merge performed."
+    }
+  ],
+  "notes": [
+    "Every target was reclassified with dry_run_infobox_migration; parsing is not evidence of hardware accuracy.",
+    "No live SFFWiki page or Product Record was modified in this work stage.",
+    "Current queue statuses are preparation recommendations, not published/approved wiki outcomes."
+  ]
+}

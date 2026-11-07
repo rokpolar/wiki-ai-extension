@@ -1,0 +1,174 @@
+{
+  "schema": "sffwiki.canonical-product-id-copy-validation.v1",
+  "date": "2026-11-07",
+  "validated_code_commit": "4d603603fd1d490ac1203d3c5348965f339c700b",
+  "initial_pr_head": "04257091dc596315880473e6d684e16d3667cb1c",
+  "production_access": "PASS",
+  "production_db_migration": "NOT EXECUTED",
+  "public_wiki_edits": "NOT EXECUTED",
+  "production_deployment": "NOT EXECUTED",
+  "production_copy_migration": "PASS",
+  "source_owner": "Sffwikibot",
+  "account_and_wiki_scope_verified": true,
+  "account_and_wiki_identifiers": "private_verification_log_only",
+  "source_journal_mode": "wal",
+  "source_bytes": 15556608,
+  "source_wal_bytes": 0,
+  "source_shm_bytes": 32768,
+  "remote_backup_seconds": 0.122,
+  "source_main_and_wal_hashes_unchanged": true,
+  "source_record_hashes_and_publications_unchanged_after_review": true,
+  "isolated_copy_queries_external_http_blocked": true,
+  "record_delta": 7,
+  "migration_delta": 7,
+  "alias_delta": 9,
+  "publication_receipts_unchanged": 437,
+  "unchanged_nontarget_tables": 52,
+  "changed_tables": {
+    "product_record_history": {
+      "before": 40,
+      "after": 47,
+      "removed_rows": 0,
+      "added_rows": 7
+    },
+    "product_records": {
+      "before": 29,
+      "after": 36,
+      "removed_rows": 0,
+      "added_rows": 7
+    }
+  },
+  "legacy_records_and_history_preserved": true,
+  "integrity_check": "ok",
+  "replay_already_count": 7,
+  "replay_all_tables_identical": true,
+  "offline_rollback_rehearsal": "PASS",
+  "old_code_with_migrated_db_functional_compatibility": "FAIL",
+  "old_code_title_states": "ambiguous_for_all_seven",
+  "production_replacement_requires_all_writers_stopped": true,
+  "production_replace_restart_and_restore_rehearsal": "NOT EXECUTED",
+  "active_target_drafts": 0,
+  "unsettled_target_submissions": 0,
+  "active_target_image_locks": 0,
+  "target_work_item_references": 0,
+  "target_product_completion_references": 0,
+  "target_draft_product_references": 0,
+  "target_image_candidate_references_preserved": 3,
+  "products": [
+    {
+      "queue_index": 140,
+      "canonical_product_id": "motherboard:asus:rogstrixz890igamingwifi",
+      "revision_id": 594,
+      "legacy_record_and_snapshot_unchanged": true,
+      "facts_and_sources_preserved": true,
+      "skus": 0,
+      "configurations": 0
+    },
+    {
+      "queue_index": 175,
+      "canonical_product_id": "case:fractaldesign:terra",
+      "revision_id": 817,
+      "legacy_record_and_snapshot_unchanged": true,
+      "facts_and_sources_preserved": true,
+      "skus": 3,
+      "configurations": 5
+    },
+    {
+      "queue_index": 245,
+      "canonical_product_id": "case:lianli:a3matx",
+      "revision_id": 812,
+      "legacy_record_and_snapshot_unchanged": true,
+      "facts_and_sources_preserved": true,
+      "skus": 2,
+      "configurations": 3
+    },
+    {
+      "queue_index": 246,
+      "canonical_product_id": "case:lianli:a4h2o",
+      "revision_id": 814,
+      "legacy_record_and_snapshot_unchanged": true,
+      "facts_and_sources_preserved": true,
+      "skus": 6,
+      "configurations": 2
+    },
+    {
+      "queue_index": 257,
+      "canonical_product_id": "motherboard:msi:mpgb850iedgetiwifi",
+      "revision_id": 595,
+      "legacy_record_and_snapshot_unchanged": true,
+      "facts_and_sources_preserved": true,
+      "skus": 0,
+      "configurations": 0
+    },
+    {
+      "queue_index": 261,
+      "canonical_product_id": "gpu:nvidia:rtxa4000",
+      "revision_id": 821,
+      "legacy_record_and_snapshot_unchanged": true,
+      "facts_and_sources_preserved": true,
+      "skus": 0,
+      "configurations": 0
+    },
+    {
+      "queue_index": 269,
+      "canonical_product_id": "fan:phanteks:t30120",
+      "revision_id": 816,
+      "legacy_record_and_snapshot_unchanged": true,
+      "facts_and_sources_preserved": true,
+      "skus": 2,
+      "configurations": 3
+    }
+  ],
+  "image_job_alias_queries": [
+    {
+      "queue_index": 175,
+      "result": "PASS"
+    },
+    {
+      "queue_index": 245,
+      "result": "PASS"
+    },
+    {
+      "queue_index": 246,
+      "result": "PASS"
+    },
+    {
+      "queue_index": 261,
+      "result": "PASS"
+    },
+    {
+      "queue_index": 269,
+      "result": "PASS"
+    }
+  ],
+  "nvidia": {
+    "canonical_watts": 160,
+    "legacy_watts": 140,
+    "immutable_snapshot_watts": 140,
+    "both_official_sources_and_discrepancy_preserved": true
+  },
+  "local_tests": {
+    "python": "3.11.15",
+    "sqlite": "3.54.1",
+    "backend_passed": 1559,
+    "backend_skipped": 1,
+    "backend_skip_reason": "optional reportlab/pdfplumber not installed",
+    "migration_passed": 43,
+    "ruff_check": "PASS",
+    "ruff_format": "PASS",
+    "product_projection": "PASS"
+  },
+  "initial_ci": {
+    "run_id": 42357368978,
+    "backend": "FAIL: Ruff formatting",
+    "other_jobs_passed": 5
+  },
+  "latest_ci_evidence": "PR #50 final verification comment and Checks for its exact head",
+  "database_files_uploaded_to_github": false,
+  "validated_code_ci": {
+    "commit": "4d603603fd1d490ac1203d3c5348965f339c700b",
+    "run_id": 42364162860,
+    "jobs_passed": 6,
+    "status": "PASS"
+  }
+}

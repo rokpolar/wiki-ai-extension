@@ -1440,6 +1440,38 @@
             "source_ids": [
               "lian-li-a4h2o-official-20261013"
             ]
+          },
+          {
+            "sku": "A4-H2OX3",
+            "color": "Anodized Black Exterior",
+            "option": "PCIe 3.0 riser included (original release)",
+            "source_ids": [
+              "lianli-a4h2o-dirac-historical-20261107"
+            ]
+          },
+          {
+            "sku": "A4-H2OA3",
+            "color": "Silver Exterior",
+            "option": "PCIe 3.0 riser included (original release)",
+            "source_ids": [
+              "lianli-a4h2o-dirac-historical-20261107"
+            ]
+          },
+          {
+            "sku": "A4-H2OX4",
+            "color": "Anodized Black Exterior",
+            "option": "PCIe 4.0 riser included (original release)",
+            "source_ids": [
+              "lianli-a4h2o-dirac-historical-20261107"
+            ]
+          },
+          {
+            "sku": "A4-H2OA4",
+            "color": "Silver Exterior",
+            "option": "PCIe 4.0 riser included (original release)",
+            "source_ids": [
+              "lianli-a4h2o-dirac-historical-20261107"
+            ]
           }
         ],
         "sources": [
@@ -1466,6 +1498,18 @@
               "model": "A4-H2O"
             },
             "locator": "본문 근거"
+          },
+          {
+            "source_id": "lianli-a4h2o-dirac-historical-20261107",
+            "kind": "official",
+            "url": "https://dirac.co.jp/a4h2o/",
+            "checked_at": "2026-11-07",
+            "locator": "Authorized Japanese distributor A4-H2O product specs: original X3/A3 PCIe 3.0, X4/A4 PCIe 4.0, new X5/A5 PCIe 5.0",
+            "applies_to": {
+              "model": "A4-H2O"
+            },
+            "read_method": "web",
+            "read_status": "observed"
           }
         ]
       },
@@ -1589,7 +1633,8 @@
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
-        "Verify official facts, source scope and equivalent configurations before approving."
+        "Verify official facts, source scope and equivalent configurations before approving.",
+        "Four historical PCIe 3.0/4.0 bundle SKUs added from authorized distributor specifications; two existing PCIe 5.0 SKUs unchanged. No new hardware revision inferred."
       ],
       "diff_fields": [
         "dimensions",
@@ -1598,11 +1643,7 @@
         "radiator_support"
       ],
       "schema_validation": {
-        "ok": true,
-        "error_count": 0,
-        "errors": [],
-        "warnings": [],
-        "checked_on": "2026-11-07"
+        "status": "pending_recheck_after_historical_sku_evidence"
       },
       "official_source_review": {
         "checked_on": "2026-11-07",
@@ -1611,13 +1652,15 @@
           "A4 H2OX5 Black / A4 H2OA5 Silver, both listed with PCIe 5.0 risers",
           "11 L, 326 x 140 x 244 mm",
           "240mm top radiator with fans max 55 mm thickness",
-          "322 mm GPU length, 55 mm CPU cooler limit"
+          "322 mm GPU length, 55 mm CPU cooler limit",
+          "Japanese distributor identifies historic X3/A3 PCIe 3.0 and X4/A4 PCIe 4.0 riser bundles; manufacturer current X5/A5 both PCIe 5.0."
         ],
         "reference_urls": [
-          "https://lian-li.com/product/a4h2o/"
+          "https://lian-li.com/product/a4h2o/",
+          "https://dirac.co.jp/a4h2o/"
         ],
         "remaining_checks": [
-          "Check historical PCIe 4.0 riser options or revisions before merging earlier catalog versions into X5/A5"
+          "Confirm historic riser bundles share case chassis dimensions/material; keep riser generation scoped to SKU, not an assumed distinct hardware revision."
         ],
         "reviewed_all_fields": false
       }
@@ -2835,6 +2878,14 @@
     },
     "outstanding_human_fact_review": true,
     "operational_record_writes": 0,
-    "wiki_edits": 0
+    "wiki_edits": 0,
+    "a4_h2o_historical_riser_skus": {
+      "queue_index": 246,
+      "original_current_skus": 2,
+      "historical_added": 4,
+      "total": 6,
+      "authorized_distributor": "https://dirac.co.jp/a4h2o/",
+      "hardware_revision_assigned": false
+    }
   }
 }

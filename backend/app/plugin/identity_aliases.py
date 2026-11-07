@@ -43,8 +43,7 @@ def resolve(conn, owner: str, product_id: str) -> str:
     if not product_id:
         return product_id
     row = conn.execute(
-        "SELECT canonical_id FROM product_identity_aliases "
-        "WHERE owner=? AND legacy_id=?",
+        "SELECT canonical_id FROM product_identity_aliases " "WHERE owner=? AND legacy_id=?",
         (owner, product_id),
     ).fetchone()
     return row["canonical_id"] if row else product_id
@@ -80,8 +79,7 @@ def register(conn, owner: str, legacy_id: str, canonical_id: str, title: str) ->
         return
     # Prevent transitive chains; one hop is intentional and auditable.
     if conn.execute(
-        "SELECT 1 FROM product_identity_aliases "
-        "WHERE owner=? AND canonical_id=?",
+        "SELECT 1 FROM product_identity_aliases " "WHERE owner=? AND canonical_id=?",
         (owner, legacy_id),
     ).fetchone():
         raise ValueError("identity_alias_chain_forbidden")

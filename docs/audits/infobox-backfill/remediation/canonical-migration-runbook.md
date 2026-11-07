@@ -24,6 +24,15 @@
 5. 기존 이미지 작업·작업 큐·완료 이력의 원본 ID 참조를 보존한다. 이 경로들은 아직 완전한 alias-aware 조회로 검증되지 않았으며 운영 적용 전 점검이 필요하다. 공개 게시 영수증 테이블은 일괄 UPDATE하지 않는다.
 6. 새 Record가 없는 이전 ID로 직접 조회해도 정규 ID를 반환하도록 하되, 과거 ID와 기록은 사용자에게 추적 가능하게 제공한다.
 
+## 공식 사양 검증 및 구성명 병합
+
+- [제조사 공식 자료 재검증 보고서](official-fact-verification-2026-11-07.md)에서 7개 제품의 URL별 확인 항목을 관리한다.
+- 현재 `canonical-merged-record-candidates.json`은 **7개 모두 스키마 검증 통과**, 하지만 공식 사실/일부 공개 사양 대조가 완결되지 않아 **7개 모두 `pending_official_fact_review`**.
+- Fractal Terra는 옛 구성 2개와 공개 구성 2개의 중복을 제조사 Spine 1·7 수치로 확인한 후 합쳤다. 정규화 후보에는 5개 대표 구성만 남기되, 7단계×GPU 높이 2종의 전체 호환성 표를 `official_spine_reference`에 유지하고 구 구성명은 `approved_configuration_aliases`에서 대응시킨다.
+- `identity_migration._preserve_facts`는 이제 단순히 SKU/구성 이름의 존재만 확인하지 않고, **SKU 옵션·색상, 각 구성의 조건·수치까지 비교**한다. 동일 이름으로 내용을 변경하거나 누락하면 차단한다. 구성명을 바꾸는 경우에도 동일 수치와 20자 이상의 제조사 근거가 포함된 별칭 매핑이 있어야 한다.
+- A3-mATX 기본형 SKU는 `A3-mATX BLACK`/`A3-mATX WHITE` 두 개로 보충했다. Wood Edition과 Glass Edition은 현재 기본형 스틸 재질 사양에서 제외해 별도 버전/옵션 적용 범위를 추후 결정한다.
+- NVIDIA RTX A4000의 기존 Wiki 160W는 제조사 공식 자료에 명시된 140W와 다르다. `approved_field_overrides`의 해당 필드에서 어느 공식 자료를 채택했는지 추적하고, 원본 Wiki 편집은 별도 revision guard로 처리한다.
+
 ## 적용 전 필수 검증
 
 - `canonical-product-id-plan.json`의 7개 `canonical_product_id`가 서로 고유하고 실제 위키 현재 revision이 manifest와 일치하는지 확인한다.

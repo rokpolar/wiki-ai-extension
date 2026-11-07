@@ -100,6 +100,8 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     new_record = _identity(reviewed["merged_record"])
     live_record = _identity(reviewed["live_projection_record"])
     overrides = reviewed.get("approved_field_overrides") or {}
+    if reviewed.get("review_status") != "approved":
+        raise ValueError("merged_record_review_required")
     if reviewed.get("verified_live_revision_id") != rev:
         raise ValueError("wiki_revision_drift")
     if new_record.get("product_id") != canonical:

@@ -364,19 +364,35 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
     return {"canonical_product_id": canonical, "already": False}
 
 
-def migrate_backup_copy(source, output, plan, proposals, *, owner, wiki_id, account_id):
-    """Make a new DB from SQLite backup and atomically stage all mappings there."""
+def migrate_backup_copy(
+    source, output, plan, proposals, *, owner, wiki_id, account_id, selected_queue_indices=None
+):
+    """Atomically stage selected mappings in a new DB copy, never the source."""
     source, output = Path(source).resolve(), Path(output).resolve()
     if source == output or not source.is_file():
         raise ValueError("source_and_new_output_required")
     if not owner or not wiki_id or not account_id:
         raise ValueError("owner_account_wiki_scope_required")
-    mappings = plan["mappings"]
-    if len(mappings) != 7 or len({m["canonical_product_id"] for m in mappings}) != 7:
+    all_mappings = plan["mappings"]
+    if len(all_mappings) != 7 or len({m["canonical_product_id"] for m in all_mappings}) != 7:
         raise ValueError("unexpected_identity_plan")
+    known = {m["queue_index"] for m in all_mappings}
+    if len(known) != 7:
+        raise ValueError("duplicate_queue_index")
     proposed = {p["queue_index"]: p for p in proposals["items"]}
-    if set(proposed) != {m["queue_index"] for m in mappings}:
+    if len(proposed) != len(proposals["items"]) or set(proposed) != known:
         raise ValueError("missing_or_extra_reviewed_record")
+    selected = known if selected_queue_indices is None else set(selected_queue_indices)
+    if (
+        not selected
+        or not selected <= known
+        or (
+            selected_queue_indices is not None
+            and len(selected) != len(selected_queue_indices)
+        )
+    ):
+        raise ValueError("invalid_migration_selection")
+    mappings = [m for m in all_mappings if m["queue_index"] in selected]
     output.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     os.close(descriptor)
@@ -420,6 +436,8 @@ def migrate_backup_copy(source, output, plan, proposals, *, owner, wiki_id, acco
             "source_unchanged": True,
             "backup_copy": str(output),
             "results": results,
+            "selected_queue_indices": sorted(selected),
+            "skipped_queue_indices": sorted(known - selected),
             "aliases_count": alias_count,
             "receipts_count": receipts,
             "integrity": integrity,
@@ -439,6 +457,13 @@ def main():
     parser.add_argument("--owner", required=True)
     parser.add_argument("--wiki-id", required=True)
     parser.add_argument("--account-id", required=True)
+    parser.add_argument(
+        "--queue-indices",
+        type=int,
+        nargs="+",
+        default=None,
+        help="Explicit subset for copy-only migration; omission selects all seven.",
+    )
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     proposals = json.loads(args.reviewed_records.read_text(encoding="utf-8"))
@@ -450,6 +475,7 @@ def main():
         owner=args.owner,
         wiki_id=args.wiki_id,
         account_id=args.account_id,
+        selected_queue_indices=args.queue_indices,
     )
     print(json.dumps(outcome, ensure_ascii=False, indent=2))
 

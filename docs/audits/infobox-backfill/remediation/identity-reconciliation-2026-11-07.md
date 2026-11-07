@@ -10,7 +10,7 @@
 - 8개 모두 현재 위키 revision이 이전 manifest와 일치한다. 재감사 run: `audit-20261107T025346Z-71e761f7` (`writes=none`).
 - 7개는 동일 위키 제목에 대해 *저장 Product Record ID와 게시 영수증 Product ID가 서로 다름*. 직접 ID별로 조회해 확인했다. 아직 canonical ID를 확정하거나 물리적 Record 이전을 수행하지 않았다.
 - 1개(`Intel Core i5-12400F`)는 게시 리비전 차이 원인을 **이미지 필드 추가 1줄**로 규명했다. Product ID 자체나 정규화 사양은 바뀌지 않았다. 게시 영수증 rev 386과 실시간 위키 rev 393은 구분해 유지한다.
-- 단일 권고 원칙: 이미 공개된 ID를 우선 *후보*로 검토하여 게시 계보의 연속성을 유지하되, 원본 Record의 출처/조건별 사양/SKU를 유실하지 않아야 한다. 공식 모델명 규칙과 충돌하는 사례(MSI, NVIDIA)는 자동 canonical 선택 금지.
+- 단일 권고 원칙: 이미 공개된 ID를 우선 *후보*로 검토하여 게시 계보의 연속성을 유지하되, 원본 Record의 출처/조건별 사양/SKU를 유실하지 않아야 한다. 공식 모델명이 현재 게시 ID에 반영되지 않은 MSI/NVIDIA는 별도의 정규 ID 매핑과 이력 보존이 필요하다. 이후 사용자 지시에 따라 정규 ID 매핑을 확정했으며 서버 이전은 별도 단계다.
 
 ## 구현 근거와 보류 원칙
 
@@ -80,9 +80,9 @@
 ### 261. NVIDIA RTX A4000 D6 16GB (위키 rev 821)
 
 - 저장 Record: `gpu:nvidia:rtx-a4000-16gb` / 게시 영수증: `gpu:nvidia:rtxa4000d616gb`. 현재 원본 Record는 전자에만 있고 후자는 게시 이력만 있다.
-- 증거: 저장 Record의 board_power=140 W, 현재 위키 board_power=160 W. NVIDIA 공식 제품 페이지 최대 전력 140 W와 2022년 5월 공식 PDF Total board power 160 W가 서로 상충. 메모리 표기 GDDR6 ECC/GDDR6 및 공식 모델명 RTX A4000과 문서명 D6 16GB 차이도 존재.
+- 증거: 저장 Record의 board_power=140 W, 현재 위키 board_power=160 W. NVIDIA 공식 제품 페이지와 2022년 5월 NVIDIA 공식 PDF 데이터시트는 모두 Total Board Power 140 W로 일치한다. 현재 위키의 160 W는 공식 근거와 불일치한다. 메모리 표기 GDDR6 ECC/GDDR6 및 공식 모델명 RTX A4000과 문서명 D6 16GB 차이도 존재.
 - 해결 전 검토:
-  - NVIDIA 공식 페이지와 PDF의 140/160 W 충돌을 모델·리비전·발행 시점 기준으로 검토
+  - NVIDIA 공식 140 W와 현재 위키 160 W의 불일치를 출처·현재 리비전 기준으로 교정
   - 공식 모델명 RTX A4000과 문서 제목의 유통명 D6 16GB 정체성 정책 결정
   - 해결 전 board_power 자동 채택·ID 합병·공개 갱신 금지
 - 상태: `reviewed_readonly` / `canonical_selection=pending` / `wiki_write=none` / `record_write=none`.
@@ -107,19 +107,27 @@
 - 증거 API: `https://sffwiki.org/api.php?action=query&prop=revisions&titles=Intel_Core_i5-12400F&rvstartid=393&rvendid=386&rvprop=ids%7Ctimestamp%7Cuser%7Ccomment&format=json` 및 `https://sffwiki.org/api.php?action=compare&fromrev=386&torev=393&format=xml`.
 - 상태: `reviewed_readonly`, `revision_delta_explained=image_only`, `ledger_unchanged=true`. 실제 최신 게시 영수증 갱신/위키 수정 0건.
 
-## NVIDIA RTX A4000의 공식 출처 충돌
+## NVIDIA RTX A4000의 위키 사양 불일치 — 2026-11-07 정정
 
 - NVIDIA 공식 제품 페이지 `https://www.nvidia.com/en-us/products/workstations/rtx-a4000/`: Max Power Consumption **140 W**.
-- NVIDIA 공식 PDF 데이터시트(©2022 MAY22) `https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf`: Total Board Power **160 W**. 공식 PDF는 원문 1페이지 표를 화면으로 검증했다.
-- SFFWiki 저장 Record는 **140 W**, 현재 위키 rev 821은 **160 W**. 두 공식 출처가 실제로 서로 다르다. 스펙 버전 또는 정오표 여부가 확인되기 전에는 임의로 한 수치를 채택하지 않는다.
-- 공식 모델 표기는 **NVIDIA RTX A4000**이며 `D6 16GB`가 현재 위키 제목에 추가된 표현이다. 해당 표현이 별도 하드웨어 SKU를 가리키는지 확인하지 않고 새 제3 Product ID를 생성하지 않는다.
+- NVIDIA 공식 PDF 데이터시트(©2022 MAY22) `https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf`: Total Board Power **140 W**. 2026-11-07 PDF 화면 재검증 결과 **140 W**로 확인했다. 동일한 140 W는 별도 NVIDIA PDF `https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf`에도 표기되어 있다.
+- SFFWiki 저장 Record는 **140 W**, 현재 위키 rev 821은 **160 W**이다. 공식 출처 3곳(제품 페이지 1곳, NVIDIA PDF 2곳)은 모두 140 W이므로 과거의 '공식 출처 충돌' 판정은 잘못됐고, 공식 근거를 재검증한 뒤 위키를 140 W로 교정할 대상으로 분류한다. 게시 시점 이력은 유지한다.
+- 공식 모델 표기는 **NVIDIA RTX A4000**이며 `D6 16GB`가 현재 위키 제목에 추가된 표현이다. 공식 제품명은 NVIDIA RTX A4000으로, `D6 16GB`는 기존 문서의 별칭으로 유지한다. 사용자 지시에 따라 신규 정규 ID `gpu:nvidia:rtxa4000`을 채택하되, 실제 Product Record 이전 전에는 임의 저장하거나 새 위키 문서를 생성하지 않는다.
 
 ## 승인/후속 작업
 
-1. canonical Product ID 원칙을 승인한다. 권고: 140/175/245/246/269는 기존 게시 ID를 우선 채택하되 조건·SKU를 대조해 데이터 손실 없는 이전 계획을 세운다. MSI 257과 NVIDIA 261은 모델 언어/공식 명칭 및 출처 충돌을 먼저 검토한다.
-2. 공식 제품 사양과 모델 옵션을 확인하고 `source_conflicts` / `skus` / `configurations`를 분리한다. 특히 NVIDIA 140/160W 충돌과 A4-H2O PCIe 라이저 X5/A5 옵션은 자동 병합 금지.
+1. canonical Product ID 원칙을 승인한다. 권고: 140/175/245/246/269는 기존 게시 ID를 우선 채택하되 조건·SKU를 대조해 데이터 손실 없는 이전 계획을 세운다. MSI 257과 NVIDIA 261은 공식 영문 모델 기준의 새 정규 ID를 배정하되, 별도 DB 이전과 출처 검증이 완료되기 전에는 Wiki/Record를 변경하지 않는다.
+2. 공식 제품 사양과 모델 옵션을 확인하고 `source_conflicts` / `skus` / `configurations`를 분리한다. 특히 NVIDIA 기존 위키 160 W vs 공식 140 W 오기 수정과 A4-H2O PCIe 라이저 X5/A5 옵션은 출처·조건 검증 없이 자동 병합 금지.
 3. 기존 저장 Record는 삭제하지 않는다. 기존 ID, record_hash, 게시 submission, wiki revision을 기록하고, 이력 보존/alias 또는 DB migration 설계 및 사용자 승인을 거친다.
 4. 이미지 권리, 본문, 표준 인포박스 투영을 검토한 다음, 새 최신 revision guard로 검증한다.
 5. 실제 저장/게시/Backfill은 별도 요청과 필요한 승인 절차가 있을 때만 실행한다.
 
 이 보고서는 읽기 전용 조사 기록이다. **canonical ID 결정/병합을 수행한 기록이 아니다.**
+
+## 정규 Product ID 계획 확정 (2026-11-07 후속 결정)
+
+- 사용자 지시: 새 ID를 허용하며 추후 명명 규칙과 데이터 상태가 깔끔하게 유지되는 방식을 우선한다.
+- 기준: `카테고리:정규화된 제조사:정규화된 공식 모델`. 7건 중 기존 게시 ID가 이미 적합한 5건은 유지하고 MSI/NVIDIA만 공식 영문 모델 기준 새 ID를 선택했다.
+- 정규 매핑, 과거 Record/게시 ID, 출처 검증/이전 전 조건은 [canonical-product-id-plan.json](canonical-product-id-plan.json)에 저장했다.
+- 실제 DB alias 추가·Record 이전·문서명 이동·위키 수정은 아직 실행하지 않았다. 현재 운영 조회의 `ambiguous`는 이 계획만으로 사라지지 않는다.
+- 오류 정정: 이전 보고서에서 NVIDIA 공식 PDF가 160 W라고 기재한 부분을 수정했다. PDF 화면 재확인 결과 공식 자료 3건 모두 140 W이며, 160 W는 현재 위키 값이다.

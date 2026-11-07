@@ -91,10 +91,49 @@ def _preserve_facts(original, proposed, overrides, origin, config_aliases=None):
                         raise ValueError(
                             f"unreviewed_fact_change:{origin}:{section}.{old_identity}.{name}"
                         )
-    before_urls = {s["url"] for s in original.get("sources") or [] if s.get("url")}
-    after_urls = {s["url"] for s in proposed.get("sources") or [] if s.get("url")}
-    if not before_urls <= after_urls:
-        raise ValueError(f"source_provenance_lost:{origin}")
+    for section in ("revisions", "source_conflicts"):
+        for index, old_item in enumerate(original.get(section) or []):
+            if not any(
+                _fact(old_item) == _fact(item) for item in proposed.get(section) or []
+            ):
+                raise ValueError(f"data_loss:{origin}:{section}[{index}]")
+    original_unmapped = original.get("unmapped_facts")
+    if original_unmapped is not None and _fact(original_unmapped) != _fact(
+        proposed.get("unmapped_facts")
+    ):
+        raise ValueError(f"data_loss:{origin}:unmapped_facts")
+    old_aliases = {
+        identity_key(alias) for alias in original.get("aliases") or [] if alias
+    }
+    new_aliases = {
+        identity_key(alias) for alias in proposed.get("aliases") or [] if alias
+    }
+    if not old_aliases <= new_aliases:
+        raise ValueError(f"data_loss:{origin}:aliases")
+    for key in ("hardware_revision", "variant"):
+        value = original.get(key)
+        if value and _fact(value) != _fact(proposed.get(key)):
+            raise ValueError(f"version_scope_changed:{origin}:{key}")
+    after_sources = proposed.get("sources") or []
+    for index, old_source in enumerate(original.get("sources") or []):
+        old_id = old_source.get("source_id")
+        matching = [
+            src
+            for src in after_sources
+            if (
+                src.get("source_id") == old_id
+                if old_id
+                else src.get("url") == old_source.get("url")
+            )
+        ]
+        if not matching:
+            raise ValueError(f"source_provenance_lost:{origin}:{index}")
+        if not any(
+            src.get("url") == old_source.get("url")
+            and _fact(src.get("applies_to")) == _fact(old_source.get("applies_to"))
+            for src in matching
+        ):
+            raise ValueError(f"source_scope_changed:{origin}:{index}")
 
 
 def _conflict_ids(conn, owner, title):

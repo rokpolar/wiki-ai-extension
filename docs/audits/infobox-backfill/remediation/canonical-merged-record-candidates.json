@@ -3320,7 +3320,7 @@
             "value": 140,
             "source_ids": [
               "nvidia_rtx_a4000_official_product_20261013",
-              "nvidia_rtx_a4000_official_datasheet_20261013"
+              "nvidia_rtx_a4000_datasheet_140_20261107"
             ],
             "value_origin": "manufacturer_stated",
             "unit": "W",
@@ -3330,10 +3330,13 @@
             "value": 160,
             "unit": "W",
             "source_ids": [
+              "nvidia_rtx_a4000_official_datasheet_20261013",
               "nvidia-rtxa4000-datasheet-20261106"
             ]
           }
-        ]
+        ],
+        "historical_alternatives_source_ids_corrected": true,
+        "historical_alternatives_note": "The earlier active conflict attributed 140 W to a source ID pointing to the 160 W workstations PDF; 140 W is now attributed only to product page/gtcs21 source IDs. All URLs remain visible for audit."
       },
       "approval_scope": "backup_copy_only"
     },

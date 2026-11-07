@@ -27,7 +27,7 @@
 ## 공식 사양 검증 및 구성명 병합
 
 - [제조사 공식 자료 재검증 보고서](official-fact-verification-2026-11-07.md)에서 7개 제품의 URL별 확인 항목을 관리한다.
-- 현재 `canonical-merged-record-candidates.json`은 **7개 모두 스키마 검증 통과**, 하지만 공식 사실/일부 공개 사양 대조가 완결되지 않아 **7개 모두 `pending_official_fact_review`**.
+- 정규화 후보 7개 모두 스키마 검증 통과. 공식 근거를 대조한 6개는 `approved` + `approval_scope=backup_copy_only`, NVIDIA 1개는 공식 출처 충돌로 `blocked_official_source_conflict`다. 운영 DB 승인/이전은 아직 없다.
 - Fractal Terra는 옛 구성 2개와 공개 구성 2개의 중복을 제조사 Spine 1·7 수치로 확인한 후 합쳤다. 정규화 후보에는 5개 대표 구성만 남기되, 7단계×GPU 높이 2종의 전체 호환성 표를 `official_spine_reference`에 유지하고 구 구성명은 `approved_configuration_aliases`에서 대응시킨다.
 - `identity_migration._preserve_facts`는 이제 단순히 SKU/구성 이름의 존재만 확인하지 않고, **SKU 옵션·색상, 각 구성의 조건·수치까지 비교**한다. 동일 이름으로 내용을 변경하거나 누락하면 차단한다. 구성명을 바꾸는 경우에도 동일 수치와 20자 이상의 제조사 근거가 포함된 별칭 매핑이 있어야 한다.
 - A3-mATX 기본형 SKU는 `A3-mATX BLACK`/`A3-mATX WHITE` 두 개로 보충했다. Wood Edition과 Glass Edition은 현재 기본형 스틸 재질 사양에서 제외해 별도 버전/옵션 적용 범위를 추후 결정한다.
@@ -40,16 +40,16 @@
 - A4-H2O는 공식 유통사 [Dirac 제품 사양](https://dirac.co.jp/a4h2o/)에서 PCIe 3.0/4.0 출시형을 확인했다. 라이저 세대는 SKU별 `option`에 기록하고 섀시 하드웨어 리비전이라고 단정하지 않는다.
 - MSI `MPG B850I EDGE TI WIFI`와 NVIDIA `RTX A4000`의 기존 공개 문서 출처에 들어 있던 한국어·유통명 적용 범위를 덮어쓰지 않는다. 현재 후보는 기존 출처 `applies_to`를 보존하며, 새 제조사 공식 모델의 필드는 이미 검증된 다른 공식 출처에 연결한다.
 - `identity_migration._preserve_facts`가 위키 투영과 후보의 SKU·구성 세부값, Revision, 미정규 사실, source scope를 직접 검사한다. 회귀 테스트 `test_all_seven_real_candidates_preserve_live_projection_without_approval`가 모든 후보에서 이를 확인하도록 추가됐다.
-- 후보 `review_status`는 전부 `pending_official_fact_review`다. 공식 출처 범위 및 모든 단독 필드가 검토되기 전에는 `approved`로 바꾸지 않는다. 별칭/DB 이전 자체는 미실행이다.
+- 후속 검토에서 비충돌 6개는 `approved`·`backup_copy_only`로 전환했고, NVIDIA는 계속 보류했다. 복사본 승인과 운영 DB·위키 쓰기 승인은 별개다.
 
 
 ## 69개 정규화 필드 및 위키 이력 메모 분리
 
-- [필드 검토 기록](field-evidence-review-2026-11-07.md) 및 [정규화 병합 후보](canonical-merged-record-candidates.json)에서 69개 전체 필드를 분류했다: 변경값/표기 차이 32개(공식 URL 및 사유), 저장/공개 일치 22개(기존 출처 유지), 후보에만 있는 공식 근거 9개, `state=unknown` 6개.
+- [필드 검토 기록](field-evidence-review-2026-11-07.md) 및 [병합 후보](canonical-merged-record-candidates.json)에서 69개 항목을 검토했다. 확정/unknown 68개는 변경 차이 31, 양쪽 일치 22, 제조사 근거 단독 필드 9, unknown 6개이며 NVIDIA `board_power` 1개는 공식 출처 140/160W 충돌로 별도 보류한다.
 - NVIDIA RTX A4000의 기존 `unmapped_facts` 14개에는 실제 기술 사실 13개와 오래된 위키 revision 102를 언급한 관리 메모 1개가 혼재했다. 공개 Wiki 현재 revision은 821이며 과거 메모를 최신 리비전 증거로 해석하지 않는다.
 - 새로운 `gpu:nvidia:rtxa4000` Record 후보에는 기술적 `unmapped_facts` **13개만** 포함한다. 관리 메모 원문은 `historical_evidence_note.original_entry`와 원래 Legacy Record에 남긴다.
 - `approved_unmapped_fact_extractions.wiki_identity_note`는 명시적 사유와 `evidence_destination=immutable_original_record_snapshot`을 갖는다. 백업 복사본 마이그레이션에서 원본 `record_json` 전체를 `product_identity_migrations.original_record_json`에 보관한다. 누락 사유가 없는 `unmapped_facts` 삭제나 동일 이름 값 변경은 거부한다.
-- `review_status=approved` 검사는 여전히 전체 Record 단계의 수동 검토가 필요하다. 후보에 추출 근거가 존재한다고 해서 자동 승인하거나 DB에 쓰지 않는다.
+- `review_status=approved` **및** `approval_scope=backup_copy_only` 검사는 후보가 격리된 DB 사본에서만 사용되는 범위임을 제한한다. NVIDIA는 승인 대상이 아니며, 운영 DB와 위키는 수정하지 않는다.
 - 별도 위키 사양 수정은 이 단계 밖의 작업이다. NVIDIA 160 W를 140 W로 자동 교정하지 않으며, [공식 출처 충돌](nvidia-rtx-a4000-official-power-conflict.md)이 해소될 때까지 전력 표기를 그대로 유지한다.
 
 ## 적용 전 필수 검증
@@ -66,8 +66,8 @@
 
 - 구현: `backend/app/plugin/identity_aliases.py`, `backend/app/plugin/identity_migration.py`, `backend/app/plugin/workflow.py`, `backend/app/plugin/publication_history.py`, `backend/app/plugin/store.py`.
 - 회귀 테스트: `backend/tests/test_identity_migration.py`. 기존 product ID 조회가 두 ID를 반환하던 경우에도 정상 등록된 별칭은 정규 ID 한 건으로 해석한다.
-- 입력 병합 후보: [canonical-merged-record-candidates.json](canonical-merged-record-candidates.json). 현재 7개 모두 스키마 검증을 통과했지만 `review_status=pending_official_fact_review`이며, **그대로 실행하면 `merged_record_review_required`로 거부**하도록 구현했다.
-- 독립 검토가 완료된 각 후보만 `review_status=approved`로 변경하고 현재 Wiki revision을 재조회한다. 출처·SKU·구성별 조건 및 충돌 필드의 `approved_field_overrides`를 검토하기 전에는 승인해서는 안 된다.
+- 입력 병합 후보: [canonical-merged-record-candidates.json](canonical-merged-record-candidates.json). 스키마 검증 7/7 통과, 복사본 전용 승인 6/7. `--queue-indices`를 생략한 전체 7개 실행은 보류 중인 NVIDIA 항목 때문에 `merged_record_review_required`로 실패한다.
+- 공식 검토를 통과한 6개 후보만 `review_status=approved` 및 `approval_scope=backup_copy_only`다. 실행 시 Wiki revision·Record hash·게시 영수증·계정 범위를 다시 확인하고, 새 SQLite 복사본에서만 적용한다. NVIDIA 공식 전력은 미해결이다.
 - 운영 백엔드 코드에 없는 별칭 기능을 플러그인 도구만으로 우회하려 하지 않는다. PR #50을 검증·배포하기 전 `save_product_record` 7회 호출은 금지한다.
 
 운영자에게 승인된 검증 파일과 DB 백업이 준비된 뒤, 다음 명령으로 **원본을 변경하지 않는 복사본**을 만든다. 값 `<...>`은 실제 연결/운영 정보를 확인한 뒤 채운다.

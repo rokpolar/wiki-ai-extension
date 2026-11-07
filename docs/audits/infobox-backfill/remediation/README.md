@@ -246,3 +246,5 @@
 - **NVIDIA RTX A4000 정정**: NVIDIA [제품 페이지](https://www.nvidia.com/en-us/products/workstations/rtx-a4000/), [공식 PDF A](https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf), [공식 PDF B](https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf) 모두 140 W. 현재 위키 160 W는 별도 수정 대상이다.
 - 원인 확인된 `Intel Core i5-12400F`의 rev 386→393 차이는 사진 필드 추가만 해당한다. 이력은 그대로 둔다.
 - 현재 진행 상태: **302/302 ID 조회 완료, 7/7 canonical 선택 완료, DB 별칭/Record 이전 0/7, Wiki 수정 0건**. 해당 문서는 구현 명세 및 마이그레이션 준비 단계이며 운영 데이터가 이미 정리됐다는 의미는 아니다.
+
+- 7건 모두 기존 저장 Record의 `product_id`만 선택된 정규 ID로 치환한 **읽기 전용 `normalize_product_record` 검증**이 통과했다(7/7, 오류 0). 다만 사실 검증/병합이 끝난 것은 아니다. A3-mATX는 저장 Record의 권장 표시 필드 8개가 누락돼 현재 위키 사실을 보존해야 하고, NVIDIA는 선택적 `unmapped_facts` 1건을 보존해야 한다.

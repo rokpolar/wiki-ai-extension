@@ -2352,7 +2352,7 @@
       "queue_index": 261,
       "canonical_product_id": "gpu:nvidia:rtxa4000",
       "current_page_title": "NVIDIA RTX A4000 D6 16GB",
-      "review_status": "pending_official_fact_review",
+      "review_status": "blocked_official_source_conflict",
       "verified_live_revision_id": 821,
       "original_record_hash": "307aa57e63a5091b5518ecff20f4da43a6abadc756c36c4f6ee649e2bd977d97",
       "merged_record": {
@@ -2473,16 +2473,6 @@
             "unit": "슬롯",
             "condition": "풀하이트 싱글 슬롯, 로우프로파일이 아님"
           },
-          "board_power": {
-            "value": 140,
-            "source_ids": [
-              "nvidia_rtx_a4000_official_product_20261013",
-              "nvidia_rtx_a4000_official_datasheet_20261013"
-            ],
-            "value_origin": "manufacturer_stated",
-            "unit": "W",
-            "condition": "NVIDIA 최대 총 보드 소비전력(Total Board Power), GPU 칩 단독 TDP와 구분"
-          },
           "chip_tdp": {
             "state": "unknown"
           },
@@ -2578,6 +2568,18 @@
               "model": "RTX A4000 D6 16GB"
             },
             "locator": "본문 근거"
+          },
+          {
+            "source_id": "nvidia_rtx_a4000_datasheet_140_20261107",
+            "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf",
+            "kind": "official",
+            "checked_at": "2026-11-07",
+            "locator": "NVIDIA RTX A4000 official datasheet table (MAY22), Total Board Power 140 W",
+            "applies_to": {
+              "model": "RTX A4000"
+            },
+            "read_method": "browser",
+            "read_status": "observed"
           }
         ],
         "unmapped_facts": [
@@ -2695,6 +2697,37 @@
             ],
             "condition": "NVIDIA 본사 제품 자료의 치수 표기, 지역 유통사 표기 mm 치수는 부품별 오차 가능"
           }
+        ],
+        "source_conflicts": [
+          {
+            "field": "fields.board_power",
+            "severity": "optional",
+            "source_ids": [
+              "nvidia_rtx_a4000_official_product_20261013",
+              "nvidia_rtx_a4000_datasheet_140_20261107",
+              "nvidia_rtx_a4000_official_datasheet_20261013"
+            ],
+            "details": "NVIDIA official product page and official gtcs21 PDF report 140 W, but the products/workstations official PDF reports 160 W. Both PDFs say MAY22, so no hardware revision or precedence can be established. Do not assert a single board-power value until manufacturer clarification.",
+            "alternatives": [
+              {
+                "value": 140,
+                "source_ids": [
+                  "nvidia_rtx_a4000_official_product_20261013",
+                  "nvidia_rtx_a4000_official_datasheet_20261013"
+                ],
+                "value_origin": "manufacturer_stated",
+                "unit": "W",
+                "condition": "NVIDIA 최대 총 보드 소비전력(Total Board Power), GPU 칩 단독 TDP와 구분"
+              },
+              {
+                "value": 160,
+                "unit": "W",
+                "source_ids": [
+                  "nvidia-rtxa4000-datasheet-20261106"
+                ]
+              }
+            ]
+          }
         ]
       },
       "live_projection_record": {
@@ -2806,15 +2839,15 @@
         "interface": "PCI Express 4.0 x16 and PCIe 4.0 x16 are synonymous labels for the identical interface. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
         "length": "NVIDIA official physical length is 9.5 inches (241.3 mm); preserve that exact manufacturer-compatible dimension with partner SKU conditions. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
         "height": "NVIDIA official height 4.4 inches (111.76 mm), recorded to one decimal 111.8 mm; retained explicit source scope. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
-        "slot_width": "Both records specify a single full-height slot; merged field adds manufacturer wording and full-height clarification. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
-        "board_power": "Official NVIDIA product page lists Max Power Consumption 140 W and two NVIDIA datasheets also show 140 W; current wiki says 160 W. Keep 140 W as corrected manufacturer-sourced value pending separate revision-guarded wiki edit. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/"
+        "slot_width": "Both records specify a single full-height slot; merged field adds manufacturer wording and full-height clarification. Reference: https://www.nvidia.com/en-us/products/workstations/rtx-a4000/"
       },
       "review_notes": [
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
         "Verify official facts, source scope and equivalent configurations before approving.",
         "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration.",
         "Preserved the live wiki's RTX A4000 D6 16GB source scope as historical evidence while keeping the canonical RTX A4000 model and manufacturer-sourced core facts.",
-        "Removed obsolete administrative wiki_identity_note from the proposed new canonical Record only. Original entry retained in historical_evidence_note and original legacy Record; migration enforces extraction reason and immutable original snapshot."
+        "Removed obsolete administrative wiki_identity_note from the proposed new canonical Record only. Original entry retained in historical_evidence_note and original legacy Record; migration enforces extraction reason and immutable original snapshot.",
+        "URGENT SOURCE CORRECTION: the products/workstations MAY22 NVIDIA PDF actually states Total Board Power 160 W, while gtcs21 MAY22 PDF and NVIDIA product webpage state 140 W. Earlier assertion that both PDFs state 140 W was incorrect. Board power is now excluded from asserted fields and held in optional source_conflicts."
       ],
       "diff_fields": [
         "chipset_vendor",
@@ -2855,11 +2888,12 @@
         ],
         "reference_urls": [
           "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
-          "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf"
+          "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf",
+          "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
         ],
         "remaining_checks": [
-          "Revision-guarded wiki correction 160W to 140W still not executed",
-          "Do not assert listed third-party physical dimensions for every board partner without scope"
+          "Do not assert listed third-party physical dimensions for every board partner without scope",
+          "NVIDIA RTX A4000 official PDF 160W versus official PDF/product page 140W: obtain manufacturer revision clarification before asserting or changing wiki board_power."
         ],
         "reviewed_all_fields": false
       },
@@ -2933,13 +2967,6 @@
           "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
           "reason": "Both records specify a single full-height slot; merged field adds manufacturer wording and full-height clarification.",
           "requires_wiki_correction": false
-        },
-        {
-          "field": "board_power",
-          "review_status": "documented_against_official_source",
-          "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
-          "reason": "Official NVIDIA product page lists Max Power Consumption 140 W and two NVIDIA datasheets also show 140 W; current wiki says 160 W. Keep 140 W as corrected manufacturer-sourced value pending separate revision-guarded wiki edit.",
-          "requires_wiki_correction": true
         }
       ],
       "candidate_only_field_review": [
@@ -2990,11 +3017,12 @@
       ],
       "unchanged_common_field_review": [],
       "field_coverage": {
-        "fields": 17,
-        "differing_common": 11,
+        "fields": 16,
+        "differing_common": 10,
         "unchanged_common": 0,
         "candidate_only": 6,
-        "all_accounted_for": true
+        "all_accounted_for": true,
+        "disputed_common_not_asserted": 1
       },
       "unmapped_fact_review": [
         {
@@ -3134,6 +3162,34 @@
           "reason": "This unstructured note describes a historical wiki revision and duplicate-check history rather than a manufacturer product fact. Its complete raw content remains in the original legacy Record and the migration ledger's immutable original_record_json snapshot.",
           "evidence_destination": "immutable_original_record_snapshot"
         }
+      },
+      "source_conflict_review": {
+        "field": "board_power",
+        "status": "unresolved_official_document_conflict",
+        "official_product_page_watts": 140,
+        "gtcs21_datasheet_watts": 140,
+        "products_workstations_datasheet_watts": 160,
+        "current_wiki_watts": 160,
+        "legacy_saved_record_watts": 140,
+        "published_default_value": null,
+        "source_links": [
+          {
+            "uri": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+            "watts": 140
+          },
+          {
+            "uri": "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf",
+            "watts": 140
+          },
+          {
+            "uri": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "watts": 160
+          }
+        ],
+        "conflict_preserved_in": "merged_record.source_conflicts[0]",
+        "wiki_edit_allowed": false,
+        "final_review_required": true,
+        "reference_observation": "Both official PDFs were read and their first pages visually inspected on 2026-11-07."
       }
     },
     {
@@ -3671,8 +3727,8 @@
     },
     "field_difference_evidence": {
       "reviewed_cases": 7,
-      "source_grounded_field_differences": 32,
-      "unresolved_value_discrepancy": "RTX A4000 board_power 140W manufacturer versus 160W live wiki",
+      "source_grounded_field_differences": 31,
+      "unresolved_value_discrepancy": "NVIDIA official product page and gtcs21 PDF: 140W; NVIDIA products/workstations official MAY22 PDF: 160W; wiki 160W. No value is selected pending manufacturer clarification.",
       "review_status_transition": "none; all pending official fact review before copy migration"
     },
     "original_wiki_source_scope_preservation": {
@@ -3682,21 +3738,35 @@
       ],
       "legacy_source_scope_preserved": true,
       "canonical_references_repointed_to_existing_manufacturer_sources": true
+    },
+    "critical_official_pdf_discrepancy": {
+      "i": 261,
+      "topic": "board_power_watts",
+      "official_values": [
+        140,
+        160
+      ],
+      "source_url_140": "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs21/rtx-a4000/nvidia-rtx-a4000-datasheet.pdf",
+      "source_url_160": "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+      "verified_on": "2026-11-07",
+      "status": "unresolved_blocking_no_wiki_write"
     }
   },
   "field_review_completion": {
     "reviewed_on": "2026-11-07",
     "coverage": {
-      "fields": 69,
-      "differences": 32,
+      "fields": 68,
+      "differences": 31,
       "unchanged": 22,
       "candidateOnly": 15,
       "knownExclusive": 9,
       "explicitUnknown": 6,
       "unmapped": 13,
-      "historical_extractions": 1
+      "historical_extractions": 1,
+      "conflicting_and_not_asserted": 1,
+      "evidence_items_total": 69
     },
-    "review_type": "read_only_evidence_inventory",
+    "review_type": "read_only_evidence_inventory_with_official_source_conflict",
     "meaning": "Every normalized field has a documented difference, matching-field source, manufacturer-backed exclusive fact, or explicit unknown. This inventory is not a database migration approval.",
     "records_approved_for_migration": 0,
     "records_written": 0,
@@ -3704,7 +3774,8 @@
     "blocking_notes": [
       "Independent official verification of conditional SKU facts, content revisions and live DB scopes must precede full deployment.",
       "Approved field reasoning and preflight metadata do not substitute for a successful guarded SQLite copy test.",
-      "The NVIDIA administrative note is excluded from technical facts and requires an approved extraction entry plus original Record snapshot on any eventual migration."
+      "The NVIDIA administrative note is excluded from technical facts and requires an approved extraction entry plus original Record snapshot on any eventual migration.",
+      "RTX A4000 has an unresolved 140 W vs 160 W discrepancy among NVIDIA's own official sources; exclude board_power from asserted facts and do not auto-edit wiki."
     ]
   }
 }

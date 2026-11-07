@@ -2694,14 +2694,6 @@
               "nvidia_rtx_a4000_official_datasheet_20261013"
             ],
             "condition": "NVIDIA 본사 제품 자료의 치수 표기, 지역 유통사 표기 mm 치수는 부품별 오차 가능"
-          },
-          {
-            "name": "wiki_identity_note",
-            "value": "SFFWiki existing title 'NVIDIA RTX A4000 D6 16GB' rev 102; infobox and body 6144 CUDA, 16GB GDDR6 ECC, 256bit, 140W, single-slot identify same official NVIDIA RTX A4000. No new duplicate page.",
-            "source_ids": [
-              "nvidia_rtx_a4000_official_product_20261013",
-              "nvidia_rtx_a4000_official_datasheet_20261013"
-            ]
           }
         ]
       },
@@ -2821,7 +2813,8 @@
         "Candidate based on saved Record and live projection. Not approved for actual migration.",
         "Verify official facts, source scope and equivalent configurations before approving.",
         "All existing-vs-live common field differences now have field-specific manufacturer citation and rationale; this does not itself mark the complete Record approved for migration.",
-        "Preserved the live wiki's RTX A4000 D6 16GB source scope as historical evidence while keeping the canonical RTX A4000 model and manufacturer-sourced core facts."
+        "Preserved the live wiki's RTX A4000 D6 16GB source scope as historical evidence while keeping the canonical RTX A4000 model and manufacturer-sourced core facts.",
+        "Removed obsolete administrative wiki_identity_note from the proposed new canonical Record only. Original entry retained in historical_evidence_note and original legacy Record; migration enforces extraction reason and immutable original snapshot."
       ],
       "diff_fields": [
         "chipset_vendor",
@@ -2837,18 +2830,7 @@
         "board_power"
       ],
       "schema_validation": {
-        "ok": true,
-        "error_count": 0,
-        "errors": [],
-        "warnings": [
-          {
-            "code": "unsupported_field",
-            "message": "지원되지 않는 사실을 원문과 함께 보존했습니다.",
-            "path": "$.unmapped_facts",
-            "field": "unmapped_facts"
-          }
-        ],
-        "checked_on": "2026-11-07"
+        "status": "pending_recheck_after_audit_note_extraction"
       },
       "official_source_review": {
         "checked_on": "2026-11-07",
@@ -2865,8 +2847,7 @@
         ],
         "remaining_checks": [
           "Revision-guarded wiki correction 160W to 140W still not executed",
-          "Do not assert listed third-party physical dimensions for every board partner without scope",
-          "Before approval, separate old NVIDIA wiki_identity_note referring to revision 102 from the product specification (current wiki revision 821)."
+          "Do not assert listed third-party physical dimensions for every board partner without scope"
         ],
         "reviewed_all_fields": false
       },
@@ -3119,17 +3100,29 @@
             "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
           ],
           "reminder": null
-        },
-        {
-          "name": "wiki_identity_note",
-          "classification": "historical_ledger_note_requires_separation",
-          "source_urls": [
-            "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
-            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
-          ],
-          "reminder": "Historical note quotes rev 102; current wiki revision 821. This is not a product specification or current revision evidence. Retain for audit, then separate before migration approval."
         }
-      ]
+      ],
+      "historical_evidence_note": {
+        "name": "wiki_identity_note",
+        "previous_product_id": "gpu:nvidia:rtx-a4000-16gb",
+        "origin": "previous_stored_Record_unmapped_facts",
+        "current_wiki_revision": 821,
+        "original_entry": {
+          "name": "wiki_identity_note",
+          "value": "SFFWiki existing title 'NVIDIA RTX A4000 D6 16GB' rev 102; infobox and body 6144 CUDA, 16GB GDDR6 ECC, 256bit, 140W, single-slot identify same official NVIDIA RTX A4000. No new duplicate page.",
+          "source_ids": [
+            "nvidia_rtx_a4000_official_product_20261013",
+            "nvidia_rtx_a4000_official_datasheet_20261013"
+          ]
+        },
+        "reason": "The note records a historical wiki revision 102 and is administrative ID-reconciliation commentary, not a technical product specification."
+      },
+      "approved_unmapped_fact_extractions": {
+        "wiki_identity_note": {
+          "reason": "This unstructured note describes a historical wiki revision and duplicate-check history rather than a manufacturer product fact. Its complete raw content remains in the original legacy Record and the migration ledger's immutable original_record_json snapshot.",
+          "evidence_destination": "immutable_original_record_snapshot"
+        }
+      }
     },
     {
       "queue_index": 269,
@@ -3688,7 +3681,8 @@
       "candidateOnly": 15,
       "knownExclusive": 9,
       "explicitUnknown": 6,
-      "unmapped": 14
+      "unmapped": 13,
+      "historical_extractions": 1
     },
     "review_type": "read_only_evidence_inventory",
     "meaning": "Every normalized field has a documented difference, matching-field source, manufacturer-backed exclusive fact, or explicit unknown. This inventory is not a database migration approval.",
@@ -3696,9 +3690,9 @@
     "records_written": 0,
     "wiki_writes": 0,
     "blocking_notes": [
-      "NVIDIA unmapped wiki_identity_note refers to outdated wiki revision 102; current revision 821.",
       "Independent official verification of conditional SKU facts, content revisions and live DB scopes must precede full deployment.",
-      "Approved field reasoning and preflight metadata do not substitute for a successful guarded SQLite copy test."
+      "Approved field reasoning and preflight metadata do not substitute for a successful guarded SQLite copy test.",
+      "The NVIDIA administrative note is excluded from technical facts and requires an approved extraction entry plus original Record snapshot on any eventual migration."
     ]
   }
 }

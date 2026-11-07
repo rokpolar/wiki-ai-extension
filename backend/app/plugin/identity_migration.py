@@ -93,21 +93,15 @@ def _preserve_facts(original, proposed, overrides, origin, config_aliases=None):
                         )
     for section in ("revisions", "source_conflicts"):
         for index, old_item in enumerate(original.get(section) or []):
-            if not any(
-                _fact(old_item) == _fact(item) for item in proposed.get(section) or []
-            ):
+            if not any(_fact(old_item) == _fact(item) for item in proposed.get(section) or []):
                 raise ValueError(f"data_loss:{origin}:{section}[{index}]")
     original_unmapped = original.get("unmapped_facts")
     if original_unmapped is not None and _fact(original_unmapped) != _fact(
         proposed.get("unmapped_facts")
     ):
         raise ValueError(f"data_loss:{origin}:unmapped_facts")
-    old_aliases = {
-        identity_key(alias) for alias in original.get("aliases") or [] if alias
-    }
-    new_aliases = {
-        identity_key(alias) for alias in proposed.get("aliases") or [] if alias
-    }
+    old_aliases = {identity_key(alias) for alias in original.get("aliases") or [] if alias}
+    new_aliases = {identity_key(alias) for alias in proposed.get("aliases") or [] if alias}
     if not old_aliases <= new_aliases:
         raise ValueError(f"data_loss:{origin}:aliases")
     for key in ("hardware_revision", "variant"):

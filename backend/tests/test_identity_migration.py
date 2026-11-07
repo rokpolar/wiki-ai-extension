@@ -1,0 +1,252 @@
+"""Canonical identity migration: no wiki writes, no source DB mutation."""
+
+import json
+import sqlite3
+from copy import deepcopy
+
+import pytest
+
+from app.core.config import settings
+from app.plugin import identity_aliases, identity_migration, store, workflow
+from tests.test_record_contract import case_record
+
+
+def sample(model="SG13", number=1):
+    source = deepcopy(case_record())
+    source["model"] = model
+    source["product_id"] = f"case:silverstone:{model.lower()}-legacy"
+    source["sources"][0]["applies_to"]["model"] = model
+    return source
+
+
+def setup_case(model="SG13", number=1, *, owner="alice"):
+    record = sample(model, number)
+    title = f"SilverStone {model}"
+    saved = store.save_product_record(
+        owner, record, wiki_title=title, wiki_revision_id=70 + number, infobox_hash=None
+    )
+    assert saved["saved"]
+    canonical = f"case:silverstone:{model.lower()}"
+    receipt_id = canonical
+    submission = f"sub-{number}"
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO document_publications VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                submission,
+                owner,
+                "account-a",
+                "wiki-a",
+                receipt_id,
+                title,
+                f"content-{number}",
+                70 + number,
+                f"https://wiki.test/{model}",
+                float(number),
+                "{}",
+            ),
+        )
+    merged = deepcopy(record)
+    merged["product_id"] = canonical
+    live = deepcopy(merged)
+    mapping = {
+        "queue_index": number,
+        "canonical_product_id": canonical,
+        "existing_record_id": record["product_id"],
+        "previous_publication_id": receipt_id,
+        "current_page_title": title,
+        "expected_wiki_revision_id": 70 + number,
+        "previous_submission_id": submission,
+        "existing_record_hash": saved["record_hash"],
+        "category": "case",
+        "manufacturer": "SilverStone",
+        "official_model": model,
+    }
+    review = {
+        "queue_index": number,
+        "merged_record": merged,
+        "live_projection_record": live,
+        "verified_live_revision_id": 70 + number,
+        "approved_field_overrides": {},
+    }
+    return mapping, review
+
+
+def execute(mapping, review, owner="alice"):
+    with store.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        return identity_migration._migration(
+            conn, owner, "wiki-a", "account-a", mapping, review
+        )
+
+
+def test_alias_reconciles_title_and_retains_original_receipt():
+    mapping, review = setup_case()
+    before = workflow.status("alice", wiki_title="SilverStone SG13")
+    assert before["state"] == "ambiguous"
+    out = execute(mapping, review)
+    assert not out["already"]
+    after = workflow.status("alice", wiki_title="SilverStone SG13")
+    assert after["product_id"] == mapping["canonical_product_id"]
+    assert mapping["existing_record_id"] in after["historical_product_ids"]
+    assert after["publications"][0]["product_id"] == mapping["previous_publication_id"]
+    same = workflow.status("alice", product_id=mapping["existing_record_id"])
+    assert same["product_id"] == mapping["canonical_product_id"]
+    assert same["requested_product_id"] == mapping["existing_record_id"]
+    assert workflow.status("bob", product_id=mapping["existing_record_id"])["state"] == (
+        "not_started"
+    )
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM document_publications").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM product_identity_migrations").fetchone()[0] == 1
+
+
+def test_legacy_write_rejected_and_idempotent_migration():
+    mapping, review = setup_case()
+    execute(mapping, review)
+    assert execute(mapping, review)["already"]
+    record = deepcopy(review["merged_record"])
+    record["product_id"] = mapping["existing_record_id"]
+    saved = store.save_product_record(
+        "alice", record, wiki_title="SilverStone SG13",
+        wiki_revision_id=71, infobox_hash=None,
+    )
+    assert saved["error_code"] == "legacy_product_id_read_only"
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 1
+
+
+def test_third_id_blocks_transaction_and_preserves_receipts():
+    mapping, review = setup_case()
+    with store.connect() as conn:
+        conn.execute(
+            "INSERT INTO document_publications VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "sub-third", "alice", "account-a", "wiki-a",
+                "case:silverstone:unreviewed", "SilverStone SG13",
+                "content", 71, "https://wiki.test", 2.0, "{}",
+            ),
+        )
+    with pytest.raises(ValueError, match="unreviewed_third_product_id"):
+        execute(mapping, review)
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM document_publications").fetchone()[0] == 2
+
+
+@pytest.mark.parametrize(
+    "change,error",
+    [
+        ("hash", "original_record_hash_changed"),
+        ("revision", "wiki_revision_drift"),
+        ("drop_field", "data_loss:stored:fields.volume"),
+        ("wrong_model", "official_model_identity_mismatch"),
+    ],
+)
+def test_identity_guards(change, error):
+    mapping, review = setup_case()
+    if change == "hash":
+        mapping["existing_record_hash"] = "bad-hash"
+    elif change == "revision":
+        review["verified_live_revision_id"] = 72
+    elif change == "drop_field":
+        del review["merged_record"]["fields"]["volume"]
+    elif change == "wrong_model":
+        review["merged_record"]["model"] = "SG14"
+    with pytest.raises(ValueError, match=error):
+        execute(mapping, review)
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 0
+
+
+def test_unreviewed_changed_fact_is_rejected():
+    mapping, review = setup_case()
+    review["merged_record"]["fields"]["volume"]["value"] = 12.0
+    with pytest.raises(ValueError, match="unreviewed_fact_change"):
+        execute(mapping, review)
+    review["approved_field_overrides"] = {
+        "volume": "Official manufacturer revision independently verified."
+    }
+    assert not execute(mapping, review)["already"]
+
+
+def test_alias_chains_and_retargeting_are_rejected():
+    with store.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        identity_aliases.register(
+            conn, "alice", "case:old", "case:canonical", "Maker Model"
+        )
+    with store.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        with pytest.raises(ValueError, match="identity_alias_chain_forbidden"):
+            identity_aliases.register(
+                conn, "alice", "case:older", "case:old", "Maker Model"
+            )
+        with pytest.raises(ValueError, match="identity_alias_conflict"):
+            identity_aliases.register(
+                conn, "alice", "case:old", "case:other", "Maker Model"
+            )
+
+
+def test_copy_migration_does_not_modify_original(tmp_path):
+    mappings, reviewed = [], []
+    for i in range(1, 8):
+        mapping, review = setup_case(f"SG{i}", i)
+        mappings.append(mapping)
+        reviewed.append(review)
+    source = settings.PLUGIN_DB_PATH
+    output = tmp_path / "identity-migrated.sqlite3"
+    with sqlite3.connect(source) as conn:
+        original = conn.execute(
+            "SELECT COUNT(*) FROM product_records"
+        ).fetchone()[0]
+    result = identity_migration.migrate_backup_copy(
+        source,
+        output,
+        {"mappings": mappings},
+        {"items": reviewed},
+        owner="alice",
+        wiki_id="wiki-a",
+        account_id="account-a",
+    )
+    assert result["source_unchanged"]
+    assert result["integrity"] == "ok"
+    assert len(result["results"]) == 7
+    assert result["aliases_count"] == 7
+    with sqlite3.connect(source) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == original
+        assert conn.execute("SELECT COUNT(*) FROM document_publications").fetchone()[0] == 7
+    with sqlite3.connect(output) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM product_records").fetchone()[0] == 14
+        assert conn.execute(
+            "SELECT COUNT(*) FROM document_publications"
+        ).fetchone()[0] == 7
+    assert output.is_file()
+    with pytest.raises(FileExistsError):
+        identity_migration.migrate_backup_copy(
+            source,
+            output,
+            {"mappings": mappings},
+            {"items": reviewed},
+            owner="alice",
+            wiki_id="wiki-a",
+            account_id="account-a",
+        )
+
+
+def test_bad_copy_plan_leaves_no_output(tmp_path):
+    mapping, review = setup_case()
+    output = tmp_path / "bad-migration.sqlite3"
+    with pytest.raises(ValueError, match="unexpected_identity_plan"):
+        identity_migration.migrate_backup_copy(
+            settings.PLUGIN_DB_PATH,
+            output,
+            {"mappings": [mapping]},
+            {"items": [review]},
+            owner="alice",
+            wiki_id="wiki-a",
+            account_id="account-a",
+        )
+    assert not output.exists()

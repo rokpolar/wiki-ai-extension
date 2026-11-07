@@ -14,7 +14,7 @@
 1. **중복 모델 검토:** `인텔 코어 Ultra7 270K Plus` (rev 175)와 `Intel Core Ultra 7 270K Plus` (rev 395)는 공식 Intel SKU 245692 / Core Ultra 7 270K Plus를 가리키는 것으로 판단된다. 24코어·24스레드, P-코어 기본 3.7 GHz, 최대 5.5 GHz, L3 36 MB가 같다. 구문서의 '125-250W'는 별도 제품이 아니라 기본 전력 125 W와 최대 터보 전력 250 W를 하나로 표현한 것이다. 영문 문서를 기준 문서로 권장하되, 구문서는 고유 서술·사진 출처 검토 및 적절한 편집 절차 후 리다이렉트 후보로 처리한다. **실제 병합/리다이렉트는 하지 않았다.**
 2. **14개 Backfill 대상 파싱 테스트:** `dry_run_infobox_migration` 14회, 해당 리비전별 검사 완료, 쓰기 없음. 주의: 자동으로 파싱한 치수의 W/D/H 축은 `확인 필요`로 기록되며 모델별 조건/버전을 확인하기 전에는 제품 사양으로 확정하지 않는다.
 3. **저장된 기존 Record 재발견:** `FormD T1 V2.1` (`case:formd:t1-v2-1`)과 ZOTAC RTX 4080 SUPER Trinity Black (`gpu:zotac:geforce-rtx-4080-super-trinity-black-edition-16gb`)에는 기존 Product Record가 이미 있다. 둘 다 `record_saved`, private Draft는 0건. `normalize_product_record` 재검증에 오류는 없고 필요한 선택 항목은 누락으로 남아 있다. 같은 제품에 대한 새 Record나 중복 Product ID를 생성하지 말 것.
-4. **302개 Product ID 보완 대상의 실체 확인:** 위키 정규화 JSON에 `identity.product_id`가 없는 302개 문서를 별도 큐로 등록했다. **120/302개**의 기존 게시 이력에서 서로 다른 Product ID를 확인했다. 게시 이력의 최신 revision과 전수조사 기준 revision은 모두 일치하고, 21~120번은 현재 위키 revision도 읽기 전용으로 재조회하여 일치함을 확인했다. 신규 ID나 Product Record를 생성하지 않았으며 위키 정규화 데이터에는 아직 반영하지 않았다. 나머지 **182건**은 미조회다.
+4. **302개 Product ID 보완 대상 대조:** 총 **140/302개**를 조회했다. 이 중 **139개는 기존 게시 이력 Product ID를 유일하게 확인**했고, 게시·위키·조사 기준 리비전이 일치한다. **1개는 서로 다른 두 Product ID의 Record/게시 이력 충돌**로 수동 검토가 필요하다. 미조회 162건이다. 신규 ID 생성, Product Record 저장, 위키 Backfill은 수행하지 않았다.
 
 ## 중대한 조건/불일치
 
@@ -31,14 +31,14 @@
 
 - `PRODUCT_ID_MISSING`은 **위키 인포박스의 정규화 JSON 투영 내부에 ID가 없다는 사실**을 가리킨다. 서버의 다른 저장소에 Product ID가 전혀 없다는 뜻은 아니다.
 - `backend/app/products/wiki_record.py`의 읽기 경로는 유효한 투영의 `identity`와 호출자 identity를 조합하므로, 투영에 없는 `product_id`를 별도 게시 이력에서 자동 복구하지 않는다. `backend/app/plugin/workflow.py`의 `get_product_draft_status`는 `document_publications`을 조회한다.
-- 첫 120개는 게시 이력 Product ID가 서로 다르며, 게시 리비전과 전수조사 기준 리비전이 일치한다. 21~120번은 현재 위키 revision도 읽기 전용 재조회로 확인했다.
-- 나머지 182건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
+- 140개 검사 중 게시 이력 ID를 정상 복구한 139개는 서로 다른 Product ID다. 그룹 7의 121~139번은 현재 위키·게시 이력·조사 기준 리비전 일치. 140번 ASUS Z890-I는 저장된 Record ID와 게시 ID가 달라 수동 대조 상태다.
+- 미조회 162건과 수동 검토 1건은 추가 대조 없이 신규 ID 발급, Record 생성, 투영 자동 갱신을 금지한다.
 
 ## 다음 체크포인트
 
 - 14개 대상의 작업 큐: [queue.json](queue.json). 단순 파싱과 전체 사실 검증을 구분한다.
-- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 120건 대조 완료(그룹 1~6), 잔여 182건.
-- 이어서 `product-id-queue.json` 그룹 7, queue index **121–140** (`AMD Ryzen AI 7 450G`부터) 조회. 기존 게시 ID와 현재 문서 revision을 확인하여 정규화 투영 누락과 실제 미발급 ID를 구분한다.
+- 302개 ID 대조 큐: [product-id-queue.json](product-id-queue.json). 최초 140건 조회(그룹 1~7), 기존 ID 정상 복구 139건, ID 충돌 1건, 미조회 162건.
+- 이어서 `product-id-queue.json` 그룹 8, queue index **141–160** (`ASUS TUF Gaming B850-PLUS WIFI`부터) 조회. 예외 항목 `ASUS ROG STRIX Z890-I GAMING WIFI` (queue 140)은 두 ID 충돌 검토 전 자동 적용 금지.
 - 새 제품 Record를 생성하기 전 해당 제목의 `get_product_draft_status` 및 `find_matching_product_page` 확인. 검증된 ID를 사용할 때도 최신 문서 revision을 다시 읽고 출처 충돌을 확인한다.
 - 이 단계에서는 모든 위키 쓰기를 보류한다. 게시 가능한 개별 수정안을 만들 경우 준비→검증→제출 절차와 사용자/호스트 승인 규칙을 따른다.
 
@@ -95,3 +95,15 @@
 - 읽기 전용 서버 audit run: `audit-20261107T011936Z-4f6a57dc` (101~110번), `audit-20261107T011953Z-fa63b471` (111~120번), 모두 `writes=none`.
 - 누적 진행: **120/302 (39.74%)**, 잔여 **182건**. 다음은 그룹 7 `queue index 121–140`, 시작 문서 `AMD Ryzen AI 7 450G`.
 - 주의: 게시 이력에 ID가 존재하는 것만 확인했으며, 독립적인 제조사 사양 검증 또는 정규화 JSON에 ID 쓰기는 미실행이다. 실제 갱신 전에 최신 revision guard와 제품 정체성·출처 검증이 필요하다.
+
+## Product ID 그룹 7 결과 — queue 121~140
+
+- 검사 범위: `AMD Ryzen AI 7 450G`부터 `ASUS ROG STRIX Z890-I GAMING WIFI`까지 20개 CPU/메인보드/PSU 문서.
+- 정상 19/20: `get_product_draft_status`로 기존 게시 이력의 유일한 Product ID 확인. 현재 위키 revision과 최신 게시 이력 revision 및 기존 전수조사 manifest revision이 모두 일치했다.
+- 예외 1건: `ASUS ROG STRIX Z890-I GAMING WIFI` (wiki revision 594)는 `get_product_draft_status(wiki_title=...)`가 `ambiguous`와 다음 ID 두 개를 반환했다.
+  - `motherboard:asus:rog-strix-z890-i-gaming-wifi`: 저장된 Product Record가 있고, `record_hash=fc811fa2e882984f0c7d4cd3ec315e029f6301c1e455aa187fb1fd0521ee1cd4`, `record_saved`, 게시 이력은 없음.
+  - `motherboard:asus:rogstrixz890igamingwifi`: 게시 이력 `submission_id=sub_2921c6f72d0240d3`, 위키 revision 594, `published`, 저장된 Product Record는 없음.
+  - 두 ID 모두 동일 위키 제목을 가리킨다. 공식 제품의 모델 정체성·저장 Record·게시 이력 관계를 검토하여 canonical ID를 결정하기 전에는 둘을 통합하거나 신규 ID를 발급하지 않는다. 상세 구조화 증거는 [product-id-queue.json](product-id-queue.json)의 `queue_index=140` 참고.
+- 읽기 전용 audit run: `audit-20261107T015452Z-192f1cb8` (121~130번), `audit-20261107T015509Z-bc8b47d6` (131~140번), 둘 다 `writes=none`.
+- 누적 진행: **140/302 (46.36%)** 조회, 기존 게시 ID 정상 복구 **139**, 수동 ID 충돌 검토 **1**, 미조회 **162**. 다음은 그룹 8의 `queue index 141–160`, 시작 `ASUS TUF Gaming B850-PLUS WIFI`.
+- 실제 위키 문서 수정·게시·리다이렉트·Product Record 저장 및 이미지 업로드 0건.

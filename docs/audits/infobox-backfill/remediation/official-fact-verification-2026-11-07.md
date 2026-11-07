@@ -27,7 +27,7 @@
 
 ## 남은 차단 조건
 
-1. **전체 후보 7건의 `review_status=pending_official_fact_review` 유지.** 스키마 검사 통과는 모든 공식 필드 검증 완료나 운영 DB 이전 승인이 아님.
+1. **후속 승인 상태:** 7건 모두 스키마를 통과했다. 6건은 공식 사양·SKU·출처 범위 대조 후 `approved` 및 `approval_scope=backup_copy_only`로 변경, NVIDIA 1건은 공식 140W/160W 자료 충돌로 `blocked_official_source_conflict`다. 운영 DB 이전과 Wiki 수정은 승인·실행하지 않았다.
 2. 저장/위키 공통 필드 중 31개 차이에는 공식 출처 URL과 구체적 이유를 연결했으며, **NVIDIA board_power 1개는 공식 제조사 자료 간 140W·160W가 충돌**하여 별도 정리했다. 나머지 단독 필드와 원본 출처 범위는 최종 검토 후 승인한다.
 3. Wiki title에 따라 ID를 찾아주는 서버 조회, 기존 영수증 이력, 외부 이미지/작업 큐 참조 경로가 모두 정규 ID를 사용하도록 검증한다.
 4. 운영 코드 PR #50 병합 및 배포 후 DB 사본 Dry-run을 거쳐야 운영 이관을 판단할 수 있다.

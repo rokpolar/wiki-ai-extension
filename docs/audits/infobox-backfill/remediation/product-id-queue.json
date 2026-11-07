@@ -6,8 +6,8 @@
   "working_branch": "docs/infobox-remediation-2026-11",
   "state": "preflight_in_progress",
   "batch_size": 20,
-  "completed_items": 160,
-  "pending_items": 142,
+  "completed_items": 180,
+  "pending_items": 122,
   "categories": {
     "cpu": 183,
     "motherboard": 32,
@@ -86,8 +86,8 @@
       "group_number": 9,
       "start_queue_index": 161,
       "end_queue_index": 180,
-      "completed": 0,
-      "status": "pending"
+      "completed": 20,
+      "status": "preflight_complete"
     },
     {
       "group_number": 10,
@@ -3461,12 +3461,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 784,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 784,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 784,
+      "existing_product_id": "psu:evga:supernova550gm",
+      "existing_submission_id": "sub_8faeafe24cbc43e8"
     },
     {
       "queue_index": 162,
@@ -3475,12 +3482,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 785,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 785,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 785,
+      "existing_product_id": "psu:evga:supernova650gm",
+      "existing_submission_id": "sub_502f037a7f344bdd"
     },
     {
       "queue_index": 163,
@@ -3489,12 +3503,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 786,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 786,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 786,
+      "existing_product_id": "psu:evga:supernova750gm",
+      "existing_submission_id": "sub_1158faf7664442ce"
     },
     {
       "queue_index": 164,
@@ -3503,12 +3524,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 787,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 787,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 787,
+      "existing_product_id": "psu:evga:supernova850gm",
+      "existing_submission_id": "sub_f67854c677df4115"
     },
     {
       "queue_index": 165,
@@ -3517,12 +3545,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 747,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 747,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 747,
+      "existing_product_id": "psu:fsp:daggerpm1000w",
+      "existing_submission_id": "sub_302d4496a8864f3a"
     },
     {
       "queue_index": 166,
@@ -3531,12 +3566,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 743,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 743,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 743,
+      "existing_product_id": "psu:fsp:daggerpm850w",
+      "existing_submission_id": "sub_daa56a0736f9446f"
     },
     {
       "queue_index": 167,
@@ -3545,12 +3587,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 752,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 752,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 752,
+      "existing_product_id": "psu:fsp:daggerpro12vo750w",
+      "existing_submission_id": "sub_8a10db98d7934426"
     },
     {
       "queue_index": 168,
@@ -3559,12 +3608,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 748,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 748,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 748,
+      "existing_product_id": "psu:fsp:daggerpro550w",
+      "existing_submission_id": "sub_5f5844ccab93424a"
     },
     {
       "queue_index": 169,
@@ -3573,12 +3629,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 746,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 746,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 746,
+      "existing_product_id": "psu:fsp:daggerpro650w",
+      "existing_submission_id": "sub_1a93e68418a84374"
     },
     {
       "queue_index": 170,
@@ -3587,12 +3650,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 745,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 745,
+      "preflight_checked_in_audit_run": "audit-20261107T015922Z-501ecaaa",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 745,
+      "existing_product_id": "psu:fsp:daggerpro750w",
+      "existing_submission_id": "sub_17e4fecb99a34325"
     },
     {
       "queue_index": 171,
@@ -3601,12 +3671,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 826,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 826,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 826,
+      "existing_product_id": "psu:fsp:daggerproatx3.0850w",
+      "existing_submission_id": "sub_813dd5b631144f91"
     },
     {
       "queue_index": 172,
@@ -3615,12 +3692,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 751,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 751,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 751,
+      "existing_product_id": "psu:fsp:daggerproatx3.1750w",
+      "existing_submission_id": "sub_c683b572fb874c0a"
     },
     {
       "queue_index": 173,
@@ -3629,12 +3713,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 749,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 749,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 749,
+      "existing_product_id": "psu:fsp:sfxpro350w",
+      "existing_submission_id": "sub_af13ef42dd894d7d"
     },
     {
       "queue_index": 174,
@@ -3643,12 +3734,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 750,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 750,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 750,
+      "existing_product_id": "psu:fsp:sfxpro450w",
+      "existing_submission_id": "sub_b6049cd483474ae8"
     },
     {
       "queue_index": 175,
@@ -3657,15 +3755,55 @@
       "category": "case",
       "expected_wiki_revision_id": 817,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "needs_manual_ledger_reconciliation",
+      "identity_status": "blocked_dual_product_id_record_vs_publication",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "NAME_MISMATCH",
         "PROJECTION_IDENTITY_MISMATCH"
-      ]
+      ],
+      "live_wiki_revision_id": 817,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "ambiguous",
+      "publication_count": 0,
+      "latest_publication_revision_id": null,
+      "existing_product_id": null,
+      "existing_submission_id": null,
+      "candidate_product_ids": [
+        "fractal-design-terra",
+        "case:fractaldesign:terra"
+      ],
+      "conflict": {
+        "code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+        "severity": "high",
+        "title": "Fractal Terra",
+        "wiki_revision_id": 817,
+        "candidates": [
+          {
+            "product_id": "fractal-design-terra",
+            "source": "stored_product_record",
+            "state": "record_saved",
+            "record_hash": "e3cc1b5a7508e1b0e72043f02fba965119a3523122b860071969fd60691c38dc",
+            "wiki_title": "Fractal Terra",
+            "publication_count": 0
+          },
+          {
+            "product_id": "case:fractaldesign:terra",
+            "source": "publication_receipt",
+            "state": "published",
+            "latest_published_revision_id": 817,
+            "submission_id": "sub_7abb2eb97fea4a49",
+            "wiki_title": "Fractal Terra"
+          }
+        ],
+        "review_required": true,
+        "product_record_write": false,
+        "wiki_write": false,
+        "recommended_action": "Determine canonical Product ID from saved sourced Fractal Design Terra Record and published page revision. Review normalized projection/display title mismatch, color SKU variants and published facts. Do not mint or select ID automatically."
+      },
+      "preflight_notes": "Title lookup returned ambiguous with two candidates. Direct ID checks: fractal-design-terra has sourced Record (Graphite/Silver/Jade) but no publication; case:fractaldesign:terra has published receipt matching page revision 817. Wiki current projection lacks product_id; identity name differs from title. Hold reconciliation."
     },
     {
       "queue_index": 176,
@@ -3674,14 +3812,22 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 602,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "VERSION_SCOPE_UNCLEAR"
-      ]
+      ],
+      "live_wiki_revision_id": 602,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 602,
+      "existing_product_id": "motherboard:gigabyte:b650iaorusultra",
+      "existing_submission_id": "sub_846e87f477d84de9",
+      "preflight_notes": "Server audit reports VERSION_SCOPE_UNCLEAR: body mentions Rev. 1 or revision while normalized revisions array is missing. Identity/variant scope requires human review before wiki writes."
     },
     {
       "queue_index": 177,
@@ -3690,14 +3836,22 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 597,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "VERSION_SCOPE_UNCLEAR"
-      ]
+      ],
+      "live_wiki_revision_id": 597,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 597,
+      "existing_product_id": "motherboard:gigabyte:b760iaoruspro",
+      "existing_submission_id": "sub_1bd012f5e1c0442d",
+      "preflight_notes": "Server audit reports VERSION_SCOPE_UNCLEAR: body mentions Rev. 1 or revision while normalized revisions array is missing. Identity/variant scope requires human review before wiki writes."
     },
     {
       "queue_index": 178,
@@ -3706,14 +3860,22 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 600,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "VERSION_SCOPE_UNCLEAR"
-      ]
+      ],
+      "live_wiki_revision_id": 600,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 600,
+      "existing_product_id": "motherboard:gigabyte:b850iaoruspro",
+      "existing_submission_id": "sub_cfc5563a662e44c7",
+      "preflight_notes": "Server audit reports VERSION_SCOPE_UNCLEAR: body mentions Rev. 1 or revision while normalized revisions array is missing. Identity/variant scope requires human review before wiki writes."
     },
     {
       "queue_index": 179,
@@ -3722,14 +3884,22 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 598,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "VERSION_SCOPE_UNCLEAR"
-      ]
+      ],
+      "live_wiki_revision_id": 598,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 598,
+      "existing_product_id": "motherboard:gigabyte:b860iaorusproice",
+      "existing_submission_id": "sub_2354398ff6c14f8c",
+      "preflight_notes": "Server audit reports VERSION_SCOPE_UNCLEAR: body mentions Rev. 1 or revision while normalized revisions array is missing. Identity/variant scope requires human review before wiki writes."
     },
     {
       "queue_index": 180,
@@ -3738,14 +3908,22 @@
       "category": "motherboard",
       "expected_wiki_revision_id": 601,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
         "VERSION_SCOPE_UNCLEAR"
-      ]
+      ],
+      "live_wiki_revision_id": 601,
+      "preflight_checked_in_audit_run": "audit-20261107T015928Z-44c531a0",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 601,
+      "existing_product_id": "motherboard:gigabyte:x870iaorusproice",
+      "existing_submission_id": "sub_b157b97db3b74260",
+      "preflight_notes": "Server audit reports VERSION_SCOPE_UNCLEAR: body mentions Rev. 1 or revision while normalized revisions array is missing. Identity/variant scope requires human review before wiki writes."
     },
     {
       "queue_index": 181,
@@ -5486,6 +5664,14 @@
       "severity": "high",
       "status": "needs_manual_ledger_reconciliation",
       "wiki_revision_id": 594
+    },
+    {
+      "queue_index": 175,
+      "wiki_title": "Fractal Terra",
+      "issue_code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+      "severity": "high",
+      "status": "needs_manual_ledger_reconciliation",
+      "wiki_revision_id": 817
     }
   ]
 }

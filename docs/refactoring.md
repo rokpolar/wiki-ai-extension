@@ -27,7 +27,7 @@ MCP 전체 도구, 웹 초안 관리·로그인·가입 자동 승인 로그, �
 
 기준 테스트는 backend 533개, frontend 28개였다. 기존 backend 중 114개와 frontend 중 21개는 보관 기능 검사로 분리했다. 활성 계약·동시성·백업·UI 상태 테스트는 별도로 추가한다. 테스트 수 감소를 회귀 누락으로 숨기지 않는다.
 
-필수 검사는 backend pytest·Ruff, frontend Vitest·Svelte 검사·빌드, 실행기 Python·JS 검사, Compose 설정·shell 문법 검사, git diff --check다. 실제 ChatGPT/Firefox 연결·운영 게시 검증과 mock/로컬 회귀 성공은 구분한다.
+필수 검사는 backend pytest·Ruff, frontend Vitest·ESLint 검사·빌드(2026-11-07 React 전환 전에는 Svelte 검사), 실행기 Python·JS 검사, Compose 설정·shell 문법 검사, git diff --check다. 실제 ChatGPT/Firefox 연결·운영 게시 검증과 mock/로컬 회귀 성공은 구분한다.
 
 현재 MCP의 문서 승인·실제 revision 확정·응답 유실 복구는 다시 설계하지 않는다. ORM·범용 파이프라인·신규 LLM 호출·모델 변경은 추가하지 않는다.
 

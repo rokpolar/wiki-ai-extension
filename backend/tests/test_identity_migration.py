@@ -283,6 +283,60 @@ def test_sku_missing_details_is_not_identity_preservation():
         identity_migration._preserve_facts(before, after, {}, "stored")
 
 
+
+def test_migration_preserves_version_conflicts_and_unmapped_facts():
+    before = {
+        "fields": {},
+        "sources": [],
+        "aliases": ["Legacy Vendor Product"],
+        "hardware_revision": "V1",
+        "revisions": [{"name": "V1", "condition": "PCIe 4.0 riser"}],
+        "source_conflicts": [{"field": "power", "reason": "disputed source"}],
+        "unmapped_facts": [{"field": "physical_length", "value": "supplier-specific"}],
+    }
+    after = deepcopy(before)
+    identity_migration._preserve_facts(before, after, {}, "stored")
+    for field, expected in (
+        ("revisions", "data_loss:stored:revisions"),
+        ("source_conflicts", "data_loss:stored:source_conflicts"),
+        ("unmapped_facts", "data_loss:stored:unmapped_facts"),
+        ("aliases", "data_loss:stored:aliases"),
+        ("hardware_revision", "version_scope_changed:stored:hardware_revision"),
+    ):
+        after = deepcopy(before)
+        if field == "hardware_revision":
+            after[field] = "V2"
+        elif isinstance(after[field], list):
+            after[field] = []
+        with pytest.raises(ValueError, match=expected):
+            identity_migration._preserve_facts(before, after, {}, "stored")
+
+
+def test_source_scope_cannot_change_during_identity_merge():
+    before = {
+        "fields": {},
+        "sources": [
+            {
+                "source_id": "official-blue",
+                "url": "https://manufacturer.test/model/blue",
+                "applies_to": {"model": "Example", "color": "blue"},
+            }
+        ],
+    }
+    after = deepcopy(before)
+    after["sources"][0]["applies_to"]["color"] = "red"
+    with pytest.raises(ValueError, match="source_scope_changed:stored"):
+        identity_migration._preserve_facts(before, after, {}, "stored")
+    after = deepcopy(before)
+    after["sources"][0]["url"] = "https://manufacturer.test/other"
+    with pytest.raises(ValueError, match="source_scope_changed:stored"):
+        identity_migration._preserve_facts(before, after, {}, "stored")
+    after = deepcopy(before)
+    after["sources"] = []
+    with pytest.raises(ValueError, match="source_provenance_lost:stored"):
+        identity_migration._preserve_facts(before, after, {}, "stored")
+
+
 def test_copy_migration_does_not_modify_original(tmp_path):
     mappings, reviewed = [], []
     for i in range(1, 8):

@@ -110,6 +110,15 @@ def _explicit_status(infobox: dict, record: dict) -> str:
     return "unspecified"
 
 
+
+def _has_known_sources(value: dict, valid_sources: set[str]) -> bool:
+    ids = value.get("source_ids")
+    return (
+        isinstance(ids, list)
+        and bool(ids)
+        and all(isinstance(source_id, str) and source_id in valid_sources for source_id in ids)
+    )
+
 def analyze_page(page: dict, entry: dict) -> dict:
     row = {
         "page_id": entry["page_id"],
@@ -173,10 +182,7 @@ def analyze_page(page: dict, entry: dict) -> dict:
         # This is a reference-integrity check, not verification of source claims.
         # Every asserted root field must reference at least one known source ID.
         row["source_linked_field_count"] = sum(
-            bool(ids) and ids.issubset(valid_sources)
-            for value in asserted
-            if isinstance(value.get("source_ids"), list)
-            for ids in [set(value["source_ids"])]
+            _has_known_sources(value, valid_sources) for value in asserted
         )
         format_report = report_wikitext(entry["page_title"], wikitext, row["wiki_revision_id"])
         row["format_only_count"] = format_report.get("counts", {}).get("format_only", 0)

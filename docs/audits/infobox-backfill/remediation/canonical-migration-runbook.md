@@ -1,7 +1,7 @@
 # Canonical Product ID 마이그레이션 Runbook
 
 실행 환경: SFFWiki 운영 백엔드 / GitHub `rokpolar/wiki-ai-extension`.
-상태: **설계/사전 검증 완료, DB 마이그레이션 및 위키 수정 미실행**.
+상태: **PR #50에 구현/테스트 및 병합 후보 기록, 운영 DB 마이그레이션과 위키 수정 미실행**.
 이 문서는 [정규 ID 계획](canonical-product-id-plan.json)을 기준으로 한다. 기존 302개 감사 큐와 7개 ID 계보를 삭제하지 않는다.
 
 ## 결정된 기준
@@ -17,11 +17,11 @@
 
 따라서 단순히 `save_product_record`를 7회 호출하지 않는다. 다음 처리가 배포되어야 한다.
 
-1. `owner`/Wiki 단위 별칭 저장소 `product_identity_aliases`: `legacy_id -> canonical_id`, 근거, 대상 Wiki 제목/리비전, 기록 시각을 보존. 같은 legacy ID가 두 canonical ID를 가리키면 거부한다.
+1. 현재 저장소의 `owner` 단위 별칭 저장소 `product_identity_aliases`: `legacy_id -> canonical_id`, Wiki 제목, 기록 시각을 보존한다. 운영 시 단일 Wiki 연결을 전제로 하며 이관 함수는 `owner`/`account_id`/`wiki_id` 영수증을 모두 검증한다. 하나의 legacy ID를 두 canonical ID로 매핑하는 행위는 거부한다.
 2. 읽기 경로: `product_ids_for_title` 및 `workflow.status`에서 별칭을 정규 ID로 해석한 뒤 후보 수를 계산. 과거 게시 이력은 원본 Product ID와 `submission_id`를 변경하지 않으면서 정규 ID 조회에 함께 표시한다.
-3. 쓰기 경로: 기존 Product Record를 정규 ID로 이동하되 기존 `record_json`, `record_hash`, 출처 및 값 상태를 별도 스냅샷으로 남긴다. Wiki의 더 최신 구성별 사양과 SKU를 검증 후 병합. last-write-wins 금지.
-4. `BEGIN IMMEDIATE` 단일 트랜잭션 안에서 대상 ID의 충돌·기존 활성 Draft·`publishing/uncertain` 시도·현재 Wiki revision·저장 Record hash를 재검증한 후 별칭/Record 이동을 함께 기록. 실패 시 롤백.
-5. 기존 제품 이미지 작업/작업 큐/완료 이력의 참조가 새 ID로 재조회되는지 점검. 공개 게시 영수증 테이블을 일괄 UPDATE하지 않는다.
+3. 쓰기 경로: 검증된 병합 Record를 정규 ID의 새 행으로 생성하고, 원본 Legacy Record 행과 `record_hash`, 출처, 이력은 삭제하지 않는다. 원본 ID는 별칭 등록 후 신규 Record·Draft 저장을 차단한다. Wiki의 더 최신 구성별 사양과 SKU를 검증 후 병합하며 last-write-wins를 금지한다.
+4. `BEGIN IMMEDIATE` 단일 트랜잭션 안에서 제3 ID·기존 활성 Draft·미확정 게시 시도·제출한 Wiki revision 증거·원본 Record hash·게시 영수증을 검사한 후 별칭/Record 생성. 현재 서버 Wiki revision의 실시간 재조회는 별도 운영 단계에서 수행해야 하며 이 스크립트는 입력 revision 일치만 검증한다. 실패 시 백업 복사본을 삭제한다.
+5. 기존 이미지 작업·작업 큐·완료 이력의 원본 ID 참조를 보존한다. 이 경로들은 아직 완전한 alias-aware 조회로 검증되지 않았으며 운영 적용 전 점검이 필요하다. 공개 게시 영수증 테이블은 일괄 UPDATE하지 않는다.
 6. 새 Record가 없는 이전 ID로 직접 조회해도 정규 ID를 반환하도록 하되, 과거 ID와 기록은 사용자에게 추적 가능하게 제공한다.
 
 ## 적용 전 필수 검증
@@ -33,11 +33,36 @@
 - 사양 충돌 검사를 한다: NVIDIA RTX A4000의 위키 `board_power=160 W`는 공식 제품 페이지 및 NVIDIA 공식 데이터시트 **모두 140 W**인 것과 다르므로 별도 revision-guarded Wiki 수정 필요. 160 W를 새 Record에 복사하지 않는다.
 - 기존 게시 ID 재사용을 선택한 5건도 **Record 이전 전에는** 제목 기준 조회가 `ambiguous`일 수 있다. 계획만으로 서버 상태가 해결됐다고 보고하지 않는다.
 
+
+## 구현 파일과 실제 실행 조건
+
+- 구현: `backend/app/plugin/identity_aliases.py`, `backend/app/plugin/identity_migration.py`, `backend/app/plugin/workflow.py`, `backend/app/plugin/publication_history.py`, `backend/app/plugin/store.py`.
+- 회귀 테스트: `backend/tests/test_identity_migration.py`. 기존 product ID 조회가 두 ID를 반환하던 경우에도 정상 등록된 별칭은 정규 ID 한 건으로 해석한다.
+- 입력 병합 후보: [canonical-merged-record-candidates.json](canonical-merged-record-candidates.json). 현재 7개 모두 스키마 검증을 통과했지만 `review_status=pending_official_fact_review`이며, **그대로 실행하면 `merged_record_review_required`로 거부**하도록 구현했다.
+- 독립 검토가 완료된 각 후보만 `review_status=approved`로 변경하고 현재 Wiki revision을 재조회한다. 출처·SKU·구성별 조건 및 충돌 필드의 `approved_field_overrides`를 검토하기 전에는 승인해서는 안 된다.
+- 운영 백엔드 코드에 없는 별칭 기능을 플러그인 도구만으로 우회하려 하지 않는다. PR #50을 검증·배포하기 전 `save_product_record` 7회 호출은 금지한다.
+
+운영자에게 승인된 검증 파일과 DB 백업이 준비된 뒤, 다음 명령으로 **원본을 변경하지 않는 복사본**을 만든다. 값 `<...>`은 실제 연결/운영 정보를 확인한 뒤 채운다.
+
+```bash
+cd backend
+python -m app.plugin.identity_migration \
+  --source /srv/sffwiki/data/plugin.sqlite3 \
+  --output /srv/sffwiki/data/identity-migration-review.sqlite3 \
+  --plan ../docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json \
+  --reviewed-records ../docs/audits/infobox-backfill/remediation/canonical-merged-record-candidates.json \
+  --owner '<verified-owner>' \
+  --wiki-id '<verified-wiki-id>' \
+  --account-id '<verified-account-id>'
+```
+
+`--source`와 `--output`이 같은 경로이거나 출력 파일이 이미 있으면 거부한다. 데이터 검증에 실패하면 신규 출력 파일을 삭제하며 기존 DB는 변경하지 않는다. **백업 복사본 실행 성공이 운영 배포를 의미하지는 않는다.**
+
 ## 적용 순서 및 되돌리기
 
 1. 운영 DB 백업 및 연결 계정/위키 범위 재확인.
 2. 읽기 전용 Dry-run으로 7개 변경 전·후 ID, Wiki revision, 출처별 값 차이, SKU/옵션 유지 여부 출력.
-3. 검증된 마이그레이터로 별칭과 Record를 원자적으로 이전. 각 건의 원본 Record/이미지 작업/게시 이력 스냅샷을 기록.
+3. `backend/app/plugin/identity_migration.py`를 사용해 **백업 복사본만** 생성한다. 각 건의 원본 Record와 게시 영수증은 원본 행 그대로 보존하고 신규 매핑 이력만 추가한다. 이미지 작업 등 기타 참조 테이블은 변경하지 않는다.
 4. `get_product_draft_status(wiki_title=...)`와 옛/새 Product ID 조회를 재실행하여 각 제목의 정규 ID는 **1개**이고 이전 게시 이력/Record 사실은 보존됐는지 확인한다.
 5. MSI/NVIDIA의 공개 표제/사양 및 나머지 구성별 보완은 별도 위키 편집 승인 절차와 현재 revision guard를 거쳐 적용한다. 이 과정에서도 기존 문서 대신 새 문서를 만드는 것은 금지.
 6. 검증 실패 시 운영 DB를 백업/마이그레이션 전 상태로 되돌리고 결과를 이력에 추가. 과거 게시 영수증은 원래 revision 그대로 둔다.

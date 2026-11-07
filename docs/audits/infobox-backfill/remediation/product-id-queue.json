@@ -2987,7 +2987,7 @@
       "expected_wiki_revision_id": 594,
       "audit_status": "needs_correction",
       "preflight_status": "needs_manual_ledger_reconciliation",
-      "identity_status": "ambiguous",
+      "identity_status": "blocked_dual_product_id_record_vs_publication",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
@@ -2998,7 +2998,41 @@
       "publication_count": 0,
       "latest_publication_revision_id": null,
       "existing_product_id": null,
-      "existing_submission_id": null
+      "existing_submission_id": null,
+      "conflict": {
+        "code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+        "severity": "high",
+        "title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+        "revision_id": 594,
+        "candidates": [
+          {
+            "product_id": "motherboard:asus:rog-strix-z890-i-gaming-wifi",
+            "source": "stored_product_record",
+            "state": "record_saved",
+            "record_hash": "fc811fa2e882984f0c7d4cd3ec315e029f6301c1e455aa187fb1fd0521ee1cd4",
+            "wiki_title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+            "publication_count": 0
+          },
+          {
+            "product_id": "motherboard:asus:rogstrixz890igamingwifi",
+            "source": "publication_receipt",
+            "state": "published",
+            "latest_published_revision_id": 594,
+            "submission_id": "sub_2921c6f72d0240d3",
+            "wiki_title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+            "record_exists": false
+          }
+        ],
+        "recommended_action": "Resolve canonical ID and reconcile saved Record with prior publication before generating a new ID or altering normalized wiki projection. Preserve both identifiers in the audit trail. Verify exact model/SKU and source; do not auto-select.",
+        "review_required": true,
+        "product_record_write": false,
+        "wiki_write": false
+      },
+      "candidate_product_ids": [
+        "motherboard:asus:rog-strix-z890-i-gaming-wifi",
+        "motherboard:asus:rogstrixz890igamingwifi"
+      ],
+      "preflight_notes": "Workflow lookup by wiki_title returned state=ambiguous and two candidate IDs. Explicit status lookup: hyphenated ID has saved Record but no publication; compact ID has published receipt matching wiki revision 594 but no saved Record. Hold identity resolution."
     },
     {
       "queue_index": 141,
@@ -5302,6 +5336,16 @@
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": []
+    }
+  ],
+  "expedited_review_items": [
+    {
+      "queue_index": 140,
+      "wiki_title": "ASUS ROG STRIX Z890-I GAMING WIFI",
+      "issue_code": "SAVED_RECORD_AND_PUBLICATION_PRODUCT_ID_DIVERGE",
+      "severity": "high",
+      "status": "needs_manual_ledger_reconciliation",
+      "wiki_revision_id": 594
     }
   ]
 }

@@ -3040,7 +3040,7 @@
         "live_wiki_revision_id": 594,
         "record_candidate_product_id": "motherboard:asus:rog-strix-z890-i-gaming-wifi",
         "publication_candidate_product_id": "motherboard:asus:rogstrixz890igamingwifi",
-        "canonical_selection": "pending_approval",
+        "canonical_selection": "selected_not_migrated",
         "recommendation": "prefer_existing_publication_id_after_approval",
         "evidence_summary": "저장 Record는 RAM 슬롯 2개·최대 128 GB를 포함하지만, 공개 투영은 VRM·M.2 정보를 포함함. 공통 필드 소켓/칩셋/메모리 규격은 일치",
         "blocking_checks": [
@@ -3050,6 +3050,24 @@
         "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
         "wiki_write": false,
         "product_record_write": false
+      },
+      "canonical_identity_plan": {
+        "canonical_product_id": "motherboard:asus:rogstrixz890igamingwifi",
+        "display_name": "ASUS ROG STRIX Z890-I GAMING WIFI",
+        "official_model": "ROG STRIX Z890-I GAMING WIFI",
+        "mapping_policy": "retain_existing_publication_id",
+        "historical_ids": [
+          "motherboard:asus:rog-strix-z890-i-gaming-wifi",
+          "motherboard:asus:rogstrixz890igamingwifi"
+        ],
+        "decision_status": "selected_for_staging",
+        "record_migration_status": "pending",
+        "publication_ledger_status": "historical_preserved",
+        "wiki_action_status": "pending",
+        "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+        "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
+        "wiki_writes": 0,
+        "record_writes": 0
       }
     },
     {
@@ -3829,7 +3847,7 @@
         "live_wiki_revision_id": 817,
         "record_candidate_product_id": "fractal-design-terra",
         "publication_candidate_product_id": "case:fractaldesign:terra",
-        "canonical_selection": "pending_approval",
+        "canonical_selection": "selected_not_migrated",
         "recommendation": "prefer_existing_publication_id_after_approval",
         "evidence_summary": "저장 Record 구성 2개, 공개 위키 구성 5개. 저장 Record는 Graphite/Silver/Jade의 3종 SKU 범위 출처를 갖지만 skus 배열은 비어 있음. 제목 Fractal Terra와 인포박스 Fractal Design Terra가 다름",
         "blocking_checks": [
@@ -3839,6 +3857,24 @@
         "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
         "wiki_write": false,
         "product_record_write": false
+      },
+      "canonical_identity_plan": {
+        "canonical_product_id": "case:fractaldesign:terra",
+        "display_name": "Fractal Design Terra",
+        "official_model": "Terra",
+        "mapping_policy": "retain_existing_publication_id",
+        "historical_ids": [
+          "fractal-design-terra",
+          "case:fractaldesign:terra"
+        ],
+        "decision_status": "selected_for_staging",
+        "record_migration_status": "pending",
+        "publication_ledger_status": "historical_preserved",
+        "wiki_action_status": "pending",
+        "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+        "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
+        "wiki_writes": 0,
+        "record_writes": 0
       }
     },
     {
@@ -5480,7 +5516,7 @@
         "live_wiki_revision_id": 812,
         "record_candidate_product_id": "case:lian-li:a3-matx",
         "publication_candidate_product_id": "case:lianli:a3matx",
-        "canonical_selection": "pending_approval",
+        "canonical_selection": "selected_not_migrated",
         "recommendation": "prefer_existing_publication_id_after_approval",
         "evidence_summary": "저장 Record 사양 필드 3개·구성 0개, 현재 위키 사양 필드 7개·구성 3개. 저장 Record만으로 재투영하면 현행 치수·재질·냉각/호환성 정보가 유실될 수 있음",
         "blocking_checks": [
@@ -5490,6 +5526,24 @@
         "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
         "wiki_write": false,
         "product_record_write": false
+      },
+      "canonical_identity_plan": {
+        "canonical_product_id": "case:lianli:a3matx",
+        "display_name": "LIAN LI A3-mATX",
+        "official_model": "A3-mATX",
+        "mapping_policy": "retain_existing_publication_id",
+        "historical_ids": [
+          "case:lian-li:a3-matx",
+          "case:lianli:a3matx"
+        ],
+        "decision_status": "selected_for_staging",
+        "record_migration_status": "pending",
+        "publication_ledger_status": "historical_preserved",
+        "wiki_action_status": "pending",
+        "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+        "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
+        "wiki_writes": 0,
+        "record_writes": 0
       }
     },
     {
@@ -5553,7 +5607,7 @@
         "live_wiki_revision_id": 814,
         "record_candidate_product_id": "case:lian-li:a4-h2o",
         "publication_candidate_product_id": "case:lianli:a4h2o",
-        "canonical_selection": "pending_approval",
+        "canonical_selection": "selected_not_migrated",
         "recommendation": "conditional_prefer_publication_id",
         "evidence_summary": "두 기록의 치수/부피/PCIe 슬롯 등 기본 사양은 호환되지만 저장 Record에는 PCIe 5.0 라이저의 X5/A5 SKU 2개가 있고 공개 투영 skus는 0개. 모델/라이저 옵션 범위 확인 필요",
         "blocking_checks": [
@@ -5563,6 +5617,24 @@
         "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
         "wiki_write": false,
         "product_record_write": false
+      },
+      "canonical_identity_plan": {
+        "canonical_product_id": "case:lianli:a4h2o",
+        "display_name": "LIAN LI A4-H2O",
+        "official_model": "A4-H2O",
+        "mapping_policy": "retain_existing_publication_id",
+        "historical_ids": [
+          "case:lian-li:a4-h2o",
+          "case:lianli:a4h2o"
+        ],
+        "decision_status": "selected_for_staging",
+        "record_migration_status": "pending",
+        "publication_ledger_status": "historical_preserved",
+        "wiki_action_status": "pending",
+        "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+        "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
+        "wiki_writes": 0,
+        "record_writes": 0
       }
     },
     {
@@ -5836,7 +5908,7 @@
         "live_wiki_revision_id": 595,
         "record_candidate_product_id": "motherboard:msi:mpg-b850i-edge-ti-wifi",
         "publication_candidate_product_id": "motherboard:msi:mpgb850i엣지tiwifi",
-        "canonical_selection": "pending_approval",
+        "canonical_selection": "selected_not_migrated",
         "recommendation": "canonical_model_language_policy_required",
         "evidence_summary": "저장 Record 모델명은 MPG B850I EDGE TI WIFI(영문 공식 표기), 공개 투영은 MPG B850I 엣지 TI WIFI(혼용). 저장 Record에 메모리 슬롯/최대 용량/치수 및 M.2 조건 정보가 더 있음",
         "blocking_checks": [
@@ -5846,6 +5918,24 @@
         "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
         "wiki_write": false,
         "product_record_write": false
+      },
+      "canonical_identity_plan": {
+        "canonical_product_id": "motherboard:msi:mpgb850iedgetiwifi",
+        "display_name": "MSI MPG B850I EDGE TI WIFI",
+        "official_model": "MPG B850I EDGE TI WIFI",
+        "mapping_policy": "create_fresh_official_model_id",
+        "historical_ids": [
+          "motherboard:msi:mpg-b850i-edge-ti-wifi",
+          "motherboard:msi:mpgb850i엣지tiwifi"
+        ],
+        "decision_status": "selected_for_staging",
+        "record_migration_status": "pending",
+        "publication_ledger_status": "historical_preserved",
+        "wiki_action_status": "pending",
+        "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+        "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
+        "wiki_writes": 0,
+        "record_writes": 0
       }
     },
     {
@@ -5972,17 +6062,37 @@
         "live_wiki_revision_id": 821,
         "record_candidate_product_id": "gpu:nvidia:rtx-a4000-16gb",
         "publication_candidate_product_id": "gpu:nvidia:rtxa4000d616gb",
-        "canonical_selection": "pending_approval",
+        "canonical_selection": "selected_not_migrated",
         "recommendation": "block_on_official_source_conflict",
-        "evidence_summary": "저장 Record의 board_power=140 W, 현재 위키 board_power=160 W. NVIDIA 공식 제품 페이지 최대 전력 140 W와 2022년 5월 공식 PDF Total board power 160 W가 서로 상충. 메모리 표기 GDDR6 ECC/GDDR6 및 공식 모델명 RTX A4000과 문서명 D6 16GB 차이도 존재",
+        "evidence_summary": "NVIDIA 공식 제품 페이지와 두 공식 PDF는 RTX A4000 board_power 140 W로 일치. 현재 위키 rev 821의 160 W가 불일치한다. 저장 Record 140 W와 공식 모델명 NVIDIA RTX A4000을 검증. 기존 D6 16GB 제목은 alias로 보존할 것.",
         "blocking_checks": [
-          "NVIDIA 공식 페이지와 PDF의 140/160 W 충돌을 모델·리비전·발행 시점 기준으로 검토",
-          "공식 모델명 RTX A4000과 문서 제목의 유통명 D6 16GB 정체성 정책 결정",
-          "해결 전 board_power 자동 채택·ID 합병·공개 갱신 금지"
+          "현재 위키 160 W를 공식 140 W로 정정하는 별도 revision-guarded 편집",
+          "기존 두 Product ID를 신설 정규 ID gpu:nvidia:rtxa4000으로 별칭/이력 이전",
+          "기존 wiki title D6 16GB를 정규 이름의 alias로 보존"
         ],
         "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
         "wiki_write": false,
         "product_record_write": false
+      },
+      "canonical_identity_plan": {
+        "canonical_product_id": "gpu:nvidia:rtxa4000",
+        "display_name": "NVIDIA RTX A4000",
+        "official_model": "RTX A4000",
+        "mapping_policy": "create_fresh_official_model_id",
+        "historical_ids": [
+          "gpu:nvidia:rtx-a4000-16gb",
+          "gpu:nvidia:rtxa4000d616gb"
+        ],
+        "decision_status": "selected_for_staging",
+        "record_migration_status": "pending",
+        "publication_ledger_status": "historical_preserved",
+        "wiki_action_status": "pending",
+        "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+        "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
+        "wiki_writes": 0,
+        "record_writes": 0,
+        "verified_official_board_power_watts": 140,
+        "outdated_live_board_power_watts": 160
       }
     },
     {
@@ -6193,7 +6303,7 @@
         "live_wiki_revision_id": 816,
         "record_candidate_product_id": "fan:phanteks:t30-120",
         "publication_candidate_product_id": "fan:phanteks:t30120",
-        "canonical_selection": "pending_approval",
+        "canonical_selection": "selected_not_migrated",
         "recommendation": "prefer_existing_publication_id_after_approval",
         "evidence_summary": "저장 Record에는 팬 두께 30mm, 속도 모드 Hybrid/Performance/Advanced 3개 구성, 단품/3팩 SKU 2개가 있으나 공개 투영에는 해당 조건/sku 배열이 없음. 팬 속도·풍량·풍압의 주요 수치는 양쪽에서 일치",
         "blocking_checks": [
@@ -6203,6 +6313,24 @@
         "review_doc": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
         "wiki_write": false,
         "product_record_write": false
+      },
+      "canonical_identity_plan": {
+        "canonical_product_id": "fan:phanteks:t30120",
+        "display_name": "Phanteks T30-120",
+        "official_model": "T30-120",
+        "mapping_policy": "retain_existing_publication_id",
+        "historical_ids": [
+          "fan:phanteks:t30-120",
+          "fan:phanteks:t30120"
+        ],
+        "decision_status": "selected_for_staging",
+        "record_migration_status": "pending",
+        "publication_ledger_status": "historical_preserved",
+        "wiki_action_status": "pending",
+        "evidence_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+        "owner_permission": "2026-11-07 explicit user direction: new IDs allowed for long-term cleanliness",
+        "wiki_writes": 0,
+        "record_writes": 0
       }
     },
     {
@@ -7010,14 +7138,30 @@
     "reviewed_on": "2026-11-07",
     "issues_examined": 8,
     "identity_conflicts_reviewed": 7,
-    "canonical_decisions_pending": 7,
+    "canonical_decisions_pending": 0,
     "publication_drift_explained": 1,
-    "source_conflicts_found": [
-      "NVIDIA RTX A4000 board_power 140W manufacturer product webpage vs 160W manufacturer 2022 datasheet"
-    ],
+    "source_conflicts_found": [],
     "wiki_writes": 0,
     "product_record_writes": 0,
     "report_path": "docs/audits/infobox-backfill/remediation/identity-reconciliation-2026-11-07.md",
-    "note": "Queue preflight_status values remain as historical audit states; review outcomes are additive. Do not interpret read-only review as canonical resolution or successful backfill."
+    "note": "Queue preflight_status values remain as historical audit states; review outcomes are additive. Do not interpret read-only review as canonical resolution or successful backfill.",
+    "superseded_by_canonical_plan": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+    "canonical_decisions_pending_at_original_review": 7,
+    "source_conflicts_found_at_original_review": [
+      "NVIDIA RTX A4000 board_power 140W manufacturer product webpage vs 160W manufacturer 2022 datasheet"
+    ],
+    "corrected_source_observation": "The prior NVIDIA official 140W-vs-160W claim was incorrect. All checked NVIDIA official references report 140W. Current wiki 160W is discrepant."
+  },
+  "canonical_identity_plan_summary": {
+    "plan_path": "docs/audits/infobox-backfill/remediation/canonical-product-id-plan.json",
+    "decision_date": "2026-11-07",
+    "canonical_ids_selected": 7,
+    "existing_published_ids_reused": 5,
+    "new_official_model_ids_selected": 2,
+    "db_aliases_applied": 0,
+    "records_saved": 0,
+    "wiki_pages_modified": 0,
+    "source_correction": "NVIDIA official product page and two official 2022 datasheets report 140W, not 160W. Live wiki value 160W requires a separate revision guarded correction.",
+    "state": "mapping_selected_db_migration_pending"
   }
 }

@@ -182,7 +182,11 @@
         "form_factor"
       ],
       "schema_validation": {
-        "status": "pending"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "checked_on": "2026-11-07"
       }
     },
     {
@@ -837,7 +841,11 @@
         "radiator_support"
       ],
       "schema_validation": {
-        "status": "pending"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "checked_on": "2026-11-07"
       }
     },
     {
@@ -1137,7 +1145,11 @@
         "pcie_slots"
       ],
       "schema_validation": {
-        "status": "pending"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "checked_on": "2026-11-07"
       }
     },
     {
@@ -1491,7 +1503,11 @@
         "radiator_support"
       ],
       "schema_validation": {
-        "status": "pending"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "checked_on": "2026-11-07"
       }
     },
     {
@@ -1735,7 +1751,11 @@
         "m2_slots"
       ],
       "schema_validation": {
-        "status": "pending"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "checked_on": "2026-11-07"
       }
     },
     {
@@ -2225,7 +2245,18 @@
         "board_power"
       ],
       "schema_validation": {
-        "status": "pending"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [
+          {
+            "code": "unsupported_field",
+            "message": "지원되지 않는 사실을 원문과 함께 보존했습니다.",
+            "path": "$.unmapped_facts",
+            "field": "unmapped_facts"
+          }
+        ],
+        "checked_on": "2026-11-07"
       }
     },
     {
@@ -2616,7 +2647,11 @@
         "warranty"
       ],
       "schema_validation": {
-        "status": "pending"
+        "ok": true,
+        "error_count": 0,
+        "errors": [],
+        "warnings": [],
+        "checked_on": "2026-11-07"
       }
     }
   ]

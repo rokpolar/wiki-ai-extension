@@ -252,8 +252,8 @@
 ## 정규 ID 별칭 백엔드 구현 — PR #50 (2026-11-07)
 
 - [PR #50](https://github.com/rokpolar/wiki-ai-extension/pull/50)에서 `product_identity_aliases` 및 `product_identity_migrations` 테이블, 이전 ID의 쓰기 차단, title/ID 상태 조회에서 alias 병합, 게시 영수증 이력 원본 보존을 구현했다.
-- `backend/app/plugin/identity_migration.py`는 기존 DB를 직접 수정하지 않고 **새 SQLite 복사본**에서 7건의 Record/alias를 단일 트랜잭션으로 검증·생성한다. 수동 승인 `review_status=approved`, 출처·필드 보존 검사, 기존 Record hash·게시 영수증·제3 ID·미확정 게시/초안 검사를 통과해야 실행된다.
-- [canonical-merged-record-candidates.json](canonical-merged-record-candidates.json)은 기존 저장 Record 및 위키 투영으로부터 병합된 7건의 **후보 데이터**이다. 전체 스키마 검증 **7/7 통과**했지만 공식 사실 검토를 마치지 않았으므로 `pending_official_fact_review`다. 곧바로 운영 이전 가능한 상태가 아니다.
+- `backend/app/plugin/identity_migration.py`는 운영 DB를 직접 변경하지 않고, `--queue-indices`로 명시적으로 선택한 제품만 **새 SQLite 복사본**에서 단일 트랜잭션으로 검증한다. `review_status=approved`와 `approval_scope=backup_copy_only`, hash/리비전/이력/원본 무손실 검사를 통과해야 한다.
+- [canonical-merged-record-candidates.json](canonical-merged-record-candidates.json)은 7개 병합 후보를 저장한다. 7/7 스키마 검증 통과, **6개는 사본 전용 검증 승인**, NVIDIA 1개는 140/160W 공식 출처 충돌로 보류했다.
 - 모델/조건별 자료 보존: Fractal Terra 3색 SKU·7개 구성 후보(중복 의미의 조건 검토 필요), A4-H2O X5/A5 2종 SKU·2개 구성, Phanteks T30-120 2종 SKU·3개 모드, MSI 공식 모델명, NVIDIA 공식 자료 간 140/160 W 충돌과 기존 위키의 160 W를 별도 기록한다.
 - 배포 전 검증: PR CI 통과, 운영 SQLite 백업 및 새 DB 복사본 Dry-run, 이미지 작업/다른 Product ID 참조 경로 확인, 현재 위키 revision 재조회, 공개 내용 변경 시 별도 승인 필요.
 - **운영 상태**: 신규 별칭/Record 이전 0건, 위키 실제 수정/게시 0건. 이전 302/302 조사 완료 기록은 유지.
@@ -265,14 +265,14 @@
 - LIAN LI A3-mATX 기본 강철형의 Black/White 모델 번호를 SKU 2개로 추가했다. Wood/Glass Edition은 별도 재질·에디션 범위 검토 대상으로 남겼다.
 - 해당 두 제품의 병합 후보는 `normalize_product_record` 재검사에서 모두 오류·경고 0건으로 통과했다. 7개 전체 후보의 Record 스키마 검증 통과 상태는 유지한다.
 - 마이그레이션 검사 개선: 기존에는 SKU/구성 이름만 비교했지만 현재 PR은 변경된 옵션·조건·수치를 직접 비교하며, 제조사 근거가 있는 구성명 통합만 허용한다. 기존 값이 빠졌거나 승인되지 않은 수치 변경은 차단한다.
-- `review_status=pending_official_fact_review` 상태는 아직 7/7건 모두 유지한다. 제품별 공개 사양 차이의 최종 승인과 실제 서버 DB 이전/위키 수정은 **미실행**.
+- 후속 검토에서 6개 후보는 `approved`+`backup_copy_only`, NVIDIA 1개는 `blocked_official_source_conflict`로 구분했다. 실제 운영 DB 이관이나 위키 수정은 실행하지 않았다.
 
 ## 정규 ID 필드 전체 검토 및 역사적 노트 분리 — 2026-11-07
 
 - [69개 정규화 필드 검토 기록](field-evidence-review-2026-11-07.md)을 추가했다. 7개 후보의 검토 대상 69개 중 확정 기재 가능 68개는 차이 31개(공식 출처 근거), 동일값 22개, 제조사 근거로 추가한 단독 필드 9개, `unknown` 6개로 구분된다. NVIDIA board_power 1개는 공식 자료 충돌로 **단일 값 미확정** 처리한다.
 - NVIDIA RTX A4000의 기존 `unmapped_facts` 14개 중 13개는 기술 사실이지만 `wiki_identity_note` 1개는 과거 Wiki rev 102를 인용하는 관리 메모였다. 현행 Wiki rev 821과 혼동될 수 있어 신규 정규 Record 후보에서만 분리했고, 원본과 후보의 감사 메타데이터에 보존했다.
 - 마이그레이션 코드/테스트에 근거 있는 관리 메모 분리 및 원본 Record 스냅샷 보존 규칙을 추가했다. 임의의 미정규 사실 삭제/변조는 여전히 거부한다.
-- 7개 후보 모두 스키마는 통과했지만 `review_status=pending_official_fact_review`; 운영 DB 이전 및 위키 수정은 실행하지 않았다.
+- 7개 후보 모두 스키마 검증은 통과했으며 6개는 격리 DB 사본 검증 전용으로 승인, NVIDIA는 공식 자료 충돌 때문에 보류했다. 운영 DB 이전과 위키 수정은 아직 실행하지 않았다.
 
 ## 중요 사실 정정: NVIDIA RTX A4000 공식 데이터시트 상충 — 2026-11-07
 
@@ -280,3 +280,11 @@
 - 이전 보고서의 'NVIDIA PDF 두 건 모두 140 W' 및 '위키 160 W는 오기'라는 설명은 **오류**이므로 철회한다. PDF 첫 페이지를 각각 직접 대조했다.
 - NVIDIA 후보는 단일 `board_power` 값을 정규 사실에서 제외하고, `source_conflicts`에 140 W·160 W 양쪽 원본/출처를 유지한다. 상태 `blocked_official_source_conflict`.
 - SKU/필드 조사 69개 중 충돌 1개를 분리했으며, 68개 항목만 확정 또는 명시적 unknown 상태다. 운영 DB 마이그레이션/위키 수정 0건.
+
+## 부분 마이그레이션 준비 체크포인트 — 2026-11-07
+
+- `audit-20261107T072054Z-c02cf6ce` 읽기 전용 검사: 7개 위키 rev 7/7 일치, 원본 Record hash 7/7 일치, 활성 Draft 0.
+- 공식 출처 기준 비충돌 6개(140, 175, 245, 246, 257, 269)는 `approved` / `approval_scope=backup_copy_only`로 제한적 승인했다. **정규 ID 실제 적용은 0건**.
+- NVIDIA RTX A4000(261)은 `blocked_official_source_conflict`: 제품 페이지/gtcs21 PDF 140W vs products/workstations PDF 160W. 정규 Record 후보는 `fields.board_power`를 확정하지 않고 `source_conflicts`에서 두 값을 보존하며 위키는 수정하지 않는다.
+- 구현은 `--queue-indices 140 175 245 246 257 269` 선택으로 6건을 **새 SQLite 사본에만** 검사하도록 지원한다. 7건 전체 기본 실행은 의도적으로 거부된다.
+- [안전한 사본 실행 방법](canonical-migration-runbook.md), [NVIDIA 원문 충돌 보고서](nvidia-rtx-a4000-official-power-conflict.md).

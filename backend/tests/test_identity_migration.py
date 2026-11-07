@@ -170,7 +170,6 @@ def test_identity_guards(change, error):
         assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 0
 
 
-
 def test_cross_wiki_receipt_rejects_unsafe_alias():
     mapping, review = setup_case()
     with store.connect() as conn:

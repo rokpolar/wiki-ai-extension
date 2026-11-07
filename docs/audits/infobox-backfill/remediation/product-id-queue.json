@@ -4,10 +4,10 @@
   "generated_as_of": "2026-11-07",
   "source_audit_branch": "docs/infobox-audit-2026-11",
   "working_branch": "docs/infobox-remediation-2026-11",
-  "state": "preflight_in_progress",
+  "state": "preflight_complete",
   "batch_size": 20,
-  "completed_items": 270,
-  "pending_items": 32,
+  "completed_items": 302,
+  "pending_items": 0,
   "categories": {
     "cpu": 183,
     "motherboard": 32,
@@ -121,22 +121,22 @@
       "group_number": 14,
       "start_queue_index": 261,
       "end_queue_index": 280,
-      "completed": 10,
-      "status": "preflight_in_progress"
+      "completed": 20,
+      "status": "preflight_complete"
     },
     {
       "group_number": 15,
       "start_queue_index": 281,
       "end_queue_index": 300,
-      "completed": 0,
-      "status": "pending"
+      "completed": 20,
+      "status": "preflight_complete"
     },
     {
       "group_number": 16,
       "start_queue_index": 301,
       "end_queue_index": 302,
-      "completed": 0,
-      "status": "pending"
+      "completed": 2,
+      "status": "preflight_complete"
     }
   ],
   "items": [
@@ -6092,12 +6092,19 @@
       "category": "case",
       "expected_wiki_revision_id": 813,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 813,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 2,
+      "latest_publication_revision_id": 813,
+      "existing_product_id": "case:ssupd:meshlicious",
+      "existing_submission_id": "sub_065341f2e3814c58"
     },
     {
       "queue_index": 272,
@@ -6106,12 +6113,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 736,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 736,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 736,
+      "existing_product_id": "psu:seasonic:focussgx2021550w",
+      "existing_submission_id": "sub_02779e0ad1e249fc"
     },
     {
       "queue_index": 273,
@@ -6120,12 +6134,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 734,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 734,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 734,
+      "existing_product_id": "psu:seasonic:focussgx2021650w",
+      "existing_submission_id": "sub_933ffd67141a43b6"
     },
     {
       "queue_index": 274,
@@ -6134,12 +6155,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 733,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 733,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 733,
+      "existing_product_id": "psu:seasonic:focussgx2021750w",
+      "existing_submission_id": "sub_0f0ca7ba8178418e"
     },
     {
       "queue_index": 275,
@@ -6148,12 +6176,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 732,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 732,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 732,
+      "existing_product_id": "psu:seasonic:focusspx2021650w",
+      "existing_submission_id": "sub_d5b7ddef88bc489f"
     },
     {
       "queue_index": 276,
@@ -6162,12 +6197,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 731,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 731,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 731,
+      "existing_product_id": "psu:seasonic:focusspx2021750w",
+      "existing_submission_id": "sub_adac0ecdb134457f"
     },
     {
       "queue_index": 277,
@@ -6176,12 +6218,22 @@
       "category": "psu",
       "expected_wiki_revision_id": 802,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "INTERNAL_NOTE_EXPOSED"
+      ],
+      "live_wiki_revision_id": 802,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 802,
+      "existing_product_id": "psu:silverstone:extreme1000rzplatinum",
+      "existing_submission_id": "sub_deb3d951ce4e4b8b",
+      "preflight_notes": "Audit raised INTERNAL_NOTE_EXPOSED (medium). Inspect public body for potentially exposed authoring notes/instructions. Do not reproduce the flagged content or remove it during AUDIT_ONLY; schedule editorial cleanup with source/revision safeguards."
     },
     {
       "queue_index": 278,
@@ -6190,12 +6242,22 @@
       "category": "psu",
       "expected_wiki_revision_id": 767,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 767,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 767,
+      "existing_product_id": "psu:silverstone:extreme500bronze",
+      "existing_submission_id": "sub_3aa96cd113634786",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts."
     },
     {
       "queue_index": 279,
@@ -6204,12 +6266,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 798,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 798,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 798,
+      "existing_product_id": "psu:silverstone:extreme550rzgold",
+      "existing_submission_id": "sub_0e79fcf7ea1b434a"
     },
     {
       "queue_index": 280,
@@ -6218,12 +6287,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 801,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 801,
+      "preflight_checked_in_audit_run": "audit-20261107T024803Z-1f2b0901",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 801,
+      "existing_product_id": "psu:silverstone:extreme650rzgold",
+      "existing_submission_id": "sub_19fa8e5f9c17474b"
     },
     {
       "queue_index": 281,
@@ -6232,12 +6308,23 @@
       "category": "psu",
       "expected_wiki_revision_id": 769,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "INTERNAL_NOTE_EXPOSED",
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 769,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 769,
+      "existing_product_id": "psu:silverstone:extreme850rplatinum",
+      "existing_submission_id": "sub_bf868f8c6e6c4898",
+      "preflight_notes": "Audit raised INTERNAL_NOTE_EXPOSED (medium). Inspect public body for potentially exposed authoring notes/instructions. Do not reproduce the flagged content or remove it during AUDIT_ONLY; schedule editorial cleanup with source/revision safeguards. Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts."
     },
     {
       "queue_index": 282,
@@ -6246,14 +6333,23 @@
       "category": "psu",
       "expected_wiki_revision_id": 768,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
-        "VERSION_SCOPE_UNCLEAR"
-      ]
+        "VERSION_SCOPE_UNCLEAR",
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 768,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 768,
+      "existing_product_id": "psu:silverstone:st30sf",
+      "existing_submission_id": "sub_ccacd023db084a3b",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts. Audit raised VERSION_SCOPE_UNCLEAR: body mentions initial version and V2 while normalized revisions is empty."
     },
     {
       "queue_index": 283,
@@ -6262,14 +6358,23 @@
       "category": "psu",
       "expected_wiki_revision_id": 766,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
       "other_flags": [
-        "VERSION_SCOPE_UNCLEAR"
-      ]
+        "VERSION_SCOPE_UNCLEAR",
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 766,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 766,
+      "existing_product_id": "psu:silverstone:st45sf",
+      "existing_submission_id": "sub_b814d0a14e144959",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts. Audit raised VERSION_SCOPE_UNCLEAR: body mentions V3 and revision while normalized revisions is empty."
     },
     {
       "queue_index": 284,
@@ -6278,12 +6383,22 @@
       "category": "psu",
       "expected_wiki_revision_id": 762,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 762,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 762,
+      "existing_product_id": "psu:silverstone:st45sfg",
+      "existing_submission_id": "sub_0077f2dae44e45ad",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts."
     },
     {
       "queue_index": 285,
@@ -6292,12 +6407,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 765,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 765,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 765,
+      "existing_product_id": "psu:silverstone:sx300b",
+      "existing_submission_id": "sub_1c1af621394c4d27"
     },
     {
       "queue_index": 286,
@@ -6306,12 +6428,22 @@
       "category": "psu",
       "expected_wiki_revision_id": 764,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 764,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 764,
+      "existing_product_id": "psu:silverstone:sx450b",
+      "existing_submission_id": "sub_99f262342eed4e41",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts."
     },
     {
       "queue_index": 287,
@@ -6320,12 +6452,22 @@
       "category": "psu",
       "expected_wiki_revision_id": 763,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 763,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 763,
+      "existing_product_id": "psu:silverstone:sx500g",
+      "existing_submission_id": "sub_eb30fb8704a74197",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts."
     },
     {
       "queue_index": 288,
@@ -6334,12 +6476,22 @@
       "category": "psu",
       "expected_wiki_revision_id": 758,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 758,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 758,
+      "existing_product_id": "psu:silverstone:sx600g",
+      "existing_submission_id": "sub_627ecc804d824a84",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts."
     },
     {
       "queue_index": 289,
@@ -6348,12 +6500,22 @@
       "category": "psu",
       "expected_wiki_revision_id": 756,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 756,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 756,
+      "existing_product_id": "psu:silverstone:sx650g",
+      "existing_submission_id": "sub_2c546b9898e24305",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts."
     },
     {
       "queue_index": 290,
@@ -6362,12 +6524,22 @@
       "category": "psu",
       "expected_wiki_revision_id": 754,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [
+        "SOURCE_SHARED_ACROSS_MODELS"
+      ],
+      "live_wiki_revision_id": 754,
+      "preflight_checked_in_audit_run": "audit-20261107T024815Z-c0683765",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 754,
+      "existing_product_id": "psu:silverstone:sx700g",
+      "existing_submission_id": "sub_e32d955a06534be9",
+      "preflight_notes": "Audit raised SOURCE_SHARED_ACROSS_MODELS. Comparison URL https://www.silverstonetek.com/tw/page/PSU-comparison is reused across 10 distinct model pages; check model-specific source applicability before updating facts."
     },
     {
       "queue_index": 291,
@@ -6376,12 +6548,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 757,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 757,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 757,
+      "existing_product_id": "psu:silverstone:sx700pt",
+      "existing_submission_id": "sub_4e80d801ec574915"
     },
     {
       "queue_index": 292,
@@ -6390,12 +6569,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 755,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 755,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 755,
+      "existing_product_id": "psu:silverstone:sx750g",
+      "existing_submission_id": "sub_23c7d13c33fe42cf"
     },
     {
       "queue_index": 293,
@@ -6404,12 +6590,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 753,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 753,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 753,
+      "existing_product_id": "psu:silverstone:sx750platinum",
+      "existing_submission_id": "sub_7e1e3059b6074553"
     },
     {
       "queue_index": 294,
@@ -6418,12 +6611,19 @@
       "category": "cpu_cooler",
       "expected_wiki_revision_id": 818,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 818,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 818,
+      "existing_product_id": "cpu_cooler:thermalright:axp90x47",
+      "existing_submission_id": "sub_2d27b69a33ab4556"
     },
     {
       "queue_index": 295,
@@ -6432,12 +6632,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 776,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 776,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 776,
+      "existing_product_id": "psu:thermaltake:toughpowersfxgold450w",
+      "existing_submission_id": "sub_cb7cdc572fe046d6"
     },
     {
       "queue_index": 296,
@@ -6446,12 +6653,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 777,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 777,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 777,
+      "existing_product_id": "psu:thermaltake:toughpowersfxgold550w",
+      "existing_submission_id": "sub_2fb14332193945a9"
     },
     {
       "queue_index": 297,
@@ -6460,12 +6674,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 778,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 778,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 778,
+      "existing_product_id": "psu:thermaltake:toughpowersfxgold650w",
+      "existing_submission_id": "sub_785d0458a8b9465b"
     },
     {
       "queue_index": 298,
@@ -6474,12 +6695,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 780,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 780,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 780,
+      "existing_product_id": "psu:thermaltake:toughpowersfxgold750watx3.0",
+      "existing_submission_id": "sub_e478b77d856b40d6"
     },
     {
       "queue_index": 299,
@@ -6488,12 +6716,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 781,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 781,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 781,
+      "existing_product_id": "psu:thermaltake:toughpowersfxgold850watx3.0",
+      "existing_submission_id": "sub_ff149e07134a4341"
     },
     {
       "queue_index": 300,
@@ -6502,12 +6737,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 761,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 761,
+      "preflight_checked_in_audit_run": "audit-20261107T024828Z-ae735dac",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 761,
+      "existing_product_id": "psu:thermaltake:toughpowersfxplatinum1000w",
+      "existing_submission_id": "sub_8f8038dec8d04a27"
     },
     {
       "queue_index": 301,
@@ -6516,12 +6758,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 759,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 759,
+      "preflight_checked_in_audit_run": "audit-20261107T024841Z-5c0d4ea3",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 759,
+      "existing_product_id": "psu:thermaltake:toughpowersfxplatinum750w",
+      "existing_submission_id": "sub_f18124ae59524703"
     },
     {
       "queue_index": 302,
@@ -6530,12 +6779,19 @@
       "category": "psu",
       "expected_wiki_revision_id": 760,
       "audit_status": "needs_correction",
-      "preflight_status": "needs_saved_record_lookup",
-      "identity_status": "not_yet_verified",
+      "preflight_status": "published_id_recovered",
+      "identity_status": "published_ledger_identity_observed_needs_projection_reconciliation",
       "record_write_status": "not_attempted",
       "wiki_write_status": "not_attempted",
       "proposed_product_id": null,
-      "other_flags": []
+      "other_flags": [],
+      "live_wiki_revision_id": 760,
+      "preflight_checked_in_audit_run": "audit-20261107T024841Z-5c0d4ea3",
+      "lookup_state": "published",
+      "publication_count": 1,
+      "latest_publication_revision_id": 760,
+      "existing_product_id": "psu:thermaltake:toughpowersfxplatinum850w",
+      "existing_submission_id": "sub_a698da91b0cf4c30"
     }
   ],
   "expedited_review_items": [

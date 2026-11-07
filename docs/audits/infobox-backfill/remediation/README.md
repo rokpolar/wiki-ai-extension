@@ -257,3 +257,12 @@
 - 모델/조건별 자료 보존: Fractal Terra 3색 SKU·7개 구성 후보(중복 의미의 조건 검토 필요), A4-H2O X5/A5 2종 SKU·2개 구성, Phanteks T30-120 2종 SKU·3개 모드, MSI 공식 모델명, NVIDIA 공식 140 W 대 현재 위키 160 W 차이를 별도 기록한다.
 - 배포 전 검증: PR CI 통과, 운영 SQLite 백업 및 새 DB 복사본 Dry-run, 이미지 작업/다른 Product ID 참조 경로 확인, 현재 위키 revision 재조회, 공개 내용 변경 시 별도 승인 필요.
 - **운영 상태**: 신규 별칭/Record 이전 0건, 위키 실제 수정/게시 0건. 이전 302/302 조사 완료 기록은 유지.
+
+## 7개 병합 후보 제조사 검증 및 데이터 보존 검사 — 2026-11-07
+
+- [공식 자료 검증 보고서](official-fact-verification-2026-11-07.md)를 추가했다. ASUS, Fractal Design, LIAN LI, MSI, NVIDIA, Phanteks의 제조사 원문에서 핵심 사양·SKU·조건을 재검증했다.
+- Fractal Terra는 중복된 극단 구성 2개를 근거 있는 별칭으로 병합하여 7개 → 5개 대표 구성으로 정리하고, 제조사의 7단계/2가지 GPU 높이 제한 표를 `official_spine_reference`에 그대로 보존했다.
+- LIAN LI A3-mATX 기본 강철형의 Black/White 모델 번호를 SKU 2개로 추가했다. Wood/Glass Edition은 별도 재질·에디션 범위 검토 대상으로 남겼다.
+- 해당 두 제품의 병합 후보는 `normalize_product_record` 재검사에서 모두 오류·경고 0건으로 통과했다. 7개 전체 후보의 Record 스키마 검증 통과 상태는 유지한다.
+- 마이그레이션 검사 개선: 기존에는 SKU/구성 이름만 비교했지만 현재 PR은 변경된 옵션·조건·수치를 직접 비교하며, 제조사 근거가 있는 구성명 통합만 허용한다. 기존 값이 빠졌거나 승인되지 않은 수치 변경은 차단한다.
+- `review_status=pending_official_fact_review` 상태는 아직 7/7건 모두 유지한다. 제품별 공개 사양 차이의 최종 승인과 실제 서버 DB 이전/위키 수정은 **미실행**.

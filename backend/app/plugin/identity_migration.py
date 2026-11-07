@@ -110,8 +110,7 @@ def _preserve_facts(
             or not isinstance(approved, dict)
             or not isinstance(approved.get("reason"), str)
             or len(approved["reason"].strip()) < 30
-            or approved.get("evidence_destination")
-            != "immutable_original_record_snapshot"
+            or approved.get("evidence_destination") != "immutable_original_record_snapshot"
         ):
             raise ValueError(f"data_loss:{origin}:unmapped_facts[{index}]")
         if any(item.get("name") == name for item in proposed_unmapped):

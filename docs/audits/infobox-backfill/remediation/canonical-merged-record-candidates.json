@@ -216,7 +216,78 @@
           "reason": "Same mini-ITX identity; live projection adds the 170 x 170 mm dimensional condition without changing its form-factor value.",
           "requires_wiki_correction": false
         }
-      ]
+      ],
+      "candidate_only_field_review": [
+        {
+          "field": "memory_slots",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "ASUS technical specifications state two DDR5 DIMM slots.",
+          "source_urls": [
+            "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
+          ],
+          "source_id_reused": true
+        },
+        {
+          "field": "memory_max_capacity",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "ASUS lists maximum 128GB DDR5 capacity.",
+          "source_urls": [
+            "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
+          ],
+          "source_id_reused": true
+        }
+      ],
+      "unchanged_common_field_review": [
+        {
+          "field": "socket",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "chipset",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "memory_type",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "vrm",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "m2_slots",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://rog.asus.com/kr/motherboards/rog-strix/rog-strix-z890-i-gaming-wifi/spec/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        }
+      ],
+      "field_coverage": {
+        "fields": 8,
+        "differing_common": 1,
+        "unchanged_common": 5,
+        "candidate_only": 2,
+        "all_accounted_for": true
+      }
     },
     {
       "queue_index": 175,
@@ -943,7 +1014,61 @@
           "reason": "Both sources specify side 120 mm radiator support; Fractal support states GPU length drops to 200 mm with that radiator, preserved as conditional clearance.",
           "requires_wiki_correction": false
         }
-      ]
+      ],
+      "candidate_only_field_review": [
+        {
+          "field": "volume_method",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "Manufacturer Terra product sheet confirms 10.4 L volume; method records manufacturer stated provenance.",
+          "source_urls": [
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/",
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/",
+            "https://www.fractal-design.com/app/uploads/2023/05/Terra_Product-sheet_EN.pdf"
+          ],
+          "source_id_reused": true
+        }
+      ],
+      "unchanged_common_field_review": [
+        {
+          "field": "material",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/",
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "motherboard_support",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/",
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "psu_support",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/",
+            "https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        }
+      ],
+      "field_coverage": {
+        "fields": 8,
+        "differing_common": 4,
+        "unchanged_common": 3,
+        "candidate_only": 1,
+        "all_accounted_for": true
+      }
     },
     {
       "queue_index": 245,
@@ -1296,7 +1421,76 @@
           "reason": "Both records give four expansion slots; merged value adds the documented slots unit but leaves the number 4 unchanged.",
           "requires_wiki_correction": false
         }
-      ]
+      ],
+      "candidate_only_field_review": [
+        {
+          "field": "volume_method",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "Manufacturer A3-mATX product spec states 26.3 L; not a calculated estimate.",
+          "source_urls": [
+            "https://lian-li.com/product/a3-matx/"
+          ],
+          "source_id_reused": true
+        }
+      ],
+      "unchanged_common_field_review": [
+        {
+          "field": "volume",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a3-matx/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "dimensions",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a3-matx/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "material",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a3-matx/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "radiator_support",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a3-matx/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "motherboard_support",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a3-matx/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "psu_support",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a3-matx/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        }
+      ],
+      "field_coverage": {
+        "fields": 8,
+        "differing_common": 1,
+        "unchanged_common": 6,
+        "candidate_only": 1,
+        "all_accounted_for": true
+      }
     },
     {
       "queue_index": 246,
@@ -1750,7 +1944,52 @@
           "reason": "English and Korean phrasings both specify top 240 mm radiator with combined radiator and fans <=55 mm; formatting only.",
           "requires_wiki_correction": false
         }
-      ]
+      ],
+      "candidate_only_field_review": [
+        {
+          "field": "volume_method",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "Manufacturer A4-H2O product spec states 11 L capacity.",
+          "source_urls": [
+            "https://lian-li.com/product/a4h2o/"
+          ],
+          "source_id_reused": true
+        }
+      ],
+      "unchanged_common_field_review": [
+        {
+          "field": "motherboard_support",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a4h2o/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "psu_support",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a4h2o/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "pcie_slots",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://lian-li.com/product/a4h2o/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        }
+      ],
+      "field_coverage": {
+        "fields": 8,
+        "differing_common": 4,
+        "unchanged_common": 3,
+        "candidate_only": 1,
+        "all_accounted_for": true
+      }
     },
     {
       "queue_index": 257,
@@ -2042,7 +2281,72 @@
           "reason": "The live projection is abbreviated; merged record retains original M.2_1 PCIe 5.0 x4 for Ryzen 7000/9000, PCIe 4.0 x4 for Ryzen 8000 and chipset M.2_2 PCIe 4.0 x4 with 2280 dimensions.",
           "requires_wiki_correction": false
         }
-      ]
+      ],
+      "candidate_only_field_review": [
+        {
+          "field": "memory_slots",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "MSI technical specification lists two DDR5 UDIMM sockets.",
+          "source_urls": [
+            "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification"
+          ],
+          "source_id_reused": true
+        },
+        {
+          "field": "memory_max_capacity",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "MSI technical specification lists 128 GB maximum DDR5 capacity.",
+          "source_urls": [
+            "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification"
+          ],
+          "source_id_reused": true
+        },
+        {
+          "field": "dimensions",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "MSI technical specification lists 170x170 mm Mini-ITX PCB.",
+          "source_urls": [
+            "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification"
+          ],
+          "source_id_reused": true
+        }
+      ],
+      "unchanged_common_field_review": [
+        {
+          "field": "socket",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "chipset",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "memory_type",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://kr.msi.com/Motherboard/MPG-B850I-EDGE-TI-WIFI/Specification"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        }
+      ],
+      "field_coverage": {
+        "fields": 9,
+        "differing_common": 3,
+        "unchanged_common": 3,
+        "candidate_only": 3,
+        "all_accounted_for": true
+      }
     },
     {
       "queue_index": 261,
@@ -2561,7 +2865,8 @@
         ],
         "remaining_checks": [
           "Revision-guarded wiki correction 160W to 140W still not executed",
-          "Do not assert listed third-party physical dimensions for every board partner without scope"
+          "Do not assert listed third-party physical dimensions for every board partner without scope",
+          "Before approval, separate old NVIDIA wiki_identity_note referring to revision 102 from the product specification (current wiki revision 821)."
         ],
         "reviewed_all_fields": false
       },
@@ -2642,6 +2947,187 @@
           "source_url": "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
           "reason": "Official NVIDIA product page lists Max Power Consumption 140 W and two NVIDIA datasheets also show 140 W; current wiki says 160 W. Keep 140 W as corrected manufacturer-sourced value pending separate revision-guarded wiki edit.",
           "requires_wiki_correction": true
+        }
+      ],
+      "candidate_only_field_review": [
+        {
+          "field": "boost_clock",
+          "status": "explicit_unknown_preserved",
+          "evidence_type": "non_assertion",
+          "reason": "Explicit unknown in normalized Record. Do not infer or fabricate a technical value.",
+          "source_urls": []
+        },
+        {
+          "field": "thickness",
+          "status": "explicit_unknown_preserved",
+          "evidence_type": "non_assertion",
+          "reason": "Explicit unknown in normalized Record. Do not infer or fabricate a technical value.",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
+          ]
+        },
+        {
+          "field": "chip_tdp",
+          "status": "explicit_unknown_preserved",
+          "evidence_type": "non_assertion",
+          "reason": "Explicit unknown in normalized Record. Do not infer or fabricate a technical value.",
+          "source_urls": []
+        },
+        {
+          "field": "recommended_psu",
+          "status": "explicit_unknown_preserved",
+          "evidence_type": "non_assertion",
+          "reason": "Explicit unknown in normalized Record. Do not infer or fabricate a technical value.",
+          "source_urls": []
+        },
+        {
+          "field": "release_date",
+          "status": "explicit_unknown_preserved",
+          "evidence_type": "non_assertion",
+          "reason": "Explicit unknown in normalized Record. Do not infer or fabricate a technical value.",
+          "source_urls": []
+        },
+        {
+          "field": "price",
+          "status": "explicit_unknown_preserved",
+          "evidence_type": "non_assertion",
+          "reason": "Explicit unknown in normalized Record. Do not infer or fabricate a technical value.",
+          "source_urls": []
+        }
+      ],
+      "unchanged_common_field_review": [],
+      "field_coverage": {
+        "fields": 17,
+        "differing_common": 11,
+        "unchanged_common": 0,
+        "candidate_only": 6,
+        "all_accounted_for": true
+      },
+      "unmapped_fact_review": [
+        {
+          "name": "cuda_cores",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "tensor_cores",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "rt_cores",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "memory_bandwidth",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "fp32_compute_performance",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "rt_performance",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "tensor_performance",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "external_gpu_power_connector",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "display_outputs",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "max_simultaneous_displays",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "nvenc_nvdec",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf",
+            "https://www.pny.com/nvidia-rtx-a4000"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "cooling",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "original_dimensions",
+          "classification": "unmapped_manufacturer_fact_retained",
+          "source_urls": [
+            "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
+          ],
+          "reminder": null
+        },
+        {
+          "name": "wiki_identity_note",
+          "classification": "historical_ledger_note_requires_separation",
+          "source_urls": [
+            "https://www.nvidia.com/en-us/products/workstations/rtx-a4000/",
+            "https://www.nvidia.com/content/dam/en-zz/Solutions/products/workstations/nvidia-rtx-a4000-datasheet.pdf"
+          ],
+          "reminder": "Historical note quotes rev 102; current wiki revision 821. This is not a product specification or current revision evidence. Retain for audit, then separate before migration approval."
         }
       ]
     },
@@ -3114,7 +3600,44 @@
           "reason": "Official T30-120 single/triple packs each specify 6 years; original region-not-specified qualifier is preserved.",
           "requires_wiki_correction": false
         }
-      ]
+      ],
+      "candidate_only_field_review": [
+        {
+          "field": "thickness",
+          "status": "manufacturer_spec_supported",
+          "evidence_type": "official_product_specification",
+          "reason": "Phanteks technical specification states 120x120x30mm frame and explicit 30mm thickness.",
+          "source_urls": [
+            "https://phanteks.com/product/t30-120/"
+          ],
+          "source_id_reused": true
+        }
+      ],
+      "unchanged_common_field_review": [
+        {
+          "field": "bearing",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://phanteks.com/product/t30-120/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        },
+        {
+          "field": "connector",
+          "status": "matched_stored_and_live_with_manufacturer_source",
+          "source_urls": [
+            "https://phanteks.com/product/t30-120/"
+          ],
+          "reason": "Stored Record and current wiki projection agree on the factual value; source citation remains preserved."
+        }
+      ],
+      "field_coverage": {
+        "fields": 11,
+        "differing_common": 8,
+        "unchanged_common": 2,
+        "candidate_only": 1,
+        "all_accounted_for": true
+      }
     }
   ],
   "source_review_summary": {
@@ -3155,5 +3678,27 @@
       "legacy_source_scope_preserved": true,
       "canonical_references_repointed_to_existing_manufacturer_sources": true
     }
+  },
+  "field_review_completion": {
+    "reviewed_on": "2026-11-07",
+    "coverage": {
+      "fields": 69,
+      "differences": 32,
+      "unchanged": 22,
+      "candidateOnly": 15,
+      "knownExclusive": 9,
+      "explicitUnknown": 6,
+      "unmapped": 14
+    },
+    "review_type": "read_only_evidence_inventory",
+    "meaning": "Every normalized field has a documented difference, matching-field source, manufacturer-backed exclusive fact, or explicit unknown. This inventory is not a database migration approval.",
+    "records_approved_for_migration": 0,
+    "records_written": 0,
+    "wiki_writes": 0,
+    "blocking_notes": [
+      "NVIDIA unmapped wiki_identity_note refers to outdated wiki revision 102; current revision 821.",
+      "Independent official verification of conditional SKU facts, content revisions and live DB scopes must precede full deployment.",
+      "Approved field reasoning and preflight metadata do not substitute for a successful guarded SQLite copy test."
+    ]
   }
 }

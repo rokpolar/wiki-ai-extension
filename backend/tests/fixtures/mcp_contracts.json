@@ -60,5 +60,6 @@
   "find_matching_product_pages": "665e660e1002fad40d5aa14165823f1eb862cb5b254491dcd1545f2a429a8bea",
   "audit_wiki_pages": "0413c53f894c394d7a2093b7d2bd4d151af5c7269c33e6f976ef3fe557515072",
   "get_document_run": "0903638815b03a0e8bf380c4406e7dc50d5a1beffd837360cc78755c14da2af7",
-  "move_wiki_page": "1574b7b9d2a3b333aa81aa8cc8c7f659a0f428940cd283577be452f1bb09ffad"
+  "move_wiki_page": "1574b7b9d2a3b333aa81aa8cc8c7f659a0f428940cd283577be452f1bb09ffad",
+  "delete_wiki_page": "4633f530ecff3d62b6cb879b6e4c29888557154b65013f94a79593598ae4424e"
 }

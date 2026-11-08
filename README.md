@@ -29,6 +29,7 @@ Web의 일반 문서 작성은 위의 공개 게시 흐름입니다. 직접 생�
 
 - [Web 문서 게시](docs/web-document-publication.md)
 - [MCP 문서 제목 이동](docs/wiki-page-move.md)
+- [MCP 문서 삭제](docs/wiki-page-delete.md)
 - [초안 승인·게시 계약](docs/draft-publication.md)
 - [단일 제품 파이프라인](docs/single-product-pipeline.md)
 - [이미지 권리 정책](docs/image-license-policy.md)

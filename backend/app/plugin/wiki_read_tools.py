@@ -85,6 +85,8 @@ def register_tools(mcp):
         session = adapter._session()
         snapshot = adapter.get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
         result = adapter._snapshot_dict(snapshot)
+        result["page_id"] = snapshot.page_id
+        result["namespace"] = snapshot.namespace
         result["top_level_templates"] = (
             adapter.list_templates(snapshot.wikitext)[:10] if snapshot.exists else []
         )

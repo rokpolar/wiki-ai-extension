@@ -69,6 +69,7 @@ Frozen batch/Work/Codex/Firefox automation path (existing explicit run contract)
 - Keep sourced revisions records for hardware differences in one overall-model page; headings are advisory. Preserve conflicting alternatives with sources. Core identity/spec conflicts require review; optional conflicts use severity=optional, exclude the uncertain asserted field and continue publication.
 
 Compatibility direct writes:
+- move_wiki_page renames one article only on an explicit user request for the exact old/new titles. Default dry_run=true is preflight only. Preserve the old-title redirect; never use copy/delete, rewrite IDs, or move held products implicitly. Only moved=true and verified=true confirms the move. If move_outcome_unknown, inspect titles/page ID/move log before any retry. Existing pending edits must be prepared again; local Records and receipts are not rewritten.
 - create_wiki_page/update_wiki_page remain for explicitly requested direct writes and the authorized image-only workflow below. They are not alternative Draft publication tools.
 - They do not update Draft/Work publication checkpoints. A direct edit changes the wiki revision and makes any pending Draft based on the old revision stale; do not report that Draft as published.
 

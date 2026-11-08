@@ -5,10 +5,48 @@ from __future__ import annotations
 import json
 from typing import Literal
 
+from app.integrations.mediawiki.moves import move_page
 from app.plugin import tools as adapter
 
 
 def register_tools(mcp):
+    @mcp.tool(title="Move SFFWiki page", annotations=adapter.WRITE_REPLACE)
+    async def move_wiki_page(
+        page_title: str,
+        new_title: str,
+        expected_page_id: int,
+        base_revision_id: int,
+        reason: str,
+        dry_run: bool = True,
+    ) -> dict:
+        """Rename one main-namespace article only on an explicit user move request.
+
+        Default dry_run=true checks without moving. Read get_wiki_page first and
+        pass its page_id and revision_id. Use dry_run=false only for the authorized
+        exact old/new titles; host write-action protection applies. Requires
+        wiki:write and live MediaWiki edit/move rights for the connected account.
+        Leaves an old-title redirect and preserves article text and page identity.
+        Rejects existing destinations (including redirects) and redirect sources.
+        Does not move talk pages/subpages or update local Product IDs, Records,
+        Drafts, Work items or publication receipts. Re-prepare pending edits.
+        Revision/target checks are preflight, not an atomic concurrent-edit lock:
+        MediaWiki move has no baserevid parameter. Only moved=true AND verified=true
+        confirms success. move_outcome_unknown means inspect both titles, page ID
+        and move log; never retry blindly or claim the move failed without writes.
+        """
+        session = await adapter.run_sync(adapter._write_session)
+        return await adapter.run_sync(
+            move_page,
+            page_title,
+            new_title,
+            expected_page_id=expected_page_id,
+            base_revision_id=base_revision_id,
+            reason=reason,
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+            dry_run=dry_run,
+        )
+
     @mcp.tool(
         title="Create SFFWiki page",
         annotations=adapter.WRITE_NEW,

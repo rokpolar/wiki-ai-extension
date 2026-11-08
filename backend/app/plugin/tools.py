@@ -356,6 +356,7 @@ def register_tools(mcp: MCPServer) -> None:
                 "read",
                 "create",
                 "revision-locked edit",
+                "article move (preflight by default)",
                 "image upload",
                 "dcinside title and body",
             ],

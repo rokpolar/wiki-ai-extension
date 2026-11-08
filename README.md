@@ -28,6 +28,7 @@ Web의 일반 문서 작성은 위의 공개 게시 흐름입니다. 직접 생�
 업로드 사전 승인 생성은 종료했습니다. 업로드 확인은 MCP 호스트가 담당합니다. 기존 승인 행은 보존하고 ID로 취소할 수 있으며, 새 문서용 게시 사전 승인은 별도로 유지합니다. 제품 추출의 필드 제안은 중앙 스키마 매핑을 사용하지만 검증된 Product Record가 아닙니다.
 
 - [Web 문서 게시](docs/web-document-publication.md)
+- [MCP 문서 제목 이동](docs/wiki-page-move.md)
 - [초안 승인·게시 계약](docs/draft-publication.md)
 - [단일 제품 파이프라인](docs/single-product-pipeline.md)
 - [이미지 권리 정책](docs/image-license-policy.md)

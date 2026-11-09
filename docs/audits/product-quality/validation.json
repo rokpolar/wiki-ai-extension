@@ -1,0 +1,79 @@
+{
+  "kind": "sffwiki_product_quality_preparation_validation",
+  "checked_at": "2026-11-09T02:38:08.418534+00:00",
+  "scope": "repository working tree and isolated fixtures only",
+  "source_commit": "031392b649188c15fe25f27d055ec9572a79fb88",
+  "working_branch": "docs/product-quality-audit-phase2",
+  "prepared_products": 312,
+  "excluded_tests": 16,
+  "excluded_deleted_pages": 10,
+  "batches": 9,
+  "batch_sizes": [
+    35,
+    35,
+    35,
+    35,
+    35,
+    35,
+    34,
+    34,
+    34
+  ],
+  "static_identity_counts": {
+    "EMBEDDED_ID_ONLY": 6,
+    "HISTORICAL_CANONICAL_ALIAS_RESOLVED": 7,
+    "HISTORICAL_LEDGER_ONLY": 295,
+    "HISTORICAL_PUBLICATION_AND_EMBEDDED_ID": 3,
+    "NOT_VERIFIED": 1
+  },
+  "historical_known_ids": 305,
+  "recorded_canonical_migrations": 7,
+  "recorded_alias_edges": 9,
+  "new_tests": {
+    "passed": 71,
+    "failed": 0
+  },
+  "backend_tests": {
+    "passed": 1743,
+    "skipped": 1,
+    "failed": 0
+  },
+  "ruff_check": "PASS",
+  "ruff_format_check": "PASS",
+  "product_projection_contract": "PASS",
+  "schema_meta_validation": "PASS",
+  "inventory_reproducible_from_existing_sources": "PASS",
+  "web_batch_lists_match_progress": "PASS",
+  "checkpoint_events_in_real_queue": 0,
+  "actual_quality_verified_products": 0,
+  "live_services_accessed": false,
+  "manufacturer_research_performed": false,
+  "wiki_db_record_image_writes": 0,
+  "new_product_ids_issued": 0,
+  "deployment_or_restart": false,
+  "validated_code_sha256": {
+    "backend/app/audits/quality_identity.py": "7885004ca66f9d8bee3f0ff1e378c78ce2815d0069c5f7ce3fd9f9e23b81b07e",
+    "backend/app/audits/quality_schema.py": "a3848d5d5101b069af6ed7c068496c1406078a1301badcae568dd7c40f25e4d5",
+    "backend/app/audits/quality_workflow.py": "321ef5eafdbf5c846535d6ba72c070fbac9af0718eabe36173ea3ff4b6201b3e",
+    "backend/app/cli/product_quality_audit.py": "6ca41b49c8f1918a2de77a85a2fac481bfe1fa37a77798a8e6522653786649f7",
+    "backend/tests/test_quality_identity.py": "07e53ea86b5e76a06a5775ab211ad0e13c715ea25865deec080fbd35ece03036",
+    "backend/tests/test_quality_workflow.py": "504cd0678c851f30d76abeae6c6a8b402016c96b91cb4796358359f5d68e0df6"
+  },
+  "ci": "See the final PR checks for the submitted commit; this report records local verification.",
+  "review_fixes": {
+    "completed_requires_bound_latest_web_read": "PASS",
+    "wiki_read_authenticity_and_current_server_state": "NOT_VERIFIED_OFFLINE",
+    "initial_and_web_observed_identity_separated": "PASS",
+    "page_change_invalidates_observed_identity": "PASS",
+    "same_revision_identity_change_requires_recheck": "PASS",
+    "immutable_result_history_preserved": "PASS",
+    "additional_regression_cases": 18
+  },
+  "preparation_refresh": {
+    "previous_commit": "70f291b3f0872d6fdd502aa7865bc67c94556601",
+    "previous_genesis": "b860b2c73f0981da3ebb59375a66dfa59487c0b048e59d7f56f22351b4b6e1b7",
+    "current_genesis": "5d62c0f050958536b975032e1f17bea979ed418a91905ae0ec71ba5b5672525b",
+    "guard": "Previous files matched Git HEAD; no events, results, claims or completed reviews; immutable inventory unchanged",
+    "scope": "Unmerged preparation only; not a migration of existing review history"
+  }
+}

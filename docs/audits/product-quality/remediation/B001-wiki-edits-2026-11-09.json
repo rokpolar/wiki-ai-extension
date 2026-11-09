@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "phase": "B001_EXISTING_WIKI_EDITS",
+  "project": "SFFWiki",
+  "executed_on_date": "2026-11-09",
+  "issue_number": 62,
+  "source_pr_64_merged": true,
+  "source_pr_65_state": "OPEN_DESIGN_ONLY_NOT_YET_MERGED",
+  "write_scope": "existing_sffwiki_articles_only",
+  "published_existing_articles": 6,
+  "created_articles": 0,
+  "moved_articles": 0,
+  "deleted_articles": 0,
+  "product_records_saved": 0,
+  "production_db_writes": 0,
+  "image_uploads": 0,
+  "product_id_migrations": 0,
+  "quality_five_check_completions": 0,
+  "final_projection_structural_checks": {
+    "scanned": 6,
+    "structure_ok": 6,
+    "other_quality_findings_unresolved": true,
+    "source_links_checked": false
+  },
+  "audit_queue_status": {
+    "original_population": 312,
+    "original_batch": "B001",
+    "original_batch_size": 35,
+    "progress_verified_count": 0,
+    "need_revision_reconciliation": true,
+    "queue_and_progress_files_untouched": true,
+    "explanation": "Wiki revisions in six rows are newer than immutable inventory snapshot. Recompute/checkpoint with validated workflow, do not hand-patch queue hash or fabricate COMPLETED events."
+  },
+  "edits": [
+    {
+      "page_id": 150,
+      "title": "LIAN LI A4-H2O",
+      "old_revision_id": 814,
+      "published_intermediate_revision": 833,
+      "final_revision_id": 836,
+      "final_url": "https://sffwiki.org/index.php/LIAN_LI_A4-H2O?oldid=836",
+      "sku_count": 6,
+      "hardware_revisions": [
+        "PCIe 3.0",
+        "PCIe 4.0",
+        "PCIe 5.0"
+      ],
+      "product_id_lineage": "case:lianli:a4h2o",
+      "notes": "Existing page retained. Six SKU rows and three riser hardware versions; existing body/image preserved. Reviewed validate/submit output normalized away SKU arrays; direct explicit revision-locked edit restored them."
+    },
+    {
+      "page_id": 141,
+      "title": "CORSAIR SF750 Platinum ATX 3.1",
+      "old_revision_id": 809,
+      "published_intermediate_revision": 834,
+      "final_revision_id": 837,
+      "final_url": "https://sffwiki.org/index.php/CORSAIR_SF750_Platinum_ATX_3.1?oldid=837",
+      "sku_count": 1,
+      "embedded_product_id": "psu:corsair:sf750-platinum-atx-3-1",
+      "notes": "Official Tech Specs Weight=2kg not specified net weight, old unsupported manufacturer attribution 2.15kg removed, official CP-9020284-NA SKU restored."
+    },
+    {
+      "page_id": 143,
+      "title": "CORSAIR SF850 Platinum ATX 3.1",
+      "old_revision_id": 807,
+      "published_intermediate_revision": 835,
+      "final_revision_id": 838,
+      "final_url": "https://sffwiki.org/index.php/CORSAIR_SF850_Platinum_ATX_3.1?oldid=838",
+      "sku_count": 1,
+      "embedded_product_id": "psu:corsair:sf850-platinum-atx-3-1",
+      "notes": "Official Tech Specs Weight=2kg not asserted bare-unit mass, old unsupported manufacturer attribution 2.30kg removed, official CP-9020256-NA SKU restored."
+    },
+    {
+      "page_id": 110,
+      "title": "Fractal Terra",
+      "old_revision_id": 817,
+      "final_revision_id": 839,
+      "final_url": "https://sffwiki.org/index.php/Fractal_Terra?oldid=839",
+      "sku_count": 3,
+      "notes": "Color variants Graphite FD-C-TER1N-01, Silver FD-C-TER1N-02, Jade FD-C-TER1N-03, all sourced to Fractal. Existing article and image preserved."
+    },
+    {
+      "page_id": 153,
+      "title": "Phanteks T30-120",
+      "old_revision_id": 816,
+      "final_revision_id": 840,
+      "final_url": "https://sffwiki.org/index.php/Phanteks_T30-120?oldid=840",
+      "sku_count": 2,
+      "notes": "Single PH-F120T30_BG and triple PH-F120T30_BG_3P; added body package section, preserved image; copyright permission remains open."
+    },
+    {
+      "page_id": 142,
+      "title": "CORSAIR SF1000 Platinum ATX 3.1",
+      "old_revision_id": 810,
+      "final_revision_id": 841,
+      "final_url": "https://sffwiki.org/index.php/CORSAIR_SF1000_Platinum_ATX_3.1?oldid=841",
+      "sku_count": 1,
+      "embedded_product_id": "psu:corsair:sf1000-platinum-atx-3-1",
+      "notes": "Official CP-9020257-NA SKU captured with existing Product ID unchanged."
+    }
+  ],
+  "pending_user_selection": [
+    {
+      "page_id": 147,
+      "title": "SSUPD MESHROOM D",
+      "base_revision_id": 815,
+      "preparation_id": "doc_a0e1bd5a16b44f2b",
+      "workflow_state": "awaiting_user",
+      "issue_id": "747566690779bce3dcfa093b",
+      "issue_kind": "official_spec_conflict",
+      "source_disagreement": "SSUPD product page Gen1=10Gbps/Gen2=20Gbps while USB-IF standard Gen1=5Gbps/Gen2=10Gbps/Gen2x2=20Gbps.",
+      "choices": [
+        {
+          "effect": "split_conditions",
+          "label": "조건·버전별로 구분해서 서술"
+        },
+        {
+          "effect": "research_more",
+          "label": "근거 추가 확인 후 편집"
+        }
+      ],
+      "additional_validation_error": "unparsed_infobox_value on the attempt to add (받침대 제외) inside the W×D×H parenthesis. Restore parser-standard infobox format on resume and put the feet-exclusion condition in prose/structured data.",
+      "write_performed": false
+    }
+  ],
+  "plugin_issue": {
+    "issue": 66,
+    "summary": "validate_document ready=true but returned wikitext drops sku arrays and identity.product_id",
+    "status": "bug_reported_with_readonly_reproduction"
+  }
+}

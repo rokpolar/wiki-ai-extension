@@ -1,5 +1,7 @@
 # Backfill 준비 결과 — 2026-11-08 KST
 
+현재 결과(2026-11-09 KST): [삭제 후 전수조사·큐 대조](post-deletion-reconciliation-2026-11-09.md). 원래 14개는 게시3/Wiki수정1/삭제10으로 종료했다. 아래 338개·READY3·보류11개 및 미할당/미게시 표현은 준비 당시의 이력이며 현재 작업 상태가 아니다. 제안 JSON과 원래 판정·revision·출처는 수정하지 않았다.
+
 후속 실행 완료: 사용자 승인으로 PR #56을 병합하고 READY3개를 게시·검증했다. 나머지11개는 보류했다. [게시 결과](backfill-publication-2026-11-08.md)를 참조한다. 아래는 게시 전 준비·승인 입력의 기록이다.
 
 상태: PREPARE_ONLY. 제품 14개를 재검토했고, 검토용 Record 9개와 최소 인포박스 diff 9개를 만들었다. 이 중 완전한 투영 왕복 검증을 통과한 수정안은 3개다. 공개 Wiki, 운영 Record/Draft/게시 이력, 이미지, 서비스는 변경하지 않았다.
@@ -15,7 +17,7 @@
 
 ## 전수조사
 
-[원본 카운트 및 교차 검증 JSON](../inventory/latest-inventory.json), [모집단 비교](../inventory/inventory-comparison.md).
+[원본 카운트 및 교차 검증 JSON](../inventory/before-backfill-2026-11-08.json), [모집단 비교](../inventory/inventory-comparison.md).
 
 | 항목 | 결과 |
 |---|---:|

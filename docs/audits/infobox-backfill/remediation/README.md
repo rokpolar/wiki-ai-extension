@@ -1,5 +1,7 @@
 # SFFWiki 정규화/Backfill 후속 작업 (Phase 1)
 
+현재 상태(2026-11-09 KST): [삭제 후 전수조사·큐 대조](post-deletion-reconciliation-2026-11-09.md)를 우선한다. 제품312/테스트16, 유효 투영312, 제품 누락0이다. 기존 14개는 PUBLISHED3/WIKI_UPDATED1/DELETED10으로 종료했고, 302개 Product ID 큐의 계보·영수증 문제와 FormD 고아 Record는 별도 검토 대상으로 보존했다. Wiki·운영 DB 쓰기 및 배포는0건이다. 아래의 “최신”, 보류11개, PREPARE_ONLY 표기는 각 조사 당시의 역사적 상태다.
+
 최신 게시 결과(2026-11-08 KST): PR #56 병합 후 사용자 승인에 따라 ZOTAC→G.Skill Z5i→Fractal North를 revision827/828/829로 게시·검증했다. 나머지11개는 보류·불변이며, 전체 유효 투영은311개다. [실제 게시 결과](backfill-publication-2026-11-08.md), [결과 JSON](backfill-publication-2026-11-08.json)을 우선한다. 아래 PREPARE_ONLY 내용은 게시 전 승인 입력의 이력이다.
 
 Phase 2 준비 결과(2026-11-08 KST): PR #55 병합 후 338개 제품 틀 문서를 검사하고 14개 누락 대상을 검토했다. [준비 보고서](backfill-readiness-report.md)와 [인벤토리 비교](../inventory/inventory-comparison.md)를 참조한다. 이번 단계는 PREPARE_ONLY이며 운영 DB·Wiki·서비스를 변경하지 않았다.

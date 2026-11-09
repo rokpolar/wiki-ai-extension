@@ -85,7 +85,7 @@ def assert_known_references(value, known):
 
 
 def test_inventory_population_is_complete_and_tests_are_never_candidates():
-    inventory = json.loads((AUDIT / "inventory/latest-inventory.json").read_text())
+    inventory = json.loads((AUDIT / "inventory/before-backfill-2026-11-08.json").read_text())
     comparison = inventory["population_comparison"]
     assert inventory["writes"] == "none"
     assert inventory["total_pages"] == len(inventory["rows"]) == 338

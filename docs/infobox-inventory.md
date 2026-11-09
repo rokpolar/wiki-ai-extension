@@ -1,5 +1,7 @@
 # Product infobox inventory (read-only)
 
+Current verified snapshot (2026-11-09 KST): [post-deletion reconciliation](audits/infobox-backfill/remediation/post-deletion-reconciliation-2026-11-09.md), [latest JSON](audits/infobox-backfill/inventory/latest-inventory.json). All 328 template pages were read: 312 products with valid projections and 16 test pages without projections; product projection gaps are zero. Earlier snapshots remain historical evidence. This is structural coverage, not a manufacturer-fact, SKU or image-quality certification.
+
 This document describes the first step of the infobox normalization backfill.
 It creates an audit report; it does **not** update any MediaWiki pages,
 records, templates, or database tables.

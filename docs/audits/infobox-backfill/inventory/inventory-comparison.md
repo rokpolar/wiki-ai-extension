@@ -1,6 +1,6 @@
 # 인포박스 전수조사 비교 — 2026-11-08 KST
 
-상태: PREPARE_ONLY. 공개 API GET 및 로컬 검증만 수행했다. 조사 시각은 [JSON](latest-inventory.json)의 `execution.checked_at`(UTC)을 기준으로 한다.
+상태: PREPARE_ONLY. 공개 API GET 및 로컬 검증만 수행했다. 조사 시각은 [JSON](before-backfill-2026-11-08.json)의 `execution.checked_at`(UTC)을 기준으로 한다.
 
 ## 실행 기준
 
@@ -59,3 +59,16 @@ namespace 10의 `allredirects`와 각 redirect 원문을 조회했다. 별칭별
 별칭 경로로 빠진 문서는 없었다. 유효 투영 308개의 실제 embedded identity를 복원해 `normalize_record`를 실행하고 fields/configurations/SKU/revisions의 중첩 `source_ids`도 재검사했다. 308개 모두 정규화 성공 및 참조 무결성 검사를 통과했다. 이것도 출처 문장의 진위나 최신 제조사 사양을 독립 검증한 결과는 아니다.
 
 제조사 재검증과 실제 Backfill 준비 상태는 [14개 준비 보고서](../remediation/backfill-readiness-report.md)에서 따로 판단한다.
+
+
+## 2026-11-09 KST — 삭제·제목 이동 후 최신 비교
+
+실행 모드: AUDIT_ONLY + GITHUB_DOCS_ONLY. 위 2026-11-08 절은 과거 준비 시점의 이력으로 보존한다. 현재값은 [삭제 후 보고서](../remediation/post-deletion-reconciliation-2026-11-09.md), [날짜별 JSON](after-deletion-2026-11-09.json), [latest](latest-inventory.json)을 따른다.
+
+게시 3건 후 338개와 현재 328개를 page ID로 대조했다. 정확히 기존 대상 10개가 삭제됐고 신규 제품 틀 ID는 없다. ID136은 NVIDIA의 제목 변경 및 revision235→832로 유지됐으며 투영은 false→true다. 이를 삭제+신규 생성으로 세지 않았다. ZOTAC827/G.Skill828/North829 및 나머지 생존 문서의 revision은 동일하다.
+
+현재 제품312 / 테스트16, 유효 투영312 / 누락16(전부 테스트), 제품 누락0 / stale·invalid·다중 틀·조회 오류 각0이다. namespace0 전체336개 중 제품 틀 없는 문서는 기존7개+NVIDIA 이전 제목 리다이렉트1개다. 예상 밖 제품 문서 변경은0건이다. 전체 328개 ID·제목·revision을 마지막에 재조회했다.
+
+312개 투영의 구조화 식별 정보와 중첩 출처 ID 연결은 확인했으나 제조사 사실 검증은 수행하지 않았다. 완전한 Product Record 정규화는 실제 ID가 있는9개 PASS, ID가 없는303개 NOT_EXECUTED_ID_ABSENT다. 신규 ID를 발급하거나 검사 기준을 완화하지 않았다.
+
+최신 스냅샷은 완전한 CLI 결과로 교체했으며, 기존 latest는 [before-backfill-2026-11-08.json](before-backfill-2026-11-08.json)에 원본 바이트 그대로 보존했다. after-backfill-2026-11-08.json 및 기존 제안 자료는 수정하지 않았다.

@@ -7210,5 +7210,38 @@
     "source_conflict_blocked_indices": [
       261
     ]
+  },
+  "post_deletion_reconciliation": {
+    "checked_at": "2026-11-09T00:25:56.192824+00:00",
+    "mode": "AUDIT_ONLY + GITHUB_DOCS_ONLY",
+    "checked_items": 302,
+    "wiki_pages_existing": 302,
+    "missing_pages": 0,
+    "deleted_target_overlap": 0,
+    "changed_titles_or_revisions": 0,
+    "item_states_changed": 0,
+    "existing_preflight_completion_is_not_identity_issue_resolution": true,
+    "historical_dual_lineage_indices": [
+      140,
+      175,
+      245,
+      246,
+      257,
+      261,
+      269
+    ],
+    "historical_publication_revision_drift_indices": [
+      205
+    ],
+    "historical_item_and_issue_evidence_preserved": true,
+    "new_product_ids_issued": 0,
+    "record_or_ledger_writes": 0,
+    "evidence": "post-deletion-evidence-2026-11-09.json",
+    "orphan_record_outside_this_queue": {
+      "product_id": "case:formd:t1-v2-1",
+      "classification": "ORPHAN_RECORD_REVIEW_REQUIRED",
+      "cleanup_authorized": false
+    },
+    "next_step": "Review prior canonical migration/alias and publication drift evidence separately; public page existence does not close identity or ledger issues."
   }
 }

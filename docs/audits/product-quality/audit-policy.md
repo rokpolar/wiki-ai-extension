@@ -61,6 +61,10 @@ facts.details에는 필드별 기존값/확인값/단위/조건/증거ID를 표�
 
 `COMPLETED`는 이 revision의 식별/사양/출처/SKU/이미지 체크와 유효 구조가 확인되고 열린 질문/미해결 finding이 없는 경우다. 구조가 유효한 것만으로 완료하지 않는다. 남은 충돌·판단은 HELD/NEEDS_USER_INPUT, 조사 실행 실패는 FAILED로 남긴다. 사용자 판단은 질문·답·user_decision 근거를 기록한 새 결과로만 반영하며 기존 결과를 수정하지 않는다. 결정 근거는 제품 사실이나 이미지 권리를 자동으로 대체하지 않는다.
 
+완료 결과에는 Web의 `latest_wiki_read`를 반드시 남긴다. 결과 확정 직전 최신 페이지 조회(`LATEST_PAGE_QUERY`)의 page ID/제목/revision/존재 여부/조회 시각/`wiki_snapshot` 근거를 기록한다. 과거 revision 조회나 GitHub 큐 값의 복사로 대체하지 않는다. 결과·큐와의 연결, 근거 종류와 조회 시각 일치는 CLI가 검사한다. 실제 최신 응답 확인은 Web이 수행하며 오프라인 검증기는 이를 독립 입증하지 못한다. 상세 필드 규칙은 [README](README.md#revision-관찰과-결과-저장)를 따른다.
+
+초기 identity(`initial_identity`, 최상위 값의 INITIAL_SNAPSHOT 범위)와 Web 관찰 identity(`observed_identity`)를 구분한다. 관찰에는 적용 page ID/제목/revision·조회 시각·근거를 남기며 모르는 값은 null이다. 관찰 자체는 WEB_REPORTED이며 공식 제품 사실 검증과 다르다. 페이지가 바뀌고 새 identity 관찰이 없으면 현재 관찰값은 null로 돌린다. 과거 값은 immutable inventory와 이벤트/결과에서 보존한다.
+
 검증기는 입력 구조·연결·상태를 검사한다. URL을 열거나 제조사 내용을 독립적으로 입증하지 않는다. GitHub 리뷰어는 체크별 실제 원문·scope와 담당 Web 조사를 확인해야 한다. reviewer.execution_path 표시는 인증이나 실제 수행의 암호학적 증명이 아니다.
 
 ## 이력과 안전 경계

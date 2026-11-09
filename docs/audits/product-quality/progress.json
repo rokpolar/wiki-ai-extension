@@ -2,7 +2,7 @@
   "kind": "sffwiki_product_quality_progress",
   "schema_version": 1,
   "inventory_sha256": "1250d521951d1a0eb4fb67b7dfb4fc10e077173efaaf375b6a1687b9c32c7fa5",
-  "checkpoint_head": "b860b2c73f0981da3ebb59375a66dfa59487c0b048e59d7f56f22351b4b6e1b7",
+  "checkpoint_head": "5d62c0f050958536b975032e1f17bea979ed418a91905ae0ec71ba5b5672525b",
   "checkpoint_sequence": 0,
   "total_products": 312,
   "total_batches": 9,

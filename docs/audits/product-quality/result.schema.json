@@ -100,6 +100,102 @@
     "projection_valid": {
       "type": "boolean"
     },
+    "latest_wiki_read": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lookup_kind",
+        "page_id",
+        "wiki_title",
+        "wiki_revision_id",
+        "wiki_exists",
+        "checked_at",
+        "evidence_ref"
+      ],
+      "properties": {
+        "lookup_kind": {
+          "const": "LATEST_PAGE_QUERY"
+        },
+        "page_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "wiki_title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "wiki_revision_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "wiki_exists": {
+          "const": true
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "observed_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "manufacturer",
+            "model",
+            "variant",
+            "hardware_revision",
+            "model_number"
+          ],
+          "properties": {
+            "manufacturer": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "variant": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "hardware_revision": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "model_number": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        }
+      }
+    },
     "checks": {
       "type": "object",
       "additionalProperties": false,
@@ -425,5 +521,24 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "review_status": {
+            "const": "COMPLETED"
+          }
+        },
+        "required": [
+          "review_status"
+        ]
+      },
+      "then": {
+        "required": [
+          "latest_wiki_read"
+        ]
+      }
+    }
+  ]
 }

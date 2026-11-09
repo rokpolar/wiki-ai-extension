@@ -23,7 +23,13 @@ from urllib.parse import parse_qsl, urlsplit
 from jsonschema import Draft202012Validator, FormatChecker
 
 from app.audits.quality_identity import digest
-from app.audits.quality_schema import CHECKS, PRIORITIES, result_schema
+from app.audits.quality_schema import (
+    CHECKS,
+    IDENTITY_FIELDS,
+    PRIORITIES,
+    identity_schema,
+    result_schema,
+)
 
 
 def now():
@@ -36,7 +42,7 @@ def require_timestamp(value):
         r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})", value
     ):
         raise ValueError("Timestamp must be an RFC3339 date-time with timezone")
-    datetime.fromisoformat(value.upper().replace("Z", "+00:00"))
+    return datetime.fromisoformat(value.upper().replace("Z", "+00:00"))
 
 
 def read(path):
@@ -83,6 +89,12 @@ def locked(root):
 def initial_item(product, batch):
     return {
         **copy.deepcopy(product),
+        "identity_fields_scope": "INITIAL_SNAPSHOT",
+        "initial_identity": {
+            k: copy.deepcopy(product[k])
+            for k in ("page_id", "wiki_title", "wiki_revision_id", *IDENTITY_FIELDS)
+        },
+        "observed_identity": None,
         "batch_id": batch,
         "identity_verification_status": "NOT_VERIFIED",
         "fact_verification_status": "NOT_VERIFIED",
@@ -194,6 +206,20 @@ def validate_result(result, schema):
             "session",
         }:
             raise ValueError("Do not store credentials in evidence URLs")
+    latest = result.get("latest_wiki_read")
+    if latest is not None:
+        checked = require_timestamp(latest["checked_at"])
+        if any(latest[k] != result[k] for k in ("page_id", "wiki_title", "wiki_revision_id")):
+            raise ValueError("Latest Wiki read must match result page/title/revision")
+        proof = evidence.get(latest["evidence_ref"])
+        if proof is None or proof["kind"] != "wiki_snapshot":
+            raise ValueError("Latest Wiki read requires wiki_snapshot evidence")
+        if checked != require_timestamp(proof["checked_at"]) or checked > require_timestamp(
+            result["checked_at"]
+        ):
+            raise ValueError(
+                "Latest Wiki read time must match its evidence and precede result finalization"
+            )
     for group in (result["findings"], result["questions"]):
         id_key = "finding_id" if group is result["findings"] else "question_id"
         if len({x[id_key] for x in group}) != len(group):
@@ -322,13 +348,15 @@ def apply_event(items, claims, results, event, schema):
             raise ValueError("Empty observations")
         seen = set()
         for observation in payload["observations"]:
-            if set(observation) != {
+            required = {
                 "page_id",
                 "wiki_title",
                 "wiki_revision_id",
                 "wiki_exists",
                 "evidence_refs",
-            }:
+            }
+            optional = {"observed_identity", "observed_at"}
+            if not required <= set(observation) or set(observation) - required - optional:
                 raise ValueError(
                     "Observation requires exact page/title/revision/existence/evidence fields"
                 )
@@ -345,6 +373,20 @@ def apply_event(items, claims, results, event, schema):
                 raise ValueError("Duplicate/unknown observation or missing evidence")
             seen.add(pid)
             item = items[pid]
+            observed = None
+            if "observed_identity" in observation:
+                Draft202012Validator(identity_schema()).validate(observation["observed_identity"])
+                require_timestamp(observation.get("observed_at"))
+                if not observation["wiki_exists"]:
+                    raise ValueError("Missing page cannot provide observed identity")
+                observed = {
+                    **{k: copy.deepcopy(observation[k]) for k in required},
+                    "observed_at": observation["observed_at"],
+                    "values": copy.deepcopy(observation["observed_identity"]),
+                    "evidence_level": "WEB_REPORTED",
+                }
+            elif "observed_at" in observation:
+                raise ValueError("Observation timestamp requires observed identity")
             if (
                 not isinstance(observation["wiki_exists"], bool)
                 or not isinstance(observation["wiki_title"], str)
@@ -362,16 +404,27 @@ def apply_event(items, claims, results, event, schema):
                 and rev < item["wiki_revision_id"]
             ):
                 raise ValueError("Stale observation cannot roll back the known Wiki revision")
-            if (item["wiki_title"], item["wiki_revision_id"], item["wiki_exists"]) != (
+            page_changed = (item["wiki_title"], item["wiki_revision_id"], item["wiki_exists"]) != (
                 observation["wiki_title"],
                 rev,
                 observation["wiki_exists"],
-            ):
-                reset_review(item, "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED")
+            )
+            identity_changed = observed is not None and (
+                item["observed_identity"] is None
+                or item["observed_identity"]["values"] != observed["values"]
+            )
+            if page_changed or identity_changed:
+                reset_review(
+                    item,
+                    "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED"
+                    if page_changed
+                    else "WEB_OBSERVED_IDENTITY_CHANGED",
+                )
                 item.update(
                     {k: observation[k] for k in ("wiki_title", "wiki_revision_id", "wiki_exists")}
                 )
                 item["latest_observation"] = observation
+                item["observed_identity"] = observed
                 item.update(projection_valid=None, projection_validation_status="RECHECK_REQUIRED")
                 if not item["wiki_exists"]:
                     item.update(review_status="HELD", next_action="REVIEW_MISSING_PAGE_WITH_USER")
@@ -383,6 +436,8 @@ def apply_event(items, claims, results, event, schema):
                         and sibling["review_status"] == "IN_PROGRESS"
                     ):
                         sibling["review_status"] = "PENDING"
+            elif observed is not None:
+                item["observed_identity"] = observed
     elif kind == "IMPORT":
         seen = set()
         for result in payload["results"]:
@@ -454,6 +509,19 @@ def apply_event(items, claims, results, event, schema):
                 if result["review_status"] == "COMPLETED"
                 else "EXPLICIT_RETRY_OR_USER_DECISION",
             )
+            latest = result.get("latest_wiki_read")
+            if latest is not None and "observed_identity" in latest:
+                item["observed_identity"] = {
+                    **{
+                        k: latest[k]
+                        for k in ("page_id", "wiki_title", "wiki_revision_id", "wiki_exists")
+                    },
+                    "observed_at": latest["checked_at"],
+                    "values": copy.deepcopy(latest["observed_identity"]),
+                    "evidence_refs": [latest["evidence_ref"]],
+                    "result_id": rid,
+                    "evidence_level": "WEB_REPORTED",
+                }
             item["result_history"].append(rid)
         for batch in claims:
             if not any(

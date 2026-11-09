@@ -3,6 +3,19 @@
 CHECKS = ("identity", "facts", "sources", "sku", "images")
 PRIORITIES = ("UNASSESSED", "LOW", "MEDIUM", "HIGH", "CRITICAL")
 REVIEW_STATES = ("COMPLETED", "HELD", "FAILED", "NEEDS_USER_INPUT")
+IDENTITY_FIELDS = ("manufacturer", "model", "variant", "hardware_revision", "model_number")
+
+
+def identity_schema():
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(IDENTITY_FIELDS),
+        "properties": {
+            key: {"type": ["string", "null"], "minLength": 1, "pattern": r"\S"}
+            for key in IDENTITY_FIELDS
+        },
+    }
 
 
 def result_schema():
@@ -61,6 +74,29 @@ def result_schema():
             "priority": {"enum": [None, *PRIORITIES]},
             "summary": text,
             "projection_valid": {"type": "boolean"},
+            "latest_wiki_read": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "lookup_kind",
+                    "page_id",
+                    "wiki_title",
+                    "wiki_revision_id",
+                    "wiki_exists",
+                    "checked_at",
+                    "evidence_ref",
+                ],
+                "properties": {
+                    "lookup_kind": {"const": "LATEST_PAGE_QUERY"},
+                    "page_id": {"type": "integer", "minimum": 1},
+                    "wiki_title": text,
+                    "wiki_revision_id": {"type": "integer", "minimum": 1},
+                    "wiki_exists": {"const": True},
+                    "checked_at": {"type": "string", "format": "date-time"},
+                    "evidence_ref": text,
+                    "observed_identity": identity_schema(),
+                },
+            },
             "checks": {
                 "type": "object",
                 "additionalProperties": False,
@@ -124,4 +160,13 @@ def result_schema():
                 },
             },
         },
+        "allOf": [
+            {
+                "if": {
+                    "properties": {"review_status": {"const": "COMPLETED"}},
+                    "required": ["review_status"],
+                },
+                "then": {"required": ["latest_wiki_read"]},
+            }
+        ],
     }

@@ -22,6 +22,7 @@ ChatGPT Web이 제품을 조사하고 GitHub에 근거·진행률을 남기며 �
 
 - [inventory.json](inventory.json): page ID, 제목/revision, 제조사/모델/variant, embedded/게시/Canonical ID, alias 계보, 소스 파일 SHA-256. immutable 기준 자료다.
 - [quality-audit-queue.json](quality-audit-queue.json): 제품별 현재 검토 상태. 원본은 inventory와 events이며 직접 편집하지 않는다.
+  `initial_identity`는 최초 page ID·제목·revision과 제조사/모델/variant/hardware_revision/model_number다. 호환성을 위해 남긴 최상위 identity 값도 `identity_fields_scope=INITIAL_SNAPSHOT`이다. 최신값으로 해석하지 않는다. `observed_identity`는 Web이 실제 읽은 값·page ID·제목·revision·조회 시각·근거를 별도로 보존하며, 미관찰 상태는 null이다.
 - [progress.json](progress.json): 전체/배치 진행률·현재 session·다음 재개 배치·오류/주의 항목·checkpoint head. 준비 READY는 조사 완료가 아니다.
 - [audit-policy.md](audit-policy.md): 체크리스트·판정·우선순위·근거/질문 규칙.
 - [result.schema.json](result.schema.json): 이후 Web 결과 입력 계약.
@@ -67,11 +68,15 @@ CLI는 네트워크를 쓰지 않으므로 실제 현재 Wiki를 확인하지 �
 
 위833은 형식 예시이며 실제 관찰이 아니다. 읽은 값과 실제 근거로 교체한다. 없는 페이지는 `wiki_exists=false`, `wiki_revision_id=null`이다. page ID로 연결하므로 제목 이동을 신규 제품으로 만들지 않는다. 알려진 revision보다 오래된 관찰은 거부한다.
 
+실제로 identity도 관찰했다면 observation에 `observed_identity`와 RFC3339 `observed_at`을 함께 넣는다. identity 객체에는 manufacturer/model/variant/hardware_revision/model_number 다섯 키를 모두 넣고 모르는 값은 null로 둔다. 기존 inventory 값을 현재 관찰값으로 복사하지 않는다. observation의 evidence_refs에는 실제 조회 근거 URL을 넣는다. 이는 `WEB_REPORTED` 관찰 기록이며 제조사 사실 검증 완료를 뜻하지 않는다.
+
 ```sh
 .venv/bin/python -m app.cli.product_quality_audit observe --file /tmp/current-observations.json --expected-head <head>
 ```
 
 변경은 이전 결과를 지우지 않고 현재 체크를 NOT_VERIFIED, 구조를 null/RECHECK_REQUIRED로 바꾼다. 같은 배치의 claim을 해제하고 미완료 작업을 재개 가능하게 돌린다. 해당 배치를 다시 start한다. 사라진 제품은 HELD로 보존하며 자동 삭제/재생성하지 않는다.
+
+제목/revision/존재가 바뀌면 이전 `observed_identity`도 현재값으로 재사용하지 않는다. 새 관찰에 identity가 없으면 null로 비우고 이전 관찰·결과는 이벤트에 남긴다. 같은 revision이라도 서로 다른 identity를 관찰하면 재검증을 요구한다. `initial_identity`와 기존 Product ID/게시 이력은 그대로 유지한다.
 
 Web은 제품별 결과를 `{"results":[<result>, ...]}` 형식으로 만든다. result.schema.json의 필수 정보는 다음과 같다.
 
@@ -81,6 +86,21 @@ Web은 제품별 결과를 `{"results":[<result>, ...]}` 형식으로 만든다.
 - evidence: evidence_id/kind/실제 HTTP(S) URL/locator/checked_at/scope. 토큰·쿠키·자격증명 URL 금지. 기존 정적 ID 근거를 제조사 사실 검증으로 재사용하지 않는다.
 - review_status=COMPLETED/HELD/FAILED/NEEDS_USER_INPUT. priority는 미해결 findings의 최고 심각도이며, 미조사는 UNASSESSED, 조사 완료·문제 없음은 null이다.
 - findings: 식별자·심각도·내용·증거·OPEN/RESOLVED. questions: 원래 질문·OPEN/ANSWERED·사용자 답·user_decision 근거. 같은 revision에서 retry할 때 열린 문제/질문을 삭제해 완료할 수 없다.
+
+`COMPLETED`에는 `latest_wiki_read`가 필수다. Web이 결과 확정 직전에 revision을 지정하지 않은 최신 페이지 조회를 수행하고 다음을 기록한다.
+
+| 필드 | 규칙 |
+|---|---|
+| lookup_kind | `LATEST_PAGE_QUERY`. 과거 revision만 조회한 것은 해당하지 않는다. |
+| page_id / wiki_title / wiki_revision_id | 실제 응답 값이며 결과 및 현재 큐와 일치해야 한다. |
+| wiki_exists | true |
+| checked_at | 실제 조회 시각. timezone을 포함한 RFC3339이며 결과 checked_at보다 늦을 수 없다. |
+| evidence_ref | evidence의 `wiki_snapshot` 항목 ID. 두 checked_at은 같은 시각이어야 한다. locator/scope에는 사용한 조회 도구·최신 조회 방식·응답의 page ID/revision 위치를 기록한다. |
+| observed_identity | 선택 사항. 실제 관찰한 다섯 identity 키를 넣으면 현재 관찰값으로 저장한다. 미관찰 값은 null이며 초기값을 대신 쓰지 않는다. |
+
+근거 URL은 해당 조회에서 확인한 페이지/스냅샷을 가리킨다. oldid 링크는 응답 보존용으로 쓸 수 있지만 링크만으로 최신 조회를 증명하지 못한다. Web은 최신 조회 후 결과 확정 사이 변경 여부를 확인하고 바뀌었으면 observe와 재검증을 수행한다. HELD/FAILED/NEEDS_USER_INPUT은 이 기록 없이 남길 수 있으며 완료 건수에 포함하지 않는다. 어떤 상태라도 latest_wiki_read를 제공했다면 동일한 연결·시각 검사를 받는다.
+
+검증기는 기록의 필수 여부·연결·시각 순서만 확인한다. Web이 실제 조회했는지, 서버가 현재도 같은 revision인지, 기록이 참인지는 오프라인에서 확인할 수 없다. 조회 당시 최신이었다는 판단은 Web 담당자의 책임이며 완료를 영구적인 최신 상태 보장으로 해석하지 않는다.
 
 ```sh
 .venv/bin/python -m app.cli.product_quality_audit import-results --file /tmp/B001-results.json --expected-head <head>
@@ -121,7 +141,7 @@ Issue #62에는 commit/PR 링크, 배치·제품별 완료/보류/실패 수, �
 
 ## 검증 및 인계
 
-신규53개 및 전체 백엔드1,725 passed / 1 skipped, Ruff·포맷·Product projection·schema meta 검사를 통과했다. 상세 범위/한계는 [검증 보고서](validation.md)와 [검증 JSON](validation.json)에 있다. 실제 품질 검증은 여전히0/312다.
+신규71개 및 전체 백엔드1,743 passed / 1 skipped, Ruff·포맷·Product projection·schema meta 검사를 통과했다. 상세 범위/한계는 [검증 보고서](validation.md)와 [검증 JSON](validation.json)에 있다. 실제 품질 검증은 여전히0/312다.
 
 ```sh
 cd backend

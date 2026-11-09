@@ -10,7 +10,7 @@ import pytest
 from jsonschema.exceptions import ValidationError
 
 from app.audits import quality_workflow as w
-from app.audits.quality_schema import CHECKS
+from app.audits.quality_schema import CHECKS, IDENTITY_FIELDS
 from app.cli.product_quality_audit import main
 from app.core.config import settings
 
@@ -79,6 +79,16 @@ def result_for(root, index=0, *, rid="fixture-result", status="COMPLETED"):
         "priority": None if status == "COMPLETED" else "UNASSESSED",
         "summary": "Synthetic fixture only",
         "projection_valid": True,
+        "latest_wiki_read": {
+            "lookup_kind": "LATEST_PAGE_QUERY",
+            "page_id": item["page_id"],
+            "wiki_title": item["wiki_title"],
+            "wiki_revision_id": item["wiki_revision_id"],
+            "wiki_exists": True,
+            "checked_at": "2026-11-09T00:00:00Z",
+            "evidence_ref": "wiki",
+            "observed_identity": {key: None for key in IDENTITY_FIELDS},
+        },
         "checks": checks,
         "evidence": evidence,
         "findings": [],
@@ -257,9 +267,12 @@ def test_revision_change_invalidates_current_results_and_preserves_immutable_his
 
 def test_title_change_and_missing_page_are_explicit_rechecks_not_removals(root):
     start(root)
+    submit(root, result_for(root))
+    assert w.status(root)[0]["items"][0]["observed_identity"] is not None
     pid = observation(root)["page_id"]
     action(root, "OBSERVE", {"observations": [observation(root, wiki_title="fixture rename")]})
     assert w.status(root)[0]["items"][0]["review_status"] == "RECHECK_REQUIRED"
+    assert w.status(root)[0]["items"][0]["observed_identity"] is None
     action(
         root,
         "OBSERVE",
@@ -271,6 +284,126 @@ def test_title_change_and_missing_page_are_explicit_rechecks_not_removals(root):
         and item["review_status"] == "HELD"
         and len(w.status(root)[0]["items"]) == 3
     )
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "missing",
+        "page_id",
+        "wiki_title",
+        "wiki_revision_id",
+        "historical_query",
+        "missing_page",
+        "unknown_evidence",
+        "wrong_kind",
+        "time_mismatch",
+        "future_read",
+        "invalid_time",
+    ],
+)
+def test_completed_requires_bound_latest_web_read_atomically(root, fault):
+    start(root)
+    good = result_for(root, rid="valid")
+    bad = result_for(root, 1, rid="invalid")
+    latest = bad["latest_wiki_read"]
+    if fault == "missing":
+        del bad["latest_wiki_read"]
+    elif fault in {"page_id", "wiki_revision_id"}:
+        latest[fault] += 1
+    elif fault == "wiki_title":
+        latest["wiki_title"] = "Different page"
+    elif fault == "historical_query":
+        latest["lookup_kind"] = "PINNED_REVISION_QUERY"
+    elif fault == "missing_page":
+        latest["wiki_exists"] = False
+    elif fault == "unknown_evidence":
+        latest["evidence_ref"] = "missing"
+    elif fault == "wrong_kind":
+        latest["evidence_ref"] = "spec"
+    elif fault == "time_mismatch":
+        latest["checked_at"] = "2026-11-08T23:59:59Z"
+    elif fault == "future_read":
+        latest["checked_at"] = bad["evidence"][2]["checked_at"] = "2026-11-09T00:00:01Z"
+    else:
+        latest["checked_at"] = "2026-11-09"
+    before = w.status(root)
+    with pytest.raises((ValueError, ValidationError)):
+        submit(root, good, bad)
+    assert w.status(root) == before
+    assert len(list((root / "events").glob("*.json"))) == 1
+
+
+def test_incomplete_review_can_omit_latest_read_without_claiming_completion(root):
+    start(root)
+    held = result_for(root, status="HELD")
+    del held["latest_wiki_read"]
+    submit(root, held)
+    assert w.status(root)[1]["verified_products"] == 0
+
+
+def test_initial_and_web_identity_are_separate_and_revision_scoped(root):
+    initial = copy.deepcopy(w.status(root)[0]["items"][0]["initial_identity"])
+    assert w.status(root)[0]["items"][0]["observed_identity"] is None
+    start(root)
+    result = result_for(root)
+    values = {key: None for key in IDENTITY_FIELDS}
+    values.update(manufacturer="Fixture maker", model="Observed fixture", variant="Blue")
+    result["latest_wiki_read"]["observed_identity"] = values
+    submit(root, result)
+    item = w.status(root)[0]["items"][0]
+    assert item["identity_fields_scope"] == "INITIAL_SNAPSHOT"
+    assert item["initial_identity"] == initial
+    assert item["model"] == initial["model"]
+    assert item["observed_identity"]["values"] == values
+    previous = copy.deepcopy(w.status(root)[2])
+    newer = observation(root, wiki_revision_id=item["wiki_revision_id"] + 1)
+    action(root, "OBSERVE", {"observations": [newer]})
+    assert w.status(root)[0]["items"][0]["observed_identity"] is None
+    observed = observation(root, observed_identity=values, observed_at="2026-11-09T00:01:00Z")
+    action(root, "OBSERVE", {"observations": [observed]})
+    item = w.status(root)[0]["items"][0]
+    assert item["initial_identity"] == initial
+    assert item["observed_identity"]["values"] == values
+    assert item["observed_identity"]["wiki_revision_id"] == newer["wiki_revision_id"]
+    assert item["observed_identity"]["evidence_level"] == "WEB_REPORTED"
+    assert item["identity_verification_status"] == "NOT_VERIFIED"
+    assert w.status(root)[2] == previous
+
+
+def test_same_revision_identity_change_requires_review_and_keeps_old_result(root):
+    start(root)
+    completed = result_for(root)
+    submit(root, completed)
+    changed = observation(
+        root,
+        observed_identity={key: "Changed fixture" for key in IDENTITY_FIELDS},
+        observed_at="2026-11-09T00:01:00Z",
+    )
+    progress = action(root, "OBSERVE", {"observations": [changed]})
+    assert progress["verified_products"] == 0
+    item = w.status(root)[0]["items"][0]
+    assert item["recheck_reason"] == "WEB_OBSERVED_IDENTITY_CHANGED"
+    assert item["result_history"] == [completed["result_id"]]
+    assert w.status(root)[2][completed["result_id"]] == completed
+
+
+@pytest.mark.parametrize("fault", ["missing_time", "unknown_field", "blank", "missing_page"])
+def test_invalid_observed_identity_does_not_advance_checkpoint(root, fault):
+    values = {key: None for key in IDENTITY_FIELDS}
+    obs = observation(root, observed_identity=values, observed_at="2026-11-09T00:00:00Z")
+    if fault == "missing_time":
+        del obs["observed_at"]
+    elif fault == "unknown_field":
+        values["product_id"] = "must-not-create"
+    elif fault == "blank":
+        values["model"] = " "
+    else:
+        obs.update(wiki_exists=False, wiki_revision_id=None)
+    before = w.status(root)
+    with pytest.raises((ValueError, ValidationError)):
+        action(root, "OBSERVE", {"observations": [obs]})
+    assert w.status(root) == before
 
 
 @pytest.mark.parametrize(

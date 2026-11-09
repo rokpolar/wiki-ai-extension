@@ -1,0 +1,63 @@
+{
+  "kind": "sffwiki_product_quality_preparation_validation",
+  "checked_at": "2026-11-09T01:30:08.964156+00:00",
+  "scope": "repository working tree and isolated fixtures only",
+  "source_commit": "031392b649188c15fe25f27d055ec9572a79fb88",
+  "working_branch": "docs/product-quality-audit-phase2",
+  "prepared_products": 312,
+  "excluded_tests": 16,
+  "excluded_deleted_pages": 10,
+  "batches": 9,
+  "batch_sizes": [
+    35,
+    35,
+    35,
+    35,
+    35,
+    35,
+    34,
+    34,
+    34
+  ],
+  "static_identity_counts": {
+    "EMBEDDED_ID_ONLY": 6,
+    "HISTORICAL_CANONICAL_ALIAS_RESOLVED": 7,
+    "HISTORICAL_LEDGER_ONLY": 295,
+    "HISTORICAL_PUBLICATION_AND_EMBEDDED_ID": 3,
+    "NOT_VERIFIED": 1
+  },
+  "historical_known_ids": 305,
+  "recorded_canonical_migrations": 7,
+  "recorded_alias_edges": 9,
+  "new_tests": {
+    "passed": 53,
+    "failed": 0
+  },
+  "backend_tests": {
+    "passed": 1725,
+    "skipped": 1,
+    "failed": 0
+  },
+  "ruff_check": "PASS",
+  "ruff_format_check": "PASS",
+  "product_projection_contract": "PASS",
+  "schema_meta_validation": "PASS",
+  "inventory_reproducible_from_existing_sources": "PASS",
+  "web_batch_lists_match_progress": "PASS",
+  "checkpoint_events_in_real_queue": 0,
+  "actual_quality_verified_products": 0,
+  "live_services_accessed": false,
+  "manufacturer_research_performed": false,
+  "wiki_db_record_image_writes": 0,
+  "new_product_ids_issued": 0,
+  "deployment_or_restart": false,
+  "validated_code_sha256": {
+    "backend/app/audits/quality_identity.py": "7885004ca66f9d8bee3f0ff1e378c78ce2815d0069c5f7ce3fd9f9e23b81b07e",
+    "backend/app/audits/quality_schema.py": "480d04d4c5a0857ea555d4f94dc5c50065df928bd97fc9802147c5c29bad072a",
+    "backend/app/audits/quality_workflow.py": "115b8b152d81d2195176382d8da67800c97432cb282bbbb58165b28f01fbe891",
+    "backend/app/cli/product_quality_audit.py": "6ca41b49c8f1918a2de77a85a2fac481bfe1fa37a77798a8e6522653786649f7",
+    "backend/tests/test_quality_identity.py": "07e53ea86b5e76a06a5775ab211ad0e13c715ea25865deec080fbd35ece03036",
+    "backend/tests/test_quality_workflow.py": "0711f0f05c2506b3c92f6bcf454bd33b1f8c202c6337a525de079b20a3f934ce"
+  },
+  "ci": "See the final PR checks for the submitted commit; this report records local verification."
+}

@@ -34,11 +34,18 @@ def build_inventory(repo: Path, *, source_commit: str, generated_at: str) -> dic
         hashes[str(path.relative_to(repo))] = hashlib.sha256(raw).hexdigest()
     snapshot = inputs["inventory"]
     all_rows = snapshot["rows"]
+    if (
+        snapshot["total_pages"] != len(all_rows)
+        or Counter(r["status"] for r in all_rows) != snapshot["counts"]
+    ):
+        raise ValueError("Source inventory totals/status counts disagree")
     if len({r["page_id"] for r in all_rows}) != len(all_rows):
         raise ValueError("Duplicate inventory page IDs")
     rows = [r for r in all_rows if r["review_classification"] == "product_document"]
     tests = [r["page_id"] for r in all_rows if r["review_classification"] == "test_document"]
     deleted = [r["page_id"] for r in inputs["reconciliation"]["deletions"]]
+    if len(rows) + len(tests) != len(all_rows) or len(set(deleted)) != len(deleted):
+        raise ValueError("Unknown source classification or duplicate deleted IDs")
     if len(rows) != 312 or len(tests) != 16 or len(deleted) != 10:
         raise ValueError("Population differs from the reviewed 312/16/10 baseline")
     if set(deleted) & {r["page_id"] for r in rows} or not all(r["projection_valid"] for r in rows):
@@ -78,6 +85,13 @@ def build_inventory(repo: Path, *, source_commit: str, generated_at: str) -> dic
     ):
         raise ValueError("Canonical plan and recorded production execution disagree")
     backfill = {i["wiki_title"]: i for i in inputs["backfill_queue"]["items"]}
+    if (
+        len(backfill) != 14
+        or Counter(i["current_status"] for i in backfill.values())
+        != {"PUBLISHED": 3, "WIKI_UPDATED": 1, "DELETED": 10}
+        or not all(i["terminal"] and not i["automation_eligible"] for i in backfill.values())
+    ):
+        raise ValueError("Earlier Backfill queue is not the reviewed terminal 14-item corpus")
     published = {}
     for idx, item in enumerate(inputs["publications"]["published"]):
         guard = backfill[item["page_title"]]
@@ -185,6 +199,24 @@ def build_inventory(repo: Path, *, source_commit: str, generated_at: str) -> dic
         )
     if set(ledger) - {p["page_id"] for p in products}:
         raise ValueError("Historical ledger page absent from the product population")
+    links = {}
+    for product in products:
+        ids = {
+            product["embedded_product_id"],
+            product["known_product_id"],
+            product["canonical_product_id"],
+            *product["historical_alias_ids"],
+            *product["historical_record_ids"],
+        } - {None}
+        for product_id in ids:
+            links.setdefault(product_id, set()).add(product["page_id"])
+    shared = {key: sorted(value) for key, value in links.items() if len(value) > 1}
+    for product in products:
+        collisions = {key: value for key, value in shared.items() if product["page_id"] in value}
+        if collisions:
+            product["identity_status"] = "AMBIGUOUS"
+            product["historical_flags"].append("SHARED_ID_ACROSS_DISTINCT_PAGES")
+            product["shared_identity_links"] = collisions
     if alias_count != 9:
         raise ValueError("Recorded canonical alias count differs")
     return {

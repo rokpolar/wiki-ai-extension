@@ -102,6 +102,39 @@ def sources(tmp_path):
     return tmp_path
 
 
+def test_shared_existing_id_is_flagged_without_merging_or_issuing_an_id(sources):
+    path = sources / "docs/audits/infobox-backfill" / INPUTS["id_queue"]
+    data = json.loads(path.read_text())
+    shared = data["items"][0]["existing_product_id"]
+    data["items"][1]["existing_product_id"] = shared
+    path.write_text(json.dumps(data))
+    current = build(sources)
+    ambiguous = [p for p in current["products"] if p["identity_status"] == "AMBIGUOUS"]
+    assert len(ambiguous) == 2 and current["new_product_ids_issued"] == 0
+    assert all(shared in p["shared_identity_links"] for p in ambiguous)
+
+
+@pytest.mark.parametrize("fault", ["counts", "unknown_classification", "nonterminal_backfill"])
+def test_incomplete_population_and_nonterminal_previous_work_are_not_silently_accepted(
+    sources, fault
+):
+    key = "backfill_queue" if fault == "nonterminal_backfill" else "inventory"
+    path = sources / "docs/audits/infobox-backfill" / INPUTS[key]
+    data = json.loads(path.read_text())
+    if fault == "counts":
+        data["total_pages"] += 1
+    elif fault == "unknown_classification":
+        extra = {**data["rows"][0], "page_id": 999999, "review_classification": "unknown"}
+        data["rows"].append(extra)
+        data["total_pages"] += 1
+        data["counts"][extra["status"]] += 1
+    else:
+        data["items"][0]["terminal"] = False
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        build(sources)
+
+
 @pytest.mark.parametrize(
     "failure",
     [

@@ -6,7 +6,6 @@ import hashlib
 import secrets
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,8 +42,7 @@ def _csrf_key(request: Request) -> str:
 
 
 def _write_caller(request: Request, session: dict = Depends(require_approved_session)) -> Caller:
-    url = urlsplit(settings.MW_PUBLIC_URL or settings.PLUGIN_PUBLIC_URL)
-    expected = f"{url.scheme}://{url.netloc}"
+    expected = settings.web_public_url
     if (
         request.headers.get("origin") != expected
         or request.headers.get("sec-fetch-site") == "cross-site"

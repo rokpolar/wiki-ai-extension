@@ -3,6 +3,7 @@
 import pytest
 
 from app.api import mcp_drafts
+from app.core.config import settings
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import draft_management, draft_review, publication_store, store
@@ -108,6 +109,19 @@ def test_web_edit_preserves_original_and_requires_fresh_approval(review):
         == draft["draft_id"]
     )
     assert wiki.saved == []
+
+
+def test_review_writes_require_workspace_origin_when_wiki_uses_another_host(review, monkeypatch):
+    client, _, draft, headers = review
+    monkeypatch.setattr(settings, "WEB_PUBLIC_URL", "https://workspace.test")
+    url = f"/api/mcp-drafts/{draft['draft_id']}/edit"
+    body = edit_body(draft)
+    for origin in ("https://wiki.test", "https://workspace.test.attacker.invalid"):
+        response = client.post(url, json=body, headers={**headers, "Origin": origin})
+        assert response.status_code == 403
+    response = client.post(url, json=body, headers={**headers, "Origin": "https://workspace.test"})
+    assert response.status_code == 200, response.text
+    assert store.get_draft(response.json()["draft_id"], "alice")["wikitext"] == body["wikitext"]
 
 
 @pytest.mark.parametrize("path", ["edit", "render"])

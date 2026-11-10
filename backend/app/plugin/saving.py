@@ -80,9 +80,12 @@ def save_draft(
     if patches is not None and (mode != "edit" or full_wikitext.strip()):
         raise ValueError("patches requires mode=edit and cannot be combined with full_wikitext")
     if mode == "new":
-        template = _allowed_template(template_name or (parent["template_name"] if parent else ""))
-        templatedata = get_template_data(template)
-        image_param = find_representative_image_param(templatedata)
+        selected_template = template_name or (parent["template_name"] if parent else "")
+        # Existing full-text document drafts can have no infobox template.
+        if selected_template or not (parent and full_wikitext.strip()):
+            template = _allowed_template(selected_template)
+            templatedata = get_template_data(template)
+            image_param = find_representative_image_param(templatedata)
         clean_fields = filter_ai_fields(fields or {}, templatedata)
         wikitext = (
             full_wikitext
@@ -90,7 +93,7 @@ def save_draft(
             else generate_wikitext(template, clean_fields, body_wikitext.strip())
         )
         if parent and full_wikitext.strip():
-            fields = current_infobox(wikitext, template)
+            fields = current_infobox(wikitext, template) if template else None
         base_text = ""
         base_revision = None
     else:

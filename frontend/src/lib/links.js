@@ -2,5 +2,6 @@
 
 import { appUrl } from "./api.js";
 
-export const WIKI_HOME = `${window.location.origin}/`;
+const wikiOrigin = globalThis.WIKI_PUBLIC_URL;
+export const WIKI_HOME = `${wikiOrigin?.startsWith("http") ? new URL(wikiOrigin).origin : window.location.origin}/`;
 export const LOGO_URL = appUrl("/static/logo-icon.png");

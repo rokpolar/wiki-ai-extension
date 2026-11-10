@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,13 +27,19 @@ router = APIRouter(include_in_schema=False)
 
 
 @lru_cache(maxsize=1)
-def _render_index(mtime: float, base: str) -> str:
-    return UI_INDEX.read_text(encoding="utf-8").replace(BASE_PLACEHOLDER, base)
+def _render_index(mtime: float, wiki_origin: str) -> str:
+    # Keep the committed frontend build usable while serving only root paths.
+    wiki_json = json.dumps(wiki_origin, ensure_ascii=False).replace("<", "\\u003c")
+    return (
+        UI_INDEX.read_text(encoding="utf-8")
+        .replace(BASE_PLACEHOLDER, "")
+        .replace('"{{WIKI_PUBLIC_URL}}"', wiki_json)
+    )
 
 
 def index_response() -> HTMLResponse:
-    """베이스 경로를 채운 index.html. 배포 때 바뀌므로 브라우저가 매번 재검증하게 한다."""
-    html = _render_index(UI_INDEX.stat().st_mtime, settings.ai_extension_base_path)
+    """Serve the root-mounted workspace and revalidate its index after deployment."""
+    html = _render_index(UI_INDEX.stat().st_mtime, settings.MW_PUBLIC_URL)
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
@@ -42,9 +49,7 @@ for _path in SPA_ROUTES:
 
 def archived_screen():
     return HTMLResponse(
-        '<h1>이 기능은 보관되었습니다.</h1><p>웹 AI 작성 기능은 더 이상 실행되지 않습니다.</p><a href="'
-        + settings.ai_extension_base_path
-        + '/mcp-drafts">MCP 초안 관리</a>',
+        '<h1>이 기능은 보관되었습니다.</h1><p>웹 AI 작성 기능은 더 이상 실행되지 않습니다.</p><a href="/mcp-drafts">MCP 초안 관리</a>',
         status_code=410,
     )
 

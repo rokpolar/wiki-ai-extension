@@ -26,7 +26,7 @@ SFF 적합성은 판정하지 않는다. 웹 게시 준비도 같은 기준으�
 1. `get_wiki_draft`로 원문, Diff 대상, 저장된 검증과 `publish_readiness`를 조회한다.
 2. 구형 정책이면 `revalidate_wiki_draft(draft_id, expected_content_hash, idempotency_key)`로 원문을 보존한 새 버전을 만든다. 검토 증거는 같은 원문과 Record에만 이어진다.
 3. `publish_wiki_draft`는 지원되는 MCP elicitation 응답을 사용한다. 모델이 입력하는 승인 Boolean이나 토큰은 받지 않는다.
-4. 승인 채널이 없으면 `approval_required`, `approval_url`, `approval_fallback_reason`을 반환한다. SFFWiki의 `/ai-extension/mcp-drafts`에서 같은 계정으로 로그인하고 원문과 Diff를 확인한다.
+4. 승인 채널이 없으면 `approval_required`, `approval_url`, `approval_fallback_reason`을 반환한다. `WEB_PUBLIC_URL` 호스트의 `/mcp-drafts`에서 같은 위키 계정으로 로그인하고 원문과 Diff를 확인한다.
 5. 웹의 ‘문서 승인’은 15분 동안 유효한 서버 승인만 기록한다. 별도 게시 버튼 또는 같은 Draft/hash의 MCP 재시도로 게시한다.
 6. 모든 승인 경로가 비활성화되면 `approval_unavailable`과 전체 위키텍스트 및 MediaWiki 편집 URL을 제공한다. 기존 직접 생성·수정 도구를 승인 우회 경로로 사용하지 않는다.
 
@@ -86,7 +86,7 @@ Compose 프로젝트 `wiki_ai_extension`과 기존 볼륨을 재사용하고 `PL
 
 ## 웹에서 위키 화면으로 검토·수정
 
-`/ai-extension/mcp-drafts`에서 초안을 열면 위키텍스트 편집기와 SFFWiki의 실제
+작업실의 `/mcp-drafts`에서 초안을 열면 위키텍스트 편집기와 SFFWiki의 실제
 `action=parse` 결과가 나란히 표시된다. 작은 화면에서는 세로로 배치한다.
 인포박스·이미지·각주·분류와 Vector 2022 스타일을 사용하며, 스크립트·폼은 실행하지 않는
 sandbox iframe으로 앱과 분리한다. 외부 문서 링크는 새 탭에서, 각주는 미리보기 안에서 연다.

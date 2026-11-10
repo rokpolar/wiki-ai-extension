@@ -22,16 +22,7 @@ location = /oauth/wiki-login {
     proxy_cache off;
     add_header Cache-Control no-store always;
 }
-location = /ai-extension/api/auth/login {
-    client_max_body_size 16k;
-    proxy_pass http://127.0.0.1:49215/api/auth/login;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    add_header Referrer-Policy no-referrer always;
-    add_header Cache-Control no-store always;
-}
+# The browser workspace has its own root-mounted host; see nginx-workspace.conf.example.
 # Prevent nginx's /index.php/ prefix proxy from redirecting the script endpoint
 # to /index.php/?title=..., which MediaWiki treats as a different article path.
 # Keep the original URI and query, including title, action and oldid.

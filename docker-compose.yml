@@ -34,7 +34,7 @@ services:
     <<: *backend
     container_name: ai_extension_api
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
-    # 로컬호스트에만 바인딩. 외부 접근은 호스트 nginx 리버스 프록시(/ai-extension/)를 거친다
+    # 로컬호스트에만 바인딩. 외부 접근은 작업실 호스트의 nginx 프록시를 거친다
     ports:
       - "127.0.0.1:49215:8000"
     volumes:

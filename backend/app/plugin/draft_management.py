@@ -18,16 +18,10 @@ from app.products.record import normalize_record
 
 
 def management_url(draft_id: str, approval_request_id: str = "") -> str:
-    origin = (settings.MW_PUBLIC_URL or settings.PLUGIN_PUBLIC_URL).rstrip("/")
-    # MW_PUBLIC_URL may include a MediaWiki script path; the app base is absolute.
-    from urllib.parse import urlsplit
-
-    parsed = urlsplit(origin)
-    origin = f"{parsed.scheme}://{parsed.netloc}"
     query = {"draft_id": draft_id}
     if approval_request_id:
         query["approval_request_id"] = approval_request_id
-    return f"{origin}{settings.ai_extension_base_path}/mcp-drafts?{urlencode(query)}"
+    return f"{settings.web_public_url}/mcp-drafts?{urlencode(query)}"
 
 
 def require_draft(principal: DraftPrincipal, draft_id: str) -> dict:

@@ -183,12 +183,12 @@ def set_session_cookie(response: Response, sid: str) -> None:
         httponly=True,
         samesite="lax",
         secure=settings.cookie_secure,
-        path=settings.cookie_path,
+        path="/",
     )
 
 
 def clear_session_cookie(response: Response) -> None:
-    response.delete_cookie(key=COOKIE_NAME, path=settings.cookie_path, samesite="lax")
+    response.delete_cookie(key=COOKIE_NAME, path="/", samesite="lax")
 
 
 def wiki_cookies_from_browser(request_cookies: dict) -> dict:

@@ -21,7 +21,13 @@ OpenSearch는 기본적으로 `docker exec opensearch curl`로 컨테이너 내�
 
 필터 갱신은 loopback의 `POST /api/refresh`에만 보냅니다. 보호된 operations.conf의 `FILTER_REFRESH_TOKEN`을 필터 backend `.env`와 일치시키세요. `filter-refresh.sh`는 권한 0600 임시 curl 설정 파일로 Bearer 토큰을 전달하므로 argv·로그에 토큰을 넣지 않습니다. 일부 그룹 실패 또는 완료 수 불일치는 exit 1입니다. 기존 분당 cron과 서버 측 갱신 제한은 유지합니다.
 
-`nginx-main-routes.conf.example`은 기존 위키 server 블록 안에 넣을 경로 예시입니다. 공개 필터 refresh를 차단하고 일반 로그인 본문을 16KiB로 제한합니다. 전용 MCP 호스트에는 `nginx-chatgpt-plugin.conf.example`의 OAuth 로그인 16KiB 제한과 스트리밍 프록시 설정을 적용합니다. 실제 nginx 설정 검사·서비스 reload·배포는 별도 운영 작업입니다.
+`nginx-main-routes.conf.example`은 기존 위키 server 블록 안에 넣을 경로 예시입니다. 공개 필터 refresh를 차단하고 OAuth 로그인 본문을 16KiB로 제한합니다. 전용 MCP 호스트에는 `nginx-chatgpt-plugin.conf.example`의 OAuth 로그인 제한과 스트리밍 프록시 설정을 적용합니다.
+
+브라우저 작업실은 별도 호스트의 루트에서 운영합니다. `WEB_PUBLIC_URL`을 공개 origin(예: `https://workspace.example.com`)으로 설정하고, `nginx-workspace.conf.example`의 호스트와 인증서 경로를 같은 값으로 교체합니다. DNS 레코드와 해당 호스트의 TLS 인증서를 준비한 뒤 `nginx -t`를 통과하면 프록시를 reload합니다. 이전 `AI_EXTENSION_BASE_PATH` 설정은 제거합니다. 위키의 `MW_PUBLIC_URL`과 MCP의 `PLUGIN_PUBLIC_URL`은 각 서비스의 실제 주소를 유지합니다.
+
+작업실 프록시는 `/api/auth/login` 본문을 16KiB로 제한하고 API 응답을 캐시하지 않습니다. 세션·웹 로그인 CSRF 쿠키의 경로는 `/`이며, 로그인 Origin 검사와 초안 관리 링크는 `WEB_PUBLIC_URL`을 사용합니다. 이전 호스트의 `/ai-extension` 경로 프록시와 정확한 로그인 경로 예외는 전환 시 함께 제거합니다. 프런트엔드에는 실제 위키 주소만 주입하여 작업실 호스트에서도 위키로 돌아가는 링크를 유지합니다.
+
+전환 후 새 호스트의 `/login`, `/mcp-drafts`, `/api/auth/csrf`, 로그인 Origin 검사, 쿠키 경로와 초안 관리 링크를 확인합니다. 실제 nginx 설정 검사·서비스 reload·배포는 별도 운영 작업입니다.
 
 같은 예시의 `location = /index.php`는 기존 `/index.php/` prefix 프록시의 자동 슬래시 redirect를 막습니다. 위키 upstream 이름은 운영 설정에 맞추고, `proxy_pass`에 URI를 덧붙이지 않아 `title`, `action`, `oldid` 쿼리를 그대로 전달합니다. 적용 후 한글·공백·괄호·이름공간과 지정 revision 링크를 확인합니다.
 

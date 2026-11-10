@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: backend-lint
+        name: Backend lint, format and import layers
+        entry: make lint
+        language: system
+        files: ^(backend/.*\.py|backend/\.importlinter|backend/pyproject\.toml|scripts/regenerate-mcp-contracts\.py|Makefile)$
+        pass_filenames: false
+      - id: backend-contracts
+        name: MCP contracts and product projection
+        entry: make contracts
+        language: system
+        files: ^(backend/|scripts/|shared/|filter-extension/backend/app/products/)
+        pass_filenames: false

@@ -4,3 +4,6 @@ httpx==0.28.1
 fakeredis==2.21.0
 ruff==0.6.9
 pip-audit==2.10.1
+pytest-cov==7.1.0
+import-linter==2.16
+pre-commit==4.7.0

@@ -1,13 +1,10 @@
 """Public contracts and active/archive boundaries for the MCP cleanup."""
 
 import asyncio
-import hashlib
-import json
 import multiprocessing
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
 
 import pytest
 from mcp.server import MCPServer
@@ -18,27 +15,17 @@ from app.plugin import draft_listing, publication_store, store, tools
 from app.sources import product
 from app.storage import pipeline
 from app.storage.admin_logs import append_admin_log
+from tests import contract_snapshots
 from tests.test_draft_listing import copy_draft
 from tests.test_draft_publication import PRINCIPAL, approved, prepared
 from tests.test_plugin import _stub_tool_auth
 
 
 def test_live_mcp_contracts_match_reviewed_snapshot():
-    mcp = MCPServer("contracts")
-    tools.register_tools(mcp)
-    expected = json.loads((Path(__file__).parent / "fixtures/mcp_contracts.json").read_text())
-    actual = {}
-    for name, tool in mcp._tool_manager._tools.items():
-        payload = {
-            "description": tool.description,
-            "parameters": tool.parameters,
-            "annotations": tool.annotations.model_dump() if tool.annotations else None,
-        }
-        actual[name] = hashlib.sha256(
-            json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
-        ).hexdigest()
-    assert actual == expected
-    assert {tool.name for tool in asyncio.run(mcp.list_tools())} == set(expected)
+    expected = contract_snapshots.stored("mcp_contracts.json")
+    assert contract_snapshots.compute("mcp_contracts.json") == expected
+    server, _ = contract_snapshots.registered_tools()
+    assert {tool.name for tool in asyncio.run(server.list_tools())} == set(expected)
 
 
 def test_registered_compatibility_creation_keeps_event_loop_responsive(monkeypatch):

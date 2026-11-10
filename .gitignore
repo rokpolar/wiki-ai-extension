@@ -11,6 +11,12 @@ backend/celerybeat-schedule.*
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+coverage.json
+htmlcov/
+.import_linter_cache/
 .venv/
 venv/
 backend/.venv/

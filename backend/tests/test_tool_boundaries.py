@@ -1,12 +1,9 @@
 """Tool overlap regressions on isolated records, drafts and Work ledgers."""
 
 import asyncio
-import hashlib
 import json
-from pathlib import Path
 
 import pytest
-from mcp.server import MCPServer
 from mcp.server.elicitation import AcceptedElicitation
 from mcp.shared.exceptions import NoBackChannelError
 
@@ -15,6 +12,7 @@ from app.core.config import settings
 from app.plugin import photo_flow, publication, store, tools
 from app.products.record import normalize_record
 from app.products.template_map import map_product_to_template
+from tests import contract_snapshots
 from tests.publication_helpers import record_publication
 from tests.test_draft_listing import copy_draft
 from tests.test_draft_publication import prepared
@@ -234,20 +232,8 @@ def test_source_mapping_uses_central_category_parameters(category, field, value,
 
 
 def test_live_tool_inputs_annotations_and_file_metadata_remain_compatible():
-    mcp = MCPServer("stable-input-contracts")
-    tools.register_tools(mcp)
-    actual = {}
-    for name, tool in mcp._tool_manager._tools.items():
-        payload = {
-            "parameters": tool.parameters,
-            "annotations": tool.annotations.model_dump() if tool.annotations else None,
-            "meta": tool.meta,
-        }
-        actual[name] = hashlib.sha256(
-            json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
-        ).hexdigest()
-    expected = json.loads((Path(__file__).parent / "fixtures/mcp_input_contracts.json").read_text())
-    assert actual == expected
+    expected = contract_snapshots.stored("mcp_input_contracts.json")
+    assert contract_snapshots.compute("mcp_input_contracts.json") == expected
 
 
 def test_raw_gpu_power_never_invents_measurement_basis_and_keeps_extra_dimensions():

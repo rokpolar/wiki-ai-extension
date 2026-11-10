@@ -38,7 +38,7 @@ fi
 "${OPS_DIR}/install-release-path.sh"
 
 log "Installing health-check + MediaWiki cron"
-chmod 755 "${OPS_DIR}/health-check.sh" "${OPS_DIR}/ollama-warm.sh" "${OPS_DIR}/mariadb-warm.sh" "${OPS_DIR}/redis-warm.sh"
+chmod 755 "${OPS_DIR}/health-check.sh" "${OPS_DIR}/mariadb-warm.sh" "${OPS_DIR}/redis-warm.sh"
 ops_install_schedule "${OPS_DIR}/sffwiki-health.cron" /etc/cron.d/sffwiki-health
 ops_install_schedule "${OPS_DIR}/sffwiki-mediawiki.cron" /etc/cron.d/sffwiki-mediawiki
 touch /var/log/sffwiki-health.log
@@ -79,14 +79,10 @@ ops_install_schedule "${BACKUP_DIR}/systemd/daily-backup.timer" /etc/systemd/sys
 
 log "Installing optional utilization systemd units"
 install -m 644 "${OPS_DIR}/systemd/sffwiki-utilization.service" /etc/systemd/system/sffwiki-utilization.service
-install -m 644 "${OPS_DIR}/systemd/ollama-warm.service" /etc/systemd/system/ollama-warm.service
-install -m 644 "${OPS_DIR}/systemd/ollama-warm-refresh.service" /etc/systemd/system/ollama-warm-refresh.service
-ops_install_schedule "${OPS_DIR}/systemd/ollama-warm-refresh.timer" /etc/systemd/system/ollama-warm-refresh.timer
 
 systemctl daemon-reload
 ops_verify_service_command daily-backup.service "${SFFWIKI_CURRENT_RELEASE}/backup/scripts/daily-backup.sh"
 systemctl enable --now daily-backup.timer
-systemctl disable --now ollama-warm-refresh.timer 2>/dev/null || true
 
 if [[ "${STRESS_CPU_WORKERS:-0}" -gt 0 ]]; then
   systemctl enable --now sffwiki-utilization.service
@@ -117,7 +113,7 @@ for _ in $(seq 1 30); do
 done
 
 log "Cleaning artificial Redis warm keys"
-chmod +x "${OPS_DIR}/redis-cleanup.sh" "${OPS_DIR}/ollama-unload.sh"
+chmod +x "${OPS_DIR}/redis-cleanup.sh"
 "${OPS_DIR}/redis-cleanup.sh" || true
 
 log "Warming MariaDB buffer pool"
@@ -128,24 +124,9 @@ if [[ -n "${REDIS_WARM_MB:-0}" && "${REDIS_WARM_MB}" -gt 0 ]]; then
   REDIS_WARM_MB="${REDIS_WARM_MB}" "${OPS_DIR}/redis-warm.sh" || true
 fi
 
-if [[ -n "${OLLAMA_WARM_MODEL:-}" ]]; then
-  log "Loading Ollama warm model (${OLLAMA_WARM_MODEL})"
-  systemctl enable --now ollama-warm.service
-  systemctl restart ollama-warm.service || true
-else
-  log "Unloading Ollama models (RAM reserved for wiki)"
-  systemctl disable --now ollama-warm.service 2>/dev/null || true
-  "${OPS_DIR}/ollama-unload.sh" || true
-fi
-
 log "Done. Lean wiki profile from ${TARGET_FILE}:"
 log "  OpenSearch heap:     ${OPENSEARCH_HEAP}"
 log "  MariaDB buffer pool: ${MARIADB_BUFFER_POOL}"
-if [[ -n "${OLLAMA_WARM_MODEL:-}" ]]; then
-  log "  Ollama warm model:   ${OLLAMA_WARM_MODEL}"
-else
-  log "  Ollama warm model:   (disabled)"
-fi
 if [[ "${STRESS_CPU_WORKERS:-0}" -gt 0 ]]; then
   log "  CPU stress:          ${STRESS_CPU_WORKERS} workers @ ${STRESS_CPU_LOAD}%"
 else

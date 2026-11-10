@@ -1,8 +1,0 @@
-[Unit]
-Description=Refresh Ollama warm model
-After=ollama.service
-
-[Service]
-Type=oneshot
-EnvironmentFile=-/opt/sffwiki/current/ops/utilization-target.conf
-ExecStart=/opt/sffwiki/current/ops/ollama-warm.sh

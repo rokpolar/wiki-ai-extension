@@ -340,7 +340,7 @@ CPU 전력의 위키 칸은 `TDP`만 둔다. PBP와 MTP용 새 매개변수는 �
 
 ChatGPT Web, Work/Codex, Page Forms로 저장되는 후보는 서버의 `canonical_param`을 지난다. MediaWiki 일반 편집창에서 저장한 원문은 그 순간 서버 파서를 거치지 않는다. 다음 읽기나 Dry Run에서 형식 차이만 있으면 고칠 수 있고, 의미가 불명확하면 원문을 유지한다. 틀이 위키텍스트를 저장 시점에 스스로 다시 쓰지는 않는다.
 
-TemplateData와 Page Forms 생성 결과는 위키에 자동으로 설치하지 않는다. `templatedata_wikitext()`와 `install_native_wiki.py`가 설치 초안을 만들고, 틀 편집 권한이 있는 적용과 API 재조회는 별도 승인 뒤에 한다.
+TemplateData 제안은 `get_templatedata_proposal`로 확인한다. 틀 편집 권한을 확인한 뒤 별도 승인으로 적용하고 API를 다시 조회한다.
 
 ## 입력과 표시
 

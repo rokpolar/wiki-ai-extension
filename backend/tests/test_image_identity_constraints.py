@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.plugin.image_evaluation import advisory_evidence, evaluate_candidate
+from app.plugin.image_evaluation import evaluate_candidate
 from app.plugin.photo_acquisition import judge_product_match
 from app.plugin.photo_extract import extract_image_candidates
 
@@ -58,16 +58,7 @@ def test_shared_series_image_requires_review_instead_of_blanket_rejection():
 
 
 def test_ai_and_scores_never_grant_approval():
-    class Provider:
-        def analyze(self, **kwargs):
-            return {
-                "match_status": "verified",
-                "rights_status": "verified",
-                "observations": ["label SF750"],
-            }
-
-    evidence = advisory_evidence(Provider(), image_sha256="a" * 64, identity={}, evidence={})
-    assert "match_status" not in evidence
+    evidence = {"evidence_origin": "ai", "observations": ["label SF750"]}
     assert (
         judge_product_match({"model_number": "SF750"}, {**evidence, "models": ["SF750"]})[
             "match_status"

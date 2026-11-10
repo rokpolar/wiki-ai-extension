@@ -2,11 +2,11 @@
 
 import pytest
 
-from app.collection import queue
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import product_pipeline as pipeline
 from app.products import search
 from app.products.match import score_candidate
+from tests.collection_helpers import gallery_items
 from tests.test_policy_drafts import _fn
 from tests.test_product_pipeline import configure
 
@@ -73,7 +73,7 @@ def test_missing_or_non_cpu_identity_evidence_cannot_unblock_new_creation(monkey
     _cpu_search(monkeypatch, wiki, {"AMD Ryzen 7 7800X3D": body})
     result = _fn("prepare_product")("cpu", "AMD", "Ryzen 7 9700X", "no-identity-proof")
     assert not result["prepared"] and result["error_code"] == "product_match_unresolved"
-    assert not queue.list_items() and not wiki.saved
+    assert not gallery_items() and not wiki.saved
 
 
 def _cpu_search(monkeypatch, wiki, candidates, *, complete=True):
@@ -105,7 +105,7 @@ def test_unrecognized_cpu_families_report_unresolved_identity(monkeypatch, maker
     assert not result["prepared"] and result["error_code"] == "product_match_unresolved"
     match = result["matches"]["probable_matches"][0]
     assert match["distinct_cpu_model"] is False and not match["auto_edit_allowed"]
-    assert not queue.list_items() and not wiki.saved
+    assert not gallery_items() and not wiki.saved
 
 
 @pytest.mark.parametrize("model", ["Ryzen 7 9700X", "Ryzen 7 9800X3D"])
@@ -137,7 +137,7 @@ def test_distinct_candidate_does_not_override_incomplete_or_unresolved_search(
         category, "AMD", "Ryzen 7 9700X", "blocked-cpu", publication_intent="publish"
     )
     assert not result["prepared"] and result["error_code"] == "product_match_unresolved"
-    assert queue.list_items() == [] and wiki.saved == []
+    assert gallery_items() == [] and wiki.saved == []
 
 
 def test_existing_exact_cpu_target_takes_precedence_over_related_models(monkeypatch):

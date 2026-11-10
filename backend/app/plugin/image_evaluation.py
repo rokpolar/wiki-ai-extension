@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Protocol
 
 
 def normalized(value):
@@ -200,19 +199,3 @@ def evaluate_candidate(candidate):
         else 0
     )
     return round(score, 2)
-
-
-class ImageEvidenceProvider(Protocol):
-    """Optional local/remote model. Output is advisory and cannot supply verdicts."""
-
-    def analyze(self, *, image_sha256: str, identity: dict, evidence: dict) -> dict: ...
-
-
-def advisory_evidence(provider: ImageEvidenceProvider, **kwargs):
-    result = provider.analyze(**kwargs)
-    return {
-        "evidence_origin": "ai",
-        "observations": result.get("observations", []),
-        "provider": type(provider).__name__,
-        "image_sha256": kwargs["image_sha256"],
-    }

@@ -50,16 +50,6 @@ def _ensure_section_header(body: str) -> str:
     return f"== 개요 ==\n{body}"
 
 
-def _normalize_template_name(name: str) -> str:
-    """틀 이름을 비교용으로 정규화한다('틀:인물정보' → '인물정보')."""
-    n = str(name).strip()
-    for prefix in ("틀:", "Template:", "template:"):
-        if n.startswith(prefix):
-            n = n[len(prefix) :]
-            break
-    return n.strip().replace("_", " ").casefold()
-
-
 def list_templates(existing_wikitext: str) -> list[dict]:
     """본문 최상위 틀 호출 목록을 [{name, params{이름: 값}}] 형태로 반환한다."""
     code = mwparserfromhell.parse(existing_wikitext or "")
@@ -68,50 +58,6 @@ def list_templates(existing_wikitext: str) -> list[dict]:
         params = {str(p.name).strip(): str(p.value).strip() for p in tpl.params}
         result.append({"name": str(tpl.name).strip(), "params": params})
     return result
-
-
-def _set_param_value(param, new_value: str) -> None:
-    """기존 파라미터의 후행 공백(줄바꿈)을 보존하며 값을 설정한다."""
-    original = str(param.value)
-    trailing = original[len(original.rstrip()) :]
-    param.value = new_value + trailing
-
-
-def set_infobox_params(
-    existing_wikitext: str,
-    template_name: str,
-    new_fields: dict,
-    *,
-    overwrite: bool = False,
-) -> tuple[str, list[str]]:
-    """대상 틀의 파라미터를 new_fields 값으로 설정한다.
-
-    overwrite=False이면 값이 이미 있는 파라미터는 건드리지 않는다.
-    """
-    if not new_fields:
-        return existing_wikitext, []
-
-    code = mwparserfromhell.parse(existing_wikitext or "")
-    target = _normalize_template_name(template_name)
-    updated: list[str] = []
-
-    for tpl in code.filter_templates(recursive=False):
-        if _normalize_template_name(str(tpl.name)) != target:
-            continue
-        for key, value in new_fields.items():
-            if value is None or not str(value).strip():
-                continue
-            clean_value = strip_markdown_artifacts(str(value)).strip()
-            if tpl.has(key):
-                if not overwrite and str(tpl.get(key).value).strip():
-                    continue
-                _set_param_value(tpl.get(key), clean_value)
-            else:
-                tpl.add(key, clean_value)
-            updated.append(key)
-        break
-
-    return str(code), updated
 
 
 def generate_wikitext(template_name: str, fields: dict, body_wikitext: str | None = None) -> str:

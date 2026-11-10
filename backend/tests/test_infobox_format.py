@@ -8,7 +8,7 @@ import pytest
 from app.cli.infobox_format import RevisionConflict, apply_approved, migration_plan, report_wikitext
 from app.products.format_contract import CARGO_DEFERRED, canonical_param, rewrite_normalizable
 from app.products.infobox import rendered_infobox, template_params
-from app.products.migration import templatedata_proposal, templatedata_wikitext
+from app.products.migration import templatedata_proposal
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text, parse, render
 
@@ -150,14 +150,6 @@ def test_composite_fields_round_trip_without_merging_values():
         rewrite_normalizable(code.filter_templates()[0], "cpu")[0]["after"] == "6 코어 / 12 스레드"
     )
     assert "<ref>" in str(code)
-
-
-def test_templatedata_block_is_installable_and_orders_every_param():
-    for category in CATEGORIES:
-        text = templatedata_wikitext(category)
-        assert text.startswith("<noinclude><templatedata>")
-        assert '"format": "block"' in text
-        assert templatedata_proposal(category)["paramOrder"] == template_params(category)
 
 
 def test_approved_migration_stops_when_the_revision_changes_and_does_not_repeat():

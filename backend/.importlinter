@@ -26,7 +26,6 @@ ignore_imports =
     app.collection.reconcile -> app.plugin.drafts
     app.collection.work -> app.plugin.identity_aliases
     app.collection.work -> app.plugin.store
-    app.integrations.dcinside.images -> app.content.images
     app.products.batch -> app.sources.product
     app.storage.pipeline -> app.plugin.document_store
     app.storage.pipeline -> app.plugin.identity_aliases

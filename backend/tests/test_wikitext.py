@@ -1,6 +1,5 @@
 from app.content.wikitext import (
     generate_wikitext,
-    set_infobox_params,
     strip_markdown_artifacts,
 )
 
@@ -87,21 +86,3 @@ def test_generate_wikitext_sanitizes_markdown_in_body_and_fields():
     assert "== 사양 ==" in result
     assert "* 32GB" in result
     assert "**" not in result
-
-
-def test_set_infobox_params_overwrites_existing_values():
-    source = "{{GPU\n|이름=옛이름\n|TDP=200W\n}}\n\n== 개요 ==\n본문"
-    updated, changed = set_infobox_params(
-        source, "GPU", {"이름": "새이름", "TDP": "250W"}, overwrite=True
-    )
-    assert "|이름=새이름" in updated
-    assert "|TDP=250W" in updated
-    assert set(changed) == {"이름", "TDP"}
-
-
-def test_set_infobox_params_preserves_existing_values_by_default():
-    source = "{{GPU\n|이름=유지\n|TDP=\n}}\n\n== 개요 ==\n본문"
-    updated, changed = set_infobox_params(source, "GPU", {"이름": "바꿈", "TDP": "300W"})
-    assert "|이름=유지" in updated
-    assert "|TDP=300W" in updated
-    assert changed == ["TDP"]

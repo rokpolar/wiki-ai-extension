@@ -31,13 +31,6 @@ def blocked_template_message(name: str) -> str:
     return f"'{normalize_template_name(name)}' 틀은 AI Extension에서 사용할 수 없습니다."
 
 
-def validate_template_allowed(name: str | None) -> str | None:
-    """차단된 틀이면 오류 메시지, 허용이면 None."""
-    if not (name or "").strip() or is_template_allowed(name):
-        return None
-    return blocked_template_message(name)
-
-
 def _split_params_by_required(td: dict) -> tuple[list[str], list[str]]:
     params = td.get("params") or {}
     order = td.get("param_order") or list(params)

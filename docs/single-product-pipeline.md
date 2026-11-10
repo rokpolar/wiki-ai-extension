@@ -39,7 +39,7 @@ MCP 서버 0.9.0, Product Schema 2026-10-21.2 / Editorial Policy 2026-10-21.1.
 | `backend/app/products/search.py`, `match.py`, `normalize.py` | 제목 색인·검색 페이지네이션, 부분 실패 후보 보존, 식별 토큰과 전체 이름 대조 |
 | `backend/app/products/contract.py`, `schema.py`, `record.py`, `values.py` | 공통 JSON Schema·예제, 경로별 오류, 목록/configuration/SKU 검증, 조건 보존 |
 | `backend/app/products/derivation.py` | 출처 연결 계산과 산술 검증 |
-| `backend/app/plugin/store.py`, `migrate_pipeline.py` | 추가 테이블·이력, CAS, 재시도 멱등성, DB 복사본 마이그레이션 |
+| `backend/app/plugin/store.py` | 추가 테이블·이력, CAS, 재시도 멱등성 |
 | `backend/app/plugin/tools.py`, `workflow.py`, `diagnostics.py`, `main.py` | 계정 정체, 복구/완료 도구, 서버·계약 버전 |
 | `backend/app/sources/readable.py`, `product.py`, `backend/app/plugin/sources.py` | 본문·표·다운로드 링크·오류 메타데이터, 잘못된 링크 분리 |
 | `backend/app/content/patches.py`, `backend/app/plugin/drafts.py` | revision/hash 기반 본문 patch, 구조화 diff |
@@ -143,14 +143,7 @@ patches와 full_wikitext를 함께 보내지 않는다. patch는 문단 제목/�
 
 SQLite에는 별도의 Record 이력, 재시도 지문, Draft 제품 연결, 완료 결과 테이블을 추가한다. 기존 Record 원문과 Draft ID는 수정하지 않는다. 제목/소유자가 유일하게 대응하는 오래된 Draft에 제품 연결만 추가하며 record_hash는 null로 두어 검증되지 않은 연결을 승인하지 않는다. 중복 Draft를 병합하지 않는다. 오래된 오류 Record도 원문을 읽을 수 있고 legacy_needs_review로 표시한다.
 
-배포 전에 Python 3.11 환경에서 **운영 DB의 복사본**을 검증한다.
-
-```sh
-cd backend
-python -m app.plugin.migrate_pipeline /path/to/backup.sqlite /path/to/upgraded-copy.sqlite
-```
-
-원본은 읽기 전용으로 열고 SQLite backup API로 복사한다. 출력 경로가 이미 있으면 거절한다. Record/Draft 행 수, 이력, PRAGMA integrity_check를 보고한다. 출력 DB를 운영에 적용하는 단계는 별도 운영 검토 사항이다. 배포 후 프로필의 버전/커밋/계약 hash와 새 도구를 확인하고 클라이언트 계약을 새로 읽는다.
+배포 전에 Python 3.11 환경에서 운영 DB의 백업 사본으로 새 서버의 테이블 초기화를 검증한다. Record/Draft 행 수, 원문·이력과 `PRAGMA integrity_check`를 확인한다. 출력 DB를 운영에 적용하는 단계는 별도 운영 검토 사항이다. 배포 후 프로필의 버전/커밋/계약 hash와 새 도구를 확인하고 클라이언트 계약을 새로 읽는다.
 
 AXP90-X53의 중단된 기존 실행은 원장이 needs_review로 보존되어 있다. 이 변경 작업에는 운영 연결의 Record 직접 조회 도구가 제공되지 않아 saved:true 보고를 서버 조회로 재확인하지 못했다. 배포 후 `get_product_draft_status(product_id="cpu_cooler:thermalright:axp90-x53")` 및 `check_product_record`로 확인한 뒤 미완료 단계만 실행한다. 전체 seed는 자동 재개하지 않는다.
 

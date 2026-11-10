@@ -728,59 +728,6 @@ def test_submission_ledger_is_absent_from_draft_listing(wiki):
     assert counts()["document_submissions"] == 1
 
 
-def test_backup_copy_adds_document_tables_without_changing_existing_rows(tmp_path):
-    import sqlite3
-
-    from app.plugin.migrate_pipeline import migrate_copy
-    from app.storage.pipeline import _SCHEMA
-
-    source, output = tmp_path / "old.sqlite", tmp_path / "upgraded.sqlite"
-    with sqlite3.connect(source) as conn:
-        conn.executescript(_SCHEMA)
-        conn.execute(
-            "INSERT INTO drafts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (
-                "d1",
-                "alice",
-                "기존",
-                "new",
-                "CPU",
-                "본문",
-                "hash",
-                None,
-                "2026-10-24.1",
-                "2026-10-24.1",
-                "{}",
-                "{}",
-                "awaiting_approval",
-                None,
-                1,
-                1,
-            ),
-        )
-        conn.execute(
-            "INSERT INTO publications VALUES (?,?,?,?,?,?,?,?)",
-            ("p1", "d1", "alice", "기존", "hash", 9, "host_action", 1),
-        )
-    before = source.read_bytes()
-    report = migrate_copy(source, output)
-    assert source.read_bytes() == before and report["integrity"] == "ok"
-    with sqlite3.connect(output) as conn:
-        assert conn.execute("SELECT wikitext,status FROM drafts").fetchone() == (
-            "본문",
-            "awaiting_approval",
-        )
-        assert conn.execute("SELECT revision_id,approval_source FROM publications").fetchone() == (
-            9,
-            "host_action",
-        )
-        assert conn.execute("SELECT COUNT(*) FROM document_submissions").fetchone()[0] == 0
-        assert conn.execute("SELECT COUNT(*) FROM document_publications").fetchone()[0] == 0
-        assert conn.execute(
-            "SELECT name FROM sqlite_master WHERE name='publication_targets'"
-        ).fetchone()
-
-
 def test_all_web_probes_and_annotations_use_real_registered_tools(wiki):
     from app.plugin.main import mcp
 

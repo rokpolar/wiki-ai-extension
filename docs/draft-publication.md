@@ -78,13 +78,7 @@ SQLite가 Draft별 게시 시도를 원자적으로 확보한다. MediaWiki에�
 
 API와 MCP 컨테이너는 기존 `plugin_data` 볼륨을 공유한다. API 컨테이너의 DB 경로도 `/data/plugin/plugin.sqlite3`이다. 기존 작성 폼 임시저장은 별도 저장소이다.
 
-배포 전 SQLite backup API로 운영 DB를 복사한다. 새 코드로 다음을 실행한다.
-
-```sh
-python -m app.plugin.migrate_pipeline backup.sqlite3 migration-preview.sqlite3 --evidence-log requests.jsonl
-```
-
-사본의 행 수, Draft ID/본문/hash, Record 원문, 게시 원장과 무결성을 확인한다. 운영 DB에는 같은 추가 테이블만 만든다. `repair_approval_failures`는 로그의 정확한 실패 호출/hash에 대응하는 `awaiting_approval`만 복구하며 승인을 생성하지 않는다. 나머지 과거 대기 상태는 재확인 대상으로 둔다.
+배포 전 SQLite backup API로 운영 DB를 복사한다. 백업 사본에서 새 서버를 기동해 추가 테이블 초기화를 검사한다. 사본의 행 수, Draft ID/본문/hash, Record 원문, 게시 원장과 무결성을 확인한다. 과거 대기 상태는 실제 승인·게시 이력과 대조해 재확인한다.
 
 Compose 프로젝트 `wiki_ai_extension`과 기존 볼륨을 재사용하고 `PLUGIN_BUILD_COMMIT`을 주입한다. `frontend`에서 `npm run build`를 실행한 추적된 `backend/static/ui`를 포함한다. 헬스체크와 OAuth `get_profile`의 버전, commit, tool contract hash를 확인한다.
 

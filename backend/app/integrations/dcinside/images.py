@@ -2,13 +2,8 @@
 
 from __future__ import annotations
 
-import base64
 from urllib.parse import parse_qs, urlparse
 
-from app.content.images import detect_image_mime
-from app.core.config import settings
-from app.integrations.dcinside.client import DcClient
-from app.integrations.dcinside.errors import DcFetchError
 from app.integrations.dcinside.models import DcImage
 
 LOADING_MARKERS = ("gallview_loading", "loading_ori.gif", "loading_btntype")
@@ -48,34 +43,3 @@ def match_attachment_filenames(images: list[DcImage], attachments: list[tuple[st
     for image in images:
         if (key := _image_key(image.url)) and key in by_key:
             image.filename = by_key[key]
-
-
-def download_images(images: list[DcImage], client: DcClient) -> tuple[list[dict], list[str]]:
-    """이미지를 받아 AI 전송용 {order, mime, base64, filename, alt} 목록과 경고 목록을 반환한다."""
-    downloaded: list[dict] = []
-    warnings: list[str] = []
-    limit = settings.DC_MAX_IMAGES
-
-    for image in images[:limit]:
-        try:
-            response = client.get_image(image.url)
-        except DcFetchError as exc:
-            warnings.append(f"이미지 {image.order} 다운로드 실패: {exc}")
-            continue
-        mime = detect_image_mime(response.content)
-        if mime is None:
-            warnings.append(f"이미지 {image.order}은 지원하지 않는 형식이라 건너뜀")
-            continue
-        downloaded.append(
-            {
-                "order": image.order,
-                "mime": mime,
-                "base64": base64.b64encode(response.content).decode("ascii"),
-                "filename": image.filename or f"dc_image_{image.order + 1}.jpg",
-                "alt": image.alt,
-            }
-        )
-
-    if len(images) > limit:
-        warnings.append(f"이미지 {len(images)}장 중 {limit}장만 AI에 전달합니다.")
-    return downloaded, warnings

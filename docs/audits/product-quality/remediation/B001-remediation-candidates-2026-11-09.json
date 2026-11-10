@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "project": "SFFWiki",
+  "phase": "B001_REMEDIATION_REVIEW_ONLY",
+  "audit_date": "2026-11-09",
+  "source_pr_merged": 64,
+  "source_merge_commit": "a59fe16ef6a4715358e42bbfdb7d72ca9eb370c6",
+  "issue_number": 62,
+  "scoped_population": 9,
+  "initial_B001_product_count": 35,
+  "full_quality_completions": 0,
+  "read_only": {
+    "sffwiki": true,
+    "product_record": true,
+    "production_db": true,
+    "images": true,
+    "wiki_writes": 0,
+    "product_record_writes": 0,
+    "db_writes": 0,
+    "image_uploads": 0
+  },
+  "queue_progress_changed": false,
+  "certainty_definition": "confirmed refers to a source-specific assertion or observed discrepancy, never permission to edit or complete a full five-check.",
+  "notable_additional_context": {
+    "existing_separate_old_sf750_wiki": {
+      "page_id": 442,
+      "title": "CORSAIR SF750 Platinum ATX 2.4",
+      "revision": 773
+    },
+    "current_SF750_ATX31_page_id": 141,
+    "usb_spec_label_conflict": true
+  },
+  "candidates": [
+    {
+      "page_id": 150,
+      "title": "LIAN LI A4-H2O",
+      "observed_wiki_revision": 814,
+      "priority": "HIGH",
+      "route": "HARDWARE_REVISION_SPLIT_PLAN",
+      "findings": [
+        {
+          "field": "riser_cable",
+          "observed": "single Wiki article, normalized revisions=[] / skus=[]",
+          "confirmed": "Legacy A4H2OX4 uses PCIe4 riser; current X5 Black and A5 Silver use PCIe5 riser",
+          "confidence": "OFFICIAL_CURRENT_PLUS_HISTORICAL_RETAILER"
+        }
+      ],
+      "next_actions": [
+        "Determine identity/history disposition of existing page_id 150 and canonical case:lianli:a4h2o",
+        "Decide stable title and separate Wiki document coverage for PCIe4 and PCIe5 hardware revisions",
+        "Keep X4 off PCIe5 SKU rows; validate historical A4/X3/A3 separately before listing",
+        "Preflight current Wiki revision, aliases, ledger/record lookup and backfill queue before any Wiki write"
+      ],
+      "source_refs": [
+        {
+          "url": "https://lian-li.com/product/a4h2o/",
+          "locator": "SPECIFICATIONS > MODEL NO. / RISER CABLE GENERATION"
+        },
+        {
+          "url": "https://aiuto-jp.co.jp/products/product_6057.php",
+          "locator": "A4-H2O PCIe5 型番 and release date"
+        },
+        {
+          "url": "https://www.scan.co.uk/products/lian-li-a4-h2o-x4-black-mini-itx-small-form-factor-chassis-mesh-panelling-usb30-usb31-type-c-pcie-40",
+          "locator": "Old A4H2OX4 product listing states PCIe4 riser"
+        }
+      ],
+      "dependencies": [
+        "editorial_title_and_legacy_id_decision",
+        "legacy_part_identification"
+      ],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    },
+    {
+      "page_id": 147,
+      "title": "SSUPD MESHROOM D",
+      "observed_wiki_revision": 815,
+      "priority": "HIGH",
+      "route": "HARDWARE_REVISION_SPLIT_PLAN",
+      "findings": [
+        {
+          "field": "revision_specific_IO_and_dimensions",
+          "observed": "Wiki rev815 has revisions=[]; infobox H247mm without measurement qualifier",
+          "confirmed": "A: rear button, USB-C vendor-claimed 10Gbps, USB-A x2, feet-included H254mm; B: front button, USB-C vendor-claimed 20Gbps, USB-A x1, H259mm; both H247mm excluding feet",
+          "confidence": "MANUFACTURER_HTML"
+        },
+        {
+          "field": "usb_naming",
+          "observed": "Manufacturer labels A USB 3.2 Gen1 as 10Gbps and B Gen2 as 20Gbps",
+          "confirmed": "USB-IF defines Gen1 5Gbps, Gen2 10Gbps, Gen2x2 20Gbps; manufacturer terminology is internally inconsistent",
+          "confidence": "CONFLICTING_PRIMARY_STANDARDS"
+        }
+      ],
+      "next_actions": [
+        "Plan Variant A and B as distinct hardware-revision documents subject to title/Record mapping decision",
+        "Keep volume 14.96L and H247mm as 'without feet'; add feet-inclusive revision heights only where applicable",
+        "Mark claimed USB speed and manufacturer Gen label separately; do not silently correct standard or speed; seek updated manufacturer manuals if editing",
+        "Preserve all prior page/ID/revision history; do not delete old article"
+      ],
+      "source_refs": [
+        {
+          "url": "https://ssupd.co/products/cases-meshroom-d",
+          "locator": "Specifications > Front interface / Rear interface / Case dimensions / Volume"
+        },
+        {
+          "url": "https://support.ssupd.co/en/support/solutions/articles/151000216777-meshroom-s-d-cases-upgraded-power-switch-module-compatibility-guide",
+          "locator": "2025-07-10 upgraded I/O article"
+        },
+        {
+          "url": "https://www.usb.org/sites/default/files/usb_3_2_language_product_and_packaging_guidelines_final.pdf",
+          "locator": "USB 3.2 Gen1/Gen2/Gen2x2 definitions p.1"
+        }
+      ],
+      "dependencies": [
+        "editorial_title_and_legacy_id_decision",
+        "usb_spec_clarification"
+      ],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    },
+    {
+      "page_id": 106,
+      "title": "LIAN LI A3-mATX",
+      "observed_wiki_revision": 812,
+      "priority": "HIGH",
+      "route": "EDITION_SCOPED_SKUS_AND_CONDITIONS",
+      "findings": [
+        {
+          "field": "edition_variants",
+          "observed": "Wiki skus=[], shared material=steel, body Wood and Glass referenced",
+          "confirmed": "Official manufacturer has Standard/Wood/Glass Edition × Black/White model numbers; Glass edition does not include side-fan bracket",
+          "confidence": "OFFICIAL_MANUFACTURER"
+        }
+      ],
+      "next_actions": [
+        "Draft 6 SKU entries with Standard/Wood/Glass edition-specific materials/panels and included bracket conditions",
+        "Prefer one family-level article with SKU/edition distinctions unless authoritative hardware-revision evidence warrants separate pages",
+        "Avoid single unqualified 'steel' material across Glass/Wood editions"
+      ],
+      "source_refs": [
+        {
+          "url": "https://lian-li.com/product/a3-matx/",
+          "locator": "SPECIFICATIONS > MODEL NAME/MODEL NO./MATERIAL, Side fan bracket note"
+        }
+      ],
+      "dependencies": [
+        "edition_scope_approval"
+      ],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    },
+    {
+      "page_id": 141,
+      "title": "CORSAIR SF750 Platinum ATX 3.1",
+      "observed_wiki_revision": 809,
+      "priority": "HIGH",
+      "route": "SKU_AND_WEIGHT_WORDING_REVIEW",
+      "findings": [
+        {
+          "field": "sku",
+          "observed": "Body CP-9020284-NA; normalized skus=[] and model_number=null",
+          "confirmed": "CORSAIR US SKU CP-9020284-NA, model RPS0205; older ATX2.4 SF750 has separate Wiki page_id 442",
+          "confidence": "OFFICIAL_MANUFACTURER_PLUS_EXISTING_WIKI"
+        },
+        {
+          "field": "weight",
+          "observed": "Wiki says manufacturer product weight 2.15kg",
+          "confirmed": "Corsair current Tech Specs Weight=2kg, no explicit net/gross definition. Retailer CNLS labels 2.15kg Package Weight and 0.95kg equipment weight",
+          "confidence": "OFFICIAL_PLUS_RETAILER_EXPLICIT_PACK_WEIGHT"
+        }
+      ],
+      "next_actions": [
+        "Record 2024 SKU in structured skus after review without importing older Type4 SKU",
+        "Replace unsupported manufacturer '2.15kg product weight' claim with qualified source-backed wording or omit weight until weight basis is defined",
+        "Do not interpret Corsair Tech Specs 2kg as bare-unit weight without explicit manufacturer definition"
+      ],
+      "source_refs": [
+        {
+          "url": "https://www.corsair.com/us/en/p/psu/cp-9020284-na/sf-series-sf750-fully-modular-80-plus-platinum-sfx-power-supply-cp-9020284-na",
+          "locator": "Tech Specs > Weight, model RPS0205, official SKU path"
+        },
+        {
+          "url": "https://cnlselectronics.co.uk/pc-parts/power-supplies/corsair-750w-sf-series-sf750-sfx-psu-fully-modular-80-platinum-fluid-dynamic-fan-atx-3-1-pcie-5-1-sfx-to-atx-bracket/",
+          "locator": "Package Weight 2.1500kg vs Weight/Dimensions 0.95kg"
+        }
+      ],
+      "dependencies": [
+        "weight_basis_label_choice"
+      ],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    },
+    {
+      "page_id": 143,
+      "title": "CORSAIR SF850 Platinum ATX 3.1",
+      "observed_wiki_revision": 807,
+      "priority": "HIGH",
+      "route": "SKU_AND_WEIGHT_WORDING_REVIEW",
+      "findings": [
+        {
+          "field": "sku",
+          "observed": "SKU CP-9020256-NA in identity.model_number, skus=[]",
+          "confirmed": "Official US SKU CP-9020256-NA, model RPS0175",
+          "confidence": "OFFICIAL_MANUFACTURER"
+        },
+        {
+          "field": "weight",
+          "observed": "Wiki says manufacturer product weight 2.30kg",
+          "confirmed": "Corsair current Tech Specs Weight=2kg, no net/gross definition; distributor 1fotrade explicitly labels 2.30kg as packaging",
+          "confidence": "OFFICIAL_PLUS_DISTRIBUTOR_PACK_WEIGHT"
+        }
+      ],
+      "next_actions": [
+        "Populate the existing ATX3.1 SF850 SKU only, do not invent new Product ID",
+        "Reword unsupported 'manufacturer weight 2.30kg'; separate package-weight evidence from official Tech Specs",
+        "Do not equate the 2kg official 'Weight' automatically to bare PSU mass"
+      ],
+      "source_refs": [
+        {
+          "url": "https://www.corsair.com/us/en/p/psu/cp-9020256-na/sf-series-sf850-fully-modular-80-plus-platinum-sfx-power-supply-cp-9020256-na",
+          "locator": "Tech Specs > Weight, model RPS0175 and SKU"
+        },
+        {
+          "url": "https://www.1fotrade.com/p205066-alimentation-sfx-corsair-sf-850w-noir/",
+          "locator": "Distributor listing 'Emballage 2,30kg'"
+        }
+      ],
+      "dependencies": [
+        "weight_basis_label_choice"
+      ],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    },
+    {
+      "page_id": 110,
+      "title": "Fractal Terra",
+      "observed_wiki_revision": 817,
+      "priority": "MEDIUM",
+      "route": "SAME_MODEL_COLOR_SKUS",
+      "findings": [
+        {
+          "field": "sku",
+          "observed": "Body already has Graphite/Silver/Jade SKU table; structured skus=[]",
+          "confirmed": "Graphite FD-C-TER1N-01, Silver FD-C-TER1N-02, Jade FD-C-TER1N-03 on official pages",
+          "confidence": "OFFICIAL_MANUFACTURER"
+        }
+      ],
+      "next_actions": [
+        "Prepare normalized SKU rows for existing color table without duplicating body text or selecting default color",
+        "Keep single Terra document; condition-dependent GPU cooler clearance must stay intact"
+      ],
+      "source_refs": [
+        {
+          "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/",
+          "locator": "Graphite > SKU"
+        },
+        {
+          "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-silver/",
+          "locator": "Silver > SKU"
+        },
+        {
+          "url": "https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/",
+          "locator": "Jade > SKU"
+        }
+      ],
+      "dependencies": [],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    },
+    {
+      "page_id": 142,
+      "title": "CORSAIR SF1000 Platinum ATX 3.1",
+      "observed_wiki_revision": 810,
+      "priority": "MEDIUM",
+      "route": "SAME_MODEL_SKU_BACKFILL",
+      "findings": [
+        {
+          "field": "sku",
+          "observed": "identity.model_number CP-9020257-NA; skus=[]",
+          "confirmed": "Official SF1000 US SKU CP-9020257-NA and model RPS0176; Wiki existing weight 2kg matches Tech Specs",
+          "confidence": "OFFICIAL_MANUFACTURER"
+        }
+      ],
+      "next_actions": [
+        "Prepare one structured SKU row, existing model and Product ID unchanged; body unchanged unless needed"
+      ],
+      "source_refs": [
+        {
+          "url": "https://www.corsair.com/us/en/p/psu/cp-9020257-na/sf-series-sf1000-fully-modular-80-plus-platinum-sfx-power-supply-cp-9020257-na",
+          "locator": "Tech Specs > Weight, official SKU and Model"
+        }
+      ],
+      "dependencies": [],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    },
+    {
+      "page_id": 153,
+      "title": "Phanteks T30-120",
+      "observed_wiki_revision": 816,
+      "priority": "MEDIUM",
+      "route": "PACKAGE_VARIANTS_SKUS",
+      "findings": [
+        {
+          "field": "sku",
+          "observed": "normalized skus=[]; body only single fan accessory list",
+          "confirmed": "PH-F120T30_BG single UPC886523001829; PH-F120T30_BG_3P triple UPC886523001836",
+          "confidence": "OFFICIAL_MANUFACTURER"
+        }
+      ],
+      "next_actions": [
+        "Add separate single/3-pack SKU rows under one T30-120 document",
+        "Preserve fan spec profiles, clarify pack accessories",
+        "Image provenance matching to TK Lab M319 remains independent and unresolved"
+      ],
+      "source_refs": [
+        {
+          "url": "https://phanteks.com/product/t30-120/",
+          "locator": "General > Model No. / UPC and Single/Triple Pack"
+        }
+      ],
+      "dependencies": [
+        "image_asset_hash_and_rights"
+      ],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    },
+    {
+      "page_id": 159,
+      "title": "SSUPD Meshlicious",
+      "observed_wiki_revision": 813,
+      "priority": "LOW",
+      "route": "NO_VALUE_FIX_AND_VARIANT_SCOPE_REVIEW",
+      "findings": [
+        {
+          "field": "volume",
+          "observed": "Wiki 14.63L without feet",
+          "confirmed": "Manufacturer Specifications 14.63L without feet / 14.75L with feet. Marketing 14.67L is not same basis",
+          "confidence": "OFFICIAL_MANUFACTURER"
+        }
+      ],
+      "next_actions": [
+        "Do NOT change Wiki 14.63L as erroneous",
+        "Review PCIe3/4 riser package and panel SKU identity separately after collecting exact manufacturer part numbers"
+      ],
+      "source_refs": [
+        {
+          "url": "https://ssupd.co/products/cases-meshlicious",
+          "locator": "Specifications > Volume and headline description"
+        }
+      ],
+      "dependencies": [
+        "official_sku_ids_pending"
+      ],
+      "approval": "REQUIRES_SEPARATE_WIKI_EDIT_APPROVAL",
+      "wiki_write_performed": false
+    }
+  ]
+}

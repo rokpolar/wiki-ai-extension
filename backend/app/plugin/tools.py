@@ -73,13 +73,11 @@ from app.plugin.image_rights import assess_rights
 from app.plugin.images import candidate_payload, register_external_candidate
 from app.plugin.principal import DraftPrincipal
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
-from app.plugin.sources import extract_dcinside_post, fetch_page_text
+from app.plugin.sources import fetch_page_text
 from app.policy.editorial import policy_document
 from app.policy.validate import validate_draft
-from app.products.batch import BULK_EXTRACT_MAX_ITEMS
-from app.products.batch import bulk_extract_products as run_bulk_extract
 from app.products.linking import current_infobox, stale_status
-from app.products.migration import dry_run, templatedata_proposal
+from app.products.migration import dry_run
 from app.products.record import normalize_record
 from app.products.schema import CATEGORIES, schema_document
 from app.products.search import find_product_pages
@@ -199,21 +197,6 @@ def _write_session() -> WikiSession:
 
 def _clamp(value: int, low: int, high: int) -> int:
     return max(low, min(value, high))
-
-
-def _prepare_attachments(files: list[ChatGPTFile] | None) -> tuple[list[dict], list[dict]]:
-    """첨부파일을 받아 검사한다. 실패한 파일도 report로 남긴다."""
-    # 웹 폼의 MAX_IMAGES(4)보다 넓게 받는다. 채팅에 붙인 사진을 4장에서 잘라 버리면
-    # 모델이 사진을 뺀 것처럼 보인다.
-    limit = max(settings.MAX_IMAGES, settings.DC_MAX_IMAGES)
-    payloads: list[dict] = []
-    reports: list[dict] = []
-    for item in (files or [])[:limit]:
-        payload, report = photo_flow.prepare_attachment(item.model_dump())
-        reports.append(report)
-        if payload:
-            payloads.append(payload)
-    return payloads, reports
 
 
 def _snapshot_dict(snapshot: PageSnapshot) -> dict:

@@ -184,7 +184,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, draft_only
                     last_successful_step=previous["last_successful_step"],
                     outcome=previous["outcome"],
                     completion=previous,
-                    next_actions=([] if draft_only else ["publish_wiki_draft"])
+                    next_actions=([] if draft_only else ["get_wiki_draft"])
                     if previous["outcome"] == "draft_reported"
                     else ["resolve review items"],
                 )

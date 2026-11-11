@@ -74,20 +74,6 @@ services:
       timeout: 12s
       retries: 3
 
-  source_worker:
-    <<: *backend
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.sources
-    container_name: ai_extension_source_worker
-    command: celery -A app.celery_app worker -Q sources --loglevel=info --concurrency=1 --max-tasks-per-child=20
-    volumes:
-      - ./backend:/app
-      - plugin_data:/data/plugin
-    environment:
-      <<: *backend-env
-      PLUGIN_DB_PATH: /data/plugin/plugin.sqlite3
-
   registration_worker:
     profiles: [registration]
     <<: *backend

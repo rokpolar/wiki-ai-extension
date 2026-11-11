@@ -5,15 +5,13 @@ import json
 
 import pytest
 from mcp.server.elicitation import AcceptedElicitation
-from mcp.shared.exceptions import NoBackChannelError
 
 from app.collection import queue
-from app.core.config import settings
 from app.plugin import photo_flow, publication, store, tools
 from app.products.record import normalize_record
 from app.products.template_map import map_product_to_template
 from tests import contract_snapshots
-from tests.publication_helpers import record_publication
+from tests.publication_helpers import publish_draft, record_publication
 from tests.test_draft_listing import copy_draft
 from tests.test_draft_publication import prepared
 from tests.test_policy_drafts import _Ctx, _fn
@@ -112,47 +110,11 @@ def test_work_cannot_attach_another_users_draft_before_publication(monkeypatch):
         queue._require_matching_draft(conn, draft["draft_id"], "alice", item["product_key"])
 
 
-@pytest.mark.parametrize("error", [NoBackChannelError("elicitation/create"), TimeoutError()])
-def test_publish_grant_creation_handles_an_unavailable_host(monkeypatch, error):
-    prepared(monkeypatch)
-    result = asyncio.run(_fn("create_publish_preapproval")(1, 1, ctx=_Ctx(error=error)))
-    assert result["created"] is False
-    with store.connect() as conn:
-        assert conn.execute("SELECT COUNT(*) FROM upload_preapprovals").fetchone()[0] == 0
-
-
-def test_explicit_rejection_cannot_fall_back_to_a_publish_grant(monkeypatch):
+def test_explicit_rejection_stops_the_publication_engine(monkeypatch):
     _, draft = prepared(monkeypatch)
-    monkeypatch.setattr(settings, "WORK_MODE", "publish")
-    store.create_preapproval(
-        "alice", scope={"sources": ["publish:new"], "namespaces": [0]}, max_files=1, ttl_sec=3600
-    )
     ctx = _Ctx(AcceptedElicitation(data=publication.PublishConsent(decision="cancel")))
-    result = asyncio.run(
-        _fn("publish_wiki_draft")(draft["draft_id"], draft["content_hash"], ctx=ctx)
-    )
+    result = asyncio.run(publish_draft(draft["draft_id"], draft["content_hash"], ctx=ctx))
     assert result["outcome"] == "user_rejected" and not result["published"]
-    with store.connect() as conn:
-        assert conn.execute("SELECT used_files FROM upload_preapprovals").fetchone()[0] == 0
-
-
-def test_old_upload_grants_and_publication_grants_stay_revocable(monkeypatch):
-    prepared(monkeypatch)
-    upload = store.create_preapproval(
-        "alice", scope={"sources": ["attachment"], "namespaces": [0]}, max_files=1, ttl_sec=3600
-    )
-    publish = store.create_preapproval(
-        "alice", scope={"sources": ["publish:new"], "namespaces": [0]}, max_files=1, ttl_sec=3600
-    )
-    with store.connect() as conn:
-        assert (
-            conn.execute(
-                "SELECT COUNT(*) FROM upload_preapprovals WHERE revoked_at IS NULL"
-            ).fetchone()[0]
-            == 2
-        )
-    assert _fn("revoke_upload_preapproval")(publish["approval_id"])["revoked"]
-    assert _fn("revoke_upload_preapproval")(upload["approval_id"])["revoked"]
 
 
 def test_single_document_default_and_direct_compatibility_are_not_conflicting():

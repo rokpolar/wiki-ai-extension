@@ -6,38 +6,6 @@ from app.plugin import tools as adapter
 
 
 def register_tools(mcp):
-    from app.sources import extraction
-
-    @mcp.tool(
-        title="Start public source extraction",
-        annotations=adapter.ToolAnnotations(
-            read_only_hint=False, destructive_hint=False, open_world_hint=True
-        ),
-    )
-    def start_source_extraction(
-        url: str, page_start: int = 1, render: bool = False, idempotency_key: str = ""
-    ) -> dict:
-        """Queue HTML/browser/PDF/image OCR evidence. No wiki writes or LLM calls.
-
-        Poll get_source_extraction. Follow next_page using the same URL and that page_start.
-        render=true loads a JavaScript page through the protected server browser.
-        Results are unverified candidates; model columns and OCR require source review.
-        """
-        session = adapter._session()
-        return extraction.start(
-            adapter._account_owner(session),
-            url,
-            page_start=page_start,
-            render=render,
-            idempotency_key=idempotency_key,
-        )
-
-    @mcp.tool(title="Read public source extraction", annotations=adapter.READ_ONLY)
-    def get_source_extraction(job_id: str) -> dict:
-        """Read your extraction status and bounded evidence; never retries or writes a wiki page."""
-        session = adapter._session()
-        return extraction.get(adapter._account_owner(session), job_id)
-
     @mcp.tool(title="Fetch source URL", annotations=adapter.READ_EXTERNAL)
     def fetch_source_url(url: str, max_chars: int = 30000) -> dict:
         """Fetch a public HTTP(S) page with SSRF protection and return readable text for article sourcing.
@@ -78,24 +46,3 @@ def register_tools(mcp):
         if not product.get("success", False):
             mapped["warnings"] = [product.get("message") or "제품 정보를 가져오지 못했습니다."]
         return mapped
-
-    @mcp.tool(title="Bulk extract products", annotations=adapter.READ_EXTERNAL)
-    def bulk_extract_products(items: list[dict], template_name: str = "") -> dict:
-        """Extract many product URLs independently. One failure does not stop the batch.
-
-        Does not create or edit wiki pages. At most 20 URLs per call; larger input
-        is rejected before any fetch. Split bigger jobs into several calls.
-        """
-        adapter._session()
-        if len(items) > adapter.BULK_EXTRACT_MAX_ITEMS:
-            raise ValueError(f"한 번에 {adapter.BULK_EXTRACT_MAX_ITEMS}개까지 추출할 수 있습니다.")
-        return adapter.run_bulk_extract(items, template_name=template_name.strip())
-
-    @mcp.tool(title="Read DCInside post", annotations=adapter.READ_EXTERNAL)
-    def read_dcinside_post(url: str, max_chars: int = 30000) -> dict:
-        """Read the title and body of a supported post URL.
-
-        Returns readable text and its source URL.
-        """
-        adapter._session()
-        return adapter.extract_dcinside_post(url, max_chars)

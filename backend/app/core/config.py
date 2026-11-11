@@ -29,8 +29,6 @@ class Settings(BaseSettings):
     # 외부 페이지 fetch (디시인사이드)
     HTTP_FETCH_TIMEOUT: int = 15
     HTTP_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
-    SOURCE_MAX_BYTES: int = Field(default=20 * 1024 * 1024, gt=0)
-    SOURCE_PDF_PAGE_LIMIT: int = Field(default=10, ge=1, le=20)
 
     DC_MAX_IMAGES: int = 10
     DC_MAX_IMAGE_BYTES: int = 10 * 1024 * 1024
@@ -104,9 +102,6 @@ class Settings(BaseSettings):
     PLUGIN_PUBLISH_LEASE_SEC: int = 300
     # 운영자가 사전 허용한 검증된 account_id. 기존 제품 문서의 수정·게시만 자동 승인한다.
     PLUGIN_AUTOMATION_EDIT_ACCOUNTS: str = ""
-    # 사전 승인은 사용자가 확인 창에서 만든 것만 쓴다. 기본 만료와 최대 파일 수.
-    PLUGIN_PREAPPROVAL_MAX_TTL_SEC: int = 7 * 24 * 3600
-    PLUGIN_PREAPPROVAL_MAX_FILES: int = 30
     PLUGIN_EXTERNAL_IMAGE_TIMEOUT_SEC: int = 20
     # prepare_document의 기존 위키 파일 확인. 제한은 탐색 완료가 아니다.
     PHOTO_PREPARE_MAX_LOOKUPS: int = 3
@@ -133,7 +128,6 @@ class Settings(BaseSettings):
     WORK_MAX_ITEMS_PER_RUN: int = 3
     WORK_LEASE_SEC: int = 1800
     WORK_MAX_ATTEMPTS: int = 3
-    WORK_MODE: str = "draft"
 
     SESSION_TTL_SEC: int = 30 * 24 * 3600
     # 위키 사용자 그룹(pending·sysop 등) 조회 결과 캐시 시간

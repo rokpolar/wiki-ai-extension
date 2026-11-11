@@ -1,6 +1,6 @@
 # 운영 프로필과 상태 점검
 
-`0.12.0`의 full 프로필은 전용 `source_worker`도 기동·중단·상태 점검한다. 이 worker는 sources 큐만 소비하며 가입 승인 활성화와 예약 주기를 바꾸지 않는다. 공용 초안·Cargo 전환 순서는 [MediaWiki 자동화 전환](../docs/automation-mediawiki-native.md)을 따른다.
+full 프로필은 API·MCP·Redis를 기동·중단·점검합니다. 가입 승인을 사용하면 registration worker와 beat도 함께 관리합니다. 비동기 소스 추출 worker는 제거했습니다.
 
 모든 lifecycle·백업 스크립트는 `ops/common.sh`와 선택적 `/etc/sffwiki/operations.conf`를 사용합니다. `operations.conf.example`을 기준으로 경로를 지정하고 소유자 root, 모드 0600으로 보호하세요. 현재 운영의 가입 승인은 비활성 상태이며 기본값 `AUTO_APPROVAL_ENABLED=false`를 유지합니다. Compose의 `registration` 프로필도 기본 기동에서 제외됩니다.
 
@@ -45,3 +45,11 @@ python -m app.cli.request_report --since 2026-11-05T00:47 --until 2026-11-05T00:
 ```bash
 python -m app.cli.audit_wiki_pages --output /tmp/audit.json --markdown /tmp/audit.md
 ```
+
+### 가입 승인 전용 계정
+
+`mediawiki-registration-approver.php`를 위키의 비공개 설정 디렉터리에 설치하고 `LocalSettings.php`에서 불러옵니다. 전용 서비스 계정에는 `registration-approver` 그룹만 부여하고, 봇 비밀번호에는 `sffwiki-approve-pending` grant만 선택합니다. 이 계정은 `pending` 그룹을 제거할 수 있으며 그룹 추가·문서 편집·업로드·관리자 작업은 할 수 없습니다.
+
+봇 비밀번호를 root 전용 운영 `.env`의 `MW_APPROVAL_USERNAME`(`계정명@앱이름`)과 `MW_APPROVAL_PASSWORD`에 등록합니다. 실제 승인 전에는 격리 위키에서 `pending` 제거 성공, 다른 그룹 추가·제거 거부, 문서 편집 거부를 확인하고 운영 봇의 로그인·권한을 읽기 전용으로 점검합니다.
+
+실제 승인은 `AUTO_APPROVAL_ENABLED=true`, `AUTO_APPROVAL_DRY_RUN=false`로 설정합니다. 운영 관리 설정의 `AUTO_APPROVAL_ENABLED`도 `true`로 맞추고 `docker compose --profile registration up -d --no-deps registration_worker beat`로 시작합니다. Beat의 `registration-tick` 전송과 worker의 task 완료를 확인합니다. 중단할 때는 두 서비스를 멈추고 활성화 설정을 `false`로 되돌립니다. 봇 비밀번호와 계정 비밀번호는 저장소에 넣지 않습니다.

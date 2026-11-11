@@ -19,7 +19,6 @@ jobs:
             filter-extension/backend/requirements*.txt
       - run: pip install -r backend/requirements-dev.txt
       - run: python -m pip_audit --strict -r backend/requirements-dev.txt
-      - run: python -m pip_audit --strict -r backend/requirements-sources.txt
       - run: python -m pip_audit --strict -r filter-extension/backend/requirements.txt
 
   backend:
@@ -56,13 +55,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash -n backup/scripts/ai-extension-backup.sh ops/health-check.sh
-
-  source-engines:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: docker build -t sffwiki-source-check -f backend/Dockerfile.sources backend
-      - run: docker run --rm -v "$PWD:/workspace:ro" -w /workspace sffwiki-source-check python scripts/check-source-engines.py
 
   frontend:
     runs-on: ubuntu-latest

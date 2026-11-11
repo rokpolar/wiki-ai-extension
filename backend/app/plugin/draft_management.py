@@ -51,7 +51,7 @@ def readiness(
         "expected_content_hash": draft["content_hash"],
         "current_revision_id": None,
         "error_code": None,
-        "next_action": "publish_wiki_draft",
+        "next_action": "get_wiki_draft",
         "current_policy_version": EDITORIAL_POLICY_VERSION,
         "current_schema_version": PRODUCT_SCHEMA_VERSION,
     }
@@ -91,7 +91,7 @@ def readiness(
             "stale": True,
             "stale_reason": reason,
             "error_code": "stale",
-            "next_action": "revalidate_wiki_draft"
+            "next_action": "open management_url to revalidate"
             if reason == "policy_or_schema_changed"
             else "read current wiki and prepare a new version",
         }

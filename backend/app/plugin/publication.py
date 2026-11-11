@@ -14,7 +14,7 @@ from app.core.async_io import run_sync
 from app.core.config import settings
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.urls import edit_url
-from app.plugin import automation, draft_management, drafts, publication_store, store
+from app.plugin import automation, draft_management, drafts, publication_store
 from app.plugin.principal import DraftPrincipal
 from app.plugin.request_log import note
 
@@ -219,18 +219,6 @@ async def obtain_approval(
         failure = "no_backchannel"
     elif capability["elicitation_form"] is False:
         failure = "elicitation_unsupported"
-    # Preserve bounded, user-created scheduled NEW-page preapproval. Never covers edits.
-    if draft["mode"] == "new" and settings.WORK_MODE == "publish":
-        preapproval = await run_sync(
-            store.consume_preapproval, draft["owner"], source="publish:new", namespace=0, count=1
-        )
-        if preapproval:
-            request = await run_sync(
-                publication_store.issue_request, draft, principal, "preapproval", correlation_id
-            )
-            return await run_sync(
-                publication_store.decide, request["approval_id"], draft, principal, True
-            ), None
     return None, await run_sync(fallback, draft, principal, correlation_id, failure)
 
 
@@ -389,7 +377,7 @@ async def _publish(
             attempt, created = await run_sync(publication_store.claim, draft, principal, approval)
         except ValueError as exc:
             return result(
-                draft, "approval_required", error_code=str(exc), next_action="publish_wiki_draft"
+                draft, "approval_required", error_code=str(exc), next_action="get_wiki_draft"
             )
         if not created:
             return result(
@@ -410,7 +398,7 @@ async def _publish(
             draft,
             "approval_required",
             error_code="automation_authorization_revoked",
-            next_action="publish_wiki_draft",
+            next_action="get_wiki_draft",
         )
     if not ready["ready"]:
         await run_sync(
@@ -437,7 +425,7 @@ async def _publish(
             error_code="photo_tracking_unavailable",
             correlation_id=attempt["correlation_id"],
             detail=type(exc).__name__,
-            next_action="retry publish_wiki_draft",
+            next_action="open management_url to retry publication",
         )
     note(
         "publish_api_started",
@@ -554,5 +542,5 @@ def web_decision(
         "approval_status": row["status"],
         "approval_channel": "web",
         "expires_at": row["expires_at"],
-        "next_action": "publish_wiki_draft" if decision == "approve" else None,
+        "next_action": "get_wiki_draft" if decision == "approve" else None,
     }

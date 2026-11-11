@@ -62,7 +62,6 @@ def capability_preflight(
                 else None,
             }
             for feature, names in {
-                "source_extraction": ["start_source_extraction", "get_source_extraction"],
                 "wiki_product": ["get_wiki_product"],
             }.items()
         },

@@ -1,6 +1,4 @@
-"""Native public drafts and extraction retain revision and evidence boundaries."""
-
-import io
+"""Native public drafts and HTML evidence retain revision and evidence boundaries."""
 
 import pytest
 
@@ -12,7 +10,6 @@ from app.products.contract import example_record
 from app.products.record import normalize_record
 from app.products.schema import CATEGORIES
 from app.products.wiki_record import read
-from app.sources import engines, extraction, tasks
 from app.sources.specifications import extract_specifications
 from tests.test_policy_drafts import _fn
 from tests.test_product_pipeline import configure, submit
@@ -283,50 +280,3 @@ def test_native_revalidation_rejects_uncompared_fact_edit(monkeypatch):
     pages[title] = PageSnapshot(title, True, 101, "t", text, "u", 50)
     with pytest.raises(ValueError, match="record_comparison_required"):
         draft_management.revalidate(PRINCIPAL, old["draft_id"], old["content_hash"], {})
-
-
-def test_extraction_job_ownership_and_no_replay(monkeypatch):
-    sent = []
-    monkeypatch.setattr(tasks.extract_source, "apply_async", lambda **kw: sent.append(kw))
-    first = extraction.start("alice", "https://maker.example/p", idempotency_key="one")
-    assert extraction.start("alice", "https://maker.example/p", idempotency_key="one") == first
-    assert len(sent) == 1
-    with pytest.raises(ValueError, match="not_found"):
-        extraction.get("bob", first["job_id"])
-    monkeypatch.setattr(
-        tasks, "extract", lambda **kw: {"next_page": 11, "claim_verification": "unverified"}
-    )
-    tasks.extract_source.run(first["job_id"])
-    assert extraction.get("alice", first["job_id"])["status"] == "partial"
-    tasks.extract_source.run(first["job_id"])
-    assert len(sent) == 1
-
-
-def test_a_new_unkeyed_extraction_does_not_reuse_an_old_snapshot(monkeypatch):
-    monkeypatch.setattr(tasks.extract_source, "apply_async", lambda **kw: None)
-    first = extraction.start("alice", "https://maker.example/p")
-    second = extraction.start("alice", "https://maker.example/p")
-    assert first["job_id"] != second["job_id"]
-
-
-def test_real_pdf_table_retains_page_and_numbers():
-    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
-    pytest.importorskip("pdfplumber")
-    output = io.BytesIO()
-    pdf = canvas.Canvas(output)
-    for y, label, value in [
-        (740, "Feature", "Value"),
-        (710, "Height", "53 mm"),
-        (680, "Thickness", "15 mm"),
-    ]:
-        pdf.drawString(70, y, label)
-        pdf.drawString(260, y, value)
-    for x in (60, 250, 400):
-        pdf.line(x, 660, x, 760)
-    for y in (660, 695, 725, 760):
-        pdf.line(60, y, 400, y)
-    pdf.save()
-    result = engines.pdf_evidence(output.getvalue(), "https://maker.example/manual.pdf", 1)
-    assert result["page_count"] == 1 and result["next_page"] is None
-    assert any(v.get("raw_value") == "53 mm" for v in result["spec_candidates"])
-    assert all(v["locator"]["page"] == 1 for v in result["spec_candidates"])

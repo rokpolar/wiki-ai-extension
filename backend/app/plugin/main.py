@@ -24,8 +24,7 @@ Never invent infobox facts or body sentences that are not supported by the user 
 
 For frozen product automation, prefer prepare_product; ordinary Web writing follows the interactive document path below. prepare_product includes matching, current page, account, policy/schema and saved checkpoints. Do not repeat those reads without a concrete reason. Use manufacturer, retailer/distributor, price comparison, technical review, database and community sources from the outset; assess each claim and model applicability. A matching overall product title is the edit target even when its old infobox/body describes the wrong model: correct it under automation_policy rather than stopping for that mismatch. Probable fuzzy matches still need a concrete target. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
 extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
-bulk_extract_products only extracts; it never saves pages. Image URLs in those results are
-candidates: validate image bytes and reuse rights before invoking an upload write tool.
+Image URLs in source results are candidates: validate image bytes and reuse rights before invoking an upload write tool.
 
 For product research, maximize sourced infobox coverage using every applicable schema
 infobox_research.targets entry, including optional specifications. Use exact-model manufacturer materials, retailers/distributors, price comparison sites,
@@ -59,13 +58,12 @@ Frozen batch/Work/Codex/Firefox automation path (existing explicit run contract)
 - submit_product saves Record and Draft, previews, validates, publishes when requested and settles Work. Queue states and lease renewal are internal; do not call manual state/renewal/completion tools between these two calls.
 - Policy and category schema are included once per run_key. include_contract=true only recovers a missing contract response. SFF eligibility is not evaluated. source_review/reviews are optional audit notes; no per-issue explanation is required. Supported browser/MCP reads remain usable if server fetch fails; preserve the failed fetch separately and never claim independent server source verification.
 - Style, section headings/length/order, related-link evidence and author-note heuristics are nonblocking warnings. No SFF-fit evidence is required. Do not perform extra rewrite cycles merely to remove them. Auth/permissions, unresolved identity, unsourced core claims, unresolved core same-model/version/condition conflicts and revision conflicts block publishing.
-- Legacy save_wiki_draft/complete_product_draft/publish_wiki_draft remain available for existing clients. Their server account policy/document consent behavior is unchanged; use approval_url if that legacy path returns approval_required. Do not bypass it with direct writes or a Boolean.
+- Legacy save_wiki_draft/complete_product_draft remain available for existing clients. Review and publish saved drafts in their web management_url; preserve the same account, content hash and document consent. Do not bypass it with direct writes or a Boolean.
 - New automation runs explicitly prepare_product(draft_backend="mediawiki"). Draft-only runs create public 초안: pages. Frozen legacy runs retain private storage. Never migrate an old private draft automatically.
 - Published specifications come from the current wiki infobox. Research/audit snapshots cannot override a manual wiki edit. Use MediaWiki shared draft editing/history and PageForms; revalidate after an edit.
-- start_source_extraction/get_source_extraction provide bounded browser/PDF/OCR evidence through the separate source worker. Follow next_page; review uncertain model columns and OCR.
 - A draft_reported result means validated draft storage in the returned backend. Only a confirmed wiki revision proves publication.
 - Sharing a source alone authorizes neither publication nor draft storage.
-- For a supplied product, prepare_product claims only that product. The unified submission mode follows the user's instruction; WORK_MODE supplies the legacy/default batch mode only. Never re-enqueue awaiting_approval, published, done or blocked items automatically. Recover publishing/uncertain attempts using the same submission/Draft.
+- For a supplied product, prepare_product claims only that product. The unified submission mode follows the user's instruction. Never re-enqueue awaiting_approval, published, done or blocked items automatically. Recover publishing/uncertain attempts using the same submission/Draft.
 - Keep sourced revisions records for hardware differences in one overall-model page; headings are advisory. Preserve conflicting alternatives with sources. Core identity/spec conflicts require review; optional conflicts use severity=optional, exclude the uncertain asserted field and continue publication.
 
 Compatibility direct writes:
@@ -88,7 +86,7 @@ Images:
 - One representative photo is a default collection step. Check existing wiki files, manufacturer/distributor materials and usable external photos. Preserve valid existing photos; if no usable photo exists, publish and queue a photo follow-up. Confirm actual infobox inclusion, not only upload success.
 - ChatGPT attachments can be used as one representative_image. Files already on the wiki go in existing_image_filename after check_wiki_file. Public image URLs go through register_external_image, then upload_image_candidate. Never put a URL or [[파일:...]] markup into an infobox photo field.
 - Upload tools are write actions. ChatGPT applies host confirmation according to app permissions. The server does not require a second generic elicitation confirmation. Never invent a confirmed/consent flag.
-- Upload preapproval is retired. Existing upload grants never bypass host confirmation. Publication preapproval is a separate bounded feature for new pages.
+- Upload preapproval is retired. Existing upload grants never bypass host confirmation.
 - Only external candidates with rights_status=verified may upload. Supply reuse_basis_type, license_name, license_url, attribution_text, rights_holder and image-specific published evidence. Attribution/source links do not grant permission. Unknown/NC rights remain needs_review; review_image_candidate_rights optionally collects missing structured rights information. Verified uploads never depend on elicitation support.
 - A verified external upload must have provenance_status=written. Its canonical attribution lives on File:<filename>, not only in the product article. provenance_write_failed is partial failure; do not insert that file automatically.
 - For an existing page: check_wiki_file, get_wiki_page for latest revision, then update_wiki_page with representative_image_filename and template_name. This inserts only into an empty photo field and verifies the final file/reference. Reread with get_wiki_page to confirm.

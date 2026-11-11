@@ -181,7 +181,8 @@ def test_workflow_and_matching_advertise_the_account_edit_policy(monkeypatch):
     edit_env(monkeypatch)
     contract = _fn("get_single_product_workflow")(category="cpu")
     assert contract["automation_policy"]["automatic_edit_publication"]
-    assert "publish_wiki_draft" in contract["allowed_write_tools"]
+    assert "publish_wiki_draft" not in contract["allowed_write_tools"]
+    assert "complete_product_draft" in contract["allowed_write_tools"]
     assert contract["schema"]["categories"]["cpu"]["template"] == "CPU"
     matched = match_products(
         [

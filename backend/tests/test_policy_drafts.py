@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-import pytest
 from mcp.server.elicitation import AcceptedElicitation
 from mcp.shared.exceptions import MCPError
 
@@ -14,6 +13,7 @@ from app.plugin import drafts, publication, store, tools
 from app.plugin.main import INSTRUCTIONS, mcp
 from app.policy.editorial import RULES, policy_markdown
 from app.policy.validate import validate_draft
+from tests.publication_helpers import publish_draft
 from tests.test_plugin import _stub_tool_auth
 
 INFOBOX = "{{Case\n|이름=FormD T1 V2.1\n|제조사=FormD\n}}\n"
@@ -243,7 +243,7 @@ def test_publish_requires_matching_hash_and_human_approval(monkeypatch):
     _draft_env(monkeypatch, wiki)
     draft = _new_draft()
     assert draft["validation"]["ok"]
-    publish = _fn("publish_wiki_draft")
+    publish = publish_draft
     wrong = asyncio.run(
         publish(draft_id=draft["draft_id"], content_hash="0" * 64, ctx=_Ctx(_allow_publish()))
     )
@@ -282,7 +282,7 @@ def test_lost_response_after_save_is_reconciled_not_resaved(monkeypatch):
     draft = _new_draft()
     wiki.fail_after_save = True
     result = asyncio.run(
-        _fn("publish_wiki_draft")(
+        publish_draft(
             draft_id=draft["draft_id"],
             content_hash=draft["content_hash"],
             ctx=_Ctx(_allow_publish()),
@@ -299,7 +299,7 @@ def test_draft_is_stale_after_someone_else_creates_the_page(monkeypatch):
     draft = _new_draft()
     wiki.page = PageSnapshot("FormD T1 V2.1", True, 5, "t", "다른 사람이 쓴 문서", "u")
     result = asyncio.run(
-        _fn("publish_wiki_draft")(
+        publish_draft(
             draft_id=draft["draft_id"],
             content_hash=draft["content_hash"],
             ctx=_Ctx(_allow_publish()),
@@ -314,43 +314,6 @@ def test_other_users_cannot_read_a_draft(monkeypatch):
     _draft_env(monkeypatch, wiki)
     draft = _new_draft()
     assert store.get_draft(draft["draft_id"], "mallory") is None
-
-
-@pytest.mark.parametrize("mode", ["new", "edit"])
-@pytest.mark.parametrize("work_mode", ["draft", "publish"])
-def test_live_publish_preapproval_never_covers_edits(monkeypatch, mode, work_mode):
-    from app.core.config import settings
-
-    monkeypatch.setattr(settings, "WORK_MODE", work_mode)
-    monkeypatch.setattr(settings, "PLUGIN_WEB_APPROVAL_ENABLED", False)
-    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
-    _draft_env(monkeypatch, wiki)
-    draft = _new_draft()
-    if mode == "edit":
-        stored = store.get_draft(draft["draft_id"], "alice")
-        wiki.page = PageSnapshot(stored["page_title"], True, 10, "t", stored["wikitext"], "u")
-        with store.connect() as conn:
-            conn.execute(
-                "UPDATE drafts SET mode='edit',base_revision_id=10 WHERE draft_id=?",
-                (draft["draft_id"],),
-            )
-    store.create_preapproval(
-        "alice", scope={"sources": ["publish:new"], "namespaces": [0]}, max_files=3, ttl_sec=3600
-    )
-    response = asyncio.run(
-        _fn("publish_wiki_draft")(draft["draft_id"], draft["content_hash"], ctx=None)
-    )
-    expected = mode == "new" and work_mode == "publish"
-    assert response["published"] is expected
-    assert len(wiki.saved) == int(expected)
-    with store.connect() as conn:
-        assert conn.execute("SELECT used_files FROM upload_preapprovals").fetchone()[0] == int(
-            expected
-        )
-    if expected:
-        assert response["revision_id"] == 11
-    else:
-        assert response["outcome"] == "approval_unavailable"
 
 
 # ─── 기존 쓰기 경로 ────────────────────────────────────────────────────────

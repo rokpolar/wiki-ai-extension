@@ -20,7 +20,6 @@ import re
 import time
 import traceback
 import uuid
-from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
@@ -29,6 +28,8 @@ from urllib.parse import parse_qsl
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
+from app.core.http import client_ip_from
+from app.core.timeutil import utc_iso
 from app.plugin.redaction import (
     mask,
     masked_authorization,
@@ -155,11 +156,10 @@ def _header_map(raw_headers: list[tuple[bytes, bytes]]) -> dict[str, str]:
 
 
 def _client_ip(scope: Scope, headers: dict[str, str]) -> str:
-    real_ip = headers.get("x-real-ip", "").strip()
-    if real_ip:
-        return real_ip
     client = scope.get("client")
-    return client[0] if client else "unknown"
+    return client_ip_from(
+        headers.get("x-real-ip", ""), client[0] if client else "unknown", empty_host_unknown=False
+    )
 
 
 def should_skip(scope: Scope, headers: dict[str, str]) -> bool:
@@ -344,7 +344,7 @@ class RequestLogMiddleware:
             res["body"] = body
 
         record: dict[str, Any] = {
-            "ts": datetime.now(UTC).isoformat(timespec="milliseconds"),
+            "ts": utc_iso(timespec="milliseconds"),
             "id": uuid.uuid4().hex[:12],
             "ip": ip,
             "method": method,

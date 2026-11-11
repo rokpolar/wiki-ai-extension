@@ -10,16 +10,12 @@
 from __future__ import annotations
 
 import difflib
-import hashlib
 
+from app.core.hashing import content_hash as content_hash
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.revisions import create_page, get_page_snapshot, update_page
 from app.plugin import store
 from app.policy.validate import validate_draft
-
-
-def content_hash(wikitext: str) -> str:
-    return hashlib.sha256((wikitext or "").strip().encode()).hexdigest()
 
 
 def assess(

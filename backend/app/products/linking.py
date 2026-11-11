@@ -7,18 +7,7 @@ import json
 import mwparserfromhell
 
 from app.products.record import infobox_hash, normalize_record
-
-
-def current_infobox(wikitext: str, template: str) -> dict[str, str]:
-    for node in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
-        name = str(node.name).strip().replace("_", " ")
-        if name.split(":", 1)[-1].strip().casefold() == template.casefold():
-            return {
-                str(p.name).strip(): str(p.value).strip()
-                for p in node.params
-                if str(p.value).strip()
-            }
-    return {}
+from app.wikitext.infobox import infobox_params as current_infobox
 
 
 def stale_status(stored: dict, snapshot) -> dict:

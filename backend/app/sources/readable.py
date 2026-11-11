@@ -2,11 +2,12 @@
 
 import json
 import re
-from datetime import UTC, datetime
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 from bs4.element import CData, Comment, Declaration, Doctype, ProcessingInstruction
+
+from app.core.timeutil import utc_iso
 
 OUTPUT_MAX_BYTES = 256 * 1024
 TABLE_MAX_BYTES = 96 * 1024
@@ -317,7 +318,7 @@ def fetch_metadata(requested, result):
         "final_url": ((result.url or requested) if result else "")[:URL_MAX_CHARS] or None,
         "status": result.status if result else None,
         "canonical_url": None,
-        "checked_at": datetime.now(UTC).isoformat(),
+        "checked_at": utc_iso(),
         "read_method": "mcp",
         "claim_verification": "unverified",
     }

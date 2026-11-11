@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import hashlib
-
+from app.core.hashing import sha256_text
 from app.integrations.mediawiki.api import WikiApi, is_logged_in
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.urls import page_url
@@ -67,7 +66,7 @@ def _revision(page: dict) -> tuple[int, str]:
         raise WikiApiError(
             "원본 revision·본문을 확인하지 못했습니다.", code="move_preflight_failed"
         )
-    return revision["revid"], hashlib.sha256(content.encode()).hexdigest()
+    return revision["revid"], sha256_text(content)
 
 
 def move_page(

@@ -1,11 +1,11 @@
 """Stable JSON and readable reports. Run metadata stays apart from the compared findings."""
 
-import hashlib
 import json
 from collections import Counter
 from datetime import UTC, datetime
 
 from app.core.config import settings
+from app.core.hashing import spaced_digest
 from app.core.versions import (
     EDITORIAL_POLICY_VERSION,
     PRODUCT_SCHEMA_VERSION,
@@ -16,10 +16,7 @@ _TOP_PAGES = 30
 
 
 def findings_hash(pages, issues):
-    payload = json.dumps(
-        {"pages": pages, "issues": issues}, ensure_ascii=False, sort_keys=True
-    ).encode()
-    return hashlib.sha256(payload).hexdigest()
+    return spaced_digest({"pages": pages, "issues": issues})
 
 
 def summarize(pages, issues):

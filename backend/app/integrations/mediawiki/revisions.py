@@ -7,11 +7,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from app.core.hashing import sha256_text
 from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.urls import page_url, with_query
@@ -171,7 +171,7 @@ def find_published_revision(
                     revision.get("userid") == bound["user_id"]
                     and revision.get("parentid") == parent
                     and str(revision.get("comment", "")).endswith(marker)
-                    and hashlib.sha256(text.strip().encode()).hexdigest() == bound["content_hash"]
+                    and sha256_text(text.strip()) == bound["content_hash"]
                     and isinstance(revision.get("revid"), int)
                     and revision["revid"] > 0
                 ):

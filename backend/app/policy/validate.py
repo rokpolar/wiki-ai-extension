@@ -6,12 +6,12 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 
 import mwparserfromhell
 
+from app.core.errors import issue as _issue
+from app.core.hashing import spaced_digest
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 
@@ -45,10 +45,6 @@ _RELATED_HEADINGS = frozenset({"관련 문서", "같이 보기", "관련 제품"
 _TRAILING = frozenset({"각주", "갤러리", "같이 보기", "외부 링크", "참고 자료", "출처"})
 _SENTENCE_END = re.compile(r"[.!?다요음됨]\s|[.!?다요음됨]$")
 _INFOBOX_VALUE_MAX = 80
-
-
-def _issue(code: str, message: str, **extra) -> dict:
-    return {"code": code, "message": message, **extra}
 
 
 def _sections(code) -> list[tuple[str, str]]:
@@ -295,9 +291,7 @@ def validate_draft(
                 severity=severity,
                 status="unresolved" if severity in {"error", "review_item"} else "non_blocking",
                 source_ids=item.get("source_ids", []),
-                issue_id=hashlib.sha256(
-                    json.dumps(item, sort_keys=True, ensure_ascii=False).encode()
-                ).hexdigest()[:24],
+                issue_id=spaced_digest(item)[:24],
                 target={key: item[key] for key in ("heading", "field", "line") if key in item},
             )
     return {

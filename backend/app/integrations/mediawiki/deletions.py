@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import hashlib
-
+from app.core.hashing import sha256_text
 from app.integrations.mediawiki.api import WikiApi, is_logged_in
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 
@@ -96,7 +95,7 @@ def delete_page(
         "page_title": title,
         "page_id": expected_page_id,
         "base_revision_id": base_revision_id,
-        "content_sha256": hashlib.sha256(content.encode()).hexdigest(),
+        "content_sha256": sha256_text(content),
         "is_redirect": "redirect" in before,
     }
     if dry_run:

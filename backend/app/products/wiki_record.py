@@ -1,6 +1,5 @@
 """Read current wiki facts; audit Records never override a newer wiki revision."""
 
-import hashlib
 import json
 import re
 from copy import deepcopy
@@ -8,6 +7,7 @@ from types import SimpleNamespace
 
 import mwparserfromhell
 
+from app.core.hashing import spaced_digest
 from app.products.infobox import category_for_template
 from app.products.linking import current_infobox
 from app.products.projection import CONTRACT, PARAMETER
@@ -62,9 +62,7 @@ def read(snapshot, identity):
         and PARAMETER not in keys
         else {}
     )
-    digest = hashlib.sha256(
-        json.dumps(display, ensure_ascii=False, sort_keys=True).encode()
-    ).hexdigest()
+    digest = spaced_digest(display)
     displayed = {
         s["param"].split(".", 1)[0]
         for section in ("fields", "configurations")

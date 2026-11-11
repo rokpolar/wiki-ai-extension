@@ -6,11 +6,11 @@ SQLite 파일은 컨테이너 볼륨(PLUGIN_DB_PATH)에 있어야 재시작 후�
 
 from __future__ import annotations
 
-import hashlib
 import json
 import time
 import uuid
 
+from app.core.hashing import digest as digest
 from app.plugin import identity_aliases
 from app.storage.pipeline import connect
 
@@ -144,14 +144,6 @@ def record_orphan_upload(owner: str, page_title: str, filenames: list[str], reas
 
 
 # ─── 초안과 게시 원장 ───────────────────────────────────────────────────────
-
-
-def digest(value) -> str:
-    return hashlib.sha256(
-        json.dumps(
-            value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=True
-        ).encode()
-    ).hexdigest()
 
 
 def product_record_hash(

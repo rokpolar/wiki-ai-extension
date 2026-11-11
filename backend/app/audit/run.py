@@ -1,6 +1,5 @@
 """Run the audit over a page set. A page that cannot be read is reported, never passed."""
 
-import hashlib
 from collections import defaultdict
 
 from app.audit.catalog import GROUPS, SEVERITY_WEIGHT
@@ -16,6 +15,7 @@ from app.audit.checks import (
     source_urls,
 )
 from app.audit.links import check_urls
+from app.core.hashing import sha256_text
 from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
 from app.integrations.mediawiki.fileinfo import normalize_file_name, read_file_pages
 from app.integrations.mediawiki.pages import list_main_titles, read_pages_for_audit
@@ -31,7 +31,7 @@ _OPTIONAL_READS = {"categories": "structure", "images": "images", "extlinks": "s
 
 
 def fingerprint(page_id, code, target):
-    return hashlib.sha256(f"{page_id}|{code}|{target}".encode()).hexdigest()[:16]
+    return sha256_text(f"{page_id}|{code}|{target}")[:16]
 
 
 def _read(titles):

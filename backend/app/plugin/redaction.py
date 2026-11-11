@@ -8,10 +8,11 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import re
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from app.core.hashing import sha256_text
 
 REDACTED = "[redacted]"
 # Temporary file URLs must not leak when nested in a different field or truncated JSON.
@@ -56,7 +57,7 @@ _HOST_METADATA_RE = re.compile(r'("_meta"\s*:\s*)\{(?:[^{}]|\{[^{}]*(?:\}|$))*(?
 
 
 def fingerprint(value: str) -> str:
-    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
+    digest = sha256_text(value)[:12]
     return f"[sha256:{digest} len={len(value)}]"
 
 

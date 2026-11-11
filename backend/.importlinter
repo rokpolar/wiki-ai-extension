@@ -12,7 +12,7 @@ layers =
     app.audit : app.audits : app.registration
     app.collection
     app.sources
-    app.content : app.products : app.policy
+    app.content : app.wikitext : app.products : app.policy
     app.integrations
     app.storage
     app.core : app.schemas : app.celery_app

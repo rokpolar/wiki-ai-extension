@@ -2,33 +2,29 @@
 
 from typing import Literal
 
+from app.core.errors import AppError, error_result
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
 from app.plugin import document_pipeline as pipeline
 from app.plugin import tools as adapter
 
 
 def failure(exc):
+    if isinstance(exc, AppError):
+        return error_result(exc, outcome="needs_revision")
     if isinstance(exc, PermissionError):
-        return dict(
-            outcome="permission_denied",
-            published=False,
-            error_code=adapter._permission_error_code(),
-        )
+        return error_result(adapter._permission_error_code(), outcome="permission_denied")
     if isinstance(exc, (ValueError, KeyError, TypeError)):
-        return dict(
+        return error_result(
+            str(exc),
             outcome="needs_revision",
-            published=False,
-            error_code=str(exc),
             next_action="Correct the input or ask a concrete question in this conversation; never fall back to a draft.",
         )
-    return dict(
-        outcome="blocked",
-        published=False,
-        error_code=exc.code.lower()
+    return error_result(
+        exc.code.lower()
         if isinstance(exc, adapter.ApiError)
         else "wiki_unavailable"
         if isinstance(exc, adapter.WikiApiError)
-        else "storage_error",
+        else "storage_error"
     )
 
 

@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.integrations.http import FetchResult
 from app.plugin import draft_listing, publication_store, store, tools
 from app.sources import product
-from app.storage import pipeline
+from app.storage import db, pipeline
 from app.storage.admin_logs import append_admin_log
 from tests import contract_snapshots
 from tests.test_draft_listing import copy_draft
@@ -192,13 +192,13 @@ def test_draft_listing_uses_one_sqlite_connection(monkeypatch, draft_count):
     for number in range(draft_count - 1):
         copy_draft(base, title=f"Listing case {number}")
     calls = []
-    original = pipeline.sqlite3.connect
+    original = db.sqlite3.connect
 
     def counted(*args, **kwargs):
         calls.append(1)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(pipeline.sqlite3, "connect", counted)
+    monkeypatch.setattr(db.sqlite3, "connect", counted)
     monkeypatch.setattr(draft_listing, "_live", lambda rows, cookies: {})
     assert len(draft_listing.list_drafts(PRINCIPAL, {}, limit=100)["drafts"]) == draft_count
     assert len(calls) == 1

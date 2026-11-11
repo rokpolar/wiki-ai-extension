@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
+from app.core.errors import issue as _issue
 from app.products.contract import source_errors
 from app.products.values import UNKNOWN
-
-
-def _issue(code: str, message: str, **extra) -> dict:
-    return {"code": code, "message": message, **extra}
 
 
 def _is_unknown(value) -> bool:

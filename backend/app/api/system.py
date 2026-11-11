@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.core.health import readiness
+from app.core.http import liveness, readiness_response
 from app.core.redis import get_redis
 from app.schemas import HealthResponse
 
@@ -13,13 +14,13 @@ router = APIRouter(tags=["system"])
 
 @router.get("/livez")
 def livez():
-    return {"alive": True}
+    return liveness()
 
 
 @router.get("/readyz")
 def readyz():
     result = readiness()
-    return JSONResponse(result, status_code=200 if result["ready"] else 503)
+    return readiness_response(result)
 
 
 @router.get("/health", response_model=HealthResponse)

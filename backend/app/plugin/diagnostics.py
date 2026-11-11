@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 
+from app.core.hashing import sha256_text
 from app.core.versions import (
     EDITORIAL_POLICY_VERSION,
     PRODUCT_SCHEMA_VERSION,
@@ -89,14 +90,14 @@ def runtime_diagnostics(tool_names: list[str], contracts: list[dict] | None = No
         "server_version": SERVER_VERSION,
         "build_commit": build_commit(),
         "tool_schema_version": tool_schema_version(tool_names),
-        "tool_contract_hash": hashlib.sha256(
+        "tool_contract_hash": sha256_text(
             json.dumps(
                 sorted(contracts or [], key=lambda item: item["name"]),
                 ensure_ascii=False,
                 sort_keys=True,
                 default=str,
-            ).encode()
-        ).hexdigest(),
+            )
+        ),
         "editorial_policy_version": EDITORIAL_POLICY_VERSION,
         "product_schema_version": PRODUCT_SCHEMA_VERSION,
         "web_document_contract_version": WEB_DOCUMENT_CONTRACT_VERSION,

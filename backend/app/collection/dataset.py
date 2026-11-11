@@ -8,7 +8,6 @@ optional desktop or Python spreadsheet runtime on the production server.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import time
@@ -16,6 +15,9 @@ from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from app.core.hashing import canonical_json as _json
+from app.core.hashing import digest
+from app.storage.db import begin_immediate
 from app.storage.pipeline import connect, read_connection
 
 _TABLES = (
@@ -40,19 +42,13 @@ _TABLES = (
 )
 
 
-def _json(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
 def _id(kind, *values):
-    return kind + "_" + hashlib.sha256(_json(values).encode()).hexdigest()[:32]
+    return kind + "_" + digest(values)[:32]
 
 
 def _begin_immediate(conn):
-    # Schema reads in _initialize can open SQLite's implicit transaction.
-    if conn.in_transaction:
-        conn.commit()
-    conn.execute("BEGIN IMMEDIATE")
+    # Preserve the legacy dataset boundary after schema reads.
+    begin_immediate(conn, commit_pending=True)
 
 
 def _initialize(conn):

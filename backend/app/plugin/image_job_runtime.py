@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import secrets
 import time
 from contextvars import ContextVar
 
 from app.core.config import settings
+from app.core.hashing import sha256_text
 from app.storage.pipeline import connect, read_connection
 
 ACTIVE_LEASE = ContextVar("active_image_job_lease", default=None)
@@ -119,7 +119,7 @@ def begin(job_id):
             "UPDATE image_job_runs SET outcome='interrupted', finished_at=? WHERE job_id=? AND finished_at IS NULL",
             (now, job_id),
         )
-        lease = {"token_hash": hashlib.sha256(token.encode()).hexdigest(), "until": now + 300}
+        lease = {"token_hash": sha256_text(token), "until": now + 300}
         conn.execute(
             "UPDATE image_jobs SET lock_json=?, attempts=attempts+1 WHERE job_id=?",
             (json.dumps(lease), job_id),
@@ -152,10 +152,7 @@ def assert_active_lease():
     with read_connection() as conn:
         row = conn.execute("SELECT lock_json FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
     lock = json.loads(row[0]) if row else {}
-    if (
-        lock.get("token_hash") != hashlib.sha256(token.encode()).hexdigest()
-        or lock.get("until", 0) <= time.time()
-    ):
+    if lock.get("token_hash") != sha256_text(token) or lock.get("until", 0) <= time.time():
         raise ValueError("image_job_lease_lost")
 
 
@@ -167,7 +164,7 @@ def finish(job_id, run_id, token, result=None, error=""):
         conn.execute("BEGIN IMMEDIATE")
         row = _job(conn, job_id)
         lock = _loads(row["lock_json"], {})
-        if lock.get("token_hash") != hashlib.sha256(token.encode()).hexdigest():
+        if lock.get("token_hash") != sha256_text(token):
             raise ValueError("image_job_lease_lost")
         if result and not result.get("selected"):
             failures = {

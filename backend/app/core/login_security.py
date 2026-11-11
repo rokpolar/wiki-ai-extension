@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 from urllib.parse import parse_qsl, urlsplit
 
@@ -13,6 +12,7 @@ from starlette.responses import Response
 
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.core.http import csrf_key
 from app.core.redis import get_redis
 
 LOGIN_MAX_BODY_BYTES = 16 * 1024
@@ -42,11 +42,7 @@ def _cookie_name(oauth: bool) -> str:
 
 
 def _csrf_key(browser: str, oauth: bool, transaction: str = "") -> str:
-    return (
-        f"login:csrf:{'oauth' if oauth else 'web'}:"
-        f"{hashlib.sha256(browser.encode()).hexdigest()}:"
-        f"{hashlib.sha256(transaction.encode()).hexdigest()}"
-    )
+    return csrf_key(f"login:csrf:{'oauth' if oauth else 'web'}", browser, transaction)
 
 
 def issue_login_csrf(

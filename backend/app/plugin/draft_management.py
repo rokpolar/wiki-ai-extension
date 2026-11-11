@@ -21,6 +21,7 @@ from app.plugin import (
 from app.plugin.principal import DraftPrincipal
 from app.products.linking import current_infobox, matches_record_identity, revision_document_errors
 from app.products.record import normalize_record
+from app.products.wiki_record import embedded_product_id
 
 
 def management_url(draft_id: str, approval_request_id: str = "") -> str:
@@ -187,7 +188,7 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         "storage_backend": "sqlite",
         "visibility": "private",
         "native_draft": None,
-        "product_id": link["product_id"] if link else None,
+        "product_id": link["product_id"] if link else embedded_product_id(draft["wikitext"]),
         "record_hash": link["record_hash"] if link else None,
         "product_record": record,
         "infobox_original": infobox,

@@ -4,7 +4,11 @@ import hashlib
 import json
 import re
 from copy import deepcopy
+from types import SimpleNamespace
 
+import mwparserfromhell
+
+from app.products.infobox import category_for_template
 from app.products.linking import current_infobox
 from app.products.projection import CONTRACT, PARAMETER
 from app.products.schema import CATEGORIES
@@ -72,6 +76,7 @@ def read(snapshot, identity):
         and data.get("version") == CONTRACT["version"]
         and data.get("display_hash") == digest
         and data.get("category") == category
+        and isinstance(data.get("identity", {}), dict)
         and isinstance(data.get("fields"), dict)
         and isinstance(data.get("configurations", []), list)
         and all(
@@ -129,3 +134,23 @@ def read(snapshot, identity):
         "projection_valid": valid,
         "source_of_truth": "mediawiki",
     }
+
+
+def embedded_product_id(wikitext):
+    """Read one verified product projection without binding a frozen Record."""
+    categories = [
+        category
+        for node in mwparserfromhell.parse(wikitext).filter_templates(recursive=False)
+        if (category := category_for_template(str(node.name).strip().split(":")[-1]))
+    ]
+    if len(categories) != 1:
+        return None
+    observed = read(
+        SimpleNamespace(wikitext=wikitext, revision_id=None), {"category": categories[0]}
+    )
+    product_id = observed["record"].get("product_id")
+    return (
+        product_id
+        if observed["projection_valid"] and isinstance(product_id, str) and product_id.strip()
+        else None
+    )

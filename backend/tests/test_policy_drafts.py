@@ -190,7 +190,7 @@ def _draft_env(monkeypatch, wiki: _Wiki):
     monkeypatch.setattr(
         tools, "get_template_data", lambda name: {"params": {"이름": {}, "사진": {}}}
     )
-    from app.plugin import saving
+    from app.plugin import draft_saving as saving
     from app.services import wiki_inputs
 
     monkeypatch.setattr(wiki_inputs, "is_template_allowed", lambda name: True)

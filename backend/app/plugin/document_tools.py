@@ -470,8 +470,8 @@ def register_tools(mcp):
     def get_editorial_policy() -> dict:
         """Return the single versioned writing policy that drafts are validated against.
 
-        prepare_product already includes this once per run. Use this separate read only
-        outside that workflow or to recover a missing contract.
+        Use prepare_document and validate_document for article writing.
+        This separate read recovers the current policy without storing a document.
         """
         adapter._session()
         return adapter.policy_document()
@@ -611,232 +611,19 @@ def register_tools(mcp):
         adapter._session()
         return adapter.normalize_record(record)
 
-    @mcp.tool(title="Save a product record", annotations=adapter.WRITE_NEW)
-    def save_product_record(
-        record: dict,
-        wiki_title: str = "",
-        expected_record_hash: str = "",
-        idempotency_key: str = "",
-        expected_wiki_revision_id: int | None = None,
-    ) -> dict:
-        """Validate/save one product. Changed existing records require check_product_record's hash.
-
-        Unsupported optional facts are retained. Retries return the same stored checkpoint;
-        a reused idempotency_key with different content is an explicit conflict.
-        """
-        session = adapter._session(adapter.WRITE_SCOPE)
-        return adapter.saving.save_record(
-            adapter._account_owner(session, write=True),
-            session.wiki_cookies,
-            record=record,
-            wiki_title=wiki_title,
-            expected_record_hash=expected_record_hash,
-            idempotency_key=idempotency_key,
-            expected_wiki_revision_id=expected_wiki_revision_id,
-        )
-
-    @mcp.tool(title="Check a product record", annotations=adapter.READ_ONLY)
-    def check_product_record(product_id: str, proposed_record: dict | None = None) -> dict:
-        """Read original record/hash and optionally compare a proposed update. Nothing is saved."""
-        session = adapter._session()
-        adapter._account_owner(session)
-        stored = adapter.store.get_product_record(product_id.strip(), session.username)
-        if not stored:
-            raise ValueError("제품 기록을 찾을 수 없습니다.")
-        stale = {"stale": False, "reason": None}
-        current = None
-        if stored.get("wiki_title"):
-            current = adapter.get_page_snapshot(
-                stored["wiki_title"], wiki_cookies=session.wiki_cookies
-            )
-            stale = adapter.stale_status(stored, current)
-        normalized = adapter.normalize_record(stored["record"])
-        if stale["stale"]:
-            normalized["infobox_fields"] = None
-        result = {
-            **normalized,
-            **stale,
-            "record": stored["record"],
-            "record_hash": stored["record_hash"],
-            "wiki_title": stored["wiki_title"],
-            "history": adapter.store.record_history(product_id, session.username),
-            "legacy_needs_review": not normalized["ok"],
-            "current_wiki_revision_id": current.revision_id if current else None,
-        }
-        if proposed_record is not None:
-            proposal = adapter.normalize_record(proposed_record)
-            if proposed_record.get("product_id") != product_id:
-                raise ValueError("product_id cannot change during comparison")
-            result.update(
-                proposed_validation=proposal,
-                diff=adapter.workflow.record_diff(stored["record"], proposal["normalized_record"]),
-            )
-        return result
-
     @mcp.tool(title="Single-product draft status", annotations=adapter.READ_ONLY)
     def get_product_draft_status(product_id: str = "", wiki_title: str = "") -> dict:
-        """Read one owner's saved Record/Draft/Preview checkpoints; never consume a Work item."""
+        """Read frozen Record links, publication receipts and private draft states without writes.
+
+        Use prepare_document for new or changed articles; review saved drafts through get_wiki_draft.
+        Stored publication receipts do not establish that the current wiki text is unchanged.
+        """
         session = adapter._session()
-        adapter._account_owner(session)
+        principal = adapter._draft_principal(session)
         try:
             return adapter.workflow.status(
-                session.username, product_id.strip(), wiki_title.strip(), session.wiki_cookies
+                session.username, product_id.strip(), wiki_title.strip(), principal=principal
             )
-        except adapter.WikiApiError:
-            return {"outcome": "blocked", "error_code": "wiki_unavailable", "retryable": True}
-        except adapter.sqlite3.Error:
-            return {"outcome": "blocked", "error_code": "storage_error", "retryable": True}
-
-    @mcp.tool(title="Single-product document workflow", annotations=adapter.READ_ONLY)
-    def get_single_product_workflow(
-        category: str, product_id: str = "", wiki_title: str = ""
-    ) -> dict:
-        """Read account, current policy/schema and recovery contract for exactly one product.
-
-        Seed IDs are client references, never Work IDs. Follow automation_policy: authorized
-        accounts can replace existing product pages. Explicitly authorized collection runs
-        publish both new and existing pages using submit_product(mode=publish).
-        Keep hardware versions in one model page with version sections. Official spec conflicts
-        remain review. Representative-photo discovery is a default part of collection;
-        follow image model/rights validation. Do not expand to unrelated products.
-        """
-        session = adapter._session()
-        adapter._account_owner(session)
-        if category not in adapter.CATEGORIES:
-            return {
-                "outcome": "review",
-                "error_code": "unsupported_category",
-                "supported": list(adapter.CATEGORIES),
-            }
-        principal = adapter._draft_principal(session)
-        automatic = adapter.automation.enabled(principal)
-        checkpoint = (
-            adapter.workflow.status(
-                session.username,
-                product_id,
-                wiki_title,
-                session.wiki_cookies,
-                draft_only=not automatic,
-            )
-            if product_id or wiki_title
-            else {"state": "not_started"}
-        )
-        return {
-            "mode": "explicit_intent",
-            "legacy_mode": "draft_new_publish_edits" if automatic else "draft_only",
-            "automation_policy": adapter.automation.policy(principal),
-            "profile": {
-                "username": session.username,
-                **principal.profile(),
-                **adapter._runtime_diagnostics(mcp),
-            },
-            "policy": adapter.policy_document(),
-            "schema": adapter.schema_document(category),
-            "checkpoint": checkpoint,
-            "allowed_write_tools": [
-                "prepare_product",
-                "submit_product",
-                "save_product_record",
-                "save_wiki_draft",
-                "complete_product_draft",
-            ],
-            "steps": [
-                "match the overall manufacturer/model title; correct wrong existing body facts from model-specific sources",
-                "read model-specific sources",
-                "record hardware differences in sourced revisions within one model page; headings are advisory",
-                "repeat matching after identity verification",
-                "save_product_record (validation included)",
-                "save_wiki_draft linked to returned record_hash",
-                "complete_product_draft (Preview; audit notes optional)",
-            ]
-            + (
-                [
-                    "open the saved Draft management_url to review and publish; require a confirmed positive revision_id"
-                ]
-                if automatic
-                else []
-            ),
-            "completion_evidence": {
-                "required": False,
-                "source_review": [
-                    {
-                        "source_ids": ["source_id from Record"],
-                        "evidence": "specific comparison performed",
-                        "scope": "claims",
-                    }
-                ],
-                "reviews": "optional audit notes; no per-issue explanations required",
-            },
-            "outcomes": {
-                "draft_reported": "Record/Draft saved, Preview current; claims remain unverified without optional client notes",
-                "done": "current wiki structured facts match the Record; no Draft or wiki write",
-                "review": "identity/source/revision/validation gap",
-                "blocked": "authentication, transport, permission or storage failure",
-                "published": "existing page edit confirmed by an actual MediaWiki revision; only under authorized account policy",
-            },
-        }
-
-    @mcp.tool(title="Complete a single-product draft", annotations=adapter.WRITE_NEW)
-    def complete_product_draft(
-        product_id: str,
-        draft_id: str = "",
-        record_hash: str = "",
-        content_hash: str = "",
-        source_review: list[dict] | None = None,
-        reviews: list[dict] | None = None,
-        no_changes: bool = False,
-        wiki_revision_id: int | None = None,
-    ) -> dict:
-        """Run Preview and persist one bound draft checkpoint, never publish it.
-
-        no_changes=true records a current wiki comparison without creating a Draft;
-        supply wiki_revision_id and record_hash. source_review/reviews are optional audit notes;
-        SFF eligibility and stylistic review explanations are not required.
-
-        Valid optional notes are client_reviewed, not server-verified facts; without them
-        claims remain unverified. Current Record/Draft hashes are required. Style warnings
-        never require per-issue explanations. Only actual validation/revision errors block.
-        """
-        session = adapter._session(adapter.WRITE_SCOPE)
-        adapter._account_owner(session, write=True)
-        try:
-            if no_changes:
-                if draft_id or content_hash:
-                    raise ValueError("no_changes cannot be combined with a draft")
-                return adapter.workflow.complete_unchanged(
-                    session.username,
-                    product_id,
-                    record_hash,
-                    wiki_revision_id,
-                    source_review,
-                    wiki_cookies=session.wiki_cookies,
-                )
-            result = adapter.workflow.complete(
-                session.username,
-                product_id,
-                draft_id,
-                record_hash,
-                content_hash,
-                source_review=source_review,
-                reviews=reviews,
-                wiki_cookies=session.wiki_cookies,
-            )
-            draft = adapter.store.get_draft(draft_id, session.username)
-            if (
-                result["outcome"] == "draft_reported"
-                and draft
-                and adapter.automation.authorized_draft(draft, adapter._draft_principal(session))
-            ):
-                result["next_actions"] = ["get_wiki_draft"]
-                result["automatic_edit_publication"] = True
-            return result
-        except ValueError as exc:
-            return {
-                "outcome": "review",
-                "error_code": str(exc),
-                "retryable": False,
-                "next_actions": ["get_product_draft_status"],
-            }
         except adapter.WikiApiError:
             return {"outcome": "blocked", "error_code": "wiki_unavailable", "retryable": True}
         except adapter.sqlite3.Error:
@@ -853,19 +640,6 @@ def register_tools(mcp):
         if not snapshot.exists:
             raise ValueError(f"문서 '{page_title}'가 없습니다.")
         return adapter.dry_run(snapshot.page_title, snapshot.wikitext, snapshot.revision_id)
-
-    @mcp.tool(title="List collected product candidates", annotations=adapter.READ_ONLY)
-    def list_product_candidates(limit: int = 20) -> dict:
-        """Return product identifiers awaiting research; ambiguous identifiers need review."""
-        adapter._session()
-        return {
-            "candidates": [
-                {"candidate_key": row["candidate_key"], "needs_review": row["needs_review"]}
-                for row in adapter.score_mentions(adapter.mention_rows())[
-                    : adapter._clamp(limit, 1, 100)
-                ]
-            ]
-        }
 
     @mcp.tool(title="Update SFFWiki page", annotations=adapter.WRITE_REPLACE)
     def update_wiki_page(

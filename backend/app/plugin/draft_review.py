@@ -122,7 +122,7 @@ def _document(title: str, parsed: dict) -> str:
 def save_edit(
     principal, draft_id: str, expected_hash: str, text: str, wiki_cookies: dict, key: str
 ) -> dict:
-    from app.plugin import saving
+    from app.plugin import draft_saving as saving
 
     parent = require_version(principal, draft_id, expected_hash)
     if parent["refs"].get("native_draft"):

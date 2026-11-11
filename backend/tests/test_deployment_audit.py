@@ -8,69 +8,26 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
-from app.collection import work
 from app.integrations.mediawiki import revisions
 from app.integrations.mediawiki.urls import edit_url, page_url
-from app.plugin import publication_history, sources, store, tools, workflow
-from app.plugin.submission_receipts import lookup
+from app.plugin import publication, publication_history, sources, store, tools, workflow
 from app.products.template_map import map_product_to_template
 from app.sources import product
 from app.sources.readable import extract_readable
 from app.sources.specifications import candidate_metadata, extract_specifications
-from tests.test_mediawiki_native import environment, prepare_native
+from tests.test_automation_policy import edit_env
+from tests.test_draft_publication import PRINCIPAL
 from tests.test_plugin import _stub_tool_auth
 from tests.test_policy_drafts import _fn
-from tests.test_product_pipeline import submit
-
-
-def test_publication_and_receipt_survive_draft_and_delivery_cleanup(monkeypatch):
-    wiki, _ = environment(monkeypatch)
-    prepared = prepare_native("publish")
-    result = submit(prepared, "publish")
-    assert result["published"], result
-    with store.connect() as conn:
-        for table in (
-            "drafts",
-            "draft_products",
-            "draft_versions",
-            "draft_completions",
-            "product_preparations",
-            "product_submissions",
-        ):
-            conn.execute(f"DELETE FROM {table}")
-    context = work.context("alice", prepared["item_id"], prepared["run_id"])
-    assert context["draft"] is None
-    assert context["publication"]["revision_id"] == result["revision_id"]
-    status = workflow.status("alice", prepared["product_id"])
-    assert status["state"] == "published", status
-    assert status["publications"][0]["published_revision_id"] == result["revision_id"]
-    assert "save_wiki_draft" not in status["next_actions"]
-    recovered = _fn("get_product_submission")(prepared["preparation_id"], "submission")
-    assert recovered["receipt"] == result["receipt"]
-    assert (
-        lookup(prepared["preparation_id"], "submission", prepared["receipt_token"])["receipt"]
-        == result["receipt"]
-    )
-    with pytest.raises(ValueError, match="receipt_not_found"):
-        lookup(prepared["preparation_id"], "submission", "wrong-token")
-    with store.connect() as conn:
-        assert (
-            publication_history.receipt_for(
-                conn,
-                prepared["preparation_id"],
-                "submission",
-                owner="bob",
-                account_id=prepared["account_id"],
-            )
-            is None
-        )
-    assert len(wiki.saved) == 1
 
 
 def test_legacy_confirmed_binding_backfill_does_not_hide_a_new_record_edit(monkeypatch):
-    environment(monkeypatch)
-    prepared = prepare_native("publish")
-    result = submit(prepared, "publish")
+    _, record, saved, draft = edit_env(monkeypatch)
+    result = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+    )
+    assert result["published"]
+    prepared = {"product_id": record["product_id"]}
     with store.connect() as conn:
         conn.execute("DELETE FROM publication_products")
         conn.execute("DELETE FROM drafts")
@@ -86,24 +43,6 @@ def test_legacy_confirmed_binding_backfill_does_not_hide_a_new_record_edit(monke
     assert status["state"] == "record_saved"
     assert status["publications"][0]["revision_id"] == result["revision_id"]
     assert workflow.status("bob", prepared["product_id"])["state"] == "not_started"
-
-
-def test_private_backend_publication_receipt_survives_preparation_cleanup(monkeypatch):
-    from tests.test_product_pipeline import configure, prepare
-
-    configure(monkeypatch)
-    prepared = prepare()
-    result = submit(prepared, "publish")
-    assert _fn("get_product_submission")(prepared["preparation_id"], "submission") == result
-    with store.connect() as conn:
-        conn.execute("DELETE FROM product_preparations")
-        conn.execute("DELETE FROM product_submissions")
-    assert (
-        _fn("get_product_submission")(prepared["preparation_id"], "submission")["receipt"]
-        == result["receipt"]
-    )
-    with pytest.raises(ValueError, match="receipt_not_found"):
-        lookup(prepared["preparation_id"], "submission", "arbitrary-token")
 
 
 @pytest.mark.parametrize(
@@ -231,52 +170,28 @@ def test_capability_inventory_and_actual_probes_have_no_saves(monkeypatch):
     _stub_tool_auth(monkeypatch)
     principal = tools._draft_principal(tools._session())
     monkeypatch.setattr(tools, "_profile_identity", lambda session: principal.profile())
-    profile = _fn("get_profile")(
-        client_tools=["prepare_product", "submit_product", "get_product_submission"],
-        mode="draft",
-        draft_backend="mediawiki",
-    )
+    inventory = [
+        "prepare_document",
+        "validate_document",
+        "submit_document",
+        "get_document_submission",
+    ]
+    profile = _fn("get_profile")(client_tools=inventory, mode="draft")
     assert profile["preflight"]["ready"] is True
     assert profile["preflight"]["callability_verified"] is False
-    expected = {"mode": "draft", "draft_backend": "mediawiki", "capability_probe": True}
-    responses = [
-        _fn("prepare_product")(
-            "",
-            "",
-            "",
-            "",
-            publication_intent="draft",
-            draft_backend="mediawiki",
-            capability_probe=True,
-        ),
-        asyncio.run(
-            _fn("submit_product")("", "draft", "", draft_backend="mediawiki", capability_probe=True)
-        ),
-        _fn("get_product_submission")("", "", **expected),
-    ]
-    for response in responses:
-        assert response["outcome"] == "ready" and response["mutated"] is False
-        assert response["tool_contract_hash"] == profile["tool_contract_hash"]
-        assert response["account_id"] == profile["account_id"]
-    with store.connect() as conn:
-        for table in ("drafts", "work_items", "product_records", "product_preparations"):
-            assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+    assert profile["preflight"]["execution_path"] == "web"
     mismatch = _fn("get_profile")(
-        client_tools=["get_profile"],
-        expected_tool_contract_hash="stale",
-        mode="draft",
-        draft_backend="mediawiki",
+        client_tools=["get_profile"], expected_tool_contract_hash="stale", mode="draft"
     )
     assert "tool_definition_mismatch" in mismatch["preflight"]["error_codes"]
     access = tools.get_access_token()
     access.scopes = ["wiki:read"]
-    denied = _fn("get_profile")(
-        client_tools=profile["preflight"]["required_tools"], mode="draft", draft_backend="mediawiki"
-    )
+    denied = _fn("get_profile")(client_tools=inventory, mode="draft")
     assert "insufficient_scope" in denied["preflight"]["error_codes"]
     assert (
-        _fn("prepare_product")("", "", "", "", publication_intent="draft", capability_probe=True)[
-            "error_code"
-        ]
+        _fn("prepare_document")("", "", "draft", capability_probe=True)["error_code"]
         == "insufficient_scope"
     )
+    with store.connect() as conn:
+        for table in ("drafts", "product_records", "document_preparations", "document_submissions"):
+            assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0

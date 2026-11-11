@@ -103,17 +103,8 @@ def fallback(draft: dict, principal: DraftPrincipal, correlation_id: str, reason
 
 
 async def obtain_approval(
-    draft: dict, principal: DraftPrincipal, ctx, *, host_action=False
+    draft: dict, principal: DraftPrincipal, ctx
 ) -> tuple[dict | None, dict | None]:
-    if host_action:
-        # Only the submit_product write tool sets this internal flag. Its mode is
-        # visible to the host's permission UI; never expose an approved Boolean.
-        request = await run_sync(
-            publication_store.issue_request, draft, principal, "host_action", secrets.token_hex(8)
-        )
-        return await run_sync(
-            publication_store.decide, request["approval_id"], draft, principal, True
-        ), None
     if existing := await run_sync(publication_store.approved_request, draft, principal):
         if existing["channel"] != "automation_policy" or await run_sync(
             automation.authorized_draft, draft, principal
@@ -249,8 +240,6 @@ async def publish(
     wiki_cookies: dict,
     edit_summary: str = "ChatGPT 문서 게시",
     ctx=None,
-    *,
-    host_action=False,
 ) -> dict:
     try:
         return await _publish(
@@ -260,7 +249,6 @@ async def publish(
             wiki_cookies,
             edit_summary,
             ctx,
-            host_action=host_action,
         )
     except publication_store.PublicationAdvanced:
         # Another request may consume approval after our first lookup. Read the durable
@@ -285,8 +273,6 @@ async def _publish(
     wiki_cookies: dict,
     edit_summary: str = "ChatGPT 문서 게시",
     ctx=None,
-    *,
-    host_action=False,
 ) -> dict:
     draft = await run_sync(draft_management.require_draft, principal, draft_id)
     # Hash validation must precede even ledger recovery; an arbitrary hash is never accepted.
@@ -343,9 +329,7 @@ async def _publish(
         if not ready["ready"]:
             return await run_sync(blocked, draft, ready, attempt["correlation_id"])
         if not await run_sync(publication_store.retry_uncertain, attempt):
-            approval, response = await obtain_approval(
-                draft, principal, ctx, host_action=host_action
-            )
+            approval, response = await obtain_approval(draft, principal, ctx)
             if response:
                 return response
             if not await run_sync(publication_store.retry_uncertain, attempt, approval):
@@ -364,7 +348,7 @@ async def _publish(
         )
         if not ready["ready"]:
             return await run_sync(blocked, draft, ready)
-        approval, response = await obtain_approval(draft, principal, ctx, host_action=host_action)
+        approval, response = await obtain_approval(draft, principal, ctx)
         if response:
             return response
         # Consent can wait for a human; repeat revision, Record and validation checks afterward.

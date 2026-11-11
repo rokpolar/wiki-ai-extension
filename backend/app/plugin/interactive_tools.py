@@ -59,7 +59,7 @@ ERRORS = (
 
 
 def register_tools(mcp):
-    @mcp.tool(title="Prepare an interactive article", annotations=adapter.PREPARE_PRODUCT)
+    @mcp.tool(title="Prepare an interactive article", annotations=adapter.PREPARE_DOCUMENT)
     def prepare_document(
         page_title: str,
         run_key: str,

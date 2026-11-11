@@ -11,7 +11,14 @@ from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.urls import edit_url, page_url
-from app.plugin import automation, drafts, publication_store, store, wiki_drafts, workflow
+from app.plugin import (
+    automation,
+    draft_completion,
+    drafts,
+    publication_store,
+    store,
+    wiki_drafts,
+)
 from app.plugin.principal import DraftPrincipal
 from app.products.linking import current_infobox, matches_record_identity, revision_document_errors
 from app.products.record import normalize_record
@@ -392,7 +399,7 @@ def revalidate(
         and previous.get("record_hash") == expected_record
         and previous.get("content_hash") == child["content_hash"]
     ):
-        result = workflow.complete(
+        result = draft_completion.complete(
             parent["owner"],
             product,
             child["draft_id"],

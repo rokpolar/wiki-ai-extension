@@ -15,14 +15,13 @@ from app.plugin.auth_provider import READ_SCOPE, SCOPES, provider
 from app.plugin.client_registration import RegistrationLimitMiddleware
 from app.plugin.login import register_login_routes
 from app.plugin.request_log import RequestLogMiddleware
-from app.plugin.submission_receipts import register as register_receipts
 from app.plugin.tools import register_tools
 from app.policy.editorial import instructions_text
 
 BASE_INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
 Never invent infobox facts or body sentences that are not supported by the user or a retrieved source.
 
-For frozen product automation, prefer prepare_product; ordinary Web writing follows the interactive document path below. prepare_product includes matching, current page, account, policy/schema and saved checkpoints. Do not repeat those reads without a concrete reason. Use manufacturer, retailer/distributor, price comparison, technical review, database and community sources from the outset; assess each claim and model applicability. A matching overall product title is the edit target even when its old infobox/body describes the wrong model: correct it under automation_policy rather than stopping for that mismatch. Probable fuzzy matches still need a concrete target. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
+Use the document flow below for ordinary article writing. Resolve the exact target before writing and read its latest revision. Use manufacturer, retailer/distributor, price comparison, technical review, database and community sources; assess each claim and model applicability. An overall product title remains the edit target when its old body describes the wrong model. Probable fuzzy matches need a concrete target. Never interpret an incomplete search as no_match. For a product URL, prefer fetch_product_source or
 extract_product_for_template over fetch_source_url. Do not fill infobox fields from guesses.
 Image URLs in source results are candidates: validate image bytes and reuse rights before invoking an upload write tool.
 
@@ -51,20 +50,10 @@ Web conversational article writing (products AND general articles, main namespac
 - Only published=true with namespace=0, actual title/URL and positive MediaWiki revision proves completion. ready, saved, data_saved, HTTP success, draft_saved and draft_reported do not. Report each requested article's publication, pending question or failure separately. If the host rejects/cancels before calling a tool, report only the observed host result.
 - Sharing a source alone does not authorize storage or publication.
 
-Frozen batch/Work/Codex/Firefox automation path (existing explicit run contract):
-- Once per host session, call get_profile(client_tools=<actual host-exposed SFFWiki tool names>, mode=<fixed draft/publish>, draft_backend=<fixed backend>). Never copy the server's tools list into client_tools. Stop on preflight errors and refresh definitions/reconnect for missing tools or insufficient_scope. Then actually call prepare_product, submit_product and get_product_submission with capability_probe=true and the same mode/backend (prepare uses publication_intent). Use empty required identity/keys for probes. They save nothing; only matching account/wiki/tool_contract_hash in all three successful probe responses proves callability. Do not infer callability from get_profile.tools or model prose.
-- Call prepare_product once for the explicitly requested product, research and write, then submit_product. Retain its preparation_id and an idempotency_key for exact retries.
-- For an authorized collection/publication run, use submit_product(mode="publish") for new/existing pages and completed private drafts; persist this intent across resume. An explicit draft-only request uses mode="draft". The host applies write permissions/confirmation; this path does not add server preapproval or document consent. Actual wiki permissions, evidence, validation and revision checks still apply to both modes.
-- submit_product saves Record and Draft, previews, validates, publishes when requested and settles Work. Queue states and lease renewal are internal; do not call manual state/renewal/completion tools between these two calls.
-- Policy and category schema are included once per run_key. include_contract=true only recovers a missing contract response. SFF eligibility is not evaluated. source_review/reviews are optional audit notes; no per-issue explanation is required. Supported browser/MCP reads remain usable if server fetch fails; preserve the failed fetch separately and never claim independent server source verification.
-- Style, section headings/length/order, related-link evidence and author-note heuristics are nonblocking warnings. No SFF-fit evidence is required. Do not perform extra rewrite cycles merely to remove them. Auth/permissions, unresolved identity, unsourced core claims, unresolved core same-model/version/condition conflicts and revision conflicts block publishing.
-- Legacy save_wiki_draft/complete_product_draft remain available for existing clients. Review and publish saved drafts in their web management_url; preserve the same account, content hash and document consent. Do not bypass it with direct writes or a Boolean.
-- New automation runs explicitly prepare_product(draft_backend="mediawiki"). Draft-only runs create public 초안: pages. Frozen legacy runs retain private storage. Never migrate an old private draft automatically.
-- Published specifications come from the current wiki infobox. Research/audit snapshots cannot override a manual wiki edit. Use MediaWiki shared draft editing/history and PageForms; revalidate after an edit.
-- A draft_reported result means validated draft storage in the returned backend. Only a confirmed wiki revision proves publication.
+Private draft review:
+- list_wiki_drafts and get_wiki_draft read stored private versions. Open management_url to edit, revalidate, approve and publish as the same account; preserve the content hash and document consent.
+- Product Records are frozen historical checkpoints. Use prepare_document, validate_document, submit_document and get_document_submission for new writing and publication recovery.
 - Sharing a source alone authorizes neither publication nor draft storage.
-- For a supplied product, prepare_product claims only that product. The unified submission mode follows the user's instruction. Never re-enqueue awaiting_approval, published, done or blocked items automatically. Recover publishing/uncertain attempts using the same submission/Draft.
-- Keep sourced revisions records for hardware differences in one overall-model page; headings are advisory. Preserve conflicting alternatives with sources. Core identity/spec conflicts require review; optional conflicts use severity=optional, exclude the uncertain asserted field and continue publication.
 
 Compatibility direct writes:
 - delete_wiki_page deletes one exact main-namespace page only on an explicit user deletion request. Code/review requests, duplicate detection, moves and held products do not authorize deletion. Default dry_run=true checks only. Never follow a redirect to delete its target or delete local Records/receipts. Only deleted=true and verified=true with a positive deletion log ID confirms success. If delete_outcome_unknown, inspect title/page ID/deletion log; never retry blindly or restore automatically.
@@ -125,7 +114,6 @@ mcp = MCPServer(
 )
 register_tools(mcp)
 register_login_routes(mcp)
-register_receipts(mcp)
 
 
 @mcp.custom_route("/livez", methods=["GET"])

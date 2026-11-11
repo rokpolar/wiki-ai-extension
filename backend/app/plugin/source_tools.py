@@ -34,7 +34,7 @@ def register_tools(mcp):
 
         Suggestions use the central product-schema parameter mapping. They are partial,
         unverified source extracts, not a Product Record or proof of source/identity review.
-        save_product_record still requires the structured sourced Record contract.
+        Use validate_document to review sourced article content before submit_document.
 
         Only values present in the source are filled. Unmapped facts are returned
         separately so they are not written into infobox fields that do not exist.

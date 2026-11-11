@@ -3,10 +3,11 @@ from jsonschema import Draft202012Validator
 
 from app.content.patches import apply_section_patches, section_spans
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.plugin import drafts, store
+from app.plugin import draft_completion, drafts, store
 from app.policy.validate import validate_draft
 from app.products.record import normalize_record
 from app.products.schema import schema_document
+from tests.product_helpers import frozen_record
 from tests.test_policy_drafts import _draft_env, _fn, _Wiki
 from tests.test_record_contract import case_record
 
@@ -57,57 +58,6 @@ def test_every_schema_example_is_real_validator_input():
         assert normalize_record(item["example"])["ok"]
 
 
-def test_record_saved_interruption_resumes_to_same_draft_and_preview(monkeypatch):
-    wiki = _Wiki(PageSnapshot("SilverStone SG13", False, None, None, "", "u"))
-    _draft_env(monkeypatch, wiki)
-    record = case_record()
-    record["fields"]["volume_method"] = {"value": "manufacturer_stated"}
-    saved = _fn("save_product_record")(record=record, idempotency_key="seed-record")
-    assert saved["saved"]
-    state = _fn("get_product_draft_status")(product_id=record["product_id"])
-    assert state["last_successful_step"] == "record_saved"
-    args = {
-        "page_title": "SilverStone SG13",
-        "mode": "new",
-        "template_name": "Case",
-        "fields": saved["infobox_fields"],
-        "body_wikitext": "== 개요 ==\n소형 케이스이다.\n== 상세 ==\n공식 부피가 확인되었다.<ref>https://maker.example/sg13</ref>\n== 각주 ==\n<references />",
-        "product_id": record["product_id"],
-        "record_hash": saved["record_hash"],
-        "sources": record["sources"],
-        "idempotency_key": "seed-draft",
-    }
-    draft = _fn("save_wiki_draft")(**args)
-    assert _fn("save_wiki_draft")(**args)["draft_id"] == draft["draft_id"]
-    evidence = [
-        {
-            "source_ids": ["s1"],
-            "evidence": "Compared volume and model with official specification",
-            "scope": "claims",
-        }
-    ]
-    result = _fn("complete_product_draft")(
-        product_id=record["product_id"],
-        draft_id=draft["draft_id"],
-        record_hash=saved["record_hash"],
-        content_hash=draft["content_hash"],
-        source_review=evidence,
-    )
-    assert result["outcome"] == "draft_reported", result
-    assert not result["server_source_verified"]
-    assert (
-        _fn("get_product_draft_status")(product_id=record["product_id"])["outcome"]
-        == "draft_reported"
-    )
-    assert wiki.saved == []
-    assert store.product_drafts(record["product_id"], "bob") == []
-    assert (
-        _fn("save_wiki_draft")(**{**args, "body_wikitext": "different"})["error_code"]
-        == "idempotency_conflict"
-    )
-    assert not _fn("save_product_record")(record={**record, "model": "Other model"})["saved"]
-
-
 def test_edit_patch_tool_checks_revision_and_preserves_outside_scope(monkeypatch):
     wiki = _Wiki(PageSnapshot("SilverStone SG13", True, 42, "t", BASE, "u"))
     _draft_env(monkeypatch, wiki)
@@ -143,7 +93,7 @@ def test_cross_product_draft_and_explicit_stale_reconciliation(monkeypatch):
     )
     wiki = _Wiki(PageSnapshot("SilverStone SG13", True, 1, "t", original, "u"))
     _draft_env(monkeypatch, wiki)
-    saved = _fn("save_product_record")(record=record, wiki_title="SilverStone SG13")
+    saved = frozen_record(record=record, wiki_title="SilverStone SG13")
     rejected = _fn("save_wiki_draft")(
         page_title="Other product",
         mode="new",
@@ -153,44 +103,6 @@ def test_cross_product_draft_and_explicit_stale_reconciliation(monkeypatch):
         record_hash=saved["record_hash"],
     )
     assert rejected["error_code"] == "product_draft_identity_conflict"
-    changed = original.replace("11.5 L", "12 L")
-    wiki.page = PageSnapshot("SilverStone SG13", True, 2, "t", changed, "u")
-    assert _fn("save_product_record")(record=record)["error_code"] == "record_stale"
-    checked = _fn("check_product_record")(product_id=record["product_id"], proposed_record=record)
-    assert checked["current_wiki_revision_id"] == 2
-    restored = _fn("save_product_record")(
-        record=record, expected_record_hash=checked["record_hash"], expected_wiki_revision_id=2
-    )
-    assert restored["saved"] and restored["wiki_revision_id"] == 2
-
-
-def test_no_changes_records_comparison_without_a_draft_or_publication(monkeypatch):
-    from app.content.wikitext import generate_wikitext
-
-    record = case_record()
-    normalized = normalize_record(record)
-    text = generate_wikitext(
-        "Case", normalized["infobox_fields"], "== 개요 ==\n본문이다. 두 문장이다."
-    )
-    wiki = _Wiki(PageSnapshot("SilverStone SG13", True, 9, "t", text, "u"))
-    _draft_env(monkeypatch, wiki)
-    saved = _fn("save_product_record")(record=record, wiki_title="SilverStone SG13")
-    result = _fn("complete_product_draft")(
-        product_id=record["product_id"],
-        record_hash=saved["record_hash"],
-        no_changes=True,
-        wiki_revision_id=9,
-        source_review=[
-            {
-                "source_ids": ["s1"],
-                "evidence": "Compared existing body and source; no new facts",
-                "scope": "claims",
-            }
-        ],
-    )
-    assert result["outcome"] == "done"
-    assert _fn("get_product_draft_status")(product_id=record["product_id"])["outcome"] == "done"
-    assert not store.product_drafts(record["product_id"], "alice") and not wiki.saved
 
 
 def test_axp90_x53_record_checkpoint_completes_after_interruption(monkeypatch):
@@ -215,7 +127,7 @@ def test_axp90_x53_record_checkpoint_completes_after_interruption(monkeypatch):
     }
     wiki = _Wiki(PageSnapshot("Thermalright AXP90-X53", False, None, None, "", "u"))
     _draft_env(monkeypatch, wiki)
-    saved = _fn("save_product_record")(record=record)
+    saved = frozen_record(record=record)
     assert saved["saved"]
     assert (
         _fn("get_product_draft_status")(product_id=record["product_id"])["last_successful_step"]
@@ -230,7 +142,8 @@ def test_axp90_x53_record_checkpoint_completes_after_interruption(monkeypatch):
         product_id=record["product_id"],
         record_hash=saved["record_hash"],
     )
-    result = _fn("complete_product_draft")(
+    result = draft_completion.complete(
+        "alice",
         product_id=record["product_id"],
         draft_id=draft["draft_id"],
         record_hash=saved["record_hash"],

@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 import mwparserfromhell
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
-from app.cli.install_native_wiki import plan_pages  # noqa: E402
+from native_fixtures import plan_pages  # noqa: E402
 from app.integrations.mediawiki.api import WikiApi  # noqa: E402
 from app.integrations.mediawiki.revisions import get_page_snapshot, update_page  # noqa: E402
 from app.products.linking import current_infobox  # noqa: E402

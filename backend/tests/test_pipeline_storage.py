@@ -60,25 +60,26 @@ def test_open_reader_does_not_serialize_other_reads_or_writer_commits():
     def reader():
         with store.connect() as conn:
             conn.execute("BEGIN")
-            conn.execute("SELECT COUNT(*) FROM work_items").fetchone()
+            conn.execute("SELECT COUNT(*) FROM pipeline_migrations").fetchone()
             entered.set()
             assert release.wait(5)
 
     def other_reader():
         with store.connect() as conn:
-            return conn.execute("SELECT COUNT(*) FROM work_items").fetchone()[0]
+            return conn.execute("SELECT COUNT(*) FROM pipeline_migrations").fetchone()[0]
 
     def writer():
-        from app.collection.queue import enqueue
-
-        return enqueue("wiki:Independent writer")
+        with store.connect() as conn:
+            return conn.execute(
+                "INSERT INTO pipeline_migrations VALUES (?)", ("concurrent-test",)
+            ).rowcount
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         held = pool.submit(reader)
         try:
             assert entered.wait(2)
-            assert pool.submit(other_reader).result(timeout=2) == 0
-            assert pool.submit(writer).result(timeout=2)["state"] == "discovered"
+            assert pool.submit(other_reader).result(timeout=2) == 1
+            assert pool.submit(writer).result(timeout=2) == 1
         finally:
             release.set()
         held.result(timeout=2)

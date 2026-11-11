@@ -17,8 +17,6 @@ from app.core.versions import (
     WEB_DOCUMENT_CONTRACT_VERSION,
 )
 
-REQUIRED_AUTOMATION_TOOLS = ["prepare_product", "submit_product", "get_product_submission"]
-
 
 def capability_preflight(
     diagnostics,
@@ -29,12 +27,12 @@ def capability_preflight(
     scopes=(),
     mode="",
     draft_backend="",
-    execution_path="automation",
+    execution_path="web",
 ):
     """Client inventory is reported evidence; only actual probes establish callability."""
     from app.plugin.document_pipeline import REQUIRED_TOOLS
 
-    required = REQUIRED_TOOLS if execution_path == "web" else REQUIRED_AUTOMATION_TOOLS
+    required = REQUIRED_TOOLS
     missing = sorted(set(required) - set(client_tools or []))
     errors = []
     if client_tools is None:
@@ -43,9 +41,7 @@ def capability_preflight(
         errors.append("tool_definition_mismatch")
     if "wiki:write" not in scopes:
         errors.append("insufficient_scope")
-    if mode not in {"draft", "publish"} or (
-        execution_path != "web" and draft_backend not in {"legacy", "mediawiki"}
-    ):
+    if mode not in {"draft", "publish"} or execution_path != "web":
         errors.append("execution_contract_required")
     return {
         "ready": not errors,
@@ -76,13 +72,7 @@ def capability_preflight(
         if draft_backend == "mediawiki" or execution_path == "web" and mode == "publish"
         else "private",
         "next_actions": [
-            "Refresh tool definitions; reconnect SFFWiki with wiki:read and wiki:write if definitions/scopes remain stale. Do not start product work until actual capability_probe calls succeed."
-        ]
-        if errors
-        else [
             "Call prepare_document, validate_document, submit_document and get_document_submission with capability_probe=true; confirm the same account, wiki, mode and tool_contract_hash."
-            if execution_path == "web"
-            else "Call prepare_product and submit_product with capability_probe=true; confirm the same account, mode, backend and tool_contract_hash."
         ],
     }
 

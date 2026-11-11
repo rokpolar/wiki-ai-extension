@@ -1,64 +1,74 @@
 """Shared minimal publication gates, including immutable legacy-draft upgrades."""
 
 import asyncio
-import json
 
 import pytest
 from jsonschema import Draft202012Validator
 
-from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
-from app.plugin import draft_management, publication, saving, store, tools, workflow
+from app.plugin import draft_completion, publication, store
+from app.plugin import draft_saving as saving
 from app.policy.validate import validate_draft
 from app.products.contract import example_record, record_schema
 from app.products.record import normalize_record
 from app.products.schema import CATEGORIES
+from tests.product_helpers import BODY, configure, frozen_record
 from tests.publication_helpers import publish_draft
 from tests.test_automation_policy import family_record
 from tests.test_draft_publication import PRINCIPAL
 from tests.test_policy_drafts import _allow_publish, _Ctx, _fn
-from tests.test_product_pipeline import BODY, configure, prepare, submit
 from tests.test_record_contract import case_record
 
 
 @pytest.mark.parametrize("category", list(CATEGORIES))
 def test_all_categories_complete_without_sff_or_review_notes(monkeypatch, category):
-    configure(monkeypatch)
+    from app.content.wikitext import generate_wikitext
+    from app.plugin import document_candidates, document_pipeline
+
+    wiki = configure(monkeypatch)
     record = example_record(category)
     if category == "case":
-        record["fields"] = {}  # No volume, measurement method or form-factor evidence.
-    p = _fn("prepare_product")(category, record["manufacturer"], record["model"], "no-fit-check")
-    record["product_id"] = p["product"]["product_id"]
-    result = asyncio.run(
-        _fn("submit_product")(
-            p["preparation_id"],
-            "draft",
-            "one",
-            record=record,
-            body_wikitext="== 상세 ==\n제품이다.<ref>https://example.com/product</ref>",
-        )
+        record["fields"] = {}
+    normalized = normalize_record(record)
+    assert normalized["ok"]
+    monkeypatch.setattr(
+        document_candidates,
+        "get_template_data",
+        lambda *args: {"params": {name: {} for name in normalized["infobox_fields"]}},
     )
-    assert result["outcome"] == "draft_reported", result
-    assert result["claim_verification"] == "unverified" and not result["server_source_verified"]
-    assert "eligibility" not in result and not result["review_items"]
-
-
-def test_no_measurement_method_or_optional_review_explanations_required_to_publish(monkeypatch):
-    wiki = configure(monkeypatch)
-    p = prepare()
-    result = submit(p, "publish", record=case_record(), source_review=None, reviews=None)
-    assert result["published"] and len(wiki.saved) == 1
-    assert store.get_completion(result["draft_id"], "alice")["claim_verification"] == "unverified"
-
-
-def test_malformed_optional_notes_and_retired_sff_metadata_never_gate(monkeypatch):
-    configure(monkeypatch)
-    result = submit(
-        prepare(),
-        source_review=[{"scope": "sff_fit"}, {"bad": "note"}],
-        reviews=[{"issue_id": "old"}],
+    text = generate_wikitext(
+        normalized["template"],
+        normalized["infobox_fields"],
+        "== 상세 ==\n사용자가 제공한 제품 설명이다.",
     )
-    assert result["outcome"] == "draft_reported", result
-    assert result["claim_verification"] == "unverified" and result["warnings"]
+    title = record["manufacturer"] + " " + record["model"]
+    from dataclasses import replace
+
+    wiki.page = replace(wiki.page, page_title=title)
+    prepared = document_pipeline.prepare(
+        PRINCIPAL,
+        {},
+        title,
+        "no-fit-check",
+        "draft",
+        product={key: record[key] for key in ("category", "manufacturer", "model")},
+    )
+    result = document_pipeline.validate(
+        PRINCIPAL,
+        {},
+        title,
+        text,
+        preparation_id=prepared["preparation_id"],
+        sources=[
+            {
+                "source_id": "user-fixture",
+                "kind": "user_provided",
+                "evidence": text,
+                "targets": ["document"],
+            }
+        ],
+    )
+    assert result["ready"], result
+    assert "eligibility" not in result
 
 
 def test_long_multiline_text_is_valid_record_input_and_advisory_in_drafts():
@@ -101,7 +111,7 @@ def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypat
         saving, "get_template_data", lambda name: {"params": {"이름": {}, "제조사": {}, "부피": {}}}
     )
     record = family_record()
-    saved = _fn("save_product_record")(record)
+    saved = frozen_record(record)
     args = dict(
         page_title="Example Example Model",
         mode="new",
@@ -118,8 +128,12 @@ def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypat
         for w in draft["validation"]["warnings"]
     )
     assert (
-        _fn("complete_product_draft")(
-            record["product_id"], draft["draft_id"], saved["record_hash"], draft["content_hash"]
+        draft_completion.complete(
+            "alice",
+            record["product_id"],
+            draft["draft_id"],
+            saved["record_hash"],
+            draft["content_hash"],
         )["outcome"]
         == "draft_reported"
     )
@@ -129,7 +143,7 @@ def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypat
 
 def linked_style_draft(monkeypatch):
     wiki = configure(monkeypatch)
-    saved = _fn("save_product_record")(case_record())
+    saved = frozen_record(case_record())
     draft = _fn("save_wiki_draft")(
         page_title="SilverStone SG13",
         mode="new",
@@ -163,62 +177,3 @@ def test_publication_paths_need_no_separate_completion_or_review_explanation(mon
             publish_draft(draft["draft_id"], draft["content_hash"], ctx=_Ctx(_allow_publish()))
         )
     assert result["published"] and len(wiki.saved) == 1
-
-
-@pytest.mark.parametrize("mode", ["draft", "publish"])
-def test_integrated_submission_upgrades_old_draft_once_without_rewriting(monkeypatch, mode):
-    wiki = configure(monkeypatch)
-    monkeypatch.setattr(draft_management, "get_template_data", tools.get_template_data)
-    first = submit(prepare(), source_review=None)
-    parent = store.get_draft(first["draft_id"], "alice")
-    old_validation = {
-        **parent["validation"],
-        "ok": False,
-        "errors": [{"code": "author_note"}],
-        "review_items": [{"code": "generic_advice"}],
-    }
-    with store.connect() as conn:
-        conn.execute(
-            "UPDATE drafts SET policy_version='old',schema_version='old',validation_json=? WHERE draft_id=?",
-            (json.dumps(old_validation), parent["draft_id"]),
-        )
-    p = _fn("prepare_product")("case", "SilverStone", "SG13", "upgrade")
-    args = dict(
-        preparation_id=p["preparation_id"],
-        mode=mode,
-        idempotency_key="upgrade",
-        draft_id=parent["draft_id"],
-    )
-    result = asyncio.run(_fn("submit_product")(**args))
-    assert result["outcome"] == ("published" if mode == "publish" else "draft_reported"), result
-    child = store.get_draft(result["draft_id"], "alice")
-    assert child["draft_id"] != parent["draft_id"] and child["wikitext"] == parent["wikitext"]
-    assert child["content_hash"] == parent["content_hash"]
-    assert (
-        child["policy_version"] == EDITORIAL_POLICY_VERSION
-        and child["schema_version"] == PRODUCT_SCHEMA_VERSION
-    )
-    assert store.get_draft(parent["draft_id"], "alice")["policy_version"] == "old"
-    # Lose only the final response, retaining the exact submission and durable child.
-    with store.connect() as conn:
-        conn.execute(
-            "UPDATE product_submissions SET result_json=NULL WHERE preparation_id=?",
-            (p["preparation_id"],),
-        )
-    again = asyncio.run(_fn("submit_product")(**args))
-    assert again["draft_id"] == child["draft_id"] and again["outcome"] == result["outcome"], again
-    with store.connect() as conn:
-        assert conn.execute("SELECT count(*) FROM drafts").fetchone()[0] == 2
-    assert len(wiki.saved) == (1 if mode == "publish" else 0)
-
-
-def test_unchanged_comparison_does_not_require_optional_review_notes(monkeypatch):
-    from app.integrations.mediawiki.revisions import PageSnapshot
-
-    wiki = configure(monkeypatch)
-    record = case_record()
-    text = "{{Case|이름=SilverStone SG13|제조사=SilverStone|부피=11.5 L}}"
-    wiki.page = PageSnapshot("SilverStone SG13", True, 7, "t", text, "u")
-    saved = _fn("save_product_record")(record, wiki_title=wiki.page.page_title)
-    result = workflow.complete_unchanged("alice", record["product_id"], saved["record_hash"], 7)
-    assert result["outcome"] == "done" and result["claim_verification"] == "unverified", result

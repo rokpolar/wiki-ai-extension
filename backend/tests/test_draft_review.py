@@ -144,7 +144,7 @@ def test_browser_can_version_a_template_less_document_draft(review, monkeypatch)
         }
     )
     monkeypatch.setattr(
-        "app.plugin.saving.get_template_data",
+        "app.plugin.draft_saving.get_template_data",
         lambda *_: pytest.fail("A template-less document must not fetch TemplateData"),
     )
     body = edit_body(draft, text + "\n검토한 내용을 추가했다.")

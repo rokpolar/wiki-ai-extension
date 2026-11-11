@@ -1,113 +1,18 @@
 """Tool overlap regressions on isolated records, drafts and Work ledgers."""
 
 import asyncio
-import json
 
 import pytest
 from mcp.server.elicitation import AcceptedElicitation
 
-from app.collection import queue
-from app.plugin import photo_flow, publication, store, tools
+from app.plugin import photo_flow, publication, tools
 from app.products.record import normalize_record
 from app.products.template_map import map_product_to_template
 from tests import contract_snapshots
-from tests.publication_helpers import publish_draft, record_publication
-from tests.test_draft_listing import copy_draft
+from tests.publication_helpers import publish_draft
 from tests.test_draft_publication import prepared
 from tests.test_policy_drafts import _Ctx, _fn
 from tests.test_record_contract import case_record
-
-
-def _work_publication(
-    monkeypatch, *, owner="alice", product_key="wiki:SilverStone SG13", linked=False
-):
-    _, base = prepared(monkeypatch)
-    draft = copy_draft(
-        base,
-        title="SilverStone SG13",
-        owner=owner,
-        text=base["wikitext"].replace("FormD T1 V2.1", "SilverStone SG13"),
-    )
-    if linked:
-        record = case_record()
-        record["model_number"] = "SG13-B"
-        record = normalize_record(record)["normalized_record"]
-        saved = store.save_product_record(
-            owner,
-            record,
-            wiki_title=None,
-            wiki_revision_id=None,
-            infobox_hash=None,
-        )
-        with store.connect() as conn:
-            conn.execute(
-                "INSERT INTO draft_products VALUES (?,?,?,?)",
-                (draft["draft_id"], owner, record["product_id"], saved["record_hash"]),
-            )
-    record_publication(draft, 11, "fixture")
-    item = queue.enqueue(product_key)
-    return item, draft
-
-
-@pytest.mark.parametrize(
-    "product_key,linked",
-    [("wiki:SilverStone_SG13", False), ("case:silverstone:sg13", True), ("sku:SG13-B", True)],
-)
-def test_work_accepts_only_matching_owned_confirmed_publication(monkeypatch, product_key, linked):
-    item, draft = _work_publication(monkeypatch, product_key=product_key, linked=linked)
-    with store.connect() as conn:
-        queue._require_matching_draft(
-            conn, draft["draft_id"], "alice", item["product_key"], published=True
-        )
-
-
-@pytest.mark.parametrize(
-    "owner,key,linked",
-    [
-        ("bob", "wiki:SilverStone SG13", False),
-        ("alice", "wiki:Other product", False),
-        ("alice", "case:other:model", True),
-        ("alice", "sku:OTHER-123", True),
-        ("alice", "sku:SG13-B", False),
-        ("alice", "ambiguous:폼디", True),
-    ],
-)
-def test_work_rejects_unrelated_or_ambiguous_publication(monkeypatch, owner, key, linked):
-    item, draft = _work_publication(monkeypatch, owner=owner, product_key=key, linked=linked)
-    with store.connect() as conn, pytest.raises(queue.QueueError):
-        queue._require_matching_draft(
-            conn, draft["draft_id"], "alice", item["product_key"], published=True
-        )
-
-
-@pytest.mark.parametrize(
-    "change",
-    [
-        "UPDATE publications SET revision_id=NULL",
-        "UPDATE publications SET revision_id=0",
-        "UPDATE publications SET content_hash='wrong'",
-        "UPDATE publications SET owner='bob'",
-        "UPDATE publications SET page_title='Other product'",
-        "UPDATE drafts SET status='validated'",
-        "UPDATE drafts SET published_revision_id=12",
-        "UPDATE drafts SET wikitext='untracked change'",
-    ],
-)
-def test_work_rejects_inconsistent_publication_ledger(monkeypatch, change):
-    item, draft = _work_publication(monkeypatch)
-    with store.connect() as conn:
-        conn.execute(change)
-    with store.connect() as conn, pytest.raises(queue.QueueError):
-        queue._require_matching_draft(
-            conn, draft["draft_id"], "alice", item["product_key"], published=True
-        )
-
-
-def test_work_cannot_attach_another_users_draft_before_publication(monkeypatch):
-    _, draft = _work_publication(monkeypatch, owner="bob")
-    item = queue.enqueue("wiki:SilverStone SG13 pending")
-    with store.connect() as conn, pytest.raises(queue.QueueError):
-        queue._require_matching_draft(conn, draft["draft_id"], "alice", item["product_key"])
 
 
 def test_explicit_rejection_stops_the_publication_engine(monkeypatch):
@@ -121,27 +26,15 @@ def test_single_document_default_and_direct_compatibility_are_not_conflicting():
     from app.plugin.main import INSTRUCTIONS
 
     assert "Web conversational article writing" in INSTRUCTIONS
-    assert "Frozen batch/Work/Codex/Firefox automation path" in INSTRUCTIONS
+    assert "Frozen batch/Work/Codex/Firefox automation path" not in INSTRUCTIONS
+    assert "Private draft review:" in INSTRUCTIONS
     assert "Compatibility direct writes:" in INSTRUCTIONS
     assert "Sharing a source alone authorizes neither publication nor draft storage" in INSTRUCTIONS
     assert "that subject and edit it; create one only when none exists" not in INSTRUCTIONS
 
 
-def test_sku_completion_uses_the_published_record_snapshot(monkeypatch):
-    item, draft = _work_publication(monkeypatch, product_key="sku:SG13-B", linked=True)
-    with store.connect() as conn:
-        row = conn.execute("SELECT record_json FROM product_records").fetchone()
-        record = json.loads(row["record_json"])
-        record["model_number"] = "LATER-SKU"
-        conn.execute("UPDATE product_records SET record_json=?", (json.dumps(record),))
-    with store.connect() as conn:
-        queue._require_matching_draft(
-            conn, draft["draft_id"], "alice", item["product_key"], published=True
-        )
-
-
 def test_shared_wiki_input_checks_are_used_by_both_write_paths():
-    from app.plugin import saving
+    from app.plugin import draft_saving as saving
     from app.services import wiki_inputs
 
     assert tools._required_title is saving._required_title is wiki_inputs.required_title

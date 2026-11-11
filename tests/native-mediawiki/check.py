@@ -97,6 +97,8 @@ assert get_page_snapshot(published_title, wiki_cookies=cookies).wikitext == text
 draft_title = "Native validation draft " + fixture["suffix"]
 _, saved = prepare_and_submit(draft_title, "draft")
 assert saved["outcome"] == "draft_saved" and saved["saved"] and not saved["published"]
+assert saved["storage_backend"] == "sqlite" and saved["visibility"] == "private"
+assert saved["management_url"].startswith(settings.web_public_url + "/mcp-drafts?")
 draft = store.get_draft(saved["draft_id"], who.username)
 assert not get_page_snapshot(draft_title, wiki_cookies=cookies).exists
 

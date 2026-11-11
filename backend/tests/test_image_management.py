@@ -50,7 +50,9 @@ def test_gallery_adapter_and_extensionless_original_remain_candidates():
 def test_read_only_missing_database_is_not_created(tmp_path, monkeypatch):
     path = tmp_path / "absent.db"
     monkeypatch.setattr(settings, "PLUGIN_DB_PATH", str(path))
-    assert list_jobs(P)["total"] == 0
+    empty = list_jobs(P)
+    assert empty["total"] == 0
+    assert empty["metrics"]["total_jobs"] == 0
     assert pipeline_metrics(P)["average_acquisition_requests"] is None
     assert not path.exists()
 
@@ -84,6 +86,10 @@ def test_72_jobs_paginate_without_leaking_other_accounts():
         )
     pages = [list_jobs(P, limit=20, offset=i) for i in range(0, 72, 20)]
     assert all(p["total"] == 72 for p in pages)
+    assert all(p["metrics"]["total_jobs"] == 72 for p in pages)
+    filtered = list_jobs(P, filters={"product_name": "Unit 1"}, limit=1)
+    assert filtered["total"] < 72 and len(filtered["items"]) == 1
+    assert filtered["metrics"]["total_jobs"] == 72
     items = [row for p in pages for row in p["items"]]
     assert len({r["job_id"] for r in items}) == 72
     assert "Private" not in json.dumps(pages)

@@ -21,6 +21,7 @@ from app.products.linking import revision_document_errors
 from app.products.match import match_products
 from app.products.record import normalize_record
 from app.products.schema import schema_document
+from tests.draft_helpers import save_private_draft
 from tests.product_helpers import frozen_record
 from tests.test_draft_publication import PRINCIPAL
 from tests.test_policy_drafts import _draft_env, _fn, _Wiki
@@ -205,10 +206,13 @@ def test_workflow_and_matching_advertise_the_account_edit_policy(monkeypatch):
         product_name="ASRock B850I Lightning WiFi",
         manufacturer="ASRock",
     )
+    matched.update(match_status="exact", search_complete=True)
     monkeypatch.setattr(tools, "find_product_pages", lambda **kwargs: matched)
-    assert _fn("find_matching_product_page")(
-        product_name="B850I Lightning WiFi", manufacturer="ASRock"
-    )["exact_match"]["auto_edit_allowed"]
+    result = _fn("find_matching_product_pages")(
+        [{"product_name": "B850I Lightning WiFi", "manufacturer": "ASRock"}]
+    )
+    assert result["items"][0]["exact_match"]["auto_edit_allowed"]
+    assert result["automation_policy"]["automatic_edit_publication"]
 
 
 def edit_env(monkeypatch, *, enabled=True, replace=True, category="case"):
@@ -244,7 +248,7 @@ def edit_env(monkeypatch, *, enabled=True, replace=True, category="case"):
         if replace
         else old + "\n공식 자료로 확인한 새로운 설명이다."
     )
-    created = _fn("save_wiki_draft")(
+    created = save_private_draft(
         page_title=title,
         mode="edit",
         full_wikitext=text,
@@ -312,7 +316,7 @@ def test_family_versions_complete_and_publish_on_the_general_model_page(monkeypa
         }
     ]
     text = "{{Case|이름=Example Example Model|제조사=Example}}\n== 개요 ==\n여러 하드웨어 버전을 제공하는 제품이다.\n== 버전별 사양 ==\n=== V1 ===\n제조사 표기 부피는 9.9 L이다.\n=== V2 ===\n제조사 표기 부피는 10.5 L이다."
-    created = _fn("save_wiki_draft")(
+    created = save_private_draft(
         page_title=wiki.page.page_title,
         mode="edit",
         full_wikitext=text,

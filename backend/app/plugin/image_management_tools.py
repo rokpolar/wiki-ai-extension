@@ -1,7 +1,7 @@
 """Operations use authenticated scope; read paths never initialize storage."""
 
 from app.plugin import tools as adapter
-from app.plugin.image_management import job_detail, list_jobs, pipeline_metrics
+from app.plugin.image_management import job_detail, list_jobs
 
 
 def register_tools(mcp):
@@ -9,7 +9,7 @@ def register_tools(mcp):
     async def list_image_jobs(
         filters: dict | None = None, limit: int = 20, offset: int = 0
     ) -> dict:
-        """Read current account/wiki jobs. Filter manufacturer, product_name, status, quality_status, match_status, rights_status, failure_reason, verified_after/before or retryable."""
+        """Read current account/wiki jobs. Filter manufacturer, product_name, status, quality_status, match_status, rights_status, failure_reason, verified_after/before or retryable. Includes metrics for all scoped jobs; filters affect items only."""
         session = await adapter.run_sync(adapter._session)
         principal = await adapter.run_sync(adapter._draft_principal, session)
         return await adapter.run_sync(
@@ -22,10 +22,3 @@ def register_tools(mcp):
         session = await adapter.run_sync(adapter._session)
         principal = await adapter.run_sync(adapter._draft_principal, session)
         return await adapter.run_sync(job_detail, principal, job_id)
-
-    @mcp.tool(title="Read image pipeline metrics", annotations=adapter.READ_EXTERNAL)
-    async def image_pipeline_metrics() -> dict:
-        """Read account/wiki counts, discovery, validation, upload and reflection rates. Unmeasured legacy requests remain unknown."""
-        session = await adapter.run_sync(adapter._session)
-        principal = await adapter.run_sync(adapter._draft_principal, session)
-        return await adapter.run_sync(pipeline_metrics, principal)

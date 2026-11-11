@@ -11,7 +11,7 @@ AUDIT_MAX_PAGES = 50
 _FIND_FIELDS = ("product_name", "manufacturer", "model_number")
 
 
-def _find_one(item):
+def _find_one(item, principal):
     """Keep one row small: the caller opens a page only after seeing a likely match."""
     query = {key: str(item.get(key) or "").strip() for key in _FIND_FIELDS}
     if not any(query.values()):
@@ -20,12 +20,18 @@ def _find_one(item):
         found = adapter.find_product_pages(**query, aliases=item.get("aliases"))
     except (adapter.ApiError, adapter.WikiApiError, ValueError) as exc:
         return dict(query, success=False, error_code=type(exc).__name__)
+    exact = dict(found["exact_match"]) if found["exact_match"] else None
+    if exact and exact.get("title_identity_match") and adapter.automation.enabled(principal):
+        exact["auto_edit_allowed"] = True
+        exact["edit_action"] = (
+            "replace existing content with officially sourced facts, then publish after validation"
+        )
     return dict(
         query,
         success=True,
         match_status=found["match_status"],
         search_complete=found["search_complete"],
-        exact_match=found["exact_match"],
+        exact_match=exact,
         probable_titles=[row["page_title"] for row in found["probable_matches"][:3]],
     )
 
@@ -97,38 +103,6 @@ def register_tools(mcp):
         )
         return result
 
-    @mcp.tool(title="Find matching product page", annotations=adapter.READ_ONLY)
-    def find_matching_product_page(
-        product_name: str = "",
-        manufacturer: str = "",
-        model_number: str = "",
-        aliases: list[str] | None = None,
-    ) -> dict:
-        """Find an existing SFFWiki page for a product without editing anything.
-
-        Compares a normalized product name, manufacturer, and model number or SKU
-        against page titles and infobox fields. exact_match is set only for one
-        unambiguous hit. Other candidates are probable_matches with confidence.
-        """
-        session = adapter._session()
-        if not any(value.strip() for value in (product_name, manufacturer, model_number)):
-            raise ValueError("product_name, manufacturer, model_number 중 하나 이상이 필요합니다.")
-        result = adapter.find_product_pages(
-            product_name=product_name,
-            manufacturer=manufacturer,
-            model_number=model_number,
-            aliases=aliases,
-        )
-        principal = adapter._draft_principal(session)
-        result["automation_policy"] = adapter.automation.policy(principal)
-        exact = result.get("exact_match")
-        if exact and exact.get("title_identity_match") and adapter.automation.enabled(principal):
-            exact["auto_edit_allowed"] = True
-            exact["edit_action"] = (
-                "replace existing content with officially sourced facts, then publish after validation"
-            )
-        return result
-
     @mcp.tool(title="Find matching product pages", annotations=adapter.READ_ONLY)
     def find_matching_product_pages(products: list[dict]) -> dict:
         """Check up to 20 products for existing SFFWiki pages in one call. Nothing is edited.
@@ -137,10 +111,14 @@ def register_tools(mcp):
         for a list of products instead of repeated title searches. One failed lookup
         does not stop the rest, and an incomplete search is not proof of no match.
         """
-        adapter._session()
+        session = adapter._session()
         if len(products) > FIND_MAX_ITEMS:
             raise ValueError(f"한 번에 {FIND_MAX_ITEMS}개까지 확인할 수 있습니다.")
-        return {"items": [_find_one(item) for item in products]}
+        principal = adapter._draft_principal(session)
+        return {
+            "items": [_find_one(item, principal) for item in products],
+            "automation_policy": adapter.automation.policy(principal),
+        }
 
     @mcp.tool(title="Check SFFWiki file", annotations=adapter.READ_ONLY)
     def check_wiki_file(filename: str) -> dict:

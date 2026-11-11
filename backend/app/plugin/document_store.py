@@ -96,10 +96,7 @@ def save_preparation(principal, payload):
         ).fetchone()
         if contract:
             old = json.loads(contract[0])
-            if (old["publication_intent"], old["draft_backend"]) != (
-                payload["publication_intent"],
-                payload["draft_backend"],
-            ):
+            if old["publication_intent"] != payload["publication_intent"]:
                 raise ValueError("immutable_execution_contract")
         conn.execute(
             "INSERT OR IGNORE INTO document_preparations VALUES (?,?,?,?,?,?)",
@@ -123,10 +120,9 @@ def save_preparation(principal, payload):
                 ),
             ).fetchone()[0]
         )
-        if (saved["publication_intent"], saved["product"], saved["draft_backend"]) != (
+        if (saved["publication_intent"], saved["product"]) != (
             payload["publication_intent"],
             payload["product"],
-            payload["draft_backend"],
         ):
             raise ValueError("immutable_execution_contract")
     return saved

@@ -460,12 +460,6 @@ def register_tools(mcp):
             commit=commit,
         )
 
-    @mcp.tool(title="List uploads without a page", annotations=adapter.READ_ONLY)
-    def list_orphan_uploads() -> dict:
-        """List files uploaded for a page that was not saved afterwards. Nothing is deleted."""
-        session = adapter._session()
-        return {"orphans": adapter.store.list_orphan_uploads(session.username)}
-
     @mcp.tool(title="SFFWiki editorial policy", annotations=adapter.READ_ONLY)
     def get_editorial_policy() -> dict:
         """Return the single versioned writing policy that drafts are validated against.
@@ -475,55 +469,6 @@ def register_tools(mcp):
         """
         adapter._session()
         return adapter.policy_document()
-
-    @mcp.tool(title="Save and validate a draft", annotations=adapter.WRITE_NEW)
-    def save_wiki_draft(
-        page_title: str,
-        mode: Literal["new", "edit"],
-        template_name: str = "",
-        fields: dict[str, str] | None = None,
-        body_wikitext: str = "",
-        full_wikitext: str = "",
-        base_revision_id: int | None = None,
-        related: list[dict] | None = None,
-        sources: list[dict] | None = None,
-        image_filenames: list[str] | None = None,
-        product_id: str = "",
-        record_hash: str = "",
-        idempotency_key: str = "",
-        patches: list[dict] | None = None,
-        source_draft_id: str = "",
-        expected_content_hash: str = "",
-    ) -> dict:
-        """Store a draft on the server and validate it. Nothing is written to the wiki.
-
-        mode=new builds the page from template_name, fields, and body_wikitext.
-        mode=edit takes full_wikitext and base_revision_id from the latest get_wiki_page.
-        related lists {title, relation_type, evidence}; links without both are rejected.
-        Deterministic checks do not verify claims. Style findings are advisory warnings;
-        source_review/reviews are optional audit notes, never publication prerequisites.
-        """
-        session = adapter._session(adapter.WRITE_SCOPE)
-        return adapter.saving.save_draft(
-            adapter._draft_principal(session),
-            session.wiki_cookies,
-            page_title=page_title,
-            mode=mode,
-            template_name=template_name,
-            fields=fields,
-            body_wikitext=body_wikitext,
-            full_wikitext=full_wikitext,
-            base_revision_id=base_revision_id,
-            related=related,
-            sources=sources,
-            image_filenames=image_filenames,
-            product_id=product_id,
-            record_hash=record_hash,
-            idempotency_key=idempotency_key,
-            patches=patches,
-            source_draft_id=source_draft_id,
-            expected_content_hash=expected_content_hash,
-        )
 
     @mcp.tool(title="List private wiki drafts", annotations=adapter.READ_ONLY)
     def list_wiki_drafts(

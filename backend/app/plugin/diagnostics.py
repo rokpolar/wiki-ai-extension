@@ -26,7 +26,6 @@ def capability_preflight(
     expected_hash="",
     scopes=(),
     mode="",
-    draft_backend="",
     execution_path="web",
 ):
     """Client inventory is reported evidence; only actual probes establish callability."""
@@ -67,10 +66,7 @@ def capability_preflight(
         "account_id": identity["account_id"],
         "wiki_id": identity["wiki_id"],
         "mode": mode,
-        "draft_backend": draft_backend,
-        "visibility": "public"
-        if draft_backend == "mediawiki" or execution_path == "web" and mode == "publish"
-        else "private",
+        "visibility": "public" if mode == "publish" else "private",
         "next_actions": [
             "Call prepare_document, validate_document, submit_document and get_document_submission with capability_probe=true; confirm the same account, wiki, mode and tool_contract_hash."
         ],

@@ -202,7 +202,7 @@ def list_jobs(principal, *, filters=None, limit=20, offset=0):
     filters = filters or {}
     if set(filters) - FILTERS or not 1 <= limit <= 100 or offset < 0:
         raise ValueError("image_job_filters_or_pagination_invalid")
-    jobs = _all(principal)
+    all_jobs = _all(principal)
 
     def matches(job):
         values = {
@@ -232,12 +232,13 @@ def list_jobs(principal, *, filters=None, limit=20, offset=0):
                 return False
         return True
 
-    jobs = [job for job in jobs if matches(job)]
+    jobs = [job for job in all_jobs if matches(job)]
     return {
         "items": jobs[offset : offset + limit],
         "total": len(jobs),
         "limit": limit,
         "offset": offset,
+        "metrics": _metrics(all_jobs),
     }
 
 
@@ -249,7 +250,10 @@ def job_detail(principal, job_id):
 
 
 def pipeline_metrics(principal):
-    jobs = _all(principal)
+    return _metrics(_all(principal))
+
+
+def _metrics(jobs):
     candidates = [c for job in jobs for c in job["candidates"] if c.get("image_url")]
     runs = [run for job in jobs for run in job["execution_history"]]
     hashes = [c["sha256"] for c in candidates if c.get("sha256")]

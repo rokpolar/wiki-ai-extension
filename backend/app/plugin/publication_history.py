@@ -1,7 +1,5 @@
 """Publication identity and delivery receipts survive removal of draft bodies."""
 
-import hashlib
-import hmac
 import json
 
 from app.plugin import identity_aliases, store
@@ -43,18 +41,6 @@ def initialize(conn):
             ).fetchone()
             bound = dict(link) if link else {}
         remember(conn, row["draft_id"], row["owner"], bound, row["revision_id"])
-    for row in conn.execute(
-        "SELECT p.payload_json,s.request_key,s.result_json FROM product_submissions s "
-        "JOIN product_preparations p ON p.preparation_id=s.preparation_id "
-        "LEFT JOIN published_submission_receipts r ON r.preparation_id=s.preparation_id "
-        "AND r.request_key=s.request_key WHERE r.preparation_id IS NULL AND s.result_json IS NOT NULL"
-    ).fetchall():
-        archive_receipt(
-            conn,
-            json.loads(row["payload_json"]),
-            row["request_key"],
-            json.loads(row["result_json"]),
-        )
 
 
 def remember(conn, draft_id, owner, bound, revision_id, *, settled_hash=None):
@@ -93,27 +79,34 @@ def remember(conn, draft_id, owner, bound, revision_id, *, settled_hash=None):
 
 
 def for_product(owner, product_id, *, include_aliases=False):
-    """Keep each receipt's original ID, optionally loading the complete lineage."""
-    with store.connect() as conn:
-        ids = (
-            identity_aliases.lineage_ids(conn, owner, product_id)
-            if include_aliases
-            else [product_id]
+    """Read historical receipts without initializing or updating the database."""
+    from app.storage.db import read_connection
+
+    with read_connection() as conn:
+        return (
+            read_for_product(conn, owner, product_id, include_aliases=include_aliases)
+            if conn
+            else []
         )
-        marks = ",".join("?" for _ in ids)
-        rows = conn.execute(
-            "SELECT p.*,i.product_id,i.record_hash,i.settled_record_hash,i.account_id,i.wiki_id "
-            "FROM publications p JOIN publication_products i ON i.draft_id=p.draft_id "
-            "AND i.owner=p.owner WHERE p.owner=? AND i.product_id IN ("
-            + marks
-            + ") AND p.revision_id>0 ORDER BY p.published_at DESC,p.publication_id DESC",
-            (owner, *ids),
-        ).fetchall()
-        web = conn.execute(
-            "SELECT * FROM document_publications "
-            "WHERE owner=? AND product_id IN (" + marks + ") AND revision_id>0",
-            (owner, *ids),
-        ).fetchall()
+
+
+def read_for_product(conn, owner, product_id, *, include_aliases=False):
+    """Keep each receipt's original ID, optionally loading the complete lineage."""
+    ids = identity_aliases.lineage_ids(conn, owner, product_id) if include_aliases else [product_id]
+    marks = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        "SELECT p.*,i.product_id,i.record_hash,i.settled_record_hash,i.account_id,i.wiki_id "
+        "FROM publications p JOIN publication_products i ON i.draft_id=p.draft_id "
+        "AND i.owner=p.owner WHERE p.owner=? AND i.product_id IN ("
+        + marks
+        + ") AND p.revision_id>0 ORDER BY p.published_at DESC,p.publication_id DESC",
+        (owner, *ids),
+    ).fetchall()
+    web = conn.execute(
+        "SELECT * FROM document_publications "
+        "WHERE owner=? AND product_id IN (" + marks + ") AND revision_id>0",
+        (owner, *ids),
+    ).fetchall()
     results = [dict(row, published_revision_id=row["revision_id"]) for row in rows]
     results.extend(
         dict(
@@ -127,59 +120,3 @@ def for_product(owner, product_id, *, include_aliases=False):
         for row in web
     )
     return sorted(results, key=lambda row: row["published_at"], reverse=True)
-
-
-def archive_receipt(conn, prepared, request_key, result):
-    receipt = result.get("receipt") or {}
-    revision = receipt.get("revision_id")
-    if result.get("published") is not True or type(revision) is not int or revision <= 0:
-        return
-    minimal = {
-        k: result[k]
-        for k in (
-            "receipt",
-            "outcome",
-            "published",
-            "revision_id",
-            "published_revision_id",
-            "draft_id",
-            "already",
-            "data_saved",
-            "content_action",
-            "content_hash",
-            "record_hash",
-            "url",
-            "photo",
-        )
-        if k in result
-    }
-    conn.execute(
-        "INSERT OR IGNORE INTO published_submission_receipts VALUES (?,?,?,?,?,?)",
-        (
-            prepared["preparation_id"],
-            request_key,
-            receipt["username"],
-            prepared["account_id"],
-            hashlib.sha256(prepared["receipt_token"].encode()).hexdigest()
-            if prepared.get("receipt_token")
-            else "",
-            json.dumps(minimal, ensure_ascii=False),
-        ),
-    )
-
-
-def receipt_for(conn, preparation_id, request_key, *, owner=None, account_id=None, token=None):
-    row = conn.execute(
-        "SELECT * FROM published_submission_receipts WHERE preparation_id=? AND request_key=?",
-        (preparation_id, request_key),
-    ).fetchone()
-    if not row:
-        return None
-    if token is not None:
-        if not row["token_hash"] or not hmac.compare_digest(
-            row["token_hash"], hashlib.sha256(token.encode()).hexdigest()
-        ):
-            return None
-    elif row["owner"] != owner or row["account_id"] != account_id:
-        return None
-    return json.loads(row["result_json"])

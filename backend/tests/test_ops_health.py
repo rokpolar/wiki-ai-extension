@@ -17,11 +17,13 @@ def ready_database():
     with sqlite3.connect(database) as conn:
         for table in (
             "drafts",
-            "product_preparations",
-            "product_submissions",
-            "automation_run_contracts",
-            "wiki_draft_writes",
-            "source_extractions",
+            "document_preparations",
+            "document_submissions",
+            "document_publications",
+            "publication_targets",
+            "draft_owner_accounts",
+            "draft_approvals",
+            "draft_publish_attempts",
         ):
             conn.execute(f"CREATE TABLE {table} (id TEXT)")
         conn.execute("CREATE TABLE pipeline_migrations (name TEXT)")

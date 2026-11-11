@@ -90,7 +90,9 @@ def policy_document() -> dict:
 
 
 def instructions_text() -> str:
-    lines = [f"Editorial policy {EDITORIAL_POLICY_VERSION} (included by prepare_product):"]
+    lines = [
+        f"Editorial policy {EDITORIAL_POLICY_VERSION} (used by prepare_document and validate_document):"
+    ]
     lines.extend(f"- [{rule['id']}] {rule['text']}" for rule in RULES)
     return "\n".join(lines)
 

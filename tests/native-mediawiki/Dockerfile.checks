@@ -1,6 +1,4 @@
-FROM sffwiki-native-validation/sources:0.12
-RUN apt-get update && apt-get install -y --no-install-recommends rsync \
-    && ln -s /usr/local/bin/python3 /usr/bin/python3 \
-    && rm -rf /var/lib/apt/lists/*
-COPY backend/requirements-dev.txt ./
-RUN pip install --no-cache-dir -r requirements-dev.txt reportlab==5.1.0
+FROM python:3.11-slim
+WORKDIR /workspace/backend
+COPY backend/requirements.txt backend/requirements-lock.txt backend/requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements-dev.txt

@@ -1,273 +1,357 @@
-"""Real local MediaWiki transport check. Refuses non-loopback targets."""
-# ruff: noqa: E402
+"""Exercise the candidate against a private backup copy and an isolated real MediaWiki."""
 
 import asyncio
+import base64
+import hashlib
 import json
 import os
-import subprocess
-import sys
-import uuid
+import re
+from html import unescape
+from http.cookies import SimpleCookie
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "backend"))
-URL = os.environ.get("NATIVE_CHECK_URL", "http://127.0.0.1:49330")
-CONTAINER = os.environ.get("NATIVE_CHECK_CONTAINER", "sffwiki-native-mariadb-check")
-SKIP_MAINTENANCE = os.environ.get("NATIVE_CHECK_SKIP_MAINTENANCE") == "1"
-os.environ.update(
-    MW_SITE_URL=os.environ.get("MW_SITE_URL") or URL + "/",
-    MW_PUBLIC_URL=URL + "/",
-    PLUGIN_DB_PATH=os.environ.get("PLUGIN_DB_PATH")
-    or "/private/tmp/sffwiki-native-check.sqlite3",
-)
+import requests
 
-from app.cli.install_native_wiki import plan_pages
+from app.core.config import settings
 from app.integrations.mediawiki.api import WikiApi
-from app.integrations.mediawiki.native import require_draft_namespace
-from app.integrations.mediawiki.revisions import (
-    create_page,
-    get_page_snapshot,
-    update_page,
-)
-from app.plugin import drafts, product_pipeline, wiki_drafts
-from app.plugin.submission_receipts import lookup
-from app.plugin.principal import from_userinfo
-from app.products.contract import example_record
-from app.products.infobox import template_params
-from app.products.wiki_record import read
+from app.integrations.mediawiki.revisions import get_page_snapshot
+from app.plugin import document_pipeline as pipeline
+from app.plugin import store
+from app.plugin.principal import resolve
 from app.services.auth import wiki_clientlogin
 
+expected_commit = os.environ["EXPECTED_BUILD_COMMIT"]
+expected_hash = os.environ["EXPECTED_TOOL_CONTRACT_HASH"]
+expected_tools = int(os.environ["EXPECTED_TOOL_COUNT"])
+expected_tables = int(os.environ["EXPECTED_TABLE_COUNT"])
+assert os.environ["PLUGIN_BUILD_COMMIT"] == expected_commit
+assert len(expected_commit) == 40 and len(expected_hash) == 64
+assert Path("/data/plugin/.validation-snapshot").is_file()
+assert settings.MW_SITE_URL == "http://wiki/"
+assert settings.REDIS_URL == "redis://redis:6379/0"
+assert settings.PLUGIN_DB_PATH == "/data/plugin/plugin.sqlite3"
+fixture = json.loads(Path("/run/native-fixture.json").read_text())
+login = wiki_clientlogin(fixture["username"], fixture["password"])
+cookies = login.cookies
+who = resolve(login.username, cookies)
+general = WikiApi(cookies=cookies).get(
+    action="query", meta="siteinfo", siprop="general"
+)
+assert general["query"]["general"]["wikiid"] == "nativecheck"
 
-def main():
-    assert URL.startswith("http://127.0.0.1:"), "fixture refuses a public wiki target"
-    login = wiki_clientlogin("NativeAdmin", "NativeFixturePassword123")
-    cookies = login.cookies
-    api = WikiApi(cookies=cookies)
-    principal = from_userinfo(login.username, api.userinfo("groups"))
-    require_draft_namespace(cookies)
+with store.connect() as conn:
+    assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    tables = {
+        r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
+assert len(tables) == expected_tables
 
-    def save(title, text):
-        current = get_page_snapshot(title, wiki_cookies=cookies)
-        options = dict(
-            summary="Local native workflow fixture",
-            wiki_cookies=cookies,
-            wiki_username=principal.username,
-        )
-        if current.exists:
-            return update_page(
-                title, text, base_revision_id=current.revision_id, **options
-            )
-        return create_page(title, text, **options)
+text = "== 안내 ==\n이 문서는 격리 환경의 검증을 위해 작성한 합성 문서다."
+sources = [
+    {
+        "source_id": "fixture-user",
+        "kind": "user_provided",
+        "evidence": text,
+        "targets": ["document"],
+    }
+]
+run = "native-" + os.environ["PLUGIN_BUILD_COMMIT"][:12]
 
-    template = (
-        '<includeonly><div class="infobox">{{{이름|}}} / {{{부피|}}}</div></includeonly><noinclude><templatedata>'
-        + json.dumps(
-            {"params": {k: {"type": "string"} for k in template_params("case")}},
-            ensure_ascii=False,
-        )
-        + "</templatedata></noinclude>"
-    )
-    if not get_page_snapshot("틀:Case", wiki_cookies=cookies).exists:
-        save("틀:Case", template)
-    pages = plan_pages(lambda title: get_page_snapshot(title, wiki_cookies=cookies))
-    save("틀:제품 색인", pages.pop("틀:제품 색인"))
-    if os.environ.get("NATIVE_CHECK_SETUP_ONLY") == "declare":
-        return
-    if not SKIP_MAINTENANCE:
-        subprocess.run(
-            [
-                "docker",
-                "exec",
-                CONTAINER,
-                "php",
-                "maintenance/run.php",
-                "Cargo:cargoRecreateData",
-                "--table",
-                "SFFProductIndex",
-                "--quiet",
-            ],
-            check=True,
-        )
-    for title, text in pages.items():
-        save(title, text)
-    if os.environ.get("NATIVE_CHECK_SETUP_ONLY") == "connect":
-        return
-    if not SKIP_MAINTENANCE:
-        subprocess.run(
-            [
-                "docker",
-                "exec",
-                "--user",
-                "www-data",
-                CONTAINER,
-                "php",
-                "maintenance/run.php",
-                "runJobs",
-                "--maxjobs",
-                "1000",
-            ],
-            check=True,
-            capture_output=True,
-            timeout=60,
-        )
 
-    model = uuid.uuid4().hex
-    maker = "Maker" + uuid.uuid4().hex[:10]
-    prepared = product_pipeline.prepare(
-        principal,
+def prepare_and_submit(title, intent):
+    preparation = pipeline.prepare(who, cookies, title, run + intent, intent)
+    assert preparation["prepared"], preparation
+    checked = pipeline.validate(
+        who,
         cookies,
-        "case",
-        maker,
-        model,
-        "native-check-" + model,
-        publication_intent="publish",
-        draft_backend="mediawiki",
+        "",
+        text,
+        preparation_id=preparation["preparation_id"],
+        sources=sources,
     )
-    assert prepared["prepared"], prepared
-    record = example_record("case")
-    record.update(product_id=prepared["product_id"], manufacturer=maker, model=model)
-    for source in record["sources"]:
-        source["applies_to"]["model"] = model
-    submission = dict(
-        idempotency_key="publish-1",
-        record=record,
-        body_wikitext="== 개요 ==\n로컬 검사 제품.\n== 각주 ==\n<references />",
-    )
-    lose_responses = os.environ.get("NATIVE_CHECK_LOST_RESPONSES") == "1"
-    native_create, target_create = wiki_drafts.create_page, drafts.create_page
-    writes = {"native": 0, "target": 0}
-
-    def lost_native(*args, **kwargs):
-        writes["native"] += 1
-        native_create(*args, **kwargs)
-        raise TimeoutError("simulated lost native response after commit")
-
-    def lost_target(*args, **kwargs):
-        writes["target"] += 1
-        target_create(*args, **kwargs)
-        raise TimeoutError("simulated lost publication response after commit")
-
-    if lose_responses:
-        wiki_drafts.create_page, drafts.create_page = lost_native, lost_target
-    try:
-        try:
-            result = asyncio.run(
-                product_pipeline.submit(
-                    principal,
-                    cookies,
-                    prepared["preparation_id"],
-                    "publish",
-                    **submission,
-                )
-            )
-        except TimeoutError:
-            assert lose_responses
-            result = asyncio.run(
-                product_pipeline.submit(
-                    principal,
-                    cookies,
-                    prepared["preparation_id"],
-                    "publish",
-                    **submission,
-                )
-            )
-    finally:
-        wiki_drafts.create_page, drafts.create_page = native_create, target_create
-    if lose_responses:
-        assert writes == {"native": 1, "target": 1}, writes
-    assert result.get("published") and result["revision_id"] > 0, result
-    native = result["native_draft"]
-    assert native["page_id"] and native["revision_id"] > 0
-    repeated = asyncio.run(
-        product_pipeline.submit(
-            principal,
+    assert checked["ready"], checked
+    result = asyncio.run(
+        pipeline.submit(
+            who,
             cookies,
-            prepared["preparation_id"],
-            "publish",
-            idempotency_key="publish-1",
-            record=record,
-            body_wikitext="== 개요 ==\n로컬 검사 제품.\n== 각주 ==\n<references />",
+            preparation["preparation_id"],
+            intent,
+            "smoke-submit",
+            text,
+            checked["candidate_hash"],
+            sources=sources,
         )
     )
-    assert repeated["revision_id"] == result["revision_id"] and repeated["already"]
-    verified = lookup(
-        prepared["preparation_id"], "publish-1", prepared["receipt_token"]
-    )
-    assert verified["receipt"] == result["receipt"] and verified["published"]
-    snapshot = get_page_snapshot(prepared["page_title"], wiki_cookies=cookies)
-    old_volume = read(snapshot, {"category": "case"})["record"]["fields"]["volume"][
-        "value"
-    ]
-    assert old_volume
-    import mwparserfromhell
+    return preparation, result
 
-    code = mwparserfromhell.parse(snapshot.wikitext)
-    code.filter_templates()[0].add("부피", "12.34 L")
-    changed = save(prepared["page_title"], str(code))
+
+published_title = "Native validation document " + fixture["suffix"]
+preparation, published = prepare_and_submit(published_title, "publish")
+assert published["published"] and published["namespace"] == 0
+assert published["revision_id"] > 0
+receipt = pipeline.read_submission(who, preparation["preparation_id"], "smoke-submit")
+assert receipt["published"] and receipt["revision_id"] == published["revision_id"]
+assert get_page_snapshot(published_title, wiki_cookies=cookies).wikitext == text
+
+draft_title = "Native validation draft " + fixture["suffix"]
+_, saved = prepare_and_submit(draft_title, "draft")
+assert saved["outcome"] == "draft_saved" and saved["saved"] and not saved["published"]
+draft = store.get_draft(saved["draft_id"], who.username)
+assert not get_page_snapshot(draft_title, wiki_cookies=cookies).exists
+
+browser = requests.Session()
+base = "http://127.0.0.1:8000"
+csrf_response = browser.get(base + "/api/auth/csrf", timeout=20)
+csrf_response.raise_for_status()
+cookie = SimpleCookie(csrf_response.headers["set-cookie"])["ai_extension_login"]
+assert cookie["path"] == "/" and cookie["httponly"]
+response = browser.post(
+    base + "/api/auth/login",
+    data={
+        "username": fixture["username"],
+        "password": fixture["password"],
+    },
+    headers={
+        "Origin": settings.web_public_url,
+        "Sec-Fetch-Site": "same-origin",
+        "X-CSRF-Token": csrf_response.json()["csrf_token"],
+    },
+    timeout=30,
+)
+assert response.status_code == 200, response.status_code
+assert (
+    SimpleCookie(response.headers["set-cookie"])["ai_extension_session"]["path"] == "/"
+)
+token_response = browser.get(base + "/api/mcp-drafts/csrf", timeout=30)
+token_response.raise_for_status()
+headers = {
+    "Origin": settings.web_public_url,
+    "Sec-Fetch-Site": "same-origin",
+    "X-CSRF-Token": token_response.json()["csrf_token"],
+}
+response = browser.get(base + f"/api/mcp-drafts/{draft['draft_id']}/render", timeout=30)
+assert response.status_code == 200 and response.json()["document"]
+edited = text + "\n검토 화면에서 합성 문장을 추가했다."
+response = browser.post(
+    base + f"/api/mcp-drafts/{draft['draft_id']}/edit",
+    json={
+        "expected_content_hash": draft["content_hash"],
+        "wikitext": edited,
+        "idempotency_key": "browser-edit",
+    },
+    headers=headers,
+    timeout=30,
+)
+assert response.status_code == 200, response.text
+child = store.get_draft(response.json()["draft_id"], who.username)
+assert child["wikitext"] == edited and child["draft_id"] != draft["draft_id"]
+assert store.get_draft(draft["draft_id"], who.username)["wikitext"] == text
+response = browser.post(
+    base + f"/api/mcp-drafts/{child['draft_id']}/approval",
+    json={
+        "content_hash": child["content_hash"],
+        "decision": "approve",
+    },
+    headers=headers,
+    timeout=30,
+)
+assert (
+    response.status_code == 200 and response.json()["approval_status"] == "approved"
+), response.text
+response = browser.post(
+    base + f"/api/mcp-drafts/{child['draft_id']}/publish",
+    json={
+        "content_hash": child["content_hash"],
+        "edit_summary": "Isolated refactor validation",
+    },
+    headers=headers,
+    timeout=60,
+)
+assert response.status_code == 200 and response.json()["published"], response.text
+browser_publication = response.json()
+assert browser_publication["revision_id"] > 0
+assert get_page_snapshot(draft_title, wiki_cookies=cookies).wikitext == edited
+response = browser.get(base + f"/api/mcp-drafts/{child['draft_id']}", timeout=30)
+assert response.status_code == 200
+assert response.json()["management_url"].startswith(
+    settings.web_public_url + "/mcp-drafts?"
+)
+for path in ("/", "/login", "/mcp-drafts"):
+    response = browser.get(base + path, timeout=20)
     assert (
-        read(changed, {"category": "case"})["record"]["fields"]["volume"]["value"]
-        == 12.34
+        response.status_code == 200 and 'window.AI_EXTENSION_BASE = ""' in response.text
     )
-    draft = {"refs": {"native_draft": native}, "wikitext": snapshot.wikitext}
-    collaborator = wiki_clientlogin("Collaborator", "NativeFixturePassword123")
-    update_page(
-        native["page_title"],
-        snapshot.wikitext + "\n공동 편집",
-        base_revision_id=native["revision_id"],
-        summary="다른 계정의 공용 초안 편집",
-        wiki_cookies=collaborator.cookies,
-        wiki_username=collaborator.username,
+    assert "{{WIKI_PUBLIC_URL}}" not in response.text
+with store.connect() as conn:
+    assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+# Use a real OAuth + MCP transport session in the isolated wiki realm.
+oauth = requests.Session()
+mcp_base = "http://127.0.0.1:8001"
+callback = "https://client.validation.test/callback"
+response = oauth.post(
+    mcp_base + "/register",
+    json={
+        "client_name": "Codex isolated native check",
+        "redirect_uris": [callback],
+        "token_endpoint_auth_method": "none",
+        "grant_types": ["authorization_code", "refresh_token"],
+        "response_types": ["code"],
+        "scope": "wiki:read",
+    },
+    timeout=30,
+)
+response.raise_for_status()
+client_id = response.json()["client_id"]
+verifier = "native-code-verifier-" + "a" * 48
+challenge = (
+    base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+    .decode()
+    .rstrip("=")
+)
+response = oauth.get(
+    mcp_base + "/authorize",
+    params={
+        "response_type": "code",
+        "client_id": client_id,
+        "redirect_uri": callback,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "state": "nativecheck",
+        "scope": "wiki:read",
+        "resource": settings.plugin_resource_url,
+    },
+    allow_redirects=False,
+    timeout=30,
+)
+assert response.status_code == 302
+transaction = parse_qs(urlsplit(response.headers["location"]).query)["transaction"][0]
+response = oauth.get(
+    mcp_base + "/oauth/wiki-login", params={"transaction": transaction}, timeout=30
+)
+response.raise_for_status()
+form = {
+    name: unescape(value)
+    for name, value in re.findall(
+        r'name="(transaction|csrf_token)" value="([^"]*)"', response.text
     )
-    try:
-        wiki_drafts.assert_current(draft, cookies)
-    except ValueError as error:
-        assert str(error) == "native_draft_revision_conflict"
-    else:
-        raise AssertionError("manual draft edit was not detected")
-    if not SKIP_MAINTENANCE:
-        subprocess.run(
-            [
-                "docker",
-                "exec",
-                "--user",
-                "www-data",
-                CONTAINER,
-                "php",
-                "maintenance/run.php",
-                "runJobs",
-                "--maxjobs",
-                "1000",
-            ],
-            check=True,
-            capture_output=True,
-            timeout=60,
-        )
-    cargo = api.get(
-        action="cargoquery",
-        tables="SFFProductIndex",
-        fields="_pageName=title",
-        limit=500,
-    )["cargoquery"]
-    assert all(not row["title"]["title"].startswith("초안:") for row in cargo), cargo
-    assert any(row["title"]["title"] == prepared["page_title"] for row in cargo), cargo
-    print(
-        json.dumps(
-            {
-                "mediawiki": "1.45.3",
-                "published_revision": result["revision_id"],
-                "draft_revision": native["revision_id"],
-                "duplicate_publication": False,
-                "manual_edit_observed": True,
-                "draft_conflict_detected": True,
-                "cargo_excludes_drafts": True,
-                "native_and_publication_lost_responses_recovered": lose_responses,
-                "native_url": native["url"],
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-    )
+}
+response = oauth.post(
+    mcp_base + "/oauth/wiki-login",
+    data={
+        **form,
+        "username": fixture["username"],
+        "password": fixture["password"],
+        "action": "approve",
+    },
+    headers={"Origin": settings.plugin_public_url, "Sec-Fetch-Site": "same-origin"},
+    allow_redirects=False,
+    timeout=30,
+)
+assert response.status_code == 302, response.status_code
+code = parse_qs(urlsplit(response.headers["location"]).query)["code"][0]
+response = oauth.post(
+    mcp_base + "/token",
+    data={
+        "grant_type": "authorization_code",
+        "client_id": client_id,
+        "code": code,
+        "code_verifier": verifier,
+        "redirect_uri": callback,
+        "resource": settings.plugin_resource_url,
+    },
+    timeout=30,
+)
+response.raise_for_status()
+rpc_headers = {
+    "Authorization": "Bearer " + response.json()["access_token"],
+    "Accept": "application/json, text/event-stream",
+}
 
 
-if __name__ == "__main__":
-    main()
+def rpc(method, identifier, params):
+    with requests.post(
+        mcp_base + "/mcp",
+        headers=rpc_headers,
+        json={
+            "jsonrpc": "2.0",
+            "id": identifier,
+            "method": method,
+            "params": params,
+        },
+        stream=True,
+        timeout=30,
+    ) as response:
+        response.raise_for_status()
+        if response.headers.get("mcp-session-id"):
+            rpc_headers["Mcp-Session-Id"] = response.headers["mcp-session-id"]
+        if "application/json" in response.headers.get("content-type", ""):
+            payload = response.json()
+        else:
+            data = []
+            for line in response.iter_lines():
+                if line.startswith(b"data:"):
+                    data.append(line[5:].lstrip())
+                elif not line and data:
+                    payload = json.loads(b"\n".join(data))
+                    break
+            else:
+                raise AssertionError(
+                    "MCP response contained no complete SSE data event"
+                )
+        assert "error" not in payload, payload
+        return payload["result"]
+
+
+initialized = rpc(
+    "initialize",
+    1,
+    {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "codex-nativecheck", "version": "1.0.0"},
+    },
+)
+rpc_headers["MCP-Protocol-Version"] = initialized["protocolVersion"]
+with requests.post(
+    mcp_base + "/mcp",
+    headers=rpc_headers,
+    json={
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized",
+    },
+    timeout=30,
+) as response:
+    response.raise_for_status()
+listed = rpc("tools/list", 2, {})
+assert len(listed["tools"]) == expected_tools
+called = rpc(
+    "tools/call", 3, {"name": "get_profile", "arguments": {"execution_path": "web"}}
+)
+profile = called.get("structuredContent")
+if not profile:
+    profile = json.loads(
+        next(item["text"] for item in called["content"] if item.get("type") == "text")
+    )
+assert profile["build_commit"] == os.environ["PLUGIN_BUILD_COMMIT"]
+assert profile["username"] == fixture["username"]
+assert profile["tool_contract_hash"] == expected_hash
+print(
+    json.dumps(
+        {
+            "isolated_wiki": "nativecheck",
+            "tables": len(tables),
+            "document_revision": published["revision_id"],
+            "browser_draft_revision": browser_publication["revision_id"],
+            "draft_edit_versions_preserved": True,
+            "root_cookies": True,
+            "workspace_origin_csrf": True,
+            "integrity": "ok",
+            "build_commit": os.environ["PLUGIN_BUILD_COMMIT"],
+            "oauth_mcp_get_profile": True,
+            "tools": expected_tools,
+            "tool_contract_hash": profile["tool_contract_hash"],
+        }
+    )
+)

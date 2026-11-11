@@ -7,12 +7,21 @@ import pytest
 
 from app.core.config import settings
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.plugin import automation, drafts, publication, publication_store, store, tools, workflow
+from app.plugin import (
+    automation,
+    draft_completion,
+    drafts,
+    publication,
+    publication_store,
+    store,
+    tools,
+)
 from app.products.contract import example_record
 from app.products.linking import revision_document_errors
 from app.products.match import match_products
 from app.products.record import normalize_record
 from app.products.schema import schema_document
+from tests.product_helpers import frozen_record
 from tests.test_draft_publication import PRINCIPAL
 from tests.test_policy_drafts import _draft_env, _fn, _Wiki
 
@@ -179,11 +188,13 @@ def test_same_title_with_wrong_existing_model_remains_the_edit_target():
 
 def test_workflow_and_matching_advertise_the_account_edit_policy(monkeypatch):
     edit_env(monkeypatch)
-    contract = _fn("get_single_product_workflow")(category="cpu")
-    assert contract["automation_policy"]["automatic_edit_publication"]
-    assert "publish_wiki_draft" not in contract["allowed_write_tools"]
-    assert "complete_product_draft" in contract["allowed_write_tools"]
-    assert contract["schema"]["categories"]["cpu"]["template"] == "CPU"
+    principal = tools._draft_principal(tools._session())
+    monkeypatch.setattr(tools, "_profile_identity", lambda session: principal.profile())
+    profile = _fn("get_profile")(mode="draft")
+    assert profile["automation_policy"]["automatic_edit_publication"]
+    assert profile["preflight"]["execution_path"] == "web"
+    assert "submit_product" not in profile["preflight"]["required_tools"]
+    assert _fn("get_product_schema")("cpu")["categories"]["cpu"]["template"] == "CPU"
     matched = match_products(
         [
             {
@@ -191,7 +202,7 @@ def test_workflow_and_matching_advertise_the_account_edit_policy(monkeypatch):
                 "wikitext": "{{Motherboard|이름=Other model}}",
             }
         ],
-        product_name="B850I Lightning WiFi",
+        product_name="ASRock B850I Lightning WiFi",
         manufacturer="ASRock",
     )
     monkeypatch.setattr(tools, "find_product_pages", lambda **kwargs: matched)
@@ -218,7 +229,7 @@ def edit_env(monkeypatch, *, enabled=True, replace=True, category="case"):
         settings, "PLUGIN_AUTOMATION_EDIT_ACCOUNTS", "test-account" if enabled else ""
     )
     record = example_record(category)
-    saved = _fn("save_product_record")(record=record, wiki_title=title)
+    saved = frozen_record(record=record, wiki_title=title)
     assert saved["saved"], saved
     normalized = normalize_record(record)
     box = (
@@ -246,7 +257,7 @@ def edit_env(monkeypatch, *, enabled=True, replace=True, category="case"):
 
 
 def complete(record, saved, draft):
-    return workflow.complete(
+    return draft_completion.complete(
         "alice",
         record["product_id"],
         draft["draft_id"],
@@ -289,7 +300,7 @@ def test_authorized_existing_document_is_replaced_and_published_without_a_dialog
 def test_family_versions_complete_and_publish_on_the_general_model_page(monkeypatch):
     wiki, _, old, _ = edit_env(monkeypatch)
     record = family_record()
-    saved = _fn("save_product_record")(
+    saved = frozen_record(
         record=record, wiki_title=wiki.page.page_title, expected_record_hash=old["record_hash"]
     )
     assert saved["saved"], saved
@@ -300,10 +311,6 @@ def test_family_versions_complete_and_publish_on_the_general_model_page(monkeypa
             "scope": "claims",
         }
     ]
-    unchanged = workflow.complete_unchanged(
-        "alice", record["product_id"], saved["record_hash"], 10, evidence
-    )
-    assert unchanged["error_code"] == "record_wiki_facts_differ"
     text = "{{Case|이름=Example Example Model|제조사=Example}}\n== 개요 ==\n여러 하드웨어 버전을 제공하는 제품이다.\n== 버전별 사양 ==\n=== V1 ===\n제조사 표기 부피는 9.9 L이다.\n=== V2 ===\n제조사 표기 부피는 10.5 L이다."
     created = _fn("save_wiki_draft")(
         page_title=wiki.page.page_title,
@@ -314,7 +321,7 @@ def test_family_versions_complete_and_publish_on_the_general_model_page(monkeypa
         record_hash=saved["record_hash"],
     )
     assert created["saved"], created
-    done = workflow.complete(
+    done = draft_completion.complete(
         "alice",
         record["product_id"],
         created["draft_id"],
@@ -382,8 +389,8 @@ def test_official_spec_conflict_is_still_a_hard_validation_failure(monkeypatch):
             "details": "Official tables disagree for the same version and measurement basis",
         }
     ]
-    out = _fn("save_product_record")(record=record, wiki_title=wiki.page.page_title)
-    assert not out["saved"] and out["outcome"] == "review"
+    out = normalize_record(record)
+    assert not out["ok"]
     assert any(e["code"] == "official_spec_conflict" for e in out["errors"])
     assert not wiki.saved
 

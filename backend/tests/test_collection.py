@@ -1,102 +1,12 @@
-"""갤러리 수집과 Work 큐. 위키에는 쓰지 않는다."""
+"""Shared gallery-list parsing used by registration discovery."""
 
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 
-from app.collection.collector import collect, mention_rows, post_status_counts
-from app.collection.mentions import extract_mentions, score
-from app.core.config import settings
-from app.integrations.dcinside.errors import DcFetchError
 from app.integrations.dcinside.listing import parse_gallery_list
-from app.plugin import store
 
 LIST_HTML = (Path(__file__).parent / "fixtures" / "collection" / "sff_list.html").read_text()
-POST_HTML = (Path(__file__).parent / "fixtures" / "collection" / "post.html").read_text()
-NOW = datetime(2026, 10, 3, 12, 0, 0)
-
-
-class FakeClient:
-    def __init__(
-        self, posts: dict[str, str] | None = None, fail: dict[str, DcFetchError] | None = None
-    ):
-        self.posts = posts or {}
-        self.fail = fail or {}
-        self.calls: list[str] = []
-
-    def get_html(self, url: str, *, params: dict | None = None) -> str:
-        self.calls.append(url)
-        if params and "page" in params:
-            return LIST_HTML
-        if url in self.fail:
-            raise self.fail[url]
-        return self.posts.get(url, POST_HTML)
-
-
-def _collect(client, **kwargs):
-    return collect(
-        client,
-        known={"FormD T1 V2.1": "wiki:FormD T1 V2.1"},
-        gallery_id="sff",
-        now=NOW,
-        sleep=lambda _seconds: None,
-        **kwargs,
-    )
-
-
-# ─── 언급 ──────────────────────────────────────────────────────────────────
-
-
-def test_repeated_mentions_in_one_post_count_once_and_sales_do_not_score():
-    text = "FormD T1 V2.1 FormD T1 V2.1 폼디 ZT-D40820D-10P"
-    mentions = extract_mentions(text, {"FormD T1 V2.1": "wiki:FormD T1 V2.1"})
-    keys = {item.candidate_key for item in mentions}
-    assert keys == {"wiki:FormD T1 V2.1", "ambiguous:폼디", "sku:ZTD40820D10P"}
-    rows = [
-        {
-            "candidate_key": "wiki:FormD T1 V2.1",
-            "post_no": 1,
-            "is_sale": 0,
-            "is_build": 1,
-            "match_kind": "known_title",
-        },
-        {
-            "candidate_key": "wiki:FormD T1 V2.1",
-            "post_no": 1,
-            "is_sale": 0,
-            "is_build": 1,
-            "match_kind": "known_title",
-        },
-        {
-            "candidate_key": "wiki:FormD T1 V2.1",
-            "post_no": 2,
-            "is_sale": 1,
-            "is_build": 0,
-            "match_kind": "known_title",
-        },
-    ]
-    ranked = score(rows)
-    assert ranked[0]["distinct_posts"] == 1
-    assert ranked[0]["build_posts"] == 1
-
-
-def test_ambiguous_alias_is_not_auto_confirmed():
-    ranked = score(
-        [
-            {
-                "candidate_key": "ambiguous:폼디",
-                "post_no": 1,
-                "is_sale": 0,
-                "is_build": 0,
-                "match_kind": "ambiguous_alias",
-            }
-        ]
-    )
-    assert ranked[0]["needs_review"] is True
-
-
-# ─── 수집 ──────────────────────────────────────────────────────────────────
 
 
 def test_list_parser_ignores_notice_ad_and_sidebar():
@@ -104,58 +14,3 @@ def test_list_parser_ignores_notice_ad_and_sidebar():
     assert [post.post_no for post in posts] == [301, 302, 303, 250]
     assert posts[0].subject == "완성"
     assert posts[0].posted_at == "2026-09-30 10:00:00"
-
-
-def test_collect_skips_old_posts_and_does_not_call_them_unmentioned(monkeypatch):
-    monkeypatch.setattr(settings, "SFF_COLLECTION_REQUEST_DELAY_SEC", 0)
-    summary = _collect(FakeClient())
-    statuses = post_status_counts("sff")
-    assert 250 not in {row["post_no"] for row in mention_rows("sff")}
-    assert statuses.get("fetched") == 3
-    assert summary["stopped"] == "reached_cutoff"
-    assert "unmentioned" not in statuses
-
-
-def test_deleted_and_blocked_posts_keep_their_status(monkeypatch):
-    monkeypatch.setattr(settings, "SFF_COLLECTION_REQUEST_DELAY_SEC", 0)
-    client = FakeClient(
-        fail={
-            "https://gall.dcinside.com/mgallery/board/view/?id=sff&no=301": DcFetchError(
-                "FETCH_FAILED", "디시 요청 실패 (HTTP 404)."
-            ),
-            "https://gall.dcinside.com/mgallery/board/view/?id=sff&no=302": DcFetchError(
-                "BLOCKED", "차단"
-            ),
-        }
-    )
-    summary = _collect(client)
-    assert post_status_counts("sff")["deleted"] == 1
-    assert summary["stopped"] == "blocked"
-    assert "unmentioned" not in post_status_counts("sff")
-
-
-def test_edited_post_is_recollected_once(monkeypatch):
-    monkeypatch.setattr(settings, "SFF_COLLECTION_REQUEST_DELAY_SEC", 0)
-    monkeypatch.setattr(settings, "SFF_COLLECTION_REVISIT_DAYS", 0)
-    second = POST_HTML.replace("정말 작습니다", "측판이 바뀌었습니다")
-    client = FakeClient()
-    _collect(client)
-    client.posts["https://gall.dcinside.com/mgallery/board/view/?id=sff&no=301"] = second
-    again = _collect(client)
-    assert again["edited"] >= 1
-    with store.connect() as conn:
-        row = conn.execute(
-            "SELECT body_revisions FROM gallery_posts WHERE gallery_id = 'sff' AND post_no = 301"
-        ).fetchone()
-    assert row["body_revisions"] == 1
-
-
-def test_second_collect_does_not_duplicate_posts(monkeypatch):
-    monkeypatch.setattr(settings, "SFF_COLLECTION_REQUEST_DELAY_SEC", 0)
-    _collect(FakeClient())
-    again = _collect(FakeClient())
-    assert again["new_posts"] == 0
-    assert post_status_counts("sff")["fetched"] == 3
-
-
-# ─── 작업 큐 ───────────────────────────────────────────────────────────────

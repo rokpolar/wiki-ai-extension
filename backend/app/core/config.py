@@ -117,18 +117,6 @@ class Settings(BaseSettings):
     PHOTO_MAX_RETRY_SEC: int = Field(default=86400, ge=1)
     PHOTO_BACKFILL_BATCH: int = 5
     PHOTO_BACKFILL_RETRY_SEC: int = 3600
-    # SFF 제품 후보 수집 (기본 꺼짐). 기간·요청량은 운영에서 조정한다.
-    SFF_COLLECTION_GALLERY_ID: str = "sff"
-    SFF_COLLECTION_DAYS: int = 90
-    SFF_COLLECTION_MAX_PAGES_PER_RUN: int = 5
-    SFF_COLLECTION_MAX_POSTS_PER_RUN: int = 100
-    SFF_COLLECTION_REQUEST_DELAY_SEC: float = 2.0
-    SFF_COLLECTION_REVISIT_DAYS: int = 7
-    # Work 실행 한 번에 잡는 작업 수와 lease 시간. 기본은 읽기·초안 모드.
-    WORK_MAX_ITEMS_PER_RUN: int = 3
-    WORK_LEASE_SEC: int = 1800
-    WORK_MAX_ATTEMPTS: int = 3
-
     SESSION_TTL_SEC: int = 30 * 24 * 3600
     # 위키 사용자 그룹(pending·sysop 등) 조회 결과 캐시 시간
     USER_GROUPS_CACHE_SEC: int = 60

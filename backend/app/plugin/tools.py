@@ -16,9 +16,6 @@ from mcp.server.mcpserver.context import Context
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from app.collection import queue as work_queue
-from app.collection.collector import mention_rows
-from app.collection.mentions import score as score_mentions
 from app.content.patches import section_spans
 from app.content.wikitext import (
     list_templates,
@@ -54,12 +51,13 @@ from app.plugin import (
     draft_listing,
     draft_management,
     photo_flow,
-    product_pipeline,
     publication,
     publication_store,
-    saving,
     store,
     workflow,
+)
+from app.plugin import (
+    draft_saving as saving,
 )
 from app.plugin import drafts as draft_service
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
@@ -109,7 +107,8 @@ WRITE_REPLACE = ToolAnnotations(
 WRITE_PUBLISH = ToolAnnotations(
     read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True
 )
-PREPARE_PRODUCT = ToolAnnotations(
+
+PREPARE_DOCUMENT = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True
 )
 
@@ -255,22 +254,6 @@ def _account_owner(session, *, write=False):
     return session.username
 
 
-def _capability_probe(mcp, tool, principal, mode, draft_backend):
-    if mode not in {"draft", "publish"} or draft_backend not in {"legacy", "mediawiki"}:
-        raise ValueError("execution_contract_required")
-    return {
-        "capability_probe": True,
-        "tool": tool,
-        "outcome": "ready",
-        "mutated": False,
-        **principal.profile(),
-        "mode": mode,
-        "draft_backend": draft_backend,
-        "visibility": "public" if draft_backend == "mediawiki" else "private",
-        "tool_contract_hash": _runtime_diagnostics(mcp)["tool_contract_hash"],
-    }
-
-
 def _permission_error_code():
     access = get_access_token()
     return (
@@ -315,13 +298,13 @@ def register_tools(mcp: MCPServer) -> None:
         expected_tool_contract_hash: str = "",
         mode: Literal["", "draft", "publish"] = "",
         draft_backend: Literal["", "legacy", "mediawiki"] = "",
-        execution_path: Literal["automation", "web"] = "automation",
+        execution_path: Literal["web"] = "web",
     ) -> dict:
         """Read identity and contract. For preflight supply the current HOST tool inventory,
         never the server's advertised tools. The inventory is client-reported; actual
         capability_probe calls verify prepare/submit callability without saving data.
-        Web conversational article writing uses execution_path=web and its four document tools;
-        frozen Work/Codex/Firefox automation retains the default automation path and fixed mode.
+        Article writing uses execution_path=web and its four document tools.
+        Saved private drafts are reviewed and published through their web management URL.
         """
         session = _session()
         identity = _profile_identity(session)
@@ -342,13 +325,17 @@ def register_tools(mcp: MCPServer) -> None:
                 "article move (preflight by default)",
                 "article deletion (preflight by default)",
                 "image upload",
-                "dcinside title and body",
             ],
             **identity,
             "automation_policy": automation.policy(principal),
             "draft_backends": ["legacy", "mediawiki"],
-            "automation_contract": "2026-10-25.1",
-            "tool_groups": ["wiki_read", "source_read", "document_write", "automation"],
+            "tool_groups": [
+                "wiki_read",
+                "source_read",
+                "document_write",
+                "draft_review",
+                "dataset_read",
+            ],
             **diagnostics,
             "preflight": capability_preflight(
                 diagnostics,

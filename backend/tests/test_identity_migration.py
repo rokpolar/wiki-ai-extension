@@ -858,35 +858,6 @@ def test_image_job_alias_preserves_job_and_candidate_bindings(monkeypatch):
         photos.require_image_job(job_id, "alice", "account-a", "wiki-a", "case:other")
 
 
-def test_legacy_work_key_matches_canonical_draft_without_rewriting_history():
-    from app.collection import queue, work
-
-    mapping, review = setup_case()
-    execute(mapping, review)
-    key, canonical = mapping["existing_record_id"], mapping["canonical_product_id"]
-    item = queue.enqueue(key, owner="alice")
-    with store.connect() as conn:
-        conn.execute(
-            "UPDATE work_items SET lease_owner='alice',lease_expires_at=? WHERE item_id=?",
-            (time.time() + 60, item["item_id"]),
-        )
-        assert queue._matches_product(
-            conn, key, {"owner": "alice", "product_id": canonical, "record_hash": "hash"}
-        )
-        assert not queue._matches_product(
-            conn, key, {"owner": "bob", "product_id": canonical, "record_hash": "hash"}
-        )
-    work.saved("alice", canonical)
-    with store.connect() as conn:
-        row = conn.execute(
-            "SELECT product_key,state FROM work_items WHERE item_id=?", (item["item_id"],)
-        ).fetchone()
-        assert (row["product_key"], row["state"]) == (key, "sourced")
-    queue.enqueue(canonical, owner="alice")
-    with pytest.raises(queue.QueueError, match="여러 개"):
-        work.saved("alice", canonical)
-
-
 @pytest.mark.parametrize("hazard", ["other_wiki", "newer_revision", "third_id"])
 def test_legacy_publication_ledger_cannot_bypass_scope_or_revision_guards(hazard):
     mapping, review = setup_case()

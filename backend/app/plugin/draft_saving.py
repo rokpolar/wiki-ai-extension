@@ -1,4 +1,4 @@
-"""Shared Record and Draft saving use cases; no MCP registration or host state."""
+"""Private draft saving use cases; no MCP registration or collection state."""
 
 from __future__ import annotations
 
@@ -16,9 +16,8 @@ from app.products.linking import (
     current_infobox,
     matches_record_identity,
     revision_document_errors,
-    stale_status,
 )
-from app.products.record import infobox_hash, normalize_record
+from app.products.record import normalize_record
 from app.services.wiki_inputs import allowed_template as _allowed_template
 from app.services.wiki_inputs import required_title as _required_title
 
@@ -190,10 +189,6 @@ def save_draft(
             "retryable": True,
         }
     keys = ("draft_id", "page_title", "mode", "status", "content_hash", "base_revision_id")
-    if product_id:
-        from app.collection.work import saved
-
-        saved(owner, product_id, draft["draft_id"])
     return {
         **{key: draft[key] for key in keys},
         "validation": draft["validation"],
@@ -203,85 +198,3 @@ def save_draft(
         "record_hash": record_hash or None,
         "source_draft_id": source_draft_id or None,
     }
-
-
-def save_record(
-    owner,
-    wiki_cookies,
-    record: dict,
-    wiki_title: str = "",
-    expected_record_hash: str = "",
-    idempotency_key: str = "",
-    expected_wiki_revision_id: int | None = None,
-) -> dict:
-    """Validate/save one product. Changed existing records require check_product_record's hash.
-
-    Unsupported optional facts are retained. Retries return the same stored checkpoint;
-    a reused idempotency_key with different content is an explicit conflict.
-    """
-    normalized = normalize_record(record)
-    if not normalized["ok"]:
-        return {"saved": False, **normalized, "outcome": "review"}
-    existing = store.get_product_record(record["product_id"], owner)
-    revision = live_hash = None
-    title = wiki_title.strip() or None
-    if existing and existing.get("wiki_title"):
-        current = get_page_snapshot(existing["wiki_title"], wiki_cookies=wiki_cookies)
-        stale = stale_status(existing, current)
-        if stale["stale"] and (
-            expected_wiki_revision_id != current.revision_id
-            or expected_record_hash != existing["record_hash"]
-        ):
-            return {
-                "saved": False,
-                "outcome": "review",
-                "error_code": "record_stale",
-                "reason": stale["reason"],
-                "next_action": "read current wiki and reconcile record before updating linkage",
-            }
-    if (
-        existing
-        and existing.get("wiki_title")
-        and expected_wiki_revision_id is not None
-        and not title
-    ):
-        title = existing["wiki_title"]
-    if title:
-        snapshot = get_page_snapshot(title, wiki_cookies=wiki_cookies)
-        if (
-            expected_wiki_revision_id is not None
-            and snapshot.revision_id != expected_wiki_revision_id
-        ):
-            return {"saved": False, "outcome": "review", "error_code": "wiki_revision_conflict"}
-        if snapshot.exists:
-            revision = snapshot.revision_id
-            live_hash = infobox_hash(current_infobox(snapshot.wikitext, normalized["template"]))
-    try:
-        saved = store.save_product_record(
-            owner,
-            normalized["normalized_record"],
-            wiki_title=title,
-            wiki_revision_id=revision,
-            infobox_hash=live_hash,
-            expected_record_hash=expected_record_hash,
-            idempotency_key=idempotency_key,
-        )
-        from app.collection.work import saved as work_saved
-
-        if saved.get("saved"):
-            work_saved(owner, record["product_id"])
-        return {**normalized, **saved}
-    except ValueError as exc:
-        return {
-            "saved": False,
-            "outcome": "review",
-            "error_code": str(exc),
-            "next_action": "get_product_draft_status",
-        }
-    except sqlite3.Error:
-        return {
-            "saved": False,
-            "outcome": "blocked",
-            "error_code": "storage_error",
-            "retryable": True,
-        }

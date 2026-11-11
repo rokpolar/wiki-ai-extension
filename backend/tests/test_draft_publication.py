@@ -12,6 +12,7 @@ from app.plugin import draft_management, drafts, publication, publication_store,
 from app.plugin.principal import DraftPrincipal
 from app.products.linking import stale_status
 from tests.publication_helpers import publish_draft
+from tests.storage_fixtures import seed_record
 from tests.test_policy_drafts import _allow_publish, _Ctx, _draft_env, _new_draft, _Wiki
 
 PRINCIPAL = DraftPrincipal("alice", "test-wiki", 1, "test-account")
@@ -215,9 +216,7 @@ def test_record_hash_change_during_approval_is_blocked(monkeypatch):
     # Bind the actual draft before exercising a later Record-hash race.
     record.update(product_id="case:formd:t1v21", manufacturer="FormD", model="T1 V2.1")
     record["sources"][0]["applies_to"]["model"] = record["model"]
-    saved = store.save_product_record(
-        "alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None
-    )
+    saved = seed_record("alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None)
     with store.connect() as conn:
         conn.execute(
             "INSERT INTO draft_products VALUES (?,?,?,?)",
@@ -241,13 +240,12 @@ def test_record_hash_change_during_approval_is_blocked(monkeypatch):
         async def elicit(self, *args):
             changed = deepcopy(record)
             changed["fields"]["volume"]["value"] = 12
-            assert store.save_product_record(
+            assert seed_record(
                 "alice",
                 changed,
                 wiki_title=None,
                 wiki_revision_id=None,
                 infobox_hash=None,
-                expected_record_hash=saved["record_hash"],
             )["saved"]
             return _allow_publish()
 

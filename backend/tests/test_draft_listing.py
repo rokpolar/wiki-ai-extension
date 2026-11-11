@@ -6,6 +6,7 @@ from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import draft_listing, draft_management, publication_store, store, workflow
 from app.plugin.principal import DraftPrincipal
 from tests.publication_helpers import record_publication
+from tests.storage_fixtures import seed_record
 from tests.test_draft_publication import PRINCIPAL, approved, prepared
 from tests.test_record_contract import case_record
 
@@ -205,7 +206,7 @@ def test_version_reuses_identical_parent_and_preserves_full_family(monkeypatch):
 def test_published_record_metadata_changes_keep_publication_checkpoint(monkeypatch):
     _, draft = prepared(monkeypatch)
     record = case_record()
-    saved = store.save_product_record(
+    saved = seed_record(
         "alice", record, wiki_title=draft["page_title"], wiki_revision_id=None, infobox_hash=None
     )
     with store.connect() as conn:
@@ -214,17 +215,6 @@ def test_published_record_metadata_changes_keep_publication_checkpoint(monkeypat
             (draft["draft_id"], "alice", record["product_id"], saved["record_hash"]),
         )
     attempt, _ = publication_store.claim(draft, PRINCIPAL, approved(draft))
-    altered = deepcopy(record)
-    altered["fields"]["volume"]["value"] = 12
-    blocked = store.save_product_record(
-        "alice",
-        altered,
-        wiki_title=None,
-        wiki_revision_id=None,
-        infobox_hash=None,
-        expected_record_hash=saved["record_hash"],
-    )
-    assert blocked["error_code"] == "publication_in_progress"
     publication_store.confirm(draft, attempt, 101, "web")
     current = store.get_product_record(record["product_id"], "alice")
     assert current["record_hash"] != saved["record_hash"] and current["wiki_revision_id"] == 101
@@ -242,9 +232,7 @@ def test_list_batches_wiki_titles_and_filters_category(monkeypatch):
 
     _, base = prepared(monkeypatch)
     record = case_record()
-    saved = store.save_product_record(
-        "alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None
-    )
+    saved = seed_record("alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None)
     with store.connect() as conn:
         conn.execute(
             "INSERT INTO draft_products VALUES (?,?,?,?)",

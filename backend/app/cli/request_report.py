@@ -17,6 +17,8 @@ _GAP_SEC = 60
 _PREPARATION_ID = re.compile(r"preparation_id\W+([A-Za-z0-9_-]+)")
 _FIELD = r"{}\W+([a-z_]+)"
 _REVISION = re.compile(r"revision_id\W+([1-9][0-9]*)")
+# Historical logs contain retired submissions whose confirmed revisions must still count.
+# This allow-list is log parsing only; it never advertises callable tools.
 _SETTLED_TOOLS = {"submit_document", "get_document_submission", "submit_product"}
 
 

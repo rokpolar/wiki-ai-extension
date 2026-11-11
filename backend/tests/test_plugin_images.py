@@ -16,6 +16,7 @@ from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import images, photo_flow, store, tools
 from app.plugin.main import mcp
 from tests.image_samples import gif, jpeg, png
+from tests.storage_fixtures import orphan_rows
 from tests.test_plugin import _stub_tool_auth
 
 MAX = 10 * 1024 * 1024
@@ -287,7 +288,7 @@ def test_required_photo_failure_does_not_create_the_page(monkeypatch):
     )
     assert out["saved"] is False
     assert created == []
-    assert store.list_orphan_uploads("alice")[0]["filenames"] == ["Rep_abc.png"]
+    assert orphan_rows("alice")[0]["filenames"] == ["Rep_abc.png"]
 
 
 def test_required_policy_without_any_photo_does_not_create(monkeypatch):
@@ -348,7 +349,7 @@ def test_upload_then_page_failure_is_recorded_not_deleted(monkeypatch):
                 ctx=_Ctx(_allow()),
             )
         )
-    orphan = store.list_orphan_uploads("alice")
+    orphan = orphan_rows("alice")
     assert orphan[0]["filenames"] == ["Rep_abc.png"]
     assert "edit conflict" in orphan[0]["reason"]
 

@@ -127,3 +127,27 @@ def test_worker_comes_from_the_log_and_never_fails_without_it(tmp_path):
     row["client_id"] = "chatgpt"
     calls = report.read_calls(_log(tmp_path, [row, _call("02:00", "get_profile")]))
     assert report.summarize(calls)["workers"] == ["chatgpt", "unknown"]
+
+
+def test_historical_product_submission_still_counts_its_confirmed_revision(tmp_path):
+    path = _log(
+        tmp_path,
+        [
+            _call(
+                "01:00",
+                "prepare_product",
+                arguments={"run_key": "historical"},
+                result={"preparation_id": "old-preparation"},
+            ),
+            _call(
+                "02:00",
+                "submit_product",
+                arguments={"preparation_id": "old-preparation"},
+                result={"published": True, "revision_id": 123},
+            ),
+        ],
+    )
+    summary = report.summarize(report.for_run(report.read_calls(path), "historical"))
+    assert summary["calls"] == 2
+    assert summary["revisions"] == [123]
+    assert summary["follow_up"] == []

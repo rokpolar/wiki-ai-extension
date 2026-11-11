@@ -5,12 +5,12 @@ Codex 또는 ChatGPT Work의 모델로 SFFWiki 문서를 조사·작성하고, �
 ## 활성 구성
 
 - MCP: OAuth 인증, 위키 조회·외부 수집·문서 작업·자동화 관리 도구, 검증·게시·복구.
-- 문서 자동화: GPT Web에서 요청한 문서를 모델이 나눠 `prepare_document`/`submit_document` 또는 `prepare_product`/`submit_product`로 처리.
-- 공용 초안: 새 실행기는 공개 `초안:` 문서를 사용하고 기존 비공개 초안과 이력을 보존.
+- 문서 작성: 제품과 일반 문서 모두 `prepare_document` → `validate_document` → `submit_document`로 처리하고 `get_document_submission`으로 결과 확인. 현재 MCP 도구는 37개입니다.
+- 비공개 초안: SQLite에 저장하며 `list_wiki_drafts`·`get_wiki_draft`로 조회. 반환된 `management_url`의 웹 화면에서 수정·승인·게시.
 - 사양 원본: 최신 위키 인포박스·구성·SKU, Cargo 조회 색인, PageForms 편집. DB는 조사·검증 스냅샷 보관.
-- 외부 수집 worker: 일반 HTML·동적 페이지·PDF·이미지 표와 한국어·영어 OCR. 가입 승인 큐와 분리.
-- 웹: `/ai-extension/mcp-drafts`, 로그인·위키 헤더, 운영자의 가입 자동 승인 로그.
-- 수집: 사실·출처·본문 보존, 자동 게시와 대표사진 보완 큐.
+- 출처 조회: `fetch_source_url`·`fetch_product_source`·`extract_product_for_template`로 일반 웹·제품 자료 조회와 필드 제안.
+- 웹: 초안의 `management_url`, 로그인·위키 헤더, 운영자의 가입 자동 승인 로그.
+- 데이터셋·사진 백필: `get_collection_dataset`·`get_photo_backfill`로 조회하며 이미지 작업의 목록과 통계는 `list_image_jobs`로 확인.
 - 가입 승인: 전용 Celery worker·Beat·SQLite 기록.
 
 웹 OpenRouter 생성·수정·디시 가져오기는 [archive/web-ai](archive/web-ai/README.md)에, 갤러리 자동 실행은 [archive/mac-gallery-runner](archive/mac-gallery-runner/README.md)에, Work·Excel seed·Codex 병렬 실행기와 운영자 큐 CLI는 [archive/work-automation](archive/README.md)에 보관했습니다. 기존 작성 API는 `410 FEATURE_ARCHIVED`이며 기록·볼륨은 삭제하지 않습니다.
@@ -19,19 +19,18 @@ Codex 또는 ChatGPT Work의 모델로 SFFWiki 문서를 조사·작성하고, �
 
 ChatGPT Web에서 “문서를 생성·작성·수정해줘”는 일반 본문 이름공간의 공개 작성입니다. `prepare_document`로 대상·계정·실행 의도를 고정하고, `validate_document`로 저장 없이 인포박스·본문을 검사한 뒤, `submit_document`로 게시하고 `get_document_submission`의 제목·URL·revision으로 완료를 확인합니다. 명시적 초안 요청만 draft이며, 검토·요약·자료 전달은 저장하지 않습니다. 별도 Product Record나 검토용 초안을 만들지 않습니다. 사용자 제공 데이터는 입력 근거로 구분하고, 선택 답변으로 사실·이미지 권리·쓰기 승인을 대신하지 않습니다. 여러 문서는 모델이 문서별로 게시 완료·질문 대기·실패를 나눠 보고합니다. 절차는 [Web 문서 게시](docs/web-document-publication.md)를 따릅니다.
 
-제품은 `prepare_product(..., publication_intent="draft"|"publish", draft_backend="mediawiki")`로 계정·계약·기존 상태·중복 문서를 한 번에 받고 조사·작성 후 `submit_product(mode="publish"|"draft")`로 제출합니다. 서버가 저장·위키 미리보기·검증·요청한 게시·완료·임대를 처리합니다. 실행 시작 때 모드를 고정합니다. 정책은 실행당 한 번, 스키마는 범주당 한 번 전달합니다. `draft_reported`는 반환한 저장 방식의 초안 검증 완료이며 게시 성공은 실제 MediaWiki revision으로 확인합니다. 기존 입력의 기본값 legacy와 비공개 초안 경로는 유지합니다.
+제품도 같은 문서 흐름을 사용합니다. 필요하면 `get_product_schema`·`normalize_product_record`로 입력을 확인하고, `find_matching_product_pages`에 제품 목록을 전달해 기존 문서를 찾습니다. 단일 제품은 목록에 1개를 넣습니다. 동결된 예전 제품 기록과 게시·초안 상태는 `get_product_draft_status`로 읽습니다.
 
-“작성해서 올려”라는 명시적 지시는 `mode="publish"`, “초안만”은 `mode="draft"`로 처리합니다. 통합 제출은 호스트의 도구 실행 확인을 사용하고 추가 서버 사전승인·반복 승인을 요구하지 않습니다. SFF 적합성 판정과 필수 검토 설명은 없으며 문체·구성은 비차단 경고입니다. 실제 계정 권한·핵심 출처·사양 충돌·내용 손실·리비전 검사는 유지합니다. 기존 `publish_wiki_draft`의 개별 문서 승인·웹 승인 경로는 호환용으로 유지합니다.
+명시적인 “초안만” 요청은 `submit_document(mode="draft")`로 비공개 저장합니다. 반환된 초안 ID로 `get_wiki_draft`를 호출하고 `management_url`에서 검토합니다. 게시 결과는 실제 제목·URL·양의 MediaWiki revision으로 확인합니다. 준비·검증·초안 저장만으로 게시 성공이라고 보고하지 않습니다.
 
 Web의 일반 문서 작성은 위의 공개 게시 흐름입니다. 직접 생성·수정은 사용자가 명시한 호환 작업과 승인된 이미지 전용 작업에만 사용하며, Draft/Work 완료 기록을 대신 만들지 않습니다. 직접 수정으로 위키 revision이 바뀌면 기존 Draft는 다시 비교해야 합니다.
 
-업로드 사전 승인 생성은 종료했습니다. 업로드 확인은 MCP 호스트가 담당합니다. 기존 승인 행은 보존하고 ID로 취소할 수 있으며, 새 문서용 게시 사전 승인은 별도로 유지합니다. 제품 추출의 필드 제안은 중앙 스키마 매핑을 사용하지만 검증된 Product Record가 아닙니다.
+이미지 후보는 `register_external_image`로 등록하고 `review_image_candidate_rights`로 권리를 검토한 뒤 `upload_image_candidate`로 업로드합니다. 업로드의 호스트 확인은 이미지 권리 검사를 대신하지 않습니다. 제품 추출의 필드 제안은 중앙 스키마 매핑을 사용하지만 검증된 제품 기록은 아닙니다.
 
 - [Web 문서 게시](docs/web-document-publication.md)
 - [MCP 문서 제목 이동](docs/wiki-page-move.md)
 - [MCP 문서 삭제](docs/wiki-page-delete.md)
 - [초안 승인·게시 계약](docs/draft-publication.md)
-- [단일 제품 파이프라인](docs/single-product-pipeline.md)
 - [이미지 권리 정책](docs/image-license-policy.md)
 - [대표 이미지 확보와 백필](docs/photo-acquisition.md)
 - [문서 품질 감사](docs/wiki-audit.md)

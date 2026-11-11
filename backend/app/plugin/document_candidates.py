@@ -384,6 +384,29 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
             )
         )
         return None, errors, questions, warnings
+    preserved_id = ""
+    if baseline and baseline.get("product_id"):
+        observed_id = baseline["product_id"]
+        same_identity = all(
+            identity_key(str(baseline.get(key) or "")) == identity_key(str(identity.get(key) or ""))
+            for key in ("manufacturer", "model", "model_number", "hardware_revision", "variant")
+        )
+        if (
+            not isinstance(observed_id, str)
+            or not same_identity
+            or identity.get("product_id") not in (None, "", observed_id)
+        ):
+            errors.append(
+                issue(
+                    "existing_product_identity_conflict",
+                    "현재 위키의 제품 ID와 식별 정보가 다릅니다. 기존 ID를 바꾸지 말고 대상을 확인하세요.",
+                    field="product_id",
+                )
+            )
+        else:
+            # An observed public ID is durable identity, not a fresh normalization request.
+            preserved_id = observed_id
+            identity["product_id"] = observed_id
     title_name = " ".join(
         str(identity.get(k) or "")
         for k in ("manufacturer", "model", "hardware_revision", "variant")
@@ -609,7 +632,8 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
     record = {
         **identity,
         "category": category,
-        "product_id": canonical_product_id(category, identity["manufacturer"], identity["model"]),
+        "product_id": preserved_id
+        or canonical_product_id(category, identity["manufacturer"], identity["model"]),
         "fields": fields,
         "configurations": list(configs.values()),
         "skus": skus,
@@ -914,11 +938,41 @@ def validate(
         templatedata = get_template_data(template)
         image_param = find_representative_image_param(templatedata)
         baseline = None
-        if len(old_boxes) == 1 and old_boxes[0][1] == category and identity:
-            from app.products.wiki_record import read
+        if len(old_boxes) == 1 and identity:
+            from app.products.wiki_record import _json, read
 
-            prior = read(snapshot, {**identity, "category": category})
-            if prior["projection_valid"]:
+            # Caller identity must not overwrite the evidence used to detect an ID conflict.
+            prior = read(snapshot, {"category": old_boxes[0][1]})
+            old_node = old_boxes[0][0]
+            old_spec = (
+                _json(str(old_node.get(PARAMETER).value), {}) if old_node.has(PARAMETER) else {}
+            )
+            old_identity = old_spec.get("identity") if isinstance(old_spec, dict) else None
+            if (
+                isinstance(old_identity, dict)
+                and old_identity.get("product_id")
+                and not prior["projection_valid"]
+            ):
+                errors.append(
+                    issue(
+                        "existing_product_identity_unverified",
+                        "현재 위키의 제품 ID가 포함된 정규화 사양을 확인할 수 없습니다. 원본을 검토하세요.",
+                        field="product_id",
+                    )
+                )
+            if (
+                isinstance(old_identity, dict)
+                and old_identity.get("product_id")
+                and old_boxes[0][1] != category
+            ):
+                errors.append(
+                    issue(
+                        "existing_product_identity_conflict",
+                        "기존 제품 ID가 있는 문서의 제품 범주를 바꾸지 말고 대상을 확인하세요.",
+                        field="category",
+                    )
+                )
+            if prior["projection_valid"] and old_boxes[0][1] == category:
                 baseline = prior["record"]
                 # Reconcile changed version sections instead of retaining stale hidden facts.
                 for version in baseline.get("revisions", []):

@@ -40,9 +40,9 @@ MCP 서버 0.9.0, Product Schema 2026-10-21.2 / Editorial Policy 2026-10-21.1.
 | `backend/app/products/contract.py`, `schema.py`, `record.py`, `values.py` | 공통 JSON Schema·예제, 경로별 오류, 목록/configuration/SKU 검증, 조건 보존 |
 | `backend/app/products/derivation.py` | 출처 연결 계산과 산술 검증 |
 | `backend/app/plugin/store.py` | 추가 테이블·이력, CAS, 재시도 멱등성 |
-| `backend/app/plugin/tools.py`, `workflow.py`, `diagnostics.py`, `main.py` | 계정 정체, 복구/완료 도구, 서버·계약 버전 |
-| `backend/app/sources/readable.py`, `product.py`, `backend/app/plugin/sources.py` | 본문·표·다운로드 링크·오류 메타데이터, 잘못된 링크 분리 |
-| `backend/app/content/patches.py`, `backend/app/plugin/drafts.py` | revision/hash 기반 본문 patch, 구조화 diff |
+| `backend/app/mcp_server/context.py`, `workflow.py`, `diagnostics.py`, `main.py` | 계정 정체, 복구/완료 도구, 서버·계약 버전 |
+| `backend/app/sources/readable.py`, `product.py`, `backend/app/sources/pages.py` | 본문·표·다운로드 링크·오류 메타데이터, 잘못된 링크 분리 |
+| `backend/app/wikitext/patches.py`, `backend/app/drafts/service.py` | revision/hash 기반 본문 patch, 구조화 diff |
 | `backend/app/policy/validate.py`, `editorial.py` | 공통 내용 손실 검사와 비차단 문체 경고; SFF 판정 제거 |
 | `archive/work-automation/mac-chat-runner/SEED_PROMPT.md`, `runner.py`, `extension/content.js`, `extension/background.js` | 단일 제품 계약 지시문과 사용자 개입 시 URL 보존·정지 |
 

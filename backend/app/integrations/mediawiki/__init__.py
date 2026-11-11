@@ -9,10 +9,7 @@ from app.integrations.mediawiki.errors import (
     WikiPermissionError,
     WikiUnavailableError,
 )
-from app.integrations.mediawiki.pages import (
-    get_page_wikitext,
-    list_page_titles,
-)
+from app.integrations.mediawiki.pages import get_page_wikitext, list_page_titles
 from app.integrations.mediawiki.templatedata import (
     get_template_data,
     get_templates_data,

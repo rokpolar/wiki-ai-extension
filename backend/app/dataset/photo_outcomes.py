@@ -1,0 +1,115 @@
+"""Capture published document image outcomes without an images-to-dataset import."""
+
+from app.images.photo_acquisition import (
+    _job,
+    _loads,
+    _now,
+    _search_progress,
+    append_event,
+    connect,
+    ensure,
+    photo_value,
+)
+
+
+def record_published_result(principal, prepared, snapshot, candidate):
+    job_id = prepared.get("image_job_id") or ""
+    reflected = photo_value(snapshot.wikitext or "")
+    with connect() as conn:
+        ensure(conn)
+        if job_id:
+            row = _job(conn, job_id)
+            verified = (
+                row["match_status"] == "verified"
+                and row["rights_status"] == "verified"
+                and reflected.replace("_", " ") == (row["wiki_filename"] or "").replace("_", " ")
+                and reflected
+            )
+            conn.execute(
+                """UPDATE image_jobs SET page_id=?, result_revision_id=?, reflect_status=?, updated_at=?
+                   WHERE job_id=?""",
+                (
+                    snapshot.page_id,
+                    snapshot.revision_id,
+                    "verified" if verified else "absent",
+                    _now(),
+                    job_id,
+                ),
+            )
+            row = _job(conn, job_id)
+            reason = "" if verified else (row["failure_reason"] or "")
+            if not verified and not reason:
+                if (
+                    _search_progress(_loads(row["stages_json"], {}), bool(row["search_complete"]))
+                    == "not_started"
+                ):
+                    reason = "search_not_performed"
+        else:
+            reason = "search_not_performed"
+            verified = False
+        append_event(
+            conn,
+            source_ref=f"published:{prepared['preparation_id']}:{snapshot.revision_id}",
+            kind="published",
+            owner=principal.username,
+            job_id=job_id,
+            account_id=principal.account_id,
+            wiki_id=principal.wiki_id,
+            title=snapshot.page_title,
+            page_id=snapshot.page_id,
+            result_revision_id=snapshot.revision_id,
+            payload={"reflected": bool(verified), "filename": reflected},
+        )
+    product = prepared.get("product") if isinstance(prepared.get("product"), dict) else {}
+    product_id = str(
+        product.get("product_id") or f"document:{principal.wiki_id}:{snapshot.page_id}"
+    )
+    from app.dataset import dataset
+
+    saved = dataset.capture(
+        principal.username,
+        product_id,
+        {
+            "product_id": product_id,
+            "model": product.get("model"),
+            "category": product.get("category"),
+        },
+        snapshot.wikitext or "",
+        {"mode": prepared.get("publication_intent"), "preparation_id": prepared["preparation_id"]},
+    )
+    try:
+        dataset.finish(
+            principal.username,
+            saved["snapshot_id"],
+            {
+                "published": True,
+                "revision_id": snapshot.revision_id,
+                "page_id": snapshot.page_id,
+                "preparation_id": prepared["preparation_id"],
+            },
+            photo={
+                "included": verified,
+                "verified": verified,
+                "filename": reflected,
+                "reason": reason,
+                "checked_revision_id": snapshot.revision_id,
+                "absence_verified": not reflected,
+            },
+        )
+    except Exception:
+        with connect() as conn:
+            ensure(conn)
+            append_event(
+                conn,
+                source_ref=f"tracking:{prepared['preparation_id']}:{snapshot.revision_id}",
+                kind="tracking_failed",
+                owner=principal.username,
+                job_id=job_id,
+                account_id=principal.account_id,
+                wiki_id=principal.wiki_id,
+                title=snapshot.page_title,
+                page_id=snapshot.page_id,
+                result_revision_id=snapshot.revision_id,
+                payload={"published": True, "recoverable": True},
+            )
+        raise

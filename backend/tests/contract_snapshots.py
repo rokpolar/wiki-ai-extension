@@ -27,7 +27,7 @@ SNAPSHOTS = {
 def registered_tools():
     from mcp.server import MCPServer
 
-    from app.plugin import tools
+    from app.mcp_server import tools
 
     server = MCPServer("contracts")
     tools.register_tools(server)

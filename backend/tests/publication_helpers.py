@@ -2,13 +2,15 @@
 
 import time
 
-from app.plugin import store
-from app.plugin.publication_history import remember
+import app.storage.db as db
+import app.storage.draft_rows as draft_rows
+import app.storage.requests as requests_store
+from app.publication.history import remember
 
 
 def record_publication(draft: dict, revision_id: int, approval_source: str) -> dict:
     row = {
-        "publication_id": store.new_id("pub"),
+        "publication_id": requests_store.new_id("pub"),
         "draft_id": draft["draft_id"],
         "owner": draft["owner"],
         "page_title": draft["page_title"],
@@ -17,7 +19,7 @@ def record_publication(draft: dict, revision_id: int, approval_source: str) -> d
         "approval_source": approval_source,
         "published_at": time.time(),
     }
-    with store.connect() as conn:
+    with db.connect() as conn:
         conn.execute(
             "INSERT OR IGNORE INTO publications VALUES (:publication_id, :draft_id, :owner, "
             ":page_title, :content_hash, :revision_id, :approval_source, :published_at)",
@@ -33,12 +35,13 @@ def record_publication(draft: dict, revision_id: int, approval_source: str) -> d
             "WHERE draft_id=?",
             (revision_id, time.time(), draft["draft_id"]),
         )
-    return store.get_publication(draft["draft_id"]) or row
+    return draft_rows.get_publication(draft["draft_id"]) or row
 
 
 async def publish_draft(draft_id: str, content_hash: str, ctx=None) -> dict:
     """Exercise the shared publication engine after removal of its MCP wrapper."""
-    from app.plugin import publication, tools
+    from app.drafts import publish as publication
+    from app.mcp_server import context as tools
 
     session = tools._write_session()
     return await publication.publish(

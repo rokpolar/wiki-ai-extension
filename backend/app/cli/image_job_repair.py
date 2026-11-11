@@ -9,7 +9,7 @@ python -m app.cli.image_job_repair --apply
 import argparse
 import json
 
-from app.plugin.photo_acquisition import append_event, ensure
+from app.images.photo_acquisition import append_event, ensure
 from app.storage.db import transaction
 from app.storage.pipeline import connect
 

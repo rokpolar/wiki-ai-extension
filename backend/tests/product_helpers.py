@@ -1,11 +1,12 @@
 """Build frozen product fixtures without the retired product MCP flow."""
 
+import app.mcp_server.tools.wiki_read as _deps_mcp_server_tools_wiki_read
+from app.documents import pipeline as document_pipeline
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.plugin import document_pipeline, tools
 from app.products.linking import current_infobox
 from app.products.record import infobox_hash, normalize_record
+from tests.drafts.test_policy_drafts import _draft_env, _Wiki
 from tests.storage_fixtures import seed_record
-from tests.test_policy_drafts import _draft_env, _Wiki
 
 BODY = "== 개요 ==\n소형 케이스이다.\n== 상세 ==\n공식 부피는 11.5 L이다.<ref>https://maker.example/sg13</ref>\n== 각주 ==\n<references />"
 
@@ -34,7 +35,7 @@ def frozen_record(record, *, wiki_title=""):
     normalized = normalize_record(record)
     assert normalized["ok"], normalized
     title = wiki_title or None
-    snapshot = tools.get_page_snapshot(title) if title else None
+    snapshot = _deps_mcp_server_tools_wiki_read.get_page_snapshot(title) if title else None
     saved = seed_record(
         "alice",
         normalized["normalized_record"],

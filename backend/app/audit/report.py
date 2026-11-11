@@ -6,11 +6,7 @@ from datetime import UTC, datetime
 
 from app.core.config import settings
 from app.core.hashing import spaced_digest
-from app.core.versions import (
-    EDITORIAL_POLICY_VERSION,
-    PRODUCT_SCHEMA_VERSION,
-    SERVER_VERSION,
-)
+from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION, SERVER_VERSION
 
 _TOP_PAGES = 30
 

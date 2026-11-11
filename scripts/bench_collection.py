@@ -187,7 +187,7 @@ def query_plan(dataset, products):
 def event_loop_probe(repeats):
     """Invoke the real registered tool with a 100ms fake TemplateData read."""
     from mcp.server import MCPServer
-    from app.plugin import tools
+    from app.mcp_server import context as tools
 
     server = MCPServer("offline-benchmark")
     tools.register_tools(server)
@@ -251,7 +251,7 @@ def event_loop_probe(repeats):
 
 
 def worker(total, repeats):
-    from app.collection import dataset
+    from app.dataset import dataset
     from app.core.config import settings
     from app.integrations.http import FetchResult
     from app.sources import cache
@@ -352,8 +352,8 @@ def main():
     if args.repeats < 2 or any(size < 20 for size in args.sizes):
         parser.error("at least two repetitions and >=20 snapshots required")
     backend_root = args.backend_root.resolve()
-    if not (backend_root / "app/collection/dataset.py").is_file():
-        parser.error("--backend-root must contain app/collection/dataset.py")
+    if not (backend_root / "app/dataset/dataset.py").is_file():
+        parser.error("--backend-root must contain app/dataset/dataset.py")
     sys.path.insert(0, str(backend_root))
     if args.worker:
 
@@ -382,9 +382,9 @@ def main():
             "source_sha256": {
                 name: hashlib.sha256((backend_root / name).read_bytes()).hexdigest()
                 for name in (
-                    "app/collection/dataset.py",
+                    "app/dataset/dataset.py",
                     "app/sources/cache.py",
-                    "app/plugin/tools.py",
+                    "app/mcp_server/context.py",
                 )
             },
             "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),

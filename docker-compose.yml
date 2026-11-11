@@ -53,9 +53,9 @@ services:
   plugin:
     <<: *backend
     container_name: ai_extension_plugin
-    # uvicorn 접근 로그 대신 app.plugin.request_log가 요청마다 요약(표준 출력)과
+    # uvicorn 접근 로그 대신 app.mcp_server.request_log가 요청마다 요약(표준 출력)과
     # 마스킹된 상세 기록(/data/plugin_logs/requests.jsonl)을 남긴다. 헬스체크는 제외한다.
-    command: uvicorn app.plugin.main:app --host 0.0.0.0 --port 8001 --workers 1 --no-access-log
+    command: uvicorn app.mcp_server.main:app --host 0.0.0.0 --port 8001 --workers 1 --no-access-log
     ports:
       - "127.0.0.1:49218:8001"
     volumes:

@@ -12,10 +12,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.http import csrf_key
+from app.core.principal import DraftPrincipal
 from app.core.redis import get_redis
+from app.drafts import listing as draft_listing
+from app.drafts import management as draft_management
+from app.drafts import publish as publication
+from app.drafts import review as draft_review
+from app.drafts import service as drafts
+from app.integrations.mediawiki import identity as principal
 from app.integrations.mediawiki.errors import WikiApiError
-from app.plugin import draft_listing, draft_management, draft_review, drafts, principal, publication
-from app.plugin.principal import DraftPrincipal
 from app.services import rate_limit
 from app.services.auth import COOKIE_NAME, require_approved_session
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 from dataclasses import dataclass
 from typing import Literal
@@ -12,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.core.http import csrf_key
 from app.core.redis import get_redis
 from app.integrations.mediawiki.errors import WikiApiError
 from app.plugin import draft_listing, draft_management, draft_review, drafts, principal, publication
@@ -38,7 +38,7 @@ def _csrf_key(request: Request) -> str:
     sid = request.cookies.get(COOKIE_NAME)
     if not sid:
         raise ApiError(401, "LOGIN_REQUIRED", "로그인이 필요합니다.")
-    return f"mcp:draft:csrf:{hashlib.sha256(sid.encode()).hexdigest()}"
+    return csrf_key("mcp:draft:csrf", sid)
 
 
 def _write_caller(request: Request, session: dict = Depends(require_approved_session)) -> Caller:

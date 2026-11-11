@@ -11,3 +11,28 @@ class ApiError(Exception):
         self.status_code = status_code
         self.code = code
         self.message = message
+
+
+class AppError(ValueError):
+    """Domain error; ValueError compatibility remains until callers are migrated."""
+
+    def __init__(self, code, message_ko, status=400, retryable=False, details=None):
+        super().__init__(message_ko)
+        self.code = code
+        self.message_ko = message_ko
+        self.status = status
+        self.retryable = retryable
+        self.details = details
+
+
+def error_result(error, *, outcome="blocked", **extra):
+    return {
+        "outcome": outcome,
+        "published": False,
+        "error_code": error.code if isinstance(error, AppError) else error,
+        **extra,
+    }
+
+
+def issue(code, message, **extra):
+    return {"code": code, "message": message, **extra}

@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.health import readiness
+from app.core.http import liveness, readiness_response
 from app.core.versions import SERVER_VERSION
 from app.plugin.auth_provider import READ_SCOPE, SCOPES, provider
 from app.plugin.client_registration import RegistrationLimitMiddleware
@@ -118,13 +119,13 @@ register_login_routes(mcp)
 
 @mcp.custom_route("/livez", methods=["GET"])
 async def livez(request):
-    return JSONResponse({"alive": True})
+    return JSONResponse(liveness())
 
 
 @mcp.custom_route("/readyz", methods=["GET"])
 async def readyz(request):
     result = await run_sync(readiness)
-    return JSONResponse(result, status_code=200 if result["ready"] else 503)
+    return readiness_response(result)
 
 
 def _require_read_scope_only(starlette_app) -> None:

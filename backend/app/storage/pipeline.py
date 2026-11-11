@@ -2,16 +2,8 @@
 
 from __future__ import annotations
 
-import os
-import sqlite3
-import threading
-from contextlib import contextmanager
-from pathlib import Path
-
-from app.core.config import settings
-
-_LOCK = threading.RLock()
-_INITIALIZED = set()
+from app.storage.db import connect as connect
+from app.storage.db import read_connection as shared_read_connection
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS image_candidates (
@@ -170,55 +162,6 @@ def initialize(conn):
     conn.commit()
 
 
-@contextmanager
 def read_connection():
-    """Open an existing database without initialization, migrations or directory creation."""
-    path = Path(settings.PLUGIN_DB_PATH)
-    if not path.is_file():
-        yield None
-        return
-    conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)
-    conn.row_factory = sqlite3.Row
-    try:
-        conn.execute("PRAGMA query_only=ON")
-        yield conn
-    finally:
-        conn.close()
-
-
-@contextmanager
-def connect():
-    path = settings.PLUGIN_DB_PATH
-    if path != ":memory:":
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-    # Serialize first initialization across processes using a separate transaction lock.
-    # The file lock is never held while calling MediaWiki or awaiting approval.
-    conn = sqlite3.connect(path, timeout=10)
-    conn.row_factory = sqlite3.Row
-    try:
-        with _LOCK:
-            stat = Path(path).stat() if path != ":memory:" else None
-            key = (
-                (os.getpid(), str(Path(path).resolve()), stat.st_dev, stat.st_ino) if stat else None
-            )
-            if key is None or key not in _INITIALIZED:
-                import fcntl
-
-                lock_path = Path(path + ".initialize.lock") if stat else None
-                lock_file = lock_path.open("a") if lock_path else None
-                try:
-                    if lock_file:
-                        fcntl.flock(lock_file, fcntl.LOCK_EX)
-                    initialize(conn)
-                    if key:
-                        _INITIALIZED.add(key)
-                finally:
-                    if lock_file:
-                        lock_file.close()
-        yield conn
-        conn.commit()
-    except BaseException:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
+    """Keep the pipeline's 10-second timeout and query-only behavior."""
+    return shared_read_connection(timeout=10, query_only=True)

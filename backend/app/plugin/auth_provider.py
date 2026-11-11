@@ -9,7 +9,6 @@ with the OAuth session.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import secrets
 import time
@@ -30,6 +29,7 @@ from pydantic import AnyUrl
 from app.core import keys
 from app.core.async_io import run_sync
 from app.core.config import settings
+from app.core.hashing import sha256_text as _digest
 from app.core.redis import get_redis
 from app.plugin import oauth_sessions
 from app.plugin.request_log import note
@@ -42,10 +42,6 @@ SCOPES = [READ_SCOPE, WRITE_SCOPE]
 
 LOGIN_PATH = "/oauth/wiki-login"
 LOGIN_EXPIRED_MESSAGE = "로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요."
-
-
-def _digest(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def _now() -> int:

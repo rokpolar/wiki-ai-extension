@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from copy import deepcopy
 from pathlib import Path
+
+from app.core.hashing import spaced_digest
 
 CONTRACT = json.loads(Path(__file__).with_name("product_projection.json").read_text())
 PARAMETER = CONTRACT["parameter"]
@@ -39,9 +40,7 @@ def infobox_projection(
         "version": CONTRACT["version"],
         "document_status": document_status,
         "display_fields": sorted(display),
-        "display_hash": hashlib.sha256(
-            json.dumps(display, ensure_ascii=False, sort_keys=True).encode()
-        ).hexdigest(),
+        "display_hash": spaced_digest(display),
         "category": category,
         "identity": deepcopy(identity or {}),
         "sources": deepcopy(sources or []),

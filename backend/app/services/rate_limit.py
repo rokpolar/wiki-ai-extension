@@ -12,15 +12,8 @@ from fastapi import Request
 from app.core import keys
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.core.http import client_ip as client_ip
 from app.core.redis import get_redis
-
-
-def client_ip(request: Request) -> str:
-    """nginx가 넣어 준 실제 클라이언트 IP(X-Real-IP). 없으면 직접 접속한 주소."""
-    real_ip = (request.headers.get("x-real-ip") or "").strip()
-    if real_ip:
-        return real_ip
-    return request.client.host if request.client and request.client.host else "unknown"
 
 
 def consume(bucket: str, *, limit: int, window_sec: int, message: str) -> None:

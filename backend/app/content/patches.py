@@ -1,14 +1,11 @@
 """Revision-bound section-body edits preserving original text outside requested spans."""
 
-import hashlib
 from collections import Counter
 
 import mwparserfromhell
 from mwparserfromhell.nodes import Heading
 
-
-def sha(text):
-    return hashlib.sha256(text.encode()).hexdigest()
+from app.core.hashing import sha256_text as sha
 
 
 def section_spans(text, revision_id):

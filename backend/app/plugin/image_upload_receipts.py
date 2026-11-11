@@ -1,11 +1,11 @@
 """Durable upload intent for direct MCP candidates; uncertain writes recover before replay."""
 
-import hashlib
 import json
 import logging
 import secrets
 import time
 
+from app.core.hashing import sha256_text
 from app.integrations.mediawiki.uploads import PROVENANCE_ERRORS
 from app.plugin import store
 from app.storage.pipeline import connect
@@ -23,7 +23,7 @@ def ensure(conn):
 
 
 def _scope(principal, candidate, page_title):
-    return hashlib.sha256(
+    return sha256_text(
         json.dumps(
             [
                 principal.username,
@@ -34,8 +34,8 @@ def _scope(principal, candidate, page_title):
                 page_title,
             ],
             ensure_ascii=False,
-        ).encode()
-    ).hexdigest()
+        )
+    )
 
 
 def record_unless_running(principal, candidate, page_title, state, **details):

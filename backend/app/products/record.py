@@ -16,11 +16,11 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from copy import deepcopy
 
+from app.core.errors import issue as _issue
+from app.core.hashing import spaced_digest
 from app.core.versions import PRODUCT_SCHEMA_VERSION
 from app.products.contract import shape_errors
 from app.products.derivation import check_derivation
@@ -91,10 +91,6 @@ def _optional_conflict_target(record: dict, conflict: dict):
 
 # 하나만으로 모델을 확정할 수 없는 별칭 (여러 제품을 가리킨다)
 AMBIGUOUS_ALIASES = frozenset({"통구리", "폼디", "엣지", "엣지와이파이", "트리니티"})
-
-
-def _issue(code: str, message: str, **extra) -> dict:
-    return {"code": code, "message": message, **extra}
 
 
 def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") -> dict:
@@ -451,6 +447,4 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
 
 
 def infobox_hash(fields: dict[str, str]) -> str:
-    return hashlib.sha256(
-        json.dumps(fields, ensure_ascii=False, sort_keys=True).encode()
-    ).hexdigest()[:16]
+    return spaced_digest(fields)[:16]

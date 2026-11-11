@@ -8,7 +8,6 @@ Caller-supplied verified/complete flags are ignored.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import secrets
 import time
@@ -19,6 +18,10 @@ import mwparserfromhell
 from bs4 import BeautifulSoup
 
 from app.core.config import settings
+from app.core.hashing import canonical_json as _json
+from app.core.hashing import digest as _digest
+from app.core.jsonutil import loads as _loads
+from app.core.timeutil import now as _now
 from app.plugin import identity_aliases
 from app.plugin.image_sources import extract_image_candidates
 from app.storage.pipeline import connect, read_connection
@@ -106,26 +109,6 @@ _LEASES = """CREATE TABLE IF NOT EXISTS photo_apply_leases (
 )"""
 _APPLY_LEASE_SEC = 300
 _APPLY_LEASE = ContextVar("photo_apply_lease", default=None)
-
-
-def _json(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-def _digest(value):
-    return hashlib.sha256(_json(value).encode()).hexdigest()
-
-
-def _now():
-    return time.time()
-
-
-def _loads(value, fallback):
-    try:
-        loaded = json.loads(value or "")
-    except (TypeError, json.JSONDecodeError):
-        return fallback
-    return loaded if isinstance(loaded, type(fallback)) else fallback
 
 
 def empty_stages():

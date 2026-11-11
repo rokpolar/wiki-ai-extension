@@ -23,6 +23,7 @@ from app.content.wikitext import (
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.core.jsonutil import clamp as _clamp
 from app.integrations.mediawiki import (
     find_representative_image_param,
     get_template_data,
@@ -189,10 +190,6 @@ def _write_session() -> WikiSession:
 
 
 # ─── 입력 검사·공통 처리 ─────────────────────────────────────────────────────
-
-
-def _clamp(value: int, low: int, high: int) -> int:
-    return max(low, min(value, high))
 
 
 def _snapshot_dict(snapshot: PageSnapshot) -> dict:

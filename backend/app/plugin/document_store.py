@@ -3,6 +3,7 @@
 import json
 import time
 
+from app.core.titles import title_key as title_key
 from app.plugin import store
 
 
@@ -30,10 +31,6 @@ def initialize(conn):
             PRIMARY KEY(wiki_id,title_key)
         );
     """)
-
-
-def title_key(title):
-    return title.replace("_", " ").strip()
 
 
 def claim_target(conn, wiki_id, title, subject_id):

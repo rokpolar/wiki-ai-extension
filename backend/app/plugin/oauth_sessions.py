@@ -1,6 +1,5 @@
 """One renewable MediaWiki cookie set per OAuth connection, never a password."""
 
-import hashlib
 import json
 import secrets
 
@@ -9,12 +8,13 @@ from redis.exceptions import WatchError
 from app.core import keys
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.core.hashing import sha256_text
 from app.core.redis import get_redis
 from app.plugin.sessions import WikiSessionRejected, live_wiki_groups
 
 
 def _key(session_id):
-    return keys.plugin_oauth_wiki_session(hashlib.sha256(session_id.encode()).hexdigest())
+    return keys.plugin_oauth_wiki_session(sha256_text(session_id))
 
 
 def create(client_id, username, cookies, *, scopes=None, redirect_uri=None):

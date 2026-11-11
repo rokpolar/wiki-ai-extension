@@ -22,9 +22,26 @@ from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
 from app.core.timeutil import now as _now
+from app.images.jobs import append_event as append_event
+from app.images.jobs import locked_product_ids as locked_product_ids
+from app.images.jobs import record_outcome_event as record_outcome_event
+from app.images.views import STAGES as STAGES
+from app.images.views import _latest_queries as _latest_queries
+from app.images.views import _public as _public
+from app.images.views import _query_failure as _query_failure
+from app.images.views import _search_progress as _search_progress
+from app.images.views import _search_view as _search_view
+from app.images.views import _selection_digest as _selection_digest
+from app.images.views import _stage_done as _stage_done
+from app.images.views import _stage_failures as _stage_failures
+from app.images.views import _table_names as _table_names
+from app.images.views import empty_stages as empty_stages
+from app.images.views import overlay as overlay
 from app.plugin import identity_aliases
 from app.plugin.image_sources import extract_image_candidates
+from app.storage.db import transaction
 from app.storage.pipeline import connect, read_connection
+from app.storage.schema import initialize_group
 
 PHOTO_PARAMS = ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일")
 JUDGMENTS = ("verified", "needs_review", "rejected")
@@ -36,83 +53,13 @@ FAILURES = (
     "upload_failed",
     "source_unavailable",
 )
-STAGES = ("wiki_file", "official_page", "official_media", "commons_external")
 HOLD_FAILURES = frozenset({"rights_unverified", "model_mismatch"})
 _COLOR_WORDS = ("블랙", "화이트", "실버", "레드", "블루", "black", "white", "silver", "red", "blue")
 _MODEL_TOKEN = re.compile(r"[A-Za-z0-9]+(?:[-+][A-Za-z0-9]+)+")
 
-_JOBS = """CREATE TABLE IF NOT EXISTS image_jobs (
-    job_id TEXT PRIMARY KEY,
-    account_id TEXT NOT NULL,
-    wiki_id TEXT NOT NULL,
-    owner TEXT NOT NULL,
-    target_key TEXT NOT NULL,
-    product_id TEXT NOT NULL DEFAULT '',
-    page_title TEXT NOT NULL DEFAULT '',
-    page_id INTEGER,
-    base_revision_id INTEGER,
-    result_revision_id INTEGER,
-    stages_json TEXT NOT NULL,
-    match_status TEXT NOT NULL,
-    rights_status TEXT NOT NULL,
-    file_status TEXT NOT NULL,
-    upload_status TEXT NOT NULL,
-    reflect_status TEXT NOT NULL,
-    selected_json TEXT NOT NULL,
-    wiki_filename TEXT NOT NULL DEFAULT '',
-    failure_reason TEXT NOT NULL DEFAULT '',
-    attempts INTEGER NOT NULL DEFAULT 0,
-    next_retry_at REAL,
-    lock_json TEXT NOT NULL DEFAULT '{}',
-    search_complete INTEGER NOT NULL DEFAULT 0,
-    migration_review INTEGER NOT NULL DEFAULT 0,
-    merged_into TEXT,
-    created_at REAL NOT NULL,
-    updated_at REAL NOT NULL,
-    UNIQUE (account_id, wiki_id, owner, target_key)
-)"""
-_EVENTS = """CREATE TABLE IF NOT EXISTS image_events (
-    event_id TEXT PRIMARY KEY,
-    source_ref TEXT NOT NULL UNIQUE,
-    job_id TEXT,
-    owner TEXT NOT NULL,
-    account_id TEXT NOT NULL DEFAULT '',
-    wiki_id TEXT NOT NULL DEFAULT '',
-    product_id TEXT NOT NULL DEFAULT '',
-    page_title TEXT NOT NULL DEFAULT '',
-    page_id INTEGER,
-    base_revision_id INTEGER,
-    result_revision_id INTEGER,
-    kind TEXT NOT NULL,
-    payload_json TEXT NOT NULL,
-    created_at REAL NOT NULL
-)"""
-_REVIEW = """CREATE TABLE IF NOT EXISTS photo_identity_review (
-    owner TEXT NOT NULL,
-    product_id TEXT NOT NULL,
-    snapshot_id TEXT NOT NULL,
-    detail_json TEXT NOT NULL,
-    reason TEXT NOT NULL,
-    created_at REAL NOT NULL,
-    PRIMARY KEY (owner, product_id, snapshot_id)
-)"""
-_CHECKPOINTS = """CREATE TABLE IF NOT EXISTS photo_apply_checkpoints (
-    manifest_hash TEXT NOT NULL,
-    target_key TEXT NOT NULL,
-    state TEXT NOT NULL,
-    result_json TEXT NOT NULL,
-    updated_at REAL NOT NULL,
-    PRIMARY KEY (manifest_hash, target_key)
-)"""
-_LEASES = """CREATE TABLE IF NOT EXISTS photo_apply_leases (
-    scope TEXT PRIMARY KEY, token TEXT NOT NULL, expires_at REAL NOT NULL
-)"""
+
 _APPLY_LEASE_SEC = 300
 _APPLY_LEASE = ContextVar("photo_apply_lease", default=None)
-
-
-def empty_stages():
-    return {name: {"performed": False, "limited": False, "queries": []} for name in STAGES}
 
 
 def target_key(*, page_id=None, title="", product_id=""):
@@ -130,9 +77,7 @@ def job_id_for(account_id, wiki_id, owner, key):
 
 
 def ensure(conn):
-    """Create photo tables. Reading the queue must not migrate stored rows."""
-    for statement in (_JOBS, _EVENTS, _REVIEW, _CHECKPOINTS, _LEASES):
-        conn.execute(statement)
+    initialize_group(conn, "photos")
 
 
 def _insert_job(
@@ -258,142 +203,12 @@ def public_job(job_id):
     }
 
 
-def _search_progress(stages, complete):
-    """Distinguish a never-started search from incomplete exploration."""
-    if complete:
-        return "complete"
-    if any(
-        isinstance(stage, dict)
-        and (stage.get("performed") or stage.get("limited") or stage.get("queries"))
-        for stage in stages.values()
-    ):
-        return "partial"
-    return "not_started"
-
-
-def _latest_queries(stage):
-    """The newest attempt per requested URL; an older failure stops counting once retried."""
-    latest = {}
-    for query in stage.get("queries") or []:
-        if isinstance(query, dict) and query.get("url"):
-            latest[query.get("source_url") or query["url"]] = query
-    return latest
-
-
-def _query_failure(query):
-    """Reason a query did not finish, or "". 404 and 410 are final answers, not failures."""
-    status = query.get("status") or 0
-    if query.get("result"):
-        return query["result"]
-    return f"http_{status}" if status == 429 or status >= 500 else ""
-
-
-def _stage_done(stage):
-    if not stage.get("performed") or stage.get("limited"):
-        return False
-    return not any(_query_failure(query) for query in _latest_queries(stage).values())
-
-
-def _stage_failures(stage):
-    return [
-        {"url": url, "reason": reason}
-        for url, query in _latest_queries(stage).items()
-        if (reason := _query_failure(query))
-    ]
-
-
 def _refresh_limited(stage):
     """Recompute from recorded URLs, so a later full pass clears an earlier budget stop."""
     stage["limited"] = any(
         query.get("result") == "budget_limited"
         or (query.get("candidate_count") or 0) > (query.get("validated_count") or 0)
         for query in _latest_queries(stage).values()
-    )
-
-
-def _search_view(stages, complete):
-    stages = stages if isinstance(stages, dict) else {}
-    pending = []
-    urls = []
-    limited = False
-    failures = {}
-    for name in STAGES:
-        stage = stages.get(name) if isinstance(stages.get(name), dict) else {}
-        if stage.get("limited"):
-            limited = True
-        if not _stage_done(stage):
-            pending.append(name)
-        if failed := _stage_failures(stage):
-            failures[name] = failed
-        for query in stage.get("queries") or []:
-            if isinstance(query, dict) and query.get("url"):
-                urls.append(str(query["url"]))
-    return {
-        "complete": bool(complete),
-        "progress": _search_progress(stages, bool(complete)),
-        "stages": stages,
-        "pending_stages": pending,
-        "stage_failures": failures,
-        "executed_urls": urls,
-        "limited": limited,
-    }
-
-
-def _public(row):
-    selected = _loads(row["selected_json"], {})
-    lock = _loads(row["lock_json"], {})
-    stages = _loads(row["stages_json"], {})
-    # The stored default stays until a later step rewrites it, even after a search ran.
-    reason = (
-        ""
-        if row["failure_reason"] == "search_not_performed"
-        and _search_progress(stages, row["search_complete"]) != "not_started"
-        else row["failure_reason"]
-    )
-    return {
-        "job_id": row["job_id"],
-        "account_id": row["account_id"],
-        "wiki_id": row["wiki_id"],
-        "owner": row["owner"],
-        "product_id": row["product_id"],
-        "page_title": row["page_title"],
-        "page_id": row["page_id"],
-        "target_key": row["target_key"],
-        "base_revision_id": row["base_revision_id"],
-        "result_revision_id": row["result_revision_id"],
-        "search": _search_view(stages, row["search_complete"]),
-        "candidates": list(selected.get("candidates") or []),
-        "selected": selected.get("selected"),
-        "wiki_filename": row["wiki_filename"],
-        "match_status": row["match_status"],
-        "rights_status": row["rights_status"],
-        "file_status": row["file_status"],
-        "upload_status": row["upload_status"],
-        "upload_recovery_required": bool(
-            selected.get("upload_intent") and row["upload_status"] == "failed"
-        ),
-        "reflect_status": row["reflect_status"],
-        "failure_reason": reason,
-        "last_failure_reason": reason,
-        "attempts": row["attempts"],
-        "next_retry_at": row["next_retry_at"],
-        "locked": bool(lock.get("until") and lock["until"] > _now()),
-        "migration_review": bool(row["migration_review"]),
-        "merged_into": row["merged_into"],
-        "evidence_digest": _selection_digest(row),
-    }
-
-
-def _selection_digest(row):
-    selected = _loads(row["selected_json"], {}).get("selected") or {}
-    return _digest(
-        {
-            "filename": row["wiki_filename"],
-            "match_status": row["match_status"],
-            "rights_status": row["rights_status"],
-            "sha256": selected.get("sha256") or "",
-            "evidence": selected.get("evidence") or "",
-        }
     )
 
 
@@ -409,63 +224,6 @@ def selection_for_hash(job_id):
     if not row["wiki_filename"] or row["file_status"] not in {"verified", "ready"}:
         return {"filename": "", "evidence_digest": _selection_digest(row)}
     return {"filename": row["wiki_filename"], "evidence_digest": _selection_digest(row)}
-
-
-def append_event(
-    conn,
-    *,
-    source_ref,
-    kind,
-    owner,
-    payload,
-    job_id="",
-    account_id="",
-    wiki_id="",
-    product_id="",
-    title="",
-    page_id=None,
-    base_revision_id=None,
-    result_revision_id=None,
-):
-    event_id = "imgevt_" + _digest([source_ref, kind])[:32]
-    conn.execute(
-        "INSERT OR IGNORE INTO image_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (
-            event_id,
-            source_ref,
-            job_id or None,
-            owner,
-            account_id,
-            wiki_id,
-            product_id,
-            title,
-            page_id,
-            base_revision_id,
-            result_revision_id,
-            kind,
-            _json(payload),
-            _now(),
-        ),
-    )
-    row = conn.execute(
-        "SELECT event_id FROM image_events WHERE source_ref=?", (source_ref,)
-    ).fetchone()
-    if not row:
-        raise RuntimeError("image_event_not_durable")
-    return row[0]
-
-
-def record_outcome_event(conn, owner, product_id, outcome_id, photo, result):
-    ensure(conn)
-    append_event(
-        conn,
-        source_ref=f"outcome:{outcome_id}",
-        kind="dataset_outcome",
-        owner=owner,
-        product_id=product_id,
-        payload={"photo": photo, "publication_verified": result.get("publication_verified")},
-        result_revision_id=result.get("revision_id") or result.get("published_revision_id"),
-    )
 
 
 def identity_from(product, title=""):
@@ -2007,61 +1765,6 @@ def note_direct(owner, title, filename, reports, *, account_id="", wiki_id=""):
         )
 
 
-def locked_product_ids(conn, owner):
-    now = _now()
-    found = set()
-    for row in conn.execute("SELECT product_id, lock_json FROM image_jobs WHERE owner=?", (owner,)):
-        lock = _loads(row["lock_json"], {})
-        if lock.get("until") and lock["until"] > now and row["product_id"]:
-            found.add(row["product_id"])
-    return found
-
-
-def overlay(owner, rows):
-    keys = (
-        "search",
-        "candidates",
-        "failure_reason",
-        "match_status",
-        "rights_status",
-        "attempts",
-        "next_retry_at",
-        "locked",
-        "wiki_filename",
-        "file_status",
-        "upload_status",
-        "reflect_status",
-    )
-    with read_connection() as conn:
-        jobs = (
-            conn.execute("SELECT * FROM image_jobs WHERE owner=?", (owner,)).fetchall()
-            if conn is not None and "image_jobs" in _table_names(conn)
-            else []
-        )
-    by_product = {row["product_id"]: row for row in jobs if row["product_id"]}
-    enriched = []
-    for row in rows:
-        if job := by_product.get(row["product_id"]):
-            extra = _public(job)
-        else:
-            extra = {
-                "search": _search_view(empty_stages(), False),
-                "candidates": [],
-                "failure_reason": row.get("reason") or "search_not_performed",
-                "match_status": "needs_review",
-                "rights_status": "needs_review",
-                "attempts": 0,
-                "next_retry_at": None,
-                "locked": False,
-                "wiki_filename": "",
-                "file_status": "",
-                "upload_status": "",
-                "reflect_status": "",
-            }
-        enriched.append({**row, **{key: extra.get(key) for key in keys}})
-    return enriched
-
-
 def _candidate_disposition(row, jobs, account_id, wiki_id):
     """Decide whether a stored candidate may be attached. Never promotes rights."""
     data = dict(row)
@@ -2203,10 +1906,6 @@ def unwritten_document_jobs(conn, tables):
         )
         if row[0]
     }
-
-
-def _table_names(conn):
-    return {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
 
 def _legacy_matches_job(row, detail, job):
@@ -2599,19 +2298,21 @@ def _claim_apply(item, manifest_hash, key, expected_prior):
     scope = _digest([item.get("account_id") or "", item.get("wiki_id") or "", key])
     token = secrets.token_hex(24)
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        ensure(conn)
-        prior = _checkpoint(conn, manifest_hash, key)
-        if (dict(prior) if prior else None) != (dict(expected_prior) if expected_prior else None):
-            return None
-        saved = _loads(prior["result_json"], {}) if prior else {}
-        if prior and prior["state"] == "running" and (saved.get("lock_until") or 0) > _now():
-            return None
-        claimed = conn.execute(
-            "INSERT INTO photo_apply_leases VALUES (?,?,?) ON CONFLICT(scope) DO UPDATE SET "
-            "token=excluded.token,expires_at=excluded.expires_at WHERE expires_at<=?",
-            (scope, token, _now() + _APPLY_LEASE_SEC, _now()),
-        ).rowcount
+        with transaction(conn):
+            ensure(conn)
+            prior = _checkpoint(conn, manifest_hash, key)
+            if (dict(prior) if prior else None) != (
+                dict(expected_prior) if expected_prior else None
+            ):
+                return None
+            saved = _loads(prior["result_json"], {}) if prior else {}
+            if prior and prior["state"] == "running" and (saved.get("lock_until") or 0) > _now():
+                return None
+            claimed = conn.execute(
+                "INSERT INTO photo_apply_leases VALUES (?,?,?) ON CONFLICT(scope) DO UPDATE SET "
+                "token=excluded.token,expires_at=excluded.expires_at WHERE expires_at<=?",
+                (scope, token, _now() + _APPLY_LEASE_SEC, _now()),
+            ).rowcount
     return (scope, token) if claimed else None
 
 
@@ -2704,14 +2405,14 @@ def _validated_candidate(item, observed, match, rights):
 
 def _remember(manifest_hash, key, state, payload):
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        ensure(conn)
-        lease = _APPLY_LEASE.get()
-        if lease:
-            _renew_apply(conn, *lease)
-            prior = _checkpoint(conn, manifest_hash, key)
-            payload = {**(_loads(prior["result_json"], {}) if prior else {}), **payload}
-        _save_checkpoint(conn, manifest_hash, key, state, payload)
+        with transaction(conn):
+            ensure(conn)
+            lease = _APPLY_LEASE.get()
+            if lease:
+                _renew_apply(conn, *lease)
+                prior = _checkpoint(conn, manifest_hash, key)
+                payload = {**(_loads(prior["result_json"], {}) if prior else {}), **payload}
+            _save_checkpoint(conn, manifest_hash, key, state, payload)
 
 
 def _finish(manifest_hash, key, state, payload, **public):
@@ -3422,16 +3123,16 @@ def recheck_product(principal, candidate):
         )
         where = "WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?"
         with connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute(
-                f"SELECT product_recheck_json FROM image_candidates {where}", scope
-            ).fetchone()
-            # A repeated judgment is not new evidence and leaves the record alone.
-            if row and _without_time(_loads(row[0], {})) != _without_time(result):
-                conn.execute(
-                    f"UPDATE image_candidates SET product_recheck_json=? {where}",
-                    (_json(result), *scope),
-                )
+            with transaction(conn):
+                row = conn.execute(
+                    f"SELECT product_recheck_json FROM image_candidates {where}", scope
+                ).fetchone()
+                # A repeated judgment is not new evidence and leaves the record alone.
+                if row and _without_time(_loads(row[0], {})) != _without_time(result):
+                    conn.execute(
+                        f"UPDATE image_candidates SET product_recheck_json=? {where}",
+                        (_json(result), *scope),
+                    )
     return result
 
 

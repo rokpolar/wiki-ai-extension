@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from app.storage.db import open_sqlite, transaction
+
 MIGRATION = "drop-unread-tables-v1"
 DROP_TABLES = (
     "automation_run_contracts",
@@ -100,8 +102,8 @@ def _backup(path: Path, directory: Path) -> Path:
     try:
         # A separate reader can snapshot committed data while the writer lock is held.
         with (
-            closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source,
-            closing(sqlite3.connect(target)) as destination,
+            closing(open_sqlite(path, mode="ro", timeout=5, row_factory=None)) as source,
+            closing(open_sqlite(target, timeout=5, row_factory=None)) as destination,
         ):
             source.backup(destination)
             if destination.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
@@ -124,38 +126,38 @@ def retire_unread_tables(
     """Plan without writes, or lock, snapshot and drop only the reviewed whitelist."""
     path = Path(database).resolve(strict=True)
     mode = "rw" if apply else "ro"
-    with closing(sqlite3.connect(path.as_uri() + f"?mode={mode}", uri=True, timeout=30)) as conn:
+    with closing(open_sqlite(path, mode=mode, timeout=30, row_factory=None)) as conn:
         conn.execute("PRAGMA foreign_keys=ON")
         if not apply:
             conn.execute("PRAGMA query_only=ON")
             conn.execute("BEGIN")
             return {"action": "dry_run", "database": str(path), **_plan(conn), "changed": False}
         try:
-            conn.execute("BEGIN IMMEDIATE")
-            plan = _plan(conn)
-            if not plan["drop_tables"]:
-                conn.rollback()
-                return {"action": "apply", "database": str(path), **plan, "changed": False}
-            if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise ValueError("migration_source_integrity_failed")
-            if conn.execute("PRAGMA foreign_key_check").fetchone():
-                raise ValueError("migration_source_foreign_keys_failed")
-            backup = _backup(
-                path, Path(backup_dir).resolve() if backup_dir else path.parent / "backups"
-            )
-            for table in plan["drop_tables"]:
-                _drop_table(conn, table["name"])
-            conn.execute("INSERT INTO pipeline_migrations VALUES (?)", (MIGRATION,))
-            if conn.execute("PRAGMA foreign_key_check").fetchone():
-                raise ValueError("migration_result_foreign_keys_failed")
-            conn.commit()
-            return {
-                "action": "apply",
-                "database": str(path),
-                **plan,
-                "changed": True,
-                "backup_path": str(backup),
-            }
+            with transaction(conn):
+                plan = _plan(conn)
+                if not plan["drop_tables"]:
+                    conn.rollback()
+                    return {"action": "apply", "database": str(path), **plan, "changed": False}
+                if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise ValueError("migration_source_integrity_failed")
+                if conn.execute("PRAGMA foreign_key_check").fetchone():
+                    raise ValueError("migration_source_foreign_keys_failed")
+                backup = _backup(
+                    path, Path(backup_dir).resolve() if backup_dir else path.parent / "backups"
+                )
+                for table in plan["drop_tables"]:
+                    _drop_table(conn, table["name"])
+                conn.execute("INSERT INTO pipeline_migrations VALUES (?)", (MIGRATION,))
+                if conn.execute("PRAGMA foreign_key_check").fetchone():
+                    raise ValueError("migration_result_foreign_keys_failed")
+                conn.commit()
+                return {
+                    "action": "apply",
+                    "database": str(path),
+                    **plan,
+                    "changed": True,
+                    "backup_path": str(backup),
+                }
         except BaseException:
             conn.rollback()
             raise

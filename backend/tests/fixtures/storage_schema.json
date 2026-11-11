@@ -1,0 +1,738 @@
+{
+  "plugin": [
+    [
+      "index",
+      "dataset_outcome_owner",
+      "dataset_outcomes",
+      "CREATE INDEX dataset_outcome_owner ON dataset_outcomes(owner)"
+    ],
+    [
+      "index",
+      "dataset_outcome_snapshot",
+      "dataset_outcomes",
+      "CREATE INDEX dataset_outcome_snapshot\n        ON dataset_outcomes(owner, snapshot_id, created_at)"
+    ],
+    [
+      "index",
+      "dataset_owner_product",
+      "dataset_snapshots",
+      "CREATE INDEX dataset_owner_product\n        ON dataset_snapshots(owner, product_id, created_at)"
+    ],
+    [
+      "index",
+      "draft_account_owners",
+      "draft_owner_accounts",
+      "CREATE INDEX draft_account_owners\n    ON draft_owner_accounts(account_id,wiki_id,user_id,owner)"
+    ],
+    [
+      "index",
+      "draft_approval_lookup",
+      "draft_approvals",
+      "CREATE INDEX draft_approval_lookup\n    ON draft_approvals(draft_id,account_id,binding_hash,created_at DESC)"
+    ],
+    [
+      "index",
+      "draft_owner_created",
+      "drafts",
+      "CREATE INDEX draft_owner_created ON drafts(owner,created_at,draft_id)"
+    ],
+    [
+      "index",
+      "draft_owner_title",
+      "drafts",
+      "CREATE INDEX draft_owner_title ON drafts(owner,lower(page_title),draft_id)"
+    ],
+    [
+      "index",
+      "draft_owner_updated",
+      "drafts",
+      "CREATE INDEX draft_owner_updated ON drafts(owner,updated_at,draft_id)"
+    ],
+    [
+      "index",
+      "draft_single_active_publication",
+      "draft_publish_attempts",
+      "CREATE UNIQUE INDEX draft_single_active_publication\n    ON draft_publish_attempts(draft_id)\n    WHERE status IN ('publishing','uncertain','confirmed')"
+    ],
+    [
+      "index",
+      "identity_alias_canonical",
+      "product_identity_aliases",
+      "CREATE INDEX identity_alias_canonical\n            ON product_identity_aliases(owner, canonical_id)"
+    ],
+    [
+      "index",
+      "photo_backfill_queue",
+      "photo_backfill",
+      "CREATE INDEX photo_backfill_queue ON photo_backfill(owner,status,updated_at,product_id)"
+    ],
+    [
+      "index",
+      "publication_product_owner",
+      "publication_products",
+      "CREATE INDEX publication_product_owner\n            ON publication_products(owner, product_id)"
+    ],
+    [
+      "index",
+      "source_cache_expiry",
+      "source_cache",
+      "CREATE INDEX source_cache_expiry ON source_cache(expires_at,url)"
+    ],
+    [
+      "index",
+      "source_claim_expiry",
+      "source_fetch_claims",
+      "CREATE INDEX source_claim_expiry ON source_fetch_claims(expires_at)"
+    ],
+    [
+      "index",
+      "source_slot_expiry",
+      "source_host_slots",
+      "CREATE INDEX source_slot_expiry ON source_host_slots(next_at)"
+    ],
+    [
+      "index",
+      "sqlite_autoindex_dataset_outcomes_1",
+      "dataset_outcomes",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_dataset_snapshots_1",
+      "dataset_snapshots",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_document_preparations_1",
+      "document_preparations",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_document_preparations_2",
+      "document_preparations",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_document_publications_1",
+      "document_publications",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_document_submissions_1",
+      "document_submissions",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_document_submissions_2",
+      "document_submissions",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_draft_approvals_1",
+      "draft_approvals",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_draft_completions_1",
+      "draft_completions",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_draft_fingerprints_1",
+      "draft_fingerprints",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_draft_owner_accounts_1",
+      "draft_owner_accounts",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_draft_products_1",
+      "draft_products",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_draft_publish_attempts_1",
+      "draft_publish_attempts",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_draft_versions_1",
+      "draft_versions",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_drafts_1",
+      "drafts",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_authority_events_1",
+      "image_authority_events",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_candidates_1",
+      "image_candidates",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_events_1",
+      "image_events",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_events_2",
+      "image_events",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_job_runs_1",
+      "image_job_runs",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_jobs_1",
+      "image_jobs",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_jobs_2",
+      "image_jobs",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_rights_documents_1",
+      "image_rights_documents",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_image_upload_receipts_1",
+      "image_upload_receipts",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_orphan_uploads_1",
+      "orphan_uploads",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_photo_apply_checkpoints_1",
+      "photo_apply_checkpoints",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_photo_apply_leases_1",
+      "photo_apply_leases",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_photo_backfill_1",
+      "photo_backfill",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_photo_identity_review_1",
+      "photo_identity_review",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_pipeline_migrations_1",
+      "pipeline_migrations",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_pipeline_requests_1",
+      "pipeline_requests",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_identity_aliases_1",
+      "product_identity_aliases",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_identity_migrations_1",
+      "product_identity_migrations",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_preparations_1",
+      "product_preparations",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_preparations_2",
+      "product_preparations",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_record_history_1",
+      "product_record_history",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_records_1",
+      "product_records",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_submissions_1",
+      "product_submissions",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_product_write_locks_1",
+      "product_write_locks",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_publication_products_1",
+      "publication_products",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_publication_targets_1",
+      "publication_targets",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_publications_1",
+      "publications",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_publications_2",
+      "publications",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_source_cache_1",
+      "source_cache",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_source_fetch_claims_1",
+      "source_fetch_claims",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_source_host_slots_1",
+      "source_host_slots",
+      null
+    ],
+    [
+      "table",
+      "dataset_outcomes",
+      "dataset_outcomes",
+      "CREATE TABLE dataset_outcomes (\n        outcome_id TEXT PRIMARY KEY, owner TEXT NOT NULL, snapshot_id TEXT NOT NULL,\n        result_json TEXT NOT NULL, photo_json TEXT NOT NULL, created_at REAL NOT NULL)"
+    ],
+    [
+      "table",
+      "dataset_snapshots",
+      "dataset_snapshots",
+      "CREATE TABLE dataset_snapshots (\n        snapshot_id TEXT PRIMARY KEY, owner TEXT NOT NULL, product_id TEXT NOT NULL,\n        record_json TEXT NOT NULL, body_wikitext TEXT NOT NULL, metadata_json TEXT NOT NULL,\n        created_at REAL NOT NULL)"
+    ],
+    [
+      "table",
+      "document_preparations",
+      "document_preparations",
+      "CREATE TABLE document_preparations (\n            preparation_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, wiki_id TEXT NOT NULL,\n            run_key TEXT NOT NULL, title_key TEXT NOT NULL, payload_json TEXT NOT NULL,\n            UNIQUE(account_id,wiki_id,run_key,title_key)\n        )"
+    ],
+    [
+      "table",
+      "document_publications",
+      "document_publications",
+      "CREATE TABLE document_publications (\n            submission_id TEXT PRIMARY KEY, owner TEXT NOT NULL, account_id TEXT NOT NULL,\n            wiki_id TEXT NOT NULL, product_id TEXT, page_title TEXT NOT NULL,\n            content_hash TEXT NOT NULL, revision_id INTEGER NOT NULL, url TEXT NOT NULL,\n            published_at REAL NOT NULL, result_json TEXT NOT NULL\n        )"
+    ],
+    [
+      "table",
+      "document_submissions",
+      "document_submissions",
+      "CREATE TABLE document_submissions (\n            submission_id TEXT PRIMARY KEY, preparation_id TEXT NOT NULL, request_key TEXT NOT NULL,\n            fingerprint TEXT NOT NULL, payload_json TEXT NOT NULL, state TEXT NOT NULL,\n            attempt_json TEXT, result_json TEXT, updated_at REAL NOT NULL,\n            UNIQUE(preparation_id,request_key)\n        )"
+    ],
+    [
+      "table",
+      "draft_approvals",
+      "draft_approvals",
+      "CREATE TABLE draft_approvals (\n    approval_id TEXT PRIMARY KEY, draft_id TEXT NOT NULL, owner TEXT NOT NULL,\n    account_id TEXT NOT NULL, binding_hash TEXT NOT NULL, binding_json TEXT NOT NULL,\n    channel TEXT NOT NULL, status TEXT NOT NULL, created_at REAL NOT NULL,\n    expires_at REAL NOT NULL, correlation_id TEXT, error_code TEXT\n)"
+    ],
+    [
+      "table",
+      "draft_completions",
+      "draft_completions",
+      "CREATE TABLE draft_completions (\n    draft_id TEXT PRIMARY KEY, owner TEXT NOT NULL, result_json TEXT NOT NULL, updated_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "draft_fingerprints",
+      "draft_fingerprints",
+      "CREATE TABLE draft_fingerprints (\n    owner TEXT NOT NULL, fingerprint TEXT NOT NULL, draft_id TEXT NOT NULL,\n    PRIMARY KEY(owner, fingerprint)\n)"
+    ],
+    [
+      "table",
+      "draft_owner_accounts",
+      "draft_owner_accounts",
+      "CREATE TABLE draft_owner_accounts (\n    owner TEXT PRIMARY KEY, wiki_id TEXT NOT NULL, user_id INTEGER NOT NULL,\n    account_id TEXT NOT NULL\n)"
+    ],
+    [
+      "table",
+      "draft_products",
+      "draft_products",
+      "CREATE TABLE draft_products (\n    draft_id TEXT PRIMARY KEY, owner TEXT NOT NULL, product_id TEXT NOT NULL, record_hash TEXT\n)"
+    ],
+    [
+      "table",
+      "draft_publish_attempts",
+      "draft_publish_attempts",
+      "CREATE TABLE draft_publish_attempts (\n    attempt_id TEXT PRIMARY KEY, draft_id TEXT NOT NULL, owner TEXT NOT NULL,\n    account_id TEXT NOT NULL, binding_hash TEXT NOT NULL, binding_json TEXT NOT NULL,\n    approval_id TEXT NOT NULL, approval_channel TEXT NOT NULL, status TEXT NOT NULL,\n    created_at REAL NOT NULL, submitted_at REAL NOT NULL, revision_id INTEGER,\n    error_code TEXT, correlation_id TEXT\n)"
+    ],
+    [
+      "table",
+      "draft_versions",
+      "draft_versions",
+      "CREATE TABLE draft_versions (\n    draft_id TEXT PRIMARY KEY, parent_draft_id TEXT NOT NULL\n)"
+    ],
+    [
+      "table",
+      "drafts",
+      "drafts",
+      "CREATE TABLE drafts (\n    draft_id TEXT PRIMARY KEY,\n    owner TEXT NOT NULL,\n    page_title TEXT NOT NULL,\n    mode TEXT NOT NULL,\n    template_name TEXT,\n    wikitext TEXT NOT NULL,\n    content_hash TEXT NOT NULL,\n    base_revision_id INTEGER,\n    policy_version TEXT NOT NULL,\n    schema_version TEXT NOT NULL,\n    validation_json TEXT NOT NULL,\n    refs_json TEXT NOT NULL,\n    status TEXT NOT NULL,\n    published_revision_id INTEGER,\n    created_at REAL NOT NULL,\n    updated_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "image_authority_events",
+      "image_authority_events",
+      "CREATE TABLE image_authority_events (\n sequence INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT UNIQUE NOT NULL,\n owner TEXT NOT NULL, account_id TEXT NOT NULL, wiki_id TEXT NOT NULL, candidate_id TEXT NOT NULL,\n sha256 TEXT NOT NULL, decision TEXT NOT NULL, evidence_id TEXT NOT NULL, reviewer TEXT NOT NULL,\n reason TEXT NOT NULL, created_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "image_candidates",
+      "image_candidates",
+      "CREATE TABLE image_candidates (\n    candidate_id TEXT PRIMARY KEY,\n    owner TEXT NOT NULL,\n    product_id TEXT NOT NULL,\n    source_page_url TEXT NOT NULL,\n    image_url TEXT NOT NULL,\n    match_evidence TEXT NOT NULL,\n    rights_holder TEXT NOT NULL,\n    reuse_basis TEXT NOT NULL,\n    review_status TEXT NOT NULL,\n    status TEXT NOT NULL,\n    error_code TEXT,\n    mime TEXT,\n    width INTEGER,\n    height INTEGER,\n    sha256 TEXT,\n    wiki_filename TEXT,\n    created_at REAL NOT NULL,\n    updated_at REAL NOT NULL\n, file_validation_json TEXT NOT NULL DEFAULT '{}', product_recheck_json TEXT NOT NULL DEFAULT '{}', reuse_basis_type TEXT NOT NULL DEFAULT 'unknown', license_name TEXT NOT NULL DEFAULT '', license_url TEXT NOT NULL DEFAULT '', attribution_text TEXT NOT NULL DEFAULT '', rights_status TEXT NOT NULL DEFAULT 'needs_review', rights_evidence TEXT NOT NULL DEFAULT '', changes TEXT NOT NULL DEFAULT 'none', provenance_status TEXT, uploaded_at REAL, match_status TEXT NOT NULL DEFAULT '', acquisition_job_id TEXT NOT NULL DEFAULT '', server_match_evidence TEXT NOT NULL DEFAULT '', account_id TEXT NOT NULL DEFAULT '', wiki_id TEXT NOT NULL DEFAULT '')"
+    ],
+    [
+      "table",
+      "image_events",
+      "image_events",
+      "CREATE TABLE image_events (\n    event_id TEXT PRIMARY KEY,\n    source_ref TEXT NOT NULL UNIQUE,\n    job_id TEXT,\n    owner TEXT NOT NULL,\n    account_id TEXT NOT NULL DEFAULT '',\n    wiki_id TEXT NOT NULL DEFAULT '',\n    product_id TEXT NOT NULL DEFAULT '',\n    page_title TEXT NOT NULL DEFAULT '',\n    page_id INTEGER,\n    base_revision_id INTEGER,\n    result_revision_id INTEGER,\n    kind TEXT NOT NULL,\n    payload_json TEXT NOT NULL,\n    created_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "image_job_runs",
+      "image_job_runs",
+      "CREATE TABLE image_job_runs (\n        run_id TEXT PRIMARY KEY, job_id TEXT NOT NULL, owner TEXT NOT NULL,\n        account_id TEXT NOT NULL, wiki_id TEXT NOT NULL, started_at REAL NOT NULL,\n        finished_at REAL, outcome TEXT NOT NULL, error_code TEXT NOT NULL DEFAULT '',\n        request_count INTEGER NOT NULL DEFAULT 0, elapsed_seconds REAL\n    )"
+    ],
+    [
+      "table",
+      "image_jobs",
+      "image_jobs",
+      "CREATE TABLE image_jobs (\n    job_id TEXT PRIMARY KEY,\n    account_id TEXT NOT NULL,\n    wiki_id TEXT NOT NULL,\n    owner TEXT NOT NULL,\n    target_key TEXT NOT NULL,\n    product_id TEXT NOT NULL DEFAULT '',\n    page_title TEXT NOT NULL DEFAULT '',\n    page_id INTEGER,\n    base_revision_id INTEGER,\n    result_revision_id INTEGER,\n    stages_json TEXT NOT NULL,\n    match_status TEXT NOT NULL,\n    rights_status TEXT NOT NULL,\n    file_status TEXT NOT NULL,\n    upload_status TEXT NOT NULL,\n    reflect_status TEXT NOT NULL,\n    selected_json TEXT NOT NULL,\n    wiki_filename TEXT NOT NULL DEFAULT '',\n    failure_reason TEXT NOT NULL DEFAULT '',\n    attempts INTEGER NOT NULL DEFAULT 0,\n    next_retry_at REAL,\n    lock_json TEXT NOT NULL DEFAULT '{}',\n    search_complete INTEGER NOT NULL DEFAULT 0,\n    migration_review INTEGER NOT NULL DEFAULT 0,\n    merged_into TEXT,\n    created_at REAL NOT NULL,\n    updated_at REAL NOT NULL,\n    UNIQUE (account_id, wiki_id, owner, target_key)\n)"
+    ],
+    [
+      "table",
+      "image_rights_documents",
+      "image_rights_documents",
+      "CREATE TABLE image_rights_documents (\n evidence_id TEXT PRIMARY KEY, owner TEXT NOT NULL, account_id TEXT NOT NULL, wiki_id TEXT NOT NULL,\n candidate_id TEXT NOT NULL, sha256 TEXT NOT NULL, kind TEXT NOT NULL, metadata_json TEXT NOT NULL,\n private_document_id TEXT NOT NULL, reviewer TEXT NOT NULL, created_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "image_upload_receipts",
+      "image_upload_receipts",
+      "CREATE TABLE image_upload_receipts (\n        scope TEXT PRIMARY KEY, owner TEXT NOT NULL, account_id TEXT NOT NULL, wiki_id TEXT NOT NULL,\n        candidate_id TEXT NOT NULL, sha256 TEXT NOT NULL, page_title TEXT NOT NULL,\n        state TEXT NOT NULL, token TEXT NOT NULL, lease_until REAL NOT NULL,\n        result_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL\n    )"
+    ],
+    [
+      "table",
+      "orphan_uploads",
+      "orphan_uploads",
+      "CREATE TABLE orphan_uploads (\n    record_id TEXT PRIMARY KEY,\n    owner TEXT NOT NULL,\n    page_title TEXT NOT NULL,\n    filenames_json TEXT NOT NULL,\n    reason TEXT NOT NULL,\n    created_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "photo_apply_checkpoints",
+      "photo_apply_checkpoints",
+      "CREATE TABLE photo_apply_checkpoints (\n    manifest_hash TEXT NOT NULL,\n    target_key TEXT NOT NULL,\n    state TEXT NOT NULL,\n    result_json TEXT NOT NULL,\n    updated_at REAL NOT NULL,\n    PRIMARY KEY (manifest_hash, target_key)\n)"
+    ],
+    [
+      "table",
+      "photo_apply_leases",
+      "photo_apply_leases",
+      "CREATE TABLE photo_apply_leases (\n    scope TEXT PRIMARY KEY, token TEXT NOT NULL, expires_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "photo_backfill",
+      "photo_backfill",
+      "CREATE TABLE photo_backfill (\n        owner TEXT NOT NULL, product_id TEXT NOT NULL, snapshot_id TEXT NOT NULL,\n        status TEXT NOT NULL, reason TEXT NOT NULL, detail_json TEXT NOT NULL,\n        created_at REAL NOT NULL, updated_at REAL NOT NULL,\n        PRIMARY KEY(owner, product_id))"
+    ],
+    [
+      "table",
+      "photo_identity_review",
+      "photo_identity_review",
+      "CREATE TABLE photo_identity_review (\n    owner TEXT NOT NULL,\n    product_id TEXT NOT NULL,\n    snapshot_id TEXT NOT NULL,\n    detail_json TEXT NOT NULL,\n    reason TEXT NOT NULL,\n    created_at REAL NOT NULL,\n    PRIMARY KEY (owner, product_id, snapshot_id)\n)"
+    ],
+    [
+      "table",
+      "pipeline_migrations",
+      "pipeline_migrations",
+      "CREATE TABLE pipeline_migrations (name TEXT PRIMARY KEY)"
+    ],
+    [
+      "table",
+      "pipeline_requests",
+      "pipeline_requests",
+      "CREATE TABLE pipeline_requests (\n    owner TEXT NOT NULL, action TEXT NOT NULL, request_key TEXT NOT NULL,\n    fingerprint TEXT NOT NULL, response_json TEXT NOT NULL,\n    PRIMARY KEY(owner, action, request_key)\n)"
+    ],
+    [
+      "table",
+      "product_identity_aliases",
+      "product_identity_aliases",
+      "CREATE TABLE product_identity_aliases (\n            owner TEXT NOT NULL,\n            legacy_id TEXT NOT NULL,\n            canonical_id TEXT NOT NULL,\n            wiki_title TEXT NOT NULL,\n            created_at REAL NOT NULL,\n            PRIMARY KEY(owner, legacy_id),\n            CHECK(legacy_id <> canonical_id)\n        )"
+    ],
+    [
+      "table",
+      "product_identity_migrations",
+      "product_identity_migrations",
+      "CREATE TABLE product_identity_migrations (\n            owner TEXT NOT NULL,\n            canonical_id TEXT NOT NULL,\n            wiki_title TEXT NOT NULL,\n            source_record_id TEXT NOT NULL,\n            source_record_hash TEXT NOT NULL,\n            publication_id TEXT NOT NULL,\n            submission_id TEXT NOT NULL,\n            publication_revision INTEGER NOT NULL,\n            migrated_record_hash TEXT NOT NULL,\n            original_record_json TEXT NOT NULL,\n            migrated_record_json TEXT NOT NULL,\n            created_at REAL NOT NULL,\n            PRIMARY KEY(owner, canonical_id)\n        )"
+    ],
+    [
+      "table",
+      "product_preparations",
+      "product_preparations",
+      "CREATE TABLE product_preparations (\n    preparation_id TEXT PRIMARY KEY, owner TEXT NOT NULL, run_key TEXT NOT NULL,\n    target_key TEXT NOT NULL, payload_json TEXT NOT NULL, created_at REAL NOT NULL,\n    UNIQUE(owner, run_key, target_key)\n)"
+    ],
+    [
+      "table",
+      "product_record_history",
+      "product_record_history",
+      "CREATE TABLE product_record_history (\n    owner TEXT NOT NULL, product_id TEXT NOT NULL, record_hash TEXT NOT NULL,\n    snapshot_json TEXT NOT NULL, created_at REAL NOT NULL,\n    PRIMARY KEY(owner, product_id, record_hash)\n)"
+    ],
+    [
+      "table",
+      "product_records",
+      "product_records",
+      "CREATE TABLE product_records (\n    product_id TEXT NOT NULL,\n    owner TEXT NOT NULL,\n    record_json TEXT NOT NULL,\n    wiki_title TEXT,\n    wiki_revision_id INTEGER,\n    infobox_hash TEXT,\n    updated_at REAL NOT NULL,\n    PRIMARY KEY (product_id, owner)\n)"
+    ],
+    [
+      "table",
+      "product_submissions",
+      "product_submissions",
+      "CREATE TABLE product_submissions (\n    preparation_id TEXT NOT NULL, request_key TEXT NOT NULL, fingerprint TEXT NOT NULL,\n    claim_token TEXT, claim_expires_at REAL, result_json TEXT,\n    PRIMARY KEY(preparation_id, request_key)\n)"
+    ],
+    [
+      "table",
+      "product_write_locks",
+      "product_write_locks",
+      "CREATE TABLE product_write_locks (\n    product_id TEXT PRIMARY KEY, owner TEXT NOT NULL, preparation_id TEXT NOT NULL,\n    request_key TEXT NOT NULL, token TEXT NOT NULL, expires_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "publication_products",
+      "publication_products",
+      "CREATE TABLE publication_products (\n            draft_id TEXT PRIMARY KEY, owner TEXT NOT NULL, product_id TEXT NOT NULL,\n            record_hash TEXT NOT NULL, settled_record_hash TEXT,\n            account_id TEXT, wiki_id TEXT\n        )"
+    ],
+    [
+      "table",
+      "publication_targets",
+      "publication_targets",
+      "CREATE TABLE publication_targets (\n            wiki_id TEXT NOT NULL, title_key TEXT NOT NULL, subject_id TEXT NOT NULL,\n            PRIMARY KEY(wiki_id,title_key)\n        )"
+    ],
+    [
+      "table",
+      "publications",
+      "publications",
+      "CREATE TABLE publications (\n    publication_id TEXT PRIMARY KEY,\n    draft_id TEXT NOT NULL UNIQUE,\n    owner TEXT NOT NULL,\n    page_title TEXT NOT NULL,\n    content_hash TEXT NOT NULL,\n    revision_id INTEGER,\n    approval_source TEXT NOT NULL,\n    published_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "source_cache",
+      "source_cache",
+      "CREATE TABLE source_cache (\n url TEXT PRIMARY KEY, result_json TEXT NOT NULL, expires_at REAL NOT NULL,\n stored_bytes INTEGER NOT NULL DEFAULT 0\n)"
+    ],
+    [
+      "table",
+      "source_cache_totals",
+      "source_cache_totals",
+      "CREATE TABLE source_cache_totals (id INTEGER PRIMARY KEY CHECK(id=1), items INTEGER NOT NULL, bytes INTEGER NOT NULL)"
+    ],
+    [
+      "table",
+      "source_fetch_claims",
+      "source_fetch_claims",
+      "CREATE TABLE source_fetch_claims (\n url TEXT PRIMARY KEY, token TEXT NOT NULL, expires_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "source_host_slots",
+      "source_host_slots",
+      "CREATE TABLE source_host_slots (\n host TEXT PRIMARY KEY, next_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "sqlite_sequence",
+      "sqlite_sequence",
+      "CREATE TABLE sqlite_sequence(name,seq)"
+    ],
+    [
+      "trigger",
+      "image_authority_no_delete",
+      "image_authority_events",
+      "CREATE TRIGGER image_authority_no_delete BEFORE DELETE ON image_authority_events\n BEGIN SELECT RAISE(ABORT, 'immutable_image_authority'); END"
+    ],
+    [
+      "trigger",
+      "image_authority_no_update",
+      "image_authority_events",
+      "CREATE TRIGGER image_authority_no_update BEFORE UPDATE ON image_authority_events\n BEGIN SELECT RAISE(ABORT, 'immutable_image_authority'); END"
+    ],
+    [
+      "trigger",
+      "image_rights_no_delete",
+      "image_rights_documents",
+      "CREATE TRIGGER image_rights_no_delete BEFORE DELETE ON image_rights_documents\n BEGIN SELECT RAISE(ABORT, 'immutable_image_evidence'); END"
+    ],
+    [
+      "trigger",
+      "image_rights_no_update",
+      "image_rights_documents",
+      "CREATE TRIGGER image_rights_no_update BEFORE UPDATE ON image_rights_documents\n BEGIN SELECT RAISE(ABORT, 'immutable_image_evidence'); END"
+    ],
+    [
+      "trigger",
+      "source_cache_total_delete",
+      "source_cache",
+      "CREATE TRIGGER source_cache_total_delete AFTER DELETE ON source_cache BEGIN UPDATE source_cache_totals SET items=items-1,bytes=bytes-OLD.stored_bytes WHERE id=1; END"
+    ],
+    [
+      "trigger",
+      "source_cache_total_insert",
+      "source_cache",
+      "CREATE TRIGGER source_cache_total_insert AFTER INSERT ON source_cache BEGIN UPDATE source_cache_totals SET items=items+1,bytes=bytes+NEW.stored_bytes WHERE id=1; END"
+    ],
+    [
+      "trigger",
+      "source_cache_total_update",
+      "source_cache",
+      "CREATE TRIGGER source_cache_total_update AFTER UPDATE ON source_cache BEGIN UPDATE source_cache_totals SET bytes=bytes+NEW.stored_bytes-OLD.stored_bytes WHERE id=1; END"
+    ]
+  ],
+  "registration": [
+    [
+      "index",
+      "approval_attempt_post",
+      "approval_attempts",
+      "CREATE INDEX approval_attempt_post\n                    ON approval_attempts(post_no, created_at)"
+    ],
+    [
+      "index",
+      "approval_posts_status_retry",
+      "approval_posts",
+      "CREATE INDEX approval_posts_status_retry\n                    ON approval_posts(status, next_retry_at)"
+    ],
+    [
+      "index",
+      "sqlite_autoindex_approval_attempts_1",
+      "approval_attempts",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_approval_bindings_1",
+      "approval_bindings",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_approval_bindings_2",
+      "approval_bindings",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_approval_bindings_3",
+      "approval_bindings",
+      null
+    ],
+    [
+      "index",
+      "sqlite_autoindex_metadata_1",
+      "metadata",
+      null
+    ],
+    [
+      "table",
+      "approval_attempts",
+      "approval_attempts",
+      "CREATE TABLE approval_attempts (\n                    attempt_id TEXT PRIMARY KEY, post_no INTEGER NOT NULL,\n                    username TEXT NOT NULL, prior_groups TEXT NOT NULL,\n                    status TEXT NOT NULL, detail_json TEXT NOT NULL,\n                    created_at REAL NOT NULL, updated_at REAL NOT NULL\n                )"
+    ],
+    [
+      "table",
+      "approval_bindings",
+      "approval_bindings",
+      "CREATE TABLE approval_bindings (\n                    post_no INTEGER NOT NULL UNIQUE,\n                    dc_uid TEXT NOT NULL UNIQUE,\n                    wiki_username TEXT NOT NULL,\n                    wiki_username_key TEXT NOT NULL UNIQUE,\n                    created_at REAL NOT NULL,\n                    FOREIGN KEY(post_no) REFERENCES approval_posts(post_no)\n                )"
+    ],
+    [
+      "table",
+      "approval_events",
+      "approval_events",
+      "CREATE TABLE approval_events (\n                    event_id INTEGER PRIMARY KEY, post_no INTEGER NOT NULL,\n                    action TEXT NOT NULL, operator TEXT NOT NULL,\n                    detail_json TEXT NOT NULL, created_at REAL NOT NULL\n                )"
+    ],
+    [
+      "table",
+      "approval_posts",
+      "approval_posts",
+      "CREATE TABLE approval_posts (\n                    post_no INTEGER PRIMARY KEY,\n                    title TEXT NOT NULL,\n                    url TEXT NOT NULL,\n                    author_uid TEXT,\n                    status TEXT NOT NULL DEFAULT 'discovered',\n                    attempts INTEGER NOT NULL DEFAULT 0,\n                    wiki_username TEXT,\n                    result_detail TEXT,\n                    next_retry_at REAL,\n                    created_at REAL NOT NULL,\n                    updated_at REAL NOT NULL\n                )"
+    ],
+    [
+      "table",
+      "metadata",
+      "metadata",
+      "CREATE TABLE metadata (\n                    key TEXT PRIMARY KEY,\n                    value TEXT NOT NULL\n                )"
+    ]
+  ]
+}

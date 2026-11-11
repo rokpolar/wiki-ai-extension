@@ -4,38 +4,11 @@ from __future__ import annotations
 
 import time
 
+from app.storage.schema import initialize_group
+
 
 def ensure(conn):
-    conn.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS product_identity_aliases (
-            owner TEXT NOT NULL,
-            legacy_id TEXT NOT NULL,
-            canonical_id TEXT NOT NULL,
-            wiki_title TEXT NOT NULL,
-            created_at REAL NOT NULL,
-            PRIMARY KEY(owner, legacy_id),
-            CHECK(legacy_id <> canonical_id)
-        );
-        CREATE INDEX IF NOT EXISTS identity_alias_canonical
-            ON product_identity_aliases(owner, canonical_id);
-        CREATE TABLE IF NOT EXISTS product_identity_migrations (
-            owner TEXT NOT NULL,
-            canonical_id TEXT NOT NULL,
-            wiki_title TEXT NOT NULL,
-            source_record_id TEXT NOT NULL,
-            source_record_hash TEXT NOT NULL,
-            publication_id TEXT NOT NULL,
-            submission_id TEXT NOT NULL,
-            publication_revision INTEGER NOT NULL,
-            migrated_record_hash TEXT NOT NULL,
-            original_record_json TEXT NOT NULL,
-            migrated_record_json TEXT NOT NULL,
-            created_at REAL NOT NULL,
-            PRIMARY KEY(owner, canonical_id)
-        );
-        """
-    )
+    initialize_group(conn, "identity")
 
 
 def resolve(conn, owner: str, product_id: str) -> str:

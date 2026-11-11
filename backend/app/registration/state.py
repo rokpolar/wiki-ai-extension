@@ -11,6 +11,8 @@ from pathlib import Path
 
 from app.integrations.dcinside import GalleryPost
 from app.registration.matcher import normalize_wiki_username
+from app.storage.db import open_sqlite, transaction
+from app.storage.schema import initialize_group
 
 
 @dataclass(frozen=True)
@@ -38,8 +40,7 @@ class ApprovalState:
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.db_path, timeout=30)
-        connection.row_factory = sqlite3.Row
+        connection = open_sqlite(self.db_path, timeout=30)
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 30000")
         try:
@@ -54,50 +55,7 @@ class ApprovalState:
     def _initialize(self) -> None:
         with self._connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
-            connection.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS metadata (
-                    key TEXT PRIMARY KEY,
-                    value TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS approval_posts (
-                    post_no INTEGER PRIMARY KEY,
-                    title TEXT NOT NULL,
-                    url TEXT NOT NULL,
-                    author_uid TEXT,
-                    status TEXT NOT NULL DEFAULT 'discovered',
-                    attempts INTEGER NOT NULL DEFAULT 0,
-                    wiki_username TEXT,
-                    result_detail TEXT,
-                    next_retry_at REAL,
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS approval_posts_status_retry
-                    ON approval_posts(status, next_retry_at);
-                CREATE TABLE IF NOT EXISTS approval_bindings (
-                    post_no INTEGER NOT NULL UNIQUE,
-                    dc_uid TEXT NOT NULL UNIQUE,
-                    wiki_username TEXT NOT NULL,
-                    wiki_username_key TEXT NOT NULL UNIQUE,
-                    created_at REAL NOT NULL,
-                    FOREIGN KEY(post_no) REFERENCES approval_posts(post_no)
-                );
-                CREATE TABLE IF NOT EXISTS approval_attempts (
-                    attempt_id TEXT PRIMARY KEY, post_no INTEGER NOT NULL,
-                    username TEXT NOT NULL, prior_groups TEXT NOT NULL,
-                    status TEXT NOT NULL, detail_json TEXT NOT NULL,
-                    created_at REAL NOT NULL, updated_at REAL NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS approval_attempt_post
-                    ON approval_attempts(post_no, created_at);
-                CREATE TABLE IF NOT EXISTS approval_events (
-                    event_id INTEGER PRIMARY KEY, post_no INTEGER NOT NULL,
-                    action TEXT NOT NULL, operator TEXT NOT NULL,
-                    detail_json TEXT NOT NULL, created_at REAL NOT NULL
-                );
-                """
-            )
+            initialize_group(connection, "registration")
 
     def get_cursor(self) -> int | None:
         with self._connection() as connection:
@@ -274,26 +232,26 @@ class ApprovalState:
         now = time.time()
         attempt_id = "approval_" + uuid.uuid4().hex
         with self._connection() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            existing = connection.execute(
-                "SELECT * FROM approval_attempts WHERE post_no=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
-                (post_no,),
-            ).fetchone()
-            if existing and existing["status"] in {"writing", "uncertain", "confirmed"}:
-                return dict(existing)
-            connection.execute(
-                "INSERT INTO approval_attempts VALUES (?,?,?,?,?,?,?,?)",
-                (
-                    attempt_id,
-                    post_no,
-                    username,
-                    json.dumps(list(groups)),
-                    "writing",
-                    "{}",
-                    now,
-                    now,
-                ),
-            )
+            with transaction(connection):
+                existing = connection.execute(
+                    "SELECT * FROM approval_attempts WHERE post_no=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                    (post_no,),
+                ).fetchone()
+                if existing and existing["status"] in {"writing", "uncertain", "confirmed"}:
+                    return dict(existing)
+                connection.execute(
+                    "INSERT INTO approval_attempts VALUES (?,?,?,?,?,?,?,?)",
+                    (
+                        attempt_id,
+                        post_no,
+                        username,
+                        json.dumps(list(groups)),
+                        "writing",
+                        "{}",
+                        now,
+                        now,
+                    ),
+                )
         return {
             "attempt_id": attempt_id,
             "post_no": post_no,
@@ -324,34 +282,34 @@ class ApprovalState:
         if not operator.strip() or not reason.strip():
             raise ValueError("operator_and_reason_required")
         with self._connection() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            row = connection.execute(
-                "SELECT status FROM approval_posts WHERE post_no=?", (post_no,)
-            ).fetchone()
-            if row is None:
-                raise ValueError("approval_post_not_found")
-            if row[0] != "dry_run":
-                if connection.execute(
-                    "SELECT 1 FROM approval_events WHERE post_no=? AND action='promote_dry_run'",
-                    (post_no,),
-                ).fetchone():
-                    return False
-                raise ValueError("dry_run_required")
-            connection.execute(
-                "INSERT INTO approval_events(post_no,action,operator,detail_json,created_at) VALUES (?,?,?,?,?)",
-                (
-                    post_no,
-                    "promote_dry_run",
-                    operator,
-                    json.dumps({"reason": reason, "previous_status": "dry_run"}),
-                    time.time(),
-                ),
-            )
-            connection.execute(
-                "UPDATE approval_posts SET status='discovered',next_retry_at=NULL,updated_at=? WHERE post_no=?",
-                (time.time(), post_no),
-            )
-            return True
+            with transaction(connection):
+                row = connection.execute(
+                    "SELECT status FROM approval_posts WHERE post_no=?", (post_no,)
+                ).fetchone()
+                if row is None:
+                    raise ValueError("approval_post_not_found")
+                if row[0] != "dry_run":
+                    if connection.execute(
+                        "SELECT 1 FROM approval_events WHERE post_no=? AND action='promote_dry_run'",
+                        (post_no,),
+                    ).fetchone():
+                        return False
+                    raise ValueError("dry_run_required")
+                connection.execute(
+                    "INSERT INTO approval_events(post_no,action,operator,detail_json,created_at) VALUES (?,?,?,?,?)",
+                    (
+                        post_no,
+                        "promote_dry_run",
+                        operator,
+                        json.dumps({"reason": reason, "previous_status": "dry_run"}),
+                        time.time(),
+                    ),
+                )
+                connection.execute(
+                    "UPDATE approval_posts SET status='discovered',next_retry_at=NULL,updated_at=? WHERE post_no=?",
+                    (time.time(), post_no),
+                )
+                return True
 
     def scan_checkpoint(self) -> dict | None:
         with self._connection() as connection:

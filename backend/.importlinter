@@ -2,7 +2,7 @@
 root_package = app
 
 [importlinter:contract:domain-layers]
-name = Domain layers (existing inversions only)
+name = Domain layers
 type = layers
 # Highest layers first. Colon-separated siblings can import each other.
 layers =
@@ -11,23 +11,9 @@ layers =
     app.plugin : app.services
     app.audit : app.audits : app.registration
     app.collection
+    app.images
     app.sources
     app.content : app.wikitext : app.products : app.policy
     app.integrations
     app.storage
     app.core : app.schemas : app.celery_app
-# These exact edges are the initial debt baseline. Do not add wildcards.
-# Remove entries as domain modules move down to their owning layer.
-unmatched_ignore_imports_alerting = error
-ignore_imports =
-    app.audit.checks -> app.cli.infobox_format
-    app.collection.dataset -> app.plugin.photo_acquisition
-    app.storage.pipeline -> app.plugin.document_store
-    app.storage.pipeline -> app.plugin.identity_aliases
-    app.storage.pipeline -> app.plugin.image_authority
-    app.storage.pipeline -> app.plugin.image_job_runtime
-    app.storage.pipeline -> app.plugin.image_upload_receipts
-    app.storage.pipeline -> app.plugin.photo_acquisition
-    app.storage.pipeline -> app.plugin.publication_history
-    app.storage.pipeline -> app.plugin.publication_store
-    app.storage.pipeline -> app.plugin.store

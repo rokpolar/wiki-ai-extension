@@ -12,6 +12,10 @@ import uuid
 
 from app.core.hashing import digest as digest
 from app.plugin import identity_aliases
+from app.storage.db import transaction
+from app.storage.legacy import _remember_record as _remember_record
+from app.storage.legacy import _stored_hash as _stored_hash
+from app.storage.legacy import product_record_hash as product_record_hash
 from app.storage.pipeline import connect
 
 
@@ -40,9 +44,8 @@ def save_image_candidate(record: dict, *, deduplicate: bool = False) -> dict:
     }
     columns = ", ".join(row)
     marks = ", ".join(f":{key}" for key in row)
-    with connect() as conn:
+    with connect() as conn, transaction(conn, enabled=bool(deduplicate and row.get("sha256"))):
         if deduplicate and row.get("sha256"):
-            conn.execute("BEGIN IMMEDIATE")
             previous = conn.execute(
                 "SELECT * FROM image_candidates WHERE owner=? AND account_id=? AND wiki_id=? AND product_id=? AND source_page_url=? AND image_url=? AND sha256=? ORDER BY created_at DESC",
                 tuple(
@@ -146,60 +149,6 @@ def record_orphan_upload(owner: str, page_title: str, filenames: list[str], reas
 # ─── 초안과 게시 원장 ───────────────────────────────────────────────────────
 
 
-def product_record_hash(
-    record: dict, wiki_title=None, wiki_revision_id=None, infobox_hash=None
-) -> str:
-    return digest(
-        {
-            "record": record,
-            "wiki_title": wiki_title,
-            "wiki_revision_id": wiki_revision_id,
-            "infobox_hash": infobox_hash,
-        }
-    )
-
-
-def _stored_hash(row):
-    return product_record_hash(
-        json.loads(row["record_json"]),
-        row["wiki_title"],
-        row["wiki_revision_id"],
-        row["infobox_hash"],
-    )
-
-
-def _remember_record(conn, row):
-    conn.execute(
-        "INSERT OR IGNORE INTO product_record_history VALUES (?,?,?,?,?)",
-        (
-            row["owner"],
-            row["product_id"],
-            _stored_hash(row),
-            json.dumps(dict(row), ensure_ascii=False),
-            row["updated_at"],
-        ),
-    )
-
-
-def _migrate_pipeline(conn):
-    if conn.execute("SELECT 1 FROM pipeline_migrations WHERE name='single-product-v1'").fetchone():
-        return
-    for row in conn.execute("SELECT * FROM product_records").fetchall():
-        _remember_record(conn, row)
-    # Title establishes the product link only; legacy provenance is not retroactively verified.
-    for row in conn.execute("SELECT draft_id,owner,page_title FROM drafts").fetchall():
-        candidates = conn.execute(
-            "SELECT product_id FROM product_records WHERE owner=? AND wiki_title=?",
-            (row["owner"], row["page_title"]),
-        ).fetchall()
-        if len(candidates) == 1:
-            conn.execute(
-                "INSERT OR IGNORE INTO draft_products VALUES (?,?,?,NULL)",
-                (row["draft_id"], row["owner"], candidates[0]["product_id"]),
-            )
-    conn.execute("INSERT INTO pipeline_migrations VALUES ('single-product-v1')")
-
-
 def _retry(conn, owner, action, key, fingerprint):
     if not key:
         return None
@@ -238,100 +187,101 @@ def save_draft(
         fingerprint_input["source_draft_id"] = source_draft_id
     fingerprint = digest(fingerprint_input)
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        if product_id and identity_aliases.resolve(conn, owner, product_id) != product_id:
-            raise ValueError("legacy_product_id_read_only")
-        if source_draft_id:
-            parent = conn.execute(
-                "SELECT * FROM drafts WHERE draft_id=? AND owner=?", (source_draft_id, owner)
-            ).fetchone()
-            if not parent or parent["content_hash"] != expected_content_hash:
-                raise ValueError("draft_version_conflict")
-            if parent["page_title"] != row["page_title"] or (
-                parent["mode"] != row["mode"] and parent["status"] != "published"
-            ):
-                raise ValueError("draft_target_conflict")
-            if parent["status"] == "published" and row["mode"] != "edit":
-                raise ValueError("published_draft_immutable")
-        retried = _retry(conn, owner, "draft", idempotency_key, fingerprint)
-        if retried:
-            draft_id = retried["draft_id"]
-            already = True
-        else:
-            if product_id:
-                product = conn.execute(
-                    "SELECT * FROM product_records WHERE owner=? AND product_id=?",
-                    (owner, product_id),
+        with transaction(conn):
+            if product_id and identity_aliases.resolve(conn, owner, product_id) != product_id:
+                raise ValueError("legacy_product_id_read_only")
+            if source_draft_id:
+                parent = conn.execute(
+                    "SELECT * FROM drafts WHERE draft_id=? AND owner=?", (source_draft_id, owner)
                 ).fetchone()
-                if not product or _stored_hash(product) != record_hash:
-                    raise ValueError("record_version_conflict")
-            old = conn.execute(
-                "SELECT draft_id FROM draft_fingerprints WHERE owner=? AND fingerprint=?",
-                (owner, fingerprint),
-            ).fetchone()
-            if source_draft_id and parent["status"] != "published":
-                previous_link = conn.execute(
-                    "SELECT product_id,record_hash FROM draft_products WHERE draft_id=?",
-                    (source_draft_id,),
-                ).fetchone()
-                matching_link = (
-                    (not product_id and not previous_link)
-                    or previous_link
-                    and previous_link["product_id"] == product_id
-                    and previous_link["record_hash"] == record_hash
-                )
-                unchanged = (
-                    matching_link
-                    and all(
-                        parent[key] == row[key]
-                        for key in (
-                            "content_hash",
-                            "base_revision_id",
-                            "policy_version",
-                            "schema_version",
-                            "template_name",
-                        )
-                    )
-                    and json.loads(parent["refs_json"]) == (row.get("refs") or {})
-                    and json.loads(parent["validation_json"]) == row["validation"]
-                )
-                if unchanged:
-                    old = {"draft_id": source_draft_id}
-            already = bool(old)
-            draft_id = old["draft_id"] if old else new_id("drf")
-            if not old:
-                record = {
-                    "draft_id": draft_id,
-                    "status": "validated" if row["validation"]["ok"] else "drafted",
-                    "published_revision_id": None,
-                    "created_at": now,
-                    "updated_at": now,
-                    **{
-                        key: value
-                        for key, value in row.items()
-                        if key not in {"validation", "refs"}
-                    },
-                    "validation_json": json.dumps(row["validation"], ensure_ascii=False),
-                    "refs_json": json.dumps(row.get("refs") or {}, ensure_ascii=False),
-                }
-                columns = ", ".join(record)
-                marks = ", ".join(f":{key}" for key in record)
-                conn.execute(f"INSERT INTO drafts ({columns}) VALUES ({marks})", record)
-                if source_draft_id:
-                    conn.execute(
-                        "INSERT INTO draft_versions VALUES (?,?)", (draft_id, source_draft_id)
-                    )
-                conn.execute(
-                    "INSERT INTO draft_fingerprints VALUES (?,?,?)", (owner, fingerprint, draft_id)
-                )
+                if not parent or parent["content_hash"] != expected_content_hash:
+                    raise ValueError("draft_version_conflict")
+                if parent["page_title"] != row["page_title"] or (
+                    parent["mode"] != row["mode"] and parent["status"] != "published"
+                ):
+                    raise ValueError("draft_target_conflict")
+                if parent["status"] == "published" and row["mode"] != "edit":
+                    raise ValueError("published_draft_immutable")
+            retried = _retry(conn, owner, "draft", idempotency_key, fingerprint)
+            if retried:
+                draft_id = retried["draft_id"]
+                already = True
+            else:
                 if product_id:
-                    conn.execute(
-                        "INSERT INTO draft_products VALUES (?,?,?,?)",
-                        (draft_id, owner, product_id, record_hash),
+                    product = conn.execute(
+                        "SELECT * FROM product_records WHERE owner=? AND product_id=?",
+                        (owner, product_id),
+                    ).fetchone()
+                    if not product or _stored_hash(product) != record_hash:
+                        raise ValueError("record_version_conflict")
+                old = conn.execute(
+                    "SELECT draft_id FROM draft_fingerprints WHERE owner=? AND fingerprint=?",
+                    (owner, fingerprint),
+                ).fetchone()
+                if source_draft_id and parent["status"] != "published":
+                    previous_link = conn.execute(
+                        "SELECT product_id,record_hash FROM draft_products WHERE draft_id=?",
+                        (source_draft_id,),
+                    ).fetchone()
+                    matching_link = (
+                        (not product_id and not previous_link)
+                        or previous_link
+                        and previous_link["product_id"] == product_id
+                        and previous_link["record_hash"] == record_hash
                     )
-            _remember_request(
-                conn, owner, "draft", idempotency_key, fingerprint, {"draft_id": draft_id}
-            )
+                    unchanged = (
+                        matching_link
+                        and all(
+                            parent[key] == row[key]
+                            for key in (
+                                "content_hash",
+                                "base_revision_id",
+                                "policy_version",
+                                "schema_version",
+                                "template_name",
+                            )
+                        )
+                        and json.loads(parent["refs_json"]) == (row.get("refs") or {})
+                        and json.loads(parent["validation_json"]) == row["validation"]
+                    )
+                    if unchanged:
+                        old = {"draft_id": source_draft_id}
+                already = bool(old)
+                draft_id = old["draft_id"] if old else new_id("drf")
+                if not old:
+                    record = {
+                        "draft_id": draft_id,
+                        "status": "validated" if row["validation"]["ok"] else "drafted",
+                        "published_revision_id": None,
+                        "created_at": now,
+                        "updated_at": now,
+                        **{
+                            key: value
+                            for key, value in row.items()
+                            if key not in {"validation", "refs"}
+                        },
+                        "validation_json": json.dumps(row["validation"], ensure_ascii=False),
+                        "refs_json": json.dumps(row.get("refs") or {}, ensure_ascii=False),
+                    }
+                    columns = ", ".join(record)
+                    marks = ", ".join(f":{key}" for key in record)
+                    conn.execute(f"INSERT INTO drafts ({columns}) VALUES ({marks})", record)
+                    if source_draft_id:
+                        conn.execute(
+                            "INSERT INTO draft_versions VALUES (?,?)", (draft_id, source_draft_id)
+                        )
+                    conn.execute(
+                        "INSERT INTO draft_fingerprints VALUES (?,?,?)",
+                        (owner, fingerprint, draft_id),
+                    )
+                    if product_id:
+                        conn.execute(
+                            "INSERT INTO draft_products VALUES (?,?,?,?)",
+                            (draft_id, owner, product_id, record_hash),
+                        )
+                _remember_request(
+                    conn, owner, "draft", idempotency_key, fingerprint, {"draft_id": draft_id}
+                )
     return {**get_draft(draft_id, owner), "already": already}
 
 
@@ -339,12 +289,12 @@ def request_checkpoint(owner, action, key, fingerprint, response=None):
     if not key:
         return None
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        previous = _retry(conn, owner, action, key, fingerprint)
-        if previous:
-            return previous
-        if response is not None:
-            _remember_request(conn, owner, action, key, fingerprint, response)
+        with transaction(conn):
+            previous = _retry(conn, owner, action, key, fingerprint)
+            if previous:
+                return previous
+            if response is not None:
+                _remember_request(conn, owner, action, key, fingerprint, response)
     return None
 
 
@@ -425,30 +375,30 @@ def draft_product(draft_id, owner):
 
 def save_completion(draft_id, owner, result):
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        link = conn.execute(
-            "SELECT * FROM draft_products WHERE draft_id=? AND owner=?", (draft_id, owner)
-        ).fetchone()
-        current = conn.execute(
-            "SELECT * FROM product_records WHERE product_id=? AND owner=?",
-            (result["product_id"], owner),
-        ).fetchone()
-        if (
-            not link
-            or not current
-            or _stored_hash(current) != result["record_hash"]
-            or link["record_hash"] != result["record_hash"]
-        ):
-            raise ValueError("record_version_conflict")
-        conn.execute(
-            "INSERT INTO draft_completions VALUES (?,?,?,?) ON CONFLICT(draft_id) DO UPDATE SET result_json=excluded.result_json,updated_at=excluded.updated_at",
-            (draft_id, owner, json.dumps(result, ensure_ascii=False), time.time()),
-        )
-        if result.get("outcome") == "draft_reported":
+        with transaction(conn):
+            link = conn.execute(
+                "SELECT * FROM draft_products WHERE draft_id=? AND owner=?", (draft_id, owner)
+            ).fetchone()
+            current = conn.execute(
+                "SELECT * FROM product_records WHERE product_id=? AND owner=?",
+                (result["product_id"], owner),
+            ).fetchone()
+            if (
+                not link
+                or not current
+                or _stored_hash(current) != result["record_hash"]
+                or link["record_hash"] != result["record_hash"]
+            ):
+                raise ValueError("record_version_conflict")
             conn.execute(
-                "UPDATE drafts SET status='preview_verified',updated_at=? WHERE draft_id=? AND status NOT IN ('published','publishing')",
-                (time.time(), draft_id),
+                "INSERT INTO draft_completions VALUES (?,?,?,?) ON CONFLICT(draft_id) DO UPDATE SET result_json=excluded.result_json,updated_at=excluded.updated_at",
+                (draft_id, owner, json.dumps(result, ensure_ascii=False), time.time()),
             )
+            if result.get("outcome") == "draft_reported":
+                conn.execute(
+                    "UPDATE drafts SET status='preview_verified',updated_at=? WHERE draft_id=? AND status NOT IN ('published','publishing')",
+                    (time.time(), draft_id),
+                )
 
 
 def get_completion(draft_id, owner):

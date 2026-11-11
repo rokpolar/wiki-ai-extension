@@ -6,7 +6,9 @@ import json
 import time
 import uuid
 
+from app.storage.db import transaction
 from app.storage.pipeline import connect, read_connection
+from app.storage.schema import initialize_group
 
 REVIEWED_EVIDENCE = "Administrator reviewed evidence: "
 USE_BLOCK_CODES = {
@@ -38,27 +40,7 @@ class ImageUseBlocked(PermissionError):
 
 
 def ensure(conn):
-    conn.executescript("""
-CREATE TABLE IF NOT EXISTS image_rights_documents (
- evidence_id TEXT PRIMARY KEY, owner TEXT NOT NULL, account_id TEXT NOT NULL, wiki_id TEXT NOT NULL,
- candidate_id TEXT NOT NULL, sha256 TEXT NOT NULL, kind TEXT NOT NULL, metadata_json TEXT NOT NULL,
- private_document_id TEXT NOT NULL, reviewer TEXT NOT NULL, created_at REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS image_authority_events (
- sequence INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT UNIQUE NOT NULL,
- owner TEXT NOT NULL, account_id TEXT NOT NULL, wiki_id TEXT NOT NULL, candidate_id TEXT NOT NULL,
- sha256 TEXT NOT NULL, decision TEXT NOT NULL, evidence_id TEXT NOT NULL, reviewer TEXT NOT NULL,
- reason TEXT NOT NULL, created_at REAL NOT NULL
-);
-CREATE TRIGGER IF NOT EXISTS image_authority_no_update BEFORE UPDATE ON image_authority_events
- BEGIN SELECT RAISE(ABORT, 'immutable_image_authority'); END;
-CREATE TRIGGER IF NOT EXISTS image_authority_no_delete BEFORE DELETE ON image_authority_events
- BEGIN SELECT RAISE(ABORT, 'immutable_image_authority'); END;
-CREATE TRIGGER IF NOT EXISTS image_rights_no_update BEFORE UPDATE ON image_rights_documents
- BEGIN SELECT RAISE(ABORT, 'immutable_image_evidence'); END;
-CREATE TRIGGER IF NOT EXISTS image_rights_no_delete BEFORE DELETE ON image_rights_documents
- BEGIN SELECT RAISE(ABORT, 'immutable_image_evidence'); END;
-""")
+    initialize_group(conn, "image_authority")
 
 
 def scoped_candidate(principal, candidate_id, job_id=""):
@@ -303,76 +285,76 @@ def record_review(session, principal, candidate_id, *, decision, reason, evidenc
         evidence_id = "imgrights_" + uuid.uuid4().hex
     now = time.time()
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        if evidence_id:
+        with transaction(conn):
+            if evidence_id:
+                conn.execute(
+                    "INSERT INTO image_rights_documents VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        evidence_id,
+                        principal.username,
+                        principal.account_id,
+                        principal.wiki_id,
+                        candidate_id,
+                        sha,
+                        kind,
+                        json.dumps(data, ensure_ascii=False),
+                        private_id,
+                        session.username,
+                        now,
+                    ),
+                )
+            event_id = "imgreview_" + uuid.uuid4().hex
             conn.execute(
-                "INSERT INTO image_rights_documents VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                """INSERT INTO image_authority_events
+                (event_id,owner,account_id,wiki_id,candidate_id,sha256,decision,evidence_id,reviewer,reason,created_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
                 (
-                    evidence_id,
+                    event_id,
                     principal.username,
                     principal.account_id,
                     principal.wiki_id,
                     candidate_id,
                     sha,
-                    kind,
-                    json.dumps(data, ensure_ascii=False),
-                    private_id,
+                    decision,
+                    evidence_id,
                     session.username,
+                    reason,
                     now,
                 ),
             )
-        event_id = "imgreview_" + uuid.uuid4().hex
-        conn.execute(
-            """INSERT INTO image_authority_events
-            (event_id,owner,account_id,wiki_id,candidate_id,sha256,decision,evidence_id,reviewer,reason,created_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-            (
-                event_id,
-                principal.username,
-                principal.account_id,
-                principal.wiki_id,
-                candidate_id,
-                sha,
-                decision,
-                evidence_id,
-                session.username,
-                reason,
-                now,
-            ),
-        )
-        if decision == "approved" and kind != "published_license":
-            conn.execute(
-                "UPDATE image_candidates SET rights_status='verified', rights_evidence=?, reuse_basis_type=?, reuse_basis=?, license_name='Written permission', license_url='', attribution_text=?, rights_holder=?, status=? WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?",
-                (
-                    REVIEWED_EVIDENCE + evidence_id,
-                    kind,
-                    "Administrator-reviewed permission " + evidence_id,
-                    data["attribution"],
-                    data["rights_holder"],
-                    "validated"
-                    if json.loads(candidate.get("file_validation_json") or "{}").get("result")
-                    == "valid_image"
-                    else candidate.get("status") or "rights_review_required",
-                    candidate_id,
-                    principal.username,
-                    principal.account_id,
-                    principal.wiki_id,
-                ),
-            )
-        if decision != "approved":
-            # Only an administrator grant ends here; a public licence is checked on its own.
-            conn.execute(
-                """UPDATE image_candidates SET rights_status='needs_review',
-                status=CASE WHEN COALESCE(wiki_filename,'')='' THEN 'rights_review_required' ELSE status END
-                WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=? AND rights_evidence LIKE ?""",
-                (
-                    candidate_id,
-                    principal.username,
-                    principal.account_id,
-                    principal.wiki_id,
-                    REVIEWED_EVIDENCE + "%",
-                ),
-            )
+            if decision == "approved" and kind != "published_license":
+                conn.execute(
+                    "UPDATE image_candidates SET rights_status='verified', rights_evidence=?, reuse_basis_type=?, reuse_basis=?, license_name='Written permission', license_url='', attribution_text=?, rights_holder=?, status=? WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=?",
+                    (
+                        REVIEWED_EVIDENCE + evidence_id,
+                        kind,
+                        "Administrator-reviewed permission " + evidence_id,
+                        data["attribution"],
+                        data["rights_holder"],
+                        "validated"
+                        if json.loads(candidate.get("file_validation_json") or "{}").get("result")
+                        == "valid_image"
+                        else candidate.get("status") or "rights_review_required",
+                        candidate_id,
+                        principal.username,
+                        principal.account_id,
+                        principal.wiki_id,
+                    ),
+                )
+            if decision != "approved":
+                # Only an administrator grant ends here; a public licence is checked on its own.
+                conn.execute(
+                    """UPDATE image_candidates SET rights_status='needs_review',
+                    status=CASE WHEN COALESCE(wiki_filename,'')='' THEN 'rights_review_required' ELSE status END
+                    WHERE candidate_id=? AND owner=? AND account_id=? AND wiki_id=? AND rights_evidence LIKE ?""",
+                    (
+                        candidate_id,
+                        principal.username,
+                        principal.account_id,
+                        principal.wiki_id,
+                        REVIEWED_EVIDENCE + "%",
+                    ),
+                )
     return {
         "event_id": event_id,
         "candidate_id": candidate_id,

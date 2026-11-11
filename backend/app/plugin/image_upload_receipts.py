@@ -8,18 +8,15 @@ import time
 from app.core.hashing import sha256_text
 from app.integrations.mediawiki.uploads import PROVENANCE_ERRORS
 from app.plugin import store
+from app.storage.db import transaction
 from app.storage.pipeline import connect
+from app.storage.schema import initialize_group
 
 logger = logging.getLogger(__name__)
 
 
 def ensure(conn):
-    conn.execute("""CREATE TABLE IF NOT EXISTS image_upload_receipts (
-        scope TEXT PRIMARY KEY, owner TEXT NOT NULL, account_id TEXT NOT NULL, wiki_id TEXT NOT NULL,
-        candidate_id TEXT NOT NULL, sha256 TEXT NOT NULL, page_title TEXT NOT NULL,
-        state TEXT NOT NULL, token TEXT NOT NULL, lease_until REAL NOT NULL,
-        result_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL
-    )""")
+    initialize_group(conn, "image_uploads")
 
 
 def _scope(principal, candidate, page_title):
@@ -42,14 +39,14 @@ def record_unless_running(principal, candidate, page_title, state, **details):
     """A live lease owns the candidate's state; details alone may still be recorded."""
     scope = _scope(principal, candidate, page_title)
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute(
-            "SELECT lease_until FROM image_upload_receipts WHERE scope=?", (scope,)
-        ).fetchone()
-        running = bool(row and row["lease_until"] > time.time())
-        store.write_image_candidate(
-            conn, candidate["candidate_id"], **details, **({} if running else state)
-        )
+        with transaction(conn):
+            row = conn.execute(
+                "SELECT lease_until FROM image_upload_receipts WHERE scope=?", (scope,)
+            ).fetchone()
+            running = bool(row and row["lease_until"] > time.time())
+            store.write_image_candidate(
+                conn, candidate["candidate_id"], **details, **({} if running else state)
+            )
 
 
 def upload_once(principal, candidate, page_title, *, upload, recover, verify, provenance, commit):
@@ -57,36 +54,36 @@ def upload_once(principal, candidate, page_title, *, upload, recover, verify, pr
     scope = _scope(principal, candidate, page_title)
     now, token = time.time(), secrets.token_hex(24)
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        prior = conn.execute(
-            "SELECT * FROM image_upload_receipts WHERE scope=?", (scope,)
-        ).fetchone()
-        if prior and prior["lease_until"] > now:
-            return {"status": "failed", "error_code": "image_upload_already_running"}
-        if prior:
-            conn.execute(
-                "UPDATE image_upload_receipts SET token=?,lease_until=?,updated_at=? WHERE scope=?",
-                (token, now + 300, now, scope),
-            )
-        else:
-            conn.execute(
-                "INSERT INTO image_upload_receipts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    scope,
-                    principal.username,
-                    principal.account_id,
-                    principal.wiki_id,
-                    candidate["candidate_id"],
-                    candidate["sha256"],
-                    page_title,
-                    "pending",
-                    token,
-                    now + 300,
-                    "{}",
-                    now,
-                    now,
-                ),
-            )
+        with transaction(conn):
+            prior = conn.execute(
+                "SELECT * FROM image_upload_receipts WHERE scope=?", (scope,)
+            ).fetchone()
+            if prior and prior["lease_until"] > now:
+                return {"status": "failed", "error_code": "image_upload_already_running"}
+            if prior:
+                conn.execute(
+                    "UPDATE image_upload_receipts SET token=?,lease_until=?,updated_at=? WHERE scope=?",
+                    (token, now + 300, now, scope),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO image_upload_receipts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        scope,
+                        principal.username,
+                        principal.account_id,
+                        principal.wiki_id,
+                        candidate["candidate_id"],
+                        candidate["sha256"],
+                        page_title,
+                        "pending",
+                        token,
+                        now + 300,
+                        "{}",
+                        now,
+                        now,
+                    ),
+                )
 
     def upload_checked():
         uploaded = upload()
@@ -141,21 +138,21 @@ def upload_once(principal, candidate, page_title, *, upload, recover, verify, pr
         logger.exception("Image upload outcome is unknown")
         result = {"status": "failed", "error_code": "upload_outcome_unknown"}
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        now = time.time()
-        updated = conn.execute(
-            "UPDATE image_upload_receipts SET state=?,result_json=?,lease_until=0,updated_at=? WHERE scope=? AND token=? AND lease_until>=?",
-            (
-                result.get("status") or "failed",
-                json.dumps(result, ensure_ascii=False),
-                now,
-                scope,
-                token,
-                now,
-            ),
-        )
-        if not updated.rowcount:
-            raise ValueError("image_upload_lease_lost")
-        # Releasing the lease and the owner's result are one state change.
-        commit(conn, result)
+        with transaction(conn):
+            now = time.time()
+            updated = conn.execute(
+                "UPDATE image_upload_receipts SET state=?,result_json=?,lease_until=0,updated_at=? WHERE scope=? AND token=? AND lease_until>=?",
+                (
+                    result.get("status") or "failed",
+                    json.dumps(result, ensure_ascii=False),
+                    now,
+                    scope,
+                    token,
+                    now,
+                ),
+            )
+            if not updated.rowcount:
+                raise ValueError("image_upload_lease_lost")
+            # Releasing the lease and the owner's result are one state change.
+            commit(conn, result)
     return result

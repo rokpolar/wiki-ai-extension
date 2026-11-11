@@ -4,10 +4,10 @@ import redis
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from app.core.health import readiness
 from app.core.http import liveness, readiness_response
 from app.core.redis import get_redis
 from app.schemas import HealthResponse
+from app.services.health import readiness
 
 router = APIRouter(tags=["system"])
 

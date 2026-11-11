@@ -88,7 +88,7 @@ ADAPTERS = [
 ]
 
 
-def extract_image_candidates(html, url, identity):
+def source_candidates(html, url, identity):
     adapter = next((adapter for adapter in ADAPTERS if adapter.supports(url)), None)
     return (
         adapter.extract_candidates(html, url, identity)

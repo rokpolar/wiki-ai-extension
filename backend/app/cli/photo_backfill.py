@@ -10,7 +10,8 @@ import sqlite3
 from pathlib import Path
 
 import app.products.records as record_store
-from app.images.photo_acquisition import canonical_manifest, plan_revisions, scope_candidate_rows
+from app.images.backfill_apply import scope_candidate_rows
+from app.images.backfill_manifest import canonical_manifest, plan_revisions
 from app.integrations.mediawiki.errors import MediaWikiNotConfigured
 from app.storage.db import open_sqlite
 
@@ -201,7 +202,7 @@ def _product_id_for_page(spec, *, owner="", title=""):
 
 def _live_reader(context=None):
     from app.core.hashing import content_hash
-    from app.images.photo_acquisition import photo_value
+    from app.images.photo_field import photo_value
     from app.integrations.mediawiki.api import WikiApi
     from app.integrations.mediawiki.revisions import get_page_snapshot
 
@@ -321,7 +322,7 @@ def _rights(cookies):
 
 def _apply_reader(context):
     from app.core.hashing import content_hash
-    from app.images.photo_acquisition import photo_value
+    from app.images.photo_field import photo_value
     from app.integrations.mediawiki.revisions import get_page_snapshot
 
     def read_latest(page_id, title):
@@ -381,7 +382,7 @@ def _apply_writer(cookies, username):
 
 
 def _apply_file_lookup(cookies):
-    from app.images.photo_acquisition import default_file_lookup
+    from app.images.upload import default_file_lookup
 
     def lookup(filename):
         return default_file_lookup(filename)
@@ -404,7 +405,7 @@ def _apply_renderer(cookies):
 def _apply_uploader(username, cookies):
     from types import SimpleNamespace
 
-    from app.images.photo_acquisition import default_uploader
+    from app.images.upload import default_uploader
 
     session = SimpleNamespace(username=username, wiki_cookies=cookies)
 
@@ -499,7 +500,7 @@ def main(argv=None):
         _refuse_apply(args, "connection_or_permission_missing")
     if not {"edit", "upload"} <= rights:
         _refuse_apply(args, "edit_or_upload_permission_missing")
-    from app.images.photo_acquisition import apply_manifest
+    from app.images.backfill_apply import apply_manifest
 
     report = apply_manifest(
         manifest,

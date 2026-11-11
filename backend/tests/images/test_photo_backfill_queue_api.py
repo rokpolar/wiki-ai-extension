@@ -2,20 +2,24 @@
 
 import json
 
+import app.images.acquisition as photo_acquisition
+import app.images.backfill_view as photo_backfill_view
 import app.images.candidates_store as candidate_store
+import app.images.jobs as photo_jobs
+import app.images.views as photo_views
 from app.dataset import dataset
-from app.images import photo_acquisition as photos
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.storage.pipeline import connect
 from tests.drafts.test_draft_publication import PRINCIPAL
+from tests.support.photo_dependencies import patch_photo_dependency
 
 
 def test_image_jobs_are_visible_without_dataset_snapshot():
     with connect() as conn:
         dataset._initialize(conn)
-        photos.ensure(conn)
+        photo_jobs.ensure(conn)
         for number in range(72):
-            photos._insert_job(
+            photo_jobs._insert_job(
                 conn,
                 account_id="account-a",
                 wiki_id="wiki-a",
@@ -27,7 +31,7 @@ def test_image_jobs_are_visible_without_dataset_snapshot():
                 review=0,
                 created_at=float(number + 1),
             )
-        photos._insert_job(
+        photo_jobs._insert_job(
             conn,
             account_id="account-b",
             wiki_id="wiki-b",
@@ -39,13 +43,15 @@ def test_image_jobs_are_visible_without_dataset_snapshot():
             review=0,
             created_at=73.0,
         )
-    result = photos.list_missing_photo_tasks("alice", "account-a", "wiki-a", limit=50)
+    result = photo_backfill_view.list_missing_photo_tasks("alice", "account-a", "wiki-a", limit=50)
     assert result["total"] == 72
     assert result["source_counts"] == {"image_jobs": 72, "legacy_photo_backfill": 0}
     assert len(result["items"]) == 50
     assert all(item["page_title"].startswith("SFX") for item in result["items"])
     assert all(item["search"]["progress"] == "not_started" for item in result["items"])
-    next_page = photos.list_missing_photo_tasks("alice", "account-a", "wiki-a", limit=50, offset=50)
+    next_page = photo_backfill_view.list_missing_photo_tasks(
+        "alice", "account-a", "wiki-a", limit=50, offset=50
+    )
     assert len(next_page["items"]) == 22
     assert {item["job_id"] for item in result["items"]}.isdisjoint(
         {item["job_id"] for item in next_page["items"]}
@@ -56,7 +62,7 @@ def test_image_jobs_are_visible_without_dataset_snapshot():
 def test_old_backfill_remains_migration_review_and_job_prevents_duplicate():
     with connect() as conn:
         dataset._initialize(conn)
-        photos.ensure(conn)
+        photo_jobs.ensure(conn)
         conn.execute(
             """INSERT INTO photo_backfill
                (owner, product_id, snapshot_id, status, reason, detail_json, created_at, updated_at)
@@ -87,7 +93,7 @@ def test_old_backfill_remains_migration_review_and_job_prevents_duplicate():
                 2.0,
             ),
         )
-        photos._insert_job(
+        photo_jobs._insert_job(
             conn,
             account_id="account-a",
             wiki_id="wiki-a",
@@ -99,7 +105,7 @@ def test_old_backfill_remains_migration_review_and_job_prevents_duplicate():
             review=0,
             created_at=3.0,
         )
-    result = photos.list_missing_photo_tasks("alice", "account-a", "wiki-a")
+    result = photo_backfill_view.list_missing_photo_tasks("alice", "account-a", "wiki-a")
     assert result["total"] == 2
     legacy = next(x for x in result["items"] if x["source"] == "legacy_photo_backfill")
     assert legacy["product_id"] == "psu:old"
@@ -110,7 +116,7 @@ def test_old_backfill_remains_migration_review_and_job_prevents_duplicate():
 def test_legacy_projection_bound_to_other_wiki_is_hidden():
     with connect() as conn:
         dataset._initialize(conn)
-        photos.ensure(conn)
+        photo_jobs.ensure(conn)
         conn.execute(
             """INSERT INTO photo_backfill
                (owner, product_id, snapshot_id, status, reason, detail_json, created_at, updated_at)
@@ -126,26 +132,29 @@ def test_legacy_projection_bound_to_other_wiki_is_hidden():
                 1.0,
             ),
         )
-    result = photos.list_missing_photo_tasks("alice", "account-a", "wiki-a")
+    result = photo_backfill_view.list_missing_photo_tasks("alice", "account-a", "wiki-a")
     assert result["total"] == 0
 
 
 def test_partial_search_is_distinct_from_unperformed_search():
-    assert photos._search_progress(photos.empty_stages(), False) == "not_started"
-    stages = photos.empty_stages()
+    assert photo_views._search_progress(photo_views.empty_stages(), False) == "not_started"
+    stages = photo_views.empty_stages()
     stages["official_page"]["performed"] = True
     stages["official_page"]["queries"].append({"url": "https://maker.example/sp750", "at": 1})
-    assert photos._search_progress(stages, False) == "partial"
-    assert photos._search_progress(stages, True) == "complete"
-    view = photos._search_view(stages, False)
+    assert photo_views._search_progress(stages, False) == "partial"
+    assert photo_views._search_progress(stages, True) == "complete"
+    view = photo_views._search_view(stages, False)
     assert view["executed_urls"] == ["https://maker.example/sp750"]
     assert "wiki_file" in view["pending_stages"]
     assert "official_page" not in view["pending_stages"]
     assert view["limited"] is False
-    assert photos._failure_for("needs_review", "needs_review", "", "", False, None, stages) == ""
     assert (
-        photos._failure_for(
-            "needs_review", "needs_review", "", "", False, None, photos.empty_stages()
+        photo_acquisition._failure_for("needs_review", "needs_review", "", "", False, None, stages)
+        == ""
+    )
+    assert (
+        photo_acquisition._failure_for(
+            "needs_review", "needs_review", "", "", False, None, photo_views.empty_stages()
         )
         == "search_not_performed"
     )
@@ -154,7 +163,7 @@ def test_partial_search_is_distinct_from_unperformed_search():
 def test_queue_read_does_not_create_jobs_or_review_rows():
     with connect() as conn:
         dataset._initialize(conn)
-        photos.ensure(conn)
+        photo_jobs.ensure(conn)
         conn.execute(
             """INSERT INTO photo_backfill
                (owner, product_id, snapshot_id, status, reason, detail_json, created_at, updated_at)
@@ -172,7 +181,7 @@ def test_queue_read_does_not_create_jobs_or_review_rows():
                 1.0,
             ),
         )
-    photos.list_missing_photo_tasks("alice", "account-a", "wiki-a")
+    photo_backfill_view.list_missing_photo_tasks("alice", "account-a", "wiki-a")
     with connect() as conn:
         jobs = conn.execute("SELECT COUNT(*) FROM image_jobs").fetchone()[0]
         reviews = conn.execute("SELECT COUNT(*) FROM photo_identity_review").fetchone()[0]
@@ -183,8 +192,8 @@ def test_queue_read_does_not_create_jobs_or_review_rows():
 def test_reflected_photo_is_not_listed_as_unfinished():
     with connect() as conn:
         dataset._initialize(conn)
-        photos.ensure(conn)
-        job_id = photos._insert_job(
+        photo_jobs.ensure(conn)
+        job_id = photo_jobs._insert_job(
             conn,
             account_id="account-a",
             wiki_id="wiki-a",
@@ -200,7 +209,7 @@ def test_reflected_photo_is_not_listed_as_unfinished():
             "UPDATE image_jobs SET reflect_status='verified', wiki_filename='Done.png' WHERE job_id=?",
             (job_id,),
         )
-    result = photos.list_missing_photo_tasks("alice", "account-a", "wiki-a")
+    result = photo_backfill_view.list_missing_photo_tasks("alice", "account-a", "wiki-a")
     assert result["total"] == 0
     assert result["source_counts"]["image_jobs"] == 0
 
@@ -208,8 +217,8 @@ def test_reflected_photo_is_not_listed_as_unfinished():
 def test_legacy_candidate_review_is_idempotent_and_does_not_assign_a_wiki():
     with connect() as conn:
         dataset._initialize(conn)
-        photos.ensure(conn)
-        job_id = photos._insert_job(
+        photo_jobs.ensure(conn)
+        job_id = photo_jobs._insert_job(
             conn,
             account_id="account-a",
             wiki_id="wiki-a",
@@ -328,8 +337,8 @@ def test_legacy_candidate_review_is_idempotent_and_does_not_assign_a_wiki():
             "sha256": "d" * 64,
         }
     )
-    first = photos.review_legacy_image_candidates("alice", "account-a", "wiki-a")
-    second = photos.review_legacy_image_candidates("alice", "account-a", "wiki-a")
+    first = photo_backfill_view.review_legacy_image_candidates("alice", "account-a", "wiki-a")
+    second = photo_backfill_view.review_legacy_image_candidates("alice", "account-a", "wiki-a")
     assert first == second
     assert first["migration_review"] == 46
     assert first["linked"] == 1
@@ -356,8 +365,8 @@ def test_legacy_candidate_review_is_idempotent_and_does_not_assign_a_wiki():
 
 def test_fetched_official_page_is_partial_until_every_stage_finishes():
     with connect() as conn:
-        photos.ensure(conn)
-        job_id = photos._insert_job(
+        photo_jobs.ensure(conn)
+        job_id = photo_jobs._insert_job(
             conn,
             account_id="account-a",
             wiki_id="wiki-a",
@@ -369,7 +378,7 @@ def test_fetched_official_page_is_partial_until_every_stage_finishes():
             review=0,
             created_at=1.0,
         )
-    job = photos.acquire(
+    job = photo_acquisition.acquire(
         job_id,
         [{"url": "https://maker.example/sp750", "kind": "official_page"}],
         fetcher=lambda url: {
@@ -389,8 +398,8 @@ def test_fetched_official_page_is_partial_until_every_stage_finishes():
 def test_completed_job_must_suppress_its_pending_legacy_projection():
     with connect() as c:
         dataset._initialize(c)
-        photos.ensure(c)
-        jid = photos._insert_job(
+        photo_jobs.ensure(c)
+        jid = photo_jobs._insert_job(
             c,
             account_id="a",
             wiki_id="w",
@@ -419,14 +428,14 @@ def test_completed_job_must_suppress_its_pending_legacy_projection():
                 1.0,
             ),
         )
-    result = photos.list_missing_photo_tasks("alice", "a", "w")
+    result = photo_backfill_view.list_missing_photo_tasks("alice", "a", "w")
     assert result["total"] == 0, result
 
 
 def test_queue_read_must_not_create_schema():
     with connect() as c:
         before = list(c.execute("select name from sqlite_master where type='table'"))
-    photos.list_missing_photo_tasks("alice", "a", "w")
+    photo_backfill_view.list_missing_photo_tasks("alice", "a", "w")
     with connect() as c:
         after = list(c.execute("select name from sqlite_master where type='table'"))
     assert before == after, "read created tables: " + str(
@@ -453,7 +462,7 @@ def test_queue_must_not_expose_foreign_candidate_inside_owned_job():
         }
     )
     snapshot = PageSnapshot("Maker Device", False, None, None, "", "u", None, 0)
-    photos.open_for_document(
+    photo_acquisition.open_for_document(
         PRINCIPAL,
         snapshot,
         {
@@ -463,14 +472,16 @@ def test_queue_must_not_expose_foreign_candidate_inside_owned_job():
             "product_id": "psu:maker:device",
         },
     )
-    result = photos.list_missing_photo_tasks("alice", PRINCIPAL.account_id, PRINCIPAL.wiki_id)
+    result = photo_backfill_view.list_missing_photo_tasks(
+        "alice", PRINCIPAL.account_id, PRINCIPAL.wiki_id
+    )
     assert "foreign.example" not in json.dumps(result), result
 
 
 def test_link_report_must_refresh_previously_unbound_candidate():
     with connect() as c:
-        photos.ensure(c)
-        jid = photos._insert_job(
+        photo_jobs.ensure(c)
+        jid = photo_jobs._insert_job(
             c,
             account_id="a",
             wiki_id="w",
@@ -523,9 +534,9 @@ def test_link_report_must_refresh_previously_unbound_candidate():
             "sha256": "a" * 64,
         }
     )
-    result = photos.review_legacy_image_candidates("alice", "a", "w")
+    result = photo_backfill_view.review_legacy_image_candidates("alice", "a", "w")
     assert result["linked"] == 1
-    attached = photos.public_job(jid)["candidates"][0]
+    attached = photo_views.public_job(jid)["candidates"][0]
     assert attached["wiki_scoped"] is True and attached["rights_status"] == "verified", attached
 
     with connect() as conn:
@@ -534,7 +545,7 @@ def test_link_report_must_refresh_previously_unbound_candidate():
                 "SELECT selected_json,updated_at FROM image_jobs WHERE job_id=?", (jid,)
             ).fetchone()
         )
-    assert photos.review_legacy_image_candidates("alice", "a", "w") == result
+    assert photo_backfill_view.review_legacy_image_candidates("alice", "a", "w") == result
     with connect() as conn:
         after = tuple(
             conn.execute(
@@ -549,7 +560,7 @@ def test_queue_read_does_not_initialize_a_missing_database(monkeypatch, tmp_path
 
     path = tmp_path / "missing-directory" / "plugin.sqlite3"
     monkeypatch.setattr(settings, "PLUGIN_DB_PATH", str(path))
-    assert photos.list_missing_photo_tasks("alice", "a", "w")["total"] == 0
+    assert photo_backfill_view.list_missing_photo_tasks("alice", "a", "w")["total"] == 0
     assert dataset.photo_backfill("alice") == []
     assert not path.parent.exists()
 
@@ -573,7 +584,7 @@ def test_read_filters_foreign_snapshots_already_stored_in_job():
         }
     )
     snapshot = PageSnapshot("Maker Device", False, None, None, "", "u", None, 0)
-    jid = photos.open_for_document(
+    jid = photo_acquisition.open_for_document(
         PRINCIPAL, snapshot, {"category": "psu", "manufacturer": "Maker", "model": "Device"}
     )
     stale = {
@@ -589,7 +600,9 @@ def test_read_filters_foreign_snapshots_already_stored_in_job():
         before = conn.execute(
             "SELECT selected_json FROM image_jobs WHERE job_id=?", (jid,)
         ).fetchone()[0]
-    result = photos.list_missing_photo_tasks("alice", PRINCIPAL.account_id, PRINCIPAL.wiki_id)
+    result = photo_backfill_view.list_missing_photo_tasks(
+        "alice", PRINCIPAL.account_id, PRINCIPAL.wiki_id
+    )
     assert result["items"][0]["candidates"] == []
     assert result["items"][0]["selected"] is None
     with connect() as conn:
@@ -604,7 +617,7 @@ def test_read_filters_foreign_snapshots_already_stored_in_job():
 def test_completed_product_does_not_hide_a_different_document():
     with connect() as conn:
         dataset._initialize(conn)
-        jid = photos._insert_job(
+        jid = photo_jobs._insert_job(
             conn,
             account_id="a",
             wiki_id="w",
@@ -637,7 +650,7 @@ def test_completed_product_does_not_hide_a_different_document():
                 1.0,
             ),
         )
-    result = photos.list_missing_photo_tasks("alice", "a", "w")
+    result = photo_backfill_view.list_missing_photo_tasks("alice", "a", "w")
     assert result["total"] == 1
     assert result["items"][0]["page_title"] == "Another document"
 
@@ -656,19 +669,19 @@ def test_read_connection_enforces_query_only_and_does_not_initialize(monkeypatch
         raise AssertionError("a queue read attempted initialization")
 
     monkeypatch.setattr(dataset, "_initialize", initialize_would_write)
-    monkeypatch.setattr(photos, "ensure", initialize_would_write)
+    patch_photo_dependency(monkeypatch, "ensure", initialize_would_write)
     with read_connection() as conn:
         assert conn.execute("PRAGMA query_only").fetchone()[0] == 1
         with pytest.raises(sqlite3.OperationalError, match="readonly"):
             conn.execute("CREATE TABLE forbidden_write (id INTEGER)")
-    assert photos.list_missing_photo_tasks("alice", "a", "w")["total"] == 0
+    assert photo_backfill_view.list_missing_photo_tasks("alice", "a", "w")["total"] == 0
     assert dataset.photo_backfill("alice") == []
 
 
 def test_newer_observed_absence_is_not_hidden_by_old_completion():
     with connect() as conn:
         dataset._initialize(conn)
-        jid = photos._insert_job(
+        jid = photo_jobs._insert_job(
             conn,
             account_id="a",
             wiki_id="w",
@@ -696,6 +709,6 @@ def test_newer_observed_absence_is_not_hidden_by_old_completion():
             "INSERT INTO photo_backfill VALUES (?,?,?,?,?,?,?,?)",
             ("alice", "psu:x", "s", "pending", "photo_removed", json.dumps(detail), 1.0, 2.0),
         )
-    result = photos.list_missing_photo_tasks("alice", "a", "w")
+    result = photo_backfill_view.list_missing_photo_tasks("alice", "a", "w")
     assert result["total"] == 1
     assert result["items"][0]["reason"] == "photo_removed"

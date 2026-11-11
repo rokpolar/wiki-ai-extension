@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 import app.drafts.store as draft_store
+import app.images.acquisition as photo_acquisition
+import app.images.jobs as photo_jobs
 import app.storage.db as db
 from app.core.config import settings
 from app.core.principal import DraftPrincipal
@@ -17,6 +19,7 @@ from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products import identity_aliases, identity_migration
 from tests.products.test_record_contract import case_record
 from tests.storage_fixtures import seed_record
+from tests.support.photo_dependencies import patch_photo_dependency
 
 
 def sample(model="SG13", number=1):
@@ -814,22 +817,23 @@ def test_backup_stops_on_contention_or_deadline(tmp_path, monkeypatch, failure):
 
 def test_image_job_alias_preserves_job_and_candidate_bindings(monkeypatch):
     from app.images import candidates as images
-    from app.images import photo_acquisition as photos
 
     mapping, review = setup_case()
     principal = DraftPrincipal("alice", "wiki-a", 1, "account-a")
     snapshot = PageSnapshot("SilverStone SG13", True, 71, None, "", "u", 42, 0)
     legacy_product = {**review["merged_record"], "product_id": mapping["existing_record_id"]}
-    job_id = photos.open_for_document(principal, snapshot, legacy_product)
+    job_id = photo_acquisition.open_for_document(principal, snapshot, legacy_product)
     execute(mapping, review)
     canonical = mapping["canonical_product_id"]
-    job = photos.require_image_job(job_id, "alice", "account-a", "wiki-a", canonical)
+    job = photo_jobs.require_image_job(job_id, "alice", "account-a", "wiki-a", canonical)
     assert job["product_id"] == mapping["existing_record_id"]
-    assert photos.open_for_document(principal, snapshot, review["merged_record"]) == job_id
+    assert (
+        photo_acquisition.open_for_document(principal, snapshot, review["merged_record"]) == job_id
+    )
     monkeypatch.setattr(
         images, "fetch_external_image", lambda *_: (None, {"status": "download_failed"})
     )
-    monkeypatch.setattr(photos, "default_html_fetcher", lambda *_: {"status": 404})
+    patch_photo_dependency(monkeypatch, "default_html_fetcher", lambda *_: {"status": 404})
     candidate = images.register_external_candidate(
         "alice",
         product_id=canonical,
@@ -849,9 +853,9 @@ def test_image_job_alias_preserves_job_and_candidate_bindings(monkeypatch):
         ("alice", "account-a", "other"),
     ):
         with pytest.raises(ValueError, match="image_job_not_owned"):
-            photos.require_image_job(job_id, owner, account, wiki, canonical)
+            photo_jobs.require_image_job(job_id, owner, account, wiki, canonical)
     with pytest.raises(ValueError, match="image_job_not_owned"):
-        photos.require_image_job(job_id, "alice", "account-a", "wiki-a", "case:other")
+        photo_jobs.require_image_job(job_id, "alice", "account-a", "wiki-a", "case:other")
 
 
 @pytest.mark.parametrize("hazard", ["other_wiki", "newer_revision", "third_id"])

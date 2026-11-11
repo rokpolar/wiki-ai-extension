@@ -3,6 +3,9 @@
 import sqlite3
 from typing import Literal
 
+import app.images.acquisition as photo_acquisition
+import app.images.judgment as photo_judgment
+import app.images.upload as photo_upload
 from app.core.async_io import run_sync
 from app.core.errors import ApiError, AppError, error_result
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
@@ -115,7 +118,6 @@ def register_tools(mcp):
         as permission. upload=true uses the existing rights check and uploader only after match, rights
         and byte checks pass. A time limit or skipped stage is not a completed search.
         """
-        from app.images import photo_acquisition as photos
 
         try:
             session = context._session(WRITE_SCOPE)
@@ -123,21 +125,23 @@ def register_tools(mcp):
             if capability_probe:
                 return probe(mcp, principal, "acquire_representative_image", "publish")
             prepared = pipeline.ledger.preparation(principal, preparation_id)
-            identity = photos.identity_from(prepared.get("product") or {}, prepared["page_title"])
+            identity = photo_judgment.identity_from(
+                prepared.get("product") or {}, prepared["page_title"]
+            )
             if isinstance(prepared.get("product"), dict):
                 identity["manufacturer"] = str(prepared["product"].get("manufacturer") or "")
             if not prepared.get("image_job_id"):
                 raise ValueError("image_job_not_found")
-            return photos.acquire(
+            return photo_acquisition.acquire(
                 prepared["image_job_id"],
                 sources or [],
-                fetcher=photos.default_html_fetcher,
+                fetcher=photo_acquisition.default_html_fetcher,
                 identity=identity,
                 upload=upload,
-                uploader=photos.default_uploader(session, prepared["page_title"])
+                uploader=photo_upload.default_uploader(session, prepared["page_title"])
                 if upload
                 else None,
-                file_lookup=photos.default_file_lookup,
+                file_lookup=photo_upload.default_file_lookup,
             )
         except ERRORS as exc:
             return failure(exc)

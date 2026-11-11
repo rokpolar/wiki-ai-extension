@@ -5,9 +5,12 @@ from __future__ import annotations
 import time
 from collections import Counter, defaultdict
 
+from app.core.hashing import digest as _digest
+from app.core.jsonutil import loads as _loads
 from app.images.authority import REVIEWED_EVIDENCE, review_lookup
-from app.images.photo_acquisition import _digest, _loads, _public, unwritten_document_jobs
+from app.images.backfill_view import unwritten_document_jobs
 from app.images.runtime import retry_policy, state_view
+from app.images.views import _public
 from app.storage.pipeline import read_connection
 
 FILTERS = {

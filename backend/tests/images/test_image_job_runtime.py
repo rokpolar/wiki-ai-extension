@@ -3,10 +3,12 @@ import sqlite3
 
 import pytest
 
+import app.images.acquisition as photo_acquisition
+import app.images.backfill_view as photo_backfill_view
+import app.images.views as photo_views
 from app.cli.image_candidates_migrate import backup_database
 from app.core.config import settings
 from app.core.principal import DraftPrincipal
-from app.images import photo_acquisition as photos
 from app.images.runtime import (
     ACTIVE_LEASE,
     assert_active_lease,
@@ -57,7 +59,7 @@ def test_leases_prevent_duplicates_and_fence_stale_workers(monkeypatch):
 def test_bounded_acquisition_counts_attempts_and_preserves_partial_reason(monkeypatch):
     jid = job()
     monkeypatch.setattr(settings, "PHOTO_ACQUIRE_MAX_REQUESTS", 1)
-    result = photos.acquire(
+    result = photo_acquisition.acquire(
         jid,
         [{"url": "https://maker.example/a"}],
         fetcher=lambda url: {"text": '<img src="/a.png">'},
@@ -73,7 +75,10 @@ def test_bounded_acquisition_counts_attempts_and_preserves_partial_reason(monkey
 def test_migration_dry_run_is_read_only_and_missing_database_stays_missing(tmp_path, monkeypatch):
     path = tmp_path / "missing.sqlite3"
     monkeypatch.setattr(settings, "PLUGIN_DB_PATH", str(path))
-    assert photos.review_legacy_image_candidates("alice", "a", "w", dry_run=True)["total"] == 0
+    assert (
+        photo_backfill_view.review_legacy_image_candidates("alice", "a", "w", dry_run=True)["total"]
+        == 0
+    )
     assert not path.exists()
 
 
@@ -112,7 +117,9 @@ def test_network_failure_is_scheduled_but_not_retried_before_due():
     def fail(url):
         raise ConnectionError("temporary")
 
-    result = photos.acquire(jid, [{"url": "https://maker.example/a"}], fetcher=fail, identity={})
+    result = photo_acquisition.acquire(
+        jid, [{"url": "https://maker.example/a"}], fetcher=fail, identity={}
+    )
     assert result["next_retry_at"]
     assert run_history(P, jid)[-1]["error_code"] == "source_unavailable"
     with pytest.raises(ValueError, match="retry_not_due"):
@@ -123,7 +130,7 @@ def test_selected_job_keeps_the_scheduled_upload_retry():
     jid = job()
     run, token = begin(jid)
     finish(jid, run, token, {"selected": {"sha256": "a"}, "failure_reason": "upload_failed"})
-    assert photos.public_job(jid)["next_retry_at"]
+    assert photo_views.public_job(jid)["next_retry_at"]
     assert run_history(P, jid)[-1]["outcome"] == "failed"
     assert run_history(P, jid)[-1]["error_code"] == "upload_failed"
 
@@ -153,7 +160,7 @@ def _upload_job(intent_sha, recover):
         return {"filename": "New.png"}
 
     uploader.recover = recover
-    result = photos.acquire(
+    result = photo_acquisition.acquire(
         jid,
         [],
         fetcher=None,
@@ -206,7 +213,7 @@ def test_transient_candidate_failure_keeps_the_job_retryable(failures):
     run, token = begin(jid)
     candidates = [{"file_validation": {"result": failure}} for failure in failures]
     finish(jid, run, token, {"selected": None, "candidates": candidates})
-    assert photos.public_job(jid)["next_retry_at"]
+    assert photo_views.public_job(jid)["next_retry_at"]
     assert run_history(P, jid)[-1]["error_code"] == "download_failed"
 
 
@@ -215,7 +222,7 @@ def test_permanent_candidate_failures_do_not_schedule_a_retry():
     run, token = begin(jid)
     candidates = [{"file_validation": {"result": "http_not_found"}}]
     finish(jid, run, token, {"selected": None, "candidates": candidates})
-    assert photos.public_job(jid)["next_retry_at"] is None
+    assert photo_views.public_job(jid)["next_retry_at"] is None
 
 
 def test_acquisition_releases_the_write_lock_during_network_calls():
@@ -245,7 +252,7 @@ def test_acquisition_releases_the_write_lock_during_network_calls():
             "file_validation": {"result": "download_failed"},
         }
 
-    photos.acquire(
+    photo_acquisition.acquire(
         jid,
         [{"url": "https://maker.example/a"}, {"url": "https://maker.example/b"}],
         fetcher=fetch_page,

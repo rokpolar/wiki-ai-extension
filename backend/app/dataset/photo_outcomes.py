@@ -1,15 +1,11 @@
 """Capture published document image outcomes without an images-to-dataset import."""
 
-from app.images.photo_acquisition import (
-    _job,
-    _loads,
-    _now,
-    _search_progress,
-    append_event,
-    connect,
-    ensure,
-    photo_value,
-)
+from app.core.jsonutil import loads as _loads
+from app.core.timeutil import now as _now
+from app.images.jobs import _job, append_event, ensure
+from app.images.photo_field import photo_value
+from app.images.views import _search_progress
+from app.storage.pipeline import connect
 
 
 def record_published_result(principal, prepared, snapshot, candidate):

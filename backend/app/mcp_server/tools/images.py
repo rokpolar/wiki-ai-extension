@@ -180,7 +180,7 @@ def register_tools(mcp):
         if candidate.get("wiki_id") and candidate["wiki_id"] != principal.wiki_id:
             raise ValueError("image_job_not_owned")
         if candidate.get("acquisition_job_id"):
-            from app.images.photo_acquisition import require_image_job
+            from app.images.jobs import require_image_job
 
             await run_sync(
                 require_image_job,
@@ -276,7 +276,7 @@ def register_tools(mcp):
                 file_validation_json=json.dumps(validation),
             )
             return {"candidate_id": candidate_id, **check}
-        from app.images.photo_acquisition import _proven_file, default_file_lookup, default_uploader
+        from app.images.upload import _proven_file, default_file_lookup, default_uploader
 
         def upload():
             from app.images.authority import validate_use

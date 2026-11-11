@@ -12,6 +12,7 @@ from mcp.shared.exceptions import MCPError, NoBackChannelError
 from pydantic import BaseModel
 
 import app.drafts.store as draft_store
+import app.images.acquisition as photo_acquisition
 import app.storage.requests as requests_store
 from app.core.async_io import run_sync
 from app.core.config import settings
@@ -112,14 +113,13 @@ def prepare(principal, cookies, title, run_key, publication_intent, *, product=N
         evidence_date=datetime.now(UTC).date().isoformat(),
         contract_version=WEB_DOCUMENT_CONTRACT_VERSION,
     )
-    from app.images import photo_acquisition as photos
 
-    job_id = photos.open_for_document(principal, snapshot, product or {})
+    job_id = photo_acquisition.open_for_document(principal, snapshot, product or {})
     payload["image_job_id"] = job_id
     payload = ledger.save_preparation(principal, payload)
     if not payload.get("image_job_id"):
         payload = ledger.attach_image_job(principal, payload["preparation_id"], job_id)
-    image_job = photos.prepare_probe(
+    image_job = photo_acquisition.prepare_probe(
         payload["image_job_id"], snapshot, product if isinstance(product, dict) else {}
     )
     result = dict(
@@ -196,7 +196,7 @@ def validate(
             current_revision_id=snapshot.revision_id,
             next_action="Read current article and prepare with a new run_key; retain the same task context.",
         )
-    from app.images.photo_acquisition import selection_for_hash
+    from app.images.jobs import selection_for_hash
 
     image_selection = (
         selection_for_hash(prepared.get("image_job_id"))
@@ -637,7 +637,7 @@ async def submit(
         if attempt:
             return dict(result, outcome="uncertain", error_code="previous_submission_unresolved")
         return await run_sync(ledger.finish, row, result, "needs_revision")
-    from app.images.photo_acquisition import record_intent
+    from app.images.jobs import record_intent
 
     await run_sync(record_intent, principal, prepared, row["submission_id"], candidate)
     if mode == "draft":

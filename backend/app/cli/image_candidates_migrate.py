@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from app.images.photo_acquisition import review_legacy_image_candidates
+from app.images.backfill_view import review_legacy_image_candidates
 from app.storage.db import open_sqlite
 from app.storage.pipeline import read_connection
 

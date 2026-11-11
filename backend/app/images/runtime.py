@@ -7,6 +7,9 @@ import secrets
 import time
 from contextvars import ContextVar
 
+import app.images.acquisition as photo_acquisition
+import app.images.jobs as photo_jobs
+import app.images.views as photo_views
 from app.core.config import settings
 from app.core.hashing import sha256_text
 from app.storage.db import transaction
@@ -99,7 +102,8 @@ def state_view(job, *, approved=False):
 
 
 def begin(job_id):
-    from app.images.photo_acquisition import _job, _loads, append_event
+    from app.core.jsonutil import loads as _loads
+    from app.images.jobs import _job, append_event
 
     now, token = time.time(), secrets.token_hex(24)
     run_id = "imgrun_" + secrets.token_hex(16)
@@ -154,7 +158,8 @@ def assert_active_lease():
 
 
 def finish(job_id, run_id, token, result=None, error=""):
-    from app.images.photo_acquisition import _job, _loads
+    from app.core.jsonutil import loads as _loads
+    from app.images.jobs import _job
 
     now = time.time()
     with connect() as conn:
@@ -210,9 +215,8 @@ def run_history(principal, job_id):
 
 def retry_job(principal, job_id):
     """Retry failed acquisition only. Upload uncertainty uses existing manifest recovery."""
-    from app.images import photo_acquisition as photos
 
-    row = photos.require_image_job(
+    row = photo_jobs.require_image_job(
         job_id, principal.username, principal.account_id, principal.wiki_id
     )
     history = run_history(principal, job_id)
@@ -223,15 +227,19 @@ def retry_job(principal, job_id):
         raise ValueError("use_photo_backfill_resume_for_upload_recovery")
     if not policy["retryable"] or not row["next_retry_at"] or row["next_retry_at"] > time.time():
         raise ValueError("image_job_retry_not_due_or_evidence_required")
-    job = photos.public_job(job_id)
+    job = photo_views.public_job(job_id)
     sources = []
     for kind, stage in job["search"]["stages"].items():
         for query in stage.get("queries", []):
             if query.get("url") and {"url": query["url"], "kind": kind} not in sources:
                 sources.append({"url": query["url"], "kind": kind})
-    identity = photos.job_identity(
+    identity = photo_jobs.job_identity(
         job_id, principal.username, principal.account_id, principal.wiki_id
     )
-    return photos.acquire(
-        job_id, sources, fetcher=photos.default_html_fetcher, identity=identity, upload=False
+    return photo_acquisition.acquire(
+        job_id,
+        sources,
+        fetcher=photo_acquisition.default_html_fetcher,
+        identity=identity,
+        upload=False,
     )

@@ -397,7 +397,7 @@ async def _publish(
             publication_attempts.fail, attempt, ready["error_code"] or "validation_failed", False
         )
         return await run_sync(blocked, draft, ready, attempt["correlation_id"])
-    from app.images.photo_acquisition import note_direct
+    from app.images.jobs import note_direct
 
     try:
         await run_sync(

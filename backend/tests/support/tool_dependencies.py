@@ -5,7 +5,11 @@ import importlib
 OWNERS = {
     "WikiApi": ["app.integrations.mediawiki.identity"],
     "_allowed_template": ["app.mcp_server.tools.wiki_read", "app.mcp_server.tools.direct"],
-    "_draft_principal": ["app.mcp_server.context", "app.integrations.mediawiki.identity"],
+    "_draft_principal": [
+        "app.mcp_server.context",
+        "app.integrations.mediawiki.identity",
+        "app.images.upload",
+    ],
     "_profile_identity": ["app.mcp_server.context", "app.integrations.mediawiki.identity"],
     "_session": ["app.mcp_server.context"],
     "_write_session": ["app.mcp_server.context"],

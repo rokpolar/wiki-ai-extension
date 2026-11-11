@@ -5,16 +5,24 @@ import json
 
 import pytest
 
+import app.core.hashing as photo_hashing
+import app.images.acquisition as photo_acquisition
+import app.images.backfill_apply as photo_backfill_apply
+import app.images.backfill_manifest as photo_backfill_manifest
+import app.images.backfill_view as photo_backfill_view
 import app.images.candidates_store as candidate_store
+import app.images.judgment as photo_judgment
+import app.images.photo_field as photo_photo_field
+import app.images.views as photo_views
 from app.core.principal import DraftPrincipal
 from app.dataset import dataset
 from app.documents import candidates, pipeline
-from app.images import photo_acquisition as photos
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.publication import engine as publication_engine
 from app.storage.pipeline import connect
 from tests.drafts.test_draft_publication import PRINCIPAL
+from tests.support.photo_dependencies import patch_photo_dependency
 
 CPU = dict(
     category="cpu",
@@ -140,27 +148,27 @@ def _publish(wiki, text=TEXT, product=CPU):
 
 
 def test_match_rejects_title_only_shared_color_and_wrong_revision():
-    named = photos.identity_from({"model": "AXP90-X53"}, "AXP90-X53")
+    named = photo_judgment.identity_from({"model": "AXP90-X53"}, "AXP90-X53")
     assert (
-        photos.judge_product_match(named, {"verified": True, "caption": "AXP90-X53"})[
+        photo_judgment.judge_product_match(named, {"verified": True, "caption": "AXP90-X53"})[
             "match_status"
         ]
         == "needs_review"
     )
-    identity = photos.identity_from(
+    identity = photo_judgment.identity_from(
         {"model": "AXP90-X53", "model_number": "AXP90-X53", "manufacturer": "Intel"},
         "AXP90-X53",
     )
-    shared = photos.judge_product_match(
+    shared = photo_judgment.judge_product_match(
         identity, {"models": ["AXP90-X53"], "colors": ["블랙", "화이트"], "caption": "AXP90-X53"}
     )
     assert shared["match_status"] == "needs_review"
-    mismatch = photos.judge_product_match(
+    mismatch = photo_judgment.judge_product_match(
         {**identity, "hardware_revision": "v2"},
         {"models": ["AXP90-X47"], "caption": "AXP90-X47"},
     )
     assert mismatch["match_status"] == "rejected" and mismatch["failure_reason"] == "model_mismatch"
-    official = photos.judge_rights(
+    official = photo_judgment.judge_rights(
         {
             "source_kind": "official_page",
             "page_text": "official product photo",
@@ -174,7 +182,7 @@ def test_match_rejects_title_only_shared_color_and_wrong_revision():
 
 
 def test_verified_wiki_file_is_hashed_into_the_final_candidate(wiki, monkeypatch):
-    monkeypatch.setattr(photos, "default_file_lookup", lambda filename: VERIFIED)
+    patch_photo_dependency(monkeypatch, "default_file_lookup", lambda filename: VERIFIED)
     wiki.pages["Intel Core i5-12400"] = PageSnapshot(
         "Intel Core i5-12400",
         True,
@@ -189,7 +197,7 @@ def test_verified_wiki_file_is_hashed_into_the_final_candidate(wiki, monkeypatch
     assert "i5-12400.png" in checked["wikitext"]
     assert result["published"] and result["revision_id"] == 101, result
     assert "i5-12400.png" in wiki.writes[0]
-    job = photos.public_job(prepared["image_job_id"])
+    job = photo_views.public_job(prepared["image_job_id"])
     assert job["match_status"] == "verified" and job["rights_status"] == "verified"
     assert job["file_status"] == "verified"
     assert job["search"]["complete"] is False
@@ -203,11 +211,11 @@ def test_external_verified_image_official_without_rights_and_model_mismatch(wiki
     def fetch(url):
         return fetched
 
-    acquired = photos.acquire(
+    acquired = photo_acquisition.acquire(
         prepared["image_job_id"],
         [{"url": "https://maker.example/a", "kind": "official_page", "verified": True}],
         fetcher=fetch,
-        identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
+        identity={**photo_judgment.identity_from(CPU), "manufacturer": "Intel"},
         upload=False,
         image_fetcher=_bytes,
     )
@@ -218,7 +226,7 @@ def test_external_verified_image_official_without_rights_and_model_mismatch(wiki
     unverified = pipeline.prepare(
         PRINCIPAL, {}, "Unverified image", "ext-unknown", "publish", product=CPU
     )
-    unclear = photos.acquire(
+    unclear = photo_acquisition.acquire(
         unverified["image_job_id"],
         [{"url": "https://maker.example/official", "kind": "official_media"}],
         fetcher=lambda url: {
@@ -226,13 +234,13 @@ def test_external_verified_image_official_without_rights_and_model_mismatch(wiki
             "status": 200,
             "text": "<p>Intel i5-12400 official photo</p>",
         },
-        identity=photos.identity_from(CPU),
+        identity=photo_judgment.identity_from(CPU),
         upload=False,
         image_fetcher=_bytes,
     )
     assert unclear["rights_status"] == "needs_review"
-    mismatch = photos.judge_product_match(
-        photos.identity_from(CPU), {"models": ["AXP90-X47"], "caption": "AXP90-X47"}
+    mismatch = photo_judgment.judge_product_match(
+        photo_judgment.identity_from(CPU), {"models": ["AXP90-X47"], "caption": "AXP90-X47"}
     )
     assert mismatch["failure_reason"] == "model_mismatch"
 
@@ -250,15 +258,15 @@ def _acquire_images(monkeypatch, prepared, names):
 
     def distinct_bytes(url):
         content, info = _bytes(url)
-        return content, {**info, "sha256": photos._digest(url)}
+        return content, {**info, "sha256": photo_hashing.digest(url)}
 
-    monkeypatch.setattr(photos, "judge_product_match", judge)
+    patch_photo_dependency(monkeypatch, "judge_product_match", judge)
     images = "".join(f'<img src="https://cdn.example/{name}.png">' for name in names)
-    return photos.acquire(
+    return photo_acquisition.acquire(
         prepared["image_job_id"],
         [{"url": "https://maker.example/a", "kind": "official_page", "verified": True}],
         fetcher=lambda url: {"url": url, "status": 200, "text": f"<article>{images}</article>"},
-        identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
+        identity={**photo_judgment.identity_from(CPU), "manufacturer": "Intel"},
         upload=False,
         image_fetcher=distinct_bytes,
     )
@@ -280,8 +288,8 @@ def test_job_is_rejected_when_every_image_is_another_model(wiki, monkeypatch):
 
 
 def test_skipped_search_and_missing_photo_still_publish_and_remain_pending(wiki, monkeypatch):
-    monkeypatch.setattr(
-        photos, "default_file_lookup", lambda filename: {"observed_file_status": "missing"}
+    patch_photo_dependency(
+        monkeypatch, "default_file_lookup", lambda filename: {"observed_file_status": "missing"}
     )
     prepared, checked, result = _publish(wiki, product={**CPU, "official_source_url": ""})
     assert result["published"] is True, result
@@ -291,26 +299,26 @@ def test_skipped_search_and_missing_photo_still_publish_and_remain_pending(wiki,
     assert rows and rows[0]["reason"] == "representative_photo_unavailable"
     assert rows[0]["search"]["progress"] == "partial"
     assert rows[0]["search"]["complete"] is False
-    job = photos.public_job(prepared["image_job_id"])
+    job = photo_views.public_job(prepared["image_job_id"])
     assert job["failure_reason"] == ""
     assert job["search"]["progress"] == "partial"
     assert job["search"]["stages"]["wiki_file"]["performed"] is True
 
 
 def test_preparation_that_never_published_stays_out_of_the_photo_queue(wiki, monkeypatch):
-    monkeypatch.setattr(
-        photos, "default_file_lookup", lambda filename: {"observed_file_status": "missing"}
+    patch_photo_dependency(
+        monkeypatch, "default_file_lookup", lambda filename: {"observed_file_status": "missing"}
     )
     abandoned = pipeline.prepare(PRINCIPAL, {}, "Other Title", "gone", "publish", product=CPU)
     prepared, _, result = _publish(wiki, product={**CPU, "official_source_url": ""})
     assert result["published"] is True, result
-    queue = photos.list_missing_photo_tasks(
+    queue = photo_backfill_view.list_missing_photo_tasks(
         PRINCIPAL.username, PRINCIPAL.account_id, PRINCIPAL.wiki_id
     )
     listed = {item.get("job_id") for item in queue["items"]}
     assert abandoned["image_job_id"] not in listed
     assert prepared["image_job_id"] in listed
-    assert photos.public_job(abandoned["image_job_id"])["job_id"] == abandoned["image_job_id"]
+    assert photo_views.public_job(abandoned["image_job_id"])["job_id"] == abandoned["image_job_id"]
 
 
 def test_upload_failure_does_not_erase_a_published_article(wiki, monkeypatch):
@@ -320,13 +328,13 @@ def test_upload_failure_does_not_erase_a_published_article(wiki, monkeypatch):
         calls["upload"] += 1
         raise TimeoutError("lost")
 
-    monkeypatch.setattr(
-        photos,
+    patch_photo_dependency(
+        monkeypatch,
         "default_file_lookup",
         lambda filename: {"observed_file_status": "missing", "transient": False},
     )
     prepared, checked, result = _publish(wiki)
-    acquired = photos.acquire(
+    acquired = photo_acquisition.acquire(
         prepared["image_job_id"],
         [{"url": "https://cdn.example/a.png", "kind": "commons_external"}],
         fetcher=lambda url: {
@@ -334,7 +342,7 @@ def test_upload_failure_does_not_erase_a_published_article(wiki, monkeypatch):
             "status": 200,
             "text": """<article><img src="https://cdn.example/a.png"><p>Intel i5-12400 Photo by Intel</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>""",
         },
-        identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
+        identity={**photo_judgment.identity_from(CPU), "manufacturer": "Intel"},
         upload=True,
         uploader=explode,
         file_lookup=lambda name: {"observed_file_status": "missing"},
@@ -357,7 +365,7 @@ def test_existing_good_photo_and_repeat_backfill_do_not_rewrite(wiki):
         "owner": "alice",
         "observed": VERIFIED,
     }
-    manifest = photos.canonical_manifest(
+    manifest = photo_backfill_manifest.canonical_manifest(
         {
             "items": [
                 {
@@ -372,7 +380,7 @@ def test_existing_good_photo_and_repeat_backfill_do_not_rewrite(wiki):
         }
     )
     writes = []
-    first = photos.apply_manifest(
+    first = photo_backfill_apply.apply_manifest(
         manifest,
         reader=lambda page_id, title: page,
         writer=lambda *a, **k: writes.append(a),
@@ -380,7 +388,7 @@ def test_existing_good_photo_and_repeat_backfill_do_not_rewrite(wiki):
         renderer=lambda text: text,
         uploader=lambda observed: (_ for _ in ()).throw(AssertionError("upload")),
     )
-    second = photos.apply_manifest(
+    second = photo_backfill_apply.apply_manifest(
         manifest,
         reader=lambda page_id, title: page,
         writer=lambda *a, **k: writes.append(a),
@@ -419,7 +427,7 @@ def test_revision_conflict_recomputes_photo_only_change():
         state["revision_id"] = 5
         return {"revision_id": 5, "wikitext": text}
 
-    manifest = photos.canonical_manifest(
+    manifest = photo_backfill_manifest.canonical_manifest(
         {
             "items": [
                 {
@@ -433,7 +441,7 @@ def test_revision_conflict_recomputes_photo_only_change():
     )
     # The first apply sees the original revision, conflicts, then re-reads revision 4 which no longer
     # matches the manifest and must not keep writing the stale plan.
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         manifest,
         reader=reader,
         writer=writer,
@@ -442,12 +450,12 @@ def test_revision_conflict_recomputes_photo_only_change():
         uploader=lambda observed: {"filename": "i5-12400.png"},
     )
     assert result["results"][0]["applied"] is True
-    assert photos.photo_value(state["wikitext"]) == "i5-12400.png"
-    assert photos.same_non_photo(TEXT, state["wikitext"])
+    assert photo_photo_field.photo_value(state["wikitext"]) == "i5-12400.png"
+    assert photo_photo_field.same_non_photo(TEXT, state["wikitext"])
 
 
 def test_changed_manifest_target_is_not_applied_as_is():
-    manifest = photos.canonical_manifest(
+    manifest = photo_backfill_manifest.canonical_manifest(
         {
             "items": [
                 {
@@ -459,7 +467,7 @@ def test_changed_manifest_target_is_not_applied_as_is():
             ]
         }
     )
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         manifest,
         reader=lambda page_id, title: {
             "revision_id": 9,
@@ -478,11 +486,11 @@ def test_changed_manifest_target_is_not_applied_as_is():
 
 
 def test_photo_edit_preserves_the_rest_of_the_article():
-    updated = photos.apply_photo_field(TEXT, "i5-12400.png")
-    assert photos.same_non_photo(TEXT, updated["wikitext"])
-    assert photos.photo_value(updated["wikitext"]) == "i5-12400.png"
+    updated = photo_photo_field.apply_photo_field(TEXT, "i5-12400.png")
+    assert photo_photo_field.same_non_photo(TEXT, updated["wikitext"])
+    assert photo_photo_field.photo_value(updated["wikitext"]) == "i5-12400.png"
     changed = TEXT.replace("설명이다.", "다른 설명이다.")
-    assert not photos.same_non_photo(TEXT, changed)
+    assert not photo_photo_field.same_non_photo(TEXT, changed)
 
 
 def test_validate_is_read_only_and_dry_run_does_not_touch_storage(tmp_path, monkeypatch):
@@ -510,8 +518,8 @@ def test_validate_is_read_only_and_dry_run_does_not_touch_storage(tmp_path, monk
     def fail_connect():
         raise AssertionError("dry-run opened the database")
 
-    monkeypatch.setattr(photos, "connect", fail_connect)
-    manifest = photos.plan_revisions(
+    patch_photo_dependency(monkeypatch, "connect", fail_connect)
+    manifest = photo_backfill_manifest.plan_revisions(
         731,
         732,
         read_revision=lambda revision: {"ambiguous": True, "hold_reason": "ambiguous_target"},
@@ -539,9 +547,9 @@ def test_web_event_rebuild_preserves_queue_and_lock(wiki):
     repaired = dataset.repair_photo_backfill(PRINCIPAL.username)
     assert repaired["outcomes_preserved"] >= 1
     assert dataset.photo_backfill(PRINCIPAL.username)[0]["status"] == "pending"
-    assert photos.public_job(prepared["image_job_id"])["locked"] is True
+    assert photo_views.public_job(prepared["image_job_id"])["locked"] is True
     other = DraftPrincipal("bob", "other-wiki", 2, "other-account")
-    photos.open_for_document(
+    photo_acquisition.open_for_document(
         other, PageSnapshot("Other", False, None, None, "", "u"), {"product_id": "other:product"}
     )
     assert all(
@@ -552,12 +560,12 @@ def test_web_event_rebuild_preserves_queue_and_lock(wiki):
 
 def test_prepare_lookup_limit_is_not_completion(wiki):
     prepared = pipeline.prepare(PRINCIPAL, {}, "AXP90-X53", "limit", "publish", product=CPU)
-    limited = photos.prepare_probe(
+    limited = photo_acquisition.prepare_probe(
         prepared["image_job_id"],
         PageSnapshot("AXP90-X53", True, 1, "t", TEXT, "u", 9, 0),
         CPU,
         file_lookup=lambda filename: VERIFIED,
-        budget=photos.Budget(0, 5),
+        budget=photo_acquisition.Budget(0, 5),
     )
     assert limited["search"]["complete"] is False
     assert limited["search"]["stages"]["wiki_file"]["limited"] is True
@@ -577,11 +585,11 @@ def test_lost_upload_response_reuses_the_existing_file(wiki):
         return {"observed_file_status": "missing"}
 
     html = """<article><img src="https://cdn.example/i5-12400.png"><p>Intel i5-12400 Photo by Intel</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""
-    result = photos.acquire(
+    result = photo_acquisition.acquire(
         prepared["image_job_id"],
         [{"url": "https://cdn.example/i5-12400.png", "kind": "commons_external"}],
         fetcher=lambda url: {"url": url, "status": 200, "text": html},
-        identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
+        identity={**photo_judgment.identity_from(CPU), "manufacturer": "Intel"},
         upload=True,
         uploader=uploader,
         file_lookup=lookup,
@@ -596,7 +604,9 @@ def test_cli_apply_without_a_connection_does_not_write(tmp_path, monkeypatch, ca
     from app.cli import photo_backfill as cli
 
     manifest = tmp_path / "manifest.json"
-    manifest.write_text(json.dumps(photos.canonical_manifest({"items": []})), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(photo_backfill_manifest.canonical_manifest({"items": []})), encoding="utf-8"
+    )
     with pytest.raises(SystemExit) as raised:
         cli.main(
             ["--manifest", str(manifest), "--apply", "--output", str(tmp_path / "report.json")]
@@ -609,10 +619,10 @@ def test_cli_apply_without_a_connection_does_not_write(tmp_path, monkeypatch, ca
 
 
 def test_model_name_can_match_without_a_model_number_and_wattage_cannot():
-    identity = photos.identity_from(
+    identity = photo_judgment.identity_from(
         {"manufacturer": "LIAN LI", "model": "LIAN LI SP750"}, "LIAN LI SP750"
     )
-    matched = photos.judge_product_match(
+    matched = photo_judgment.judge_product_match(
         identity,
         {
             "caption": "LIAN LI SP750",
@@ -621,13 +631,13 @@ def test_model_name_can_match_without_a_model_number_and_wattage_cannot():
         },
     )
     assert matched["match_status"] == "verified"
-    other = photos.judge_product_match(
+    other = photo_judgment.judge_product_match(
         identity,
         {"caption": "LIAN LI SP850", "models": ["LIAN LI SP850"], "direct_product_image": True},
     )
     assert other["match_status"] == "rejected"
-    tier = photos.judge_product_match(
-        photos.identity_from({"model": "CORSAIR SF750 Platinum"}),
+    tier = photo_judgment.judge_product_match(
+        photo_judgment.identity_from({"model": "CORSAIR SF750 Platinum"}),
         {
             "caption": "CORSAIR SF750 Gold",
             "models": ["CORSAIR SF750 Gold"],
@@ -639,12 +649,12 @@ def test_model_name_can_match_without_a_model_number_and_wattage_cannot():
 
 def test_footer_creative_commons_link_does_not_verify_the_product_photo():
     html = """<article><img src="https://cdn.example/sp750.png"><p>LIAN LI SP750</p></article><footer><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>"""
-    observed = photos.parse_html_observation(
+    observed = photo_judgment.parse_html_observation(
         html,
         "https://maker.example/sp750",
         {"manufacturer": "LIAN LI", "model": "LIAN LI SP750"},
     )
-    judged = photos.judge_rights(observed)
+    judged = photo_judgment.judge_rights(observed)
     assert judged["rights_status"] == "needs_review"
     assert observed["image_url"] == "https://cdn.example/sp750.png"
 
@@ -660,11 +670,11 @@ def test_html_fetcher_hash_is_not_the_image_hash(wiki):
         return _bytes(url)
 
     html = LICENSED_HTML
-    result = photos.acquire(
+    result = photo_acquisition.acquire(
         prepared["image_job_id"],
         [{"url": "https://maker.example/i5-12400", "kind": "official_page"}],
         fetcher=lambda url: {"url": url, "status": 200, "text": html, "sha256": "f" * 64},
-        identity={**photos.identity_from(CPU), "manufacturer": "Intel"},
+        identity={**photo_judgment.identity_from(CPU), "manufacturer": "Intel"},
         image_fetcher=image_fetcher,
     )
     assert seen["url"] == "https://cdn.example/i5-12400.png"
@@ -734,9 +744,11 @@ def test_apply_uses_the_wiki_session_and_resume_skips_completed_work(monkeypatch
         "app.integrations.mediawiki.identity.resolve",
         lambda username, cookies: PRINCIPAL,
     )
-    monkeypatch.setattr("app.images.photo_acquisition.apply_manifest", apply_manifest)
+    monkeypatch.setattr("app.images.backfill_apply.apply_manifest", apply_manifest)
     manifest = tmp_path / "manifest.json"
-    manifest.write_text(json.dumps(photos.canonical_manifest({"items": []})), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(photo_backfill_manifest.canonical_manifest({"items": []})), encoding="utf-8"
+    )
     cli.main(["--manifest", str(manifest), "--apply", "--resume"])
     assert calls["apply"] == 1
 
@@ -762,10 +774,10 @@ def test_stored_candidate_is_reused_and_not_promoted(wiki):
             "sha256": "c" * 64,
         }
     )
-    again = photos.open_for_document(
+    again = photo_acquisition.open_for_document(
         PRINCIPAL, PageSnapshot("Intel Core i5-12400", False, None, None, "", "u"), CPU
     )
-    job = photos.public_job(again)
+    job = photo_views.public_job(again)
     reused = [item for item in job["candidates"] if item.get("reused")]
     assert reused and reused[0]["rights_status"] == "needs_review"
     assert reused[0]["sha256"] == "c" * 64

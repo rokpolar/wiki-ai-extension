@@ -11,13 +11,16 @@ from pathlib import Path
 
 import pytest
 
+import app.images.acquisition as photo_acquisition
 import app.images.candidates_store as candidate_store
+import app.images.jobs as photo_jobs
+import app.images.views as photo_views
 from app.core.config import settings
 from app.images import candidates as images
-from app.images import photo_acquisition as photos
 from app.integrations.http import FetchError, FetchResult
 from app.storage.pipeline import connect
 from tests.image_samples import gif, png
+from tests.support.photo_dependencies import patch_photo_dependency
 
 CASES = json.loads(
     (Path(__file__).parents[1] / "fixtures/photo_acquisition/observed_defects.json").read_text()
@@ -28,7 +31,7 @@ GOOD = "https://cdn.example/exact.png"
 def job(identity=None):
     identity = identity or {"model": "Unit 750", "model_number": "U-750"}
     with connect() as conn:
-        jid = photos._insert_job(
+        jid = photo_jobs._insert_job(
             conn,
             account_id="a",
             wiki_id="w",
@@ -50,7 +53,7 @@ def job(identity=None):
 def run_html(html, monkeypatch, fetch, identity=None):
     identity = identity or {"model": "Unit 750", "model_number": "U-750"}
     monkeypatch.setattr(images, "fetch", fetch)
-    return photos.acquire(
+    return photo_acquisition.acquire(
         job(identity),
         [{"url": "https://maker.example/product", "kind": "official_page"}],
         fetcher=lambda url: {"url": url, "status": 200, "text": html},
@@ -233,8 +236,8 @@ def test_candidate_registration_persists_quality_result(monkeypatch):
 def test_registration_does_not_borrow_match_from_other_image(monkeypatch):
     jid = job()
     monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png(640, 480)))
-    monkeypatch.setattr(
-        photos,
+    patch_photo_dependency(
+        monkeypatch,
         "default_html_fetcher",
         lambda url: {"url": url, "status": 200, "text": licensed_image()},
     )
@@ -295,7 +298,7 @@ def test_acquisition_does_not_replace_a_selected_image_after_bytes_change(monkey
     jid = job(identity)
 
     def acquire():
-        return photos.acquire(
+        return photo_acquisition.acquire(
             jid,
             [{"url": "https://maker.example/product", "kind": "official_page"}],
             fetcher=lambda url: {"url": url, "status": 200, "text": licensed_image()},
@@ -332,14 +335,14 @@ def test_a_new_empty_source_does_not_revoke_a_verified_selection(monkeypatch):
     identity = {"model": "Unit 750", "model_number": "U-750"}
     monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png(640, 480)))
     jid = job(identity)
-    before = photos.acquire(
+    before = photo_acquisition.acquire(
         jid,
         [{"url": "https://maker.example/product"}],
         fetcher=lambda url: {"text": licensed_image()},
         identity=identity,
     )
     assert before["selected"]
-    after = photos.acquire(
+    after = photo_acquisition.acquire(
         jid,
         [{"url": "https://maker.example/empty"}],
         fetcher=lambda url: {"text": "<p>No image found</p>"},
@@ -359,19 +362,19 @@ def test_404_is_not_downloaded_again_until_the_configured_recheck(monkeypatch):
     monkeypatch.setattr(images, "fetch", fetch)
     jid = job()
     for _ in range(2):
-        photos.acquire(
+        photo_acquisition.acquire(
             jid,
             [{"url": "https://maker.example/a"}],
             fetcher=lambda url: {"text": licensed_image()},
             identity={"model_number": "U-750"},
         )
     assert count["downloads"] == 1
-    assert photos.public_job(jid)["candidates"][0]["file_validation"]["cached_failure"]
+    assert photo_views.public_job(jid)["candidates"][0]["file_validation"]["cached_failure"]
 
 
 def test_same_photo_across_models_is_reviewed_without_cross_account_disclosure(monkeypatch):
     first = job()
-    photos.acquire(
+    photo_acquisition.acquire(
         first,
         [{"url": "https://maker.example/a"}],
         fetcher=lambda url: {"text": licensed_image()},
@@ -379,7 +382,7 @@ def test_same_photo_across_models_is_reviewed_without_cross_account_disclosure(m
         image_fetcher=lambda url: (b"image", {"status": "validated", "sha256": "c" * 64}),
     )
     with connect() as conn:
-        second = photos._insert_job(
+        second = photo_jobs._insert_job(
             conn,
             account_id="a",
             wiki_id="w",
@@ -391,7 +394,7 @@ def test_same_photo_across_models_is_reviewed_without_cross_account_disclosure(m
             review=0,
             created_at=1,
         )
-    result = photos.acquire(
+    result = photo_acquisition.acquire(
         second,
         [{"url": "https://maker.example/b"}],
         fetcher=lambda url: {"text": licensed_image().replace("U-750", "U-850")},

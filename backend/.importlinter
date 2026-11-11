@@ -7,13 +7,16 @@ type = layers
 # Highest layers first. Colon-separated siblings can import each other.
 layers =
     app.main
-    app.cli : app.api
-    app.plugin : app.services
+    app.cli : app.api : app.mcp_server : app.plugin
+    app.services
     app.audit : app.audits : app.registration
-    app.collection
+    app.documents
+    app.drafts
+    app.dataset
+    app.publication
     app.images
     app.sources
-    app.content : app.wikitext : app.products : app.policy
+    app.wikitext : app.products : app.policy
     app.integrations
     app.storage
     app.core : app.schemas : app.celery_app

@@ -1,0 +1,1148 @@
+"""Validate an unsaved article. Product facts are derived from its visible infobox."""
+
+import difflib
+import json
+import re
+from copy import deepcopy
+from datetime import UTC, datetime
+from urllib.parse import urlsplit
+
+import mwparserfromhell
+
+import app.core.hashing as hashing
+import app.products.records as record_store
+import app.storage.db as db
+from app.core.hashing import content_hash
+from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
+from app.integrations.mediawiki import find_representative_image_param, get_template_data
+from app.integrations.mediawiki.fileinfo import verify_wiki_file
+from app.policy.validate import validate_draft
+from app.products import page_identity
+from app.products.dimensions import axis_problem
+from app.products.format_contract import rewrite_normalizable
+from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
+from app.products.normalize import canonical_product_id, identity_key
+from app.products.projection import PARAMETER, infobox_projection
+from app.products.record import CORE_FIELDS, normalize_record
+from app.products.schema import CATEGORIES, SOURCE_KINDS
+from app.products.values import ValueProblem, render
+
+NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
+
+
+def issue(code, message, *, field="", source_ids=None, question="", choices=None):
+    value = dict(code=code, message=message, field=field, source_ids=source_ids or [])
+    value["issue_id"] = hashing.digest(value)[:24]
+    if question:
+        value.update(
+            question=question,
+            choices=choices or [],
+            decision_is_not_evidence=True,
+        )
+    return value
+
+
+def choice(label, impact, effect, **details):
+    return {"label": label, "impact": impact, "effect": effect, **details}
+
+
+KEEP_PAGE = "keep_existing_page"
+JUDGMENT = [
+    choice(
+        "이 범위로 작성",
+        "선택한 대상과 서술 범위만 후보에 남기고 다시 검증합니다. 선택은 사실·이미지 권리·쓰기 승인이 아닙니다.",
+        "narrow_scope",
+    ),
+    choice(
+        "다른 대상을 지정",
+        "현재 후보는 게시하지 않고 대상을 다시 준비합니다.",
+        "change_target",
+    ),
+]
+SPLIT = [
+    choice(
+        "조건·버전을 나눠 서술",
+        "값을 합치거나 최댓값만 남기지 않고 범위별로 다시 검증합니다.",
+        "split_conditions",
+    ),
+    choice(
+        "이 주장을 후보에서 제외",
+        "확인되지 않은 값을 빼고 다시 검증합니다. 제외는 사실 증명이 아닙니다.",
+        "omit_claim",
+    ),
+]
+CORE_CONFLICT_CHOICES = [
+    SPLIT[0],
+    choice("근거를 더 확인", "모델·출처 충돌을 해결할 때까지 게시하지 않습니다.", "research_more"),
+]
+COMPOSITE_PARAMS = {"메모리", "크기", "읽기/쓰기 속도", "코어/스레드"}
+
+
+def ask(code, message, question, *, field="", source_ids=None, choices=None):
+    return issue(
+        code,
+        message,
+        field=field,
+        source_ids=source_ids,
+        question=question,
+        choices=choices or JUDGMENT,
+    )
+
+
+def _wiki_title(title):
+    text = " ".join(title.replace("_", " ").split())
+    return text[:1].upper() + text[1:]
+
+
+def same_title(left, right):
+    """MediaWiki가 맞추는 공백·첫 글자만 무시한다. 나머지 대소문자가 다르면 다른 문서다."""
+    return _wiki_title(left) == _wiki_title(right)
+
+
+def mainspace(snapshot, title):
+    if snapshot.namespace != 0 or not same_title(snapshot.page_title, title):
+        raise ValueError("main_namespace_target_required")
+
+
+def product_boxes(code):
+    return [
+        (node, category_for_template(str(node.name).strip().split(":")[-1]))
+        for node in code.filter_templates(recursive=False)
+        if category_for_template(str(node.name).strip().split(":")[-1])
+    ]
+
+
+def _plain(value):
+    code = mwparserfromhell.parse(value)
+    for tag in list(code.filter_tags()):
+        if str(tag.tag).strip().casefold() == "ref":
+            code.remove(tag)
+    return code.strip_code().strip()
+
+
+def _fact(text, spec):
+    """Only lossless, explicit forms. Never guess axes, modes or SKU combinations."""
+    text = _plain(text)
+    if text in {"", "미상", "알 수 없음", "unknown"}:
+        return {"state": "unknown"}
+    if text == "해당 없음":
+        return {"state": "not_applicable"}
+    kind = spec["kind"]
+    if kind == "text":
+        return {"value": text}
+    condition = ""
+    context = re.fullmatch(r"(.*?)\s+\(([^()]*)\)", text)
+    if context and kind not in {"dimensions", "price", "warranty", "list"}:
+        text, condition = context.groups()
+    result = {}
+    if kind in {"quantity", "integer"}:
+        m = re.fullmatch(rf"({NUMBER})\s*{re.escape(spec.get('unit', ''))}", text)
+        if not m:
+            raise ValueError("값과 정확한 단위를 써 주세요.")
+        value = float(m[1])
+        if kind == "integer" and not value.is_integer():
+            raise ValueError("정수가 필요합니다.")
+        result = {"value": int(value) if value.is_integer() else value}
+        if spec.get("unit"):
+            result["unit"] = spec["unit"]
+    elif kind == "enum":
+        matches = [
+            v
+            for v in spec["choices"]
+            if text.casefold() in {v.casefold(), spec.get("labels", {}).get(v, v).casefold()}
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                "허용된 표시값: "
+                + ", ".join(spec.get("labels", {}).get(v, v) for v in spec["choices"])
+            )
+        result = {"value": matches[0]}
+    elif kind == "bool":
+        if text not in {"예", "아니요"}:
+            raise ValueError("예 또는 아니요를 써 주세요.")
+        result = {"value": text == "예"}
+    elif kind == "date":
+        m = re.fullmatch(r"(\d{4})(?:년\s*|-)(\d{1,2})(?:(?:월\s*|-)(\d{1,2})일?)?월?", text)
+        if m:
+            result = {"value": f"{m[1]}-{int(m[2]):02d}" + (f"-{int(m[3]):02d}" if m[3] else "")}
+        else:
+            result = {"value": text.removesuffix("년")}
+    elif kind == "dimensions":
+        axes = spec["axes"]
+        m = re.fullmatch(rf"(.+?)\s*{re.escape(spec['unit'])}\s*\(([^()]+)\)", text)
+        if not m or tuple(re.split(r"[×xX]", m[2])) != tuple(axes):
+            raise ValueError("축을 명시하세요. 예: 100 × 200 × 300 mm (W×D×H)")
+        numbers = re.split(r"\s*[×xX]\s*", m[1])
+        if len(numbers) != len(axes) or any(not re.fullmatch(NUMBER, n) for n in numbers):
+            raise ValueError("각 축의 값이 필요합니다.")
+        result = {
+            "axes": {a: float(n) for a, n in zip(axes, numbers, strict=False)},
+            "unit": spec["unit"],
+        }
+    elif kind == "number_set":
+        m = re.fullmatch(rf"(.+?)\s*{re.escape(spec['unit'])}", text)
+        values = re.split(r"\s*/\s*", m[1]) if m else []
+        if not values or any(not re.fullmatch(NUMBER, n) for n in values):
+            raise ValueError("값 목록과 단위가 필요합니다.")
+        result = {
+            "items": [int(n) if float(n).is_integer() else float(n) for n in values],
+            "unit": spec["unit"],
+        }
+    elif kind == "list":
+        result = {"items": [_fact(item, spec["item"]) for item in re.split(r"\s*[,;]\s*", text)]}
+    elif kind == "warranty":
+        m = re.fullmatch(rf"({NUMBER})년(?:\s*\(([^()]*)\))?", text)
+        if not m:
+            raise ValueError("보증 기간과 지역/조건을 명시하세요.")
+        result = {"years": float(m[1]), **({"condition": m[2]} if m[2] else {})}
+    elif kind == "price":
+        m = re.fullmatch(
+            rf"({NUMBER})\s+([A-Z]{{3}})\s+\(([^,]+),\s*(\d{{4}}(?:-\d{{2}}){{0,2}})\)", text
+        )
+        if not m:
+            raise ValueError("가격에 통화·지역·시점이 필요합니다. 예: 100 USD (US, 2026-10)")
+        result = {"amount": float(m[1]), "currency": m[2], "region": m[3], "as_of": m[4]}
+    else:
+        raise ValueError("구성 조건을 명시하여 값을 분리해 주세요.")
+    if condition:
+        result["condition"] = condition
+    render(spec, result)  # Reuse the shared numeric/date/unit rules.
+    return result
+
+
+def _sources(inputs, product, evidence_date=None):
+    sources, errors = [], []
+    seen = set()
+    for raw in inputs:
+        if not isinstance(raw, dict):
+            errors.append(issue("invalid_source", "근거는 객체여야 합니다."))
+            continue
+        source = dict(raw)
+        sid, kind = source.get("source_id"), source.get("kind")
+        if (
+            not isinstance(sid, str)
+            or not sid.strip()
+            or sid in seen
+            or kind not in {*SOURCE_KINDS, "user_decision", "wiki"}
+        ):
+            errors.append(issue("invalid_source", "고유 source_id와 지원되는 kind가 필요합니다."))
+            continue
+        seen.add(sid)
+        if not isinstance(source.get("evidence"), str) or not source["evidence"].strip():
+            errors.append(
+                issue(
+                    "missing_evidence",
+                    "실제로 읽은 근거 또는 사용자 제공 내용을 연결하세요.",
+                    source_ids=[sid],
+                )
+            )
+        targets = source.get("targets", [])
+        if (
+            not isinstance(targets, list)
+            or not targets
+            or any(not isinstance(t, str) or not t for t in targets)
+        ):
+            errors.append(
+                issue(
+                    "source_targets_required",
+                    "document, section:<제목>, infobox:<칸> 또는 구성 범위를 지정하세요.",
+                    source_ids=[sid],
+                )
+            )
+            source["targets"] = []
+        if kind not in {"user_provided", "user_decision"}:
+            try:
+                url = urlsplit(source.get("url", ""))
+                valid = (
+                    url.scheme in {"http", "https"}
+                    and url.hostname
+                    and not url.username
+                    and not url.password
+                )
+            except (ValueError, TypeError):
+                valid = False
+            if not valid or source.get("read_status") not in {"observed", "client_reported"}:
+                errors.append(
+                    issue(
+                        "source_not_read",
+                        "접근 가능한 URL과 실제 조회 근거가 필요합니다.",
+                        source_ids=[sid],
+                    )
+                )
+        if product and kind == "user_decision":
+            errors.append(
+                issue(
+                    "decision_is_not_fact_evidence",
+                    "사용자의 선택은 제품 사양의 근거가 아닙니다.",
+                    source_ids=[sid],
+                )
+            )
+        source.setdefault("checked_at", evidence_date or datetime.now(UTC).date().isoformat())
+        source.setdefault("locator", "사용자 제공 자료" if kind == "user_provided" else "본문 근거")
+        source.setdefault("read_status", "client_reported")
+        if product:
+            source.setdefault("applies_to", {"model": product["model"]})
+        sources.append(source)
+    return sources, errors
+
+
+def _ids(sources, target):
+    return [
+        s["source_id"]
+        for s in sources
+        if target in s.get("targets", []) or "document" in s.get("targets", [])
+    ]
+
+
+def _cited(fragment, sources):
+    found = []
+    for tag in fragment.filter_tags(matches=lambda node: str(node.tag).strip().casefold() == "ref"):
+        name = next(
+            (
+                str(attr.value).strip()
+                for attr in tag.attributes
+                if str(attr.name).strip().casefold() == "name"
+            ),
+            "",
+        )
+        content = str(tag.contents or "")
+        urls = {
+            str(link.url).strip()
+            for link in mwparserfromhell.parse(content).filter_external_links()
+        }
+        for source in sources:
+            evidence = source.get("evidence") or ""
+            if source.get("source_id") and (
+                source["source_id"] == name
+                or (source.get("url") and source["url"] in urls)
+                or (evidence and evidence in content)
+            ):
+                found.append(source["source_id"])
+    return found
+
+
+def _linked(sources, target, raw=""):
+    ids = _ids(sources, target)
+    if raw and "<ref" in str(raw).casefold():
+        ids.extend(_cited(mwparserfromhell.parse(str(raw)), sources))
+    return list(dict.fromkeys(ids))
+
+
+def _public_sources(record, params):
+    """Publish citation identity, not raw user material or private research notes."""
+    used = set()
+
+    def collect(value):
+        if isinstance(value, dict):
+            used.update(value.get("source_ids", []))
+            for child in value.values():
+                collect(child)
+        elif isinstance(value, list):
+            for child in value:
+                collect(child)
+
+    for key in ("fields", "configurations", "skus", "revisions"):
+        collect(record.get(key, {}))
+    visible = "; ".join(
+        f"{key}: {_plain(value)}" for key, value in params.items() if key != PARAMETER
+    )
+    public = []
+    for source in record["sources"]:
+        if source["source_id"] not in used:
+            continue
+        entry = {
+            key: source[key] for key in ("source_id", "kind", "url", "checked_at") if key in source
+        }
+        entry["applies_to"] = {
+            key: value
+            for key, value in source["applies_to"].items()
+            if key in {"model", "hardware_revision", "variant"}
+        }
+        entry["locator"] = (
+            "사용자 제공 자료" if source["kind"] == "user_provided" else source["locator"]
+        )
+        if source["kind"] == "user_provided":
+            entry["evidence"] = visible
+        public.append(entry)
+    return public
+
+
+def _product(code, node, category, identity, sources, conflicts, baseline=None):
+    errors, questions, warnings = [], [], []
+    params = {str(p.name).strip(): str(p.value).strip() for p in node.params}
+    if len({str(p.name).strip() for p in node.params}) != len(node.params):
+        errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
+    identity = dict(identity or {})
+    if (
+        identity.get("category") not in {None, "", category}
+        or not identity.get("manufacturer")
+        or not identity.get("model")
+    ):
+        questions.append(
+            ask(
+                "product_identity_required",
+                "정확한 제조사와 전체 모델명이 필요합니다.",
+                "어느 제조사·모델·버전을 작성할까요?",
+            )
+        )
+        return None, errors, questions, warnings
+    preserved_id = ""
+    if baseline and baseline.get("product_id"):
+        observed_id = baseline["product_id"]
+        same_identity = all(
+            identity_key(str(baseline.get(key) or "")) == identity_key(str(identity.get(key) or ""))
+            for key in ("manufacturer", "model", "model_number", "hardware_revision", "variant")
+        )
+        if (
+            not isinstance(observed_id, str)
+            or not same_identity
+            or identity.get("product_id") not in (None, "", observed_id)
+        ):
+            errors.append(
+                issue(
+                    "existing_product_identity_conflict",
+                    "현재 위키의 제품 ID와 식별 정보가 다릅니다. 기존 ID를 바꾸지 말고 대상을 확인하세요.",
+                    field="product_id",
+                )
+            )
+        else:
+            # An observed public ID is durable identity, not a fresh normalization request.
+            preserved_id = observed_id
+            identity["product_id"] = observed_id
+    title_name = " ".join(
+        str(identity.get(k) or "")
+        for k in ("manufacturer", "model", "hardware_revision", "variant")
+    ).strip()
+    if identity_key(_plain(params.get("이름", ""))) != identity_key(title_name):
+        questions.append(
+            ask(
+                "product_identity_conflict",
+                "인포박스 이름과 대상 모델이 다릅니다.",
+                "어느 모델이 실제 작성 대상인지 확인해 주세요.",
+                field="이름",
+            )
+        )
+    fields, configs, skus = {}, {}, []
+    schema = CATEGORIES[category]
+    values = {k: v for k, v in params.items() if k not in NON_SPEC_PARAMS and v}
+    normalized_conflicts = []
+    for conflict in conflicts:
+        if not isinstance(conflict, dict) or not isinstance(conflict.get("field"), str):
+            errors.append(issue("invalid_conflict", "충돌 항목에 field와 출처가 필요합니다."))
+            continue
+        field = conflict["field"].removeprefix("fields.")
+        key = next((k for k, s in schema["fields"].items() if s.get("param") == field), field)
+        normalized_conflicts.append({**conflict, "field": key})
+        if conflict.get("severity") == "optional" and key not in CORE_FIELDS.get(category, set()):
+            param = schema["fields"].get(key, {}).get("param")
+            if param and node.has(param):
+                node.remove(param)
+                params.pop(param, None)
+                values.pop(param, None)
+    # Composite display parameters are parsed explicitly rather than taking a maximum.
+    if category == "gpu":
+        if "메모리" in values:
+            m = re.fullmatch(rf"({NUMBER})\s*GB\s+(.+)", _plain(values["메모리"]))
+            if m:
+                ids = _linked(sources, "infobox:메모리", values["메모리"])
+                fields.update(
+                    memory_size={"value": float(m[1]), "unit": "GB", "source_ids": ids},
+                    memory_type={"value": m[2], "source_ids": ids},
+                )
+                values.pop("메모리")
+        if "크기" in values:
+            chunks = [c.strip() for c in _plain(values["크기"]).split(",")]
+            parsed = {}
+            for chunk in chunks:
+                for key, label, unit in (
+                    ("length", "길이", "mm"),
+                    ("height", "높이", "mm"),
+                    ("thickness", "두께", "mm"),
+                    ("slot_width", "", "슬롯"),
+                ):
+                    m = re.fullmatch(rf"{label}\s*({NUMBER})\s*{unit}", chunk)
+                    if m:
+                        parsed[key] = {
+                            "value": float(m[1]),
+                            "unit": unit,
+                            "source_ids": _linked(sources, "infobox:크기", values["크기"]),
+                        }
+                        break
+            if len(parsed) == len(chunks):
+                fields.update(parsed)
+                values.pop("크기")
+        if "TDP" in values:
+            if values["TDP"].startswith("칩 TDP "):
+                raw_tdp = values.pop("TDP")
+                try:
+                    fields["chip_tdp"] = {
+                        **_fact(raw_tdp.removeprefix("칩 TDP "), schema["fields"]["chip_tdp"]),
+                        "source_ids": _linked(sources, "infobox:TDP", raw_tdp),
+                    }
+                except ValueError as exc:
+                    errors.append(issue("unparsed_infobox_value", str(exc), field="TDP"))
+            else:
+                values["TDP"] = values["TDP"].removeprefix("보드 전력 ")
+    if category == "ssd" and "읽기/쓰기 속도" in values:
+        m = re.fullmatch(
+            rf"읽기\s+({NUMBER})\s*MB/s\s*/\s*쓰기\s+({NUMBER})\s*MB/s",
+            _plain(values["읽기/쓰기 속도"]),
+        )
+        if m:
+            for key, value in zip(("read_speed", "write_speed"), m.groups(), strict=False):
+                fields[key] = {
+                    "value": float(value),
+                    "unit": "MB/s",
+                    "source_ids": _linked(
+                        sources, "infobox:읽기/쓰기 속도", values["읽기/쓰기 속도"]
+                    ),
+                }
+            values.pop("읽기/쓰기 속도")
+    if category == "cpu" and "코어/스레드" in values:
+        m = re.fullmatch(
+            r"(\d+)\s*(?:코어)?\s*/\s*(\d+)\s*(?:스레드)?", _plain(values["코어/스레드"])
+        )
+        if m:
+            for key, value in zip(("cores", "threads"), m.groups(), strict=False):
+                fields[key] = {
+                    "value": int(value),
+                    "source_ids": _linked(sources, "infobox:코어/스레드", values["코어/스레드"]),
+                }
+            values.pop("코어/스레드")
+    for param, raw in values.items():
+        matches = [(k, spec) for k, spec in schema["fields"].items() if spec.get("param") == param]
+        conditional = [
+            (k, spec)
+            for k, spec in schema.get("configurations", {}).items()
+            if spec.get("param") == param
+        ]
+        if not matches and conditional:
+            for text in raw.split(";"):
+                m = re.fullmatch(r"\s*([^:()]+)(?:\s*\(([^()]*)\))?\s*:\s*(.+)", _plain(text))
+                if not m:
+                    errors.append(
+                        issue(
+                            "configuration_scope_required",
+                            "구성을 구분하세요. 예: 기본 (측판 장착): 최대 70 mm",
+                            field=param,
+                        )
+                    )
+                    continue
+                name = m[1].strip()
+                config = {"name": name, "condition": (m[2] or "").strip()}
+                remainder = m[3]
+                for key, spec in conditional:
+                    label = {
+                        "cpu_cooler_max_height": "최대",
+                        "gpu_max_length": "길이",
+                        "gpu_max_thickness": "두께",
+                    }.get(key, "")
+                    part = re.search(
+                        rf"(?:^|,\s*){label}\s*({NUMBER}\s*{re.escape(spec.get('unit', ''))})",
+                        remainder,
+                    )
+                    if part:
+                        config[key] = {
+                            **_fact(part[1], spec),
+                            "source_ids": _linked(sources, "infobox:" + param, raw),
+                        }
+                        remainder = remainder.replace(part.group(0), " ", 1)
+                if re.search(NUMBER, remainder):
+                    errors.append(
+                        issue(
+                            "composite_value_unresolved",
+                            "구성 안의 여러 값을 최댓값으로 합치거나 조건을 지우지 않습니다.",
+                            field=param,
+                        )
+                    )
+                elif not any(key in config for key, _ in conditional):
+                    errors.append(
+                        issue(
+                            "unparsed_configuration",
+                            "구성의 단위와 항목을 확인하세요.",
+                            field=param,
+                        )
+                    )
+                else:
+                    scope = (name, config["condition"])
+                    previous = configs.get(scope, {})
+                    for key in previous.keys() & config.keys() - {"name", "condition"}:
+                        if previous[key] != config[key]:
+                            questions.append(
+                                ask(
+                                    "configuration_spec_conflict",
+                                    "같은 구성·조건의 사양이 충돌합니다.",
+                                    "구성·조건 또는 출처를 어떻게 구분할까요?",
+                                    field=param,
+                                    choices=CORE_CONFLICT_CHOICES,
+                                )
+                            )
+                    configs[scope] = {**previous, **config}
+            continue
+        if not matches:
+            if param in COMPOSITE_PARAMS:
+                errors.append(
+                    issue(
+                        "composite_value_unresolved",
+                        "단위·구성 조건을 지우거나 여러 값의 최댓값으로 합치지 않습니다. 표시된 값 전체를 나눠 적으세요.",
+                        field=param,
+                    )
+                )
+            else:
+                # Unsupported visible data stays in the article; it cannot silently enter typed indexing.
+                warnings.append(
+                    issue(
+                        "unmapped_infobox_value",
+                        "구조화하지 못한 값을 원문으로 보존합니다.",
+                        field=param,
+                    )
+                )
+            continue
+        if category == "ram" and param in {"용량", "동작 클럭"}:
+            matches = [(k, s) for k, s in matches if s["kind"] == "number_set"]
+        for key, spec in matches:
+            try:
+                fact = _fact(raw.removeprefix("전체 ") if key == "total_height" else raw, spec)
+                fact["source_ids"] = _linked(sources, "infobox:" + param, raw)
+                if key in fields and fields[key].get("value") != fact.get("value"):
+                    questions.append(
+                        ask(
+                            "core_spec_conflict",
+                            "같은 사양의 값이 다릅니다.",
+                            "출처의 모델·버전·조건 중 어떤 차이인지 확인해 주세요.",
+                            field=param,
+                            choices=CORE_CONFLICT_CHOICES,
+                        )
+                    )
+                fields[key] = fact
+            except (ValueError, ValueProblem, KeyError, TypeError) as exc:
+                errors.append(issue("unparsed_infobox_value", str(exc), field=param))
+    if params.get("SKU 사양"):
+        try:
+            skus = json.loads(params["SKU 사양"])
+            if not isinstance(skus, list) or any(not isinstance(s, dict) for s in skus):
+                raise ValueError()
+            for sku in skus:
+                sku["source_ids"] = _linked(sources, "infobox:SKU 사양", params["SKU 사양"])
+        except (ValueError, TypeError):
+            errors.append(
+                issue(
+                    "invalid_skus", "SKU 사양에는 조합별 JSON 배열을 사용하세요.", field="SKU 사양"
+                )
+            )
+            skus = []
+    record = {
+        **identity,
+        "category": category,
+        "product_id": preserved_id
+        or canonical_product_id(category, identity["manufacturer"], identity["model"]),
+        "fields": fields,
+        "configurations": list(configs.values()),
+        "skus": skus,
+        "sources": sources,
+        "source_conflicts": normalized_conflicts,
+    }
+    if baseline:
+        # Only inherit typed data from the actual compared wiki revision, never from an
+        # arbitrary candidate's hidden JSON. Reparse every visible parameter above.
+        inherited = deepcopy(baseline)
+        visible_paths = {
+            path for target in research_targets(category) for path in target["record_paths"]
+        }
+        for key, fact in inherited["fields"].items():
+            if "fields." + key not in visible_paths:
+                record["fields"].setdefault(key, fact)
+        for old in inherited["configurations"]:
+            scope = (old["name"], old.get("condition", ""))
+            current = configs.get(scope)
+            if current:
+                for key, fact in old.items():
+                    if (
+                        key not in {"name", "condition"}
+                        and "configurations[]." + key not in visible_paths
+                    ):
+                        current.setdefault(key, fact)
+        from app.products.wiki_record import _json
+
+        proposed = _json(params.get(PARAMETER), {})
+        record["revisions"] = (
+            proposed.get("revisions", inherited.get("revisions", []))
+            if isinstance(proposed, dict)
+            else inherited.get("revisions", [])
+        )
+        if isinstance(record["revisions"], list):
+            retained = {
+                v.get("name")
+                for v in record["revisions"]
+                if isinstance(v, dict) and isinstance(v.get("name"), str)
+            }
+            for version in inherited.get("revisions", []):
+                if version["name"] not in retained and _section_text(code, version["name"]):
+                    errors.append(
+                        issue(
+                            "version_facts_removed",
+                            "본문에 남은 버전의 구조화 사양을 삭제하지 말고 함께 유지하세요.",
+                            field="section:" + version["name"],
+                        )
+                    )
+        # Root assertions must not collapse distinct version-specific values.
+        for key in record["fields"]:
+            alternatives = [
+                v["fields"][key]
+                for v in inherited.get("revisions", [])
+                if key in v.get("fields", {})
+            ]
+            if (
+                alternatives
+                and key not in inherited["fields"]
+                and any(f != alternatives[0] for f in alternatives[1:])
+            ):
+                questions.append(
+                    ask(
+                        "mixed_revision_infobox",
+                        "서로 다른 버전 사양을 공통 값으로 넣을 수 없습니다.",
+                        "공통 사양과 버전별 사양을 어떻게 구분할까요?",
+                        field=key,
+                        choices=CORE_CONFLICT_CHOICES,
+                    )
+                )
+        existing = {s["source_id"]: s for s in record["sources"]}
+        for source in inherited["sources"]:
+            current = existing.get(source["source_id"])
+            if current is None:
+                record["sources"].append(source)
+            elif any(current.get(key) != source.get(key) for key in ("kind", "url", "applies_to")):
+                errors.append(
+                    issue(
+                        "source_id_rebound",
+                        "기존 출처 ID를 다른 근거에 재사용하지 마세요.",
+                        source_ids=[source["source_id"]],
+                    )
+                )
+    normalized = normalize_record(record)
+    for error in normalized["errors"]:
+        if error["code"] in {"official_spec_conflict", "model_conflict", "revision_conflict"}:
+            questions.append(
+                ask(
+                    error["code"],
+                    error["message"],
+                    "출처의 모델·버전·조건과 서술 범위를 확인해 주세요.",
+                    field=error.get("field", error.get("path", "")),
+                    source_ids=error.get("source_ids", []),
+                    choices=CORE_CONFLICT_CHOICES,
+                )
+            )
+        else:
+            errors.append(error)
+    warnings.extend(normalized["warnings"])
+    if not errors and not questions:
+        # Normalizable display strings, including supported composite fields, are
+        # rewritten by the shared renderer. Unreadable text and references stay.
+        for change in rewrite_normalizable(node, category):
+            params[change["param"]] = change["after"]
+        clean = normalized["normalized_record"]
+        node.add(
+            PARAMETER,
+            infobox_projection(
+                category,
+                clean["fields"],
+                clean["configurations"],
+                {k: v for k, v in params.items() if k != PARAMETER},
+                sources=_public_sources(clean, params),
+                skus=skus,
+                revisions=clean.get("revisions", []),
+                identity=identity,
+            ),
+        )
+    return record, errors, questions, warnings
+
+
+def _full_product_name(record):
+    return " ".join(
+        str(record[key])
+        for key in ("manufacturer", "model", "hardware_revision", "variant")
+        if record.get(key)
+    )
+
+
+def _resolve_title(title, record, snapshot, before, category, owner, decision):
+    from app.products.linking import current_infobox
+    from app.products.wiki_record import _json
+
+    params = current_infobox(str(before), CATEGORIES[category]["template"])
+    spec = _json(params.get(PARAMETER), {})
+    stored = record_store.get_product_record(record["product_id"], owner) if owner else None
+    result = page_identity.resolve(
+        title,
+        record,
+        page_exists=snapshot.exists,
+        params=params,
+        spec=spec if isinstance(spec, dict) else {},
+        bound_product_id=record["product_id"]
+        if stored and same_title(stored.get("wiki_title") or "", title)
+        else "",
+    )
+    if result["status"] == "unproven" and snapshot.exists and decision == KEEP_PAGE:
+        return {"status": "user_decision", "basis": result["basis"]}
+    return result
+
+
+def _title_question(title, record, snapshot, resolution):
+    product = _full_product_name(record)
+    keep = choice(
+        "기존 문서 유지",
+        f"'{title}' 문서를 그대로 두고 '{product}' 제품으로 연결한 뒤 다시 검증합니다. 사양 근거나 게시 승인은 아닙니다.",
+        KEEP_PAGE,
+        target=f"문서 '{title}'의 제품 식별",
+        revalidation_required=True,
+        separate_write_required=False,
+    )
+    rename = choice(
+        "제목 변경 검토",
+        f"'{product}'로 제목을 바꾸는 작업을 따로 검토합니다. 기존 링크와 리다이렉트에 영향이 있고, 이 후보는 게시하지 않습니다.",
+        "review_title_change",
+        target=f"문서 제목 '{title}'",
+        revalidation_required=True,
+        separate_write_required=True,
+    )
+    other = choice(
+        "다른 제품 지정",
+        "현재 후보를 게시하지 않고 제조사·모델·버전을 다시 지정해 새로 준비합니다.",
+        "change_target",
+        target="제조사·모델·버전",
+        revalidation_required=True,
+        separate_write_required=False,
+    )
+    return ask(
+        "target_identity_conflict",
+        f"문서 '{title}'와 후보 제품 '{product}'가 같은 제품인지 확인되지 않았습니다.",
+        f"'{title}' 문서에 '{product}' 내용을 작성할까요?",
+        choices=[keep, rename, other]
+        if snapshot.exists and resolution["status"] == "unproven"
+        else [rename, other],
+    )
+
+
+def _section_text(parsed, title):
+    return [
+        str(section)
+        for section in parsed.get_sections(include_lead=False, flat=True)
+        if section.filter_headings() and str(section.filter_headings()[0].title).strip() == title
+    ]
+
+
+def validate(
+    title,
+    text,
+    snapshot,
+    *,
+    product=None,
+    sources=None,
+    conflicts=None,
+    evidence_date=None,
+    image_selection=None,
+    owner="",
+    title_decision="",
+):
+    from app.images.photo_acquisition import reflect_empty_photo
+
+    mainspace(snapshot, title)
+    text = reflect_empty_photo(text or "", image_selection)
+    code = mwparserfromhell.parse(text)
+    before = mwparserfromhell.parse(snapshot.wikitext or "")
+    boxes, old_boxes = product_boxes(code), product_boxes(before)
+    errors, questions, warnings = [], [], []
+    if len(boxes) > 1:
+        questions.append(
+            ask(
+                "ambiguous_product_infobox",
+                "제품 인포박스가 여러 개입니다.",
+                "한 제품 문서인지 비교 문서인지 범위를 확인해 주세요.",
+                choices=[
+                    choice(
+                        "한 제품 문서",
+                        "인포박스 하나만 남긴 후보를 다시 검증합니다.",
+                        "single_product",
+                    ),
+                    choice(
+                        "비교·안내 문서",
+                        "제품 인포박스를 제거한 일반 문서로 다시 검증합니다.",
+                        "general_article",
+                    ),
+                ],
+            )
+        )
+    if (product or old_boxes) and not boxes:
+        errors.append(
+            issue("product_infobox_required", "제품 문서에는 해당 제품 인포박스가 필요합니다.")
+        )
+    if not boxes and any(
+        node.has("제조사") and node.has("이름") for node in code.filter_templates()
+    ):
+        questions.append(
+            ask(
+                "unrecognized_product_template",
+                "제품 틀의 범주를 확인할 수 없습니다.",
+                "지원되는 제품 인포박스와 범주를 선택해 주세요.",
+                choices=[
+                    choice(
+                        "지원되는 제품 범주를 지정",
+                        "해당 범주 인포박스로 다시 검증합니다.",
+                        "select_category",
+                    ),
+                    choice(
+                        "일반 안내 문서로 작성",
+                        "제품 틀 없이 본문 검증만 합니다.",
+                        "general_article",
+                    ),
+                ],
+            )
+        )
+    is_product = bool(boxes or old_boxes or product)
+    identity = product or {}
+    evidence, source_errors = _sources(
+        sources or [], identity if is_product and identity else None, evidence_date
+    )
+    errors.extend(source_errors)
+    if not is_product:
+        known_ids = {source["source_id"] for source in evidence}
+        for conflict in conflicts or []:
+            if (
+                not isinstance(conflict, dict)
+                or not isinstance(conflict.get("field"), str)
+                or not isinstance(conflict.get("details"), str)
+                or not isinstance(conflict.get("source_ids"), list)
+                or not conflict["source_ids"]
+                or any(
+                    not isinstance(sid, str) or sid not in known_ids
+                    for sid in conflict["source_ids"]
+                )
+            ):
+                errors.append(
+                    issue("invalid_conflict", "충돌 항목에 관련 필드와 실제 출처 ID를 연결하세요.")
+                )
+                continue
+            questions.append(
+                ask(
+                    "source_conflict",
+                    conflict["details"],
+                    "출처의 적용 조건과 서술 범위를 어떻게 구분할까요?",
+                    field=conflict["field"],
+                    source_ids=conflict["source_ids"],
+                    choices=CORE_CONFLICT_CHOICES,
+                )
+            )
+    record = identity_resolution = None
+    template = image_param = templatedata = None
+    if len(boxes) == 1:
+        node, category = boxes[0]
+        template = CATEGORIES[category]["template"]
+        templatedata = get_template_data(template)
+        image_param = find_representative_image_param(templatedata)
+        baseline = None
+        if len(old_boxes) == 1 and identity:
+            from app.products.wiki_record import _json, read
+
+            # Caller identity must not overwrite the evidence used to detect an ID conflict.
+            prior = read(snapshot, {"category": old_boxes[0][1]})
+            old_node = old_boxes[0][0]
+            old_spec = (
+                _json(str(old_node.get(PARAMETER).value), {}) if old_node.has(PARAMETER) else {}
+            )
+            old_identity = old_spec.get("identity") if isinstance(old_spec, dict) else None
+            if (
+                isinstance(old_identity, dict)
+                and old_identity.get("product_id")
+                and not prior["projection_valid"]
+            ):
+                errors.append(
+                    issue(
+                        "existing_product_identity_unverified",
+                        "현재 위키의 제품 ID가 포함된 정규화 사양을 확인할 수 없습니다. 원본을 검토하세요.",
+                        field="product_id",
+                    )
+                )
+            if (
+                isinstance(old_identity, dict)
+                and old_identity.get("product_id")
+                and old_boxes[0][1] != category
+            ):
+                errors.append(
+                    issue(
+                        "existing_product_identity_conflict",
+                        "기존 제품 ID가 있는 문서의 제품 범주를 바꾸지 말고 대상을 확인하세요.",
+                        field="category",
+                    )
+                )
+            if prior["projection_valid"] and old_boxes[0][1] == category:
+                baseline = prior["record"]
+                # Reconcile changed version sections instead of retaining stale hidden facts.
+                for version in baseline.get("revisions", []):
+                    from app.products.wiki_record import _json
+
+                    proposed = _json(
+                        str(node.get(PARAMETER).value) if node.has(PARAMETER) else "", {}
+                    )
+                    unchanged_facts = (
+                        not isinstance(proposed, dict)
+                        or proposed.get("revisions", baseline["revisions"]) == baseline["revisions"]
+                    )
+                    if (
+                        _section_text(code, version["name"])
+                        != _section_text(before, version["name"])
+                        and unchanged_facts
+                    ):
+                        errors.append(
+                            issue(
+                                "version_facts_need_reconciliation",
+                                "변경한 버전 본문과 인포박스 정규화 사양.revisions를 근거에 맞춰 함께 갱신한 뒤 재검증하세요.",
+                                field="section:" + version["name"],
+                            )
+                        )
+        record, e, q, w = _product(
+            code, node, category, identity, evidence, conflicts or [], baseline
+        )
+        errors.extend(e)
+        questions.extend(q)
+        warnings.extend(w)
+        size = axis_problem(
+            category, {str(p.name).strip(): str(p.value).strip() for p in node.params}
+        )
+        if size:
+            old_box = old_boxes[0][0] if len(old_boxes) == 1 else None
+            kept = (
+                old_box is not None
+                and old_box.has("크기")
+                and (str(old_box.get("크기").value).strip() == size["value"])
+            )
+            target = errors if size["kind"] == "fixed_axis" and not kept else warnings
+            target.append(issue("dimension_axis_invalid", size["message"], field="크기"))
+        if record and not page_identity.title_names_product(title, record):
+            identity_resolution = _resolve_title(
+                title, record, snapshot, before, category, owner, title_decision
+            )
+            if identity_resolution["status"] == "user_decision":
+                warnings.append(
+                    issue(
+                        "title_kept_by_user_decision",
+                        "사용자 판단으로 기존 문서 제목을 유지합니다. 사양 근거나 게시 승인은 아닙니다.",
+                    )
+                )
+            elif identity_resolution["status"] != "same_product":
+                questions.append(_title_question(title, record, snapshot, identity_resolution))
+    # Changed prose requires observed evidence or trusted user data. Unchanged old text is not reasserted.
+    prose = mwparserfromhell.parse(text or "")
+    for node in list(prose.filter_templates(recursive=False)):
+        prose.remove(node)
+    for section in prose.get_sections(include_lead=True, flat=True):
+        headings = section.filter_headings()
+        heading = str(headings[0].title).strip() if headings else ""
+        body = str(section).strip()
+        if (
+            not body
+            or body in snapshot.wikitext
+            or not section.strip_code().strip()
+            or heading in {"각주", "외부 링크", "같이 보기", "출처"}
+        ):
+            continue
+        ids = list(
+            dict.fromkeys(
+                _ids(evidence, "section:" + heading)
+                + _ids(evidence, "body")
+                + _cited(section, evidence)
+            )
+        )
+        if not ids:
+            errors.append(
+                issue(
+                    "body_evidence_required",
+                    "변경한 본문에 실제 자료 또는 사용자 제공 근거를 연결하세요.",
+                    field="section:" + heading,
+                )
+            )
+    if not text.strip():
+        errors.append(issue("empty_document", "빈 문서는 게시할 수 없습니다."))
+    structural = validate_draft(
+        str(code),
+        template_name=template,
+        image_param=image_param,
+        mode="edit" if snapshot.exists else "new",
+        base_wikitext=snapshot.wikitext,
+        templatedata=templatedata,
+        fields={str(p.name).strip(): str(p.value).strip() for p in boxes[0][0].params}
+        if boxes
+        else None,
+    )
+    errors.extend(structural["errors"])
+    warnings.extend(structural["warnings"])
+    # User decisions never certify a file. Existing files must be verified; uploaded files need provenance.
+    files = {
+        str(link.title).split(":", 1)[1].split("|", 1)[0].strip()
+        for link in code.filter_wikilinks()
+        if str(link.title).split(":", 1)[0].casefold() in {"file", "image", "파일", "그림"}
+        and ":" in str(link.title)
+    }
+    if boxes and image_param and boxes[0][0].has(image_param):
+        name = str(boxes[0][0].get(image_param).value).strip()
+        if name:
+            files.add(name)
+    for name in files:
+        checked = verify_wiki_file(name)
+        if checked.get("status") != "verified":
+            errors.append(
+                issue("image_not_verified", "파일을 확인하거나 후보에서 제외하세요.", field=name)
+            )
+        with db.connect() as conn:
+            pending = conn.execute(
+                "SELECT 1 FROM image_candidates WHERE wiki_filename=? AND provenance_status!='written'",
+                (name,),
+            ).fetchone()
+        if pending:
+            errors.append(
+                issue(
+                    "image_provenance_required",
+                    "외부 이미지의 권리·출처 기록을 먼저 완료하세요.",
+                    field=name,
+                )
+            )
+    candidate_text = str(code).strip()
+    fingerprint = hashing.digest(
+        {
+            "title": title,
+            "text": candidate_text,
+            "sources": sources or [],
+            "conflicts": conflicts or [],
+            "product": product,
+            "base_revision_id": snapshot.revision_id,
+            "policy": EDITORIAL_POLICY_VERSION,
+            "schema": PRODUCT_SCHEMA_VERSION,
+            "image_selection": image_selection or {"filename": "", "evidence_digest": ""},
+            **({"title_decision": title_decision} if title_decision else {}),
+        }
+    )
+    return dict(
+        outcome="needs_user_input" if questions else "needs_revision" if errors else "ready",
+        ready=not errors and not questions,
+        published=False,
+        saved=False,
+        page_title=title,
+        content_hash=content_hash(candidate_text),
+        candidate_hash=fingerprint,
+        base_revision_id=snapshot.revision_id,
+        wikitext=candidate_text,
+        product_id=record["product_id"] if record else None,
+        identity_resolution=identity_resolution,
+        errors=errors,
+        questions=questions,
+        warnings=warnings,
+        policy_version=EDITORIAL_POLICY_VERSION,
+        schema_version=PRODUCT_SCHEMA_VERSION,
+        verification={
+            "format": "server_verified" if not errors else "failed",
+            "claims": "client_reviewed",
+            "server_source_verified": False,
+        },
+        diff="\n".join(
+            difflib.unified_diff(snapshot.wikitext.splitlines(), candidate_text.splitlines())
+        )[:20000],
+    )

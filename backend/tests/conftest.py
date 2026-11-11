@@ -63,7 +63,7 @@ def block_network(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_existing_product_page(monkeypatch):
     """New document preparation searches the wiki; tests opt in to a match."""
-    from app.plugin import document_pipeline
+    from app.documents import pipeline as document_pipeline
 
     monkeypatch.setattr(
         document_pipeline,

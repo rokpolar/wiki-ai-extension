@@ -1,6 +1,7 @@
 """Create private test drafts through the internal saving service."""
 
-from app.plugin import draft_saving, tools
+from app.drafts import saving as draft_saving
+from app.mcp_server import context as tools
 
 
 def save_private_draft(**kwargs):

@@ -9,12 +9,9 @@ import json
 import sqlite3
 from pathlib import Path
 
+import app.products.records as record_store
+from app.images.photo_acquisition import canonical_manifest, plan_revisions, scope_candidate_rows
 from app.integrations.mediawiki.errors import MediaWikiNotConfigured
-from app.plugin.photo_acquisition import (
-    canonical_manifest,
-    plan_revisions,
-    scope_candidate_rows,
-)
 from app.storage.db import open_sqlite
 
 
@@ -53,9 +50,7 @@ def _product_id(spec, *, owner="", title=""):
         str(identity.get("model") or ""),
     )
     if owner and title:
-        from app.plugin import store
-
-        found = store.product_ids_for_title(title, owner)
+        found = record_store.product_ids_for_title(title, owner)
         if len(found) > 1 or (found and generated and found[0] != generated):
             return None
         if len(found) == 1:
@@ -134,7 +129,7 @@ def _execution_context(claimed_account="", claimed_wiki=""):
         return None
     username, cookies = session
     from app.core.errors import ApiError
-    from app.plugin.principal import resolve
+    from app.integrations.mediawiki.identity import resolve
 
     try:
         principal = resolve(username, cookies)
@@ -205,10 +200,10 @@ def _product_id_for_page(spec, *, owner="", title=""):
 
 
 def _live_reader(context=None):
+    from app.core.hashing import content_hash
+    from app.images.photo_acquisition import photo_value
     from app.integrations.mediawiki.api import WikiApi
     from app.integrations.mediawiki.revisions import get_page_snapshot
-    from app.plugin.drafts import content_hash
-    from app.plugin.photo_acquisition import photo_value
 
     api = WikiApi(timeout=20)
 
@@ -325,9 +320,9 @@ def _rights(cookies):
 
 
 def _apply_reader(context):
+    from app.core.hashing import content_hash
+    from app.images.photo_acquisition import photo_value
     from app.integrations.mediawiki.revisions import get_page_snapshot
-    from app.plugin.drafts import content_hash
-    from app.plugin.photo_acquisition import photo_value
 
     def read_latest(page_id, title):
         snapshot = get_page_snapshot(title, wiki_cookies=context["cookies"])
@@ -386,7 +381,7 @@ def _apply_writer(cookies, username):
 
 
 def _apply_file_lookup(cookies):
-    from app.plugin.photo_acquisition import default_file_lookup
+    from app.images.photo_acquisition import default_file_lookup
 
     def lookup(filename):
         return default_file_lookup(filename)
@@ -409,7 +404,7 @@ def _apply_renderer(cookies):
 def _apply_uploader(username, cookies):
     from types import SimpleNamespace
 
-    from app.plugin.photo_acquisition import default_uploader
+    from app.images.photo_acquisition import default_uploader
 
     session = SimpleNamespace(username=username, wiki_cookies=cookies)
 
@@ -504,7 +499,7 @@ def main(argv=None):
         _refuse_apply(args, "connection_or_permission_missing")
     if not {"edit", "upload"} <= rights:
         _refuse_apply(args, "edit_or_upload_permission_missing")
-    from app.plugin.photo_acquisition import apply_manifest
+    from app.images.photo_acquisition import apply_manifest
 
     report = apply_manifest(
         manifest,

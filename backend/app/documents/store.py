@@ -1,0 +1,407 @@
+"""Private execution records, never review drafts. Transactions do not include network I/O."""
+
+import json
+import time
+
+import app.core.hashing as hashing
+import app.storage.db as db
+import app.storage.requests as requests_store
+from app.core.titles import title_key as title_key
+from app.publication.targets import claim_target, release_target
+from app.storage.db import transaction
+from app.storage.schema import initialize_group
+
+
+def initialize(conn):
+    initialize_group(conn, "documents")
+
+
+def preparation(principal, preparation_id):
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
+            (preparation_id, principal.account_id, principal.wiki_id),
+        ).fetchone()
+    if not row:
+        raise PermissionError("document_preparation_not_owned")
+    return json.loads(row[0])
+
+
+def has_preparation(principal, run_key, page_title):
+    with db.connect() as conn:
+        return bool(
+            conn.execute(
+                "SELECT 1 FROM document_preparations WHERE account_id=? AND wiki_id=? "
+                "AND run_key=? AND title_key=?",
+                (principal.account_id, principal.wiki_id, run_key, title_key(page_title)),
+            ).fetchone()
+        )
+
+
+def save_preparation(principal, payload):
+    with db.connect() as conn:
+        with transaction(conn):
+            contract = conn.execute(
+                "SELECT payload_json FROM document_preparations WHERE account_id=? AND wiki_id=? AND run_key=? LIMIT 1",
+                (principal.account_id, principal.wiki_id, payload["run_key"]),
+            ).fetchone()
+            if contract:
+                old = json.loads(contract[0])
+                if old["publication_intent"] != payload["publication_intent"]:
+                    raise ValueError("immutable_execution_contract")
+            conn.execute(
+                "INSERT OR IGNORE INTO document_preparations VALUES (?,?,?,?,?,?)",
+                (
+                    payload["preparation_id"],
+                    principal.account_id,
+                    principal.wiki_id,
+                    payload["run_key"],
+                    title_key(payload["page_title"]),
+                    json.dumps(payload),
+                ),
+            )
+            saved = json.loads(
+                conn.execute(
+                    "SELECT payload_json FROM document_preparations WHERE account_id=? AND wiki_id=? AND run_key=? AND title_key=?",
+                    (
+                        principal.account_id,
+                        principal.wiki_id,
+                        payload["run_key"],
+                        title_key(payload["page_title"]),
+                    ),
+                ).fetchone()[0]
+            )
+            if (saved["publication_intent"], saved["product"]) != (
+                payload["publication_intent"],
+                payload["product"],
+            ):
+                raise ValueError("immutable_execution_contract")
+    return saved
+
+
+def attach_image_job(principal, preparation_id, job_id):
+    """Fill a missing image job on an existing preparation without changing its contract."""
+    with db.connect() as conn:
+        with transaction(conn):
+            row = conn.execute(
+                "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
+                (preparation_id, principal.account_id, principal.wiki_id),
+            ).fetchone()
+            if not row:
+                raise PermissionError("document_preparation_not_owned")
+            payload = json.loads(row[0])
+            if payload.get("image_job_id"):
+                return payload
+            payload["image_job_id"] = job_id
+            conn.execute(
+                "UPDATE document_preparations SET payload_json=? WHERE preparation_id=?",
+                (json.dumps(payload), preparation_id),
+            )
+    return payload
+
+
+QUESTION_OPEN = "open"
+QUESTION_DECLINED = "declined"
+QUESTION_REDIRECTED = "redirected"
+_REDIRECTS = {"change_target", "review_title_change"}
+_QUESTION_FIELDS = ("code", "field", "message", "question", "choices", "issue_id")
+
+
+def _update_preparation(principal, preparation_id, change):
+    with db.connect() as conn:
+        with transaction(conn):
+            row = conn.execute(
+                "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
+                (preparation_id, principal.account_id, principal.wiki_id),
+            ).fetchone()
+            if not row:
+                raise PermissionError("document_preparation_not_owned")
+            payload = json.loads(row[0])
+            before = json.dumps(payload.get("question_state"), sort_keys=True)
+            change(payload)
+            if json.dumps(payload.get("question_state"), sort_keys=True) != before:
+                conn.execute(
+                    "UPDATE document_preparations SET payload_json=? WHERE preparation_id=?",
+                    (json.dumps(payload), preparation_id),
+                )
+    return payload
+
+
+def record_questions(principal, preparation_id, questions, candidate_hash, base_revision_id):
+    """Keep raised questions on the preparation. Text, drafts and locks are not stored.
+
+    The same issue_id updates one entry, and an issue the candidate no longer
+    raises becomes resolved. A declined or redirected question keeps that status.
+    """
+    raised = {question["issue_id"]: question for question in questions}
+
+    def change(payload):
+        state = payload.get("question_state")
+        if state is None:
+            if not raised:
+                return
+            state = payload["question_state"] = {}
+        now = time.time()
+        for issue_id, question in raised.items():
+            entry = state.get(issue_id)
+            if entry is None:
+                entry = state[issue_id] = {"status": QUESTION_OPEN, "first_seen": now}
+            elif entry["status"] == "resolved":
+                entry["status"] = QUESTION_OPEN
+            entry.update(
+                {name: question.get(name) for name in _QUESTION_FIELDS},
+                candidate_hash=candidate_hash,
+                base_revision_id=base_revision_id,
+            )
+        for issue_id, entry in state.items():
+            if issue_id not in raised and entry["status"] == QUESTION_OPEN:
+                entry.update(status="resolved", resolved_at=now)
+
+    return _update_preparation(principal, preparation_id, change)
+
+
+def record_answers(principal, preparation_id, answers):
+    """Store a choice for a question this preparation really raised."""
+
+    def change(payload):
+        state = payload.get("question_state") or {}
+        for answer in answers:
+            entry = state.get(answer.get("issue_id"))
+            effect = answer.get("effect")
+            if not entry or effect not in {c["effect"] for c in entry.get("choices") or []}:
+                raise ValueError("invalid_question_answer")
+            entry["answer"] = {"effect": effect, "text": str(answer.get("answer") or "")[:500]}
+            entry["answered_at"] = time.time()
+            if effect in _REDIRECTS:
+                entry["status"] = QUESTION_REDIRECTED
+
+    return _update_preparation(principal, preparation_id, change)
+
+
+def decline_questions(principal, preparation_id, issue_ids, action):
+    def change(payload):
+        state = payload.get("question_state") or {}
+        for issue_id in issue_ids:
+            if issue_id in state:
+                state[issue_id].update(status=QUESTION_DECLINED, declined_action=action)
+
+    return _update_preparation(principal, preparation_id, change)
+
+
+def _pending(payload):
+    return [
+        {
+            "preparation_id": payload["preparation_id"],
+            "page_title": payload["page_title"],
+            "base_revision_id": entry.get("base_revision_id"),
+            "candidate_hash": entry.get("candidate_hash"),
+            **{name: entry.get(name) for name in ("issue_id", "code", "question", "choices")},
+        }
+        for entry in (payload.get("question_state") or {}).values()
+        if entry["status"] == QUESTION_OPEN
+    ]
+
+
+def run_payloads(principal, run_key):
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT payload_json FROM document_preparations WHERE account_id=? AND wiki_id=? AND run_key=? ORDER BY rowid",
+            (principal.account_id, principal.wiki_id, run_key),
+        ).fetchall()
+    return [json.loads(row[0]) for row in rows]
+
+
+def open_questions(principal, run_key):
+    """Newest preparation wins when a revision conflict made a second one for a title."""
+    newest = {}
+    for payload in run_payloads(principal, run_key):
+        newest[title_key(payload["page_title"])] = _pending(payload)
+    return [item for items in newest.values() for item in items]
+
+
+def latest_submission(preparation_id):
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT state,result_json FROM document_submissions WHERE preparation_id=? ORDER BY updated_at",
+            (preparation_id,),
+        ).fetchall()
+    published = [row for row in rows if row["state"] == "published"]
+    row = published[-1] if published else rows[-1] if rows else None
+    return dict(row) if row else None
+
+
+def submission(preparation_id, key):
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM document_submissions WHERE preparation_id=? AND request_key=?",
+            (preparation_id, key),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def register(prepared, key, payload):
+    fingerprint = hashing.digest(payload)
+    with db.connect() as conn:
+        with transaction(conn):
+            previous = conn.execute(
+                "SELECT * FROM document_submissions WHERE preparation_id=? AND request_key=?",
+                (prepared["preparation_id"], key),
+            ).fetchone()
+            if previous:
+                if previous["fingerprint"] != fingerprint:
+                    raise ValueError("idempotency_conflict")
+                return dict(previous)
+            # A changed payload cannot leapfrog an uncertain write, including another preparation.
+            busy = conn.execute(
+                "SELECT s.submission_id FROM document_submissions s JOIN document_preparations p "
+                "ON p.preparation_id=s.preparation_id WHERE p.wiki_id=? AND p.title_key=? "
+                "AND s.state IN ('publishing','uncertain') LIMIT 1",
+                (prepared["wiki_id"], title_key(prepared["page_title"])),
+            ).fetchone()
+            if busy:
+                raise ValueError("previous_submission_unresolved")
+            subject = requests_store.new_id("sub")
+            conn.execute(
+                "INSERT INTO document_submissions VALUES (?,?,?,?,?,'pending',NULL,NULL,?)",
+                (
+                    subject,
+                    prepared["preparation_id"],
+                    key,
+                    fingerprint,
+                    json.dumps(payload),
+                    time.time(),
+                ),
+            )
+    return submission(prepared["preparation_id"], key)
+
+
+def finish(row, result, state):
+    with db.connect() as conn:
+        with transaction(conn):
+            changed = conn.execute(
+                "UPDATE document_submissions SET state=?,result_json=?,updated_at=? "
+                "WHERE submission_id=? AND state=? AND attempt_json IS ?",
+                (
+                    state,
+                    json.dumps(result),
+                    time.time(),
+                    row["submission_id"],
+                    row["state"],
+                    row.get("attempt_json"),
+                ),
+            )
+            if changed.rowcount and state not in {"publishing", "uncertain"}:
+                release_target(conn, row["submission_id"])
+            if not changed.rowcount:
+                current = conn.execute(
+                    "SELECT * FROM document_submissions WHERE submission_id=?",
+                    (row["submission_id"],),
+                ).fetchone()
+                if current["result_json"]:
+                    return json.loads(current["result_json"])
+                return dict(
+                    outcome=current["state"],
+                    published=current["state"] == "published",
+                    submission_id=row["submission_id"],
+                    next_action="Recover the SAME submission; a newer attempt owns its state.",
+                )
+    return result
+
+
+def claim(prepared, row, candidate, principal):
+    now = time.time()
+    with db.connect() as conn:
+        with transaction(conn):
+            current = conn.execute(
+                "SELECT * FROM document_submissions WHERE submission_id=?", (row["submission_id"],)
+            ).fetchone()
+            if current["state"] == "published":
+                return None
+            if current["state"] != "pending":
+                return None
+            if current["attempt_json"]:
+                return (
+                    None  # Recover an existing attempt before deciding whether it can be retried.
+                )
+            claim_target(conn, principal.wiki_id, prepared["page_title"], row["submission_id"])
+            bound = {
+                **principal.profile(),
+                "subject_id": row["submission_id"],
+                "page_title": prepared["page_title"],
+                "mode": prepared["page_mode"],
+                "base_revision_id": prepared["base_revision_id"],
+                "content_hash": candidate["content_hash"],
+                "candidate_hash": candidate["candidate_hash"],
+            }
+            attempt = dict(
+                attempt_id=requests_store.new_id("pat"),
+                binding_json=json.dumps(bound),
+                created_at=now,
+                submitted_at=now,
+                approval_channel="host_action",
+            )
+            payload = json.loads(current["payload_json"])
+            payload["_candidate"] = candidate
+            conn.execute(
+                "UPDATE document_submissions SET state='publishing',attempt_json=?,payload_json=?,updated_at=? WHERE submission_id=?",
+                (json.dumps(attempt), json.dumps(payload), now, row["submission_id"]),
+            )
+    return attempt
+
+
+def retry(prepared, row):
+    from app.core.config import settings
+
+    now = time.time()
+    with db.connect() as conn:
+        with transaction(conn):
+            current = conn.execute(
+                "SELECT * FROM document_submissions WHERE submission_id=?", (row["submission_id"],)
+            ).fetchone()
+            attempt = json.loads(current["attempt_json"])
+            wait = (
+                settings.PLUGIN_PUBLISH_LEASE_SEC
+                if current["state"] == "publishing"
+                else settings.PLUGIN_PUBLISH_RETRY_GRACE_SEC
+            )
+            if (
+                current["state"] not in {"publishing", "uncertain"}
+                or current["updated_at"] > now - wait
+            ):
+                return None
+            claim_target(conn, prepared["wiki_id"], prepared["page_title"], row["submission_id"])
+            attempt["submitted_at"] = now
+            conn.execute(
+                "UPDATE document_submissions SET state='publishing',attempt_json=?,updated_at=? WHERE submission_id=?",
+                (json.dumps(attempt), now, row["submission_id"]),
+            )
+    return attempt
+
+
+def confirm(prepared, row, candidate, snapshot, result):
+    if type(snapshot.revision_id) is not int or snapshot.revision_id <= 0:
+        raise ValueError("publication_unconfirmed")
+    with db.connect() as conn:
+        with transaction(conn):
+            conn.execute(
+                "INSERT OR IGNORE INTO document_publications VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    row["submission_id"],
+                    prepared["owner"],
+                    prepared["account_id"],
+                    prepared["wiki_id"],
+                    candidate.get("product_id"),
+                    snapshot.page_title,
+                    candidate["content_hash"],
+                    snapshot.revision_id,
+                    snapshot.url,
+                    time.time(),
+                    json.dumps(result),
+                ),
+            )
+            conn.execute(
+                "UPDATE document_submissions SET state='published',result_json=?,updated_at=? WHERE submission_id=?",
+                (json.dumps(result), time.time(), row["submission_id"]),
+            )
+            release_target(conn, row["submission_id"])
+    return result

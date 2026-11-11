@@ -24,11 +24,11 @@ A는 main을 대상으로 하며 B→C→D→E→F 순서로 앞선 브랜치를
 자동 승인은 차단했다. 실제 외부 후보 업로드는 현재 관리자 승인·모델·권리·바이트
 검사가 모두 필요하다. 계정 미연결 후보는 업로드 대상으로 자동 귀속하지 않는다.
 
-주요 구현 파일은 `backend/app/plugin/photo_extract.py`, `image_sources.py`,
+주요 구현 파일은 `backend/app/images/extract.py`, `image_sources.py`,
 `image_evaluation.py`, `image_authority.py`, `commons_metadata.py`,
 `image_job_runtime.py`, `image_management.py`, `image_management_tools.py`,
 `image_upload_receipts.py`, 기존 `photo_acquisition.py`, `images.py`,
-`document_tools.py`, `store.py` 및 `backend/app/content/image_check.py`다.
+`document_tools.py`, `store.py` 및 `backend/app/wikitext/image_check.py`다.
 DB 초기화는 `backend/app/storage/pipeline.py`, 설정은 `backend/app/core/config.py`,
 운영 명령은 `backend/app/cli/image_jobs.py`, `image_candidates_migrate.py`에 있다.
 전체 변경 파일은 각 PR의 Files changed에서 독립적으로 확인할 수 있다.

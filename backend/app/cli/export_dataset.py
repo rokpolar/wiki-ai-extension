@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from app.collection.dataset import export_jsonl, export_xlsx, status
+from app.dataset.dataset import export_jsonl, export_xlsx, status
 
 
 def main():

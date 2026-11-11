@@ -28,7 +28,11 @@ def main() -> int:
         added = sorted(set(new) - set(old))
         removed = sorted(set(old) - set(new))
         modified = sorted(name for name in set(old) & set(new) if old[name] != new[name])
-        for label, names in (("added", added), ("removed", removed), ("changed", modified)):
+        for label, names in (
+            ("added", added),
+            ("removed", removed),
+            ("changed", modified),
+        ):
             if names:
                 changed = True
                 print(f"{filename}: {label}: {', '.join(names)}")

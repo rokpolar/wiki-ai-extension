@@ -9,6 +9,7 @@ from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import draft_management, draft_review, publication_store, store
 from app.plugin.drafts import content_hash
 from app.services.auth import COOKIE_NAME
+from tests.storage_fixtures import seed_record
 from tests.test_draft_publication import PRINCIPAL, approved, prepared
 
 
@@ -226,9 +227,7 @@ def test_edit_preserves_linked_record_sources_and_rejects_record_conflict(review
     record = case_record()
     record.update(product_id="case:formd:t1v21", manufacturer="FormD", model="T1 V2.1")
     record["sources"][0]["applies_to"]["model"] = record["model"]
-    saved = store.save_product_record(
-        "alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None
-    )
+    saved = seed_record("alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None)
     with store.connect() as conn:
         conn.execute(
             "INSERT INTO draft_products VALUES (?,?,?,?)",

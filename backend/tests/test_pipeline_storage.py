@@ -1,53 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
-
-import pytest
 
 from app.plugin import store
 from app.products.record import normalize_record
-from tests.test_record_contract import case_record
+from tests.storage_fixtures import seed_record
 
 
-def save(record, **kwargs):
-    return store.save_product_record(
-        "alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None, **kwargs
-    )
-
-
-def test_record_requires_comparison_preserves_history_and_retries_without_overwrite():
-    record = normalize_record(case_record())["normalized_record"]
-    first = save(record, idempotency_key="first")
-    newer = deepcopy(record)
-    newer["fields"]["volume"]["value"] = 12
-    assert not save(newer)["saved"]
-    updated = save(newer, expected_record_hash=first["record_hash"], idempotency_key="second")
-    assert updated["saved"]
-    assert len(store.record_history(record["product_id"], "alice")) == 2
-    retry = save(record, idempotency_key="first")
-    assert retry["already"] and retry["superseded"]
-    assert (
-        store.get_product_record(record["product_id"], "alice")["record"]["fields"]["volume"][
-            "value"
-        ]
-        == 12
-    )
-    with pytest.raises(ValueError, match="idempotency_conflict"):
-        save(newer, idempotency_key="first")
-    assert store.get_product_record(record["product_id"], "bob") is None
-
-
-def test_two_writers_cannot_overwrite_each_other():
-    record = case_record()
-    first = save(record)
-
-    def writer(number):
-        changed = deepcopy(record)
-        changed["fields"]["volume"]["value"] = number
-        return save(changed, expected_record_hash=first["record_hash"])
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(writer, [12, 13]))
-    assert sum(r["saved"] for r in results) == 1
+def save(record):
+    return seed_record("alice", record, wiki_title=None, wiki_revision_id=None, infobox_hash=None)
 
 
 def test_open_reader_does_not_serialize_other_reads_or_writer_commits():

@@ -23,6 +23,7 @@ from app.products.record import normalize_record
 from app.products.schema import schema_document
 from tests.draft_helpers import save_private_draft
 from tests.product_helpers import frozen_record
+from tests.storage_fixtures import seed_record
 from tests.test_draft_publication import PRINCIPAL
 from tests.test_policy_drafts import _draft_env, _fn, _Wiki
 
@@ -106,42 +107,6 @@ def test_revision_specific_sources_cannot_leak_into_other_versions_or_common_fie
     record = family_record()
     record["fields"]["volume"] = deepcopy(record["revisions"][0]["fields"]["volume"])
     assert any(e["code"] == "revision_conflict" for e in normalize_record(record)["errors"])
-
-
-def test_existing_single_version_expands_to_family_without_losing_history():
-    family = family_record()
-    original = {
-        **family,
-        "hardware_revision": "V1",
-        "revisions": [],
-        "fields": family["revisions"][0]["fields"],
-    }
-    links = {"wiki_title": None, "wiki_revision_id": None, "infobox_hash": None}
-    saved = store.save_product_record(
-        "alice", normalize_record(original)["normalized_record"], **links
-    )
-    first_hash = saved["record_hash"]
-    result = store.save_product_record(
-        "alice",
-        normalize_record(family)["normalized_record"],
-        expected_record_hash=first_hash,
-        **links,
-    )
-    assert result["saved"] and result["record_hash"] != first_hash
-    with store.connect() as conn:
-        assert (
-            conn.execute(
-                "SELECT COUNT(*) FROM product_record_history WHERE owner='alice'"
-            ).fetchone()[0]
-            == 2
-        )
-    other = {**family, "model": "Another model"}
-    assert (
-        store.save_product_record(
-            "alice", other, expected_record_hash=result["record_hash"], **links
-        )["error_code"]
-        == "product_identity_conflict"
-    )
 
 
 def test_inch_conversion_is_arithmetic_and_keeps_original_source():
@@ -304,9 +269,7 @@ def test_authorized_existing_document_is_replaced_and_published_without_a_dialog
 def test_family_versions_complete_and_publish_on_the_general_model_page(monkeypatch):
     wiki, _, old, _ = edit_env(monkeypatch)
     record = family_record()
-    saved = frozen_record(
-        record=record, wiki_title=wiki.page.page_title, expected_record_hash=old["record_hash"]
-    )
+    saved = frozen_record(record=record, wiki_title=wiki.page.page_title)
     assert saved["saved"], saved
     evidence = [
         {
@@ -409,13 +372,12 @@ def test_auto_publish_revalidates_a_conflicting_stored_record(monkeypatch):
         }
     ]
     # A legacy/imported Record may bypass the public save validator. Publishing must not.
-    raw = store.save_product_record(
+    raw = seed_record(
         "alice",
         record,
         wiki_title=wiki.page.page_title,
         wiki_revision_id=10,
         infobox_hash=None,
-        expected_record_hash=saved["record_hash"],
     )
     bad = drafts.build_and_validate(
         owner="alice",

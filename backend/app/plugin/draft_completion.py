@@ -109,7 +109,7 @@ def complete(
             "error_code": "record_needs_review",
             "validation": normalized,
             "last_successful_step": "draft_saved",
-            "next_actions": ["check_product_record"],
+            "next_actions": ["get_product_draft_status", "prepare_document"],
         }
     preview = draft_service.preview(draft, wiki_cookies=wiki_cookies)
     revision_errors = revision_document_errors(draft["wikitext"], stored["record"], normalized)

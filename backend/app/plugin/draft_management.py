@@ -110,7 +110,7 @@ def readiness(
             return {
                 **base,
                 "error_code": "record_comparison_required",
-                "next_action": "check_product_record",
+                "next_action": "open management_url to review the frozen Record; use prepare_document for changes",
             }
         if record["record_hash"] != link["record_hash"]:
             return {
@@ -118,20 +118,20 @@ def readiness(
                 "stale": True,
                 "stale_reason": "record_changed",
                 "error_code": "record_version_conflict",
-                "next_action": "check_product_record",
+                "next_action": "open management_url to review the frozen Record; use prepare_document for changes",
             }
         normalized = normalize_record(record["record"])
         if not normalized["ok"]:
             return {
                 **base,
                 "error_code": "record_needs_review",
-                "next_action": "check_product_record",
+                "next_action": "open management_url to review the frozen Record; use prepare_document for changes",
             }
         if not matches_record_identity(draft["wikitext"], record["record"], normalized):
             return {
                 **base,
                 "error_code": "product_draft_identity_conflict",
-                "next_action": "save_wiki_draft",
+                "next_action": "open management_url to edit and revalidate the draft",
             }
         revision_errors = revision_document_errors(draft["wikitext"], record["record"], normalized)
         if revision_errors:
@@ -139,7 +139,7 @@ def readiness(
                 **base,
                 "error_code": revision_errors[0]["code"],
                 "validation_errors": revision_errors,
-                "next_action": "save_wiki_draft",
+                "next_action": "open management_url to edit and revalidate the draft",
             }
     # Current revision, Record and structural validation above are the publication
     # checks. A separate client-written review/completion is optional audit metadata.

@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import identity_aliases, identity_migration, store, workflow
 from app.plugin.principal import DraftPrincipal
+from tests.storage_fixtures import seed_record
 from tests.test_record_contract import case_record
 
 
@@ -26,7 +27,7 @@ def sample(model="SG13", number=1):
 def setup_case(model="SG13", number=1, *, owner="alice"):
     record = sample(model, number)
     title = f"SilverStone {model}"
-    saved = store.save_product_record(
+    saved = seed_record(
         owner, record, wiki_title=title, wiki_revision_id=70 + number, infobox_hash=None
     )
     assert saved["saved"]
@@ -110,16 +111,8 @@ def test_legacy_write_rejected_and_idempotent_migration():
     mapping, review = setup_case()
     execute(mapping, review)
     assert execute(mapping, review)["already"]
-    record = deepcopy(review["merged_record"])
-    record["product_id"] = mapping["existing_record_id"]
-    saved = store.save_product_record(
-        "alice",
-        record,
-        wiki_title="SilverStone SG13",
-        wiki_revision_id=71,
-        infobox_hash=None,
-    )
-    assert saved["error_code"] == "legacy_product_id_read_only"
+    with pytest.raises(ValueError, match="legacy_product_id_read_only"):
+        store.save_draft({"owner": "alice"}, product_id=mapping["existing_record_id"])
     with store.connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM product_identity_aliases").fetchone()[0] == 1
 

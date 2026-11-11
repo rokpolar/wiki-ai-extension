@@ -45,3 +45,11 @@ python -m app.cli.request_report --since 2026-11-05T00:47 --until 2026-11-05T00:
 ```bash
 python -m app.cli.audit_wiki_pages --output /tmp/audit.json --markdown /tmp/audit.md
 ```
+
+### 가입 승인 전용 계정
+
+`mediawiki-registration-approver.php`를 위키의 비공개 설정 디렉터리에 설치하고 `LocalSettings.php`에서 불러옵니다. 전용 서비스 계정에는 `registration-approver` 그룹만 부여하고, 봇 비밀번호에는 `sffwiki-approve-pending` grant만 선택합니다. 이 계정은 `pending` 그룹을 제거할 수 있으며 그룹 추가·문서 편집·업로드·관리자 작업은 할 수 없습니다.
+
+봇 비밀번호를 root 전용 운영 `.env`의 `MW_APPROVAL_USERNAME`(`계정명@앱이름`)과 `MW_APPROVAL_PASSWORD`에 등록합니다. 실제 승인 전에는 격리 위키에서 `pending` 제거 성공, 다른 그룹 추가·제거 거부, 문서 편집 거부를 확인하고 운영 봇의 로그인·권한을 읽기 전용으로 점검합니다.
+
+실제 승인은 `AUTO_APPROVAL_ENABLED=true`, `AUTO_APPROVAL_DRY_RUN=false`로 설정합니다. 운영 관리 설정의 `AUTO_APPROVAL_ENABLED`도 `true`로 맞추고 `docker compose --profile registration up -d --no-deps registration_worker beat`로 시작합니다. Beat의 `registration-tick` 전송과 worker의 task 완료를 확인합니다. 중단할 때는 두 서비스를 멈추고 활성화 설정을 `false`로 되돌립니다. 봇 비밀번호와 계정 비밀번호는 저장소에 넣지 않습니다.

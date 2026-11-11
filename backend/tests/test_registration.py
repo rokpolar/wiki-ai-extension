@@ -334,7 +334,8 @@ class StubApi:
         self.did_remove = False
 
     def token(self, token_type):
-        return "token"
+        assert token_type in {"login", "userrights"}
+        return token_type + "-token"
 
     def get(self, **params):
         if params.get("list") == "users":
@@ -344,8 +345,10 @@ class StubApi:
 
     def post(self, **params):
         if params.get("action") == "login":
+            assert params["lgtoken"] == "login-token"
             return {"login": {"result": "Success"}}
         if params.get("action") == "userrights":
+            assert params["token"] == "userrights-token"
             self.did_remove = bool(self.removed)
             return {"userrights": {"removed": self.removed}}
         raise AssertionError(params)

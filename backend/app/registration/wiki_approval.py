@@ -99,7 +99,7 @@ class WikiApprovalClient:
         if PENDING_GROUP not in groups:
             raise WikiApprovalError(f"{canonical} 계정이 pending 그룹에 없습니다.")
         try:
-            token = self.api.token("csrf")
+            token = self.api.token("userrights")
         except WikiApiError as exc:
             raise WikiApprovalError(str(exc)) from exc
         result = self._call(

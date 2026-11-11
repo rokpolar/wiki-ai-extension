@@ -10,6 +10,7 @@ import argparse
 import json
 
 from app.plugin.photo_acquisition import append_event, ensure
+from app.storage.db import transaction
 from app.storage.pipeline import connect
 
 
@@ -66,27 +67,27 @@ def plan(conn):
 def repair(*, apply=False):
     with connect() as conn:
         ensure(conn)
-        conn.execute("BEGIN IMMEDIATE")
-        actions = plan(conn)
-        for action in actions:
-            if apply and not action["hold"]:
-                row = conn.execute(
-                    "SELECT * FROM image_jobs WHERE job_id=?", (action["job_id"],)
-                ).fetchone()
-                conn.execute(
-                    "UPDATE image_jobs SET merged_into=? WHERE job_id=?",
-                    (action["merge_into"], action["job_id"]),
-                )
-                append_event(
-                    conn,
-                    source_ref=f"merge:{action['job_id']}",
-                    kind="job_merged",
-                    owner=row["owner"],
-                    job_id=action["job_id"],
-                    account_id=row["account_id"],
-                    wiki_id=row["wiki_id"],
-                    payload={"merged_into": action["merge_into"]},
-                )
+        with transaction(conn):
+            actions = plan(conn)
+            for action in actions:
+                if apply and not action["hold"]:
+                    row = conn.execute(
+                        "SELECT * FROM image_jobs WHERE job_id=?", (action["job_id"],)
+                    ).fetchone()
+                    conn.execute(
+                        "UPDATE image_jobs SET merged_into=? WHERE job_id=?",
+                        (action["merge_into"], action["job_id"]),
+                    )
+                    append_event(
+                        conn,
+                        source_ref=f"merge:{action['job_id']}",
+                        kind="job_merged",
+                        owner=row["owner"],
+                        job_id=action["job_id"],
+                        account_id=row["account_id"],
+                        wiki_id=row["wiki_id"],
+                        payload={"merged_into": action["merge_into"]},
+                    )
     return {"applied": apply, "actions": actions}
 
 

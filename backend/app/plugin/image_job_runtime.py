@@ -9,7 +9,9 @@ from contextvars import ContextVar
 
 from app.core.config import settings
 from app.core.hashing import sha256_text
+from app.storage.db import transaction
 from app.storage.pipeline import connect, read_connection
+from app.storage.schema import initialize_group
 
 ACTIVE_LEASE = ContextVar("active_image_job_lease", default=None)
 # Transient first: one permanent failure must not cancel a retry for the other candidates.
@@ -23,12 +25,7 @@ FILE_FAILURES = (
 
 
 def ensure(conn):
-    conn.execute("""CREATE TABLE IF NOT EXISTS image_job_runs (
-        run_id TEXT PRIMARY KEY, job_id TEXT NOT NULL, owner TEXT NOT NULL,
-        account_id TEXT NOT NULL, wiki_id TEXT NOT NULL, started_at REAL NOT NULL,
-        finished_at REAL, outcome TEXT NOT NULL, error_code TEXT NOT NULL DEFAULT '',
-        request_count INTEGER NOT NULL DEFAULT 0, elapsed_seconds REAL
-    )""")
+    initialize_group(conn, "image_runtime")
 
 
 def retry_policy(error, attempts, *, now=None):
@@ -107,40 +104,40 @@ def begin(job_id):
     now, token = time.time(), secrets.token_hex(24)
     run_id = "imgrun_" + secrets.token_hex(16)
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        row = _job(conn, job_id)
-        lock = _loads(row["lock_json"], {})
-        if lock.get("until", 0) > now:
-            raise ValueError("image_job_already_running")
-        if row["reflect_status"] == "verified":
-            raise ValueError("image_job_already_completed")
-        # Expired attempts remain visible as interrupted and can be recovered.
-        conn.execute(
-            "UPDATE image_job_runs SET outcome='interrupted', finished_at=? WHERE job_id=? AND finished_at IS NULL",
-            (now, job_id),
-        )
-        lease = {"token_hash": sha256_text(token), "until": now + 300}
-        conn.execute(
-            "UPDATE image_jobs SET lock_json=?, attempts=attempts+1 WHERE job_id=?",
-            (json.dumps(lease), job_id),
-        )
-        conn.execute(
-            "INSERT INTO image_job_runs (run_id,job_id,owner,account_id,wiki_id,started_at,outcome) VALUES (?,?,?,?,?,?,?)",
-            (run_id, job_id, row["owner"], row["account_id"], row["wiki_id"], now, "running"),
-        )
-        append_event(
-            conn,
-            source_ref=run_id + ":started",
-            kind="acquisition_started",
-            owner=row["owner"],
-            job_id=job_id,
-            account_id=row["account_id"],
-            wiki_id=row["wiki_id"],
-            payload={
-                "previous_failure_reason": row["failure_reason"],
-                "attempt": row["attempts"] + 1,
-            },
-        )
+        with transaction(conn):
+            row = _job(conn, job_id)
+            lock = _loads(row["lock_json"], {})
+            if lock.get("until", 0) > now:
+                raise ValueError("image_job_already_running")
+            if row["reflect_status"] == "verified":
+                raise ValueError("image_job_already_completed")
+            # Expired attempts remain visible as interrupted and can be recovered.
+            conn.execute(
+                "UPDATE image_job_runs SET outcome='interrupted', finished_at=? WHERE job_id=? AND finished_at IS NULL",
+                (now, job_id),
+            )
+            lease = {"token_hash": sha256_text(token), "until": now + 300}
+            conn.execute(
+                "UPDATE image_jobs SET lock_json=?, attempts=attempts+1 WHERE job_id=?",
+                (json.dumps(lease), job_id),
+            )
+            conn.execute(
+                "INSERT INTO image_job_runs (run_id,job_id,owner,account_id,wiki_id,started_at,outcome) VALUES (?,?,?,?,?,?,?)",
+                (run_id, job_id, row["owner"], row["account_id"], row["wiki_id"], now, "running"),
+            )
+            append_event(
+                conn,
+                source_ref=run_id + ":started",
+                kind="acquisition_started",
+                owner=row["owner"],
+                job_id=job_id,
+                account_id=row["account_id"],
+                wiki_id=row["wiki_id"],
+                payload={
+                    "previous_failure_reason": row["failure_reason"],
+                    "attempt": row["attempts"] + 1,
+                },
+            )
     return run_id, token
 
 
@@ -161,35 +158,35 @@ def finish(job_id, run_id, token, result=None, error=""):
 
     now = time.time()
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        row = _job(conn, job_id)
-        lock = _loads(row["lock_json"], {})
-        if lock.get("token_hash") != sha256_text(token):
-            raise ValueError("image_job_lease_lost")
-        if result and not result.get("selected"):
-            failures = {
-                c.get("file_validation", {}).get("result") for c in result.get("candidates", [])
-            }
-            error = (
-                next((v for v in FILE_FAILURES if v in failures), "")
-                or result.get("failure_reason")
-                or error
+        with transaction(conn):
+            row = _job(conn, job_id)
+            lock = _loads(row["lock_json"], {})
+            if lock.get("token_hash") != sha256_text(token):
+                raise ValueError("image_job_lease_lost")
+            if result and not result.get("selected"):
+                failures = {
+                    c.get("file_validation", {}).get("result") for c in result.get("candidates", [])
+                }
+                error = (
+                    next((v for v in FILE_FAILURES if v in failures), "")
+                    or result.get("failure_reason")
+                    or error
+                )
+            elif result and not error:
+                error = result.get("failure_reason") or ""
+            if result and not result.get("selected") and not error:
+                if result.get("search", {}).get("stage_failures"):
+                    error = "source_unavailable"
+            policy = retry_policy(error, row["attempts"], now=now)
+            conn.execute(
+                "UPDATE image_jobs SET lock_json='{}', next_retry_at=? WHERE job_id=?",
+                (policy["next_retry_at"], job_id),
             )
-        elif result and not error:
-            error = result.get("failure_reason") or ""
-        if result and not result.get("selected") and not error:
-            if result.get("search", {}).get("stage_failures"):
-                error = "source_unavailable"
-        policy = retry_policy(error, row["attempts"], now=now)
-        conn.execute(
-            "UPDATE image_jobs SET lock_json='{}', next_retry_at=? WHERE job_id=?",
-            (policy["next_retry_at"], job_id),
-        )
-        requests = (result or {}).get("operation_requests", 0)
-        conn.execute(
-            "UPDATE image_job_runs SET finished_at=?, outcome=?, error_code=?, request_count=?, elapsed_seconds=?-started_at WHERE run_id=?",
-            (now, "failed" if error else "finished", error, requests, now, run_id),
-        )
+            requests = (result or {}).get("operation_requests", 0)
+            conn.execute(
+                "UPDATE image_job_runs SET finished_at=?, outcome=?, error_code=?, request_count=?, elapsed_seconds=?-started_at WHERE run_id=?",
+                (now, "failed" if error else "finished", error, requests, now, run_id),
+            )
 
 
 def run_history(principal, job_id):

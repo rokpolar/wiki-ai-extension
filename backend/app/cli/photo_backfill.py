@@ -15,11 +15,11 @@ from app.plugin.photo_acquisition import (
     plan_revisions,
     scope_candidate_rows,
 )
+from app.storage.db import open_sqlite
 
 
 def _read_only_connection(path):
-    connection = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
-    connection.row_factory = sqlite3.Row
+    connection = open_sqlite(f"file:{Path(path).resolve()}?mode=ro", uri=True, timeout=5)
     return connection
 
 

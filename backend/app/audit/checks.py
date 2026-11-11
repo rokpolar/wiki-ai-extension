@@ -13,10 +13,10 @@ from app.audit.catalog import (
     PSU_BODY_TOPICS,
     PSU_RECOMMENDED,
 )
-from app.cli.infobox_format import report_wikitext
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.policy.validate import validate_draft
 from app.products.dimensions import axis_problem
+from app.products.format_report import report_wikitext
 from app.products.infobox import category_for_template, research_targets
 from app.products.linking import current_infobox
 from app.products.normalize import identity_key

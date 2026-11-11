@@ -8,7 +8,7 @@ import redis
 from starlette.testclient import TestClient
 
 from app.core.config import settings
-from app.core.health import readiness
+from app.services.health import readiness
 
 
 def ready_database():

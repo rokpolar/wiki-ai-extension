@@ -24,12 +24,24 @@ def read_connection(path=None, *, timeout=5, query_only=False):
         yield conn
 
 
-def open_sqlite(path, *, readonly=False, timeout=10, query_only=False):
+def open_sqlite(
+    path,
+    *,
+    readonly=False,
+    timeout=10,
+    query_only=False,
+    mode=None,
+    uri=False,
+    row_factory=sqlite3.Row,
+):
     """Open a Row connection without initializing schemas or creating directories."""
-    target = Path(path).resolve().as_uri() + "?mode=ro" if readonly else path
-    conn = sqlite3.connect(target, uri=readonly, timeout=timeout)
+    if readonly and mode not in (None, "ro"):
+        raise ValueError("conflicting_sqlite_access_mode")
+    mode = "ro" if readonly else mode
+    target = Path(path).resolve().as_uri() + "?mode=" + mode if mode else path
+    conn = sqlite3.connect(target, uri=bool(mode) or uri, timeout=timeout)
     try:
-        conn.row_factory = sqlite3.Row
+        conn.row_factory = row_factory
         if query_only:
             conn.execute("PRAGMA query_only=ON")
     except BaseException:
@@ -84,9 +96,10 @@ def begin_immediate(conn, *, commit_pending=False):
 
 
 @contextmanager
-def transaction(conn, *, commit_pending=False):
+def transaction(conn, *, commit_pending=False, enabled=True):
     """Commit a successful immediate transaction and roll back any failed one."""
-    begin_immediate(conn, commit_pending=commit_pending)
+    if enabled:
+        begin_immediate(conn, commit_pending=commit_pending)
     try:
         yield conn
     except BaseException:

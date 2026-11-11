@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.plugin import identity_aliases, store
 from app.products.normalize import identity_key
 from app.products.record import normalize_record
+from app.storage.db import open_sqlite, transaction
 
 
 def _fact(value):
@@ -427,8 +428,8 @@ def _backup_copy(source, output):
             raise ValueError("source_backup_timeout")
 
     with (
-        closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True, timeout=0.1)) as original,
-        closing(sqlite3.connect(output)) as copied,
+        closing(open_sqlite(source, mode="ro", timeout=0.1, row_factory=None)) as original,
+        closing(open_sqlite(output, timeout=5, row_factory=None)) as copied,
     ):
         original.execute("PRAGMA query_only=ON")
         original.backup(copied, pages=64, progress=progress, sleep=0.01)
@@ -474,18 +475,18 @@ def migrate_backup_copy(
         try:
             settings.PLUGIN_DB_PATH = str(output)
             with store.connect() as conn:
-                conn.execute("BEGIN IMMEDIATE")
-                results = [
-                    _migration(
-                        conn,
-                        owner,
-                        wiki_id,
-                        account_id,
-                        mapping,
-                        proposed[mapping["queue_index"]],
-                    )
-                    for mapping in mappings
-                ]
+                with transaction(conn):
+                    results = [
+                        _migration(
+                            conn,
+                            owner,
+                            wiki_id,
+                            account_id,
+                            mapping,
+                            proposed[mapping["queue_index"]],
+                        )
+                        for mapping in mappings
+                    ]
             with store.connect() as conn:
                 integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
                 receipts = conn.execute(

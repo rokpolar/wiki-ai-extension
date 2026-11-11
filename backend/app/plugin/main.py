@@ -9,7 +9,6 @@ from starlette.responses import JSONResponse
 
 from app.core.async_io import run_sync
 from app.core.config import settings
-from app.core.health import readiness
 from app.core.http import liveness, readiness_response
 from app.core.versions import SERVER_VERSION
 from app.plugin.auth_provider import READ_SCOPE, SCOPES, provider
@@ -18,6 +17,7 @@ from app.plugin.login import register_login_routes
 from app.plugin.request_log import RequestLogMiddleware
 from app.plugin.tools import register_tools
 from app.policy.editorial import instructions_text
+from app.services.health import readiness
 
 BASE_INSTRUCTIONS = """SFFWiki document tools. The server never calls an LLM; use the ChatGPT model to reason and write.
 Never invent infobox facts or body sentences that are not supported by the user or a retrieved source.

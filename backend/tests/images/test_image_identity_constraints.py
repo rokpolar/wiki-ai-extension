@@ -4,7 +4,7 @@ import pytest
 
 from app.images.evaluation import evaluate_candidate
 from app.images.extract import extract_image_candidates
-from app.images.photo_acquisition import judge_product_match
+from app.images.judgment import judge_product_match
 
 
 @pytest.mark.parametrize(

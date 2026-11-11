@@ -150,7 +150,7 @@ def register_external_candidate(
                 "임시 첨부 URL과 자격 증명이 포함된 URL은 외부 이미지 후보로 저장하지 않습니다."
             )
     if acquisition_job_id:
-        from app.images.photo_acquisition import require_image_job
+        from app.images.jobs import require_image_job
 
         job = require_image_job(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
         # Keep the job's immutable ID binding across canonical identity migration.
@@ -176,12 +176,10 @@ def register_external_candidate(
         check.update(status="rights_review_required", error_code="rights_review_required")
     match_fields = {}
     if acquisition_job_id:
-        from app.images.photo_acquisition import (
-            default_html_fetcher,
-            extract_image_candidates,
-            job_identity,
-            judge_product_match,
-        )
+        from app.images.acquisition import default_html_fetcher
+        from app.images.jobs import job_identity
+        from app.images.judgment import judge_product_match
+        from app.images.sources import source_candidates as extract_image_candidates
 
         identity = job_identity(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
         try:

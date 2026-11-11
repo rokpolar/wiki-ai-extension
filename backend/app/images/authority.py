@@ -45,7 +45,8 @@ def ensure(conn):
 
 
 def scoped_candidate(principal, candidate_id, job_id=""):
-    from app.images.photo_acquisition import public_job, require_image_job
+    from app.images.jobs import require_image_job
+    from app.images.views import public_job
 
     candidate = candidate_store.get_image_candidate(candidate_id, principal.username)
     if candidate:
@@ -222,7 +223,7 @@ def require_approved(principal, candidate):
 
 
 def validate_use(principal, candidate):
-    from app.images.photo_acquisition import recheck_product
+    from app.images.backfill_apply import recheck_product
     from app.images.rights import assess_rights
 
     review = require_approved(principal, candidate)

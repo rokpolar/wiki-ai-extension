@@ -2,14 +2,23 @@
 
 import pytest
 
+import app.core.timeutil as photo_timeutil
+import app.images.acquisition as photo_acquisition
+import app.images.backfill_apply as photo_backfill_apply
+import app.images.backfill_manifest as photo_backfill_manifest
 import app.images.candidates_store as candidate_store
-from app.images import photo_acquisition as p
+import app.images.jobs as photo_jobs
+import app.images.judgment as photo_judgment
+import app.images.upload as photo_upload
+import app.images.views as photo_views
+import app.storage.pipeline as photo_pipeline
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.storage.pipeline import connect
 from tests.drafts.test_draft_publication import PRINCIPAL
 from tests.images.test_photo_acquisition import VERIFIED
 from tests.images.test_photo_backfill_defects import TEXT, _item, _manifest, _page
+from tests.support.photo_dependencies import patch_photo_dependency
 from tests.support.tool_dependencies import patch_tool_dependency
 
 
@@ -46,10 +55,12 @@ def env(observed=None):
 
 def test_active_lock_must_block_resume():
     manifest, args = env()
-    p._remember(manifest["manifest_hash"], "page:7", "running", {"lock_until": p._now() + 300})
+    photo_backfill_apply._remember(
+        manifest["manifest_hash"], "page:7", "running", {"lock_until": photo_timeutil.now() + 300}
+    )
     uploads = []
     args["uploader"] = lambda c: uploads.append(c) or {"filename": "Uploaded.png"}
-    result = p.apply_manifest(manifest, **args, resume=True)
+    result = photo_backfill_apply.apply_manifest(manifest, **args, resume=True)
     assert result["results"][0]["skipped"] == "locked"
     assert not uploads, "active lock was bypassed: resume uploaded a file"
 
@@ -60,8 +71,8 @@ def test_two_resume_workers_must_not_both_upload():
     ctx = multiprocessing.get_context("fork")
     manifest, args = env()
     # Initialize before forking, but do not preclaim: the two processes share a real SQLite file.
-    with p.connect() as conn:
-        p.ensure(conn)
+    with photo_pipeline.connect() as conn:
+        photo_jobs.ensure(conn)
     entered, release = ctx.Event(), ctx.Event()
     events = ctx.Queue()
 
@@ -76,7 +87,9 @@ def test_two_resume_workers_must_not_both_upload():
 
     def worker():
         try:
-            events.put(("result", p.apply_manifest(manifest, **args, resume=True)))
+            events.put(
+                ("result", photo_backfill_apply.apply_manifest(manifest, **args, resume=True))
+            )
         except Exception as e:
             events.put(("error", str(e)))
 
@@ -112,8 +125,8 @@ def test_crash_after_upload_must_leave_durable_intent():
 
     args["uploader"] = upload
     with pytest.raises(SystemExit):
-        p.apply_manifest(manifest, **args)
-    prior = p._prior_payload(manifest["manifest_hash"], "page:7")
+        photo_backfill_apply.apply_manifest(manifest, **args)
+    prior = photo_backfill_apply._prior_payload(manifest["manifest_hash"], "page:7")
     assert (
         prior and prior.get("sha256") == VERIFIED["sha256"]
     ), f"upload happened, durable checkpoint absent: {prior}"
@@ -141,7 +154,7 @@ def test_conflict_must_preserve_new_valid_photo():
         return {"revision_id": 5, "wikitext": text, "page_title": title}
 
     args.update(reader=reader, writer=writer)
-    p.apply_manifest(manifest, **args)
+    photo_backfill_apply.apply_manifest(manifest, **args)
     assert len(writes) == 1, "second write overwrote another editor photo: " + writes[-1]
 
 
@@ -149,7 +162,7 @@ def test_wrong_uploaded_hash_must_not_complete():
     manifest, args = env()
     lookup = args["file_lookup"]
     args["file_lookup"] = lambda name: {**lookup(name), "sha256": "b" * 64}
-    result = p.apply_manifest(manifest, **args)
+    result = photo_backfill_apply.apply_manifest(manifest, **args)
     assert not result["results"][0]["applied"], "different wiki bytes were accepted as complete"
 
 
@@ -157,10 +170,10 @@ def test_prepare_without_product_id_must_accept_same_normalized_product():
     snapshot = PageSnapshot(
         "Intel Core i5-12400", False, None, None, "", "https://wiki.test/x", None, 0
     )
-    jid = p.open_for_document(
+    jid = photo_acquisition.open_for_document(
         PRINCIPAL, snapshot, {"category": "cpu", "manufacturer": "Intel", "model": "Core i5-12400"}
     )
-    p.require_image_job(
+    photo_jobs.require_image_job(
         jid, PRINCIPAL.username, PRINCIPAL.account_id, PRINCIPAL.wiki_id, "cpu:intel:corei512400"
     )
 
@@ -179,7 +192,7 @@ def test_final_hash_is_rechecked_after_the_article_write():
         **lookup(name),
         "sha256": "b" * 64 if written else VERIFIED["sha256"],
     }
-    result = p.apply_manifest(manifest, **args)
+    result = photo_backfill_apply.apply_manifest(manifest, **args)
     assert written
     assert not result["results"][0]["applied"]
     assert result["results"][0]["hold_reason"] == "file_hash_mismatch"
@@ -200,8 +213,8 @@ def test_interrupted_upload_is_recovered_without_reupload():
     upload.recover = recover
     args["uploader"] = upload
     with pytest.raises(SystemExit):
-        p.apply_manifest(manifest, **args)
-    result = p.apply_manifest(manifest, **args, resume=True)
+        photo_backfill_apply.apply_manifest(manifest, **args)
+    result = photo_backfill_apply.apply_manifest(manifest, **args, resume=True)
     assert len(uploads) == len(recovered) == 1
     assert recovered[0]["sha256"] == VERIFIED["sha256"]
     assert result["results"][0]["applied"]
@@ -217,11 +230,11 @@ def test_unknown_upload_outcome_never_blindly_reuploads():
 
     args["uploader"] = upload
     with pytest.raises(SystemExit):
-        p.apply_manifest(manifest, **args)
-    result = p.apply_manifest(manifest, **args, resume=True)
+        photo_backfill_apply.apply_manifest(manifest, **args)
+    result = photo_backfill_apply.apply_manifest(manifest, **args, resume=True)
     assert len(uploads) == 1
     assert result["results"][0]["hold_reason"] == "upload_outcome_unknown"
-    assert p._prior_payload(manifest["manifest_hash"], "page:7")["upload_intent"]
+    assert photo_backfill_apply._prior_payload(manifest["manifest_hash"], "page:7")["upload_intent"]
 
 
 def test_receipt_is_saved_before_photo_patch(monkeypatch):
@@ -230,10 +243,10 @@ def test_receipt_is_saved_before_photo_patch(monkeypatch):
     def crash(*a, **kw):
         raise SystemExit("crashed before patch")
 
-    monkeypatch.setattr(p, "apply_photo_field", crash)
+    patch_photo_dependency(monkeypatch, "apply_photo_field", crash)
     with pytest.raises(SystemExit):
-        p.apply_manifest(manifest, **args)
-    receipt = p._prior_payload(manifest["manifest_hash"], "page:7")
+        photo_backfill_apply.apply_manifest(manifest, **args)
+    receipt = photo_backfill_apply._prior_payload(manifest["manifest_hash"], "page:7")
     assert receipt["filename"] == "Uploaded.png"
     assert receipt["sha256"] == VERIFIED["sha256"]
     assert receipt["stage"] == "uploaded"
@@ -243,35 +256,35 @@ def test_lease_reclaim_fences_the_previous_holder(monkeypatch):
     manifest, _args = env()
     item = manifest["items"][0]
     clock = [1000.0]
-    monkeypatch.setattr(p, "_now", lambda: clock[0])
-    first = p._claim_apply(item, manifest["manifest_hash"], "page:7", None)
+    patch_photo_dependency(monkeypatch, "_now", lambda: clock[0])
+    first = photo_backfill_manifest._claim_apply(item, manifest["manifest_hash"], "page:7", None)
     assert first
     # A different manifest cannot bypass the document lease.
-    assert p._claim_apply(item, "another-manifest", "page:7", None) is None
-    clock[0] += p._APPLY_LEASE_SEC + 1
-    second = p._claim_apply(item, manifest["manifest_hash"], "page:7", None)
+    assert photo_backfill_manifest._claim_apply(item, "another-manifest", "page:7", None) is None
+    clock[0] += photo_backfill_manifest._APPLY_LEASE_SEC + 1
+    second = photo_backfill_manifest._claim_apply(item, manifest["manifest_hash"], "page:7", None)
     assert second and first != second
-    context = p._APPLY_LEASE.set(first)
+    context = photo_backfill_manifest._APPLY_LEASE.set(first)
     try:
         with pytest.raises(ValueError, match="photo_apply_lease_lost"):
-            p._assert_apply_lease()
+            photo_backfill_manifest._assert_apply_lease()
         with pytest.raises(ValueError, match="photo_apply_lease_lost"):
-            p._remember(manifest["manifest_hash"], "page:7", "held", {})
+            photo_backfill_apply._remember(manifest["manifest_hash"], "page:7", "held", {})
     finally:
-        p._APPLY_LEASE.reset(context)
-    assert p._prior_payload(manifest["manifest_hash"], "page:7") is None
+        photo_backfill_manifest._APPLY_LEASE.reset(context)
+    assert photo_backfill_apply._prior_payload(manifest["manifest_hash"], "page:7") is None
 
 
 def test_legacy_empty_id_is_backfilled_but_other_product_is_rejected():
     snapshot = PageSnapshot("Intel Core i5-12400", False, None, None, "", "u", None, 0)
     product = {"category": "cpu", "manufacturer": "Intel", "model": "Core i5-12400"}
-    jid = p.open_for_document(PRINCIPAL, snapshot, product)
-    with p.connect() as conn:
+    jid = photo_acquisition.open_for_document(PRINCIPAL, snapshot, product)
+    with photo_pipeline.connect() as conn:
         conn.execute("UPDATE image_jobs SET product_id='' WHERE job_id=?", (jid,))
-    p.open_for_document(PRINCIPAL, snapshot, product)
-    assert p.public_job(jid)["product_id"] == "cpu:intel:corei512400"
+    photo_acquisition.open_for_document(PRINCIPAL, snapshot, product)
+    assert photo_views.public_job(jid)["product_id"] == "cpu:intel:corei512400"
     with pytest.raises(ValueError, match="image_job_not_owned"):
-        p.require_image_job(
+        photo_jobs.require_image_job(
             jid, PRINCIPAL.username, PRINCIPAL.account_id, PRINCIPAL.wiki_id, "cpu:intel:another"
         )
 
@@ -280,14 +293,13 @@ def test_default_uploader_recovers_actual_name_and_repairs_provenance(monkeypatc
     from types import SimpleNamespace
 
     import app.images.candidates as images
-    import app.integrations.mediawiki.uploads as uploads
     from app.images import rights as image_rights
     from app.images.authority import record_review
     from app.integrations.http import FetchResult
     from app.integrations.mediawiki.api import WikiApi
 
     patch_tool_dependency(monkeypatch, "_draft_principal", lambda session: PRINCIPAL)
-    evidence = p.judge_rights(VERIFIED)["evidence"]
+    evidence = photo_judgment.judge_rights(VERIFIED)["evidence"]
     row = candidate_store.save_image_candidate(
         {
             "owner": PRINCIPAL.username,
@@ -323,13 +335,13 @@ def test_default_uploader_recovers_actual_name_and_repairs_provenance(monkeypatc
         "fetch",
         lambda url, **kwargs: FetchResult(url, 200, {}, VERIFIED["html"].encode()),
     )
-    monkeypatch.setattr(
-        p,
+    patch_photo_dependency(
+        monkeypatch,
         "default_html_fetcher",
         lambda url: {"url": url, "status": 200, "text": VERIFIED["html"]},
     )
     with connect() as conn:
-        job_id = p._insert_job(
+        job_id = photo_jobs._insert_job(
             conn,
             account_id=PRINCIPAL.account_id,
             wiki_id=PRINCIPAL.wiki_id,
@@ -359,14 +371,14 @@ def test_default_uploader_recovers_actual_name_and_repairs_provenance(monkeypatc
 
     monkeypatch.setattr(WikiApi, "get", query)
     _manifest_, args = env()
-    monkeypatch.setattr(p, "default_file_lookup", args["file_lookup"])
+    patch_photo_dependency(monkeypatch, "default_file_lookup", args["file_lookup"])
     repaired = []
     monkeypatch.setattr(
-        uploads,
+        photo_upload,
         "_ensure_provenance",
         lambda name, text, **kw: repaired.append((name, text)) or True,
     )
-    uploader = p.default_uploader(
+    uploader = photo_upload.default_uploader(
         SimpleNamespace(username="alice", wiki_cookies={"session": "private"}),
         "Intel Core i5-12400",
     )
@@ -385,8 +397,8 @@ def test_process_death_after_upload_recovers_after_lease_expiry(monkeypatch, tmp
 
     ctx = multiprocessing.get_context("fork")
     manifest, args = env()
-    clock = [p._now()]
-    monkeypatch.setattr(p, "_now", lambda: clock[0])
+    clock = [photo_timeutil.now()]
+    patch_photo_dependency(monkeypatch, "_now", lambda: clock[0])
     uploaded_file = tmp_path / "remote-upload"
 
     def upload(candidate):
@@ -399,17 +411,24 @@ def test_process_death_after_upload_recovers_after_lease_expiry(monkeypatch, tmp
 
     upload.recover = recover
     args["uploader"] = upload
-    child = ctx.Process(target=lambda: p.apply_manifest(manifest, **args))
+    child = ctx.Process(target=lambda: photo_backfill_apply.apply_manifest(manifest, **args))
     child.start()
     child.join(10)
     try:
         assert child.exitcode == 41
         assert uploaded_file.exists()
-        receipt = p._prior_payload(manifest["manifest_hash"], "page:7")
+        receipt = photo_backfill_apply._prior_payload(manifest["manifest_hash"], "page:7")
         assert receipt["upload_intent"]["sha256"] == VERIFIED["sha256"]
-        assert p.apply_manifest(manifest, **args, resume=True)["results"][0]["skipped"] == "locked"
-        clock[0] += p._APPLY_LEASE_SEC + 1
-        assert p.apply_manifest(manifest, **args, resume=True)["results"][0]["applied"]
+        assert (
+            photo_backfill_apply.apply_manifest(manifest, **args, resume=True)["results"][0][
+                "skipped"
+            ]
+            == "locked"
+        )
+        clock[0] += photo_backfill_manifest._APPLY_LEASE_SEC + 1
+        assert photo_backfill_apply.apply_manifest(manifest, **args, resume=True)["results"][0][
+            "applied"
+        ]
     finally:
         if child.is_alive():
             child.terminate()

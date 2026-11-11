@@ -1,9 +1,13 @@
 """Shared image helpers; domain adapters never need a reverse import."""
 
+import app.images.authority as _image_authority
+import app.images.jobs as _image_jobs
+import app.images.runtime as _image_runtime
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
+from app.core.principal import DraftPrincipal
 from app.core.timeutil import now as _now
-from app.storage.pipeline import read_connection
+from app.storage.pipeline import connect, read_connection
 
 STAGES = ("wiki_file", "official_page", "official_media", "commons_external")
 
@@ -189,3 +193,40 @@ def overlay(owner, rows):
             }
         enriched.append({**row, **{key: extra.get(key) for key in keys}})
     return enriched
+
+
+def assessment(job, *, approved=False):
+    """Each question answered apart; passing one never implies another."""
+    selected = job.get("selected") or {}
+    validation = selected.get("file_validation") or {}
+    return {
+        "file_exists": job.get("file_status") in {"verified", "ready"},
+        "model_match": job.get("match_status"),
+        "quality": validation.get("status") or "not_evaluated",
+        "license": {
+            "status": job.get("rights_status"),
+            "holder": selected.get("rights_holder") or "",
+            "name": selected.get("license_name") or "",
+        },
+        "upload_permission": "approved" if approved else "not_granted",
+        "attribution": selected.get("attribution_text") or "",
+    }
+
+
+def public_job(job_id):
+    with connect() as conn:
+        _image_jobs.ensure(conn)
+        job = _public(_image_jobs._job(conn, job_id))
+    principal = DraftPrincipal(job["owner"], job["wiki_id"], 0, job["account_id"])
+    approved = bool(_image_authority.current_review(principal, job.get("selected") or {}))
+    history = _image_runtime.run_history(principal, job_id)
+    return {
+        **job,
+        "processing_status": _image_runtime.state_view(job, approved=approved),
+        "administrator_approved": approved,
+        "assessment": assessment(job, approved=approved),
+        "last_run_at": history[-1]["started_at"] if history else None,
+        "last_failure_reason": history[-1]["error_code"]
+        if history and history[-1]["error_code"]
+        else job["last_failure_reason"],
+    }

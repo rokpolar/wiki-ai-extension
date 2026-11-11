@@ -16,6 +16,7 @@ from mcp.server.elicitation import AcceptedElicitation
 from mcp.shared.exceptions import MCPError
 
 import app.images.candidates_store as candidate_store
+import app.images.jobs as photo_jobs
 import app.storage.db as db
 from app.core.config import settings
 from app.core.principal import DraftPrincipal
@@ -34,6 +35,7 @@ from app.storage.pipeline import connect
 from tests.image_samples import png
 from tests.images.test_plugin_images import _candidate_kwargs, _Ctx, _verified
 from tests.mcp_server.test_plugin import _stub_tool_auth
+from tests.support.photo_dependencies import patch_photo_dependency
 from tests.support.tool_dependencies import patch_tool_dependency
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "image_rights"
@@ -68,15 +70,14 @@ def _register(monkeypatch, kwargs=None, source=None, content=None, product_page=
         "fetch",
         lambda url, **kw: FetchResult(url, 200, {}, (source or _source(kwargs)).encode()),
     )
-    from app.images import photo_acquisition
 
     # The live source keeps naming this exact image's product for the use-time recheck.
     linked = json.dumps(
         {"@type": "Product", "model": "T1", "sku": "T1", "image": kwargs["image_url"]}
     )
     link = f'<script type="application/ld+json">{linked}</script>'
-    monkeypatch.setattr(
-        photo_acquisition,
+    patch_photo_dependency(
+        monkeypatch,
         "default_html_fetcher",
         lambda url: {
             "url": url,
@@ -85,7 +86,7 @@ def _register(monkeypatch, kwargs=None, source=None, content=None, product_page=
         },
     )
     with connect() as conn:
-        job_id = photo_acquisition._insert_job(
+        job_id = photo_jobs._insert_job(
             conn,
             account_id="test-account",
             wiki_id="test-wiki",
@@ -114,7 +115,7 @@ def _register(monkeypatch, kwargs=None, source=None, content=None, product_page=
             "sha256": download.get("sha256"),
         }
 
-    monkeypatch.setattr(photo_acquisition, "default_file_lookup", lookup)
+    patch_photo_dependency(monkeypatch, "default_file_lookup", lookup)
     return images.register_external_candidate(
         "alice", account_id="test-account", wiki_id="test-wiki", **kwargs
     )

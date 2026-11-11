@@ -2,11 +2,14 @@ import json
 
 import pytest
 
+import app.images.acquisition as photo_acquisition
+import app.images.backfill_view as photo_backfill_view
+import app.images.jobs as photo_jobs
 from app.core.config import settings
 from app.core.principal import DraftPrincipal
-from app.images import photo_acquisition as photos
 from app.images.management import job_detail, list_jobs, pipeline_metrics
-from app.images.sources import ADAPTERS, extract_image_candidates
+from app.images.sources import ADAPTERS
+from app.images.sources import source_candidates as extract_image_candidates
 from app.storage.pipeline import connect
 from tests.images.test_photo_quality_pipeline import job, licensed_image
 
@@ -60,7 +63,7 @@ def test_read_only_missing_database_is_not_created(tmp_path, monkeypatch):
 def test_72_jobs_paginate_without_leaking_other_accounts():
     with connect() as conn:
         for n in range(72):
-            photos._insert_job(
+            photo_jobs._insert_job(
                 conn,
                 account_id="a",
                 wiki_id="w",
@@ -72,7 +75,7 @@ def test_72_jobs_paginate_without_leaking_other_accounts():
                 review=0,
                 created_at=1,
             )
-        photos._insert_job(
+        photo_jobs._insert_job(
             conn,
             account_id="other",
             wiki_id="w",
@@ -100,7 +103,7 @@ def test_72_jobs_paginate_without_leaking_other_accounts():
 
 def test_discovered_candidates_are_visible_only_in_their_own_job():
     jid = job()
-    photos.acquire(
+    photo_acquisition.acquire(
         jid,
         [{"url": "https://maker.example/a"}],
         fetcher=lambda url: {"text": licensed_image()},
@@ -117,7 +120,7 @@ def test_discovered_candidates_are_visible_only_in_their_own_job():
     detail = job_detail(P, jid)
     assert detail["candidates"]
     assert not detail["administrator_approved"]
-    assert photos.list_missing_photo_tasks("alice", "a", "w")["items"][0]["candidates"]
+    assert photo_backfill_view.list_missing_photo_tasks("alice", "a", "w")["items"][0]["candidates"]
     assert (
         list_jobs(P, filters={"quality_status": "valid_image", "verified_after": 40})["total"] == 1
     )

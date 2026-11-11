@@ -202,7 +202,7 @@ def register_tools(mcp):
                 old_fields.get(key) for key in (*REPRESENTATIVE_IMAGE_PARAM_CANDIDATES, image_param)
             ):
                 return {"saved": False, "error_code": "existing_image_preserved"}
-            from app.images.photo_acquisition import apply_photo_field, same_non_photo
+            from app.images.photo_field import apply_photo_field, same_non_photo
 
             if not same_non_photo(current.wikitext, new_wikitext):
                 return {"saved": False, "error_code": "article_body_not_preserved"}

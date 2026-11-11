@@ -166,7 +166,7 @@ async def create_direct_page(
             "validation": validation,
             "images": image_reports,
         }
-    from app.images.photo_acquisition import note_direct
+    from app.images.jobs import note_direct
 
     await run_sync(
         note_direct,

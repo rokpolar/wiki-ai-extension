@@ -4,14 +4,17 @@ import json
 
 import pytest
 
+import app.images.acquisition as photo_acquisition
+import app.images.jobs as photo_jobs
+import app.images.views as photo_views
 import app.storage.db as db
 from app.cli import image_job_repair
 from app.documents import pipeline
-from app.images import photo_acquisition as photos
 from app.integrations.mediawiki.errors import WikiUnavailableError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from tests.documents.test_web_documents import wiki  # noqa: F401
 from tests.drafts.test_draft_publication import PRINCIPAL
+from tests.support.photo_dependencies import patch_photo_dependency
 
 PSU = dict(category="psu", manufacturer="Be Quiet", model="SFX Power 3 450W")
 VARIANT = "Be Quiet SFX Power 3 450W"
@@ -20,7 +23,7 @@ EXISTING = "Be quiet! SFX Power 3 450W"
 
 def jobs():
     with db.connect() as conn:
-        photos.ensure(conn)
+        photo_jobs.ensure(conn)
         return conn.execute("SELECT * FROM image_jobs ORDER BY job_id").fetchall()
 
 
@@ -52,8 +55,8 @@ def search(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_file(monkeypatch):
-    monkeypatch.setattr(
-        photos, "default_file_lookup", lambda filename: {"observed_file_status": "missing"}
+    patch_photo_dependency(
+        monkeypatch, "default_file_lookup", lambda filename: {"observed_file_status": "missing"}
     )
 
 
@@ -137,64 +140,64 @@ def stage(*queries, limited=False):
 
 def test_temporary_failure_keeps_the_stage_open():
     current = stage(query("u", result="source_unavailable"))
-    assert photos._stage_done(current) is False
-    assert photos._stage_failures(current) == [{"url": "u", "reason": "source_unavailable"}]
-    assert photos._stage_done(stage(query("u", status=503))) is False
+    assert photo_views._stage_done(current) is False
+    assert photo_views._stage_failures(current) == [{"url": "u", "reason": "source_unavailable"}]
+    assert photo_views._stage_done(stage(query("u", status=503))) is False
 
 
 @pytest.mark.parametrize("status", [404, 410, 200])
 def test_final_answers_finish_the_stage(status):
-    assert photos._stage_done(stage(query("u", status=status))) is True
+    assert photo_views._stage_done(stage(query("u", status=status))) is True
 
 
 def test_later_success_clears_an_old_failure():
     current = stage(query("u", result="source_unavailable"), query("u", status=200))
-    assert photos._stage_done(current) is True
+    assert photo_views._stage_done(current) is True
 
 
 def test_redirected_source_matches_its_requested_url():
     current = stage(
         query("u", result="source_unavailable"), query("final", source_url="u", status=200)
     )
-    assert photos._stage_failures(current) == []
+    assert photo_views._stage_failures(current) == []
 
 
 def test_budget_stop_is_recorded_and_a_full_pass_clears_it():
     current = stage(query("u", result="budget_limited"), limited=True)
-    photos._refresh_limited(current)
+    photo_acquisition._refresh_limited(current)
     assert current["limited"] is True
     current["queries"].append(query("u", status=200, candidate_count=2, validated_count=2))
-    photos._refresh_limited(current)
+    photo_acquisition._refresh_limited(current)
     assert current["limited"] is False
 
 
 def test_unvalidated_candidates_keep_the_limit():
     current = stage(query("u", status=200, candidate_count=3, validated_count=1))
-    photos._refresh_limited(current)
+    photo_acquisition._refresh_limited(current)
     assert current["limited"] is True
 
 
 def test_old_rows_without_new_fields_still_read():
-    assert photos._stage_done({"performed": True, "limited": False, "queries": []}) is True
-    assert photos._stage_done({}) is False
+    assert photo_views._stage_done({"performed": True, "limited": False, "queries": []}) is True
+    assert photo_views._stage_done({}) is False
 
 
 def test_view_reports_pending_stage_and_reason():
-    stages = photos.empty_stages()
+    stages = photo_views.empty_stages()
     stages["wiki_file"]["performed"] = True
     stages["official_page"].update(stage(query("u", status=502)))
-    view = photos._search_view(stages, False)
+    view = photo_views._search_view(stages, False)
     assert "official_page" in view["pending_stages"]
     assert view["stage_failures"] == {"official_page": [{"url": "u", "reason": "http_502"}]}
 
 
 def test_dead_official_page_can_still_finish_the_search():
-    stages = photos.empty_stages()
+    stages = photo_views.empty_stages()
     stages["wiki_file"]["performed"] = True
     stages["official_page"].update(stage(query("u", status=404)))
     stages["official_media"].update(stage(query("m", status=404)))
     stages["commons_external"].update(stage(query("c", status=200)))
-    assert photos._search_complete(stages, external_required=True) is True
+    assert photo_acquisition._search_complete(stages, external_required=True) is True
 
 
 def test_assessment_keeps_each_question_apart():
@@ -209,20 +212,20 @@ def test_assessment_keeps_each_question_apart():
             "file_validation": {"status": "passed"},
         },
     }
-    result = photos.assessment(job)
+    result = photo_views.assessment(job)
     assert result["file_exists"] is True
     assert result["model_match"] == "verified"
     assert result["license"]["status"] == "needs_review"
     assert result["upload_permission"] == "not_granted"
     assert result["quality"] == "passed"
     assert result["attribution"] == "Photo by Maker"
-    assert photos.assessment(job, approved=True)["upload_permission"] == "approved"
+    assert photo_views.assessment(job, approved=True)["upload_permission"] == "approved"
 
 
 def test_stored_default_reason_is_not_shown_after_a_search(wiki, search):  # noqa: F811
     search(found())
     prepared = prepare()
-    job = photos.public_job(prepared["image_job_id"])
+    job = photo_views.public_job(prepared["image_job_id"])
     assert job["search"]["progress"] == "partial"
     assert job["last_failure_reason"] == ""
     assert job["assessment"]["upload_permission"] == "not_granted"
@@ -230,8 +233,8 @@ def test_stored_default_reason_is_not_shown_after_a_search(wiki, search):  # noq
 
 def job_row(key, *, page_id=None, candidates=(), filename=""):
     with db.connect() as conn:
-        photos.ensure(conn)
-        job_id = photos._insert_job(
+        photo_jobs.ensure(conn)
+        job_id = photo_jobs._insert_job(
             conn,
             account_id="a",
             wiki_id="w",

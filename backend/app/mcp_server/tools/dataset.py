@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import app.images.backfill_view as photo_backfill_view
 from app.mcp_server import context
 
 
@@ -34,14 +35,13 @@ def register_tools(mcp):
         A pending image job is never proof of reusable image rights.
         """
         from app.dataset import dataset
-        from app.images import photo_acquisition
 
         session = context._session()
         if not 1 <= limit <= 100 or offset < 0:
             raise ValueError("invalid_backfill_pagination")
         if include_image_jobs:
             principal = context._draft_principal(session)
-            return photo_acquisition.list_missing_photo_tasks(
+            return photo_backfill_view.list_missing_photo_tasks(
                 session.username,
                 principal.account_id,
                 principal.wiki_id,

@@ -9,11 +9,15 @@ from pathlib import Path
 
 import pytest
 
+import app.images.acquisition as photo_acquisition
 import app.images.candidates_store as candidate_store
+import app.images.judgment as photo_judgment
+import app.images.photo_field as photo_photo_field
+import app.images.sources as photo_sources
+import app.images.views as photo_views
 import app.mcp_server.tools.images as _deps_mcp_server_tools_images
 from app.core.config import settings
 from app.images import candidates as images
-from app.images import photo_acquisition as photos
 from app.images.authority import audit_reviews, record_review
 from app.images.runtime import run_history
 from app.integrations.http import FetchResult
@@ -33,6 +37,7 @@ from tests.images.test_image_upload_e2e import (
     _grant_written_permission,
 )
 from tests.images.test_image_upload_e2e import pipeline as e2e_pipeline
+from tests.support.photo_dependencies import patch_photo_dependency
 from tests.support.tool_dependencies import patch_tool_dependency
 
 pipeline = e2e_pipeline
@@ -61,8 +66,10 @@ def rights_for(p, html):
 
 def judged(html, identity=None):
     identity = identity or IDENTITY
-    rows = photos.extract_image_candidates(html, SOURCE, identity)
-    return photos.judge_product_match(identity, next(r for r in rows if r["image_url"] == URL))
+    rows = photo_sources.source_candidates(html, SOURCE, identity)
+    return photo_judgment.judge_product_match(
+        identity, next(r for r in rows if r["image_url"] == URL)
+    )
 
 
 def caption(text):
@@ -210,18 +217,18 @@ def test_real_installation_photo_of_several_products_is_held():
     fixtures = Path(__file__).parents[1] / "fixtures" / "image_rights"
     metadata = json.loads((fixtures / "tklab-m319.json").read_text())
     identity = {"model": "T30", "model_number": "PH-F120T30"}
-    rows = photos.extract_image_candidates(
+    rows = photo_sources.source_candidates(
         (fixtures / "tklab-o076.html").read_text(), metadata["source_page_url"], identity
     )
     observed = next(row for row in rows if row["image_url"] == metadata["image_url"])
-    result = photos.judge_product_match(identity, observed)
+    result = photo_judgment.judge_product_match(identity, observed)
     assert result["match_status"] == "needs_review"
     assert result["reason_code"] == "multiple_models"
 
 
 def test_ai_evidence_alone_never_verifies():
     observed = {"caption": "U-750", "evidence_origin": "ai", "models": ["U-750"]}
-    assert photos.judge_product_match(IDENTITY, observed)["match_status"] == "needs_review"
+    assert photo_judgment.judge_product_match(IDENTITY, observed)["match_status"] == "needs_review"
 
 
 # ─── B: product identity is re-read immediately before any use ───────────────
@@ -269,8 +276,8 @@ def test_image_removed_from_the_source_is_held(pipeline):
 
 
 def test_missing_source_page_is_held_as_a_lost_link(pipeline, monkeypatch):
-    monkeypatch.setattr(
-        photos, "default_html_fetcher", lambda url: {"url": url, "status": 404, "text": ""}
+    patch_photo_dependency(
+        monkeypatch, "default_html_fetcher", lambda url: {"url": url, "status": 404, "text": ""}
     )
     assert pipeline.upload()["error_code"] == "product_match_unverified"
     assert pipeline.wiki.upload_count == 0
@@ -281,20 +288,20 @@ def test_source_outage_blocks_without_declaring_a_mismatch(pipeline, monkeypatch
     p = pipeline
     p.wiki.mode = "lost_response"
     p.upload()
-    healthy = photos.default_html_fetcher
+    healthy = photo_acquisition.default_html_fetcher
 
     def unavailable(url):
         if outage == "raise":
             raise ConnectionError("source down")
         return {"url": url, "status": outage, "text": ""}
 
-    monkeypatch.setattr(photos, "default_html_fetcher", unavailable)
+    patch_photo_dependency(monkeypatch, "default_html_fetcher", unavailable)
     result = p.upload()
     assert result["error_code"] == "product_recheck_unavailable"
     assert recheck(p)["match_status"] == "unavailable"
     assert stored(p)["match_status"] == "verified"
     assert stored(p)["error_code"] == "upload_outcome_unknown"
-    monkeypatch.setattr(photos, "default_html_fetcher", healthy)
+    patch_photo_dependency(monkeypatch, "default_html_fetcher", healthy)
     assert p.upload()["status"] == "verified"
     assert p.wiki.upload_count == 1
 
@@ -335,13 +342,13 @@ def test_recovery_rechecks_the_model_before_repairing(pipeline):
 def test_reflection_rechecks_the_model_immediately_before_the_write(pipeline, monkeypatch):
     p = pipeline
     name = p.upload()["filename"]
-    apply_field = photos.apply_photo_field
+    apply_field = photo_photo_field.apply_photo_field
 
     def source_changes_during_apply(*args, **kwargs):
         p.original["html"] = HTML + jsonld("U-850")
         return apply_field(*args, **kwargs)
 
-    monkeypatch.setattr(photos, "apply_photo_field", source_changes_during_apply)
+    patch_photo_dependency(monkeypatch, "apply_photo_field", source_changes_during_apply)
     assert p.apply(name)["results"][0]["hold_reason"] == "model_mismatch"
     assert p.wiki.write_count == 0
     assert p.wiki.text == TEXT
@@ -487,7 +494,7 @@ def image_fetcher(calls, stop_at=0):
 
 
 def acquire(p, fetch):
-    return photos.acquire(
+    return photo_acquisition.acquire(
         p.jid,
         [{"url": SOURCE, "kind": "official_page"}],
         fetcher=lambda url: {"url": url, "status": 200, "text": TWO_IMAGES},
@@ -500,7 +507,7 @@ def test_interrupted_search_keeps_the_candidate_and_its_progress(pipeline):
     p = pipeline
     with pytest.raises(SystemExit):
         acquire(p, image_fetcher([], stop_at=2))
-    job = photos.public_job(p.jid)
+    job = photo_views.public_job(p.jid)
     stage = job["search"]["stages"]["official_page"]
     assert len(job["candidates"]) == 1
     assert job["search"]["progress"] == "partial"
@@ -515,7 +522,7 @@ def test_interrupted_search_keeps_the_candidate_and_its_progress(pipeline):
 def test_interrupted_first_download_still_records_the_visited_page(pipeline):
     with pytest.raises(SystemExit):
         acquire(pipeline, image_fetcher([], stop_at=1))
-    search = photos.public_job(pipeline.jid)["search"]
+    search = photo_views.public_job(pipeline.jid)["search"]
     assert search["progress"] == "partial"
     assert search["stages"]["official_page"]["queries"][0]["validated_count"] == 0
 
@@ -562,7 +569,7 @@ def test_stale_worker_cannot_checkpoint_after_losing_its_lease(pipeline):
 
     with pytest.raises(ValueError, match="lease_lost"):
         acquire(p, lose_lease)
-    assert not photos.public_job(p.jid)["candidates"]
+    assert not photo_views.public_job(p.jid)["candidates"]
 
 
 # ─── F: receipt and candidate commit under one lease ─────────────────────────

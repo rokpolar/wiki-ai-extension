@@ -4,9 +4,10 @@ import json
 
 import pytest
 
+import app.images.backfill_apply as photo_backfill_apply
+import app.images.backfill_manifest as photo_backfill_manifest
 import app.images.candidates_store as candidate_store
 from app.cli import photo_backfill as cli
-from app.images import photo_acquisition as photos
 from app.images.candidates import register_external_candidate
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
@@ -39,7 +40,7 @@ def _page(**extra):
 
 
 def _manifest(items):
-    return photos.canonical_manifest({"items": items})
+    return photo_backfill_manifest.canonical_manifest({"items": items})
 
 
 def _item(page_id, title=None):
@@ -79,7 +80,7 @@ def test_new_external_image_uploads_without_a_wiki_filename():
         written["text"] = text
         return {"revision_id": 9, "wikitext": text, "page_title": title}
 
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         _manifest([{**_item(7, "Intel Core i5-12400"), "product_id": "cpu:intel:corei512400"}]),
         reader=lambda page_id, title: _page(observed=observed),
         writer=writer,
@@ -110,7 +111,7 @@ def test_uploader_receives_server_judgment_not_caller_status():
             raise ConnectionError("rights_unverified")
         return {"filename": "Judged.png"}
 
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         _manifest([{**_item(7, "Intel Core i5-12400"), "product_id": "cpu:intel:corei512400"}]),
         reader=lambda page_id, title: _page(observed=observed),
         writer=lambda title, text, revision: {
@@ -140,7 +141,7 @@ def test_held_head_does_not_block_the_rest_of_the_queue():
 
     items = [_item(number) for number in range(1, 11)]
     manifest = _manifest(items)
-    first = photos.apply_manifest(
+    first = photo_backfill_apply.apply_manifest(
         manifest,
         reader=reader,
         writer=lambda *args: (_ for _ in ()).throw(AssertionError("write")),
@@ -149,7 +150,7 @@ def test_held_head_does_not_block_the_rest_of_the_queue():
         uploader=lambda candidate: (_ for _ in ()).throw(AssertionError("upload")),
         batch=5,
     )
-    second = photos.apply_manifest(
+    second = photo_backfill_apply.apply_manifest(
         manifest,
         reader=reader,
         writer=lambda *args: (_ for _ in ()).throw(AssertionError("write")),
@@ -176,7 +177,7 @@ def test_every_held_page_is_visited_across_batches():
     manifest = _manifest(items)
     seen = []
     for _ in range(20):
-        result = photos.apply_manifest(
+        result = photo_backfill_apply.apply_manifest(
             manifest,
             reader=reader,
             writer=lambda *args: (_ for _ in ()).throw(AssertionError("write")),
@@ -196,7 +197,7 @@ def test_every_held_page_is_visited_across_batches():
 def test_existing_verified_photo_is_kept_without_a_new_revision():
     text = TEXT.replace("}}", "|사진=Kept.png}}")
     writes = []
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         _manifest([{**_item(7, "Intel Core i5-12400"), "product_id": "cpu:intel:corei512400"}]),
         reader=lambda page_id, title: _page(wikitext=text, observed={}),
         writer=lambda *args: writes.append(args),
@@ -298,7 +299,7 @@ def test_forged_caption_cannot_verify_product_match(monkeypatch):
         pipeline, "preview", lambda *args, **kwargs: {"rendered_html": "", "diff_html": ""}
     )
     monkeypatch.setattr(
-        "app.images.photo_acquisition.default_html_fetcher",
+        "app.images.acquisition.default_html_fetcher",
         lambda url: {
             "url": url,
             "status": 200,
@@ -391,7 +392,7 @@ def test_apply_rereads_database_candidates_instead_of_the_manifest():
         ],
     }
     calls = []
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         _manifest([item]),
         reader=lambda page_id, title: _page(observed={}),
         writer=lambda *args: calls.append("write"),
@@ -423,7 +424,7 @@ def test_only_edit_conflicts_are_retried_and_rechecked():
             page["revision_id"] = 8
         return page
 
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         _manifest([{**_item(7, "Intel Core i5-12400"), "product_id": "cpu:intel:corei512400"}]),
         reader=reader,
         writer=writer,
@@ -445,7 +446,7 @@ def test_only_edit_conflicts_are_retried_and_rechecked():
         raise RuntimeError("disk")
 
     with pytest.raises(RuntimeError, match="disk"):
-        photos.apply_manifest(
+        photo_backfill_apply.apply_manifest(
             _manifest([{**_item(8, "Other"), "latest_revision_id": 3, "body_hash": "hash"}]),
             reader=lambda page_id, title: _page(
                 page_id=8,

@@ -12,13 +12,13 @@ from types import SimpleNamespace
 import pytest
 
 import app.core.hashing as hashing
+import app.core.hashing as photo_hashing
 import app.storage.legacy as legacy_records
 from app.audit import report
 from app.core.config import settings
 from app.dataset import dataset
 from app.documents import candidates as document_candidates
 from app.drafts import service as drafts
-from app.images import photo_acquisition as photos
 from app.images import receipts as image_upload_receipts
 from app.integrations.mediawiki import identity as principal_module
 from app.mcp_server.auth import provider as auth_provider
@@ -32,7 +32,7 @@ CANONICAL = "83eba707fecf8fcefbf849c131d0250379201653f6b8ffc979cb2779bbf3d560"
 
 def test_canonical_json_digests_match_and_stay_fixed():
     assert hashing.digest(VALUE) == CANONICAL
-    assert photos._digest(VALUE) == CANONICAL
+    assert photo_hashing.digest(VALUE) == CANONICAL
     assert dataset._id("snap", "PSU", VALUE) == "snap_c3b4a0ef3fa5fd973bcf08f19f2f89cc"
     assert (
         legacy_records.product_record_hash(VALUE, "제목", 12, "abc")

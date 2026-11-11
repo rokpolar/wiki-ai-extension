@@ -13,14 +13,19 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
+import app.images.backfill_apply as photo_backfill_apply
+import app.images.backfill_manifest as photo_backfill_manifest
 import app.images.candidates_store as candidate_store
+import app.images.jobs as photo_jobs
+import app.images.judgment as photo_judgment
+import app.images.photo_field as photo_photo_field
+import app.images.upload as photo_upload
 import app.mcp_server.tools.images as _deps_mcp_server_tools_images
 from app.core.config import settings
 from app.core.principal import DraftPrincipal
 from app.images import authority as image_authority
 from app.images import candidates as images
 from app.images import flow as photo_flow
-from app.images import photo_acquisition as photos
 from app.images import rights as image_rights
 from app.images.authority import current_review, record_review
 from app.images.management import job_detail, list_jobs, pipeline_metrics
@@ -34,6 +39,7 @@ from app.mcp_server.main import mcp
 from app.storage.pipeline import connect
 from tests.image_samples import png
 from tests.mcp_server.test_plugin import _stub_tool_auth
+from tests.support.photo_dependencies import patch_photo_dependency
 from tests.support.tool_dependencies import patch_tool_dependency
 
 P = DraftPrincipal("alice", "test-wiki", 1, "test-account")
@@ -139,7 +145,7 @@ class MockWiki:
             raise WikiApiError("other user edited", code="editconflict")
         if revision != self.revision:
             raise WikiApiError("revision conflict", code="editconflict")
-        assert photos.same_non_photo(self.text, text)
+        assert photo_photo_field.same_non_photo(self.text, text)
         self.text = text
         self.revision += 1
         return {"revision_id": self.revision, "wikitext": self.text, "page_title": title}
@@ -162,8 +168,8 @@ def pipeline(monkeypatch):
         "fetch",
         lambda url, **kwargs: FetchResult(url, 200, {}, original["html"].encode()),
     )
-    monkeypatch.setattr(
-        photos,
+    patch_photo_dependency(
+        monkeypatch,
         "default_html_fetcher",
         lambda url: {"url": url, "status": 200, "text": original["html"]},
     )
@@ -171,7 +177,7 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(uploads, "get_page_snapshot", wiki.file_snapshot)
     monkeypatch.setattr(uploads, "update_page", wiki.file_write)
     monkeypatch.setattr(photo_flow, "verify_wiki_file", wiki.info)
-    monkeypatch.setattr(photos, "default_file_lookup", wiki.lookup)
+    patch_photo_dependency(monkeypatch, "default_file_lookup", wiki.lookup)
 
     def query(self, **kwargs):
         assert kwargs["list"] == "allimages"
@@ -187,7 +193,7 @@ def pipeline(monkeypatch):
 
     monkeypatch.setattr(WikiApi, "get", query)
     with connect() as conn:
-        jid = photos._insert_job(
+        jid = photo_jobs._insert_job(
             conn,
             account_id=P.account_id,
             wiki_id=P.wiki_id,
@@ -242,10 +248,10 @@ def pipeline(monkeypatch):
         )
 
     def apply(name, *, resume=False):
-        observed = photos.parse_html_observation(
+        observed = photo_judgment.parse_html_observation(
             original["html"], SOURCE, {"model_number": "U-750"}
         )
-        photos._validate_observation(observed, images.fetch_external_image)
+        photo_judgment._validate_observation(observed, images.fetch_external_image)
         observed.update(filename=name, candidate_id=row["candidate_id"], product_id=PRODUCT)
 
         def reader(*args):
@@ -263,7 +269,7 @@ def pipeline(monkeypatch):
                 "observed": observed,
             }
 
-        manifest = photos.canonical_manifest(
+        manifest = photo_backfill_manifest.canonical_manifest(
             {
                 "items": [
                     {
@@ -279,13 +285,15 @@ def pipeline(monkeypatch):
                 ]
             }
         )
-        return photos.apply_manifest(
+        return photo_backfill_apply.apply_manifest(
             manifest,
             reader=reader,
             writer=wiki.writer,
             file_lookup=wiki.lookup,
             renderer=lambda text: text,
-            uploader=photos.default_uploader(tools._session(tools.WRITE_SCOPE), "Maker U-750"),
+            uploader=photo_upload.default_uploader(
+                tools._session(tools.WRITE_SCOPE), "Maker U-750"
+            ),
             batch=1,
             resume=resume,
         )
@@ -310,7 +318,7 @@ def test_real_pipeline_registers_checks_approves_uploads_and_reflects(pipeline):
     assert "CC BY 4.0" in p.wiki.files[name]["description"]
     result = p.apply(name)
     assert result["results"][0]["applied"]
-    assert photos.same_non_photo(TEXT, p.wiki.text)
+    assert photo_photo_field.same_non_photo(TEXT, p.wiki.text)
     assert p.apply(name, resume=True)["results"][0]["skipped"] == "already_complete"
     assert p.wiki.upload_count == 1 and p.wiki.write_count == 1
 
@@ -369,8 +377,8 @@ def test_revision_conflict_preserves_the_other_users_photo(pipeline):
     p.wiki.mode = "other_photo"
     result = p.apply(name)
     assert result["results"][0]["hold_reason"] == "existing_photo_preserved"
-    assert photos.photo_value(p.wiki.text) == "Human.png"
-    assert photos.same_non_photo(TEXT, p.wiki.text)
+    assert photo_photo_field.photo_value(p.wiki.text) == "Human.png"
+    assert photo_photo_field.same_non_photo(TEXT, p.wiki.text)
 
 
 def test_duplicate_inflight_request_cannot_upload_twice(pipeline):
@@ -426,7 +434,7 @@ def test_nonempty_photo_field_is_preserved_even_when_its_file_is_missing(pipelin
     p.wiki.text = TEXT.replace("|사진=", "|사진=MissingHumanFile.png")
     result = p.apply(name)
     assert result["results"][0]["hold_reason"] == "existing_photo_preserved"
-    assert photos.photo_value(p.wiki.text) == "MissingHumanFile.png"
+    assert photo_photo_field.photo_value(p.wiki.text) == "MissingHumanFile.png"
     assert p.wiki.write_count == 0
 
 
@@ -599,7 +607,7 @@ def test_manifest_retry_uploads_when_the_interrupted_write_is_absent(pipeline, m
     assert not p.wiki.files
     assert p.apply("u750.png", resume=True)["results"][0]["applied"]
     assert p.wiki.upload_count == 2
-    assert photos.photo_value(p.wiki.text)
+    assert photo_photo_field.photo_value(p.wiki.text)
 
 
 def _grant_written_permission(p, **fields):

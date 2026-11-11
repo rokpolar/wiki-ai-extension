@@ -4,14 +4,16 @@ import json
 
 import pytest
 
+import app.images.backfill_apply as photo_backfill_apply
 import app.images.candidates_store as candidate_store
+import app.images.judgment as photo_judgment
 from app.cli import photo_backfill as cli
-from app.images import photo_acquisition as photos
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.storage.pipeline import connect
 from tests.drafts.test_draft_publication import PRINCIPAL
 from tests.images.test_photo_acquisition import VERIFIED
 from tests.images.test_photo_backfill_defects import TEXT, _item, _manifest, _page
+from tests.support.photo_dependencies import patch_photo_dependency
 
 
 def _candidate(owner, url, sha, rights="needs_review", match="needs_review"):
@@ -80,7 +82,7 @@ def test_live_reader_uses_the_authenticated_account_for_candidates(monkeypatch):
 def test_resume_recovers_a_write_that_landed_before_the_checkpoint():
     text = TEXT.replace("}}", "|사진=Landed.png}}")
     writes = []
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         _manifest(
             [
                 {
@@ -132,7 +134,7 @@ def test_rights_approval_reopens_a_held_candidate():
     calls = []
 
     def run():
-        return photos.apply_manifest(
+        return photo_backfill_apply.apply_manifest(
             manifest,
             reader=lambda page_id, title: _page(
                 page_title=title,
@@ -179,7 +181,7 @@ def test_unidentified_revision_is_checkpointed_and_not_retried():
     manifest = _manifest([item])
 
     def run():
-        return photos.apply_manifest(
+        return photo_backfill_apply.apply_manifest(
             manifest,
             reader=lambda *args: (_ for _ in ()).throw(AssertionError("read")),
             writer=lambda *args: (_ for _ in ()).throw(AssertionError("write")),
@@ -219,7 +221,7 @@ def test_existing_file_without_a_hash_is_not_reused():
             "url": "https://wiki.test/old.png",
         }
 
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         _manifest([{**_item(7, "Intel Core i5-12400"), "product_id": "cpu:intel:corei512400"}]),
         reader=lambda page_id, title: _page(observed=observed),
         writer=lambda title, text, revision: {
@@ -239,19 +241,19 @@ def test_existing_file_without_a_hash_is_not_reused():
 
 def test_photo_credit_is_not_taken_from_the_manufacturer_field():
     html = """<article><img src="https://cdn.example/i5.png"><p>Intel Core i5-12400</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""
-    identity = photos.identity_from(
+    identity = photo_judgment.identity_from(
         {"manufacturer": "Intel", "model": "Core i5-12400", "model_number": "i5-12400"},
         "Intel Core i5-12400",
     )
-    observed = photos.parse_html_observation(html, "https://maker.example/i5", identity)
+    observed = photo_judgment.parse_html_observation(html, "https://maker.example/i5", identity)
     assert observed["rights_holder"] == ""
-    assert photos.judge_rights(observed)["rights_status"] == "needs_review"
+    assert photo_judgment.judge_rights(observed)["rights_status"] == "needs_review"
     credited = html.replace("Intel Core i5-12400", "Intel Core i5-12400 Photo by Intel")
-    credited_observed = photos.parse_html_observation(
+    credited_observed = photo_judgment.parse_html_observation(
         credited, "https://maker.example/i5", identity
     )
     assert credited_observed["rights_holder"] == "Intel"
-    assert photos.judge_rights(credited_observed)["rights_status"] == "verified"
+    assert photo_judgment.judge_rights(credited_observed)["rights_status"] == "verified"
     assert identity["manufacturer"] == "Intel"
     assert identity["category"] == ""
 
@@ -264,45 +266,47 @@ def test_html_variants_do_not_collapse_distinct_products_or_invent_a_grant():
       <figure><img src="https://cdn.example/850.png"><p>LIAN LI SP850</p></figure>
     </article>
     """
-    identity = photos.identity_from(
+    identity = photo_judgment.identity_from(
         {"category": "psu", "manufacturer": "LIAN LI", "model": "SP750"}, "LIAN LI SP750"
     )
-    observed = photos.parse_html_observation(page, "https://maker.example/sp", identity)
+    observed = photo_judgment.parse_html_observation(page, "https://maker.example/sp", identity)
     assert observed["image_url"] == "https://cdn.example/750.png"
-    assert photos.judge_product_match(identity, observed)["match_status"] == "verified"
-    assert photos.judge_rights(observed)["rights_status"] == "verified"
-    other = photos.identity_from({"manufacturer": "LIAN LI", "model": "SP850"}, "LIAN LI SP850")
-    other_image = photos.parse_html_observation(page, "https://maker.example/sp", other)
+    assert photo_judgment.judge_product_match(identity, observed)["match_status"] == "verified"
+    assert photo_judgment.judge_rights(observed)["rights_status"] == "verified"
+    other = photo_judgment.identity_from(
+        {"manufacturer": "LIAN LI", "model": "SP850"}, "LIAN LI SP850"
+    )
+    other_image = photo_judgment.parse_html_observation(page, "https://maker.example/sp", other)
     assert other_image["image_url"] == "https://cdn.example/850.png"
-    assert photos.judge_rights(other_image)["rights_status"] == "needs_review"
-    gold = photos.parse_html_observation(
+    assert photo_judgment.judge_rights(other_image)["rights_status"] == "needs_review"
+    gold = photo_judgment.parse_html_observation(
         '<figure><img src="https://cdn.example/g.png"><p>CORSAIR SF750 Gold</p></figure>',
         "https://maker.example/sf",
-        photos.identity_from({"model": "CORSAIR SF750 Platinum"}),
+        photo_judgment.identity_from({"model": "CORSAIR SF750 Platinum"}),
     )
     assert (
-        photos.judge_product_match(photos.identity_from({"model": "CORSAIR SF750 Platinum"}), gold)[
-            "failure_reason"
-        ]
-        == "model_mismatch"
-    )
-    atx = photos.parse_html_observation(
-        '<figure><img src="https://cdn.example/a.png"><p>ATX 3.0 750W</p></figure>',
-        "https://maker.example/atx",
-        photos.identity_from({"model": "Focus", "output": "ATX 3.1"}),
-    )
-    assert (
-        photos.judge_product_match(
-            photos.identity_from({"model": "Focus", "output": "ATX 3.1"}), atx
+        photo_judgment.judge_product_match(
+            photo_judgment.identity_from({"model": "CORSAIR SF750 Platinum"}), gold
         )["failure_reason"]
         == "model_mismatch"
     )
-    colors = photos.parse_html_observation(
+    atx = photo_judgment.parse_html_observation(
+        '<figure><img src="https://cdn.example/a.png"><p>ATX 3.0 750W</p></figure>',
+        "https://maker.example/atx",
+        photo_judgment.identity_from({"model": "Focus", "output": "ATX 3.1"}),
+    )
+    assert (
+        photo_judgment.judge_product_match(
+            photo_judgment.identity_from({"model": "Focus", "output": "ATX 3.1"}), atx
+        )["failure_reason"]
+        == "model_mismatch"
+    )
+    colors = photo_judgment.parse_html_observation(
         '<figure><img src="https://cdn.example/c.png"><p>SP750 black white Photo by TK Lab</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></figure>',
         "https://maker.example/color",
         identity,
     )
-    assert photos.judge_product_match(identity, colors)["match_status"] == "needs_review"
+    assert photo_judgment.judge_product_match(identity, colors)["match_status"] == "needs_review"
 
 
 def test_scoped_license_is_rechecked_before_upload(monkeypatch):
@@ -315,8 +319,8 @@ def test_scoped_license_is_rechecked_before_upload(monkeypatch):
         }
     )
     html = """<article><img src="https://cdn.example/a.png"><p>LIAN LI SP750 Photo by TK Lab</p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></article>"""
-    monkeypatch.setattr(
-        photos,
+    patch_photo_dependency(
+        monkeypatch,
         "default_html_fetcher",
         lambda url: {"url": url, "status": 200, "text": html},
     )
@@ -336,7 +340,7 @@ def test_scoped_license_is_rechecked_before_upload(monkeypatch):
     uploads = []
 
     def run():
-        return photos.apply_manifest(
+        return photo_backfill_apply.apply_manifest(
             _manifest(
                 [
                     {
@@ -390,8 +394,8 @@ def test_verified_database_flag_without_a_source_grant_does_not_upload(monkeypat
         }
     )
     html = """<article><img src="https://cdn.example/a.png"><p>LIAN LI SP750</p></article>"""
-    monkeypatch.setattr(
-        photos, "default_html_fetcher", lambda url: {"url": url, "status": 200, "text": html}
+    patch_photo_dependency(
+        monkeypatch, "default_html_fetcher", lambda url: {"url": url, "status": 200, "text": html}
     )
     monkeypatch.setattr(
         "app.images.candidates.fetch_external_image",
@@ -407,7 +411,7 @@ def test_verified_database_flag_without_a_source_grant_does_not_upload(monkeypat
         ),
     )
     uploads = []
-    result = photos.apply_manifest(
+    result = photo_backfill_apply.apply_manifest(
         _manifest(
             [
                 {
@@ -471,8 +475,8 @@ def test_upload_is_not_repeated_when_the_wiki_write_is_lost():
         resume=True,
     )
     with pytest.raises(RuntimeError, match="lost response"):
-        photos.apply_manifest(manifest, **kwargs)
-    result = photos.apply_manifest(manifest, **kwargs)
+        photo_backfill_apply.apply_manifest(manifest, **kwargs)
+    result = photo_backfill_apply.apply_manifest(manifest, **kwargs)
     assert uploads == [VERIFIED["sha256"]]
     assert len(writes) == 2
     assert result["results"][0]["applied"] is True
@@ -503,7 +507,7 @@ def test_claimed_account_must_match_the_login(monkeypatch, tmp_path):
 
 def test_complete_without_a_filename_is_rejected():
     with pytest.raises(ValueError, match="invalid_photo_transition"):
-        photos._remember("manifest", "page:1", "complete", {"evidence": "x"})
+        photo_backfill_apply._remember("manifest", "page:1", "complete", {"evidence": "x"})
 
 
 def test_seventy_two_targets_stay_in_the_coverage_report():
@@ -513,7 +517,7 @@ def test_seventy_two_targets_stay_in_the_coverage_report():
     seen = []
     coverage = []
     for _ in range(20):
-        result = photos.apply_manifest(
+        result = photo_backfill_apply.apply_manifest(
             manifest,
             reader=lambda page_id, title: _page(
                 page_id=page_id,
@@ -559,6 +563,6 @@ def test_commons_file_page_license_stays_on_that_file():
         "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "attribution_text": "Ada Lovelace",
     }
-    assert photos.judge_rights(observed)["rights_status"] == "verified"
+    assert photo_judgment.judge_rights(observed)["rights_status"] == "verified"
     observed["rights_holder"] = "Someone Else"
-    assert photos.judge_rights(observed)["rights_status"] == "needs_review"
+    assert photo_judgment.judge_rights(observed)["rights_status"] == "needs_review"

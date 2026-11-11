@@ -844,7 +844,7 @@ def validate(
     owner="",
     title_decision="",
 ):
-    from app.images.photo_acquisition import reflect_empty_photo
+    from app.images.photo_field import reflect_empty_photo
 
     mainspace(snapshot, title)
     text = reflect_empty_photo(text or "", image_selection)

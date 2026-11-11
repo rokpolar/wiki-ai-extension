@@ -207,17 +207,37 @@ def test_explicit_private_draft_never_publishes(wiki, monkeypatch):
     assert not wiki.writes
 
 
-def test_explicit_public_shared_draft_is_not_publication(wiki, monkeypatch):
-    from app.integrations.mediawiki import native
-    from app.plugin import wiki_drafts
-
-    monkeypatch.setattr(native, "require_draft_namespace", lambda *a: None)
-    monkeypatch.setattr(wiki_drafts, "get_page_snapshot", wiki.snapshot)
-    monkeypatch.setattr(wiki_drafts, "create_page", wiki.create)
-    p = pipeline.prepare(PRINCIPAL, {}, "조립 안내", "shared", "draft", draft_backend="mediawiki")
-    result = submit(p, validate(p, BODY), BODY)
+@pytest.mark.parametrize("stored_backend", ["legacy", "mediawiki"])
+def test_saved_backend_metadata_is_ignored_and_draft_remains_private(wiki, stored_backend):
+    p = prepare(wiki, mode="draft")
+    # Simulate a preparation written before the backend input was retired.
+    with store.connect() as conn:
+        raw = conn.execute(
+            "SELECT payload_json FROM document_preparations WHERE preparation_id=?",
+            (p["preparation_id"],),
+        ).fetchone()[0]
+        payload = {**json.loads(raw), "draft_backend": stored_backend}
+        raw = json.dumps(payload)
+        conn.execute(
+            "UPDATE document_preparations SET payload_json=? WHERE preparation_id=?",
+            (raw, p["preparation_id"]),
+        )
+    resumed = prepare(wiki, mode="draft")
+    assert resumed["preparation_id"] == p["preparation_id"]
+    result = submit(resumed, validate(resumed))
     assert result["outcome"] == "draft_saved" and not result["published"]
-    assert result["visibility"] == "public" and wiki.writes[0]["title"] == "초안:조립 안내"
+    assert result["storage_backend"] == "sqlite" and result["visibility"] == "private"
+    assert result["management_url"].endswith("/mcp-drafts?draft_id=" + result["draft_id"])
+    assert not wiki.writes
+    assert counts()["drafts"] == 1
+    with store.connect() as conn:
+        assert (
+            conn.execute(
+                "SELECT payload_json FROM document_preparations WHERE preparation_id=?",
+                (p["preparation_id"],),
+            ).fetchone()[0]
+            == raw
+        )
 
 
 def test_question_no_writes_then_corrected_candidate_revalidates_and_publishes(wiki):

@@ -65,7 +65,6 @@ def register_tools(mcp):
         run_key: str,
         publication_intent: Literal["publish", "draft"],
         product: dict | None = None,
-        draft_backend: Literal["legacy", "mediawiki"] = "legacy",
         capability_probe: bool = False,
     ) -> dict:
         """Start Web article writing in main namespace (0), without creating a Draft or Work item.
@@ -78,8 +77,8 @@ def register_tools(mcp):
         omit it for general articles. Recognized product infoboxes still require product validation.
         Intent, account/wiki and target remain fixed on resume. Reuse run_key for exact preparation retries;
         a revision conflict needs a new run_key after reading/reconciling the latest article.
-        For draft requests legacy keeps a private draft; mediawiki explicitly creates a PUBLIC 초안: page.
-        Publish requests use an internal submission ledger and never create either type of draft.
+        Draft requests store private versions in SQLite and return their web management URL.
+        Publish requests use an internal submission ledger and do not create a review draft.
         capability_probe checks actual callability with empty title/run_key and performs no storage.
         """
         try:
@@ -96,7 +95,6 @@ def register_tools(mcp):
                     run_key,
                     publication_intent,
                     product=product,
-                    draft_backend=draft_backend,
                 ),
                 run_key,
             )

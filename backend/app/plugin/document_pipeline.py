@@ -74,16 +74,11 @@ def _existing_product_page(title, snapshot, product):
     return None, None if found.get("search_complete") else "duplicate_check_incomplete"
 
 
-def prepare(
-    principal, cookies, title, run_key, publication_intent, *, product=None, draft_backend="legacy"
-):
+def prepare(principal, cookies, title, run_key, publication_intent, *, product=None):
     title = required_title(title)
     if not run_key.strip() or len(run_key) > 160:
         raise ValueError("run_key_required")
-    if publication_intent not in {"publish", "draft"} or draft_backend not in {
-        "legacy",
-        "mediawiki",
-    }:
+    if publication_intent not in {"publish", "draft"}:
         raise ValueError("explicit_execution_intent_required")
     snapshot = get_page_snapshot(title, wiki_cookies=cookies)
     candidates.mainspace(snapshot, title)
@@ -107,7 +102,6 @@ def prepare(
         page_title=snapshot.page_title,
         run_key=run_key,
         publication_intent=publication_intent,
-        draft_backend=draft_backend,
         product=product,
         page_mode="edit" if snapshot.exists else "new",
         base_revision_id=snapshot.revision_id,
@@ -115,14 +109,6 @@ def prepare(
         evidence_date=datetime.now(UTC).date().isoformat(),
         contract_version=WEB_DOCUMENT_CONTRACT_VERSION,
     )
-    if publication_intent == "draft" and draft_backend == "mediawiki":
-        from app.integrations.mediawiki.native import require_draft_namespace
-        from app.plugin import wiki_drafts
-
-        require_draft_namespace(cookies)
-        payload["native_draft"] = wiki_drafts.describe(
-            get_page_snapshot(wiki_drafts.title_for(title), wiki_cookies=cookies)
-        )
     from app.plugin import photo_acquisition as photos
 
     job_id = photos.open_for_document(principal, snapshot, product or {})
@@ -522,7 +508,7 @@ def _reconcile(prepared, row, candidate, attempt, cookies):
 
 
 def _save_explicit_draft(principal, cookies, prepared, row, candidate, sources):
-    from app.plugin import drafts, wiki_drafts
+    from app.plugin import draft_management, drafts
 
     draft = store.save_draft(
         dict(
@@ -550,13 +536,10 @@ def _save_explicit_draft(principal, cookies, prepared, row, candidate, sources):
         preparation_id=prepared["preparation_id"],
         idempotency_key=row["request_key"],
         visibility="private",
-        draft_backend="legacy",
+        storage_backend="sqlite",
+        management_url=draft_management.management_url(draft["draft_id"]),
     )
-    if prepared["draft_backend"] == "mediawiki":
-        native = wiki_drafts.ensure(principal, cookies, prepared, draft)
-        result.update(native_draft=native, visibility="public", draft_backend="mediawiki")
-    else:
-        result["preview"] = drafts.preview(draft, wiki_cookies=cookies)
+    result["preview"] = drafts.preview(draft, wiki_cookies=cookies)
     return ledger.finish(row, result, "draft_saved")
 
 

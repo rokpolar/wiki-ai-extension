@@ -7,6 +7,7 @@ from app.plugin import draft_completion, drafts, store
 from app.policy.validate import validate_draft
 from app.products.record import normalize_record
 from app.products.schema import schema_document
+from tests.draft_helpers import save_private_draft
 from tests.product_helpers import frozen_record
 from tests.test_policy_drafts import _draft_env, _fn, _Wiki
 from tests.test_record_contract import case_record
@@ -74,12 +75,12 @@ def test_edit_patch_tool_checks_revision_and_preserves_outside_scope(monkeypatch
             }
         ],
     }
-    draft = _fn("save_wiki_draft")(**args)
+    draft = save_private_draft(**args)
     stored = store.get_draft(draft["draft_id"], "alice")
     assert stored["wikitext"].endswith(BASE[section["body_end"] :])
     wiki.page = PageSnapshot("SilverStone SG13", True, 43, "t", BASE, "u")
     with pytest.raises(ValueError, match="바뀌었습니다"):
-        _fn("save_wiki_draft")(**args)
+        save_private_draft(**args)
     assert drafts.preview(stored, wiki_cookies={})["stale"] == "page_changed_since_draft"
 
 
@@ -94,7 +95,7 @@ def test_cross_product_draft_and_explicit_stale_reconciliation(monkeypatch):
     wiki = _Wiki(PageSnapshot("SilverStone SG13", True, 1, "t", original, "u"))
     _draft_env(monkeypatch, wiki)
     saved = frozen_record(record=record, wiki_title="SilverStone SG13")
-    rejected = _fn("save_wiki_draft")(
+    rejected = save_private_draft(
         page_title="Other product",
         mode="new",
         template_name="Case",
@@ -133,7 +134,7 @@ def test_axp90_x53_record_checkpoint_completes_after_interruption(monkeypatch):
         _fn("get_product_draft_status")(product_id=record["product_id"])["last_successful_step"]
         == "record_saved"
     )
-    draft = _fn("save_wiki_draft")(
+    draft = save_private_draft(
         page_title="Thermalright AXP90-X53",
         mode="new",
         template_name="CPU쿨러",

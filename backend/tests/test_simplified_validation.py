@@ -11,6 +11,7 @@ from app.policy.validate import validate_draft
 from app.products.contract import example_record, record_schema
 from app.products.record import normalize_record
 from app.products.schema import CATEGORIES
+from tests.draft_helpers import save_private_draft
 from tests.product_helpers import BODY, configure, frozen_record
 from tests.publication_helpers import publish_draft
 from tests.test_automation_policy import family_record
@@ -121,7 +122,7 @@ def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypat
         product_id=record["product_id"],
         record_hash=saved["record_hash"],
     )
-    draft = _fn("save_wiki_draft")(**args)
+    draft = save_private_draft(**args)
     assert draft["saved"] and draft["validation"]["ok"], draft
     assert any(
         w["code"] == "revision_sections_missing" and w["severity"] == "warning"
@@ -137,14 +138,14 @@ def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypat
         )["outcome"]
         == "draft_reported"
     )
-    bad = _fn("save_wiki_draft")(**{**args, "fields": {**args["fields"], "부피": "9.9 L"}})
+    bad = save_private_draft(**{**args, "fields": {**args["fields"], "부피": "9.9 L"}})
     assert not bad["saved"] and bad["error_code"] == "mixed_revision_infobox"
 
 
 def linked_style_draft(monkeypatch):
     wiki = configure(monkeypatch)
     saved = frozen_record(case_record())
-    draft = _fn("save_wiki_draft")(
+    draft = save_private_draft(
         page_title="SilverStone SG13",
         mode="new",
         template_name="Case",

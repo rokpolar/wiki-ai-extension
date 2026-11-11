@@ -17,7 +17,6 @@ from app.plugin import (
     drafts,
     publication_store,
     store,
-    wiki_drafts,
 )
 from app.plugin.principal import DraftPrincipal
 from app.products.linking import current_infobox, matches_record_identity, revision_document_errors
@@ -185,9 +184,9 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         ).fetchone()
     return {
         **draft,
-        "storage_backend": "mediawiki" if draft["refs"].get("native_draft") else "legacy",
-        "visibility": "public" if draft["refs"].get("native_draft") else "private",
-        "native_draft": draft["refs"].get("native_draft"),
+        "storage_backend": "sqlite",
+        "visibility": "private",
+        "native_draft": None,
         "product_id": link["product_id"] if link else None,
         "record_hash": link["record_hash"] if link else None,
         "product_record": record,
@@ -251,15 +250,7 @@ def revalidate(
     parent = require_draft(principal, draft_id)
     if expected_content_hash != parent["content_hash"]:
         raise ValueError("draft_version_conflict")
-    native_ref = parent["refs"].get("native_draft")
-    native = (
-        wiki_drafts.get_page_snapshot(native_ref["page_title"], wiki_cookies=wiki_cookies)
-        if native_ref
-        else None
-    )
-    if native and (not native.exists or native.page_title != native_ref["page_title"]):
-        raise ValueError("native_draft_missing")
-    text = native.wikitext if native else parent["wikitext"]
+    text = parent["wikitext"]
     fingerprint = store.digest(
         {
             "draft_id": draft_id,
@@ -268,7 +259,6 @@ def revalidate(
             "schema_version": PRODUCT_SCHEMA_VERSION,
             "product_id": product_id,
             "record_hash": record_hash,
-            **({"native_revision_id": native.revision_id} if native else {}),
         }
     )
     if checkpoint := store.request_checkpoint(
@@ -308,18 +298,6 @@ def revalidate(
             raise ValueError("product_draft_identity_conflict")
         if revision_document_errors(text, record["record"], normalized):
             raise ValueError("revision_sections_required")
-        if native and text != parent["wikitext"]:
-            from app.products.infobox import template_params
-
-            actual = current_infobox(text, normalized["template"])
-            before = current_infobox(parent["wikitext"], normalized["template"])
-            if any(
-                actual.get(key, "").strip() != before.get(key, "").strip()
-                and actual.get(key, "").strip() != normalized["infobox_fields"].get(key, "").strip()
-                for key in template_params(record["record"]["category"])
-                if key not in {"정규화 사양", "문서 상태", "이름", "제조사", "사진"}
-            ):
-                raise ValueError("record_comparison_required")
         if parent["mode"] == "edit" and automation.can_replace(
             principal, parent["page_title"], record["record"]
         ):
@@ -327,7 +305,6 @@ def revalidate(
     if (
         parent["policy_version"] == EDITORIAL_POLICY_VERSION
         and drafts.content_hash(text) == parent["content_hash"]
-        and (not native or native.revision_id == native_ref["revision_id"])
         and parent["schema_version"] == PRODUCT_SCHEMA_VERSION
         and parent["refs"].get("edit_policy", "preserve") == edit_policy
         and (
@@ -376,11 +353,6 @@ def revalidate(
         expected_content_hash=expected_content_hash,
         edit_policy=edit_policy,
     )
-    if native:
-        wiki_drafts.bind_checkpoint(child, native)
-        wiki_drafts.assert_current(
-            store.get_draft(child["draft_id"], parent["owner"]), wiki_cookies
-        )
     response = {
         "saved": True,
         "draft_id": child["draft_id"],

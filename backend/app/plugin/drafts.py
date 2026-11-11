@@ -119,10 +119,6 @@ def build_and_validate(
 
 
 def preview(draft: dict, *, wiki_cookies: dict | None) -> dict:
-    if draft.get("refs", {}).get("native_draft"):
-        from app.plugin import wiki_drafts
-
-        return wiki_drafts.preview(draft, wiki_cookies)
     current = get_page_snapshot(draft["page_title"], wiki_cookies=wiki_cookies)
     diff = "\n".join(
         difflib.unified_diff(
@@ -237,13 +233,6 @@ def publish(
 
     if not attempt:
         raise ValueError("publication_attempt_required")
-    if draft.get("refs", {}).get("native_draft"):
-        from app.plugin import wiki_drafts
-
-        wiki_drafts.assert_current(draft, wiki_cookies)
-        source = draft["refs"]["native_draft"]
-        # Preserve a permanent pointer without moving/deleting the shared draft.
-        summary = f"초안 [[Special:PermanentLink/{source['revision_id']}]] {summary}"
 
     def confirm(snapshot):
         publication = publication_store.confirm(

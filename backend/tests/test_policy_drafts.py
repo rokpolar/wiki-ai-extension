@@ -13,6 +13,7 @@ from app.plugin import drafts, publication, store, tools
 from app.plugin.main import INSTRUCTIONS, mcp
 from app.policy.editorial import RULES, policy_markdown
 from app.policy.validate import validate_draft
+from tests.draft_helpers import save_private_draft
 from tests.publication_helpers import publish_draft
 from tests.test_plugin import _stub_tool_auth
 
@@ -226,7 +227,7 @@ class _Ctx:
 
 
 def _new_draft():
-    return _fn("save_wiki_draft")(
+    return save_private_draft(
         page_title="FormD T1 V2.1",
         mode="new",
         template_name="Case",

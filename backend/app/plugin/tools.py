@@ -56,9 +56,6 @@ from app.plugin import (
     store,
     workflow,
 )
-from app.plugin import (
-    draft_saving as saving,
-)
 from app.plugin import drafts as draft_service
 from app.plugin.auth_provider import READ_SCOPE, WRITE_SCOPE, provider
 from app.plugin.diagnostics import (
@@ -297,7 +294,6 @@ def register_tools(mcp: MCPServer) -> None:
         client_tools: list[str] | None = None,
         expected_tool_contract_hash: str = "",
         mode: Literal["", "draft", "publish"] = "",
-        draft_backend: Literal["", "legacy", "mediawiki"] = "",
         execution_path: Literal["web"] = "web",
     ) -> dict:
         """Read identity and contract. For preflight supply the current HOST tool inventory,
@@ -328,7 +324,7 @@ def register_tools(mcp: MCPServer) -> None:
             ],
             **identity,
             "automation_policy": automation.policy(principal),
-            "draft_backends": ["legacy", "mediawiki"],
+            "draft_storage": "sqlite_private",
             "tool_groups": [
                 "wiki_read",
                 "source_read",
@@ -344,7 +340,6 @@ def register_tools(mcp: MCPServer) -> None:
                 expected_hash=expected_tool_contract_hash,
                 scopes=access.scopes if access else [],
                 mode=mode,
-                draft_backend=draft_backend,
                 execution_path=execution_path,
             ),
         }

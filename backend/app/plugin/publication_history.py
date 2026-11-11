@@ -14,11 +14,6 @@ def initialize(conn):
         );
         CREATE INDEX IF NOT EXISTS publication_product_owner
             ON publication_products(owner, product_id);
-        CREATE TABLE IF NOT EXISTS published_submission_receipts (
-            preparation_id TEXT NOT NULL, request_key TEXT NOT NULL,
-            owner TEXT NOT NULL, account_id TEXT NOT NULL, token_hash TEXT NOT NULL,
-            result_json TEXT NOT NULL, PRIMARY KEY(preparation_id, request_key)
-        );
     """)
     # Only exact draft links or confirmed, matching publication bindings establish identity.
     for row in conn.execute(

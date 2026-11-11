@@ -11,7 +11,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 
 import mwparserfromhell
@@ -226,15 +225,3 @@ def templatedata_proposal(category: str) -> dict:
         "params": params,
         "apply": "manual_approval_required",
     }
-
-
-def templatedata_wikitext(category: str) -> str:
-    """TemplateData block that can be placed in the template's noinclude section.
-
-    Installing it on the wiki still needs an editor with template permission.
-    This function does not call MediaWiki.
-    """
-    proposal = templatedata_proposal(category)
-    payload = {key: proposal[key] for key in ("description", "format", "params", "paramOrder")}
-    body = json.dumps(payload, ensure_ascii=False, indent=2)
-    return "<noinclude><templatedata>\n" + body + "\n</templatedata></noinclude>\n"

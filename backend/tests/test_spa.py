@@ -9,19 +9,22 @@ from app.api import spa
 def ui_index(tmp_path, monkeypatch):
     index = tmp_path / "index.html"
     index.write_text(
-        '<script>window.AI_EXTENSION_BASE="{{AI_EXTENSION_BASE}}"</script>', encoding="utf-8"
+        '<script>window.AI_EXTENSION_BASE="{{AI_EXTENSION_BASE}}";'
+        'window.WIKI_PUBLIC_URL="{{WIKI_PUBLIC_URL}}";</script>',
+        encoding="utf-8",
     )
     monkeypatch.setattr(spa, "UI_INDEX", index)
-    monkeypatch.setattr("app.core.config.settings.AI_EXTENSION_BASE_PATH", "ai-extension/")
     spa._render_index.cache_clear()
     return index
 
 
 @pytest.mark.parametrize("path", spa.SPA_ROUTES)
-def test_spa_routes_serve_index_with_base(client, ui_index, path):
+def test_spa_routes_serve_index_at_root(client, ui_index, path):
     response = client.get(path)
     assert response.status_code == 200
-    assert 'window.AI_EXTENSION_BASE="/ai-extension"' in response.text
+    assert 'window.AI_EXTENSION_BASE=""' in response.text
+    assert "{{AI_EXTENSION_BASE}}" not in response.text
+    assert 'window.WIKI_PUBLIC_URL="https://wiki.test/w/"' in response.text
     assert response.headers["cache-control"] == "no-cache"
 
 

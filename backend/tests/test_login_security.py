@@ -23,6 +23,7 @@ from app.core.login_security import (
 from app.plugin.auth_provider import LOGIN_PATH, provider
 from app.services.auth import WikiLogin
 from tests.login_helpers import login_request
+from tests.login_helpers import stub_login as _stub_login
 
 
 def oauth_transaction(client, *, name="Third Party", scopes="wiki:read"):
@@ -73,20 +74,6 @@ def oauth_client():
 
     with TestClient(create_app(), base_url=settings.plugin_public_url) as client:
         yield client
-
-
-def _stub_login(monkeypatch):
-    calls = []
-
-    def login(username, password):
-        calls.append((username, password))
-        return WikiLogin(username, {})
-
-    monkeypatch.setattr("app.api.auth.wiki_clientlogin", login)
-    monkeypatch.setattr(
-        "app.api.auth.user_auth_info", lambda session: {"username": session["username"]}
-    )
-    return calls
 
 
 @pytest.mark.parametrize(

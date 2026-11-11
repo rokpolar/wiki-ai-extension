@@ -26,11 +26,7 @@ OAUTH_LOGIN_FORM_HEADERS = {**LOGIN_RESPONSE_HEADERS, "Referrer-Policy": "strict
 
 
 def require_login_origin(request: Request, *, oauth: bool = False) -> None:
-    public_url = (
-        settings.plugin_public_url
-        if oauth
-        else (settings.MW_PUBLIC_URL or settings.PLUGIN_PUBLIC_URL)
-    )
+    public_url = settings.plugin_public_url if oauth else settings.web_public_url
     url = urlsplit(public_url)
     expected = f"{url.scheme}://{url.netloc}"
     if request.headers.get("origin") != expected or request.headers.get("sec-fetch-site") not in (
@@ -74,7 +70,7 @@ def issue_login_csrf(
         if oauth
         else settings.cookie_secure,
         samesite="lax",
-        path="/oauth" if oauth else settings.cookie_path,
+        path="/oauth" if oauth else "/",
     )
     return token.decode() if isinstance(token, bytes) else token
 

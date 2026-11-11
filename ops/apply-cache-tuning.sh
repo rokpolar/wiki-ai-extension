@@ -112,22 +112,6 @@ if ! grep -q 'sffwiki_static' "${NGINX_SITE}"; then
     }\
 ' "${NGINX_SITE}"
 fi
-if ! grep -q 'ai_extension_static' "${NGINX_SITE}"; then
-  sed -i '/location \/ai-extension\/ {/i\
-    location ~* ^/ai-extension/(static/.+\.(?:css|js|png|jpg|jpeg|gif|ico|svg|webp|woff2?|ttf|eot))$ {\
-        proxy_pass http://127.0.0.1:49215/$1;\
-        proxy_http_version 1.1;\
-        proxy_set_header Host $host;\
-        proxy_set_header X-Real-IP $http_cf_connecting_ip;\
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\
-        proxy_set_header X-Forwarded-Proto $scheme;\
-        proxy_cache ai_extension_static;\
-        proxy_cache_valid 200 14d;\
-        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;\
-        add_header X-Cache-Status $upstream_cache_status always;\
-    }\
-' "${NGINX_SITE}"
-fi
 if ! grep -q 'filter_extension_static' "${NGINX_SITE}"; then
   sed -i '/location \/filter-extension\/ {/i\
     location ~* ^/filter-extension/(static/.+\.(?:css|js|png|jpg|jpeg|gif|ico|svg|webp|woff2?|ttf|eot))$ {\

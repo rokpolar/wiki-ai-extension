@@ -1,7 +1,7 @@
 """Redis 키 이름 레지스트리.
 
 앱이 쓰는 모든 Redis 키는 여기서만 만든다. 모든 키는 `ai_extension:` 네임스페이스
-아래에 영역(session, job, draft, stats, log, ratelimit, registration)별로 나뉜다.
+아래에 영역(session, cache, log, ratelimit, plugin, registration)별로 나뉜다.
 Celery 자체 키(celery-task-meta-*, _kombu.*)는 Celery가 관리한다.
 """
 
@@ -33,58 +33,6 @@ def templatedata(template_name: str) -> str:
 
 
 TEMPLATE_LIST_CACHE = _key("cache", "template_list")
-
-
-# ─── 문서 작업(job) 기록 ───────────────────────────────────────────────────
-
-
-def job(queue_id: str) -> str:
-    return _key("job", queue_id)
-
-
-def job_by_task(task_id: str) -> str:
-    return _key("job_by_task", task_id)
-
-
-def jobs_by_user(username: str) -> str:
-    return _key("jobs", "user", username)
-
-
-JOBS_ALL = _key("jobs", "all")
-JOBS_FAILED = _key("jobs", "failed")
-
-
-def task_logs(task_id: str) -> str:
-    return _key("task_logs", task_id)
-
-
-# ─── 사용자 임시저장 ───────────────────────────────────────────────────────
-
-
-def draft(draft_id: str) -> str:
-    return _key("draft", draft_id)
-
-
-def drafts_by_user(username: str) -> str:
-    return _key("drafts", "user", username)
-
-
-# ─── 사용량 통계 ───────────────────────────────────────────────────────────
-
-
-def stats_calls(day: str) -> str:
-    return _key("stats", "calls", day)
-
-
-def stats_models(day: str) -> str:
-    return _key("stats", "models", day)
-
-
-def stats_task_models(task_id: str) -> str:
-    return _key("stats", "task_models", task_id)
-
-
-STATS_DATES = _key("stats", "dates")
 
 
 # ─── 운영자 로그 ───────────────────────────────────────────────────────────

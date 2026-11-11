@@ -76,6 +76,13 @@ def rows(table, column, value):
         return conn.execute(f"SELECT * FROM {table} WHERE {column}=?", (value,)).fetchall()
 
 
+def recovery_history(item_id):
+    return [
+        {**dict(row), "previous": json.loads(row["previous_json"])}
+        for row in rows("work_item_recoveries", "item_id", item_id)
+    ]
+
+
 def add(table, values):
     marks = ",".join("?" * len(values))
     with store.connect() as conn:
@@ -127,7 +134,7 @@ def test_apply_retires_and_keeps_a_restorable_copy():
     assert not rows("work_items", "item_id", "work_1")
     for table in ("drafts", "draft_products", "draft_completions", "draft_fingerprints"):
         assert not rows(table, "draft_id", draft["draft_id"])
-    history = queue.recovery_history("work_1")[0]
+    history = recovery_history("work_1")[0]
     assert history["to_state"] == reconcile.RETIRED_STATE
     assert history["previous"]["draft"]["wikitext"] == draft["wikitext"]
     assert history["previous"]["work_item"]["product_key"] == KEY
@@ -139,7 +146,7 @@ def test_apply_twice_changes_nothing_more():
     reconcile.apply(operator="op", reason="r", read=reader(page()))
     second = reconcile.apply(operator="op", reason="r", read=reader(page()))
     assert second == {"retired": [], "skipped": []}
-    assert len(queue.recovery_history("work_1")) == 1
+    assert len(recovery_history("work_1")) == 1
 
 
 def test_retired_product_can_be_queued_again():

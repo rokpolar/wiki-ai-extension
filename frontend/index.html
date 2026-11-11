@@ -12,6 +12,7 @@
       // 베이스 경로는 서버가 채운다. 테마는 첫 페인트 전에 적용해 깜빡임을 막는다
       // (src/theme.js와 같은 규칙: 위키 skin-theme 쿠키 → 시스템 설정)
       window.AI_EXTENSION_BASE = "{{AI_EXTENSION_BASE}}";
+      window.WIKI_PUBLIC_URL = "{{WIKI_PUBLIC_URL}}";
       (function () {
         var match = document.cookie.match(/(?:^|;\s*)mwclientpreferences=([^;]*)/);
         var pref = null;

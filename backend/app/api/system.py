@@ -1,4 +1,4 @@
-"""Health check. The web-AI endpoints are retired in api.archived."""
+"""Process liveness, dependency readiness and legacy health responses."""
 
 import redis
 from fastapi import APIRouter

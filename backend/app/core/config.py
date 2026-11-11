@@ -1,4 +1,6 @@
-from pydantic import Field
+from urllib.parse import urlsplit
+
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,8 +55,27 @@ class Settings(BaseSettings):
     MW_APPROVAL_USERNAME: str = ""
     MW_APPROVAL_PASSWORD: str = ""
 
-    # 공개 URL 경로 접두사 (예: /ai-extension). 비우면 루트(/)에 마운트.
-    AI_EXTENSION_BASE_PATH: str = ""
+    # The browser workspace is served at the root of this origin.
+    WEB_PUBLIC_URL: str = ""
+
+    @field_validator("WEB_PUBLIC_URL")
+    @classmethod
+    def validate_web_origin(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if not value:
+            return ""
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("WEB_PUBLIC_URL must be an HTTP(S) origin without a path")
+        return value
 
     # ChatGPT MCP plugin — dedicated public origin is recommended so OAuth discovery
     # can live at the origin root without conflicting with the main wiki routes.
@@ -134,22 +155,15 @@ class Settings(BaseSettings):
     LOGIN_RATE_WINDOW_SEC: int = 600
 
     @property
-    def ai_extension_base_path(self) -> str:
-        """공개 URL 접두 경로를 정규화한 문자열로 반환한다."""
-        path = (self.AI_EXTENSION_BASE_PATH or "").strip()
-        if not path:
-            return ""
-        return ("/" + path.lstrip("/")).rstrip("/") or ""
-
-    @property
-    def cookie_path(self) -> str:
-        """세션 쿠키에 사용할 path 속성 값을 반환한다."""
-        return self.ai_extension_base_path or "/"
+    def web_public_url(self) -> str:
+        """Return the workspace origin, with the wiki origin as the default."""
+        parsed = urlsplit(self.WEB_PUBLIC_URL or self.MW_PUBLIC_URL or self.PLUGIN_PUBLIC_URL)
+        return f"{parsed.scheme}://{parsed.netloc}"
 
     @property
     def cookie_secure(self) -> bool:
         """공개 URL이 HTTPS이면 Secure 쿠키 플래그 사용 여부를 반환한다."""
-        return self.MW_PUBLIC_URL.strip().lower().startswith("https://")
+        return self.web_public_url.lower().startswith("https://")
 
     @property
     def plugin_public_url(self) -> str:

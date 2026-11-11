@@ -94,8 +94,8 @@ def test_retired_apis_never_dispatch_or_delete(client, fake_redis, path):
     fake_redis.set("preserved", "value")
     for method in (client.get, client.post, client.delete):
         response = method("/api/" + path)
-        assert response.status_code == 410
-        assert response.json()["code"] == "FEATURE_ARCHIVED"
+        assert response.status_code == 404
+        assert response.json()["code"] == "NOT_FOUND"
     assert fake_redis.get("preserved") == "value"
 
 

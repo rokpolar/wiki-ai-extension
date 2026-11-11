@@ -6,7 +6,7 @@ from threading import Event
 
 import pytest
 
-from app.collection import queue, work
+from app.collection import work
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import product_pipeline as pipeline
 from app.plugin import publication, store
@@ -275,7 +275,8 @@ def test_prepare_unresolved_search_does_not_claim_queue(monkeypatch):
         lambda **kw: {"search_complete": False, "exact_match": None, "match_status": "incomplete"},
     )
     assert not prepare()["prepared"]
-    assert queue.list_items() == []
+    with store.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM work_items").fetchone()[0] == 0
 
 
 def test_record_draft_and_preview_advance_state_without_manual_updates(monkeypatch):

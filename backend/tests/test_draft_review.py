@@ -3,9 +3,11 @@
 import pytest
 
 from app.api import mcp_drafts
+from app.core.config import settings
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import draft_management, draft_review, publication_store, store
+from app.plugin.drafts import content_hash
 from app.services.auth import COOKIE_NAME
 from tests.test_draft_publication import PRINCIPAL, approved, prepared
 
@@ -108,6 +110,49 @@ def test_web_edit_preserves_original_and_requires_fresh_approval(review):
         == draft["draft_id"]
     )
     assert wiki.saved == []
+
+
+def test_review_writes_require_workspace_origin_when_wiki_uses_another_host(review, monkeypatch):
+    client, _, draft, headers = review
+    monkeypatch.setattr(settings, "WEB_PUBLIC_URL", "https://workspace.test")
+    url = f"/api/mcp-drafts/{draft['draft_id']}/edit"
+    body = edit_body(draft)
+    for origin in ("https://wiki.test", "https://workspace.test.attacker.invalid"):
+        response = client.post(url, json=body, headers={**headers, "Origin": origin})
+        assert response.status_code == 403
+    response = client.post(url, json=body, headers={**headers, "Origin": "https://workspace.test"})
+    assert response.status_code == 200, response.text
+    assert store.get_draft(response.json()["draft_id"], "alice")["wikitext"] == body["wikitext"]
+
+
+def test_browser_can_version_a_template_less_document_draft(review, monkeypatch):
+    client, _, base, headers = review
+    text = "== 안내 ==\n사용자가 제공한 일반 문서의 초안이다."
+    draft = store.save_draft(
+        {
+            "owner": base["owner"],
+            "page_title": base["page_title"],
+            "mode": "new",
+            "template_name": None,
+            "wikitext": text,
+            "content_hash": content_hash(text),
+            "base_revision_id": None,
+            "policy_version": base["policy_version"],
+            "schema_version": base["schema_version"],
+            "validation": {"ok": True, "errors": [], "warnings": [], "review_items": []},
+            "refs": {},
+        }
+    )
+    monkeypatch.setattr(
+        "app.plugin.saving.get_template_data",
+        lambda *_: pytest.fail("A template-less document must not fetch TemplateData"),
+    )
+    body = edit_body(draft, text + "\n검토한 내용을 추가했다.")
+    response = client.post(f"/api/mcp-drafts/{draft['draft_id']}/edit", json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    child = store.get_draft(response.json()["draft_id"], base["owner"])
+    assert child["template_name"] is None and child["wikitext"] == body["wikitext"]
+    assert store.get_draft(draft["draft_id"], base["owner"])["wikitext"] == text
 
 
 @pytest.mark.parametrize("path", ["edit", "render"])

@@ -48,9 +48,6 @@ def _work_publication(
             )
     record_publication(draft, 11, "fixture")
     item = queue.enqueue(product_key)
-    queue.lease("alice")
-    for state in ("eligible", "sourced", "drafted", "validated"):
-        queue.transition(item["item_id"], "alice", state)
     return item, draft
 
 
@@ -60,8 +57,10 @@ def _work_publication(
 )
 def test_work_accepts_only_matching_owned_confirmed_publication(monkeypatch, product_key, linked):
     item, draft = _work_publication(monkeypatch, product_key=product_key, linked=linked)
-    result = queue.transition(item["item_id"], "alice", "published", draft_id=draft["draft_id"])
-    assert result["state"] == "published"
+    with store.connect() as conn:
+        queue._require_matching_draft(
+            conn, draft["draft_id"], "alice", item["product_key"], published=True
+        )
 
 
 @pytest.mark.parametrize(
@@ -77,9 +76,10 @@ def test_work_accepts_only_matching_owned_confirmed_publication(monkeypatch, pro
 )
 def test_work_rejects_unrelated_or_ambiguous_publication(monkeypatch, owner, key, linked):
     item, draft = _work_publication(monkeypatch, owner=owner, product_key=key, linked=linked)
-    with pytest.raises(queue.QueueError):
-        queue.transition(item["item_id"], "alice", "published", draft_id=draft["draft_id"])
-    assert queue.list_items()[0]["state"] == "validated"
+    with store.connect() as conn, pytest.raises(queue.QueueError):
+        queue._require_matching_draft(
+            conn, draft["draft_id"], "alice", item["product_key"], published=True
+        )
 
 
 @pytest.mark.parametrize(
@@ -99,16 +99,17 @@ def test_work_rejects_inconsistent_publication_ledger(monkeypatch, change):
     item, draft = _work_publication(monkeypatch)
     with store.connect() as conn:
         conn.execute(change)
-    with pytest.raises(queue.QueueError):
-        queue.transition(item["item_id"], "alice", "published", draft_id=draft["draft_id"])
+    with store.connect() as conn, pytest.raises(queue.QueueError):
+        queue._require_matching_draft(
+            conn, draft["draft_id"], "alice", item["product_key"], published=True
+        )
 
 
 def test_work_cannot_attach_another_users_draft_before_publication(monkeypatch):
     _, draft = _work_publication(monkeypatch, owner="bob")
     item = queue.enqueue("wiki:SilverStone SG13 pending")
-    queue.lease("alice")
-    with pytest.raises(queue.QueueError):
-        queue.transition(item["item_id"], "alice", "eligible", draft_id=draft["draft_id"])
+    with store.connect() as conn, pytest.raises(queue.QueueError):
+        queue._require_matching_draft(conn, draft["draft_id"], "alice", item["product_key"])
 
 
 @pytest.mark.parametrize("error", [NoBackChannelError("elicitation/create"), TimeoutError()])
@@ -164,18 +165,6 @@ def test_single_document_default_and_direct_compatibility_are_not_conflicting():
     assert "that subject and edit it; create one only when none exists" not in INSTRUCTIONS
 
 
-def test_work_with_an_old_invalid_draft_can_still_be_blocked(monkeypatch):
-    item, draft = _work_publication(monkeypatch, owner="bob")
-    with store.connect() as conn:
-        conn.execute(
-            "UPDATE work_items SET draft_id=? WHERE item_id=?", (draft["draft_id"], item["item_id"])
-        )
-    result = queue.transition(
-        item["item_id"], "alice", "blocked", blocked_reason="ambiguous_product"
-    )
-    assert result["state"] == "blocked"
-
-
 def test_sku_completion_uses_the_published_record_snapshot(monkeypatch):
     item, draft = _work_publication(monkeypatch, product_key="sku:SG13-B", linked=True)
     with store.connect() as conn:
@@ -183,10 +172,10 @@ def test_sku_completion_uses_the_published_record_snapshot(monkeypatch):
         record = json.loads(row["record_json"])
         record["model_number"] = "LATER-SKU"
         conn.execute("UPDATE product_records SET record_json=?", (json.dumps(record),))
-    assert (
-        queue.transition(item["item_id"], "alice", "published", draft_id=draft["draft_id"])["state"]
-        == "published"
-    )
+    with store.connect() as conn:
+        queue._require_matching_draft(
+            conn, draft["draft_id"], "alice", item["product_key"], published=True
+        )
 
 
 def test_shared_wiki_input_checks_are_used_by_both_write_paths():

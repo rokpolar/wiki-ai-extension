@@ -1,10 +1,10 @@
-"""디시 HTTP 클라이언트·이미지 다운로드 테스트."""
+"""디시 HTTP 클라이언트·이미지 URL 검사 테스트."""
 
 import pytest
 
-from app.integrations.dcinside import DcClient, DcFetchError, DcImage
-from app.integrations.dcinside.images import download_images, resolve_image_url
-from app.integrations.http import FetchError, FetchResult
+from app.integrations.dcinside import DcClient, DcFetchError
+from app.integrations.dcinside.images import resolve_image_url
+from app.integrations.http import FetchResult
 
 
 @pytest.fixture
@@ -47,37 +47,3 @@ def test_client_calls_throttle_before_request(responses):
         == "<html>ok</html>"
     )
     assert calls == [1]
-
-
-def test_download_images_collects_warnings(responses, monkeypatch):
-    monkeypatch.setattr("app.integrations.dcinside.images.settings.DC_MAX_IMAGES", 2)
-    responses.extend(
-        [
-            FetchResult(
-                url="a",
-                status=200,
-                headers={"content-type": "image/png"},
-                content=b"\x89PNG\r\n\x1a\n",
-            ),
-            FetchError("RESPONSE_TOO_LARGE", "too big"),
-        ]
-    )
-    images = [
-        DcImage(url=f"https://dcimg1.dcinside.co.kr/viewimage.php?no={i}", order=i)
-        for i in range(3)
-    ]
-    downloaded, warnings = download_images(images, DcClient())
-    assert [image["order"] for image in downloaded] == [0]
-    assert downloaded[0]["mime"] == "image/png"
-    assert len(warnings) == 2
-    assert "3장 중 2장" in warnings[-1]
-
-
-def test_download_images_skips_non_image_responses(responses):
-    responses.append(
-        FetchResult(url="a", status=200, headers={"content-type": "image/jpeg"}, content=b"<html>")
-    )
-    image = DcImage(url="https://dcimg1.dcinside.co.kr/viewimage.php?no=1", order=0)
-    downloaded, warnings = download_images([image], DcClient())
-    assert downloaded == []
-    assert "지원하지 않는 형식" in warnings[0]

@@ -3,10 +3,8 @@
 from unittest.mock import patch
 
 from app.services.templates import (
-    blocked_template_message,
     is_template_allowed,
     list_templates_for_ui,
-    validate_template_allowed,
 )
 
 CASE_TD = {
@@ -41,10 +39,3 @@ def test_is_template_allowed_blocks_review_template():
     assert is_template_allowed("틀:후기") is False
     assert is_template_allowed("Template:후기") is False
     assert is_template_allowed("인물정보") is True
-
-
-def test_validate_template_allowed():
-    assert validate_template_allowed("후기") == blocked_template_message("후기")
-    assert validate_template_allowed("인물정보") is None
-    assert validate_template_allowed("") is None
-    assert validate_template_allowed(None) is None

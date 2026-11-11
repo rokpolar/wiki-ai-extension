@@ -74,13 +74,7 @@ MW_SITE_URL=https://sffwiki.org/ MW_PUBLIC_URL=https://sffwiki.org/ \
 
 연결이나 권한이 없으면 적용하지 않고 `connection_or_permission_missing`과 필요한 조건을 반환한다.
 
-큐 재구축은 위키에 쓰지 않는다.
-
-```sh
-cd backend
-python -m app.cli.repair_photo_backfill --owner ACCOUNT
-python -m app.cli.repair_photo_backfill --owner ACCOUNT --apply
-```
+데이터셋 결과와 누락 사진 현황은 `get_collection_dataset`과 `get_photo_backfill`로 조회한다.
 
 ## 배포
 
@@ -134,8 +128,7 @@ JSON-LD Product.image, 원본 다운로드 링크를 각각 후보로 수집한�
 
 후보의 `product_match`에 reason_code·비교 필드·실제 캡션을 보존한다.
 `quality_score`는 검토 순서에만 쓰며 파일·제품·권리 필수 검사를 대체하지 않는다.
-AI 확장은 `ImageEvidenceProvider` 인터페이스로 연결하고, `advisory_evidence`는
-판정 값을 제거한다. AI 관찰만으로 제품 검증이나 라이선스 승인을 할 수 없다.
+관찰 메모만으로 제품 검증이나 라이선스 승인을 할 수 없다.
 
 ## 이미지별 권리 증거와 관리자 승인
 
@@ -199,14 +192,6 @@ MCP `list_image_jobs`, `get_image_job`, `image_pipeline_metrics`, `retry_image_j
 사용할 수 있다. 목록의 필터는 제조사·제품명·처리 상태·품질·모델·권리·마지막 실패·
 검증 시각·재시도 가능 여부다. 재시도 도구는 기한이 지난 일시 장애 수집만 실행하며
 Wiki 업로드를 하지 않는다. 문서 반영이나 업로드 복구에는 기존 manifest 경로를 쓴다.
-
-로컬 운영자는 아래 읽기 전용 CLI로 동일한 계정·Wiki 범위를 명시한다.
-
-```sh
-python -m app.cli.image_jobs list --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID --limit 20 --offset 0
-python -m app.cli.image_jobs metrics --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID
-python -m app.cli.image_jobs detail --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID --job-id IMAGE_JOB_ID
-```
 
 탐색·유효 파일·모델·권리·업로드·반영은 각각 분모와 분자를 반환한다. 제조사별 실패,
 중복 SHA256, 재시도와 기록된 실행 시간·수집 요청 수도 제공한다. 기존 실행의 API 수와

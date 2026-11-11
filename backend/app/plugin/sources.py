@@ -1,8 +1,7 @@
-"""문서 작성 자료로 쓸 외부 글을 읽어 텍스트로 돌려준다 (디시 글, 일반 웹 페이지)."""
+"""Read public HTML sources for document evidence without changing the wiki."""
 
 from __future__ import annotations
 
-from app.integrations.dcinside import DcClient, parse_dc_post, parse_dc_url
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
 from app.sources.errors import fetch_failure, http_failure, invalid_url_failure
@@ -13,31 +12,6 @@ from app.sources.readable import (
     fetch_metadata,
     source_url,
 )
-
-MIN_CHARS = 1000
-MAX_CHARS = 60000
-
-
-def _clip(text: str, max_chars: int) -> tuple[str, bool]:
-    """max_chars를 [MIN_CHARS, MAX_CHARS]로 맞춰 자르고 (본문, 잘렸는지)를 반환한다."""
-    cap = max(MIN_CHARS, min(max_chars, MAX_CHARS))
-    return text[:cap], len(text) > cap
-
-
-def extract_dcinside_post(url: str, max_chars: int = 30000) -> dict:
-    """디시인사이드 글 URL에서 제목과 본문을 추출한다."""
-    parts = parse_dc_url(url.strip())
-    html = DcClient().get_html(parts.canonical_url)
-    post = parse_dc_post(html, parts)
-    body, truncated = _clip(post.body_text, max_chars)
-    return {
-        "source_url": post.source_url,
-        "title": post.title,
-        "body_text": body,
-        "truncated": truncated,
-        "posted_at": post.posted_at,
-        "image_count": len(post.images),
-    }
 
 
 def fetch_page_text(url: str, max_chars: int = 30000) -> dict:

@@ -78,25 +78,6 @@ def test_attachment_write_does_not_require_elicitation():
     assert ctx.calls == 0
 
 
-def test_preapproval_requires_the_dialog_and_respects_limits():
-    assert asyncio.run(photo_flow.ask_preapproval(None, "x")) is False
-    store.create_preapproval(
-        "alice", scope={"sources": ["attachment"], "namespaces": [0]}, max_files=2, ttl_sec=3600
-    )
-    assert store.consume_preapproval("alice", source="attachment", namespace=0, count=2)
-    assert store.consume_preapproval("alice", source="attachment", namespace=0, count=1) is None
-    assert store.consume_preapproval("bob", source="attachment", namespace=0, count=1) is None
-
-
-def test_revoked_preapproval_is_not_used():
-    row = store.create_preapproval(
-        "alice", scope={"sources": ["attachment"], "namespaces": [0]}, max_files=5, ttl_sec=3600
-    )
-    assert store.revoke_preapproval(row["approval_id"], "bob") is False
-    assert store.revoke_preapproval(row["approval_id"], "alice") is True
-    assert store.consume_preapproval("alice", source="attachment", namespace=0, count=1) is None
-
-
 # ─── 외부 이미지 URL ─────────────────────────────────────────────────────────
 
 

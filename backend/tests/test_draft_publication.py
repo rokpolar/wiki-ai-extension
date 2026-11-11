@@ -11,7 +11,8 @@ from app.integrations.mediawiki.revisions import PageSnapshot
 from app.plugin import draft_management, drafts, publication, publication_store, store
 from app.plugin.principal import DraftPrincipal
 from app.products.linking import stale_status
-from tests.test_policy_drafts import _allow_publish, _Ctx, _draft_env, _fn, _new_draft, _Wiki
+from tests.publication_helpers import publish_draft
+from tests.test_policy_drafts import _allow_publish, _Ctx, _draft_env, _new_draft, _Wiki
 
 PRINCIPAL = DraftPrincipal("alice", "test-wiki", 1, "test-account")
 
@@ -546,7 +547,7 @@ def test_no_backchannel_keeps_draft_retryable_and_offers_web_approval(monkeypatc
     _draft_env(monkeypatch, wiki)
     draft = _new_draft()
     result = asyncio.run(
-        _fn("publish_wiki_draft")(
+        publish_draft(
             draft_id=draft["draft_id"],
             content_hash=draft["content_hash"],
             ctx=_Ctx(error=NoBackChannelError("elicitation/create")),
@@ -566,9 +567,7 @@ def test_equal_wiki_text_does_not_bypass_requested_hash(monkeypatch):
     draft = _new_draft()
     text = store.get_draft(draft["draft_id"], "alice")["wikitext"]
     wiki.page = PageSnapshot("FormD T1 V2.1", True, 9, "t", text, "u")
-    result = asyncio.run(
-        _fn("publish_wiki_draft")(draft_id=draft["draft_id"], content_hash="0" * 64)
-    )
+    result = asyncio.run(publish_draft(draft_id=draft["draft_id"], content_hash="0" * 64))
     assert result["published"] is False
     assert result["error_code"] == "hash_mismatch"
     assert store.get_publication(draft["draft_id"]) is None
@@ -581,7 +580,7 @@ def test_equal_wiki_text_without_authorized_attempt_is_not_our_publication(monke
     text = store.get_draft(draft["draft_id"], "alice")["wikitext"]
     wiki.page = PageSnapshot("FormD T1 V2.1", True, 9, "t", text, "u")
     result = asyncio.run(
-        _fn("publish_wiki_draft")(draft_id=draft["draft_id"], content_hash=draft["content_hash"])
+        publish_draft(draft_id=draft["draft_id"], content_hash=draft["content_hash"])
     )
     assert result["published"] is False
     assert result["error_code"] == "stale"

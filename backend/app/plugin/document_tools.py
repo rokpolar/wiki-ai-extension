@@ -103,7 +103,7 @@ def register_tools(mcp):
         """Compatibility direct creation from infobox fields and MediaWiki wikitext.
 
         Web article writing uses prepare_document, validate_document and submit_document.
-        Prefer save_wiki_draft and publish_wiki_draft for document work. Use this only
+        Review saved Drafts through get_wiki_draft and their web management_url. Use this only
         for an explicitly requested direct write, never to publish a saved Draft or
         bypass its consent. This path does not complete any Draft or Work checkpoint.
 
@@ -141,59 +141,6 @@ def register_tools(mcp):
             snapshot_result=adapter._snapshot_dict,
             verify_file=adapter.verify_wiki_file,
         )
-
-    @mcp.tool(
-        title="Upload SFFWiki images",
-        annotations=adapter.WRITE_NEW,
-        meta={"openai/fileParams": ["images"]},
-    )
-    async def upload_wiki_images(
-        page_title: str, images: list[adapter.ChatGPTFile], ctx: adapter.Context | None = None
-    ) -> dict:
-        """Upload user-requested ChatGPT attachments and return each file's status.
-
-        This tool uploads files only and does not edit article text. ChatGPT applies
-        write-action confirmation according to app permissions. External URLs use
-        register_external_image. The files list includes each image's status and error_code.
-        """
-        session = await adapter.run_sync(adapter._write_session)
-        title = adapter._required_title(page_title)
-        photo = adapter.photo_flow.decision("skip", correlation_id=None)
-        if images:
-            photo = await adapter.photo_flow.ask_photo_approval(
-                ctx,
-                owner=session.username,
-                count=len(images),
-                placement="요청한 이미지 파일을 위키에 업로드합니다.",
-            )
-        reports: list[dict] = []
-        if photo["decision"] in adapter.photo_flow.ALLOWED:
-            payloads, prepared = await adapter.run_sync(adapter._prepare_attachments, images)
-            reports.extend(item for item in prepared if item["status"] == "failed")
-            reports.extend(
-                await adapter.run_sync(
-                    lambda: adapter.photo_flow.verify_gallery_reports(
-                        adapter.upload_gallery_reports(
-                            payloads,
-                            page_title=title,
-                            task_id=adapter.UPLOAD_TASK_ID,
-                            wiki_cookies=session.wiki_cookies,
-                            wiki_username=session.username,
-                        )
-                    )
-                )
-            )
-        filenames = [item["filename"] for item in reports if item.get("status") == "verified"]
-        return {
-            "page_title": title,
-            "filenames": filenames,
-            "files": reports,
-            "uploaded": len(filenames),
-            "photos_included": bool(filenames),
-            "photo_decision": photo["decision"],
-            "error_code": photo["error_code"],
-            "correlation_id": photo.get("correlation_id"),
-        }
 
     @mcp.tool(title="Register external image candidate", annotations=adapter.WRITE_EXTERNAL_IMAGE)
     def register_external_image(
@@ -331,30 +278,6 @@ def register_tools(mcp):
             error_code=None if status == "validated" else "rights_review_required",
         )
         return {"candidate_id": candidate_id, "status": status, **rights}
-
-    @mcp.tool(title="Review image use authorization", annotations=adapter.WRITE_EXTERNAL_IMAGE)
-    async def review_image_use(
-        candidate_id: str,
-        decision: Literal["approved", "held", "rejected", "revoked"],
-        reason: str,
-        evidence: dict | None = None,
-        job_id: str = "",
-    ) -> dict:
-        """Administrator-only, hash-bound image approval/revocation. document_id refers to an access-controlled private evidence document; never submit document text. Approval does not upload."""
-        from app.plugin.image_authority import record_review
-
-        session = await adapter.run_sync(adapter._write_session)
-        principal = await adapter.run_sync(adapter._draft_principal, session)
-        return await adapter.run_sync(
-            record_review,
-            session,
-            principal,
-            candidate_id,
-            decision=decision,
-            reason=reason,
-            evidence=evidence,
-            job_id=job_id,
-        )
 
     @mcp.tool(title="Upload external image candidate", annotations=adapter.WRITE_EXTERNAL_IMAGE)
     async def upload_image_candidate(
@@ -537,12 +460,6 @@ def register_tools(mcp):
             commit=commit,
         )
 
-    @mcp.tool(title="Revoke upload pre-approval", annotations=adapter.WRITE_NEW)
-    def revoke_upload_preapproval(approval_id: str) -> dict:
-        """Revoke your upload or publication preapproval by ID. No files or pages are deleted."""
-        session = adapter._session(adapter.WRITE_SCOPE)
-        return {"revoked": adapter.store.revoke_preapproval(approval_id.strip(), session.username)}
-
     @mcp.tool(title="List uploads without a page", annotations=adapter.READ_ONLY)
     def list_orphan_uploads() -> dict:
         """List files uploaded for a page that was not saved afterwards. Nothing is deleted."""
@@ -660,148 +577,6 @@ def register_tools(mcp):
             adapter._draft_principal(session), draft_id.strip(), session.wiki_cookies
         )
 
-    @mcp.tool(title="Revalidate a private draft version", annotations=adapter.WRITE_NEW)
-    def revalidate_wiki_draft(
-        draft_id: str,
-        expected_content_hash: str,
-        idempotency_key: str = "",
-        product_id: str = "",
-        record_hash: str = "",
-    ) -> dict:
-        """Revalidate unchanged full text under the current policy into a preserved child version.
-
-        Current unchanged versions are reused. Never rewrites text or publishes. An unverified
-        legacy product link requires an explicitly compared product_id and current record_hash.
-        """
-        session = adapter._session(adapter.WRITE_SCOPE)
-        try:
-            return adapter.draft_management.revalidate(
-                adapter._draft_principal(session),
-                draft_id.strip(),
-                expected_content_hash.strip(),
-                session.wiki_cookies,
-                idempotency_key,
-                template_data_loader=adapter.get_template_data,
-                product_id=product_id,
-                record_hash=record_hash,
-            )
-        except ValueError as exc:
-            return {
-                "saved": False,
-                "outcome": "review",
-                "error_code": str(exc),
-                "next_action": "get_wiki_draft",
-            }
-
-    @mcp.tool(title="Preview a draft", annotations=adapter.READ_ONLY)
-    def preview_wiki_draft(draft_id: str) -> dict:
-        """Show the draft diff against the current wiki revision and whether it is stale."""
-        session = adapter._session()
-        draft = adapter.draft_management.require_draft(adapter._draft_principal(session), draft_id)
-        return adapter.draft_service.preview(draft, wiki_cookies=session.wiki_cookies)
-
-    @mcp.tool(title="Publish a validated draft", annotations=adapter.WRITE_PUBLISH)
-    async def publish_wiki_draft(
-        draft_id: str,
-        content_hash: str,
-        edit_summary: str = "ChatGPT 문서 게시",
-        ctx: adapter.Context | None = None,
-    ) -> dict:
-        """Publish a validated draft with server-authorized automatic edits or document consent.
-
-        content_hash must match the draft. A stale draft (page changed, or policy or schema
-        version changed) is not published. Publishing the same draft again returns the
-        recorded publication instead of saving twice. An account explicitly configured by the
-        operator may automatically replace and publish a linked existing product page; the
-        same validation and revision checks still apply. This permission never covers new pages.
-        Otherwise, if MCP elicitation is unavailable, open
-        approval_url and approve as the same wiki account, then retry this exact draft/hash.
-        Never bypass approval using create_wiki_page/update_wiki_page or an approved Boolean.
-        """
-        try:
-            session = await adapter.run_sync(adapter._write_session)
-            return await adapter.publication.publish(
-                await adapter.run_sync(adapter._draft_principal, session),
-                draft_id.strip(),
-                content_hash.strip(),
-                session.wiki_cookies,
-                edit_summary,
-                ctx,
-            )
-        except PermissionError:
-            return {
-                "published": False,
-                "draft_id": draft_id,
-                "outcome": "permission_denied",
-                "decision": "permission_denied",
-                "error_code": "oauth_or_wiki_session_denied",
-                "recoverable": True,
-                "next_action": "reconnect the same wiki account",
-            }
-        except adapter.ApiError as exc:
-            return {
-                "published": False,
-                "draft_id": draft_id,
-                "outcome": "permission_denied" if exc.status_code in {401, 403} else "failed",
-                "decision": "permission_denied" if exc.status_code in {401, 403} else "failed",
-                "approval_channel": None,
-                "error_code": exc.code.lower(),
-                "recoverable": True,
-                "next_action": "get_profile",
-            }
-        except ValueError as exc:
-            return {
-                "published": False,
-                "draft_id": draft_id,
-                "outcome": "failed",
-                "error_code": str(exc),
-                "decision": "failed",
-                "approval_channel": None,
-                "recoverable": True,
-                "next_action": "get_wiki_draft",
-            }
-        except adapter.sqlite3.Error:
-            return {
-                "published": False,
-                "draft_id": draft_id,
-                "outcome": "failed",
-                "error_code": "storage_error",
-                "decision": "failed",
-                "approval_channel": None,
-                "recoverable": True,
-                "next_action": "get_wiki_draft",
-            }
-
-    @mcp.tool(title="Create publish pre-approval", annotations=adapter.WRITE_NEW)
-    async def create_publish_preapproval(
-        max_pages: int, ttl_hours: int, ctx: adapter.Context | None = None
-    ) -> dict:
-        """Let scheduled runs publish validated NEW pages without a live dialog, within limits.
-
-        Edits to existing pages are never pre-approved. The user must accept the dialog.
-        """
-        session = await adapter.run_sync(adapter._write_session)
-        pages = adapter._clamp(max_pages, 1, adapter.settings.PLUGIN_PREAPPROVAL_MAX_FILES)
-        ttl = adapter._clamp(
-            ttl_hours * 3600, 3600, adapter.settings.PLUGIN_PREAPPROVAL_MAX_TTL_SEC
-        )
-        summary = f"예약 작업이 검증을 통과한 새 문서를 최대 {pages}개, {ttl // 3600}시간 동안 확인 창 없이 본문 이름공간에 게시하도록 허가할까요? 기존 문서 수정은 포함하지 않습니다."
-        if not await adapter.photo_flow.ask_preapproval(ctx, summary):
-            return {"created": False, "error_code": "approval_unavailable_or_declined"}
-        row = await adapter.run_sync(
-            adapter.store.create_preapproval,
-            session.username,
-            scope={"sources": ["publish:new"], "namespaces": [0]},
-            max_files=pages,
-            ttl_sec=ttl,
-        )
-        return {
-            "created": True,
-            "approval_id": row["approval_id"],
-            "max_pages": pages,
-            "expires_at": row["expires_at"],
-        }
-
     @mcp.tool(title="SFFWiki product schema", annotations=adapter.READ_ONLY)
     def get_product_schema(category: str = "") -> dict:
         """Return the structured product schema (fields, units, value states, infobox params).
@@ -912,39 +687,6 @@ def register_tools(mcp):
         except adapter.sqlite3.Error:
             return {"outcome": "blocked", "error_code": "storage_error", "retryable": True}
 
-    @mcp.tool(title="Install the collection HDD template", annotations=adapter.WRITE_PUBLISH)
-    def install_hdd_template() -> dict:
-        """Install the bundled HDD infobox after an explicit collection deployment request.
-
-        Creates only Template:HDD through this wiki account's normal permissions.
-        Existing templates are preserved; this is not a product publication route.
-        """
-        from pathlib import Path
-
-        session = adapter._write_session()
-        title = "틀:HDD"
-        existing = adapter.get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
-        if existing.exists:
-            return {
-                "installed": False,
-                "already": True,
-                "page_title": title,
-                "revision_id": existing.revision_id,
-            }
-        source = Path(__file__).resolve().parents[1] / "resources" / "Template_HDD.wikitext"
-        saved = adapter.create_page(
-            title,
-            source.read_text(encoding="utf-8"),
-            summary="제품 수집용 HDD 인포박스 설치",
-            wiki_cookies=session.wiki_cookies,
-            wiki_username=session.username,
-        )
-        return {
-            "installed": saved.exists and bool(saved.revision_id),
-            "page_title": title,
-            "revision_id": saved.revision_id,
-        }
-
     @mcp.tool(title="Single-product document workflow", annotations=adapter.READ_ONLY)
     def get_single_product_workflow(
         category: str, product_id: str = "", wiki_title: str = ""
@@ -997,8 +739,7 @@ def register_tools(mcp):
                 "save_product_record",
                 "save_wiki_draft",
                 "complete_product_draft",
-            ]
-            + (["publish_wiki_draft"] if automatic else []),
+            ],
             "steps": [
                 "match the overall manufacturer/model title; correct wrong existing body facts from model-specific sources",
                 "read model-specific sources",
@@ -1010,7 +751,7 @@ def register_tools(mcp):
             ]
             + (
                 [
-                    "for an existing page edit, call publish_wiki_draft; require a confirmed positive revision_id"
+                    "open the saved Draft management_url to review and publish; require a confirmed positive revision_id"
                 ]
                 if automatic
                 else []
@@ -1086,7 +827,7 @@ def register_tools(mcp):
                 and draft
                 and adapter.automation.authorized_draft(draft, adapter._draft_principal(session))
             ):
-                result["next_actions"] = ["publish_wiki_draft"]
+                result["next_actions"] = ["get_wiki_draft"]
                 result["automatic_edit_publication"] = True
             return result
         except ValueError as exc:
@@ -1113,12 +854,6 @@ def register_tools(mcp):
             raise ValueError(f"문서 '{page_title}'가 없습니다.")
         return adapter.dry_run(snapshot.page_title, snapshot.wikitext, snapshot.revision_id)
 
-    @mcp.tool(title="TemplateData proposal", annotations=adapter.READ_ONLY)
-    def get_templatedata_proposal(category: str) -> dict:
-        """Proposed TemplateData descriptions, types, and examples. Not applied to the wiki."""
-        adapter._session()
-        return adapter.templatedata_proposal(category.strip())
-
     @mcp.tool(title="List collected product candidates", annotations=adapter.READ_ONLY)
     def list_product_candidates(limit: int = 20) -> dict:
         """Return product identifiers awaiting research; ambiguous identifiers need review."""
@@ -1143,7 +878,7 @@ def register_tools(mcp):
     ) -> dict:
         """Compatibility direct edit using optimistic revision locking.
 
-        Prefer save_wiki_draft and publish_wiki_draft for article changes. Use this
+        Review saved Drafts through get_wiki_draft and their web management_url. Use this
         only for an explicitly requested direct edit or the authorized image-only
         workflow. It does not publish a saved Draft or complete Work checkpoints;
         any pending Draft based on the old revision becomes stale.

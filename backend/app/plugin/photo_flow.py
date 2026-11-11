@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from mcp.server.mcpserver.context import Context
 from mcp.shared.exceptions import MCPError, NoBackChannelError
-from pydantic import BaseModel, Field
 
 from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
@@ -16,12 +13,6 @@ from app.plugin.files import ImageRejected, download_chatgpt_image
 # 확인 창 왕복 채널이 없을 때(무세션 호출, 요청 밖 Context) 나는 예외
 _ELICIT_FAILURES = (MCPError, NoBackChannelError, TimeoutError, ValueError, RuntimeError)
 ALLOWED = frozenset({"allow", "preapproved"})
-
-
-class PreapprovalConsent(BaseModel):
-    """예약 작업용 사전 승인을 만들지 고른다."""
-
-    decision: Literal["create", "cancel"] = Field(description="create는 사전 승인을 만듭니다.")
 
 
 def decision(value: str, *, error_code: str | None = None, **extra) -> dict:
@@ -102,28 +93,3 @@ def upload_and_verify(payload: dict, report: dict, **upload_kwargs) -> dict:
             "error_code": "provenance_write_failed",
         }
     return {**report, **checked, "status": "verified"}
-
-
-def verify_gallery_reports(reports: list[dict]) -> list[dict]:
-    out = []
-    for item in reports:
-        if not item.get("filename"):
-            out.append(item)
-            continue
-        checked = verify_wiki_file(item["filename"])
-        if checked["status"] == "verified":
-            out.append({**item, **checked, "upload_status": item["status"], "status": "verified"})
-        else:
-            out.append({**item, "status": "failed", "error_code": "verification_failed"})
-    return out
-
-
-async def ask_preapproval(ctx: Context | None, summary: str) -> bool:
-    """사전 승인은 사용자가 확인 창에서 직접 고를 때만 만든다."""
-    if ctx is None:
-        return False
-    try:
-        result = await ctx.elicit(summary, PreapprovalConsent)
-    except _ELICIT_FAILURES:
-        return False
-    return result.action == "accept" and result.data.decision == "create"

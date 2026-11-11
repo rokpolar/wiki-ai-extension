@@ -1,6 +1,6 @@
 # 운영 프로필과 상태 점검
 
-`0.12.0`의 full 프로필은 전용 `source_worker`도 기동·중단·상태 점검한다. 이 worker는 sources 큐만 소비하며 가입 승인 활성화와 예약 주기를 바꾸지 않는다. 공용 초안·Cargo 전환 순서는 [MediaWiki 자동화 전환](../docs/automation-mediawiki-native.md)을 따른다.
+full 프로필은 API·MCP·Redis를 기동·중단·점검합니다. 가입 승인을 사용하면 registration worker와 beat도 함께 관리합니다. 비동기 소스 추출 worker는 제거했습니다.
 
 모든 lifecycle·백업 스크립트는 `ops/common.sh`와 선택적 `/etc/sffwiki/operations.conf`를 사용합니다. `operations.conf.example`을 기준으로 경로를 지정하고 소유자 root, 모드 0600으로 보호하세요. 현재 운영의 가입 승인은 비활성 상태이며 기본값 `AUTO_APPROVAL_ENABLED=false`를 유지합니다. Compose의 `registration` 프로필도 기본 기동에서 제외됩니다.
 

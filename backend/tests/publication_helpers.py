@@ -34,3 +34,13 @@ def record_publication(draft: dict, revision_id: int, approval_source: str) -> d
             (revision_id, time.time(), draft["draft_id"]),
         )
     return store.get_publication(draft["draft_id"]) or row
+
+
+async def publish_draft(draft_id: str, content_hash: str, ctx=None) -> dict:
+    """Exercise the shared publication engine after removal of its MCP wrapper."""
+    from app.plugin import publication, tools
+
+    session = tools._write_session()
+    return await publication.publish(
+        tools._draft_principal(session), draft_id, content_hash, session.wiki_cookies, ctx=ctx
+    )

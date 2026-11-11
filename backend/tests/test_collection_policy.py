@@ -123,37 +123,3 @@ def test_hdd_extraction_and_shipped_template_use_same_parameters():
     text = (Path(__file__).resolve().parents[2] / "sffwiki/pages/Template_HDD.wikitext").read_text()
     arguments = {str(argument.name) for argument in mwparserfromhell.parse(text).filter_arguments()}
     assert set(template_params("hdd")) <= arguments
-
-
-def test_hdd_install_is_fixed_resource_and_preserves_existing_template(monkeypatch):
-    from types import SimpleNamespace
-
-    from app.integrations.mediawiki.revisions import PageSnapshot
-    from app.plugin import tools
-    from tests.test_policy_drafts import _fn
-
-    monkeypatch.setattr(
-        tools, "_write_session", lambda: SimpleNamespace(username="alice", wiki_cookies={})
-    )
-    saved = []
-    monkeypatch.setattr(
-        tools,
-        "get_page_snapshot",
-        lambda *a, **kw: PageSnapshot("틀:HDD", False, None, None, "", "u"),
-    )
-
-    def create(title, text, **kw):
-        assert title == "틀:HDD" and "<templatedata>" in text
-        assert kw["wiki_username"] == "alice"
-        saved.append(text)
-        return PageSnapshot(title, True, 123, "t", text, "u")
-
-    monkeypatch.setattr(tools, "create_page", create)
-    assert _fn("install_hdd_template")()["installed"]
-    monkeypatch.setattr(
-        tools,
-        "get_page_snapshot",
-        lambda *a, **kw: PageSnapshot("틀:HDD", True, 123, "t", saved[0], "u"),
-    )
-    assert _fn("install_hdd_template")()["already"]
-    assert len(saved) == 1

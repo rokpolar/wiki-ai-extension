@@ -12,6 +12,7 @@ from app.policy.validate import validate_draft
 from app.products.contract import example_record, record_schema
 from app.products.record import normalize_record
 from app.products.schema import CATEGORIES
+from tests.publication_helpers import publish_draft
 from tests.test_automation_policy import family_record
 from tests.test_draft_publication import PRINCIPAL
 from tests.test_policy_drafts import _allow_publish, _Ctx, _fn
@@ -159,9 +160,7 @@ def test_publication_paths_need_no_separate_completion_or_review_explanation(mon
         assert request["wikitext"] == wiki.saved[0]
     else:
         result = asyncio.run(
-            _fn("publish_wiki_draft")(
-                draft["draft_id"], draft["content_hash"], ctx=_Ctx(_allow_publish())
-            )
+            publish_draft(draft["draft_id"], draft["content_hash"], ctx=_Ctx(_allow_publish()))
         )
     assert result["published"] and len(wiki.saved) == 1
 

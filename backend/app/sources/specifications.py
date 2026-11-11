@@ -399,7 +399,5 @@ def extract_specifications(html: str, url: str) -> dict:
         "structured_extraction_status": "candidates_found" if candidates else "empty",
         "next_actions": []
         if candidates
-        else [
-            "inspect source text or use start_source_extraction for rendered HTML/PDF/image evidence"
-        ],
+        else ["inspect the source text and supply verifiable evidence for facts absent from HTML"],
     }

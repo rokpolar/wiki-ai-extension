@@ -34,7 +34,7 @@ if commands != [sys.argv[2]]:
 ' "${unit}" "${expected}" <<< "${actual}"
 }
 ai_services() {
-  printf '%s\n' redis api plugin source_worker
+  printf '%s\n' redis api plugin
   if [[ "${AUTO_APPROVAL_ENABLED}" == true ]]; then printf '%s\n' registration_worker beat; fi
 }
 ops_ai() { ops_run docker compose -p "${COMPOSE_PROJECT_NAME}" -f "${AI_EXTENSION_DIR}/docker-compose.yml" "$@"; }

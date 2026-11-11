@@ -117,7 +117,8 @@ import sys
 import app.main, app.plugin.main
 from app.celery_app import celery_app
 celery_app.loader.import_default_modules()
-assert celery_app.conf.include == ['app.registration.tasks', 'app.sources.tasks']
+assert celery_app.conf.include == ['app.registration.tasks']
+assert 'sources.*' not in celery_app.conf.task_routes
 assert not any(n.startswith(('app.ai', 'app.tasks', 'app.services.jobs', 'archive')) for n in sys.modules)
 assert 'OPENROUTER_API_KEY' not in app.main.settings.model_fields
 """
@@ -143,22 +144,6 @@ def test_separate_processes_claim_one_publication(monkeypatch):
         results = [future.result(timeout=30) for future in futures]
     assert len({row[0] for row in results}) == 1
     assert sum(row[1] for row in results) == 1
-
-
-def _consume_in_process(path):
-    settings.PLUGIN_DB_PATH = path
-    return store.consume_preapproval("alice", source="publish:new", namespace=0, count=1)
-
-
-def test_separate_processes_cannot_exceed_preapproval_budget():
-    store.create_preapproval(
-        "alice", scope={"sources": ["publish:new"], "namespaces": [0]}, max_files=1, ttl_sec=60
-    )
-    with ProcessPoolExecutor(
-        max_workers=3, mp_context=multiprocessing.get_context("spawn")
-    ) as pool:
-        results = list(pool.map(_consume_in_process, [settings.PLUGIN_DB_PATH] * 3))
-    assert sum(result is not None for result in results) == 1
 
 
 def test_initialized_database_is_not_migrated_on_each_read(monkeypatch):
@@ -199,10 +184,6 @@ def test_actual_product_tools_reject_empty_danawa_but_keep_partial_data(monkeypa
     assert partial["success"] and partial["product_name"] == "Verified model"
     mapped = fn("extract_product_for_template")("https://prod.danawa.com/partial", "GPU")
     assert mapped["fields"]["이름"] == "Verified model"
-    batch = fn("bulk_extract_products")(
-        [{"url": "https://prod.danawa.com/empty"}, {"url": "https://prod.danawa.com/partial"}]
-    )
-    assert len(batch["failed"]) == 1 and len(batch["success"]) == 1
 
 
 @pytest.mark.parametrize("draft_count", [1, 20, 100])

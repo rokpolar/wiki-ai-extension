@@ -2,9 +2,6 @@
 
 from pathlib import Path
 
-import pytest
-
-from app.products.batch import bulk_extract_products
 from app.products.match import match_products
 from app.products.template_map import map_product_to_template
 from app.sources.errors import http_failure
@@ -66,33 +63,3 @@ def test_remote_block_is_structured():
     assert failure["error_type"] == "remote_block"
     assert failure["retryable"] is False
     assert failure["status"] == 468
-
-
-def test_batch_keeps_going_when_one_item_fails():
-    def fetch_one(url: str) -> dict:
-        if url.endswith("bad"):
-            return http_failure(url, 468)
-        return {
-            "success": True,
-            "source_url": url,
-            "product_name": url,
-            "manufacturer": None,
-            "model_number": None,
-            "specs": {},
-            "images": [],
-            "warnings": [],
-        }
-
-    items = [{"url": f"https://example.test/{index}"} for index in range(9)]
-    items.append({"url": "https://example.test/bad"})
-    result = bulk_extract_products(items, fetch_one=fetch_one)
-    assert result["processed"] == 10
-    assert len(result["success"]) == 9
-    assert result["failed"][0]["error_type"] == "remote_block"
-    assert "468" in result["failed"][0]["message"]
-
-
-def test_batch_rejects_more_than_the_limit():
-    items = [{"url": f"https://example.test/{index}"} for index in range(21)]
-    with pytest.raises(ValueError, match="20"):
-        bulk_extract_products(items, fetch_one=lambda url: {"success": True})

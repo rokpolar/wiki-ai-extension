@@ -150,21 +150,6 @@ def test_live_rights_change_requires_a_new_review(monkeypatch):
         validate_use(P, row)
 
 
-def test_mcp_review_does_not_accept_a_user_admin_claim(monkeypatch):
-    import asyncio
-
-    from app.plugin.main import mcp
-    from tests.test_plugin import _stub_tool_auth
-
-    _stub_tool_auth(monkeypatch)
-    with pytest.raises(PermissionError, match="image_admin_required"):
-        asyncio.run(
-            mcp._tool_manager._tools["review_image_use"].fn(
-                candidate_id="x", decision="approved", reason="User claim"
-            )
-        )
-
-
 def test_new_upload_requires_admin_review_even_for_a_verified_public_license(monkeypatch):
     import asyncio
 

@@ -555,12 +555,12 @@ def test_chatgpt_file_schema_matches_the_server_object():
     """
     from app.plugin.main import mcp
 
-    parameters = mcp._tool_manager._tools["upload_wiki_images"].parameters
+    parameters = mcp._tool_manager._tools["create_wiki_page"].parameters
     file_schema = parameters["$defs"]["ChatGPTFile"]
     assert file_schema["type"] == "object"
     assert "download_url" in file_schema["properties"]
     assert "file_id" in file_schema["properties"]
-    assert parameters["properties"]["images"]["items"]["$ref"].endswith("ChatGPTFile")
+    assert "ChatGPTFile" in str(parameters["properties"]["representative_image"])
     create = mcp._tool_manager._tools["create_wiki_page"].parameters
     assert create["$defs"]["ChatGPTFile"]["type"] == "object"
 
@@ -602,23 +602,3 @@ def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):
             )
         )
     assert uploads == []
-
-
-def test_extract_dcinside_post_returns_title_and_body(monkeypatch):
-    from pathlib import Path
-
-    from app.integrations.dcinside import InvalidDcUrlError
-    from app.plugin.sources import extract_dcinside_post
-
-    html = (Path(__file__).parent / "fixtures" / "dcinside" / "sff_1626743.html").read_text(
-        encoding="utf-8"
-    )
-    monkeypatch.setattr("app.plugin.sources.DcClient.get_html", lambda self, url, params=None: html)
-    post = extract_dcinside_post("https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1626743")
-    assert post["title"] == "흰둥이 슬림팬 3종 비교"
-    assert "신분증랭각 구형 TF-12015-W" in post["body_text"]
-    assert post["image_count"] == 4
-    assert post["truncated"] is False
-
-    with pytest.raises(InvalidDcUrlError):
-        extract_dcinside_post("https://example.com/not-dc")

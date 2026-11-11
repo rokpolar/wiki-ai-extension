@@ -218,10 +218,12 @@ def pipeline(monkeypatch):
     }
     row = images.register_external_candidate("alice", **kwargs)
     assert row["match_status"] == row["rights_status"] == "verified"
-    approved = asyncio.run(
-        mcp._tool_manager._tools["review_image_use"].fn(
-            row["candidate_id"], "approved", "Fixture file/model/public CC grant inspected"
-        )
+    approved = record_review(
+        ADMIN,
+        P,
+        row["candidate_id"],
+        decision="approved",
+        reason="Fixture file/model/public CC grant inspected",
     )
     assert approved["decision"] == "approved"
 
@@ -448,10 +450,13 @@ def test_administrator_reviewed_private_grant_uploads_with_public_audit_referenc
         "attribution": "Photo by Maker",
         "withdrawal_terms": "Written revocation",
     }
-    approved = asyncio.run(
-        mcp._tool_manager._tools["review_image_use"].fn(
-            p.row["candidate_id"], "approved", "Permission document inspected", evidence=evidence
-        )
+    approved = record_review(
+        ADMIN,
+        P,
+        p.row["candidate_id"],
+        decision="approved",
+        reason="Permission document inspected",
+        evidence=evidence,
     )
     result = p.upload()
     assert result["status"] == "verified"
@@ -600,26 +605,26 @@ def _grant_written_permission(p, **fields):
         license_name="",
         status="rights_review_required",
     )
-    return asyncio.run(
-        mcp._tool_manager._tools["review_image_use"].fn(
-            p.row["candidate_id"],
-            "approved",
-            "Permission document inspected",
-            evidence={
-                "kind": "explicit_permission",
-                "document_id": "private:maker-letter-7",
-                "rights_holder": "Maker",
-                "grantor": "Maker rights administrator",
-                "permission_date": "2026-11-03",
-                "image_sha256": p.row["sha256"],
-                "purpose": "SFFWiki representative image",
-                "redistribution": True,
-                "modification": True,
-                "attribution": "Photo by Maker",
-                "withdrawal_terms": "Written revocation",
-                **fields,
-            },
-        )
+    return record_review(
+        ADMIN,
+        P,
+        p.row["candidate_id"],
+        decision="approved",
+        reason="Permission document inspected",
+        evidence={
+            "kind": "explicit_permission",
+            "document_id": "private:maker-letter-7",
+            "rights_holder": "Maker",
+            "grantor": "Maker rights administrator",
+            "permission_date": "2026-11-03",
+            "image_sha256": p.row["sha256"],
+            "purpose": "SFFWiki representative image",
+            "redistribution": True,
+            "modification": True,
+            "attribution": "Photo by Maker",
+            "withdrawal_terms": "Written revocation",
+            **fields,
+        },
     )
 
 

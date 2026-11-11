@@ -14,20 +14,6 @@ _LOCK = threading.RLock()
 _INITIALIZED = set()
 
 _SCHEMA = """
-CREATE TABLE IF NOT EXISTS automation_run_contracts (
-    owner TEXT NOT NULL, run_key TEXT NOT NULL, mode TEXT NOT NULL,
-    draft_backend TEXT NOT NULL, PRIMARY KEY(owner,run_key)
-);
-CREATE TABLE IF NOT EXISTS source_extractions (
-    job_id TEXT PRIMARY KEY, owner TEXT NOT NULL, request_key TEXT NOT NULL,
-    fingerprint TEXT NOT NULL, input_json TEXT NOT NULL, status TEXT NOT NULL,
-    result_json TEXT, error TEXT, created_at REAL NOT NULL, updated_at REAL NOT NULL,
-    UNIQUE(owner,request_key)
-);
-CREATE TABLE IF NOT EXISTS wiki_draft_writes (
-    draft_id TEXT PRIMARY KEY, title TEXT NOT NULL, binding_json TEXT NOT NULL,
-    created_at REAL NOT NULL, status TEXT NOT NULL, revision_id INTEGER
-);
 CREATE TABLE IF NOT EXISTS image_candidates (
     candidate_id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,
@@ -47,16 +33,6 @@ CREATE TABLE IF NOT EXISTS image_candidates (
     wiki_filename TEXT,
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS upload_preapprovals (
-    approval_id TEXT PRIMARY KEY,
-    owner TEXT NOT NULL,
-    scope_json TEXT NOT NULL,
-    max_files INTEGER NOT NULL,
-    used_files INTEGER NOT NULL DEFAULT 0,
-    expires_at REAL NOT NULL,
-    revoked_at REAL,
-    created_at REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS drafts (
     draft_id TEXT PRIMARY KEY,
@@ -112,17 +88,9 @@ CREATE TABLE IF NOT EXISTS product_preparations (
     target_key TEXT NOT NULL, payload_json TEXT NOT NULL, created_at REAL NOT NULL,
     UNIQUE(owner, run_key, target_key)
 );
-CREATE TABLE IF NOT EXISTS collection_intents (
-    owner TEXT NOT NULL, run_key TEXT NOT NULL, mode TEXT NOT NULL,
-    PRIMARY KEY(owner, run_key)
-);
 CREATE TABLE IF NOT EXISTS product_write_locks (
     product_id TEXT PRIMARY KEY, owner TEXT NOT NULL, preparation_id TEXT NOT NULL,
     request_key TEXT NOT NULL, token TEXT NOT NULL, expires_at REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS product_contract_receipts (
-    owner TEXT NOT NULL, run_key TEXT NOT NULL, contract_key TEXT NOT NULL,
-    PRIMARY KEY(owner, run_key, contract_key)
 );
 CREATE TABLE IF NOT EXISTS product_submissions (
     preparation_id TEXT NOT NULL, request_key TEXT NOT NULL, fingerprint TEXT NOT NULL,
@@ -136,66 +104,8 @@ CREATE TABLE IF NOT EXISTS draft_fingerprints (
 CREATE TABLE IF NOT EXISTS draft_products (
     draft_id TEXT PRIMARY KEY, owner TEXT NOT NULL, product_id TEXT NOT NULL, record_hash TEXT
 );
-CREATE TABLE IF NOT EXISTS product_completions (
-    owner TEXT NOT NULL, product_id TEXT NOT NULL, result_json TEXT NOT NULL,
-    PRIMARY KEY(owner, product_id)
-);
 CREATE TABLE IF NOT EXISTS draft_completions (
     draft_id TEXT PRIMARY KEY, owner TEXT NOT NULL, result_json TEXT NOT NULL, updated_at REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS gallery_posts (
-    gallery_id TEXT NOT NULL,
-    post_no INTEGER NOT NULL,
-    url TEXT NOT NULL,
-    title TEXT NOT NULL,
-    posted_at TEXT,
-    subject TEXT,
-    body_hash TEXT,
-    body_revisions INTEGER NOT NULL DEFAULT 0,
-    status TEXT NOT NULL,
-    error_code TEXT,
-    fetched_at REAL,
-    PRIMARY KEY (gallery_id, post_no)
-);
-CREATE TABLE IF NOT EXISTS collection_cursors (
-    gallery_id TEXT PRIMARY KEY,
-    next_page INTEGER NOT NULL,
-    newest_post_no INTEGER,
-    oldest_post_no INTEGER,
-    updated_at REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS product_mentions (
-    gallery_id TEXT NOT NULL,
-    post_no INTEGER NOT NULL,
-    candidate_key TEXT NOT NULL,
-    raw_text TEXT NOT NULL,
-    match_kind TEXT NOT NULL,
-    is_build INTEGER NOT NULL,
-    is_sale INTEGER NOT NULL,
-    PRIMARY KEY (gallery_id, post_no, candidate_key)
-);
-CREATE TABLE IF NOT EXISTS work_items (
-    item_id TEXT PRIMARY KEY,
-    product_key TEXT NOT NULL UNIQUE,
-    state TEXT NOT NULL,
-    lease_owner TEXT,
-    lease_expires_at REAL,
-    attempts INTEGER NOT NULL DEFAULT 0,
-    last_error TEXT,
-    blocked_reason TEXT,
-    draft_id TEXT,
-    detail_json TEXT NOT NULL,
-    created_at REAL NOT NULL,
-    updated_at REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS work_runs (
-    run_id TEXT PRIMARY KEY,
-    owner TEXT NOT NULL,
-    request_key TEXT NOT NULL,
-    item_ids_json TEXT NOT NULL,
-    parameters_json TEXT NOT NULL,
-    created_at REAL NOT NULL,
-    UNIQUE(owner, request_key)
 );
 CREATE TABLE IF NOT EXISTS orphan_uploads (
     record_id TEXT PRIMARY KEY,
@@ -205,16 +115,7 @@ CREATE TABLE IF NOT EXISTS orphan_uploads (
     reason TEXT NOT NULL,
     created_at REAL NOT NULL
 );
-CREATE TABLE IF NOT EXISTS work_item_recoveries (
-    recovery_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    item_id TEXT NOT NULL,
-    operator TEXT NOT NULL,
-    reason TEXT NOT NULL,
-    previous_json TEXT NOT NULL,
-    to_state TEXT NOT NULL,
-    created_at REAL NOT NULL
-);
-CREATE INDEX IF NOT EXISTS work_recovery_item ON work_item_recoveries(item_id,recovery_id);
+
 """
 
 
@@ -235,13 +136,6 @@ _IMAGE_COLUMNS = {
     "server_match_evidence": "TEXT NOT NULL DEFAULT ''",
     "account_id": "TEXT NOT NULL DEFAULT ''",
     "wiki_id": "TEXT NOT NULL DEFAULT ''",
-}
-
-_WORK_COLUMNS = {
-    "workflow": "TEXT NOT NULL DEFAULT 'gallery'",
-    "seed_batch_id": "TEXT",
-    "seed_owner": "TEXT",
-    "lease_token_hash": "TEXT",
 }
 
 
@@ -265,26 +159,6 @@ def initialize(conn):
     for name, declaration in _IMAGE_COLUMNS.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE image_candidates ADD COLUMN {name} {declaration}")
-    work_columns = {row[1] for row in conn.execute("PRAGMA table_info(work_items)")}
-    for name in ("owner", "run_id"):
-        if name not in work_columns:
-            conn.execute(f"ALTER TABLE work_items ADD COLUMN {name} TEXT")
-    # Preserve prior account ownership when upgrading a previously leased queue.
-    conn.execute(
-        "UPDATE work_items SET owner=lease_owner WHERE owner IS NULL AND lease_owner IS NOT NULL"
-    )
-    conn.execute(
-        "UPDATE work_items SET owner=(SELECT owner FROM drafts WHERE drafts.draft_id=work_items.draft_id) "
-        "WHERE owner IS NULL AND draft_id IS NOT NULL"
-    )
-    columns = {row[1] for row in conn.execute("PRAGMA table_info(work_items)")}
-    for name, declaration in _WORK_COLUMNS.items():
-        if name not in columns:
-            conn.execute(f"ALTER TABLE work_items ADD COLUMN {name} {declaration}")
-    conn.execute(
-        "CREATE INDEX IF NOT EXISTS work_seed_queue ON work_items "
-        "(workflow, seed_owner, seed_batch_id, state, created_at)"
-    )
     _migrate_pipeline(conn)
     initialize_publication(conn)
     document_store.initialize(conn)

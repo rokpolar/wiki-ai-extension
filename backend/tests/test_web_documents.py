@@ -146,7 +146,6 @@ def counts():
             for t in (
                 "drafts",
                 "product_records",
-                "work_items",
                 "document_submissions",
                 "publication_targets",
             )
@@ -154,11 +153,13 @@ def counts():
 
 
 def test_web_product_publishes_without_draft_record_or_work(wiki):
+    with store.connect() as conn:
+        assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name='work_items'").fetchone()
     p = prepare(wiki)
     v = validate(p)
     assert v["ready"], v
     assert counts() == dict(
-        drafts=0, product_records=0, work_items=0, document_submissions=0, publication_targets=0
+        drafts=0, product_records=0, document_submissions=0, publication_targets=0
     )
     result = submit(p, v)
     assert result["outcome"] == "published" and result["revision_id"] == 101
@@ -166,7 +167,7 @@ def test_web_product_publishes_without_draft_record_or_work(wiki):
     assert result["url"].startswith("https://wiki.test/")
     assert [w["title"] for w in wiki.writes] == [p["page_title"]]
     assert counts() == dict(
-        drafts=0, product_records=0, work_items=0, document_submissions=1, publication_targets=0
+        drafts=0, product_records=0, document_submissions=1, publication_targets=0
     )
     receipt = pipeline.read_submission(PRINCIPAL, p["preparation_id"], "s1")
     assert receipt["receipt"] == result["receipt"] and receipt["published"]

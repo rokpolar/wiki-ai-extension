@@ -599,27 +599,3 @@ def get_completion(draft_id, owner):
             (draft_id, owner),
         ).fetchone()
     return json.loads(row["result_json"]) if row else None
-
-
-def save_product_completion(owner, result):
-    with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute(
-            "SELECT * FROM product_records WHERE owner=? AND product_id=?",
-            (owner, result["product_id"]),
-        ).fetchone()
-        if not row or _stored_hash(row) != result["record_hash"]:
-            raise ValueError("record_version_conflict")
-        conn.execute(
-            "INSERT INTO product_completions VALUES (?,?,?) ON CONFLICT(owner,product_id) DO UPDATE SET result_json=excluded.result_json",
-            (owner, result["product_id"], json.dumps(result, ensure_ascii=False)),
-        )
-
-
-def get_product_completion(owner, product_id):
-    with connect() as conn:
-        row = conn.execute(
-            "SELECT result_json FROM product_completions WHERE owner=? AND product_id=?",
-            (owner, product_id),
-        ).fetchone()
-    return json.loads(row["result_json"]) if row else None

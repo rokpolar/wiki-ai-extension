@@ -2,6 +2,10 @@
 
 An MCP server and private draft workspace for MediaWiki. The model runs in the connected client; this server does not call an LLM. It checks document inputs, source applicability, image evidence, account permissions and revision conflicts before writing to the Wiki.
 
+## Current completion plan
+
+Finish the structure and product-name review by November 15, 2026 (KST). Specification, source and image audits are excluded; revisions are checked only when relevant to structure/name changes or write conflicts. B001 is done under this scope (35/312); continue with B002. See the [weekly plan](docs/sffwiki-week-plan-2026-11-13.md) and [current progress](docs/audits/product-quality/structural-review-progress.json).
+
 ## Document workflow
 
 1. Read the current Wiki page and source material. Resolve an unclear model, revision or document scope in the conversation.

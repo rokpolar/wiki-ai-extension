@@ -2,6 +2,10 @@
 
 기존 일반 문서를 읽어 품질 문제를 찾습니다. 위키와 DB에 쓰지 않습니다. 결과는 검토 근거이며 수정 승인이 아닙니다.
 
+## 현재 작업 범위 — 2026-11-13
+
+[주간 계획](sffwiki-week-plan-2026-11-13.md)에 따라 구조와 제품명만 점검한다. 아래는 도구의 전체 기능 설명이며, 사양·출처·이미지 검사를 실행하라는 계획이 아니다. 현재 작업에서는 `--check-sources`와 이미지 후속 조회를 실행하지 않는다. 선택 검사 기능이 없으면 기존 원문에서 구조 파싱·이름 대조만 수행한다. revision은 점검 조회 및 구조/이름 변경·편집 충돌에만 사용한다.
+
 ## 실행
 
 `plugin` 컨테이너에서 실행합니다. 공개 API만 읽으므로 `MW_SITE_URL`과 `MW_PUBLIC_URL`을 위키 주소로 지정하면 로컬에서도 실행할 수 있습니다.
@@ -9,7 +13,7 @@
 ```bash
 python -m app.cli.audit_wiki_pages --output audit.json --markdown audit.md
 python -m app.cli.audit_wiki_pages --category psu --output psu.json
-python -m app.cli.audit_wiki_pages --title "DAN C4-SFX" --check-sources
+python -m app.cli.audit_wiki_pages --title "DAN C4-SFX"
 python -m app.cli.audit_wiki_pages --output new.json --compare-to old.json
 ```
 

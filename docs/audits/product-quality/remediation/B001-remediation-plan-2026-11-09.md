@@ -1,5 +1,7 @@
 # B001 수정 후보 확정 및 안전한 적용 설계 — 2026-11-09
 
+> 2026-11-13: 이 문서는 과거 수정 후보 기록이다. 아래의 사양·출처·이미지 조사, 문서 분할, 5-check 게이트 및 재개 지시는 폐기했다. 현행 [주간 계획](../../../sffwiki-week-plan-2026-11-13.md)과 [정책 v2](../audit-policy.md)를 따른다. 이미 수행된 편집/관찰 이력만 보존하며 B001은 새 범위에서 종료했다.
+
 ## 1. 상태, 권한, 기준
 
 - 출발점: [PR #64](https://github.com/rokpolar/wiki-ai-extension/pull/64) 병합 (`a59fe16ef6a4715358e42bbfdb7d72ca9eb370c6`), [Issue #62](https://github.com/rokpolar/wiki-ai-extension/issues/62), 기존 [B001 조사 자료](../reviews/B001-claim-triage-2026-11-09.md).

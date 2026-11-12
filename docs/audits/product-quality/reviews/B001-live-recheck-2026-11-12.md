@@ -75,3 +75,41 @@
 2. 각 제품의 나머지 필드·SKU/버전·source locator·이미지 라이선스/모델 매칭을 개별 확인. 공식 사이트 접근 실패는 실패로 기록한다.
 3. 현재 revision을 `get_wiki_page` 최신 조회하여 제품별 result schema의 `latest_wiki_read`를 채우고, 실제 모든 5-check 충족 시에만 `COMPLETED`를 기록한다.
 4. Issue #62에 PR과 미완료 범위를 연결하고 사용자 승인 없이 Wiki/DB/이미지/ID 변경 또는 자동 병합은 하지 않는다.
+
+## 2026-11-13 추가 확인 — 제목/모델 불일치 경고 5건, 이미지 권리, observe 사전검사
+
+### Wiki `PROJECTION_IDENTITY_MISMATCH` 경고 5건 정밀 분류
+
+SFFWiki의 현재 `get_wiki_page`에서 아래 5개 page_id/revision을 직접 재조회했고, 공식 제조사 모델 이름 및 이미 저장된 `identity` / `aliases` / `variant`와 대조했다. 세부 원본: [B001-identity-warning-followup-2026-11-13.json](B001-identity-warning-followup-2026-11-13.json).
+
+| page_id / rev | 제품 | 실제 판정 |
+|---|---|---|
+| 108 / 828 | G.Skill Z5i Mini-ITX | 공식 모델 Z5i와 부품 번호 GC-MKGW1-Z5I. 제목의 Mini-ITX는 폼팩터 설명이며 aliases에 해당 제목이 기록됨. 제품 충돌 증거 없음. |
+| 110 / 839 | Fractal Terra | 제조사 Fractal Design + 모델 Terra. Wiki 제목은 브랜드를 줄여 쓴 형태. SKU FD-C-TER1N-01 제조사 사이트 확인. |
+| 130 / 829 | Fractal North | 제조사 Fractal Design + 모델 North. Wiki 제목의 브랜드 약칭; SKU FD-C-NOR1C-01 제조사 사이트 확인. |
+| 136 / 832 | NVIDIA RTX PRO 5000 Blackwell 48GB | projection의 `model=RTX PRO 5000 Blackwell` + `variant=48GB`가 제목에 합쳐진 형태. 단, `identity.product_id` 미기재 이력 문제는 그대로 OPEN. |
+| 148 / 827 | ZOTAC RTX 4080 SUPER Trinity Black | 정규화 ID의 SKU `ZT-D40820D-10P`와 공식 ZOTAC Black Edition 동일. Wiki 제목의 국내 유통 표현은 aliases에 있음. 제조사 직접 MCP fetch는 HTTP 468 차단됐고, 공식 웹 검색 인덱스에서 모델과 SKU를 확인. |
+
+위 5건은 모두 **제품 ID 오류 확정이 아니다**. 제목 정규화 heuristic은 제조사 약칭, 공식 model + variant, 로컬 판매명 aliases를 구분해야 한다. 경고 자동 삭제·위키 이동·Product ID 변경은 하지 않았다.
+
+제조사 원문: [G.Skill Z5i](https://www.gskill.com/specification/365/368/1624267006/Z5i-Mini-ITX-Case-Specification), [Fractal Terra](https://www.fractal-design.com/products/cases/terra-series/terra/terra-graphite/), [Fractal North](https://www.fractal-design.com/products/cases/north-series/north/north-charcoal-black/), [NVIDIA 48GB](https://www.nvidia.com/ko-kr/products/workstations/professional-desktop-gpus/rtx-pro-5000/), [ZOTAC 공식 모델](https://www.zotac.com/us/product/graphics_card/zotac-gaming-geforce-rtx-4080-super-trinity-black-edition-16gb-gddr6x).
+
+### Fractal North 본문의 조건부 호환성 서술 후보
+
+- Wiki 현재 구조화 데이터는 CPU 쿨러 높이를 Mesh fan bracket 장착 145mm / 미장착 170mm, GPU 길이를 전면 팬 구성 355mm / 360mm 전면 라디에이터 300mm로 구분한다.
+- 현재 Wiki 본문은 `팬 브라켓을 사용하면 충분한 여유`, `충분히 큰 모델을 수용` 등으로 표현하여 구체적인 한계를 전달하지 못한다. [Fractal 공식 North 지원 문서](https://support.fractal-design.com/support/solutions/articles/4000189455-north)는 브래킷 상단·중간 위치 145mm / 미장착 170mm라고 구분한다.
+- 인포박스의 조건별 값은 보존하고, 추후 승인된 편집에서 본문을 그 조건에 맞춰 수정하는 편집 후보로 남긴다. 지금은 Wiki 쓰기 없음.
+
+### 기존 이미지 5개 실제 조회
+
+`check_wiki_file`를 통해 page_id **108, 130, 136, 150, 152**의 현재 파일을 확인했다. 5개 모두 Wiki 파일 자체는 `verified`; `rights_evidence.status=insufficient`, `upload_permission=not_determined`. 실제 이미지와 공식 제품 이미지의 시각적/바이트 단위 매칭 또는 권리자 이용 허가는 검증되지 않았다. **파일 존재 = 재사용 허가가 아님**.
+
+### 정식 OBSERVE 적용 전 검사
+
+[CLI 적용 전 사전검사 JSON](B001-observe-preflight-2026-11-13.json)에서 다음을 확인했다.
+
+- GitHub 원본 큐 312개 / B001 35개, `B001 READY`, session null, checkpoint sequence 0.
+- 준비된 7개 observation의 필수 필드/중복 없음, page_id/제목/기존 revision보다 최신/근거 URL/배치 일치 **7/7 PASS**.
+- checkpoint head `5d62c0f050958536b975032e1f17bea979ed418a91905ae0ec71ba5b5672525b`가 두 파생 JSON과 일치.
+
+**주의:** 이 검사는 GitHub 데이터의 구조적 사전검사일 뿐 서버의 `app.cli.product_quality_audit observe` 또는 `validate` 실행 결과가 아니다. 해당 CLI 및 hash-chain event 기록은 아직 미수행. 따라서 `quality-audit-queue.json`, `progress.json`, `events/`는 건드리지 않았으며 완료0/312 유지. 정식 반영 시 해당 checkpoint를 다시 확인하고 CLI `validate → observe → validate`를 실행해야 한다.

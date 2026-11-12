@@ -52,7 +52,10 @@ def test_wiki_only_startup_excludes_ai(tmp_path):
 
 
 @pytest.mark.parametrize("filter_project", [None, "existing_filter_project"])
-def test_full_startup_uses_independent_filter_compose_project(tmp_path, filter_project):
+@pytest.mark.parametrize("filter_directory", [None, "/srv/separate-filter-release"])
+def test_full_startup_uses_independent_filter_compose_project(
+    tmp_path, filter_project, filter_directory
+):
     environment = {
         "SFFWIKI_DRY_RUN": "1",
         "SFFWIKI_PROFILE": "full",
@@ -61,6 +64,8 @@ def test_full_startup_uses_independent_filter_compose_project(tmp_path, filter_p
     }
     if filter_project:
         environment["FILTER_COMPOSE_PROJECT_NAME"] = filter_project
+    if filter_directory:
+        environment["FILTER_EXTENSION_DIR"] = filter_directory
     result = run_script("startup-prep.sh", tmp_path, **environment)
     assert result.returncode == 0, result.stderr
     ai = next(line for line in result.stdout.splitlines() if "up -d redis api plugin" in line)
@@ -68,7 +73,8 @@ def test_full_startup_uses_independent_filter_compose_project(tmp_path, filter_p
     assert "-p existing_ai_project " in ai
     assert f"-p {filter_project or 'wiki_filter_extension'} " in filtered
     assert "existing_ai_project" not in filtered
-    assert "/filter-extension/docker-compose.yml" in filtered
+    expected_directory = filter_directory or "/wiki-filter-extension"
+    assert f"{expected_directory}/docker-compose.yml" in filtered
     assert "registration_worker" not in result.stdout
 
 

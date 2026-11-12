@@ -27,7 +27,7 @@ Use `get_profile` with the client's actual tool inventory to compare contracts. 
 
 Product facts use a shared schema and a typed infobox projection. Image checks keep file validity, product identity and reuse rights separate. The application does not treat an official product page or a caller's verdict as image permission. See [architecture](docs/architecture.md), [infoboxes](docs/infoboxes.md) and [images](docs/images.md).
 
-The independently deployed product filter is still present in `filter-extension/` while its approved repository extraction is pending. It is not required for MCP document writing. Existing legacy image records and B001 audit data are retained; see [refactor status](docs/refactor-status.md).
+The independently deployed product filter lives in the separate [private filter repository](https://github.com/rokpolar/wiki-filter-extension). It is not required for MCP document writing. Existing legacy image records and B001 audit data are retained; see [refactor status](docs/refactor-status.md).
 
 ## Local development
 

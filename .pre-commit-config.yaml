@@ -11,5 +11,5 @@ repos:
         name: MCP contracts and product projection
         entry: make contracts
         language: system
-        files: ^(backend/|scripts/|shared/|filter-extension/backend/app/products/)
+        files: ^(backend/|scripts/|shared/)
         pass_filenames: false

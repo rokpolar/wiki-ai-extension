@@ -27,7 +27,7 @@ SKU별 variant/color/option/hardware_revision과 출처의 적용 범위를 검�
 문서 저장·게시 시 SKU 메타데이터가 Record와 다르거나 빠지면 `memory_sku_mismatch`로
 중단한다. 인포박스 요약만으로 임의의 용량×속도 조합을 생성하지 않는다.
 
-`filter-extension/`은 기존 운영 서버의 필터 서비스를 가져온 활성 소스다.
+필터의 활성 소스는 별도 비공개 저장소 [wiki-filter-extension](https://github.com/rokpolar/wiki-filter-extension)에서 관리한다.
 공개 URL은 `/filter-extension/?g=DRAM`이며, 숫자 선택 필터는 각 배열의 실제 값에
 일치하고 복수 사양 필터는 `skus.some(모든 조건 일치)`로 평가한다.
 범위 필터가 저장된 기존 URL도 지원하되 배열의 실제 수치만 평가한다.
@@ -41,16 +41,19 @@ SKU 정보가 없는 기존 문서는 단일값 사양의 조합 또는 하나�
 검사:
 
 ```sh
-python -m pytest -q backend/tests/test_memory_specs.py
-python -m pytest -q filter-extension/backend/tests
-cd filter-extension/frontend
+python -m pytest -q backend/tests/products/test_memory_specs.py
+
+# 별도 필터 checkout에서 실행
+cd ../wiki-filter-extension
+python -m pytest -q backend/tests
+cd frontend
 npm ci
 npm run check
 npm test
 npm run build
 ```
 
-필터 빌드 산출물 `filter-extension/backend/static`은 추적한다. 운영 캐시는 v2 키를 사용해
+별도 필터 저장소는 빌드 산출물 `backend/static`을 추적한다. 운영 캐시는 v2 키를 사용해
 기존 인덱스와 구분한다. DB 스키마 변경이나 기존 제품 데이터 일괄 변환은 필요 없다.
 위키 틀·대문의 배포 원문은 `sffwiki/pages/`에 있으며, 적용 시 최신 revision과 비교하고
 이전 원문을 백업한다. 개인 초안·승인·게시 원장은 그대로 보존한다.

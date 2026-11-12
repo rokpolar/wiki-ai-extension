@@ -8,7 +8,7 @@ The ordinary code refactor has completed stages 1–10, 12 and 13. Stage 11's le
 - The user-approved Be Quiet orphan job was linked after backup. Only its merge link and one history event changed; both jobs were retained. A subsequent user ChatGPT Web run completed private prepare/validate/submit/read successfully and was confirmed from logs and DB.
 - `product_preparations`, `product_submissions` and `product_write_locks` remain for B001 audit reads. `orphan_uploads` remains for active direct-create failure recording.
 - B001 is still in progress. Preserve `app/audits`, its compatibility entry point, tests, `docs/audits` evidence and hash-chain history. Structural inventory coverage is not completion of factual/source/image-rights review.
-- The independent `filter-extension` and its contract checks remain until its private-repository extraction and deployment transition are approved and verified.
+- The product filter has moved, with 74 historical commits, to the separate private `wiki-filter-extension` repository. Its approved deployment transition preserved the Redis instance, settings and schedules. This repository retains the neutral contract and synthetic producer examples; the separate consumer checks its pinned examples independently.
 
 ## Repository release gates
 

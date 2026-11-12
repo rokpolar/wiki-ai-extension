@@ -1,6 +1,6 @@
 # Copy to /etc/sffwiki/operations.conf; owner root, mode 0600. No schedules are added.
 AI_EXTENSION_DIR=/opt/sffwiki/current
-FILTER_EXTENSION_DIR=/opt/sffwiki/current/filter-extension
+FILTER_EXTENSION_DIR=/srv/wiki-filter-extension
 SFFWIKI_DIR=/srv/mediawiki
 REFURB_EXTENSION_DIR=/srv/refurb-extension
 PUBLIC_WIKI_URL=https://wiki.example.org/

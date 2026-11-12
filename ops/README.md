@@ -55,3 +55,5 @@ python -m app.cli.audit_wiki_pages --output /tmp/audit.json --markdown /tmp/audi
 봇 비밀번호를 root 전용 운영 `.env`의 `MW_APPROVAL_USERNAME`(`계정명@앱이름`)과 `MW_APPROVAL_PASSWORD`에 등록합니다. 실제 승인 전에는 격리 위키에서 `pending` 제거 성공, 다른 그룹 추가·제거 거부, 문서 편집 거부를 확인하고 운영 봇의 로그인·권한을 읽기 전용으로 점검합니다.
 
 실제 승인은 `AUTO_APPROVAL_ENABLED=true`, `AUTO_APPROVAL_DRY_RUN=false`로 설정합니다. 운영 관리 설정의 `AUTO_APPROVAL_ENABLED`도 `true`로 맞추고 `docker compose --profile registration up -d --no-deps registration_worker beat`로 시작합니다. Beat의 `registration-tick` 전송과 worker의 task 완료를 확인합니다. 중단할 때는 두 서비스를 멈추고 활성화 설정을 `false`로 되돌립니다. 봇 비밀번호와 계정 비밀번호는 저장소에 넣지 않습니다.
+
+필터 소스는 별도 비공개 저장소 `wiki-filter-extension`에서 관리합니다. 보호 설정의 `FILTER_EXTENSION_DIR`은 그 저장소에서 만든 독립 릴리스 경로로 지정하세요. 기본 개발 경로는 이 저장소의 형제 `../wiki-filter-extension`이며, 본 저장소 릴리스의 하위 디렉터리를 사용하지 않습니다. 배포할 때 기존 Compose project·Redis·환경·포트를 보존하고 API 변경만 검증한 뒤 전환합니다.

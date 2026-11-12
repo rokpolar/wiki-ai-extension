@@ -1,4 +1,4 @@
-"""외부 페이지 요청 실패를 호출자가 분기할 수 있는 구조로 바꾼다."""
+"""Convert external page failures into structured results callers can branch on."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import requests
 
 from app.integrations.http import FetchError
 
-# 원격이 자동화 요청을 거절할 때 쓰는 비표준 코드. 다나와·제조사에서 468이 관찰된다.
+# Nonstandard remote automation-blocking codes; 468 was observed on Danawa/manufacturer sites.
 _BLOCK_STATUSES = frozenset({401, 403, 406, 468})
 
 
@@ -22,7 +22,7 @@ def _failure(url: str, status, error_type: str, retryable: bool, message: str) -
 
 
 def http_failure(url: str, status: int) -> dict:
-    """2xx가 아닌 HTTP 상태를 error_type으로 구분한다."""
+    """Classify non-2xx HTTP responses by error_type."""
     if status == 404:
         error_type, retryable = "not_found", False
     elif status == 429:
@@ -37,7 +37,7 @@ def http_failure(url: str, status: int) -> dict:
 
 
 def fetch_failure(url: str, exc: BaseException) -> dict:
-    """네트워크·검증 예외를 error_type으로 구분한다. HTTP 상태 실패는 http_failure를 쓴다."""
+    """Classify network/validation exceptions; use http_failure for HTTP status errors."""
     status = exc.status if isinstance(exc, FetchError) else None
     message = str(exc)
     code = exc.code if isinstance(exc, FetchError) else ""
@@ -56,7 +56,7 @@ def fetch_failure(url: str, exc: BaseException) -> dict:
 
 
 def invalid_url_failure(url: str, exc: ValueError) -> dict:
-    """요청 전에 거절한 URL의 실패 결과. 원격 요청이 없었으므로 status를 넣지 않는다."""
+    """Report a URL rejected before fetching; omit status because no remote request occurred."""
     return {
         "success": False,
         "error_type": "invalid_content",

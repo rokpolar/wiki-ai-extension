@@ -1,7 +1,6 @@
-"""DC 갤러리 글 기반 신규 가입 자동 승인 Celery 작업.
-
-- registration.tick_check : Beat이 주기적으로 호출. 새 가입 신청 글을 찾아 검증 작업을 큐에 넣는다.
-- registration.verify_post : 글 1건 검증 → (dry-run이 아니면) 위키 pending 그룹 제거.
+"""Celery tasks for registration approval from DC gallery posts. Beat calls
+registration.tick_check to enqueue new applications. registration.verify_post checks one
+post and removes the Wiki pending group unless dry-run is enabled.
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ def _state_for(db_path: str) -> ApprovalState:
 
 
 def _state() -> ApprovalState:
-    """워커 프로세스마다 한 번만 스키마를 초기화하도록 ApprovalState를 재사용한다."""
+    """Reuse ApprovalState to initialize its schema once per worker process."""
     return _state_for(settings.AUTO_APPROVAL_DB_PATH)
 
 
@@ -55,7 +54,7 @@ def _log(
 
 
 class _Finished(Exception):
-    """검증 단계에서 최종 판정이 났음을 알린다 (정상 흐름 제어용)."""
+    """Stop verification after a terminal decision; used for normal control flow."""
 
     def __init__(self, result: dict):
         super().__init__(result.get("status"))
@@ -63,7 +62,7 @@ class _Finished(Exception):
 
 
 def _watch(monitor: ParseFailureMonitor, parser_name: str, fn, *args, **kwargs):
-    """파서 호출 결과를 감시기에 기록한다. 구조 변경(DcParseError)만 실패로 센다."""
+    """Record parser results; only DcParseError counts as a structural failure."""
     try:
         result = fn(*args, **kwargs)
     except DcParseError as exc:
@@ -193,7 +192,7 @@ def _finish(
     log_step: str | None = None,
     result: dict | None = None,
 ) -> None:
-    """최종 판정을 저장하고(필요하면 운영자 로그도 남기고) _Finished로 검증을 끝낸다."""
+    """Store the terminal decision, log when needed and end verification with _Finished."""
     state.finish(post_no, status, detail, wiki_username=username)
     if log_level:
         _log(detail, level=log_level, step=log_step or status, post_no=post_no, username=username)

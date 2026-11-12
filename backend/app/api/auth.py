@@ -1,4 +1,4 @@
-"""로그인·로그아웃·현재 사용자 조회."""
+"""Login, logout and current-user queries."""
 
 from __future__ import annotations
 
@@ -42,7 +42,9 @@ def login_csrf(request: Request, response: Response):
 
 @router.post("/login")
 async def login(request: Request, response: Response):
-    """위키 계정으로 로그인하고 세션 쿠키를 발급한다. 시도 횟수는 IP·계정별로 제한한다."""
+    """Authenticate with a Wiki account and issue a session cookie; limit attempts per
+    IP/account.
+    """
     response.headers.update(LOGIN_RESPONSE_HEADERS)
     try:
         await run_sync(rate_limit.check_login_ip, request)
@@ -97,7 +99,9 @@ def me(
     bootstrap: bool = True,
     session_id: str | None = Cookie(default=None, alias=COOKIE_NAME),
 ):
-    """현재 사용자 정보. 세션 쿠키 → (bootstrap=true면) 브라우저의 위키 로그인 쿠키 순으로 확인한다."""
+    """Return the current user from the session cookie, then the browser's Wiki cookie when
+    bootstrap=true.
+    """
     if session_id and (session := get_session(session_id)):
         session = refresh_session_from_browser(session_id, session, dict(request.cookies))
         info = user_auth_info(session)

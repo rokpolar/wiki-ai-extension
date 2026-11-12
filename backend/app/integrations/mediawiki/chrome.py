@@ -1,7 +1,5 @@
-"""위키 Vector 헤더 — 위키 스킨의 상단 바 HTML을 가져와 AI Extension 화면 위에 그대로 쓴다.
-
-브라우저의 위키 로그인 쿠키를 넘겨 받아오므로 사용자 메뉴도 위키와 같게 보인다.
-HTML은 스크립트·이벤트 속성·javascript: URL을 지운 뒤에만 돌려준다.
+"""Fetch the Wiki Vector header for AI Extension. Forward browser Wiki cookies so user menus
+match. Return HTML only after removing scripts, event attributes and javascript: URLs.
 """
 
 from __future__ import annotations
@@ -24,12 +22,12 @@ WIKI_STYLE_MODULES = (
     "ext.sffwiki.notoSans"
 )
 FETCH_TIMEOUT_SEC = 10
-# 대문과 일반 문서는 Next.js 읽기 화면이 맡으므로 MediaWiki가 그리는 빈 특수 문서에서 헤더를 읽는다.
+# Read the header from an empty MediaWiki special page; Next.js serves the main and article pages.
 HEADER_PAGE_PARAMS = {"title": "Special:BlankPage", "useskin": "vector-2022"}
 _OWN_COOKIES = frozenset({"ai_extension_session"})
 _URL_ATTRS = frozenset({"href", "src", "action", "xlink:href", "formaction"})
 _DANGEROUS_TAGS = ["script", "iframe", "object", "embed", "style", "link", "meta", "base"]
-# 위키 페이지 안에서 하나뿐인 id를 AI Extension 안에서 겹치지 않게 바꾼다
+# Rename Wiki IDs to avoid collisions inside AI Extension.
 _ID_RENAMES = {
     "searchform": "ai-extension-wiki-searchform",
     "searchInput": "ai-extension-wiki-searchInput",
@@ -37,17 +35,17 @@ _ID_RENAMES = {
 
 
 def wiki_public_origin() -> str:
-    """브라우저가 접근하는 위키 주소 (끝 슬래시 없음)."""
+    """Return the browser-facing Wiki origin without a trailing slash."""
     return (settings.MW_PUBLIC_URL or settings.MW_SITE_URL or "").strip().rstrip("/")
 
 
 def wiki_style_href(origin: str) -> str:
-    """Vector 헤더를 그리는 데 필요한 ResourceLoader CSS URL."""
+    """Return ResourceLoader CSS needed to render the Vector header."""
     return f"{origin}/load.php?lang=ko&modules={WIKI_STYLE_MODULES}&only=styles&skin=vector-2022"
 
 
 def wiki_session_cookies(cookies: Mapping[str, str]) -> dict[str, str]:
-    """요청 쿠키 중 위키 세션에 해당하는 것만 고른다 (AI Extension 세션 쿠키 제외)."""
+    """Select Wiki session cookies from the request, excluding the AI Extension session."""
     forwarded = {}
     for name, value in cookies.items():
         if name in _OWN_COOKIES or not value:
@@ -63,7 +61,7 @@ def wiki_session_cookies(cookies: Mapping[str, str]) -> dict[str, str]:
 
 
 def sanitize_header_html(html: str) -> str:
-    """스크립트·임베드 태그, on* 이벤트 속성, javascript:/data: URL을 제거한다."""
+    """Remove scripts/embedded tags, on* attributes and javascript:/data: URLs."""
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup.find_all(_DANGEROUS_TAGS):
         tag.decompose()
@@ -82,7 +80,9 @@ def sanitize_header_html(html: str) -> str:
 
 
 def fetch_wiki_header_html(cookies: Mapping[str, str]) -> str:
-    """MediaWiki 화면에서 Vector 헤더 컨테이너를 추출한다. 실패하면 빈 문자열."""
+    """Extract the Vector header container from MediaWiki HTML; return an empty string on
+    failure.
+    """
     origin = wiki_public_origin()
     if not origin:
         return ""

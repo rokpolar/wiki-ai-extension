@@ -43,7 +43,7 @@ def _cores_threads(raw: str) -> str:
     cores, threads = int(match[1]), int(match[2])
     if threads < cores:
         raise ValueProblem("스레드 수가 코어 수보다 적으면 두 값을 묶지 않습니다.")
-    # Existing pages and filters use a space before 코어/스레드. Unspaced input
+    # Existing pages and filters put a space before the Korean core/thread suffix. Unspaced input
     # normalizes to that form; the two numbers stay paired.
     return f"{cores} 코어 / {threads} 스레드"
 

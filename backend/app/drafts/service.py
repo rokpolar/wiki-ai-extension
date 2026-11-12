@@ -1,10 +1,8 @@
-"""초안 저장·검증, 미리보기, 게시.
-
-게시 대상은 제목, 내용 hash, 사용자, base revision, 정책·스키마 버전에 묶인 초안이다.
-검증 결과(서버의 판단)와 게시 허가(사람의 판단)는 따로 기록한다.
-
-같은 초안을 다시 게시하면 원장을 먼저 본다. 저장은 됐는데 응답을 못 받은 경우에는
-승인된 시도의 표식·작성자·부모 revision·내용 hash가 같은 revision만 복구한다.
+"""Save, validate, preview and publish drafts. Bind the publication target to title, content
+hash, user, base revision and policy/schema versions. Store server validation separately
+from human authorization. On repeated publication, check the ledger first. Recover an
+uncertain save only when attempt marker, author, parent revision and content hash match the
+approved attempt.
 """
 
 from __future__ import annotations
@@ -14,6 +12,7 @@ import difflib
 import app.drafts.store as draft_store
 import app.products.records as record_store
 import app.storage.draft_rows as draft_rows
+from app.core.errors import AppError
 from app.core.hashing import content_hash as content_hash
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.revisions import create_page, get_page_snapshot, update_page
@@ -191,7 +190,7 @@ def _stale_reason(draft: dict, current) -> str | None:
 def reconcile(
     draft: dict, *, wiki_cookies: dict | None, attempt: dict | None = None
 ) -> dict | None:
-    """원장이나 위키에 이미 게시된 흔적이 있으면 그 결과를 돌려준다."""
+    """Return an existing publication result from the ledger or Wiki when evidence matches."""
     from app.integrations.mediawiki.revisions import find_published_revision
     from app.integrations.mediawiki.urls import page_url
 
@@ -230,7 +229,7 @@ def publish(
     from app.publication import engine as publication_engine
 
     if not attempt:
-        raise ValueError("publication_attempt_required")
+        raise AppError("publication_attempt_required")
 
     def confirm(snapshot):
         publication = publication_attempts.confirm(

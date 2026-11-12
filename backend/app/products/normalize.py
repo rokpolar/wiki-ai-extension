@@ -1,8 +1,6 @@
-"""제품명·SKU 표기를 비교 가능한 형태로 맞춘다.
-
-대소문자, 공백, 하이픈, 괄호만 다르거나 '지포스'와 'GeForce'처럼
-같은 말을 다른 문자로 쓴 경우를 같은 토큰으로 본다.
-용량·칩 세대 숫자처럼 제품을 구분하는 토큰은 지우지 않는다.
+"""Normalize product names and SKUs for comparison. Treat case, spacing, hyphens, parentheses
+and equivalent Korean/English brand spellings as the same tokens. Retain distinguishing
+numbers such as capacity and chip generation.
 """
 
 from __future__ import annotations
@@ -10,7 +8,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-# 비교에 거의 도움이 안 되는 수식어. 모델 번호와 용량은 남긴다.
+# Remove weak modifiers, but retain model numbers and capacities.
 _STOPWORDS = frozenset({"gaming", "d6x", "the", "and"})
 _SYNONYMS = (
     ("지포스", "geforce"),
@@ -30,17 +28,17 @@ def _fold(text: str) -> str:
 
 
 def name_tokens(text: str) -> list[str]:
-    """비교용 제품명 토큰. 순서는 유지하고 수식어만 뺀다."""
+    """Return product name tokens in order, removing only modifiers."""
     return [token for token in _fold(text).split() if token not in _STOPWORDS]
 
 
 def normalize_sku(value: str | None) -> str:
-    """SKU는 영숫자만 남겨 대문자로 맞춘다. ZT-D40820D-10P 와 ZTD40820D10P 가 같다."""
+    """Keep uppercase alphanumerics in a SKU; ZT-D40820D-10P equals ZTD40820D10P."""
     return re.sub(r"[^0-9A-Za-z]", "", value or "").upper()
 
 
 def query_recall(query: str, candidate: str) -> float:
-    """질의 토큰이 후보에 들어 있는 비율. 짧은 문서 제목이 긴 질의와 같다고 보지 않는다."""
+    """Measure query token coverage; a short title does not equal a longer query."""
     query_tokens = set(name_tokens(query))
     candidate_tokens = set(name_tokens(candidate))
     if not query_tokens or not candidate_tokens:

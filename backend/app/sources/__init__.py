@@ -1,1 +1,1 @@
-"""외부 제품 페이지에서 확인할 수 있는 값만 뽑는다."""
+"""Extract only facts that can be verified on external product pages."""

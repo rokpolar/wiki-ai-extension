@@ -4,13 +4,13 @@ import mwparserfromhell
 
 _MD_BOLD_RE = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^\s)]+)\)")
-# ## 이상만 변환 (단일 #는 위키 번호 목록과 겹치므로 건드리지 않음)
+# Convert ## and deeper headings only; a single # is a Wiki numbered list.
 _MD_HEADING_RE = re.compile(r"^(#{2,6})\s+(.+?)\s*#*$", re.MULTILINE)
 _MD_BULLET_RE = re.compile(r"^(\s*)[-+]\s+", re.MULTILINE)
 
 
 def _heading_to_wiki(match: re.Match) -> str:
-    """마크다운 헤딩(#)을 미디어위키 헤딩(==)으로 변환한다."""
+    """Convert Markdown headings (#) to MediaWiki headings (==)."""
     level = max(2, len(match.group(1)))
     title = match.group(2).strip().rstrip("#").strip()
     eq = "=" * level
@@ -18,29 +18,25 @@ def _heading_to_wiki(match: re.Match) -> str:
 
 
 def strip_markdown_artifacts(text: str | None) -> str:
-    """AI가 출력한 마크다운 문법을 미디어위키 문법으로 바꾸거나 제거한다.
-
-    30B급 모델이 종종 위키 문법 대신 마크다운(**굵게**, ## 제목, - 목록 등)을
-    출력하므로, 업로드 직전에 안전하게 정리한다.
+    """Convert or remove Markdown produced by AI before upload. Models may emit Markdown bold,
+    headings and lists instead of Wiki syntax.
     """
     if not text:
         return ""
     s = text
-    # 마크다운 링크 [text](url) → 위키 [url text] (별표 변환보다 먼저)
+    # Convert Markdown [text](url) to Wiki [url text] before handling asterisks.
     s = _MD_LINK_RE.sub(r"[\2 \1]", s)
-    # 마크다운 굵게 **text** → 위키 '''text'''
+    # Convert Markdown **text** to Wiki bold markup.
     s = _MD_BOLD_RE.sub(r"'''\1'''", s)
-    # 줄 시작 마크다운 헤딩 ## 제목 → == 제목 ==
+    # Convert line-start Markdown ## headings to == headings ==.
     s = _MD_HEADING_RE.sub(_heading_to_wiki, s)
-    # 줄 시작 마크다운 불릿 "- "/"+ " → 위키 "* "
+    # Convert line-start Markdown "- "/"+ " bullets to Wiki "* ".
     return _MD_BULLET_RE.sub(r"\1* ", s)
 
 
 def _ensure_section_header(body: str) -> str:
-    """본문에 == 섹션 == 헤더가 하나도 없으면 전체를 '개요' 섹션으로 감싼다.
-
-    이전에는 강제로 빈 두 번째 섹션을 덧붙였지만, 빈 섹션이 문서를 지저분하게 만들어
-    섹션이 전혀 없을 때만 '개요' 헤더를 붙이도록 단순화한다.
+    """Add the overview section header only when no == section == header exists. Do not append
+    an empty second section.
     """
     if not body.strip():
         return body
@@ -51,7 +47,7 @@ def _ensure_section_header(body: str) -> str:
 
 
 def list_templates(existing_wikitext: str) -> list[dict]:
-    """본문 최상위 틀 호출 목록을 [{name, params{이름: 값}}] 형태로 반환한다."""
+    """Return top-level template calls as a list of {name, params} dictionaries."""
     code = mwparserfromhell.parse(existing_wikitext or "")
     result: list[dict] = []
     for tpl in code.filter_templates(recursive=False):
@@ -61,7 +57,7 @@ def list_templates(existing_wikitext: str) -> list[dict]:
 
 
 def generate_wikitext(template_name: str, fields: dict, body_wikitext: str | None = None) -> str:
-    """JSON 데이터를 미디어위키 템플릿 문법으로 변환합니다."""
+    """Convert JSON data to MediaWiki template syntax."""
     lines = [f"{{{{{template_name}"]
     for key, value in fields.items():
         if value is None or not str(value).strip():

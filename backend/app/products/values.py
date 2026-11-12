@@ -1,13 +1,9 @@
-"""제품 사실 값의 자료형과 결정적 렌더링.
-
-값은 dict로 받는다. kind로 자료형을 고른다.
-- quantity: {"value": 306.8, "unit": "mm", "tolerance": "±10%", "condition": "Silent 모드"}
-- dimensions: {"axes": {"W": 225, "D": 400, "H": 110}, "unit": "mm"} (축 순서는 스키마가 정한다)
-- integer, text, enum, bool, list(items), date({"value": "2024-05"}, 정밀도는 값 길이로 정한다)
-- state: {"state": "unknown"} 또는 {"state": "not_applicable"}
-
-unknown은 렌더링하지 않는다(칸을 비운다). not_applicable은 "해당 없음", false는 "아니요",
-0은 "0 단위"로 쓴다. 넷을 서로 바꾸지 않는다. 조건과 허용 오차는 숫자 옆에 그대로 남긴다.
+"""Product fact types and deterministic rendering. Values are dictionaries selected by kind:
+quantity (value, unit, tolerance, condition), dimensions (axes and unit; schema sets axis
+order), integer, text, enum, bool, list(items), date(value; length sets precision), or
+state. Render unknown as an empty field, not_applicable as the Korean not-applicable label,
+false as the Korean no label, and zero with its unit. Keep these states distinct and retain
+conditions and tolerances beside numbers.
 """
 
 from __future__ import annotations
@@ -26,7 +22,7 @@ class ValueProblem(ValueError):
 
 
 def number_text(value) -> str:
-    """소수점 끝의 0을 지운 일정한 숫자 표기."""
+    """Format numbers consistently without trailing fractional zeros."""
     try:
         number = Decimal(str(value))
     except InvalidOperation as exc:
@@ -38,7 +34,7 @@ def number_text(value) -> str:
 
 
 def wiki_safe(text: str) -> str:
-    """틀 인자 값 안에서 칸 구분자와 틀 문법으로 읽히지 않게 한다."""
+    """Escape separators and template syntax inside template argument values."""
     text = text.replace("{{", "<nowiki>{{</nowiki>").replace("}}", "<nowiki>}}</nowiki>")
     return text.replace("|", "{{!}}")
 
@@ -71,7 +67,7 @@ def render_date(value: str) -> str:
 
 
 def render(spec: dict, value) -> str | None:
-    """스키마 필드 정의와 값으로 인포박스 문자열을 만든다. unknown이면 None."""
+    """Render an infobox value from its schema field; return None for unknown."""
     if value is None:
         return None
     if not isinstance(value, dict):

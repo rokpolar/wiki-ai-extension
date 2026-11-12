@@ -16,13 +16,13 @@ from app.mcp_server.auth.provider import WRITE_SCOPE
 
 
 def failure(exc):
-    if isinstance(exc, AppError):
+    if isinstance(exc, AppError) and exc.message_ko is not None:
         return error_result(exc, outcome="needs_revision")
     if isinstance(exc, PermissionError):
         return error_result(context._permission_error_code(), outcome="permission_denied")
     if isinstance(exc, (ValueError, KeyError, TypeError)):
         return error_result(
-            str(exc),
+            exc,
             outcome="needs_revision",
             next_action="Correct the input or ask a concrete question in this conversation; never fall back to a draft.",
         )
@@ -131,7 +131,7 @@ def register_tools(mcp):
             if isinstance(prepared.get("product"), dict):
                 identity["manufacturer"] = str(prepared["product"].get("manufacturer") or "")
             if not prepared.get("image_job_id"):
-                raise ValueError("image_job_not_found")
+                raise AppError("image_job_not_found")
             return photo_acquisition.acquire(
                 prepared["image_job_id"],
                 sources or [],

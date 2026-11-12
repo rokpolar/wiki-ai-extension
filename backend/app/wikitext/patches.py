@@ -5,6 +5,7 @@ from collections import Counter
 import mwparserfromhell
 from mwparserfromhell.nodes import Heading
 
+from app.core.errors import AppError
 from app.core.hashing import sha256_text as sha
 
 
@@ -51,12 +52,12 @@ def apply_section_patches(text, revision_id, patches):
             raise ValueError("patch requires section_id, expected_body_hash, new_body_wikitext")
         section = sections.get(patch["section_id"])
         if not section or section["duplicate_heading"]:
-            raise ValueError("section_not_unique_or_missing")
+            raise AppError("section_not_unique_or_missing")
         if patch["section_id"] in seen:
-            raise ValueError("overlapping_patches")
+            raise AppError("overlapping_patches")
         seen.add(patch["section_id"])
         if section["body_hash"] != patch["expected_body_hash"]:
-            raise ValueError("section_hash_conflict")
+            raise AppError("section_hash_conflict")
         body = patch["new_body_wikitext"]
         if not isinstance(body, str) or mwparserfromhell.parse(body).filter_headings():
             raise ValueError("patch may replace only section body, not headings")

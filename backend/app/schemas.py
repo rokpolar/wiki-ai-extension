@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 
 
 class AdminLogEntry(BaseModel):
-    """운영자 대시보드 로그 한 건 형식이다."""
+    """One log entry for the administrator dashboard."""
 
     id: str
     ts: str
@@ -19,7 +19,7 @@ class AdminLogEntry(BaseModel):
 
 
 class AdminLogListResponse(BaseModel):
-    """운영자 로그 목록 페이지 응답 형식이다."""
+    """One page of administrator log entries."""
 
     items: list[AdminLogEntry] = Field(default_factory=list)
     total: int = 0
@@ -28,7 +28,7 @@ class AdminLogListResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    """헬스 체크 엔드포인트 응답 형식이다."""
+    """Health endpoint response."""
 
     status: str
     redis: str

@@ -1,4 +1,4 @@
-"""디시인사이드 HTTP 클라이언트 — 글 보기·목록·갤로그·이미지 요청이 모두 이 클래스를 거친다."""
+"""Shared DCInside HTTP client for posts, lists, Gallog pages and images."""
 
 from __future__ import annotations
 
@@ -17,7 +17,9 @@ GALLOG_BASE_URL = "https://gallog.dcinside.com"
 
 
 class DcClient:
-    """요청 전 `throttle`(있으면)을 호출하고, 차단·실패·빈 응답을 DcFetchError로 바꾼다."""
+    """Call throttle before requests when supplied; convert blocking, failures and empty
+    responses to DcFetchError.
+    """
 
     def __init__(self, *, session=None, throttle: Callable[[], None] | None = None):
         self.session = session or build_public_session(DC_HEADERS)

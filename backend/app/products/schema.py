@@ -1,7 +1,6 @@
-"""제품 범주별 구조화 스키마와 인포박스 매핑.
-
-위키 틀의 기존 칸 이름은 바꾸지 않는다(2026-10 TemplateData 기준). 틀에 칸이 없는 값은
-unmapped_facts로 돌려주고 버리지 않는다. 범주를 늘릴 때는 CATEGORIES에 추가한다.
+"""Structured product schemas and infobox mappings by category. Keep existing Wiki parameter
+names from the October 2026 TemplateData. Return facts without fields as unmapped_facts; do
+not discard them. Add new categories to CATEGORIES.
 """
 
 from __future__ import annotations
@@ -106,7 +105,7 @@ CATEGORIES: dict[str, dict] = {
                 enumeration(("sfx", "sfx_l", "atx", "flex", "external")), "파워서플라이 호환"
             ),
         },
-        # 배치별 허용 공간은 같은 configuration 안에서만 짝을 맞춘다
+        # Match placement-dependent clearances only within the same configuration.
         "configurations": {
             "cpu_cooler_max_height": quantity("mm", "CPU 높이"),
             "gpu_max_length": quantity("mm", "GPU 크기"),

@@ -6,6 +6,7 @@ import time
 import app.core.hashing as hashing
 import app.storage.db as db
 import app.storage.requests as requests_store
+from app.core.errors import AppError
 from app.core.titles import title_key as title_key
 from app.publication.targets import claim_target, release_target
 from app.storage.db import transaction
@@ -48,7 +49,7 @@ def save_preparation(principal, payload):
             if contract:
                 old = json.loads(contract[0])
                 if old["publication_intent"] != payload["publication_intent"]:
-                    raise ValueError("immutable_execution_contract")
+                    raise AppError("immutable_execution_contract")
             conn.execute(
                 "INSERT OR IGNORE INTO document_preparations VALUES (?,?,?,?,?,?)",
                 (
@@ -75,7 +76,7 @@ def save_preparation(principal, payload):
                 payload["publication_intent"],
                 payload["product"],
             ):
-                raise ValueError("immutable_execution_contract")
+                raise AppError("immutable_execution_contract")
     return saved
 
 
@@ -169,7 +170,7 @@ def record_answers(principal, preparation_id, answers):
             entry = state.get(answer.get("issue_id"))
             effect = answer.get("effect")
             if not entry or effect not in {c["effect"] for c in entry.get("choices") or []}:
-                raise ValueError("invalid_question_answer")
+                raise AppError("invalid_question_answer")
             entry["answer"] = {"effect": effect, "text": str(answer.get("answer") or "")[:500]}
             entry["answered_at"] = time.time()
             if effect in _REDIRECTS:
@@ -249,7 +250,7 @@ def register(prepared, key, payload):
             ).fetchone()
             if previous:
                 if previous["fingerprint"] != fingerprint:
-                    raise ValueError("idempotency_conflict")
+                    raise AppError("idempotency_conflict")
                 return dict(previous)
             # A changed payload cannot leapfrog an uncertain write, including another preparation.
             busy = conn.execute(
@@ -259,7 +260,7 @@ def register(prepared, key, payload):
                 (prepared["wiki_id"], title_key(prepared["page_title"])),
             ).fetchone()
             if busy:
-                raise ValueError("previous_submission_unresolved")
+                raise AppError("previous_submission_unresolved")
             subject = requests_store.new_id("sub")
             conn.execute(
                 "INSERT INTO document_submissions VALUES (?,?,?,?,?,'pending',NULL,NULL,?)",
@@ -380,7 +381,7 @@ def retry(prepared, row):
 
 def confirm(prepared, row, candidate, snapshot, result):
     if type(snapshot.revision_id) is not int or snapshot.revision_id <= 0:
-        raise ValueError("publication_unconfirmed")
+        raise AppError("publication_unconfirmed")
     with db.connect() as conn:
         with transaction(conn):
             conn.execute(

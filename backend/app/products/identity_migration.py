@@ -17,6 +17,7 @@ from pathlib import Path
 import app.storage.db as db
 import app.storage.legacy as legacy_records
 from app.core.config import settings
+from app.core.errors import AppError
 from app.products import identity_aliases
 from app.products.normalize import identity_key
 from app.products.record import normalize_record
@@ -38,7 +39,7 @@ def _fact(value):
 
 def _identity(item):
     if not isinstance(item, dict):
-        raise ValueError("invalid_reconciliation_item")
+        raise AppError("invalid_reconciliation_item")
     return item
 
 
@@ -221,29 +222,29 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         reviewed.get("review_status") != "approved"
         or reviewed.get("approval_scope") != "backup_copy_only"
     ):
-        raise ValueError("merged_record_review_required")
+        raise AppError("merged_record_review_required")
     if reviewed.get("verified_live_revision_id") != rev:
-        raise ValueError("wiki_revision_drift")
+        raise AppError("wiki_revision_drift")
     if new_record.get("product_id") != canonical:
-        raise ValueError("proposed_canonical_id_mismatch")
+        raise AppError("proposed_canonical_id_mismatch")
     if (
         new_record.get("category") != mapping["category"]
         or identity_key(new_record.get("manufacturer", "")) != identity_key(mapping["manufacturer"])
         or identity_key(new_record.get("model", "")) != identity_key(mapping["official_model"])
     ):
-        raise ValueError("official_model_identity_mismatch")
+        raise AppError("official_model_identity_mismatch")
     validation = normalize_record(new_record)
     if not validation["ok"]:
-        raise ValueError("invalid_merged_record")
+        raise AppError("invalid_merged_record")
     new_record = validation["normalized_record"]
     current = conn.execute(
         "SELECT * FROM product_records WHERE owner=? AND product_id=?",
         (owner, old_id),
     ).fetchone()
     if not current or legacy_records._stored_hash(current) != mapping["existing_record_hash"]:
-        raise ValueError("original_record_hash_changed")
+        raise AppError("original_record_hash_changed")
     if current["wiki_title"] != title:
-        raise ValueError("original_record_page_changed")
+        raise AppError("original_record_page_changed")
     original = json.loads(current["record_json"])
     aliases = reviewed.get("approved_configuration_aliases") or {}
     extracts = reviewed.get("approved_unmapped_fact_extractions") or {}
@@ -256,14 +257,14 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         (owner, account_id, wiki_id, submitted, receipt_id, title, rev),
     ).fetchone()
     if not receipt:
-        raise ValueError("publication_receipt_changed")
+        raise AppError("publication_receipt_changed")
     scoped_ids = (old_id, receipt_id, canonical)
     other_records = conn.execute(
         "SELECT wiki_title FROM product_records WHERE owner=? " "AND product_id IN (?,?,?)",
         (owner, *scoped_ids),
     ).fetchall()
     if any(row["wiki_title"] and row["wiki_title"] != title for row in other_records):
-        raise ValueError("identity_shared_across_titles")
+        raise AppError("identity_shared_across_titles")
     other_receipts = conn.execute(
         "SELECT page_title,account_id,wiki_id,revision_id,published_at FROM document_publications "
         "WHERE owner=? AND product_id IN (?,?,?) UNION ALL "
@@ -277,15 +278,15 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         (row["page_title"], row["account_id"], row["wiki_id"]) != (title, account_id, wiki_id)
         for row in other_receipts
     ):
-        raise ValueError("identity_shared_across_wikis_or_titles")
+        raise AppError("identity_shared_across_wikis_or_titles")
     allowed = {old_id, receipt_id, canonical}
     if not _conflict_ids(conn, owner, title) <= allowed:
-        raise ValueError("unreviewed_third_product_id")
+        raise AppError("unreviewed_third_product_id")
     if any(
         row["revision_id"] > rev or row["published_at"] > receipt["published_at"]
         for row in other_receipts
     ):
-        raise ValueError("publication_revision_drift")
+        raise AppError("publication_revision_drift")
     if conn.execute(
         "SELECT 1 FROM draft_publish_attempts a JOIN drafts d ON d.draft_id=a.draft_id "
         "LEFT JOIN draft_products p ON p.draft_id=d.draft_id AND p.owner=d.owner "
@@ -294,7 +295,7 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         "AND a.status IN ('publishing','uncertain')",
         (owner, old_id, receipt_id, canonical, title.replace("_", " ")),
     ).fetchone():
-        raise ValueError("publication_attempt_unsettled")
+        raise AppError("publication_attempt_unsettled")
     if conn.execute(
         "SELECT 1 FROM drafts d LEFT JOIN draft_products p "
         "ON p.draft_id=d.draft_id AND p.owner=d.owner "
@@ -303,12 +304,12 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         "AND d.status NOT IN ('published','cancelled','expired')",
         (owner, old_id, receipt_id, canonical, title.replace("_", " ")),
     ).fetchone():
-        raise ValueError("active_draft_requires_review")
+        raise AppError("active_draft_requires_review")
     if conn.execute(
         "SELECT 1 FROM publication_targets WHERE wiki_id=? " "AND title_key=?",
         (wiki_id, title.replace("_", " ").strip()),
     ).fetchone():
-        raise ValueError("publication_target_locked")
+        raise AppError("publication_target_locked")
     if conn.execute(
         "SELECT 1 FROM document_submissions s "
         "JOIN document_preparations p ON p.preparation_id=s.preparation_id "
@@ -316,12 +317,12 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         "AND s.state IN ('pending','publishing','uncertain')",
         (wiki_id, title.replace("_", " ").strip()),
     ).fetchone():
-        raise ValueError("document_submission_unsettled")
+        raise AppError("document_submission_unsettled")
     if conn.execute(
         "SELECT 1 FROM product_write_locks WHERE product_id IN (?,?,?) AND expires_at>?",
         (*scoped_ids, time.time()),
     ).fetchone():
-        raise ValueError("product_submission_unsettled")
+        raise AppError("product_submission_unsettled")
     pending_products = conn.execute(
         "SELECT p.payload_json FROM product_submissions s JOIN product_preparations p "
         "ON p.preparation_id=s.preparation_id WHERE p.owner=? "
@@ -333,9 +334,9 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
         if (payload.get("product") or {}).get("product_id") in scoped_ids or payload.get(
             "page_title"
         ) == title:
-            raise ValueError("product_submission_unsettled")
+            raise AppError("product_submission_unsettled")
     if identity_aliases.resolve(conn, owner, canonical) != canonical:
-        raise ValueError("canonical_id_already_alias")
+        raise AppError("canonical_id_already_alias")
     target = conn.execute(
         "SELECT * FROM product_records WHERE owner=? AND product_id=?",
         (owner, canonical),
@@ -369,15 +370,15 @@ def _migration(conn, owner, wiki_id, account_id, mapping, reviewed):
             or not target
             or legacy_records._stored_hash(target) != candidate_hash
         ):
-            raise ValueError("identity_migration_replay_conflict")
+            raise AppError("identity_migration_replay_conflict")
         return {"canonical_product_id": canonical, "already": True}
     if target:
-        raise ValueError("canonical_record_already_exists")
+        raise AppError("canonical_record_already_exists")
     if conn.execute(
         "SELECT 1 FROM product_identity_aliases " "WHERE owner=? AND canonical_id=?",
         (owner, canonical),
     ).fetchone():
-        raise ValueError("partial_alias_migration")
+        raise AppError("partial_alias_migration")
     # No source record is deleted. No receipt or draft ID is rewritten.
     conn.execute(
         "INSERT INTO product_records VALUES (?,?,?,?,?,?,?)",
@@ -425,9 +426,9 @@ def _backup_copy(source, output):
 
     def progress(status, _remaining, _total):
         if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
-            raise ValueError("source_database_busy")
+            raise AppError("source_database_busy")
         if time.monotonic() > deadline:
-            raise ValueError("source_backup_timeout")
+            raise AppError("source_backup_timeout")
 
     with (
         closing(open_sqlite(source, mode="ro", timeout=0.1, row_factory=None)) as original,
@@ -443,25 +444,25 @@ def migrate_backup_copy(
     """Atomically stage selected mappings in a new DB copy, never the source."""
     source, output = Path(source).resolve(), Path(output).resolve()
     if source == output or not source.is_file():
-        raise ValueError("source_and_new_output_required")
+        raise AppError("source_and_new_output_required")
     if not owner or not wiki_id or not account_id:
-        raise ValueError("owner_account_wiki_scope_required")
+        raise AppError("owner_account_wiki_scope_required")
     all_mappings = plan["mappings"]
     if len(all_mappings) != 7 or len({m["canonical_product_id"] for m in all_mappings}) != 7:
-        raise ValueError("unexpected_identity_plan")
+        raise AppError("unexpected_identity_plan")
     known = {m["queue_index"] for m in all_mappings}
     if len(known) != 7:
-        raise ValueError("duplicate_queue_index")
+        raise AppError("duplicate_queue_index")
     proposed = {p["queue_index"]: p for p in proposals["items"]}
     if len(proposed) != len(proposals["items"]) or set(proposed) != known:
-        raise ValueError("missing_or_extra_reviewed_record")
+        raise AppError("missing_or_extra_reviewed_record")
     selected = known if selected_queue_indices is None else set(selected_queue_indices)
     if (
         not selected
         or not selected <= known
         or (selected_queue_indices is not None and len(selected) != len(selected_queue_indices))
     ):
-        raise ValueError("invalid_migration_selection")
+        raise AppError("invalid_migration_selection")
     mappings = [m for m in all_mappings if m["queue_index"] in selected]
     output.parent.mkdir(parents=True, exist_ok=True)
     sidecars = [
@@ -500,7 +501,7 @@ def migrate_backup_copy(
                     (owner,),
                 ).fetchone()[0]
             if integrity != "ok":
-                raise ValueError("backup_copy_integrity_failure")
+                raise AppError("backup_copy_integrity_failure")
         finally:
             settings.PLUGIN_DB_PATH = old_path
         return {

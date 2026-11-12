@@ -10,6 +10,7 @@ import app.storage.db as db
 import app.storage.draft_rows as draft_rows
 import app.storage.requests as requests_store
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.principal import DraftPrincipal
 from app.core.request_context import note
 from app.storage.db import transaction
@@ -82,9 +83,9 @@ def binding_for_link(draft: dict, principal: DraftPrincipal, link: dict | None) 
 def transition(conn, draft_id: str, state: str, *, correlation_id=None, error_code=None):
     row = conn.execute("SELECT status FROM drafts WHERE draft_id=?", (draft_id,)).fetchone()
     if not row:
-        raise ValueError("draft_not_found")
+        raise AppError("draft_not_found")
     if row["status"] == "published" and state != "published":
-        raise ValueError("published_draft_immutable")
+        raise AppError("published_draft_immutable")
     conn.execute(
         "UPDATE drafts SET status=?,updated_at=? WHERE draft_id=?", (state, time.time(), draft_id)
     )
@@ -174,20 +175,20 @@ def decide(approval_id: str, draft: dict, principal: DraftPrincipal, accepted: b
                 (approval_id, principal.account_id, draft["draft_id"]),
             ).fetchone()
             if not row or row["binding_hash"] != expected:
-                raise ValueError("approval_binding_conflict")
+                raise AppError("approval_binding_conflict")
             if row["expires_at"] <= time.time():
-                raise ValueError("approval_expired")
+                raise AppError("approval_expired")
             active = conn.execute(
                 "SELECT status FROM draft_publish_attempts WHERE draft_id=? AND status IN ('publishing','confirmed')",
                 (draft["draft_id"],),
             ).fetchone()
             if active:
-                raise ValueError("publication_in_progress")
+                raise AppError("publication_in_progress")
             desired = "approved" if accepted else "rejected"
             if row["status"] == desired:
                 return dict(row)
             if row["status"] not in {"pending", "approved"}:
-                raise ValueError("approval_not_pending")
+                raise AppError("approval_not_pending")
             conn.execute(
                 "UPDATE draft_approvals SET status=? WHERE approval_id=?", (desired, approval_id)
             )

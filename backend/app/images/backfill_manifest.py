@@ -11,6 +11,7 @@ import app.images.judgment as _image_judgment
 import app.images.photo_field as _image_photo_field
 import app.images.sources as _image_sources
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
@@ -217,15 +218,15 @@ def _save_checkpoint(conn, manifest_hash, key, state, payload):
     prior = _checkpoint(conn, manifest_hash, key)
     current = prior["state"] if prior else ""
     if state not in _TRANSITIONS.get(current, set()):
-        raise ValueError("invalid_photo_transition")
+        raise AppError("invalid_photo_transition")
     if state == "complete" and not payload.get("filename"):
-        raise ValueError("invalid_photo_transition")
+        raise AppError("invalid_photo_transition")
     if (
         state in {"running", "complete"}
         and payload.get("reflected")
         and not payload.get("filename")
     ):
-        raise ValueError("invalid_photo_transition")
+        raise AppError("invalid_photo_transition")
     conn.execute(
         "INSERT OR REPLACE INTO photo_apply_checkpoints VALUES (?,?,?,?,?)",
         (manifest_hash, key, state, _json(payload), _now()),
@@ -261,7 +262,7 @@ def _renew_apply(conn, scope, token):
         (_now() + _APPLY_LEASE_SEC, scope, token, _now()),
     ).rowcount
     if not changed:
-        raise ValueError("photo_apply_lease_lost")
+        raise AppError("photo_apply_lease_lost")
 
 
 def _assert_apply_lease():

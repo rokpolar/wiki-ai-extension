@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 
+from app.core.errors import AppError
 from app.images.backfill_view import review_legacy_image_candidates
 from app.storage.db import open_sqlite
 from app.storage.pipeline import read_connection
@@ -15,14 +16,14 @@ def backup_database(path):
     target = Path(path)
     with read_connection() as source:
         if source is None:
-            raise ValueError("image_database_missing")
+            raise AppError("image_database_missing")
         # Never overwrite an earlier backup.
         descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         os.close(descriptor)
         with open_sqlite(target, timeout=5, row_factory=None) as destination:
             source.backup(destination)
             if destination.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise ValueError("image_backup_invalid")
+                raise AppError("image_backup_invalid")
     return {
         "path": str(target.resolve()),
         "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),

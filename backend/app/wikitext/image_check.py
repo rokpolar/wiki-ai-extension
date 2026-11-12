@@ -1,7 +1,6 @@
-"""이미지 바이트를 Pillow로 디코딩해 형식, 크기, 손상 여부를 확인한다.
-
-시그니처와 확장자만 먼저 거르고, 픽셀을 그리기 전에 바이트·픽셀 한도를 본다.
-검증은 verify() 뒤 파일을 다시 열어 load() 한다. 원본 바이트는 다시 인코딩하지 않는다.
+"""Decode image bytes with Pillow to check format, dimensions and corruption. Filter
+signatures/extensions first; enforce byte/pixel limits before decoding pixels. Run verify(),
+reopen and load(). Do not re-encode original bytes.
 """
 
 from __future__ import annotations
@@ -96,7 +95,7 @@ def _check(
 
 
 def _entirely_transparent(image: Image.Image) -> bool:
-    """알파가 전부 0이거나, 색 키와 같은 픽셀만 있으면 완전히 투명하다."""
+    """Detect an all-zero alpha channel or an image made entirely of the transparent color key."""
     if "A" in image.getbands():
         return image.getchannel("A").getextrema()[1] == 0
     transparency = image.info.get("transparency")
@@ -135,7 +134,7 @@ def inspect_image(
     min_short_edge: int = 300,
     max_aspect_ratio: float = 5.0,
 ) -> ImageCheck:
-    """바이트가 실제 PNG·JPEG·GIF·WEBP로 디코딩되는지 확인한다."""
+    """Verify that bytes decode as PNG, JPEG, GIF or WEBP."""
     size_bytes = len(content)
     digest = hashlib.sha256(content).hexdigest()
 

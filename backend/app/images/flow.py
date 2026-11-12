@@ -1,4 +1,4 @@
-"""이미지 검사와 업로드 후 확인. 사진 write confirmation은 MCP host가 담당한다."""
+"""Image checks and post-upload verification. The MCP host handles photo write confirmation."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.integrations.mediawiki.uploads import upload_representative_image
 
-# 확인 창 왕복 채널이 없을 때(무세션 호출, 요청 밖 Context) 나는 예외
+# Errors when no confirmation round-trip exists: sessionless calls or context outside a request.
 _ELICIT_FAILURES = (MCPError, NoBackChannelError, TimeoutError, ValueError, RuntimeError)
 ALLOWED = frozenset({"allow", "preapproved"})
 
@@ -22,16 +22,15 @@ def decision(value: str, *, error_code: str | None = None, **extra) -> dict:
 async def ask_photo_approval(
     ctx: Context | None, *, owner: str, count: int, placement: str
 ) -> dict:
-    """호환용: 명시적인 write tool 호출 확인은 host에 맡긴다.
-
-    This helper is called only after OAuth/group/rate-limit checks in write tools.
-    It does not attest ownership or grant any server permission.
+    """Compatibility helper: the host confirms explicit write-tool calls. Call only after
+    OAuth, group and rate-limit checks. This does not attest ownership or grant server
+    permission.
     """
     return decision("allow" if count > 0 else "skip", correlation_id=None)
 
 
 def prepare_attachment(file_info: dict) -> tuple[dict | None, dict]:
-    """첨부파일 하나를 받아 검사한다. (payload, report)."""
+    """Receive and inspect one attachment; return (payload, report)."""
     report = {
         "source": "attachment",
         "file_name": file_info.get("file_name"),
@@ -57,7 +56,7 @@ def prepare_attachment(file_info: dict) -> tuple[dict | None, dict]:
 
 
 def upload_and_verify(payload: dict, report: dict, **upload_kwargs) -> dict:
-    """대표 이미지 하나를 올리고 imageinfo로 확인한다."""
+    """Upload one representative image and verify it through imageinfo."""
     try:
         uploaded = upload_representative_image(payload, **upload_kwargs)
         if isinstance(uploaded, dict):

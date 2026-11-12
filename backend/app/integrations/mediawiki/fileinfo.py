@@ -1,6 +1,5 @@
-"""위키 파일 이름을 정리하고 실제 파일이 있는지 imageinfo로 확인한다.
-
-파일 설명 문서만 있고 파일 판이 없으면 확인 실패다.
+"""Normalize Wiki filenames and verify actual file revisions with imageinfo. A description page
+without a file revision does not pass.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ _RIGHTS_FIELDS = {
 
 
 def normalize_file_name(value: str) -> str | None:
-    """인포박스에 넣을 수 있는 순수 파일명. URL이나 [[파일:...]] 문법이면 None."""
+    """Return a plain infobox filename, or None for URLs or embedded file-link syntax."""
     text = (value or "").strip()
     if not text or "://" in text or "[[" in text or "]]" in text or "|" in text:
         return None
@@ -77,7 +76,7 @@ def read_file_pages(names: list[str]) -> dict[str, dict]:
 
 
 def verify_wiki_file(filename: str) -> dict:
-    """파일 판이 실제로 있는지, 형식·크기·주소를 위키에서 확인한다."""
+    """Verify actual file revisions, format, size and URL through the Wiki."""
     name = normalize_file_name(filename)
     if not name:
         return {"status": "failed", "error_code": "invalid_file_name", "filename": filename}
@@ -120,14 +119,14 @@ def verify_wiki_file(filename: str) -> dict:
 
 
 def _same_file(left: str | None, right: str | None) -> bool:
-    """MediaWiki는 파일명의 공백과 밑줄을 같은 것으로 본다."""
+    """MediaWiki treats spaces and underscores as equivalent in filenames."""
     if not left or not right:
         return False
     return left.replace("_", " ") == right.replace("_", " ")
 
 
 def infobox_references_file(wikitext: str, template_name: str, param: str, filename: str) -> bool:
-    """최종 문서의 인포박스 사진 칸이 그 파일명을 가리키는지 파싱해서 확인한다."""
+    """Parse the final article to verify its infobox photo parameter references this file."""
     want = normalize_file_name(filename)
     target = template_name.strip().replace("_", " ").casefold()
     for template in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):

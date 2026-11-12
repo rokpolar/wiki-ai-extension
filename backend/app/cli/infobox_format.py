@@ -11,6 +11,7 @@ import sys
 
 import mwparserfromhell
 
+from app.core.errors import AppError
 from app.products.format_report import report_wikitext as report_wikitext
 from app.products.infobox import category_for_template
 
@@ -61,7 +62,7 @@ def apply_approved(
 ) -> list[dict]:
     """Write only approved format-only edits whose base revision is still current."""
     if not approved_titles:
-        raise ValueError("approval_required")
+        raise AppError("approval_required")
     applied = []
     for plan in plans:
         title = plan["page_title"]

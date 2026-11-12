@@ -2,6 +2,7 @@
 
 import json
 
+from app.core.errors import AppError
 from app.core.titles import title_key
 
 
@@ -19,7 +20,7 @@ def claim_target(conn, wiki_id, title, subject_id):
             and title_key(bound["page_title"]) == key
             and row["draft_id"] != subject_id
         ):
-            raise ValueError("publication_in_progress")
+            raise AppError("publication_in_progress")
     conn.execute(
         "INSERT OR IGNORE INTO publication_targets VALUES (?,?,?)", (wiki_id, key, subject_id)
     )
@@ -27,7 +28,7 @@ def claim_target(conn, wiki_id, title, subject_id):
         "SELECT subject_id FROM publication_targets WHERE wiki_id=? AND title_key=?", (wiki_id, key)
     ).fetchone()
     if row[0] != subject_id:
-        raise ValueError("publication_in_progress")
+        raise AppError("publication_in_progress")
 
 
 def release_target(conn, subject_id):

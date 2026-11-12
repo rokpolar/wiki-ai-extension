@@ -15,7 +15,7 @@ _notes: contextvars.ContextVar[list[dict] | None] = contextvars.ContextVar(
 
 
 def note(event: str, **fields: Any) -> None:
-    """현재 요청 기록에 판단 근거를 덧붙인다. 요청 로그 밖에서 부르면 아무 일도 하지 않는다."""
+    """Add decision evidence to the current request record; do nothing outside request logging."""
     notes = _notes.get()
     if notes is None:
         if event.startswith(("publish_", "draft_state_", "web_document_")):

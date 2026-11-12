@@ -1,4 +1,4 @@
-"""SPA 페이지 — 화면 경로는 모두 같은 index.html을 돌려주고, 라우팅은 브라우저가 한다."""
+"""Serve the same index.html for SPA pages; the browser handles routing."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ STATIC_DIR = Path(__file__).resolve().parents[2] / "static"
 UI_INDEX = STATIC_DIR / "ui" / "index.html"
 BASE_PLACEHOLDER = "{{AI_EXTENSION_BASE}}"
 
-# 프런트엔드(frontend/src/lib/routes.js)의 화면 경로와 같아야 한다
+# Keep these paths aligned with frontend/src/lib/routes.js.
 SPA_ROUTES = (
     "/",
     "/login",

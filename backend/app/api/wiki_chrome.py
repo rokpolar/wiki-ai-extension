@@ -1,4 +1,4 @@
-"""위키 화면 요소 — 위키 대문과 같은 Vector 상단 바."""
+"""Wiki interface elements using the main page's Vector header."""
 
 from __future__ import annotations
 
@@ -16,9 +16,8 @@ router = APIRouter(prefix="/api/wiki-chrome", tags=["wiki-chrome"])
 
 @router.get("/header")
 def get_wiki_header(request: Request):
-    """브라우저의 위키 로그인 상태를 반영한 Vector 헤더 HTML (로그인 전 화면에서도 쓴다).
-
-    위키 로그인 쿠키에 따라 내용이 달라지므로 캐시하지 않는다.
+    """Return Vector header HTML for the browser's Wiki login state, including login pages. Do
+    not cache because Wiki cookies affect the result.
     """
     origin = wiki_public_origin()
     return JSONResponse(

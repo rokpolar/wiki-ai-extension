@@ -15,6 +15,7 @@ from app.audit.checks import (
     source_urls,
 )
 from app.audit.links import check_urls
+from app.core.errors import AppError
 from app.core.hashing import sha256_text
 from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
 from app.integrations.mediawiki.fileinfo import normalize_file_name, read_file_pages
@@ -202,7 +203,7 @@ def _unread_row(title, reason):
 def select_titles(titles=None, category="", offset=0, limit=None):
     """Explicit titles win. A category has to be read first, so it is applied after reading."""
     if category and category not in CATEGORIES:
-        raise ValueError("invalid_category")
+        raise AppError("invalid_category")
     chosen = [t.strip() for t in titles or [] if t.strip()] or list_main_titles()
     return chosen if category else chosen[offset : None if limit is None else offset + limit]
 

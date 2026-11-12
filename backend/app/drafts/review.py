@@ -7,6 +7,7 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+from app.core.errors import AppError
 from app.drafts import management as draft_management
 from app.drafts import service as drafts
 from app.integrations.mediawiki import WikiApi
@@ -18,7 +19,7 @@ from app.publication import attempts as publication_attempts
 def require_version(principal, draft_id: str, expected_hash: str) -> dict:
     draft = draft_management.require_draft(principal, draft_id)
     if draft["content_hash"] != expected_hash:
-        raise ValueError("draft_version_conflict")
+        raise AppError("draft_version_conflict")
     return draft
 
 
@@ -128,11 +129,11 @@ def save_edit(
 
     parent = require_version(principal, draft_id, expected_hash)
     if not text.strip():
-        raise ValueError("empty_draft")
+        raise AppError("empty_draft")
     if parent["status"] == "published":
-        raise ValueError("published_draft_immutable")
+        raise AppError("published_draft_immutable")
     if publication_attempts.active_attempt(draft_id, principal):
-        raise ValueError("publication_in_progress")
+        raise AppError("publication_in_progress")
     current = drafts.get_page_snapshot(parent["page_title"], wiki_cookies=wiki_cookies)
     # Old policy can be revalidated during saving, but a changed base must never be silently rebased.
     if (
@@ -141,7 +142,7 @@ def save_edit(
         or parent["mode"] == "edit"
         and (not current.exists or current.revision_id != parent["base_revision_id"])
     ):
-        raise ValueError("stale_draft")
+        raise AppError("stale_draft")
     result = saving.save_draft(
         principal,
         wiki_cookies,

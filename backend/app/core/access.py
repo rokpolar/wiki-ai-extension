@@ -10,7 +10,7 @@ ADMIN_GROUPS = frozenset({"sysop", "bureaucrat"})
 
 
 def is_approved(groups: list[str]) -> bool:
-    """AI Extension 사용 승인 여부 — 로그인 사용자이고 pending이 아니어야 한다."""
+    """Allow AI Extension access only to logged-in users who are not pending."""
     return PENDING_GROUP not in groups and MEMBER_GROUP in groups
 
 

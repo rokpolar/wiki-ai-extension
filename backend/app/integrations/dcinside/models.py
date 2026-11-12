@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 @dataclass
 class DcUrlParts:
-    """파싱된 디시인사이드 글 URL의 갤러리·게시글 식별 정보."""
+    """Gallery and post identity parsed from a DCInside post URL."""
 
     gallery_type: str
     gallery_id: str
@@ -13,7 +13,7 @@ class DcUrlParts:
 
 @dataclass
 class DcImage:
-    """디시 글 본문에서 추출한 이미지 한 장의 메타데이터."""
+    """Metadata for one image extracted from a DC post body."""
 
     url: str
     order: int
@@ -23,7 +23,7 @@ class DcImage:
 
 @dataclass
 class DcPostData:
-    """디시인사이드 게시글 파싱 결과 전체."""
+    """Complete parsed DCInside post data."""
 
     source_url: str
     gallery_id: str

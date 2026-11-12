@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from app.core.errors import AppError
 from app.storage.db import open_sqlite, transaction
 
 MIGRATION = "drop-unread-tables-v1"
@@ -55,18 +56,18 @@ def _plan(conn: sqlite3.Connection) -> dict:
             "SELECT 1 FROM pipeline_migrations WHERE name='single-product-v1'"
         ).fetchone()
     ):
-        raise ValueError("unrecognized_pipeline_database")
+        raise AppError("unrecognized_pipeline_database")
     existing = set(DROP_TABLES) & tables
     applied = bool(
         conn.execute("SELECT 1 FROM pipeline_migrations WHERE name=?", (MIGRATION,)).fetchone()
     )
     if applied and existing:
-        raise ValueError("retired_tables_reappeared")
+        raise AppError("retired_tables_reappeared")
     for table in tables - existing:
         # A cascade from dropping a retired parent must never delete retained rows.
         quoted = table.replace('"', '""')
         if any(r[2] in existing for r in conn.execute(f'PRAGMA foreign_key_list("{quoted}")')):
-            raise ValueError("retired_table_has_retained_dependents")
+            raise AppError("retired_table_has_retained_dependents")
     for table, sql in conn.execute(
         "SELECT tbl_name,sql FROM sqlite_master WHERE type IN ('view','trigger')"
     ):
@@ -74,7 +75,7 @@ def _plan(conn: sqlite3.Connection) -> dict:
             re.search(r"\b" + re.escape(name) + r"\b", sql or "", re.IGNORECASE)
             for name in existing
         ):
-            raise ValueError("retired_table_has_retained_dependents")
+            raise AppError("retired_table_has_retained_dependents")
     return {
         "migration": MIGRATION,
         "already_applied": applied,
@@ -107,7 +108,7 @@ def _backup(path: Path, directory: Path) -> Path:
         ):
             source.backup(destination)
             if destination.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise ValueError("migration_backup_integrity_failed")
+                raise AppError("migration_backup_integrity_failed")
     except BaseException:
         target.unlink(missing_ok=True)
         raise
@@ -116,7 +117,7 @@ def _backup(path: Path, directory: Path) -> Path:
 
 def _drop_table(conn: sqlite3.Connection, name: str) -> None:
     if name not in DROP_TABLES:
-        raise ValueError("table_not_approved_for_retirement")
+        raise AppError("table_not_approved_for_retirement")
     conn.execute(f'DROP TABLE "{name}"')
 
 
@@ -139,9 +140,9 @@ def retire_unread_tables(
                     conn.rollback()
                     return {"action": "apply", "database": str(path), **plan, "changed": False}
                 if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                    raise ValueError("migration_source_integrity_failed")
+                    raise AppError("migration_source_integrity_failed")
                 if conn.execute("PRAGMA foreign_key_check").fetchone():
-                    raise ValueError("migration_source_foreign_keys_failed")
+                    raise AppError("migration_source_foreign_keys_failed")
                 backup = _backup(
                     path, Path(backup_dir).resolve() if backup_dir else path.parent / "backups"
                 )
@@ -149,7 +150,7 @@ def retire_unread_tables(
                     _drop_table(conn, table["name"])
                 conn.execute("INSERT INTO pipeline_migrations VALUES (?)", (MIGRATION,))
                 if conn.execute("PRAGMA foreign_key_check").fetchone():
-                    raise ValueError("migration_result_foreign_keys_failed")
+                    raise AppError("migration_result_foreign_keys_failed")
                 conn.commit()
                 return {
                     "action": "apply",

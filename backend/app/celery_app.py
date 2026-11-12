@@ -1,7 +1,5 @@
-"""Celery 앱 정의 — 큐 라우팅과 Beat 스케줄.
-
-태스크 본문은 app.registration.tasks(가입 자동 승인)에 있고,
-`include`로 워커가 불러온다.
+"""Celery application, queue routing and Beat schedule. Workers load registration approval
+tasks from app.registration.tasks through include.
 """
 
 from __future__ import annotations
@@ -28,7 +26,7 @@ celery_app.conf.update(
     task_routes={
         "registration.*": {"queue": QUEUE_REGISTRATION},
     },
-    # 작업이 길고 워커 concurrency가 1이라 미리 가져오지 않는다 (다른 워커가 대신 처리할 수 있게)
+    # Long tasks and concurrency=1: do not prefetch work that another worker can process.
     worker_prefetch_multiplier=1,
 )
 

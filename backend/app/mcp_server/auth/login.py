@@ -1,4 +1,4 @@
-"""OAuth 인가 중 사용자가 SFFWiki 아이디·비밀번호를 입력하는 로그인 화면."""
+"""Login page for SFFWiki credentials during OAuth authorization."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from app.mcp_server.auth.provider import LOGIN_EXPIRED_MESSAGE, LOGIN_PATH, prov
 from app.services import rate_limit
 from app.services.auth import WikiAuthError
 
-# 로그인 화면에 그대로 보여 줄 수 있는 오류 (나머지는 서버 오류로 남긴다)
+# Errors safe to show directly on the login page; treat others as server errors.
 _SHOWN_ERRORS = (WikiAuthError, WikiApiError, ApiError, PermissionError, ValueError)
 OAUTH_SESSION_COOKIE = "sffwiki_oauth_session"
 
@@ -214,10 +214,8 @@ async def wiki_login_post(request: Request) -> Response:
 
 
 def register_login_routes(server) -> None:
-    """위키 로그인 화면을 MCP 서버에 등록한다.
-
-    mcp 2.0.1의 MCPServer.streamable_http_app()은 custom_starlette_routes를 받지 않고,
-    custom_route로 미리 등록된 경로만 앱에 넣는다.
+    """Register Wiki login routes on the MCP server. MCP 2.0.1 streamable_http_app() does not
+    accept custom_starlette_routes; register routes in advance with custom_route.
     """
     server.custom_route(LOGIN_PATH, methods=["GET"])(wiki_login_get)
     server.custom_route(LOGIN_PATH, methods=["POST"])(wiki_login_post)

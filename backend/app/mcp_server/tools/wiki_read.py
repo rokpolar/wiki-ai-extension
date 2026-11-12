@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.core.errors import ApiError
+from app.core.errors import ApiError, AppError
 from app.core.jsonutil import clamp as _clamp
 from app.drafts import automation
 from app.integrations.mediawiki import get_template_data, list_page_titles
@@ -62,7 +62,7 @@ def register_tools(mcp):
         from app.products.wiki_record import read
 
         if category not in CATEGORIES:
-            raise ValueError("invalid_category")
+            raise AppError("invalid_category")
         session = context._session()
         snapshot = get_page_snapshot(page_title, wiki_cookies=session.wiki_cookies)
         return read(snapshot, {"category": category})

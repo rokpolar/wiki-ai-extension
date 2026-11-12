@@ -1,12 +1,8 @@
-"""인증·권한.
-
-- 로그인: 미디어위키 clientlogin(아이디·비밀번호) 또는 브라우저의 위키 로그인 쿠키(SSO).
-- 세션: Redis에 서버 사이드 세션을 SESSION_TTL_SEC 슬라이딩 TTL로 보관한다.
-- 권한: 위키 사용자 그룹으로 판단한다.
-  * pending 그룹이면 무조건 차단한다 (운영자 목록에 있어도 예외 없음).
-  * 로그인 사용자(user 그룹)만 승인된 사용자로 본다.
-  * 그룹을 확인할 수 없으면(위키 장애 등) 차단한다 (fail-closed).
-  * 운영자 = ADMIN_USERNAMES에 있거나 sysop·bureaucrat 그룹.
+"""Authentication and authorization. Use Wiki clientlogin or browser Wiki cookies (SSO). Store
+server-side Redis sessions with a sliding SESSION_TTL_SEC. Wiki groups control access:
+always deny pending users, even listed admins; require logged-in user membership; fail
+closed when groups cannot be verified. Administrators are ADMIN_USERNAMES entries or
+sysop/bureaucrat members.
 """
 
 from __future__ import annotations
@@ -35,17 +31,15 @@ class WikiLogin:
 
 
 class WikiAuthError(Exception):
-    """아이디·비밀번호가 틀렸거나 위키가 로그인을 거부했다."""
+    """Credentials are invalid or the Wiki refused login."""
 
 
-# ─── 위키 API ──────────────────────────────────────────────────────────────
+# Wiki API.
 
 
 def wiki_clientlogin(username: str, password: str) -> WikiLogin:
-    """위키 clientlogin으로 아이디·비밀번호 인증한다.
-
-    Raises:
-        WikiAuthError: 인증 실패. WikiApiError: 위키 서버 오류.
+    """Authenticate with Wiki clientlogin. Raise WikiAuthError for authentication failure or
+    WikiApiError for server failure.
     """
     api = WikiApi(timeout=10)
     result = api.post(
@@ -66,7 +60,7 @@ def wiki_clientlogin(username: str, password: str) -> WikiLogin:
 
 
 def resolve_wiki_login(cookies: dict) -> WikiLogin | None:
-    """브라우저 위키 쿠키가 로그인 상태이면 사용자와 갱신된 쿠키를, 아니면 None을 반환한다."""
+    """Return a logged-in browser Wiki user and refreshed cookies, otherwise None."""
     if not cookies:
         return None
     api = WikiApi(cookies=cookies, timeout=10)
@@ -80,10 +74,9 @@ def resolve_wiki_login(cookies: dict) -> WikiLogin | None:
 
 
 def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
-    """위키 사용자 그룹을 조회한다 (USER_GROUPS_CACHE_SEC 동안 캐시).
-
-    fail-closed: 위키에 물어볼 수 없으면 503, 위키 세션이 만료됐거나 다른 계정이면 401을 던진다.
-    실제 조회가 성공하면 wiki_cookies를 MediaWiki가 갱신한 값으로 바꾼다.
+    """Fetch Wiki groups with USER_GROUPS_CACHE_SEC caching. Fail closed: raise 503 when the
+    Wiki is unavailable, or 401 for an expired/different-account session. On success,
+    replace wiki_cookies with refreshed MediaWiki values.
     """
     cache_key = keys.user_groups_cache(username)
     client = get_redis()
@@ -118,11 +111,11 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
     return groups
 
 
-# ─── 권한 판단 ─────────────────────────────────────────────────────────────
+# Authorization.
 
 
 def user_auth_info(session: dict) -> dict:
-    """클라이언트에 돌려줄 로그인 사용자 정보."""
+    """Return login-user information for the client."""
     groups = fetch_user_groups(session["username"], session.get("wiki_cookies") or {})
     return {
         "username": session["username"],
@@ -131,7 +124,7 @@ def user_auth_info(session: dict) -> dict:
     }
 
 
-# ─── 세션 ──────────────────────────────────────────────────────────────────
+# Sessions.
 
 
 def create_session(login: WikiLogin) -> str:
@@ -147,7 +140,7 @@ def save_session(sid: str, session: dict) -> None:
 
 
 def get_session(sid: str | None) -> dict | None:
-    """세션을 읽고 슬라이딩 TTL을 갱신한다."""
+    """Read a session and extend its sliding TTL."""
     if not sid:
         return None
     client = get_redis()
@@ -179,12 +172,12 @@ def clear_session_cookie(response: Response) -> None:
 
 
 def wiki_cookies_from_browser(request_cookies: dict) -> dict:
-    """브라우저 쿠키 중 위키 세션 확인에 쓸 것만 남긴다 (우리 세션 쿠키 제외)."""
+    """Keep browser cookies needed for Wiki session checks; exclude our session cookie."""
     return {k: v for k, v in request_cookies.items() if k != COOKIE_NAME}
 
 
 def refresh_session_from_browser(sid: str, session: dict, request_cookies: dict) -> dict:
-    """브라우저 위키 쿠키가 같은 사용자로 로그인 중이면 세션의 위키 쿠키를 새것으로 바꾼다."""
+    """Refresh session Wiki cookies only when the browser is logged in as the same user."""
     login = resolve_wiki_login(wiki_cookies_from_browser(request_cookies))
     if not login:
         return session
@@ -196,7 +189,7 @@ def refresh_session_from_browser(sid: str, session: dict, request_cookies: dict)
 
 
 def bootstrap_session(request_cookies: dict, response: Response) -> dict | None:
-    """브라우저 위키 로그인 쿠키가 유효하면 새 세션을 발급한다 (SSO)."""
+    """Issue a new session from valid browser Wiki login cookies (SSO)."""
     login = resolve_wiki_login(wiki_cookies_from_browser(request_cookies))
     if not login:
         return None
@@ -205,13 +198,13 @@ def bootstrap_session(request_cookies: dict, response: Response) -> dict | None:
     return {"username": login.username, "wiki_cookies": login.cookies}
 
 
-# ─── FastAPI 의존성 ────────────────────────────────────────────────────────
+# FastAPI dependencies.
 
 
 def require_session(
     ai_extension_session: str | None = Cookie(default=None, alias=COOKIE_NAME),
 ) -> dict:
-    """로그인 세션이 없으면 401."""
+    """Require a login session; otherwise return 401."""
     if not ai_extension_session:
         raise ApiError(401, "LOGIN_REQUIRED", "로그인이 필요합니다.")
     session = get_session(ai_extension_session)
@@ -221,7 +214,7 @@ def require_session(
 
 
 def require_approved_session(session: dict = Depends(require_session)) -> dict:
-    """승인된 사용자만 통과시킨다. 이후 의존성이 재조회하지 않도록 그룹을 세션에 담는다."""
+    """Require approval and cache checked groups in the session for later dependencies."""
     groups = fetch_user_groups(session["username"], session.get("wiki_cookies") or {})
     if not is_approved(groups):
         raise ApiError(
@@ -233,7 +226,7 @@ def require_approved_session(session: dict = Depends(require_session)) -> dict:
 
 
 def require_admin(session: dict = Depends(require_approved_session)) -> dict:
-    """운영자만 통과시킨다."""
+    """Require administrator access."""
     if not session.get("is_admin"):
         raise ApiError(403, "FORBIDDEN", "운영자 권한이 필요합니다.")
     return session

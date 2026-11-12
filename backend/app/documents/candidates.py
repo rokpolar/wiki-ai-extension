@@ -12,6 +12,7 @@ import mwparserfromhell
 import app.core.hashing as hashing
 import app.products.records as record_store
 import app.storage.db as db
+from app.core.errors import AppError
 from app.core.hashing import content_hash
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
@@ -95,13 +96,15 @@ def _wiki_title(title):
 
 
 def same_title(left, right):
-    """MediaWiki가 맞추는 공백·첫 글자만 무시한다. 나머지 대소문자가 다르면 다른 문서다."""
+    """Ignore only MediaWiki whitespace and first-letter normalization; other case differences
+    identify different pages.
+    """
     return _wiki_title(left) == _wiki_title(right)
 
 
 def mainspace(snapshot, title):
     if snapshot.namespace != 0 or not same_title(snapshot.page_title, title):
-        raise ValueError("main_namespace_target_required")
+        raise AppError("main_namespace_target_required")
 
 
 def product_boxes(code):

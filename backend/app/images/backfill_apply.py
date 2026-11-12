@@ -13,6 +13,7 @@ import app.images.photo_field as _image_photo_field
 import app.images.sources as _image_sources
 import app.images.upload as _image_upload
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.hashing import canonical_json as _json
 from app.core.jsonutil import loads as _loads
 from app.core.timeutil import now as _now
@@ -861,7 +862,7 @@ def apply_manifest(
         not expected
         or _image_backfill_manifest.canonical_manifest(manifest)["manifest_hash"] != expected
     ):
-        raise ValueError("manifest_hash_mismatch")
+        raise AppError("manifest_hash_mismatch")
     batch = settings.PHOTO_BACKFILL_BATCH if batch is None else batch
     results = []
     processed = 0

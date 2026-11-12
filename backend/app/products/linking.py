@@ -1,4 +1,4 @@
-"""구조화 기록과 위키 revision을 잇고, 수동 편집이 있으면 stale로 표시한다."""
+"""Link structured records to Wiki revisions and mark manual edits as stale."""
 
 from __future__ import annotations
 
@@ -11,7 +11,9 @@ from app.wikitext.infobox import infobox_params as current_infobox
 
 
 def stale_status(stored: dict, snapshot) -> dict:
-    """위키가 기록한 뒤 바뀌었는지. 바뀌었으면 구조화 데이터로 덮어쓰지 않는다."""
+    """Detect Wiki changes since the record; do not overwrite changed pages with structured
+    data.
+    """
     if not stored.get("wiki_title"):
         return {"stale": False, "reason": None}
     if not snapshot.exists:

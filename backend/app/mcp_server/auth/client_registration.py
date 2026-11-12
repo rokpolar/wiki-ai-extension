@@ -1,6 +1,5 @@
-"""동적 OAuth 클라이언트 등록(POST /register) 제한.
-
-인증 없이 누구나 부를 수 있는 경로라 IP별 빈도와 등록된 클라이언트 전체 개수를 막는다.
+"""Bound dynamic OAuth client registration (POST /register) by IP rate and total client count
+because it is publicly accessible without authentication.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ REGISTER_PATH = "/register"
 
 
 def check_client_registration(request: Request) -> None:
-    """등록할 수 없으면 ApiError(503: 전체 한도, 429: IP 빈도)를 던진다."""
+    """Raise ApiError if registration is blocked: 503 for total capacity, 429 for IP rate."""
     client = get_redis()
     client.zremrangebyscore(keys.PLUGIN_OAUTH_CLIENT_INDEX, "-inf", int(time.time()))
     if client.zcard(keys.PLUGIN_OAUTH_CLIENT_INDEX) >= settings.PLUGIN_MAX_OAUTH_CLIENTS:
@@ -40,7 +39,7 @@ def check_client_registration(request: Request) -> None:
 
 
 class RegistrationLimitMiddleware:
-    """mcp 프레임워크의 /register 처리기 앞에서 등록 제한을 건다 (처리기에는 요청이 전달되지 않는다)."""
+    """Enforce limits before the MCP /register handler; rejected requests never reach it."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app

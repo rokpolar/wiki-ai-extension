@@ -1,11 +1,8 @@
-"""파일 업로드 — 대표 이미지·갤러리 이미지를 사용자 권한으로 위키에 올린다.
-
-기존 파일을 덮어쓰지 않는다.
-- 파일명에 이미지 내용의 해시를 넣어, 서로 다른 이미지가 같은 이름을 쓰지 않게 한다.
-- 업로드 경고를 무시(ignorewarnings)하지 않는다. 같은 이름의 파일이 이미 있으면
-  내용이 같을 때만 그 파일을 재사용하고, 다르면 새 이름으로 다시 시도한다.
-- 같은 내용의 파일이 다른 이름으로 이미 있으면 새로 올리지 않고 그 파일을 쓴다.
-- 삭제된 적이 있는 파일·이름 등 그 밖의 경고는 업로드 실패로 처리한다.
+"""Upload representative/gallery images with user permissions; never overwrite existing files.
+Include a content hash in names. Never ignore upload warnings. Reuse an existing same-name
+file only when bytes match; retry a different name otherwise. Reuse identical files under
+other names without another upload. Treat other warnings, including deleted files/names, as
+upload failures.
 """
 
 from __future__ import annotations
@@ -38,7 +35,7 @@ REPRESENTATIVE_IMAGE_PARAM_CANDIDATES = (
     "썸네일",
 )
 DEFAULT_IMAGE_PARAM = "사진"
-# MediaWiki 파일명 한도는 255바이트다. 확장자·해시·재시도 접미사 여유를 둔다.
+# MediaWiki filenames allow 255 bytes; reserve space for extension, hash and retry suffixes.
 _MAX_FILENAME_BYTES = 200
 _MAX_STEM_CHARS = 80
 _HASH_CHARS = 12
@@ -49,16 +46,16 @@ _MIME_EXTENSIONS = {
     "image/gif": "gif",
     "image/webp": "webp",
 }
-# 같은 이름의 다른 파일이 있다 — 덮어쓰지 않고 새 이름으로 다시 시도한다
+# A different file has the same name; retry with another name without overwriting.
 _NAME_TAKEN_WARNINGS = frozenset({"exists", "exists-normalized", "page-exists"})
-# 파일명 자체가 문제다 (DSC_ 같은 금지 접두사, 썸네일처럼 보이는 이름 등) — 안전한 이름으로 다시 시도
+# The name is invalid (for example DSC_ or thumbnail-like prefixes); retry with a safe name.
 _BAD_NAME_WARNINGS = frozenset({"bad-prefix", "thumb", "thumb-name", "badfilename"})
-# 같은 이름·같은 내용의 파일이 이미 있다
+# The same name and content already exist.
 _IDENTICAL_WARNINGS = frozenset({"nochange", "no-change"})
 _RETRYABLE_WARNINGS = _NAME_TAKEN_WARNINGS | _BAD_NAME_WARNINGS | {"duplicateversions"}
 
 
-# 확인일은 다시 쓸 때마다 달라지므로 기록 일치 판단에서 제외한다
+# Check dates change on repeated writes; exclude them from provenance equality.
 _RECORD_DATE_LINE = "* 확인일:"
 _RECORD_HASH_LINE = "* SHA256:"
 _RECORD_RIGHTS_LINES = (
@@ -75,15 +72,19 @@ PROVENANCE_ERRORS = {
 
 
 class UploadRejected(Exception):
-    """위키가 경고를 돌려줘 업로드하지 않았다 (덮어쓰기·삭제 이력 등)."""
+    """The Wiki refused an upload with a warning, such as overwrite or deletion history."""
 
 
 class ProvenanceConflict(Exception):
-    """같은 파일의 설명에 다른 권리 기록이 있다. 자동으로 덮거나 덧붙이지 않는다."""
+    """Existing file provenance has different rights evidence; do not overwrite or append
+    automatically.
+    """
 
 
 def find_representative_image_param(templatedata: dict | None) -> str:
-    """TemplateData에서 대표 이미지 파라미터 이름을 찾는다. 없으면 '사진'."""
+    """Find the representative image parameter in TemplateData; default to the localized photo
+    parameter.
+    """
     params = (templatedata or {}).get("params") or {}
     for name in REPRESENTATIVE_IMAGE_PARAM_CANDIDATES:
         if name in params:
@@ -95,7 +96,7 @@ def find_representative_image_param(templatedata: dict | None) -> str:
 
 
 def _safe_filename_part(text: str) -> str:
-    """업로드 API가 거부하지 않도록 파일명 조각에서 제어문자·특수문자를 정리한다."""
+    """Remove control/special characters that the upload API rejects from a filename component."""
     normalized = unicodedata.normalize("NFC", text or "")
     cleaned = "".join(ch for ch in normalized if unicodedata.category(ch)[0] != "C")
     return re.sub(r"[^\w.\-가-힣]+", "_", cleaned).strip("._ ") or "image"
@@ -109,7 +110,7 @@ def _stem(page_title: str, original_filename: str | None, task_id: str | None) -
         if stem != "image":
             return stem[:_MAX_STEM_CHARS]
     slug = _safe_filename_part(page_title.strip())
-    # 비ASCII 제목은 API normalization 경고를 피하기 위해 안전한 이름을 쓴다
+    # Use safe names for non-ASCII titles to avoid API normalization warnings.
     if not slug.isascii() or not re.fullmatch(r"[\w.\-]+", slug):
         slug = f"ai_doc_{(task_id or '')[:8]}".rstrip("_")
     return slug[:_MAX_STEM_CHARS]
@@ -129,10 +130,9 @@ def sanitize_upload_filename(
     content: bytes,
     task_id: str | None = None,
 ) -> str:
-    """위키 업로드 파일명 — `<원본 이름 또는 제목>_<내용 해시>.<MIME 확장자>`.
-
-    내용 해시가 들어가므로 서로 다른 이미지가 같은 이름을 갖지 않는다. 확장자는 원본
-    파일명이 아니라 실제 MIME으로 정한다 (위키의 확장자·내용 불일치 거부 방지).
+    """Build <original name or title>_<content hash>.<MIME extension>. Hashes prevent name
+    collisions between different images. Derive the extension from actual MIME rather than
+    the supplied filename to avoid extension/content mismatches.
     """
     digest = hashlib.sha256(content).hexdigest()[:_HASH_CHARS]
     ext = _MIME_EXTENSIONS.get(mime, "jpg")
@@ -145,14 +145,16 @@ def _with_random_suffix(filename: str) -> str:
 
 
 def _fallback_name(filename: str) -> str:
-    """원본 이름을 버리고 `ai_doc_<해시>_<난수>.<확장자>`로 바꾼다."""
+    """Replace the original name with ai_doc_<hash>_<random>.<extension>."""
     base, _, ext = filename.rpartition(".")
     digest = base.rsplit("_", 1)[-1] if "_" in base else secrets.token_hex(6)
     return f"ai_doc_{digest}_{secrets.token_hex(3)}.{ext}"
 
 
 def _upload_result(response: dict | None) -> dict:
-    """mwclient는 일반 업로드면 upload 객체를, 분할 업로드면 전체 응답을 돌려준다."""
+    """Normalize mwclient's upload object for ordinary uploads or full response for chunked
+    uploads.
+    """
     response = response or {}
     return response.get("upload", response) if isinstance(response, dict) else {}
 
@@ -175,7 +177,7 @@ def _upload(
     description: str | None = None,
     upload_state: dict | None = None,
 ) -> str:
-    """덮어쓰지 않고 업로드한다 (ignorewarnings 없음). 실제로 쓰게 된 위키 파일명을 반환한다."""
+    """Upload without overwrite or ignorewarnings; return the actual Wiki filename."""
     name = filename
     for _ in range(_MAX_NAME_ATTEMPTS):
         result = _upload_result(
@@ -199,22 +201,22 @@ def _upload(
         if warnings and warnings <= _IDENTICAL_WARNINGS:
             if upload_state is not None:
                 upload_state["status"] = "reused"
-            # 같은 이름·같은 내용의 파일이 이미 있다 — 새 판을 만들지 않고 그대로 쓴다
+            # Reuse the same-name, same-content file without creating a new revision.
             return name
         if warnings == {"duplicate"}:
-            # 같은 내용의 파일이 다른 이름으로 이미 있다 — 그 파일을 쓴다
+            # Identical content exists under another name; reuse that file.
             if existing := _duplicate_name(result.get("warnings") or {}):
                 if upload_state is not None:
                     upload_state["status"] = "reused"
                 return existing
         if warnings and warnings <= _RETRYABLE_WARNINGS | {"duplicate"}:
-            # 이름만 문제다 — 기존 파일을 건드리지 않고 다른 이름으로 다시 시도한다
+            # Only the name is invalid; retry another name without changing existing files.
             if warnings & _BAD_NAME_WARNINGS:
                 name = _fallback_name(filename)
             else:
                 name = _with_random_suffix(filename)
             continue
-        # 삭제 이력(was-deleted·duplicate-archive) 등 — 자동으로 우회하지 않는다
+        # Do not bypass deletion-history warnings such as was-deleted or duplicate-archive.
         raise UploadRejected(f"위키가 업로드를 거부했습니다 (경고: {', '.join(sorted(warnings))})")
     raise UploadRejected(f"'{filename}'과 겹치지 않는 파일명을 찾지 못했습니다.")
 
@@ -228,7 +230,7 @@ def _decode(image: dict) -> bytes:
 
 
 def provenance_state(description: str, wikitext: str) -> str:
-    """파일 설명의 기록 상태. present·missing·conflict 중 하나를 돌려준다."""
+    """Return present, missing or conflict for file-description provenance."""
     lines = set((wikitext or "").splitlines())
     wanted = [line for line in description.splitlines() if not line.startswith(_RECORD_DATE_LINE)]
     if all(line in lines for line in wanted):
@@ -243,7 +245,7 @@ def provenance_state(description: str, wikitext: str) -> str:
 def provenance_wikitext(
     page_title: str, provenance: dict, content: bytes | None = None, *, sha256: str = ""
 ) -> str:
-    """일반 wikitext 사용. 새 틀을 만들지 않고 외부 입력은 모두 literal로 escape한다."""
+    """Use plain wikitext without new templates; escape all external input as literals."""
 
     def literal(value):
         return (
@@ -278,7 +280,9 @@ def provenance_wikitext(
 def _ensure_provenance(
     name: str, description: str, *, wiki_cookies: dict, wiki_username: str
 ) -> bool:
-    """설명을 다시 읽고 확인한다. 중복 파일은 기존 설명을 보존하며 revision lock으로 추가한다."""
+    """Reread and verify provenance. Preserve duplicate-file descriptions and append with a
+    revision lock.
+    """
     current = get_page_snapshot(f"File:{name}", wiki_cookies=wiki_cookies)
     state = provenance_state(description, current.wikitext)
     if state == "present":
@@ -307,9 +311,9 @@ def upload_representative_image(
     wiki_username: str | None,
     provenance: dict | None = None,
 ) -> str | dict | None:
-    """기존 호출은 str/None, provenance 호출은 파일명 및 별도 설명 기록 상태를 반환한다.
-
-    외부 후보는 반드시 검증된 provenance를 전달한다. 첨부파일은 nullable을 유지한다.
+    """Legacy calls return str/None; provenance calls return filename and separate
+    description-write status. External candidates must supply verified provenance.
+    Attachments retain nullable provenance.
     """
     if not wiki_cookies:
         return None
@@ -367,7 +371,7 @@ def upload_representative_image(
 
 
 def _gallery_error_code(exc: Exception) -> str:
-    """위키가 경고로 거절했으면 upload_warning, 권한·API 오류는 upload_denied."""
+    """Map Wiki warning rejection to upload_warning; permission/API failures to upload_denied."""
     return "upload_warning" if isinstance(exc, UploadRejected) else "upload_denied"
 
 
@@ -379,7 +383,9 @@ def upload_gallery_reports(
     wiki_cookies: dict | None,
     wiki_username: str | None,
 ) -> list[dict]:
-    """갤러리 이미지를 한 장씩 올리고 파일별 상태를 반환한다. 한 장의 실패로 멈추지 않는다."""
+    """Upload gallery images independently and return per-file results; continue after one
+    failure.
+    """
     if not images or not wiki_cookies:
         return []
     site = user_site(wiki_cookies)
@@ -426,7 +432,7 @@ def upload_gallery_images(
     wiki_cookies: dict | None,
     wiki_username: str | None,
 ) -> list[str]:
-    """추가 이미지를 올리고 성공한 파일명 목록을 반환한다. 한 장이 실패해도 나머지는 계속한다."""
+    """Upload additional images and return successful filenames; continue after one failure."""
     return [
         item["filename"]
         for item in upload_gallery_reports(

@@ -1,4 +1,4 @@
-"""FastAPI 앱 조립 — 로깅, 예외 처리, 정적 파일, 라우터."""
+"""Assemble FastAPI logging, error handlers, static files and routers."""
 
 from __future__ import annotations
 
@@ -17,14 +17,14 @@ from app.core.config import settings
 
 logger = logging.getLogger("app")
 
-# 파일명에 해시가 들어간 빌드 산출물 — 내용이 바뀌면 이름이 바뀌므로 오래 캐시해도 된다
+# Build assets with content hashes get new names when their content changes.
 IMMUTABLE_PREFIX = "ui/assets/"
 IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
 STATIC_CACHE = "public, max-age=86400"
 
 
 class CachedStaticFiles(StaticFiles):
-    """정적 파일에 Cache-Control을 붙인다 (해시 산출물은 1년, 나머지는 하루)."""
+    """Cache static files for one day, or one year for assets with content hashes."""
 
     async def get_response(self, path: str, scope: Scope):
         response = await super().get_response(path, scope)
@@ -49,7 +49,7 @@ def create_app() -> FastAPI:
         title="Wiki AI Extension API",
         description="AI 기반 미디어위키 문서 생성 API",
         lifespan=lifespan,
-        # 공개 서버에서 API 구조를 노출하지 않는다
+        # Do not expose the API structure on the public server.
         docs_url=None,
         redoc_url=None,
         openapi_url=None,

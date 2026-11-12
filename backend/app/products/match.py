@@ -1,8 +1,7 @@
-"""제품 제목/인포박스 후보를 비교한다. 후보 점수는 편집 허가가 아니다.
-
-전체 정규화 이름 또는 모델번호가 일치하는 유일한 후보만 exact_match다.
-토큰 포함률은 probable 후보 수집에만 사용한다. 제조사·버전 충돌은 합치지 않는다.
-최종 동일성은 위키 본문과 공식 자료를 대조해야 한다.
+"""Compare product titles and infobox candidates; a score does not authorize editing. Only a
+unique full normalized name or model-number match is exact_match. Token coverage gathers
+probable candidates only. Do not merge manufacturer or revision conflicts. Final identity
+requires checking Wiki content against official sources.
 """
 
 from __future__ import annotations
@@ -87,7 +86,7 @@ def score_candidate(
     manufacturer: str = "",
     model_number: str = "",
 ) -> dict | None:
-    """후보 문서 하나의 점수. 기준 미달이면 None."""
+    """Score one candidate page; return None below the threshold."""
     title = candidate.get("page_title") or ""
     template_name, fields = _infobox(candidate.get("wikitext") or "")
     page_name = _field(fields, _NAME_FIELDS) or title
@@ -158,14 +157,16 @@ def score_candidate(
 
 
 def exact_candidates(scored: list[dict]) -> list[dict]:
-    """전체 제목이 같은 후보를 우선한다. 여럿이면 호출자가 exact를 확정하지 않는다."""
+    """Prefer full-title matches; callers must not confirm exact when several remain."""
     return [item for item in scored if item["title_identity_match"]] or [
         item for item in scored if item["exact"]
     ]
 
 
 def match_products(candidates: list[dict], **query) -> dict:
-    """exact 하나와 probable 목록. 점수가 같은 exact가 여럿이면 exact_match는 비운다."""
+    """Return one exact match and probable candidates; leave exact_match empty for tied exact
+    scores.
+    """
     scored = [
         item for item in (score_candidate(candidate, **query) for candidate in candidates) if item
     ]

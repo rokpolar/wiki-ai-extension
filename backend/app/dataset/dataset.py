@@ -15,6 +15,7 @@ from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from app.core.errors import AppError
 from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest
 from app.storage.db import transaction
@@ -38,12 +39,12 @@ def capture(owner, product_id, record, body_wikitext="", metadata=None):
     full_wikitext. Same content returns the same snapshot on retries.
     """
     if not owner or not product_id or not isinstance(record, dict):
-        raise ValueError("dataset_identity_required")
+        raise AppError("dataset_identity_required")
     if record.get("product_id") not in (None, product_id):
-        raise ValueError("dataset_product_identity_conflict")
+        raise AppError("dataset_product_identity_conflict")
     metadata = metadata or {}
     if not isinstance(metadata, dict) or not isinstance(body_wikitext, str):
-        raise ValueError("dataset_invalid_payload")
+        raise AppError("dataset_invalid_payload")
     snapshot_id = _id("snapshot", owner, product_id, record, body_wikitext, metadata)
     with connect() as conn:
         _initialize(conn)
@@ -124,7 +125,7 @@ def _write_photo_projection(conn, owner, product_id, snapshot_id, photo, now, *,
 def finish(owner, snapshot_id, result, *, photo=None):
     """Append immutable idempotent outcomes; monotonically project observed photos."""
     if not isinstance(result, dict):
-        raise ValueError("dataset_invalid_result")
+        raise AppError("dataset_invalid_result")
     photo = dict(photo or {})
     revision = next(
         (
@@ -152,7 +153,7 @@ def finish(owner, snapshot_id, result, *, photo=None):
                 (owner, snapshot_id),
             ).fetchone()
             if snapshot is None:
-                raise ValueError("dataset_snapshot_not_found")
+                raise AppError("dataset_snapshot_not_found")
             inserted = conn.execute(
                 "INSERT OR IGNORE INTO dataset_outcomes VALUES (?,?,?,?,?,?)",
                 (outcome_id, owner, snapshot_id, _json(result), _json(photo), now),
@@ -318,7 +319,7 @@ def repair_photo_backfill(owner, *, dry_run=False):
 
 def photo_backfill(owner, *, limit=100, offset=0, status="pending"):
     if status not in {"pending", "complete"}:
-        raise ValueError("invalid_backfill_status")
+        raise AppError("invalid_backfill_status")
     with read_connection() as conn:
         if (
             conn is None
@@ -774,7 +775,7 @@ def _sheet(values):
             write_row(row_index, [*output, part + 1, parts])
             row_index += 1
     if row_index > 1048577:
-        raise ValueError("dataset_excel_row_limit_exceeded_use_jsonl")
+        raise AppError("dataset_excel_row_limit_exceeded_use_jsonl")
     SubElement(root, "autoFilter", ref=f"A1:{_column(len(headers))}{row_index - 1}")
     return _xml(root)
 

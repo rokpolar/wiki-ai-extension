@@ -1,12 +1,11 @@
-"""업로드·다운로드한 이미지 바이트를 다루는 유틸리티."""
+"""Helpers for uploaded and downloaded image bytes."""
 
 SAFE_IMAGE_MIMES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
 
 
 def detect_image_mime(content: bytes) -> str | None:
-    """파일 시그니처로 이미지 MIME을 판별한다. PNG·JPEG·GIF·WEBP가 아니면 None.
-
-    브라우저·CDN이 보낸 Content-Type은 믿지 않는다 (HTML·SVG를 이미지로 속여 올리는 것 방지).
+    """Detect PNG/JPEG/GIF/WEBP MIME from signatures; otherwise return None. Do not trust
+    browser/CDN Content-Type, which could disguise HTML or SVG as an image.
     """
     if content.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"

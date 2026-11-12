@@ -1,4 +1,4 @@
-"""위키 가입 승인 — Bot Password 계정으로 pending 사용자 조회·pending 그룹 제거."""
+"""Query pending Wiki users and remove the pending group with a Bot Password account."""
 
 from __future__ import annotations
 
@@ -93,7 +93,7 @@ class WikiApprovalClient:
         return users[0].get("name") or username, tuple(users[0].get("groups") or ())
 
     def remove_pending(self, username: str, *, reason: str) -> ApprovalResult:
-        """pending 그룹을 제거하고, 제거 후 그룹을 다시 조회해 확인한다."""
+        """Remove the pending group, then read the groups again to verify removal."""
         self.login()
         canonical, groups = self.user_groups(username)
         if PENDING_GROUP not in groups:

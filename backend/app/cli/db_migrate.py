@@ -5,6 +5,7 @@ import json
 import sqlite3
 
 from app.core.config import settings
+from app.core.errors import error_result
 from app.storage.migrations import retire_unread_tables
 
 
@@ -17,7 +18,11 @@ def main():
     try:
         result = retire_unread_tables(args.database, apply=args.apply, backup_dir=args.backup_dir)
     except (OSError, sqlite3.Error, ValueError) as exc:
-        print(json.dumps({"changed": False, "error_code": str(exc)}, ensure_ascii=False))
+        print(
+            json.dumps(
+                error_result(exc, outcome=None, published=None, changed=False), ensure_ascii=False
+            )
+        )
         raise SystemExit(1) from None
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

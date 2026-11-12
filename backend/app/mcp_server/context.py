@@ -25,7 +25,7 @@ from app.publication import approvals as publication_store
 from app.services import rate_limit
 from app.services.auth import is_admin
 
-# 업로드 파일 설명에 남는 작업 ID (Celery 작업 대신 플러그인에서 올렸다는 표시)
+# Job ID stored in upload descriptions to identify plugin uploads instead of Celery tasks.
 UPLOAD_TASK_ID = "chatgpt-plugin"
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -56,7 +56,7 @@ class ChatGPTFile(BaseModel):
 
 
 class ImageRightsDetails(BaseModel):
-    """추가 권리 정보 입력. 일반 write confirmation과 독립된 schema."""
+    """Additional rights-evidence input; independent of normal write confirmation."""
 
     reuse_basis_type: Literal[
         "creative_commons",
@@ -91,7 +91,7 @@ class ConnectedProfile(BaseModel):
     name: str
 
 
-# ─── 호출자 확인 ─────────────────────────────────────────────────────────────
+# Caller identity.
 
 
 def _session(required_scope: str = READ_SCOPE) -> WikiSession:
@@ -126,7 +126,7 @@ def _write_session() -> WikiSession:
     return session
 
 
-# ─── 입력 검사·공통 처리 ─────────────────────────────────────────────────────
+# Input checks and shared processing.
 
 
 def _snapshot_dict(snapshot: PageSnapshot) -> dict:
@@ -174,4 +174,4 @@ def _permission_error_code():
     )
 
 
-# ─── 도구 ─────────────────────────────────────────────────────────────────
+# Tools.

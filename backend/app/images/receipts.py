@@ -6,6 +6,7 @@ import secrets
 import time
 
 import app.images.candidates_store as candidate_store
+from app.core.errors import AppError
 from app.core.hashing import sha256_text
 from app.integrations.mediawiki.uploads import PROVENANCE_ERRORS
 from app.storage.db import transaction
@@ -152,7 +153,7 @@ def upload_once(principal, candidate, page_title, *, upload, recover, verify, pr
                 ),
             )
             if not updated.rowcount:
-                raise ValueError("image_upload_lease_lost")
+                raise AppError("image_upload_lease_lost")
             # Releasing the lease and the owner's result are one state change.
             commit(conn, result)
     return result

@@ -1,6 +1,7 @@
 """Bounded catalog reads for private drafts. Callers own filter validation."""
 
 import json
+from typing import Any
 
 from app.storage.pipeline import connect
 
@@ -26,7 +27,7 @@ def read_page(where, values, field, direction, limit, principal):
                 principal.username,
             ),
         ).fetchall()
-        rows = []
+        rows: list[dict[str, Any]] = []
         for owner in owners:
             rows.extend(
                 dict(row)
@@ -60,7 +61,7 @@ def read_page(where, values, field, direction, limit, principal):
                 ids,
             )
         }
-        approvals = {}
+        approvals: dict[tuple[str, str], dict[str, Any]] = {}
         for row in conn.execute(
             f"SELECT * FROM draft_approvals WHERE draft_id IN ({placeholders}) AND account_id=? ORDER BY created_at DESC,rowid DESC",
             (*ids, principal.account_id),

@@ -17,7 +17,9 @@ from app.integrations.mediawiki.errors import (
 )
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server import context as tools
-from tests.mcp_server.test_plugin import _stub_tool_auth
+from tests.support.fake_wiki import make_integrations_page_moves_fakeapi
+from tests.support.mcp_tools import tool_definition
+from tests.support.plugin import _stub_tool_auth
 from tests.support.tool_dependencies import patch_tool_dependency
 
 TEXT = "{{GPU|사진=기존.jpg}}\n본문·SKU·출처<ref>근거</ref>\n[[분류:GPU]]"
@@ -32,56 +34,7 @@ def article(title="기존 제품", *, page_id=10, revision=70, text=TEXT):
     }
 
 
-class FakeApi:
-    def __init__(self):
-        self.user = {"id": 3, "name": "alice", "rights": ["read", "edit", "move"]}
-        self.source = article()
-        self.destination = {"title": "새 제품", "ns": 0, "missing": True}
-        self.after = article("새 제품", revision=71)
-        self.redirect = {**article(page_id=11, revision=72), "redirect": True}
-        self.resolved_id = 10
-        self.resolved_to = "새 제품"
-        self.posts = []
-        self.gets = []
-        self.tokens = []
-        self.error = None
-        self.verify_error = None
-        self.response = {"move": {"from": "기존 제품", "to": "새 제품"}}
-
-    def userinfo(self, *props):
-        assert props == ("rights",)
-        return self.user
-
-    def token(self, kind):
-        self.tokens.append(kind)
-        return "fake-csrf"
-
-    def get(self, **params):
-        self.gets.append(params)
-        assert params["action"] == "query"
-        assert params["titles"] in {"기존 제품", "새 제품", "기존_제품", "새_제품"}
-        if self.posts and self.verify_error:
-            raise self.verify_error
-        if params.get("redirects"):
-            return {
-                "query": {
-                    "pages": [{"pageid": self.resolved_id}],
-                    "redirects": [{"from": "기존 제품", "to": self.resolved_to}],
-                }
-            }
-        source = params["titles"].replace("_", " ") == "기존 제품"
-        page = (
-            (self.redirect if source else self.after)
-            if self.posts
-            else (self.source if source else self.destination)
-        )
-        return {"query": {"pages": [deepcopy(page)]}}
-
-    def post(self, **params):
-        self.posts.append(params)
-        if self.error:
-            raise self.error
-        return self.response
+FakeApi = make_integrations_page_moves_fakeapi(article, deepcopy)
 
 
 @pytest.fixture
@@ -276,7 +229,7 @@ def test_registered_tool_scope_annotations_defaults_and_no_local_db_writes(api, 
     _stub_tool_auth(monkeypatch)
     server = MCPServer("move-contract")
     _deps_mcp_server_tools.register_tools(server)
-    tool = server._tool_manager._tools["move_wiki_page"]
+    tool = tool_definition(server, "move_wiki_page")
     assert tool.annotations.read_only_hint is False
     assert tool.annotations.destructive_hint is True
     assert tool.annotations.idempotent_hint is False
@@ -288,7 +241,7 @@ def test_registered_tool_scope_annotations_defaults_and_no_local_db_writes(api, 
             "기존 제품", True, 70, None, TEXT, "https://wiki.test/old", 10, 0
         ),
     )
-    current = server._tool_manager._tools["get_wiki_page"].fn("기존 제품")
+    current = tool_definition(server, "get_wiki_page").fn("기존 제품")
     assert current["page_id"] == 10 and current["namespace"] == 0
     kwargs = dict(
         page_title="기존 제품",

@@ -21,7 +21,9 @@ from app.integrations.mediawiki.errors import WikiUnavailableError
 from app.products.dimensions import axis_problem, parse_display
 from app.products.projection import PARAMETER, infobox_projection
 from app.products.schema import CATEGORIES
-from tests.mcp_server.test_plugin import _stub_tool_auth
+from tests.support.fake_wiki import make_audit_wiki_audit_api
+from tests.support.mcp_tools import tool_definition
+from tests.support.plugin import _stub_tool_auth
 from tests.support.tool_dependencies import patch_tool_dependency
 
 BODY = "== 개요 ==\n" + "이 제품은 소형 케이스에 맞는 전원 장치로 별도의 설명을 갖춘다. " * 30
@@ -41,70 +43,7 @@ def psu_text(title="Acme SF750", extra="", **params):
     return "{{PSU\n" + box + "}}\n" + BODY + extra
 
 
-class Api:
-    """Serves `pages` keyed by title; `spill` moves categories into a continued response."""
-
-    def __init__(self, wiki_pages, *, spill=False, broken=False):
-        self.pages, self.spill, self.broken = wiki_pages, spill, broken
-        self.calls = []
-
-    def __call__(self, **kwargs):
-        return self
-
-    def get(self, **params):
-        self.calls.append(params)
-        return {
-            "query": {
-                "allpages": [{"title": title} for title in sorted(self.pages) if ":" not in title]
-            }
-        }
-
-    def post(self, **params):
-        self.calls.append(params)
-        if self.broken:
-            raise WikiUnavailableError("down")
-        titles = params["titles"].split("|")
-        if titles[0].startswith("File:"):
-            return {"query": {"pages": [self._file(t) for t in titles]}}
-        spilled = self.spill and "clcontinue" not in params
-        rows = [self._page(t, not spilled) for t in titles]
-        payload = {"query": {"pages": rows}}
-        if spilled:
-            payload["continue"] = {"clcontinue": "x", "continue": "||"}
-        return payload
-
-    def _file(self, title):
-        name = title.split(":", 1)[1]
-        page = self.pages.get(title)
-        if page is None:
-            return {"title": title, "missing": True}
-        return {
-            "title": title,
-            "imageinfo": [{"size": 10, "mime": "image/jpeg", "sha1": "abc"}],
-            "revisions": [{"slots": {"main": {"content": page}}}],
-            "name": name,
-        }
-
-    def _page(self, title, categories=True):
-        page = self.pages.get(title)
-        if page is None:
-            return {"title": title, "missing": True}
-        row = {
-            "title": title,
-            "pageid": zlib.crc32(title.encode()) % 10000,
-            "revisions": [
-                {
-                    "revid": 7,
-                    "timestamp": "2026-11-05T00:00:00Z",
-                    "user": "Bot",
-                    "slots": {"main": {"content": page["text"]}},
-                }
-            ],
-            "extlinks": [{"url": url} for url in page.get("links", ["https://acme.test/a"])],
-        }
-        if categories:
-            row["categories"] = [{"title": c} for c in page.get("categories", ["분류:PSU"])]
-        return row
+Api = make_audit_wiki_audit_api(WikiUnavailableError, zlib)
 
 
 @pytest.fixture
@@ -576,7 +515,7 @@ def test_mcp_tool_is_read_only_and_bounded(site, monkeypatch):
     site({**GOOD_FILE, "Acme SF750": {"text": psu_text()}})
     mcp = MCPServer("audit")
     _deps_mcp_server_tools.register_tools(mcp)
-    tool = mcp._tool_manager._tools["audit_wiki_pages"]
+    tool = tool_definition(mcp, "audit_wiki_pages")
     assert tool.annotations.read_only_hint is True
     result = tool.fn(titles=["Acme SF750"])
     assert result["summary"]["scanned"] == 1
@@ -593,7 +532,7 @@ def test_check_wiki_file_adds_rights_evidence_without_changing_verification(site
     )
     mcp = MCPServer("file")
     _deps_mcp_server_tools.register_tools(mcp)
-    check = mcp._tool_manager._tools["check_wiki_file"].fn
+    check = tool_definition(mcp, "check_wiki_file").fn
     assert check("Good.jpg")["rights_evidence"]["status"] == "documented"
     site(GOOD_FILE, broken=True)
     result = check("Good.jpg")

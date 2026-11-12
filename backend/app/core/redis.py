@@ -4,6 +4,8 @@ get_redis(); obtain key names from app.core.keys.
 
 from __future__ import annotations
 
+from typing import cast
+
 import redis
 
 from app.core.config import settings
@@ -21,7 +23,7 @@ def get_redis() -> redis.Redis:
             socket_connect_timeout=settings.REDIS_CONNECT_TIMEOUT_SEC,
             socket_timeout=settings.REDIS_SOCKET_TIMEOUT_SEC,
         )
-    return _client
+    return cast(redis.Redis, _client)
 
 
 def reset_redis_client(client: redis.Redis | None = None) -> None:

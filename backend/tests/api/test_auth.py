@@ -16,26 +16,9 @@ from app.services.auth import (
     require_approved_session,
 )
 from tests.login_helpers import login_request
+from tests.support.fake_wiki import make_api_auth_fakewikiapi
 
-
-class FakeWikiApi:
-    """WikiApi 대역 — userinfo 응답이나 예외를 미리 정해 둔다."""
-
-    responses: list = []
-    calls: list = []
-
-    def __init__(self, *, cookies=None, **_kwargs):
-        self._cookies = dict(cookies or {})
-
-    def userinfo(self, *props):
-        FakeWikiApi.calls.append(props)
-        result = FakeWikiApi.responses.pop(0)
-        if isinstance(result, Exception):
-            raise result
-        return result
-
-    def cookies(self):
-        return {**self._cookies, "refreshed": "1"}
+FakeWikiApi = make_api_auth_fakewikiapi()
 
 
 @pytest.fixture

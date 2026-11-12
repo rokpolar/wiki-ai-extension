@@ -22,9 +22,10 @@ from app.sources import product
 from app.storage import pipeline
 from app.storage.admin_logs import append_admin_log
 from tests import contract_snapshots
-from tests.drafts.test_draft_listing import copy_draft
-from tests.drafts.test_draft_publication import PRINCIPAL, approved, prepared
-from tests.mcp_server.test_plugin import _stub_tool_auth
+from tests.support.draft_listing import copy_draft
+from tests.support.draft_publication import PRINCIPAL, approved, prepared
+from tests.support.mcp_tools import tool_definition
+from tests.support.plugin import _stub_tool_auth
 from tests.support.tool_dependencies import patch_tool_dependency
 
 
@@ -64,7 +65,7 @@ def test_registered_compatibility_creation_keeps_event_loop_responsive(monkeypat
             return time.monotonic() - started
 
         timer = asyncio.create_task(heartbeat())
-        result = await server._tool_manager._tools["create_wiki_page"].run(
+        result = await tool_definition(server, "create_wiki_page").run(
             {
                 "page_title": "Fixture",
                 "template_name": "CPU",
@@ -183,7 +184,7 @@ def test_actual_product_tools_reject_empty_danawa_but_keep_partial_data(monkeypa
     monkeypatch.setattr(product, "fetch", fetch)
 
     def fn(name):
-        return mcp._tool_manager._tools[name].fn
+        return tool_definition(mcp, name).fn
 
     empty = fn("fetch_product_source")("https://prod.danawa.com/empty")
     assert empty["success"] is False and empty["error_type"] == "invalid_content"
@@ -241,7 +242,7 @@ def test_mcp_and_browser_details_share_the_same_contract(monkeypatch, user_clien
     app.dependency_overrides[mcp_drafts._caller] = lambda: mcp_drafts.Caller(PRINCIPAL, {})
     browser = user_client.get(f"/api/mcp-drafts/{draft['draft_id']}")
     assert browser.status_code == 200
-    remote = mcp._tool_manager._tools["get_wiki_draft"].fn(draft["draft_id"])
+    remote = tool_definition(mcp, "get_wiki_draft").fn(draft["draft_id"])
     assert browser.json() == remote
 
 

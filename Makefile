@@ -1,7 +1,8 @@
 PYTHON ?= .venv/bin/python
 LINT_IMPORTS ?= .venv/bin/lint-imports
+MYPY ?= .venv/bin/mypy
 
-.PHONY: lint format test contracts contracts-update coverage
+.PHONY: lint format test contracts contracts-update coverage typecheck
 
 lint:
 	cd backend && $(PYTHON) -m ruff check . ../scripts/regenerate-mcp-contracts.py
@@ -13,6 +14,9 @@ format:
 
 test:
 	cd backend && $(PYTHON) -m pytest -q -p no:cacheprovider
+
+typecheck:
+	cd backend && $(MYPY) --no-incremental
 
 contracts:
 	cd backend && $(PYTHON) ../scripts/regenerate-mcp-contracts.py --check

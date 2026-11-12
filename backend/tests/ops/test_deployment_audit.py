@@ -20,10 +20,11 @@ from app.sources import pages as sources
 from app.sources import product
 from app.sources.readable import extract_readable
 from app.sources.specifications import candidate_metadata, extract_specifications
-from tests.drafts.test_automation_policy import edit_env
-from tests.drafts.test_draft_publication import PRINCIPAL
-from tests.drafts.test_policy_drafts import _fn
-from tests.mcp_server.test_plugin import _stub_tool_auth
+from tests.support.automation_policy import edit_env
+from tests.support.draft_publication import PRINCIPAL
+from tests.support.fake_wiki import make_ops_view_edit_and_revision_urls_preserve_titles
+from tests.support.plugin import _stub_tool_auth
+from tests.support.policy_drafts import _fn
 from tests.support.tool_dependencies import patch_tool_dependency
 
 
@@ -60,24 +61,7 @@ def test_view_edit_and_revision_urls_preserve_titles(monkeypatch, title):
     assert parse_qs(urlsplit(edit_url(title)).query) == {"action": ["edit"]}
     official_url = "https://wiki.test/wiki/" + title.replace(" ", "_")
 
-    class Api:
-        def __init__(self, **kwargs):
-            pass
-
-        def get(self, **kwargs):
-            assert kwargs["prop"] == "revisions|info" and kwargs["inprop"] == "url"
-            return {
-                "query": {
-                    "pages": [
-                        {
-                            "pageid": 153,
-                            "title": title,
-                            "fullurl": official_url,
-                            "revisions": [{"revid": 279, "slots": {"main": {"content": "body"}}}],
-                        }
-                    ]
-                }
-            }
+    Api = make_ops_view_edit_and_revision_urls_preserve_titles(official_url, title)
 
     monkeypatch.setattr(revisions, "WikiApi", Api)
     snapshot = revisions.get_page_snapshot(title, revision_id=279)

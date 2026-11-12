@@ -18,55 +18,12 @@ from app.integrations.mediawiki.errors import (
     WikiUnavailableError,
 )
 from app.mcp_server import context as tools
-from tests.mcp_server.test_plugin import _stub_tool_auth
+from tests.support.fake_wiki import make_integrations_page_deletions_fakeapi
+from tests.support.mcp_tools import tool_definition
+from tests.support.plugin import _stub_tool_auth
 from tests.support.tool_dependencies import patch_tool_dependency
 
-
-class FakeApi:
-    def __init__(self):
-        self.user = {"id": 3, "name": "alice", "rights": ["read", "delete"]}
-        self.source = {
-            "title": "삭제 검토 문서",
-            "ns": 0,
-            "pageid": 10,
-            "revisions": [{"revid": 70, "slots": {"main": {"content": "기존 본문·출처"}}}],
-        }
-        self.after = {"title": "삭제 검토 문서", "ns": 0, "missing": True}
-        self.by_id = {"pageid": 10, "missing": True}
-        self.response = {"delete": {"title": "삭제 검토 문서", "logid": 123}}
-        self.error = None
-        self.verify_error = None
-        self.incomplete = False
-        self.posts, self.gets, self.tokens = [], [], []
-
-    def userinfo(self, *props):
-        assert props == ("rights",)
-        return self.user
-
-    def token(self, kind):
-        self.tokens.append(kind)
-        return "fake-csrf"
-
-    def get(self, **params):
-        self.gets.append(params)
-        assert params["action"] == "query" and "redirects" not in params
-        if self.posts and self.verify_error:
-            raise self.verify_error
-        if self.incomplete:
-            return {"query": {"pages": []}}
-        if "pageids" in params:
-            assert params["pageids"] == 10
-            page = self.by_id
-        else:
-            assert params["titles"] in {"삭제 검토 문서", "삭제_검토_문서"}
-            page = self.after if self.posts else self.source
-        return {"query": {"pages": [deepcopy(page)]}}
-
-    def post(self, **params):
-        self.posts.append(params)
-        if self.error:
-            raise self.error
-        return self.response
+FakeApi = make_integrations_page_deletions_fakeapi(deepcopy)
 
 
 @pytest.fixture
@@ -295,7 +252,7 @@ def test_registered_scope_annotation_and_existing_local_history_preserved(api, m
     _stub_tool_auth(monkeypatch)
     server = MCPServer("delete-contract")
     _deps_mcp_server_tools.register_tools(server)
-    tool = server._tool_manager._tools["delete_wiki_page"]
+    tool = tool_definition(server, "delete_wiki_page")
     assert not tool.annotations.read_only_hint and tool.annotations.destructive_hint
     assert not tool.annotations.idempotent_hint
     assert tool.parameters["properties"]["dry_run"]["default"] is True

@@ -17,9 +17,9 @@ from app.core.principal import DraftPrincipal
 from app.drafts import status as workflow
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products import identity_aliases, identity_migration
-from tests.products.test_record_contract import case_record
 from tests.storage_fixtures import seed_record
 from tests.support.photo_dependencies import patch_photo_dependency
+from tests.support.record_contract import case_record
 
 
 def sample(model="SG13", number=1):

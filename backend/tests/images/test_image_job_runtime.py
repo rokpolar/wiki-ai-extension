@@ -19,7 +19,7 @@ from app.images.runtime import (
     state_view,
 )
 from app.storage.pipeline import connect
-from tests.images.test_photo_quality_pipeline import job
+from tests.support.photo_quality_pipeline import job
 
 P = DraftPrincipal("alice", "w", 1, "a")
 

@@ -26,7 +26,7 @@ from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiUnavailableError
 from app.storage.pipeline import connect, read_connection
 from tests.image_samples import png
-from tests.images.test_image_upload_e2e import (
+from tests.support.image_upload_e2e import (
     ADMIN,
     HTML,
     LICENSE,
@@ -36,11 +36,8 @@ from tests.images.test_image_upload_e2e import (
     P,
     _grant_written_permission,
 )
-from tests.images.test_image_upload_e2e import pipeline as e2e_pipeline
 from tests.support.photo_dependencies import patch_photo_dependency
 from tests.support.tool_dependencies import patch_tool_dependency
-
-pipeline = e2e_pipeline
 
 OTHER = "https://cdn.example/other.png"
 IDENTITY = {"model": "U-750", "model_number": "U-750"}

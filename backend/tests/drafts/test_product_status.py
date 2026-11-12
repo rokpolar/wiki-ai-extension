@@ -10,8 +10,8 @@ import app.storage.db as db
 from app.core.config import settings
 from app.drafts import status as workflow
 from app.publication import approvals as publication_store
-from tests.drafts.test_automation_policy import edit_env
-from tests.drafts.test_draft_publication import PRINCIPAL
+from tests.support.automation_policy import edit_env
+from tests.support.draft_publication import PRINCIPAL
 
 
 def snapshot():

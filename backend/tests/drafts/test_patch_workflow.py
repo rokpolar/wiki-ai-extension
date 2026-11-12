@@ -10,9 +10,9 @@ from app.products.record import normalize_record
 from app.products.schema import schema_document
 from app.wikitext.patches import apply_section_patches, section_spans
 from tests.draft_helpers import save_private_draft
-from tests.drafts.test_policy_drafts import _draft_env, _fn, _Wiki
 from tests.product_helpers import frozen_record
-from tests.products.test_record_contract import case_record
+from tests.support.policy_drafts import _draft_env, _fn, _Wiki
+from tests.support.record_contract import case_record
 
 BASE = "{{Case|이름=SilverStone SG13}}\n== 개요 ==\n원문이다. 기존 문장이다.\n== 상세 ==\n보존한다.<ref>출처</ref>\n[[분류:케이스]]\n"
 

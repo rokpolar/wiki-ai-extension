@@ -5,6 +5,7 @@ import json
 import re
 from copy import deepcopy
 from datetime import UTC, datetime
+from typing import Any
 from urllib.parse import urlsplit
 
 import mwparserfromhell
@@ -137,7 +138,7 @@ def _fact(text, spec):
     context = re.fullmatch(r"(.*?)\s+\(([^()]*)\)", text)
     if context and kind not in {"dimensions", "price", "warranty", "list"}:
         text, condition = context.groups()
-    result = {}
+    result: dict[str, Any] = {}
     if kind in {"quantity", "integer"}:
         m = re.fullmatch(rf"({NUMBER})\s*{re.escape(spec.get('unit', ''))}", text)
         if not m:
@@ -371,6 +372,7 @@ def _public_sources(record, params):
 
 
 def _product(code, node, category, identity, sources, conflicts, baseline=None):
+    warnings: list[dict[str, Any]]
     errors, questions, warnings = [], [], []
     params = {str(p.name).strip(): str(p.value).strip() for p in node.params}
     if len({str(p.name).strip() for p in node.params}) != len(node.params):
@@ -425,6 +427,8 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
                 field="이름",
             )
         )
+    fields: dict[str, Any]
+    configs: dict[tuple[str, str], dict[str, Any]]
     fields, configs, skus = {}, {}, []
     schema = CATEGORIES[category]
     values = {k: v for k, v in params.items() if k not in NON_SPEC_PARAMS and v}

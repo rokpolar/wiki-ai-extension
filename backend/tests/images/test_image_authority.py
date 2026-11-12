@@ -9,6 +9,7 @@ import app.storage.db as db
 from app.core.principal import DraftPrincipal
 from app.images.authority import audit_reviews, current_review, record_review, require_approved
 from app.mcp_server.context import WikiSession
+from tests.support.mcp_tools import tool_definition
 
 P = DraftPrincipal("alice", "wiki-a", 1, "account-a")
 ADMIN = WikiSession(username="alice", wiki_cookies={}, is_admin=True)
@@ -153,14 +154,14 @@ def test_new_upload_requires_admin_review_even_for_a_verified_public_license(mon
     import asyncio
 
     from app.mcp_server.main import mcp
-    from tests.images.test_image_rights_upload import _register
-    from tests.mcp_server.test_plugin import _stub_tool_auth
+    from tests.support.image_rights_upload import _register
+    from tests.support.plugin import _stub_tool_auth
 
     _stub_tool_auth(monkeypatch)
     row = _register(monkeypatch)
     candidate_store.update_image_candidate(row["candidate_id"], match_status="verified")
     result = asyncio.run(
-        mcp._tool_manager._tools["upload_image_candidate"].fn(
+        tool_definition(mcp, "upload_image_candidate").fn(
             candidate_id=row["candidate_id"], page_title="T1"
         )
     )

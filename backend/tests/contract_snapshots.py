@@ -17,6 +17,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from tests.support.mcp_tools import tool_registry
+
 FIXTURES = Path(__file__).parent / "fixtures"
 SNAPSHOTS = {
     "mcp_contracts.json": ("description", "parameters", "annotations"),
@@ -31,7 +33,7 @@ def registered_tools():
 
     server = MCPServer("contracts")
     tools.register_tools(server)
-    return server, server._tool_manager._tools
+    return server, tool_registry(server)
 
 
 def _field(tool, name):

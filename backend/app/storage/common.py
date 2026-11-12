@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import redis
 
@@ -14,7 +14,7 @@ MAX_PAGE_SIZE = 500
 
 def load_json(client: redis.Redis, key: str) -> dict | None:
     """Decode a key's JSON dictionary; return None for missing or malformed data."""
-    raw = client.get(key)
+    raw = cast(str | bytes | None, client.get(key))
     if not raw:
         return None
     try:
@@ -57,13 +57,15 @@ def paginate_recent(
 ) -> tuple[list[dict], int]:
     """Scan the index newest first; return one matching page and the total match count."""
     limit, offset = clamp_pagination(limit, offset)
-    ids = client.zrevrangebyscore(index_key, max_score, min_score)
+    ids = cast(list[str], client.zrevrangebyscore(index_key, max_score, min_score))
     page, total = [], 0
     for start in range(0, len(ids), READ_BATCH_SIZE):
         group = ids[start : start + READ_BATCH_SIZE]
         if key_for:
             records = []
-            for raw in client.mget([key_for(item) for item in group]):
+            for raw in cast(
+                list[str | bytes | None], client.mget([key_for(item) for item in group])
+            ):
                 try:
                     record = json.loads(raw) if raw else None
                 except (ValueError, TypeError):

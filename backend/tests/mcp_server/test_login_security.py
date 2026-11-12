@@ -4,7 +4,6 @@ import asyncio
 import re
 import threading
 from contextvars import ContextVar
-from html import unescape
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -24,56 +23,7 @@ from app.mcp_server.auth.provider import LOGIN_PATH, provider
 from app.services.auth import WikiLogin
 from tests.login_helpers import login_request
 from tests.login_helpers import stub_login as _stub_login
-
-
-def oauth_transaction(client, *, name="Third Party", scopes="wiki:read"):
-    callback = "https://other.test/callback"
-    info = client.post(
-        "/register",
-        json={
-            "redirect_uris": [callback],
-            "client_name": name,
-            "token_endpoint_auth_method": "none",
-            "grant_types": ["authorization_code", "refresh_token"],
-            "response_types": ["code"],
-            "scope": scopes,
-        },
-    ).json()
-    response = client.get(
-        "/authorize",
-        params={
-            "response_type": "code",
-            "client_id": info["client_id"],
-            "redirect_uri": callback,
-            "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
-            "code_challenge_method": "S256",
-            "state": "kept-state",
-            "scope": scopes,
-            "resource": settings.plugin_resource_url,
-        },
-        follow_redirects=False,
-    )
-    assert response.status_code == 302, response.text
-    return parse_qs(urlsplit(response.headers["location"]).query)["transaction"][0], info
-
-
-def oauth_form(client, transaction):
-    response = client.get("/oauth/wiki-login", params={"transaction": transaction})
-    assert response.status_code == 200
-    return {
-        name: unescape(value)
-        for name, value in re.findall(
-            r'name="(transaction|csrf_token)" value="([^"]*)"', response.text
-        )
-    }
-
-
-@pytest.fixture
-def oauth_client():
-    from app.mcp_server.main import create_app
-
-    with TestClient(create_app(), base_url=settings.plugin_public_url) as client:
-        yield client
+from tests.support.login_security import oauth_form, oauth_transaction
 
 
 @pytest.mark.parametrize(

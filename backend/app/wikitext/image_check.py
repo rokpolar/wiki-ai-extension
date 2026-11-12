@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from io import BytesIO
+from typing import cast
 
 from PIL import Image, UnidentifiedImageError
 
@@ -115,9 +116,9 @@ def _entirely_transparent(image: Image.Image) -> bool:
         return False
     extrema = image.getextrema()
     if isinstance(extrema, tuple) and extrema and isinstance(extrema[0], tuple):
-        if any(low != high for low, high in extrema):
+        if any(low != high for low, high in cast(tuple[tuple[float, float], ...], extrema)):
             return False
-        color = tuple(low for low, _high in extrema)
+        color = tuple(low for low, _high in cast(tuple[tuple[float, float], ...], extrema))
         return color == transparency
     low, high = extrema
     return low == high and low == transparency

@@ -15,12 +15,12 @@ from app.products.contract import example_record, record_schema
 from app.products.record import normalize_record
 from app.products.schema import CATEGORIES
 from tests.draft_helpers import save_private_draft
-from tests.drafts.test_automation_policy import family_record
-from tests.drafts.test_draft_publication import PRINCIPAL
-from tests.drafts.test_policy_drafts import _allow_publish, _Ctx, _fn
 from tests.product_helpers import BODY, configure, frozen_record
-from tests.products.test_record_contract import case_record
 from tests.publication_helpers import publish_draft
+from tests.support.automation_policy import family_record
+from tests.support.draft_publication import PRINCIPAL
+from tests.support.policy_drafts import _allow_publish, _Ctx, _fn
+from tests.support.record_contract import case_record
 
 
 @pytest.mark.parametrize("category", list(CATEGORIES))

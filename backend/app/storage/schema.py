@@ -1,5 +1,7 @@
 """SQLite DDL registry. Groups retain their original execution and migration boundaries."""
 
+from typing import cast
+
 from app.storage import legacy
 
 SCHEMAS = {
@@ -450,7 +452,7 @@ def initialize_group(conn, name):
     if mode == "script":
         conn.executescript(statements)
     else:
-        for statement in statements.split(";") if mode == "split" else statements:
+        for statement in cast(str, statements).split(";") if mode == "split" else statements:
             if statement.strip():
                 conn.execute(statement)
     if name == "source_cache":

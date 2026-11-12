@@ -3,310 +3,35 @@
 Only the external HTTP and MediaWiki boundaries are mocked. No production Wiki is used.
 """
 
-import asyncio
-import hashlib
-import io
 import json
 import time
 from types import SimpleNamespace
 
 import pytest
-from PIL import Image
 
-import app.images.backfill_apply as photo_backfill_apply
-import app.images.backfill_manifest as photo_backfill_manifest
 import app.images.candidates_store as candidate_store
-import app.images.jobs as photo_jobs
-import app.images.judgment as photo_judgment
 import app.images.photo_field as photo_photo_field
-import app.images.upload as photo_upload
 import app.mcp_server.tools.images as _deps_mcp_server_tools_images
 from app.core.config import settings
-from app.core.principal import DraftPrincipal
 from app.images import authority as image_authority
 from app.images import candidates as images
-from app.images import flow as photo_flow
-from app.images import rights as image_rights
 from app.images.authority import current_review, record_review
 from app.images.management import job_detail, list_jobs, pipeline_metrics
 from app.integrations.http import FetchResult
-from app.integrations.mediawiki import uploads
 from app.integrations.mediawiki.api import WikiApi
-from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
-from app.integrations.mediawiki.revisions import PageSnapshot
-from app.mcp_server import context as tools
-from app.mcp_server.main import mcp
-from app.storage.pipeline import connect
+from app.integrations.mediawiki.errors import WikiUnavailableError
 from tests.image_samples import png
-from tests.mcp_server.test_plugin import _stub_tool_auth
-from tests.support.photo_dependencies import patch_photo_dependency
+from tests.support.image_upload_e2e import (
+    ADMIN,
+    TEXT,
+    URL,
+    P,
+    _candidate,
+    _grant_written_permission,
+    _hold_upload_lease,
+    _release_upload_lease,
+)
 from tests.support.tool_dependencies import patch_tool_dependency
-
-P = DraftPrincipal("alice", "test-wiki", 1, "test-account")
-ADMIN = SimpleNamespace(username="alice", is_admin=True)
-PRODUCT = "psu:maker:u750"
-SOURCE = "https://maker.example/u750"
-URL = "https://cdn.example/u750.png"
-LICENSE = "https://creativecommons.org/licenses/by/4.0/"
-HTML = f'<article><img src="{URL}" alt="U-750"><p>U-750 Photo by Maker</p><a href="{LICENSE}">CC BY 4.0</a></article>'
-TEXT = "{{PSU|이름=U-750|제조사=Maker|사진=}}\n== 개요 ==\n원래 본문이다.\n[[분류:PSU]]"
-
-
-class MockWiki:
-    def __init__(self):
-        self.files = {}
-        self.upload_count = 0
-        self.revision = 7
-        self.text = TEXT
-        self.write_count = 0
-        self.mode = ""
-        self.after_upload = None
-        self.description_writes = 0
-
-    def upload(self, stream, *, filename, description="", **kwargs):
-        self.upload_count += 1
-        if self.mode == "timeout_before_write":
-            self.mode = ""
-            raise TimeoutError("request never reached MediaWiki")
-        if self.mode == "wiki_unavailable":
-            self.mode = ""
-            raise WikiUnavailableError("wiki maintenance")
-        self.files[filename] = {
-            "content": stream.read(),
-            "description": description if self.mode != "provenance_failure" else "",
-        }
-        if self.after_upload:
-            self.after_upload()
-        if self.mode == "lost_response":
-            self.mode = ""
-            raise TimeoutError("remote upload saved but response lost")
-        if self.mode == "wrong_bytes":
-            out = io.BytesIO()
-            Image.new("RGB", (640, 480), "blue").save(out, format="PNG")
-            self.files[filename]["content"] = out.getvalue()
-        return {"result": "Success", "filename": filename}
-
-    def file_snapshot(self, title, **kwargs):
-        name = title.removeprefix("File:")
-        row = self.files.get(name)
-        return PageSnapshot(
-            title,
-            bool(row),
-            1,
-            "t",
-            row["description"] if row else "",
-            "https://wiki.test/" + title,
-        )
-
-    def file_write(self, title, text, **kwargs):
-        if self.mode == "provenance_failure":
-            raise WikiApiError("description failed", code="editconflict")
-        self.description_writes += 1
-        self.files[title.removeprefix("File:")]["description"] = text
-        return PageSnapshot(title, True, 2, "t", text, "https://wiki.test/" + title)
-
-    def lookup(self, name):
-        row = self.files.get(name)
-        if row is None:
-            return {"observed_file_status": "missing", "filename": name, "transient": False}
-        return {
-            "observed_file_status": "verified",
-            "filename": name,
-            "sha256": hashlib.sha256(row["content"]).hexdigest(),
-            "url": "https://wiki.test/files/" + name,
-            "transient": False,
-        }
-
-    def info(self, name):
-        row = self.files.get(name)
-        if not row:
-            return {"status": "failed", "error_code": "missing"}
-        with Image.open(io.BytesIO(row["content"])) as image:
-            width, height = image.size
-        return {
-            "status": "verified",
-            "error_code": None,
-            "filename": name,
-            "mime": "image/png",
-            "width": width,
-            "height": height,
-        }
-
-    def writer(self, title, text, revision):
-        self.write_count += 1
-        if self.mode == "article_failure":
-            self.mode = ""
-            raise ConnectionError("article save failed")
-        if self.mode == "other_photo":
-            self.mode = ""
-            self.files["Human.png"] = {"content": png(700, 500), "description": "Human"}
-            self.text = TEXT.replace("|사진=", "|사진=Human.png")
-            self.revision += 1
-            raise WikiApiError("other user edited", code="editconflict")
-        if revision != self.revision:
-            raise WikiApiError("revision conflict", code="editconflict")
-        assert photo_photo_field.same_non_photo(self.text, text)
-        self.text = text
-        self.revision += 1
-        return {"revision_id": self.revision, "wikitext": self.text, "page_title": title}
-
-
-@pytest.fixture
-def pipeline(monkeypatch):
-    _stub_tool_auth(monkeypatch, groups=["*", "user", "sysop"])
-    wiki = MockWiki()
-    original = {"content": png(640, 480), "html": HTML}
-    monkeypatch.setattr(
-        images,
-        "fetch",
-        lambda url, **kwargs: FetchResult(
-            url, 200, {"content-type": "image/png"}, original["content"]
-        ),
-    )
-    monkeypatch.setattr(
-        image_rights,
-        "fetch",
-        lambda url, **kwargs: FetchResult(url, 200, {}, original["html"].encode()),
-    )
-    patch_photo_dependency(
-        monkeypatch,
-        "default_html_fetcher",
-        lambda url: {"url": url, "status": 200, "text": original["html"]},
-    )
-    monkeypatch.setattr(uploads, "user_site", lambda cookies: wiki)
-    monkeypatch.setattr(uploads, "get_page_snapshot", wiki.file_snapshot)
-    monkeypatch.setattr(uploads, "update_page", wiki.file_write)
-    monkeypatch.setattr(photo_flow, "verify_wiki_file", wiki.info)
-    patch_photo_dependency(monkeypatch, "default_file_lookup", wiki.lookup)
-
-    def query(self, **kwargs):
-        assert kwargs["list"] == "allimages"
-        return {
-            "query": {
-                "allimages": [
-                    {"name": name}
-                    for name, row in wiki.files.items()
-                    if hashlib.sha1(row["content"]).hexdigest() == kwargs["aisha1"]
-                ]
-            }
-        }
-
-    monkeypatch.setattr(WikiApi, "get", query)
-    with connect() as conn:
-        jid = photo_jobs._insert_job(
-            conn,
-            account_id=P.account_id,
-            wiki_id=P.wiki_id,
-            owner=P.username,
-            key="page:7",
-            product_id=PRODUCT,
-            title="Maker U-750",
-            page_id=7,
-            review=0,
-            created_at=1,
-        )
-        conn.execute(
-            "UPDATE image_jobs SET selected_json=? WHERE job_id=?",
-            (
-                json.dumps(
-                    {"identity": {"model": "U-750", "model_number": "U-750"}, "candidates": []}
-                ),
-                jid,
-            ),
-        )
-    kwargs = {
-        "product_id": PRODUCT,
-        "source_page_url": SOURCE,
-        "image_url": URL,
-        "match_evidence": "server caption U-750",
-        "rights_holder": "Maker",
-        "reuse_basis": "CC BY 4.0",
-        "reuse_basis_type": "creative_commons",
-        "license_name": "CC BY 4.0",
-        "license_url": LICENSE,
-        "attribution_text": "Photo by Maker",
-        "acquisition_job_id": jid,
-        "account_id": P.account_id,
-        "wiki_id": P.wiki_id,
-    }
-    row = images.register_external_candidate("alice", **kwargs)
-    assert row["match_status"] == row["rights_status"] == "verified"
-    approved = record_review(
-        ADMIN,
-        P,
-        row["candidate_id"],
-        decision="approved",
-        reason="Fixture file/model/public CC grant inspected",
-    )
-    assert approved["decision"] == "approved"
-
-    def upload():
-        return asyncio.run(
-            mcp._tool_manager._tools["upload_image_candidate"].fn(
-                row["candidate_id"], "Maker U-750"
-            )
-        )
-
-    def apply(name, *, resume=False):
-        observed = photo_judgment.parse_html_observation(
-            original["html"], SOURCE, {"model_number": "U-750"}
-        )
-        photo_judgment._validate_observation(observed, images.fetch_external_image)
-        observed.update(filename=name, candidate_id=row["candidate_id"], product_id=PRODUCT)
-
-        def reader(*args):
-            return {
-                "owner": P.username,
-                "account_id": P.account_id,
-                "wiki_id": P.wiki_id,
-                "page_id": 7,
-                "page_title": "Maker U-750",
-                "revision_id": wiki.revision,
-                "wikitext": wiki.text,
-                "body_hash": "fixed-fixture-hash",
-                "product_id": PRODUCT,
-                "product": {"model": "U-750", "model_number": "U-750"},
-                "observed": observed,
-            }
-
-        manifest = photo_backfill_manifest.canonical_manifest(
-            {
-                "items": [
-                    {
-                        "owner": P.username,
-                        "account_id": P.account_id,
-                        "wiki_id": P.wiki_id,
-                        "page_id": 7,
-                        "page_title": "Maker U-750",
-                        "product_id": PRODUCT,
-                        "latest_revision_id": 7,
-                        "body_hash": "fixed-fixture-hash",
-                    }
-                ]
-            }
-        )
-        return photo_backfill_apply.apply_manifest(
-            manifest,
-            reader=reader,
-            writer=wiki.writer,
-            file_lookup=wiki.lookup,
-            renderer=lambda text: text,
-            uploader=photo_upload.default_uploader(
-                tools._session(tools.WRITE_SCOPE), "Maker U-750"
-            ),
-            batch=1,
-            resume=resume,
-        )
-
-    return SimpleNamespace(
-        wiki=wiki,
-        original=original,
-        row=row,
-        register=lambda: images.register_external_candidate("alice", **kwargs),
-        upload=upload,
-        apply=apply,
-        jid=jid,
-    )
 
 
 def test_real_pipeline_registers_checks_approves_uploads_and_reflects(pipeline):
@@ -481,20 +206,6 @@ def test_administrator_reviewed_private_grant_uploads_with_public_audit_referenc
     assert "Written permission" in description
 
 
-def _candidate(p):
-    return candidate_store.get_image_candidate(p.row["candidate_id"], "alice")
-
-
-def _hold_upload_lease():
-    with connect() as conn:
-        conn.execute("UPDATE image_upload_receipts SET lease_until=?", (time.time() + 300,))
-
-
-def _release_upload_lease():
-    with connect() as conn:
-        conn.execute("UPDATE image_upload_receipts SET lease_until=0")
-
-
 def test_absent_file_is_uploaded_again_after_an_unwritten_attempt(pipeline):
     p = pipeline
     p.wiki.mode = "timeout_before_write"
@@ -608,39 +319,6 @@ def test_manifest_retry_uploads_when_the_interrupted_write_is_absent(pipeline, m
     assert p.apply("u750.png", resume=True)["results"][0]["applied"]
     assert p.wiki.upload_count == 2
     assert photo_photo_field.photo_value(p.wiki.text)
-
-
-def _grant_written_permission(p, **fields):
-    candidate_store.update_image_candidate(
-        p.row["candidate_id"],
-        rights_status="needs_review",
-        reuse_basis_type="unknown",
-        reuse_basis="unconfirmed",
-        license_url="",
-        license_name="",
-        status="rights_review_required",
-    )
-    return record_review(
-        ADMIN,
-        P,
-        p.row["candidate_id"],
-        decision="approved",
-        reason="Permission document inspected",
-        evidence={
-            "kind": "explicit_permission",
-            "document_id": "private:maker-letter-7",
-            "rights_holder": "Maker",
-            "grantor": "Maker rights administrator",
-            "permission_date": "2026-11-03",
-            "image_sha256": p.row["sha256"],
-            "purpose": "SFFWiki representative image",
-            "redistribution": True,
-            "modification": True,
-            "attribution": "Photo by Maker",
-            "withdrawal_terms": "Written revocation",
-            **fields,
-        },
-    )
 
 
 @pytest.mark.parametrize("decision", ["revoked", "rejected", "held"])

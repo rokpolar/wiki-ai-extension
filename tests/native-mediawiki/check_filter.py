@@ -6,9 +6,15 @@ import sys
 from pathlib import Path
 
 os.environ["CARGO_PRODUCT_INDEX"] = "true"
-sys.path.insert(
-    0, str(Path(__file__).resolve().parents[2] / "filter-extension/backend")
-)
+filter_directory = os.environ.get("FILTER_EXTENSION_SOURCE_DIR")
+if not filter_directory:
+    raise SystemExit("Set FILTER_EXTENSION_SOURCE_DIR to the separate filter checkout")
+filter_source = Path(filter_directory).resolve()
+if not (filter_source / "backend/mediawiki_read.py").is_file():
+    raise SystemExit(
+        "FILTER_EXTENSION_SOURCE_DIR must point to the separate filter checkout"
+    )
+sys.path.insert(0, str(filter_source / "backend"))
 from mediawiki_read import fetch_wikitext_batch, list_pages_using_template  # noqa: E402
 from template_parse import parse_template_fields  # noqa: E402
 from index_builder import refresh_group  # noqa: E402

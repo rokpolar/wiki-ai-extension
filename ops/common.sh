@@ -6,7 +6,7 @@ if [[ -f "${SFFWIKI_OPS_CONFIG:-/etc/sffwiki/operations.conf}" ]]; then
 fi
 : "${SFFWIKI_CURRENT_RELEASE:=/opt/sffwiki/current}"
 : "${AI_EXTENSION_DIR:=${OPS_REPO_DIR}}"
-: "${FILTER_EXTENSION_DIR:=${AI_EXTENSION_DIR}/filter-extension}"
+: "${FILTER_EXTENSION_DIR:=${OPS_REPO_DIR}/../wiki-filter-extension}"
 : "${REFURB_EXTENSION_DIR:=${OPS_REPO_DIR}/../refurb-extension}"
 : "${SFFWIKI_DIR:=${OPS_REPO_DIR}/../sffwiki_docker}"
 : "${SFFWIKI_PROFILE:=full}"

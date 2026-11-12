@@ -1,0 +1,401 @@
+{
+  "source_commit": "dad3eb5557dbe294c5c56f92ce236cca545ad58d",
+  "projection_contract_sha256": "d758c4724eea8ac7b6dcbb1466ce3b6f2e11c6cd0fb2cc074a868ed31972e8cc",
+  "record_cases": [
+    {
+      "record": {
+        "product_id": "case:maker:model",
+        "category": "case",
+        "manufacturer": "Maker",
+        "model": "Model",
+        "fields": {
+          "dimensions": {
+            "axes": {
+              "W": 140,
+              "D": 300,
+              "H": 200
+            },
+            "unit": "mm",
+            "source_ids": [
+              "s"
+            ]
+          }
+        },
+        "configurations": [
+          {
+            "name": "3슬롯 GPU 구성",
+            "condition": "3슬롯",
+            "cpu_cooler_max_height": {
+              "value": 73,
+              "unit": "mm",
+              "source_ids": [
+                "s"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 332,
+              "unit": "mm",
+              "source_ids": [
+                "s"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 60,
+              "unit": "mm",
+              "source_ids": [
+                "s"
+              ]
+            }
+          },
+          {
+            "name": "4슬롯 GPU 구성",
+            "condition": "4슬롯",
+            "cpu_cooler_max_height": {
+              "value": 53,
+              "unit": "mm",
+              "source_ids": [
+                "s"
+              ]
+            },
+            "gpu_max_length": {
+              "value": 336,
+              "unit": "mm",
+              "source_ids": [
+                "s"
+              ]
+            },
+            "gpu_max_thickness": {
+              "value": 80,
+              "unit": "mm",
+              "source_ids": [
+                "s"
+              ]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "source_id": "s",
+            "url": "https://example.org/spec",
+            "checked_at": "2026-10-23",
+            "locator": "Specs",
+            "applies_to": {
+              "model": "Model"
+            },
+            "kind": "official"
+          }
+        ]
+      },
+      "expected_infobox_fields": {
+        "이름": "Maker Model",
+        "제조사": "Maker",
+        "사이즈": "140 × 300 × 200 mm (W×D×H)",
+        "CPU 높이": "3슬롯 GPU 구성 (3슬롯): 최대 73 mm; 4슬롯 GPU 구성 (4슬롯): 최대 53 mm",
+        "GPU 크기": "3슬롯 GPU 구성 (3슬롯): 길이 332 mm, 두께 60 mm; 4슬롯 GPU 구성 (4슬롯): 길이 336 mm, 두께 80 mm",
+        "문서 상태": "production",
+        "정규화 사양": "<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"CPU 높이\",\"GPU 크기\",\"문서 상태\",\"사이즈\",\"이름\",\"제조사\"],\"display_hash\":\"c3518006bc9b3eba2e7f0fd60355928c027e9f2bfb88aad512a02b3b086cb297\",\"category\":\"case\",\"identity\":{\"product_id\":\"case:maker:model\",\"category\":\"case\",\"manufacturer\":\"Maker\",\"model\":\"Model\",\"variant\":null,\"hardware_revision\":null,\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"s\",\"url\":\"https://example.org/spec\",\"checked_at\":\"2026-10-23\",\"locator\":\"Specs\",\"applies_to\":{\"model\":\"Model\"},\"kind\":\"official\"}],\"skus\":[],\"revisions\":[],\"fields\":{\"dimensions\":{\"axes\":{\"W\":140,\"D\":300,\"H\":200},\"unit\":\"mm\",\"source_ids\":[\"s\"]}},\"configurations\":[{\"name\":\"3슬롯 GPU 구성\",\"condition\":\"3슬롯\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":73,\"unit\":\"mm\",\"source_ids\":[\"s\"]},\"gpu_max_length\":{\"value\":332,\"unit\":\"mm\",\"source_ids\":[\"s\"]},\"gpu_max_thickness\":{\"value\":60,\"unit\":\"mm\",\"source_ids\":[\"s\"]}}},{\"name\":\"4슬롯 GPU 구성\",\"condition\":\"4슬롯\",\"fields\":{\"cpu_cooler_max_height\":{\"value\":53,\"unit\":\"mm\",\"source_ids\":[\"s\"]},\"gpu_max_length\":{\"value\":336,\"unit\":\"mm\",\"source_ids\":[\"s\"]},\"gpu_max_thickness\":{\"value\":80,\"unit\":\"mm\",\"source_ids\":[\"s\"]}}}]}</nowiki>"
+      }
+    },
+    {
+      "record": {
+        "product_id": "gpu:maker:model",
+        "category": "gpu",
+        "manufacturer": "Maker",
+        "model": "Model",
+        "fields": {
+          "length": {
+            "value": 306.8,
+            "unit": "mm",
+            "source_ids": [
+              "s"
+            ]
+          },
+          "height": {
+            "value": 120,
+            "unit": "mm",
+            "source_ids": [
+              "s"
+            ]
+          },
+          "thickness": {
+            "value": 40,
+            "unit": "mm",
+            "source_ids": [
+              "s"
+            ]
+          },
+          "slot_width": {
+            "value": 2,
+            "unit": "슬롯",
+            "source_ids": [
+              "s"
+            ]
+          }
+        },
+        "configurations": [],
+        "sources": [
+          {
+            "source_id": "s",
+            "url": "https://example.org/spec",
+            "checked_at": "2026-10-23",
+            "locator": "Specs",
+            "applies_to": {
+              "model": "Model"
+            },
+            "kind": "official"
+          }
+        ]
+      },
+      "expected_infobox_fields": {
+        "이름": "Maker Model",
+        "제조사": "Maker",
+        "크기": "길이 306.8 mm, 높이 120 mm, 두께 40 mm, 2슬롯",
+        "문서 상태": "production",
+        "정규화 사양": "<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"문서 상태\",\"이름\",\"제조사\",\"크기\"],\"display_hash\":\"1d21830142cbbc9427e0affb9210e4282b7cdd3b3b3e11b380b8af27a4b23c8a\",\"category\":\"gpu\",\"identity\":{\"product_id\":\"gpu:maker:model\",\"category\":\"gpu\",\"manufacturer\":\"Maker\",\"model\":\"Model\",\"variant\":null,\"hardware_revision\":null,\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"s\",\"url\":\"https://example.org/spec\",\"checked_at\":\"2026-10-23\",\"locator\":\"Specs\",\"applies_to\":{\"model\":\"Model\"},\"kind\":\"official\"}],\"skus\":[],\"revisions\":[],\"fields\":{\"length\":{\"value\":306.8,\"unit\":\"mm\",\"source_ids\":[\"s\"]},\"height\":{\"value\":120,\"unit\":\"mm\",\"source_ids\":[\"s\"]},\"thickness\":{\"value\":40,\"unit\":\"mm\",\"source_ids\":[\"s\"]},\"slot_width\":{\"value\":2,\"unit\":\"슬롯\",\"source_ids\":[\"s\"]}},\"configurations\":[]}</nowiki>"
+      }
+    },
+    {
+      "record": {
+        "product_id": "fan:maker:model",
+        "category": "fan",
+        "manufacturer": "Maker",
+        "model": "Model",
+        "fields": {
+          "bearing": {
+            "value": "</nowiki>|{{bad}}",
+            "source_ids": [
+              "s"
+            ]
+          }
+        },
+        "configurations": [],
+        "sources": [
+          {
+            "source_id": "s",
+            "url": "https://example.org/spec",
+            "checked_at": "2026-10-23",
+            "locator": "Specs",
+            "applies_to": {
+              "model": "Model"
+            },
+            "kind": "official"
+          }
+        ]
+      },
+      "expected_infobox_fields": {
+        "이름": "Maker Model",
+        "제조사": "Maker",
+        "베어링": "</nowiki>{{!}}<nowiki>{{</nowiki>bad<nowiki>}}</nowiki>",
+        "문서 상태": "production",
+        "정규화 사양": "<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"문서 상태\",\"베어링\",\"이름\",\"제조사\"],\"display_hash\":\"1aac6f99f818b475c0039f2cc41fafee0d9d4ee574a1a1bf23455916435117e4\",\"category\":\"fan\",\"identity\":{\"product_id\":\"fan:maker:model\",\"category\":\"fan\",\"manufacturer\":\"Maker\",\"model\":\"Model\",\"variant\":null,\"hardware_revision\":null,\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"s\",\"url\":\"https://example.org/spec\",\"checked_at\":\"2026-10-23\",\"locator\":\"Specs\",\"applies_to\":{\"model\":\"Model\"},\"kind\":\"official\"}],\"skus\":[],\"revisions\":[],\"fields\":{\"bearing\":{\"value\":\"\\u003c/nowiki\\u003e\\u007c{{bad}}\",\"source_ids\":[\"s\"]}},\"configurations\":[]}</nowiki>"
+      }
+    },
+    {
+      "record": {
+        "product_id": "cpu:maker:model",
+        "category": "cpu",
+        "manufacturer": "Maker",
+        "model": "Model",
+        "fields": {
+          "price": {
+            "amount": 499,
+            "currency": "USD",
+            "region": "US",
+            "as_of": "2026-10",
+            "price_kind": "retail",
+            "source_ids": [
+              "s"
+            ]
+          }
+        },
+        "configurations": [],
+        "sources": [
+          {
+            "source_id": "s",
+            "url": "https://example.org/spec",
+            "checked_at": "2026-10-23",
+            "locator": "Specs",
+            "applies_to": {
+              "model": "Model"
+            },
+            "kind": "official"
+          }
+        ]
+      },
+      "expected_infobox_fields": {
+        "이름": "Maker Model",
+        "제조사": "Maker",
+        "출시가격": "499 USD (US, 2026년 10월)",
+        "문서 상태": "production",
+        "정규화 사양": "<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"문서 상태\",\"이름\",\"제조사\",\"출시가격\"],\"display_hash\":\"3b031b812341c4865860af0bfd8ee48f0aa55de5d61a4ac0135f117db5d27e90\",\"category\":\"cpu\",\"identity\":{\"product_id\":\"cpu:maker:model\",\"category\":\"cpu\",\"manufacturer\":\"Maker\",\"model\":\"Model\",\"variant\":null,\"hardware_revision\":null,\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"s\",\"url\":\"https://example.org/spec\",\"checked_at\":\"2026-10-23\",\"locator\":\"Specs\",\"applies_to\":{\"model\":\"Model\"},\"kind\":\"official\"}],\"skus\":[],\"revisions\":[],\"fields\":{\"price\":{\"amount\":499,\"currency\":\"USD\",\"region\":\"US\",\"as_of\":\"2026-10\",\"price_kind\":\"retail\",\"source_ids\":[\"s\"]}},\"configurations\":[]}</nowiki>"
+      }
+    },
+    {
+      "record": {
+        "product_id": "cpu:maker:model",
+        "category": "cpu",
+        "manufacturer": "Maker",
+        "model": "Model",
+        "fields": {},
+        "configurations": [],
+        "sources": [
+          {
+            "source_id": "s",
+            "url": "https://example.org/spec",
+            "checked_at": "2026-10-23",
+            "locator": "Specs",
+            "applies_to": {
+              "model": "Model"
+            },
+            "kind": "official"
+          }
+        ],
+        "document_status": "test"
+      },
+      "expected_infobox_fields": {
+        "이름": "Maker Model",
+        "제조사": "Maker",
+        "문서 상태": "test",
+        "정규화 사양": "<nowiki>{\"version\":1,\"document_status\":\"test\",\"display_fields\":[\"문서 상태\",\"이름\",\"제조사\"],\"display_hash\":\"a800cdb62feefd867e2094d5c18fe0c2fe77ed62c3ebe6467717812e20f7ac5f\",\"category\":\"cpu\",\"identity\":{\"product_id\":\"cpu:maker:model\",\"category\":\"cpu\",\"manufacturer\":\"Maker\",\"model\":\"Model\",\"variant\":null,\"hardware_revision\":null,\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"s\",\"url\":\"https://example.org/spec\",\"checked_at\":\"2026-10-23\",\"locator\":\"Specs\",\"applies_to\":{\"model\":\"Model\"},\"kind\":\"official\"}],\"skus\":[],\"revisions\":[],\"fields\":{},\"configurations\":[]}</nowiki>"
+      }
+    },
+    {
+      "record": {
+        "product_id": "cpu:maker:model",
+        "category": "cpu",
+        "manufacturer": "Maker",
+        "model": "Model",
+        "fields": {},
+        "configurations": [],
+        "sources": [
+          {
+            "source_id": "s",
+            "url": "https://example.org/spec",
+            "checked_at": "2026-10-23",
+            "locator": "Specs",
+            "applies_to": {
+              "model": "Model"
+            },
+            "kind": "official"
+          }
+        ]
+      },
+      "expected_infobox_fields": {
+        "이름": "Maker Model",
+        "제조사": "Maker",
+        "문서 상태": "production",
+        "정규화 사양": "<nowiki>{\"version\":1,\"document_status\":\"production\",\"display_fields\":[\"문서 상태\",\"이름\",\"제조사\"],\"display_hash\":\"ab69a5139002540c37df2fde1b8bc31a5dc59e35c8d3a88ee2e194fc791bcbe7\",\"category\":\"cpu\",\"identity\":{\"product_id\":\"cpu:maker:model\",\"category\":\"cpu\",\"manufacturer\":\"Maker\",\"model\":\"Model\",\"variant\":null,\"hardware_revision\":null,\"model_number\":null,\"aliases\":[]},\"sources\":[{\"source_id\":\"s\",\"url\":\"https://example.org/spec\",\"checked_at\":\"2026-10-23\",\"locator\":\"Specs\",\"applies_to\":{\"model\":\"Model\"},\"kind\":\"official\"}],\"skus\":[],\"revisions\":[],\"fields\":{},\"configurations\":[]}</nowiki>"
+      }
+    }
+  ],
+  "policy_cases": [
+    {
+      "arguments": {
+        "title": "Real Test Product",
+        "wikitext": "",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": true
+    },
+    {
+      "arguments": {
+        "title": "CPU",
+        "wikitext": "{{CPU|문서 상태=시험}}",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": false
+    },
+    {
+      "arguments": {
+        "title": "CPU",
+        "wikitext": "",
+        "status": "test",
+        "namespace": 0
+      },
+      "expected": false
+    },
+    {
+      "arguments": {
+        "title": "Sffwiki:샌드박스/CPU",
+        "wikitext": "",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": false
+    },
+    {
+      "arguments": {
+        "title": "CPU",
+        "wikitext": "<!-- sffwiki:filter-test -->",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": false
+    },
+    {
+      "arguments": {
+        "title": "Fixture",
+        "wikitext": "{{CaseAlias|문서 상태=test|이름=Fixture}}",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": false
+    },
+    {
+      "arguments": {
+        "title": "Real Test Product",
+        "wikitext": "{{CaseAlias|문서 상태=production}}<nowiki>{{CaseAlias|문서 상태=test}}</nowiki>",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": true
+    },
+    {
+      "arguments": {
+        "title": "Fixture",
+        "wikitext": "{{Wrapper|content={{CaseAlias|문서 상태=test}}}}",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": false
+    },
+    {
+      "arguments": {
+        "title": "Real Product",
+        "wikitext": "{{CPU|이름=Real Product}}\n== 예시 ==\n{{CPU|문서 상태=test|이름=Example}}",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": true
+    },
+    {
+      "arguments": {
+        "title": "Real Product",
+        "wikitext": "{{CPU|이름=Real Product|설명={{Example|문서 상태=test}}}}",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": true
+    },
+    {
+      "arguments": {
+        "title": "Real Product",
+        "wikitext": "{{CaseAlias|이름=Real Product}}\n{{Example|문서 상태=test}}",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": true
+    },
+    {
+      "arguments": {
+        "title": "Real Product",
+        "wikitext": "{{Notice|문서 상태=test}}\n{{CPU|이름=Real Product}}",
+        "status": null,
+        "namespace": 0
+      },
+      "expected": true
+    }
+  ]
+}

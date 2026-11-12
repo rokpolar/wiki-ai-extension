@@ -1,9 +1,11 @@
 # Copy to /etc/sffwiki/operations.conf; owner root, mode 0600. No schedules are added.
 AI_EXTENSION_DIR=/opt/sffwiki/current
 FILTER_EXTENSION_DIR=/opt/sffwiki/current/filter-extension
-SFFWIKI_DIR=/home/ubuntu/projects/sffwiki_docker
+SFFWIKI_DIR=/srv/mediawiki
+REFURB_EXTENSION_DIR=/srv/refurb-extension
+PUBLIC_WIKI_URL=https://wiki.example.org/
 SFFWIKI_PROFILE=full
-# Existing production registration is disabled. Change only in an approved rollout.
+# Registration is disabled in this example. Enable it only in an approved rollout.
 AUTO_APPROVAL_ENABLED=false
 COMPOSE_PROJECT_NAME=wiki_ai_extension
 # Independent from the AI Compose project name; match the existing filter stack.

@@ -19,7 +19,7 @@ opensearch_probe() {
   fi | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if isinstance(data,dict) and data.get("status") in {"green","yellow"} and data.get("timed_out") is False else 1)'
 }
 for name in mariadb opensearch sffwiki; do require_container "${name}"; done
-probe "${PUBLIC_WIKI_URL:-https://sffwiki.org/}"
+probe "${PUBLIC_WIKI_URL:-https://wiki.example.org/}"
 opensearch_probe
 if [[ "${SFFWIKI_PROFILE}" == full ]]; then
   require_container ai_extension_redis

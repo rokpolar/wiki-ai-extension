@@ -2,7 +2,7 @@
 
 ChatGPT Web의 최초 OAuth 연결에서 SFFWiki 비밀번호를 확인한 뒤 MediaWiki `rememberMe` 쿠키를 보관한다. 비밀번호는 저장하지 않는다. 로그인 상태와 권한은 기존 위키 API로 확인하며, 승인 취소·다른 계정·연결 해제는 계속 거부한다.
 
-- access token은 1시간, refresh token과 서버 연결 세션은 마지막 갱신 후 30일이다. 만료된 access token은 refresh grant로 교체한다. 수명 자체는 늘리지 않았다.
+- access·refresh token과 서버 연결 세션 수명은 `backend/app/core/config.py` 설정으로 정한다. 만료된 access token은 refresh grant로 교체한다. 수명 자체는 늘리지 않았다.
 - access·refresh·브라우저 재인증은 같은 연결의 최신 위키 쿠키를 참조한다. MediaWiki가 로그인 유지 쿠키로 세션을 복원하면 반환된 쿠키를 Redis에 저장한다. CAS로 동시 응답이 최신 쿠키를 덮어쓰지 못하게 한다. 프로세스 재시작 후에도 Redis의 연결을 재사용한다.
 - refresh 요청의 client·scope·resource와 현재 위키 세션을 확인한 뒤 기존 토큰을 한 번만 소비한다. 잘못된 요청이나 일시적인 검증 실패로 정상 refresh token을 먼저 지우지 않는다. 동시 교환은 한 번만 성공한다.
 - 동일 브라우저에서 같은 OAuth client·callback·이미 승인한 scope로 다시 연결하면 비밀번호를 재입력하지 않는다. 서버 측 연결 ID만 `Secure`·`HttpOnly`·`SameSite=Lax`, `/oauth/` 경로 쿠키로 전달한다. 다른 client/callback, 권한 확대는 자동 승인하지 않는다. 최초 로그인 POST의 Origin·CSRF·PKCE 검사는 유지한다.

@@ -1,12 +1,12 @@
 # Optional dedicated-host reverse proxy example. Set PLUGIN_PUBLIC_URL to
-# https://plugin.sffwiki.org if this host is used instead of sffwiki.org.
+# https://plugin.wiki.example.org if this host is used instead of wiki.example.org.
 # TLS certificate directives are intentionally omitted; reuse the host's existing
 # certificate automation. The MCP service itself only listens on 127.0.0.1:49218.
 # 49216 is already the filter extension on the production host.
 
 server {
     listen 443 ssl http2;
-    server_name plugin.sffwiki.org;
+    server_name plugin.wiki.example.org;
 
     client_max_body_size 20m;
 

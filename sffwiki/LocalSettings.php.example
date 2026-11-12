@@ -32,7 +32,7 @@ $wgMetaNamespace = "Sffwiki";
 $wgScriptPath = "";
 
 ## The protocol and server name to use in fully-qualified URLs
-$wgServer = "https://sffwiki.org";
+$wgServer = "https://wiki.example.org";
 $wgForceHTTPS = true;
 
 ## The URL path to static resources (images, scripts, etc.)

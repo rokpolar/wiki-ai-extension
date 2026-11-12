@@ -12,7 +12,7 @@ from app.core.redaction import fingerprint, mask, redact_text
 from app.mcp_server import request_log
 
 CHATGPT_UA = "Python/3.14 aiohttp/3.13.5"
-PUBLIC_IP = "4.218.24.64"
+PUBLIC_IP = "203.0.113.42"
 
 
 @pytest.fixture

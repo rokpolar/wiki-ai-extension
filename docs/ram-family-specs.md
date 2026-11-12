@@ -1,7 +1,6 @@
-# 메모리 제품군과 SKU 사양
+# Memory families and SKU specifications
 
-메모리 제품군은 숫자 배열로 저장하고, 인포박스에는 `/`로 구분하여 표시한다.
-기존 `fields.capacity`, `fields.speed`의 단일 수치 객체도 계속 받는다.
+Store memory-family values as numeric arrays and display them in the infobox with `/` separators. Existing single-value objects in `fields.capacity` and `fields.speed` remain accepted.
 
 ```json
 {
@@ -16,34 +15,20 @@
 }
 ```
 
-위 값은 형식 설명을 위한 가상 예시다. 주요 사실은 기존처럼 출처를 요구하며,
-SKU별 variant/color/option/hardware_revision과 출처의 적용 범위를 검증한다.
-용량은 키트 전체 GB, 전송률은 MT/s다. MHz를 MT/s로 추정 변환하지 않는다.
-서로 다른 속도에서 타이밍이 다르면 한 SKU의 `timings`에 독립된 목록을 넣지 않는다.
-각 `speed_mts` 배열과 `timings`는 해당 SKU에서 함께 확인된 조합만 기록한다.
+These are synthetic format examples. Major facts still require sources; validate each SKU's variant, color, option, hardware revision and source applicability. Capacity is the whole kit in GB, and transfer rate is MT/s. Do not infer a MHz-to-MT/s conversion. If timings differ by speed, do not put independent lists into one SKU's `timings`. Record only the `speed_mts` and timing combinations verified for that SKU.
 
-정규화 결과는 `용량=16 / 32 GB`, `동작 클럭=4800 / 5600 / 6000 MT/s`와 함께
-`SKU 사양`에 평면 JSON 배열을 생성한다. 원래 Record의 출처 ID는 그대로 보존한다.
-문서 저장·게시 시 SKU 메타데이터가 Record와 다르거나 빠지면 `memory_sku_mismatch`로
-중단한다. 인포박스 요약만으로 임의의 용량×속도 조합을 생성하지 않는다.
+Normalization displays `용량=16 / 32 GB` and `동작 클럭=4800 / 5600 / 6000 MT/s`, and emits a flat JSON array in `SKU 사양`. Preserve the Record's original source IDs. Saving or publishing stops with `memory_sku_mismatch` when SKU metadata differs from or is missing from the Record. Do not invent capacity × speed combinations from infobox summaries.
 
-필터의 활성 소스는 별도 비공개 저장소 [wiki-filter-extension](https://github.com/rokpolar/wiki-filter-extension)에서 관리한다.
-공개 URL은 `/filter-extension/?g=DRAM`이며, 숫자 선택 필터는 각 배열의 실제 값에
-일치하고 복수 사양 필터는 `skus.some(모든 조건 일치)`로 평가한다.
-범위 필터가 저장된 기존 URL도 지원하되 배열의 실제 수치만 평가한다.
-16 GB·6000과 32 GB·5600 두 SKU에서 32 GB·6000을 검색하면 일치하지 않는다.
+The active filter source is maintained in the separate private [wiki-filter-extension](https://github.com/rokpolar/wiki-filter-extension) repository. Its public path remains `/filter-extension/?g=DRAM`. Numeric selection matches actual array values, and multiple specifications must match together in one SKU. Existing URLs containing range filters remain supported, but evaluate actual array values. For SKUs 16 GB/6000 and 32 GB/5600, a query for 32 GB/6000 must not match.
 
-SKU 정보가 없는 기존 문서는 단일값 사양의 조합 또는 하나의 다중값 조건으로 검색할 수
-있다. 여러 조건을 골랐는데 해당 문서가 다중값이고 SKU 조합이 없으면 결과에서 제외한다.
-기존 원문을 덮어쓰거나 목록의 순서로 조합을 추정하지 않는다. `32GB (16GB×2)`는
-산술적으로 일치할 때 총 32 GB로 해석한다. 깨진 JSON이나 잘못된 단위는 조합 근거로 쓰지 않는다.
+A legacy page without SKU data can match a combination of single values or one multi-value constraint. If several constraints are selected and the page has multiple values without SKU combinations, exclude it. Do not overwrite the original text or infer combinations from list positions. Interpret `32GB (16GB×2)` as a 32 GB total only when the arithmetic agrees. Invalid JSON and units are not evidence for a combination.
 
-검사:
+Checks:
 
 ```sh
 python -m pytest -q backend/tests/products/test_memory_specs.py
 
-# 별도 필터 checkout에서 실행
+# Run the following in the separate filter checkout.
 cd ../wiki-filter-extension
 python -m pytest -q backend/tests
 cd frontend
@@ -53,7 +38,4 @@ npm test
 npm run build
 ```
 
-별도 필터 저장소는 빌드 산출물 `backend/static`을 추적한다. 운영 캐시는 v2 키를 사용해
-기존 인덱스와 구분한다. DB 스키마 변경이나 기존 제품 데이터 일괄 변환은 필요 없다.
-위키 틀·대문의 배포 원문은 `sffwiki/pages/`에 있으며, 적용 시 최신 revision과 비교하고
-이전 원문을 백업한다. 개인 초안·승인·게시 원장은 그대로 보존한다.
+The separate filter repository tracks the build output in `backend/static`. Its current cache prefix is `filter:v4`; it keeps older index formats separate. No DB schema change or bulk conversion of product data is required. Wiki template and home-page sources are in `sffwiki/pages/`; before an authorized application, compare the latest revision and back up its text. Private drafts, approvals and publication records remain preserved.

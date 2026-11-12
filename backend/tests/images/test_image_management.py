@@ -11,7 +11,7 @@ from app.images.management import job_detail, list_jobs, pipeline_metrics
 from app.images.sources import ADAPTERS
 from app.images.sources import source_candidates as extract_image_candidates
 from app.storage.pipeline import connect
-from tests.images.test_photo_quality_pipeline import job, licensed_image
+from tests.support.photo_quality_pipeline import job, licensed_image
 
 P = DraftPrincipal("alice", "w", 1, "a")
 

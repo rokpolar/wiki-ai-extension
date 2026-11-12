@@ -12,6 +12,11 @@ from app.integrations import http
 from app.integrations.mediawiki.site import reset_readonly_site
 from app.main import app
 from app.services.auth import require_admin, require_approved_session, require_session
+from tests.support.image_upload_e2e import setup_image_pipeline
+from tests.support.login_security import open_oauth_client
+from tests.support.photo_acquisition import setup_photo_wiki
+from tests.support.plugin import setup_revision_wiki_api
+from tests.support.web_documents import setup_document_wiki
 
 # Celery는 실제 broker/result backend 대신 메모리를 쓴다
 celery_app.conf.update(broker_url="memory://", result_backend="cache+memory://")
@@ -109,3 +114,43 @@ def admin_client():
     _override(ADMIN_SESSION)
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def document_wiki(monkeypatch):
+    return setup_document_wiki(monkeypatch)
+
+
+@pytest.fixture
+def photo_wiki(monkeypatch):
+    return setup_photo_wiki(monkeypatch)
+
+
+@pytest.fixture
+def image_pipeline(monkeypatch):
+    return setup_image_pipeline(monkeypatch)
+
+
+@pytest.fixture
+def revision_wiki_api(monkeypatch):
+    return setup_revision_wiki_api(monkeypatch)
+
+
+@pytest.fixture
+def oauth_client():
+    yield from open_oauth_client()
+
+
+@pytest.fixture
+def wiki(document_wiki):
+    return document_wiki
+
+
+@pytest.fixture
+def pipeline(image_pipeline):
+    return image_pipeline
+
+
+@pytest.fixture
+def fake_wiki_api(revision_wiki_api):
+    return revision_wiki_api

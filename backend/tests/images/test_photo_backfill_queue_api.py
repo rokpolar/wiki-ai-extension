@@ -10,7 +10,7 @@ import app.images.views as photo_views
 from app.dataset import dataset
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.storage.pipeline import connect
-from tests.drafts.test_draft_publication import PRINCIPAL
+from tests.support.draft_publication import PRINCIPAL
 from tests.support.photo_dependencies import patch_photo_dependency
 
 

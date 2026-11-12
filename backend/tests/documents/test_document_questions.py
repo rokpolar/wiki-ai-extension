@@ -14,8 +14,9 @@ from app.documents import pipeline
 from app.documents import store as ledger
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products import page_identity
-from tests.documents.test_web_documents import USER_DATA, wiki  # noqa: F401
-from tests.drafts.test_draft_publication import PRINCIPAL
+from tests.support.draft_publication import PRINCIPAL
+from tests.support.mcp_tools import tool_definition
+from tests.support.web_documents import USER_DATA
 
 TITLE = "Fractal Terra"
 TERRA = dict(category="case", manufacturer="Fractal Design", model="Terra")
@@ -419,6 +420,6 @@ def test_get_document_run_is_a_read_only_tool(monkeypatch, wiki):  # noqa: F811
     ask(wiki)
     mcp = MCPServer("run")
     _deps_mcp_server_tools.register_tools(mcp)
-    tool = mcp._tool_manager._tools["get_document_run"]
+    tool = tool_definition(mcp, "get_document_run")
     assert tool.annotations.read_only_hint is True
     assert tool.fn(run_key="run")["counts"] == {"awaiting_user": 1}

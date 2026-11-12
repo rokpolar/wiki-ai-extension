@@ -12,7 +12,7 @@ from app.drafts import management as draft_management
 from app.drafts import service as drafts
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.projection import PARAMETER
-from tests.documents.test_web_documents import (
+from tests.support.web_documents import (
     CPU,
     CPU_TEXT,
     USER_DATA,
@@ -21,15 +21,14 @@ from tests.documents.test_web_documents import (
     submit,
     validate,
 )
-from tests.documents.test_web_documents import wiki as wiki_fixture
 
 TITLE = "Intel Core i5-12400"
 LEGACY_ID = "cpu:intel:core-i5-12400"
 
 
 @pytest.fixture(name="wiki")
-def identity_wiki(monkeypatch):
-    return wiki_fixture.__wrapped__(monkeypatch)
+def identity_wiki(document_wiki):
+    return document_wiki
 
 
 def existing_page(wiki, *, product_id=LEGACY_ID, identity=None, valid=True):
@@ -65,7 +64,7 @@ def test_existing_identity_survives_validation_save_and_read(wiki, monkeypatch, 
     assert result["outcome"] == "draft_saved" and result["published"] is False
     stored = draft_rows.get_draft(result["draft_id"], "alice")
     assert _projection(stored["wikitext"])["identity"]["product_id"] == product_id
-    from tests.drafts.test_draft_publication import PRINCIPAL
+    from tests.support.draft_publication import PRINCIPAL
 
     detail = draft_management.detail(PRINCIPAL, stored["draft_id"], {})
     assert detail["product_id"] == product_id

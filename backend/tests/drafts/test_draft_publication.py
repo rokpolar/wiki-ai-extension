@@ -18,23 +18,13 @@ from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.linking import stale_status
 from app.publication import approvals as publication_store
 from app.publication import attempts as publication_attempts
-from tests.drafts.test_policy_drafts import _allow_publish, _Ctx, _draft_env, _new_draft, _Wiki
 from tests.publication_helpers import publish_draft
 from tests.storage_fixtures import seed_record
-
-PRINCIPAL = DraftPrincipal("alice", "test-wiki", 1, "test-account")
-
-
-def prepared(monkeypatch):
-    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
-    _draft_env(monkeypatch, wiki)
-    created = _new_draft()
-    return wiki, draft_rows.get_draft(created["draft_id"], "alice")
-
-
-def approved(draft):
-    request = publication_store.issue_request(draft, PRINCIPAL, "web", "test-correlation")
-    return publication_store.decide(request["approval_id"], draft, PRINCIPAL, True)
+from tests.support.draft_publication import PRINCIPAL, approved, prepared
+from tests.support.fake_wiki import (
+    make_drafts_history_recovery_identifies_original_revision_after_later_edit,
+)
+from tests.support.policy_drafts import _allow_publish, _Ctx, _draft_env, _new_draft, _Wiki
 
 
 def test_actual_concurrent_publish_calls_edit_once(monkeypatch):
@@ -216,7 +206,7 @@ def test_permission_error_does_not_become_approval_failure(monkeypatch):
 def test_record_hash_change_during_approval_is_blocked(monkeypatch):
     from copy import deepcopy
 
-    from tests.products.test_record_contract import case_record
+    from tests.support.record_contract import case_record
 
     wiki, draft = prepared(monkeypatch)
     record = case_record()
@@ -265,7 +255,7 @@ def test_record_hash_change_during_approval_is_blocked(monkeypatch):
 
 
 def test_revalidation_keeps_refs_files_categories_and_idempotency(monkeypatch):
-    from tests.drafts.test_draft_listing import copy_draft
+    from tests.support.draft_listing import copy_draft
 
     _, parent = prepared(monkeypatch)
     text = (
@@ -420,18 +410,9 @@ def test_history_recovery_identifies_original_revision_after_later_edit(monkeypa
         "slots": {"main": {"content": "newer text"}},
     }
 
-    class HistoryApi:
-        def __init__(self, **kw):
-            pass
-
-        def get(self, **kw):
-            return {
-                "query": {
-                    "pages": [
-                        {"pageid": 1, "title": draft["page_title"], "revisions": [original, later]}
-                    ]
-                }
-            }
+    HistoryApi = make_drafts_history_recovery_identifies_original_revision_after_later_edit(
+        draft, later, original
+    )
 
     monkeypatch.setattr(revisions, "WikiApi", HistoryApi)
     # Restore the real implementation replaced by the shared older fixture.

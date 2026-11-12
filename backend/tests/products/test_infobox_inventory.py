@@ -7,20 +7,9 @@ import pytest
 from app.cli.infobox_inventory import analyze_page, enumerate_product_pages, scan
 from app.products.contract import example_record
 from app.products.record import normalize_record
+from tests.support.fake_wiki import make_products_infobox_inventory_fakeapi
 
-
-class FakeAPI:
-    def __init__(self, definitions, pages):
-        self.definitions = definitions
-        self.pages = pages
-        self.calls = []
-
-    def transclusions(self, template):
-        return iter(self.definitions.get(template, []))
-
-    def fetch_pages(self, titles):
-        self.calls.append(list(titles))
-        return {title: self.pages[title] for title in titles if title in self.pages}
+FakeAPI = make_products_infobox_inventory_fakeapi()
 
 
 def page(title, text, revision=17, page_id=100):

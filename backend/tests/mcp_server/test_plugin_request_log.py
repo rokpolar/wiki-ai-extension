@@ -168,7 +168,7 @@ def test_login_form_never_logs_the_password(plugin_client, log_path, monkeypatch
         raise ValueError("로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.")
 
     monkeypatch.setattr("app.mcp_server.auth.provider.provider.complete_wiki_login", reject)
-    from tests.mcp_server.test_login_security import oauth_form, oauth_transaction
+    from tests.support.login_security import oauth_form, oauth_transaction
 
     transaction, _ = oauth_transaction(plugin_client)
     form = oauth_form(plugin_client, transaction)
@@ -200,7 +200,7 @@ def test_login_form_never_logs_the_password(plugin_client, log_path, monkeypatch
 def test_login_emit_masks_referer_and_location_secrets(
     plugin_client, log_path, monkeypatch, succeeds
 ):
-    from tests.mcp_server.test_login_security import oauth_form, oauth_transaction
+    from tests.support.login_security import oauth_form, oauth_transaction
 
     transaction, _ = oauth_transaction(plugin_client)
     form = oauth_form(plugin_client, transaction)

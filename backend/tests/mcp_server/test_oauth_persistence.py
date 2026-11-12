@@ -17,9 +17,13 @@ from app.mcp_server.auth.login import LOGIN_PATH, OAUTH_SESSION_COOKIE
 from app.mcp_server.auth.provider import WikiOAuthProvider, _digest, provider
 from app.mcp_server.auth.sessions import WikiSessionRejected
 from app.services import auth
-from tests.drafts.test_policy_drafts import _fn
-from tests.mcp_server.test_login_security import oauth_form, oauth_transaction
-from tests.mcp_server.test_plugin import CLIENT, SCOPES, _groups, _mint_refresh, _stub_tool_auth
+from tests.support.fake_wiki import (
+    make_mcp_server_expired_session_is_renewed_and_shared_after_token_refresh_and_provider_restart,
+    make_mcp_server_profile_uses_stable_account_id_and_official_connection_schema,
+)
+from tests.support.login_security import oauth_form, oauth_transaction
+from tests.support.plugin import CLIENT, SCOPES, _groups, _mint_refresh, _stub_tool_auth
+from tests.support.policy_drafts import _fn
 from tests.support.tool_dependencies import patch_tool_dependency
 
 
@@ -63,20 +67,9 @@ def test_expired_session_is_renewed_and_shared_after_token_refresh_and_provider_
     monkeypatch.setattr(settings, "USER_GROUPS_CACHE_SEC", 0)
     generation = [0]
 
-    class Wiki:
-        def __init__(self, *, cookies, **kwargs):
-            self.current = dict(cookies)
-
-        def userinfo(self, *props):
-            # The old short-lived session is gone; MediaWiki's remember cookie restores it.
-            if self.current.get("UserToken") != "remembered":
-                return {"id": 0, "anon": True}
-            generation[0] += 1
-            self.current["session"] = f"renewed-{generation[0]}"
-            return {"id": 1, "name": "alice", "groups": ["*", "user"]}
-
-        def cookies(self):
-            return self.current
+    Wiki = make_mcp_server_expired_session_is_renewed_and_shared_after_token_refresh_and_provider_restart(
+        generation
+    )
 
     monkeypatch.setattr(auth, "WikiApi", Wiki)
     pair = issue()
@@ -171,12 +164,7 @@ def test_profile_uses_stable_account_id_and_official_connection_schema(monkeypat
     _stub_tool_auth(monkeypatch)
     info = {"id": 123, "name": "alice"}
 
-    class Wiki:
-        def __init__(self, **kwargs):
-            pass
-
-        def userinfo(self):
-            return info
+    Wiki = make_mcp_server_profile_uses_stable_account_id_and_official_connection_schema(info)
 
     patch_tool_dependency(monkeypatch, "WikiApi", Wiki)
     first = _fn("get_connected_profile")().model_dump()

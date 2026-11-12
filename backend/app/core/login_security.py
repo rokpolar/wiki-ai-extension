@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import secrets
+from typing import cast
 from urllib.parse import parse_qsl, urlsplit
 
-from starlette.datastructures import FormData
+from starlette.datastructures import FormData, UploadFile
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response
@@ -47,14 +48,14 @@ def _csrf_key(browser: str, oauth: bool, transaction: str = "") -> str:
 
 def issue_login_csrf(
     request: Request, response: Response, *, oauth: bool = False, transaction: str = ""
-) -> str:
+) -> str | None:
     browser = request.cookies.get(_cookie_name(oauth), "")
     if not browser or len(browser) > 100:
         browser = secrets.token_urlsafe(32)
     client = get_redis()
     key = _csrf_key(browser, oauth, transaction)
     client.set(key, secrets.token_urlsafe(32), nx=True, ex=CSRF_TTL_SEC)
-    token = client.get(key)
+    token = cast(str | bytes | None, client.get(key))
     # GET does not authenticate the browser, and its token must never be cached.
     response.headers.update(LOGIN_RESPONSE_HEADERS)
     response.set_cookie(
@@ -75,10 +76,13 @@ def require_login_csrf(
     request: Request, token: str, *, oauth: bool = False, transaction: str = ""
 ) -> None:
     browser = request.cookies.get(_cookie_name(oauth), "")
-    known = (
-        get_redis().get(_csrf_key(browser, oauth, transaction))
-        if browser and len(browser) <= 100
-        else None
+    known = cast(
+        str | bytes | None,
+        (
+            get_redis().get(_csrf_key(browser, oauth, transaction))
+            if browser and len(browser) <= 100
+            else None
+        ),
     )
     if isinstance(known, bytes):
         known = known.decode()
@@ -118,7 +122,7 @@ async def bounded_login_form(request: Request) -> FormData:
             )
         except (ValueError, UnicodeDecodeError) as exc:
             raise HTTPException(400, "잘못된 로그인 입력입니다.") from exc
-        form = FormData(pairs)
+        form = FormData(cast(list[tuple[str, str | UploadFile]], pairs))
     elif content_type == "multipart/form-data":
         form = await request.form(
             max_files=0, max_fields=LOGIN_MAX_FIELDS, max_part_size=LOGIN_MAX_BODY_BYTES

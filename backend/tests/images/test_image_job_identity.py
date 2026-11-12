@@ -12,8 +12,7 @@ from app.cli import image_job_repair
 from app.documents import pipeline
 from app.integrations.mediawiki.errors import WikiUnavailableError
 from app.integrations.mediawiki.revisions import PageSnapshot
-from tests.documents.test_web_documents import wiki  # noqa: F401
-from tests.drafts.test_draft_publication import PRINCIPAL
+from tests.support.draft_publication import PRINCIPAL
 from tests.support.photo_dependencies import patch_photo_dependency
 
 PSU = dict(category="psu", manufacturer="Be Quiet", model="SFX Power 3 450W")

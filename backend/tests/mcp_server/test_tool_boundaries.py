@@ -12,10 +12,10 @@ from app.images import flow as photo_flow
 from app.products.record import normalize_record
 from app.products.template_map import map_product_to_template
 from tests import contract_snapshots
-from tests.drafts.test_draft_publication import prepared
-from tests.drafts.test_policy_drafts import _Ctx, _fn
-from tests.products.test_record_contract import case_record
 from tests.publication_helpers import publish_draft
+from tests.support.draft_publication import prepared
+from tests.support.policy_drafts import _Ctx, _fn
+from tests.support.record_contract import case_record
 from tests.support.tool_dependencies import patch_tool_dependency
 
 

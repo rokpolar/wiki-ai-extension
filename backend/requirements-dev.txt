@@ -7,3 +7,4 @@ pip-audit==2.10.1
 pytest-cov==7.1.0
 import-linter==2.16
 pre-commit==4.7.0
+mypy==1.19.1

@@ -5,7 +5,6 @@ import base64
 import hashlib
 import json
 import sqlite3
-from pathlib import Path
 from unittest.mock import MagicMock
 from urllib.parse import urljoin
 
@@ -16,14 +15,10 @@ from mcp.server.elicitation import AcceptedElicitation
 from mcp.shared.exceptions import MCPError
 
 import app.images.candidates_store as candidate_store
-import app.images.jobs as photo_jobs
 import app.storage.db as db
 from app.core.config import settings
-from app.core.principal import DraftPrincipal
 from app.images import candidates as images
 from app.images import flow as photo_flow
-from app.images import rights as image_rights
-from app.images.authority import record_review
 from app.integrations import http
 from app.integrations.http import FetchResult
 from app.integrations.mediawiki import uploads
@@ -31,114 +26,20 @@ from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server import context as tools
 from app.mcp_server.main import mcp
-from app.storage.pipeline import connect
 from tests.image_samples import png
-from tests.images.test_plugin_images import _candidate_kwargs, _Ctx, _verified
-from tests.mcp_server.test_plugin import _stub_tool_auth
-from tests.support.photo_dependencies import patch_photo_dependency
+from tests.support.image_rights_upload import (
+    FIXTURES,
+    _cc_kwargs,
+    _edit,
+    _provenance_upload,
+    _register,
+    _source,
+    _upload,
+)
+from tests.support.mcp_tools import tool_definition
+from tests.support.plugin import _stub_tool_auth
+from tests.support.plugin_images import _candidate_kwargs, _Ctx, _verified
 from tests.support.tool_dependencies import patch_tool_dependency
-
-FIXTURES = Path(__file__).parents[1] / "fixtures" / "image_rights"
-
-
-def _cc_kwargs():
-    return {
-        **_candidate_kwargs(),
-        "rights_holder": "TK Lab",
-        "reuse_basis_type": "creative_commons",
-        "license_name": "CC BY 4.0",
-        "license_url": "https://creativecommons.org/licenses/by/4.0/",
-        "attribution_text": "Photo by TK Lab",
-        "reuse_basis": "CC BY 4.0 image-specific grant",
-    }
-
-
-def _source(kwargs, *, statement=None):
-    return (
-        f'<article><img src="{kwargs["image_url"]}"><p>{kwargs["rights_holder"]} '
-        f'{statement or kwargs["license_name"]}</p><a rel="license" href="{kwargs["license_url"]}">'
-        f'{kwargs["license_name"]}</a></article>'
-    )
-
-
-def _register(monkeypatch, kwargs=None, source=None, content=None, product_page=None):
-    kwargs = kwargs or _cc_kwargs()
-    content = content or png(640, 480)
-    monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, content))
-    monkeypatch.setattr(
-        image_rights,
-        "fetch",
-        lambda url, **kw: FetchResult(url, 200, {}, (source or _source(kwargs)).encode()),
-    )
-
-    # The live source keeps naming this exact image's product for the use-time recheck.
-    linked = json.dumps(
-        {"@type": "Product", "model": "T1", "sku": "T1", "image": kwargs["image_url"]}
-    )
-    link = f'<script type="application/ld+json">{linked}</script>'
-    patch_photo_dependency(
-        monkeypatch,
-        "default_html_fetcher",
-        lambda url: {
-            "url": url,
-            "status": 200,
-            "text": product_page or (source or _source(kwargs)) + link,
-        },
-    )
-    with connect() as conn:
-        job_id = photo_jobs._insert_job(
-            conn,
-            account_id="test-account",
-            wiki_id="test-wiki",
-            owner="alice",
-            key="product:" + kwargs["product_id"],
-            product_id=kwargs["product_id"],
-            title="FormD T1",
-            page_id=None,
-            review=0,
-            created_at=1.0,
-        )
-        conn.execute(
-            "UPDATE image_jobs SET selected_json=? WHERE job_id=?",
-            (json.dumps({"identity": {"model": "T1", "model_number": "T1"}}), job_id),
-        )
-
-    def lookup(name):
-        checked = photo_flow.verify_wiki_file(name)
-        content, download = images.fetch_external_image("https://wiki.test/files/" + name)
-        return {
-            "observed_file_status": "verified"
-            if checked["status"] == "verified" and content is not None
-            else "unavailable",
-            "filename": name,
-            "url": "https://wiki.test/files/" + name,
-            "sha256": download.get("sha256"),
-        }
-
-    patch_photo_dependency(monkeypatch, "default_file_lookup", lookup)
-    return images.register_external_candidate(
-        "alice", account_id="test-account", wiki_id="test-wiki", **kwargs
-    )
-
-
-def _upload(candidate, ctx=None):
-    # These tests exercise post-approval byte/provenance failures. Seed a real,
-    # scoped administrator review rather than bypassing the authorization guard.
-    stored = candidate_store.get_image_candidate(candidate["candidate_id"], "alice")
-    if stored and stored.get("rights_status") == "verified":
-        candidate_store.update_image_candidate(candidate["candidate_id"], match_status="verified")
-        record_review(
-            tools.WikiSession(username="alice", wiki_cookies={}, is_admin=True),
-            DraftPrincipal("alice", "test-wiki", 1, "test-account"),
-            candidate["candidate_id"],
-            decision="approved",
-            reason="Test fixture: exact model and published licence inspected",
-        )
-    return asyncio.run(
-        mcp._tool_manager._tools["upload_image_candidate"].fn(
-            candidate_id=candidate["candidate_id"], page_title="T1", ctx=ctx
-        )
-    )
 
 
 @pytest.mark.parametrize(
@@ -323,43 +224,6 @@ def test_captcha_is_not_bypassed(monkeypatch):
     assert fetch.call_count == 1
 
 
-def _provenance_upload(monkeypatch, *, duplicate=False, failure=False):
-    row = _register(monkeypatch)
-    site = MagicMock()
-    site.upload.return_value = (
-        {"result": "Warning", "warnings": {"duplicate": ["Existing.png"]}}
-        if duplicate
-        else {"result": "Success", "filename": "New.png"}
-    )
-    monkeypatch.setattr(uploads, "user_site", lambda _: site)
-    read = MagicMock(return_value=PageSnapshot("File:x", True, 4, "t", "Human description", "u"))
-    monkeypatch.setattr(uploads, "get_page_snapshot", read)
-
-    def edit(title, text, **kw):
-        assert kw["base_revision_id"] == 4
-        if failure:
-            raise ValueError("revision conflict")
-        return PageSnapshot(title, True, 5, "t", text, "u")
-
-    monkeypatch.setattr(uploads, "update_page", edit)
-    payload = {
-        "base64": base64.b64encode(png(640, 480)).decode(),
-        "mime": "image/png",
-        "filename": "T1.png",
-    }
-    result = uploads.upload_representative_image(
-        payload,
-        page_title="T1",
-        task_id="t",
-        wiki_cookies={"s": "private"},
-        wiki_username="alice",
-        provenance=row,
-    )
-    assert "description" in site.upload.call_args.kwargs
-    assert site.upload.call_args.kwargs["ignore"] is False
-    return result, site
-
-
 @pytest.mark.parametrize("duplicate", [False, True])
 def test_upload_and_duplicate_reuse_write_file_description(monkeypatch, duplicate):
     result, site = _provenance_upload(monkeypatch, duplicate=duplicate)
@@ -454,7 +318,7 @@ def test_additive_migration_keeps_old_approvals_unverified():
 def test_rights_information_elicitation_is_optional_and_not_confirmation(monkeypatch):
     _stub_tool_auth(monkeypatch)
     row = _register(monkeypatch, _candidate_kwargs())
-    fn = mcp._tool_manager._tools["review_image_candidate_rights"].fn
+    fn = tool_definition(mcp, "review_image_candidate_rights").fn
     unavailable = asyncio.run(fn(row["candidate_id"], _Ctx(error=MCPError(-32603, "no channel"))))
     assert unavailable["error_code"] == "rights_information_unavailable"
     details = tools.ImageRightsDetails(
@@ -465,33 +329,6 @@ def test_rights_information_elicitation_is_optional_and_not_confirmation(monkeyp
     )
     result = asyncio.run(fn(row["candidate_id"], _Ctx(AcceptedElicitation(data=details))))
     assert result["rights_status"] == "needs_review"
-
-
-def _edit(monkeypatch, *, old_photo="", conflict=False, lose_reference=False):
-    _stub_tool_auth(monkeypatch)
-    _verified(monkeypatch, width=640, height=480)
-    old = "{{Case\n|이름=T1\n|사진=" + old_photo + "\n}}\n== 개요 ==\nT1 제품이다."
-    current = PageSnapshot("T1", True, 2 if conflict else 1, "t", old, "u")
-    states = [current]
-    patch_tool_dependency(monkeypatch, "get_page_snapshot", lambda *a, **kw: states[-1])
-    patch_tool_dependency(monkeypatch, "get_template_data", lambda _: {"params": {"사진": {}}})
-    saved = []
-
-    def update(title, text, **kw):
-        assert kw["base_revision_id"] == 1
-        saved.append(text)
-        states.append(PageSnapshot("T1", True, 3, "t", old if lose_reference else text, "u"))
-        return states[-1]
-
-    patch_tool_dependency(monkeypatch, "update_page", update)
-    result = mcp._tool_manager._tools["update_wiki_page"].fn(
-        page_title="T1",
-        base_revision_id=1,
-        new_wikitext=old,
-        representative_image_filename="Verified.png",
-        template_name="Case",
-    )
-    return result, saved
 
 
 def test_empty_photo_inserted_and_final_reference_verified(monkeypatch):
@@ -526,7 +363,7 @@ def test_update_rejects_direct_photo_url(monkeypatch):
     )
     update = MagicMock()
     patch_tool_dependency(monkeypatch, "update_page", update)
-    result = mcp._tool_manager._tools["update_wiki_page"].fn(
+    result = tool_definition(mcp, "update_wiki_page").fn(
         "T1", 1, "{{Case|사진=https://maker.example/photo}}"
     )
     assert result["saved"] is False
@@ -671,8 +508,6 @@ def test_cc_license_in_outer_footer_container_does_not_verify(monkeypatch):
 
 
 def test_real_tklab_webp_regression_registers_and_uploads_without_elicitation(monkeypatch):
-    import json
-
     metadata = json.loads((FIXTURES / "tklab-m319.json").read_text())
     content = (FIXTURES / "tklab-m319-display.webp").read_bytes()
     assert hashlib.sha256(content).hexdigest() == metadata["sha256"]
@@ -737,7 +572,7 @@ def test_namespaced_template_does_not_bypass_human_photo_preservation(monkeypatc
     patch_tool_dependency(monkeypatch, "get_template_data", lambda _: {"params": {"사진": {}}})
     update = MagicMock()
     patch_tool_dependency(monkeypatch, "update_page", update)
-    result = mcp._tool_manager._tools["update_wiki_page"].fn(
+    result = tool_definition(mcp, "update_wiki_page").fn(
         "T1",
         1,
         "{{틀:Case|사진=}}",
@@ -759,7 +594,7 @@ def test_custom_template_photo_parameter_is_preserved(monkeypatch):
     patch_tool_dependency(monkeypatch, "get_template_data", lambda _: {"params": {"제품사진": {}}})
     update = MagicMock()
     patch_tool_dependency(monkeypatch, "update_page", update)
-    result = mcp._tool_manager._tools["update_wiki_page"].fn(
+    result = tool_definition(mcp, "update_wiki_page").fn(
         "T1",
         1,
         "{{Case|제품사진=}}",

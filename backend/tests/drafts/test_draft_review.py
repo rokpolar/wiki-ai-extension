@@ -15,8 +15,9 @@ from app.integrations.mediawiki.revisions import PageSnapshot
 from app.publication import approvals as publication_store
 from app.publication import attempts as publication_attempts
 from app.services.auth import COOKIE_NAME
-from tests.drafts.test_draft_publication import PRINCIPAL, approved, prepared
 from tests.storage_fixtures import seed_record
+from tests.support.draft_publication import PRINCIPAL, approved, prepared
+from tests.support.fake_wiki import make_drafts_render_uses_authenticated_parse_post_and_wiki_styles
 
 
 @pytest.fixture
@@ -40,19 +41,7 @@ def test_render_uses_authenticated_parse_post_and_wiki_styles(monkeypatch):
     _, draft = prepared(monkeypatch)
     calls = []
 
-    class Api:
-        def __init__(self, *, cookies):
-            assert cookies == {"wiki": "session"}
-
-        def post(self, **params):
-            calls.append(params)
-            return {
-                "parse": {
-                    "text": '<div class="mw-parser-output"><img src="/images/part.png" srcset="/images/part.png 1x, /images/part2.png 2x"><a href="#cite_note-1">[1]</a><a href="/w/index.php?title=Case">Case</a><script>alert(1)</script><img src="javascript:bad" onerror="bad()"><iframe src="/private"></iframe></div>',
-                    "headhtml": '<!doctype html><html><head><link rel="stylesheet" href="/w/load.php?modules=site.styles"><link rel="stylesheet" href="https://evil.test/style.css"><script>private_config()</script></head><body class="skin-vector skin-vector-2022">',
-                    "categorieshtml": '<div id="catlinks">케이스</div>',
-                }
-            }
+    Api = make_drafts_render_uses_authenticated_parse_post_and_wiki_styles(calls)
 
     monkeypatch.setattr(draft_review, "WikiApi", Api)
     result = draft_review.render(draft, {"wiki": "session"}, "수정할 초안")
@@ -229,7 +218,7 @@ def test_preview_failure_is_actionable_and_does_not_change_draft(review, monkeyp
 
 
 def test_edit_preserves_linked_record_sources_and_rejects_record_conflict(review):
-    from tests.products.test_record_contract import case_record
+    from tests.support.record_contract import case_record
 
     client, _, draft, headers = review
     record = case_record()

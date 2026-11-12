@@ -321,7 +321,7 @@ def run_status(principal, run_key):
             ],
         )
     documents = list(newest.values())
-    counts = {}
+    counts: dict[str, int] = {}
     for item in documents:
         counts[item["status"]] = counts.get(item["status"], 0) + 1
     return dict(

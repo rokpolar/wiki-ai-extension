@@ -5,8 +5,8 @@ from app.documents import pipeline as document_pipeline
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.linking import current_infobox
 from app.products.record import infobox_hash, normalize_record
-from tests.drafts.test_policy_drafts import _draft_env, _Wiki
 from tests.storage_fixtures import seed_record
+from tests.support.policy_drafts import _draft_env, _Wiki
 
 BODY = "== 개요 ==\n소형 케이스이다.\n== 상세 ==\n공식 부피는 11.5 L이다.<ref>https://maker.example/sg13</ref>\n== 각주 ==\n<references />"
 

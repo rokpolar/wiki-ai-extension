@@ -5,52 +5,14 @@ import json
 import pytest
 
 import app.images.backfill_apply as photo_backfill_apply
-import app.images.backfill_manifest as photo_backfill_manifest
 import app.images.candidates_store as candidate_store
 from app.cli import photo_backfill as cli
 from app.images.candidates import register_external_candidate
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
-from tests.drafts.test_draft_publication import PRINCIPAL
-from tests.images.test_photo_acquisition import VERIFIED
-
-TEXT = "{{CPU|이름=Intel Core i5-12400|제조사=Intel}}\n== 개요 ==\n설명이다.\n[[분류:CPU]]"
-
-
-def _page(**extra):
-    page = {
-        "page_id": 7,
-        "page_title": "Intel Core i5-12400",
-        "revision_id": 3,
-        "wikitext": TEXT,
-        "body_hash": "hash",
-        "product_id": "cpu:intel:corei512400",
-        "product": {
-            "manufacturer": "Intel",
-            "model": "Core i5-12400",
-            "model_number": "i5-12400",
-        },
-        "observed": {},
-        "owner": PRINCIPAL.username,
-        "account_id": PRINCIPAL.account_id,
-        "wiki_id": PRINCIPAL.wiki_id,
-    }
-    page.update(extra)
-    return page
-
-
-def _manifest(items):
-    return photo_backfill_manifest.canonical_manifest({"items": items})
-
-
-def _item(page_id, title=None):
-    return {
-        "page_id": page_id,
-        "page_title": title or f"Page {page_id}",
-        "latest_revision_id": 3,
-        "body_hash": "hash",
-        "product_id": f"cpu:item:{page_id}",
-    }
+from tests.support.draft_publication import PRINCIPAL
+from tests.support.photo_acquisition import VERIFIED
+from tests.support.photo_backfill_defects import TEXT, _candidate, _item, _manifest, _page
 
 
 def test_new_external_image_uploads_without_a_wiki_filename():
@@ -465,4 +427,73 @@ def test_only_edit_conflicts_are_retried_and_rechecked():
             renderer=lambda text: text,
             uploader=lambda candidate: {"filename": "i5-12400.png"},
             batch=1,
+        )
+
+
+def test_live_reader_uses_the_authenticated_account_for_candidates(monkeypatch):
+    candidate_store.save_image_candidate(_candidate("alice", "https://cdn.example/a.png", "a" * 64))
+    candidate_store.save_image_candidate(_candidate("bob", "https://cdn.example/b.png", "b" * 64))
+    candidate_store.save_image_candidate(
+        {
+            **_candidate("alice", "https://cdn.example/other.png", "d" * 64),
+            "account_id": PRINCIPAL.account_id,
+            "wiki_id": "other-wiki",
+        }
+    )
+    candidate_store.save_image_candidate(
+        {
+            **_candidate("alice", "https://cdn.example/ours.png", "e" * 64),
+            "account_id": PRINCIPAL.account_id,
+            "wiki_id": PRINCIPAL.wiki_id,
+        }
+    )
+    spec = {
+        "identity": {"category": "psu", "manufacturer": "LIAN LI", "model": "SP750"},
+        "sources": [{"url": "https://lian-li.com/sp750"}],
+    }
+    wikitext = "{{PSU|이름=LIAN LI SP750|정규화 사양=<nowiki>" + json.dumps(spec) + "</nowiki>}}"
+    monkeypatch.setattr(
+        "app.integrations.mediawiki.revisions.get_page_snapshot",
+        lambda title, **kwargs: PageSnapshot(
+            title, True, 735, "t", wikitext, "https://wiki.test/x", 404, 0
+        ),
+    )
+    monkeypatch.setattr(cli, "_wiki_session", lambda: ("alice", {"wiki_session": "secret"}))
+    monkeypatch.setattr(
+        "app.integrations.mediawiki.identity.resolve",
+        lambda username, cookies: PRINCIPAL if username == "alice" else None,
+    )
+    context = cli._execution_context()
+    _read_revision, read_latest = cli._live_reader(context)
+    latest = read_latest(404, "LIAN LI SP750")
+    by_sha = {row["sha256"]: row for row in latest["stored_candidates"]}
+    assert set(by_sha) == {"a" * 64, "d" * 64, "e" * 64}
+    assert by_sha["e" * 64]["wiki_scoped"] is True
+    assert by_sha["d" * 64]["wiki_scoped"] is False
+    assert by_sha["a" * 64]["migration_review"] is True
+    assert latest["account_id"] == PRINCIPAL.account_id
+    assert latest["wiki_id"] == PRINCIPAL.wiki_id
+    assert "secret" not in json.dumps(latest)
+
+
+def test_claimed_account_must_match_the_login(monkeypatch, tmp_path):
+    monkeypatch.setattr(cli, "_wiki_session", lambda: ("alice", {"wiki_session": "secret"}))
+    monkeypatch.setattr(
+        "app.integrations.mediawiki.identity.resolve", lambda username, cookies: PRINCIPAL
+    )
+    manifest = tmp_path / "manifest.json"
+    output = tmp_path / "out.json"
+    with pytest.raises(SystemExit, match="account_context_mismatch"):
+        cli.main(
+            [
+                "--revision-range",
+                "1:1",
+                "--dry-run",
+                "--manifest",
+                str(manifest),
+                "--output",
+                str(output),
+                "--account-id",
+                "forged-account",
+            ]
         )

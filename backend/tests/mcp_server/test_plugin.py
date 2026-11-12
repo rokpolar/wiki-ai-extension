@@ -1,9 +1,6 @@
 """ChatGPT MCP 플러그인 — OAuth 세션, 앱 기동, 쓰기 제한."""
 
 import asyncio
-import json
-from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from mcp.server.auth.provider import TokenError
@@ -14,78 +11,23 @@ from app.core.config import settings
 from app.core.errors import ApiError
 from app.mcp_server import context as tools
 from app.mcp_server.auth.provider import _digest, provider
-from app.mcp_server.auth.sessions import WikiSessionRejected
+from tests.support.mcp_tools import tool_definition
+from tests.support.plugin import (
+    CLIENT,
+    SCOPES,
+    _auth_code,
+    _groups,
+    _mcp_headers,
+    _mcp_tools_list,
+    _mint_access,
+    _mint_refresh,
+    _race,
+    _register,
+    _register_request,
+    _store_code,
+    _stub_tool_auth,
+)
 from tests.support.tool_dependencies import patch_tool_dependency
-
-CLIENT = SimpleNamespace(client_id="chatgpt")
-SCOPES = ["wiki:read", "wiki:write"]
-ROOT = Path(__file__).resolve().parents[3]
-
-
-def _groups(monkeypatch, groups: list[str] | None = None, error: ApiError | None = None) -> None:
-    def fetch(username: str, cookies: dict) -> list[str]:
-        if error:
-            raise error
-        return list(groups or ["*", "user"])
-
-    monkeypatch.setattr("app.mcp_server.auth.sessions.fetch_user_groups", fetch)
-
-
-def _mint_access(**overrides):
-    fields = {
-        "client_id": "chatgpt",
-        "scopes": SCOPES,
-        "resource": settings.plugin_resource_url,
-        "subject": "alice",
-        "wiki_cookies": {"session": "abc"},
-    }
-    fields.update(overrides)
-    return provider._mint_access_token(**fields)
-
-
-def _mint_refresh(**overrides):
-    fields = {
-        "client_id": "chatgpt",
-        "scopes": SCOPES,
-        "resource": settings.plugin_resource_url,
-        "subject": "alice",
-        "wiki_cookies": {"session": "abc"},
-    }
-    fields.update(overrides)
-    return provider._mint_refresh_token(**fields)
-
-
-def _stub_tool_auth(
-    monkeypatch, groups: list[str] | None = None, rejected: str | None = None
-) -> None:
-    from mcp.server.auth.provider import AccessToken
-
-    access = AccessToken(
-        token="sff_at_test",
-        client_id="chatgpt",
-        scopes=SCOPES,
-        resource=settings.plugin_resource_url,
-    )
-    patch_tool_dependency(monkeypatch, "get_access_token", lambda: access)
-    monkeypatch.setattr(
-        tools.provider,
-        "wiki_session_for_access_token",
-        lambda token: {"username": "alice", "wiki_cookies": {"session": "abc"}},
-    )
-
-    def live(username: str, cookies: dict):
-        if rejected:
-            raise WikiSessionRejected(rejected)
-        return list(groups or ["*", "user"])
-
-    patch_tool_dependency(monkeypatch, "live_wiki_groups", live)
-    from app.core.principal import DraftPrincipal
-
-    patch_tool_dependency(
-        monkeypatch,
-        "_draft_principal",
-        lambda session: DraftPrincipal(session.username, "test-wiki", 1, "test-account"),
-    )
 
 
 def test_plugin_app_serves_oauth_metadata_and_login():
@@ -184,41 +126,6 @@ def test_pending_account_cannot_use_tools(monkeypatch):
 # ─── 회귀 테스트: 코드 리뷰 보안·무결성 수정 ───────────────────────────────
 
 
-def _auth_code(code_value: str, client_id: str = "chatgpt"):
-    from mcp.server.auth.provider import AuthorizationCode
-    from pydantic import AnyUrl
-
-    return AuthorizationCode(
-        code=code_value,
-        client_id=client_id,
-        scopes=SCOPES,
-        expires_at=9_999_999_999,
-        code_challenge="x",
-        redirect_uri=AnyUrl("https://chatgpt.com/cb"),
-        redirect_uri_provided_explicitly=True,
-        resource=settings.plugin_resource_url,
-        subject="alice",
-    )
-
-
-def _store_code(fake_redis, code_value: str) -> None:
-    fake_redis.setex(
-        keys.plugin_oauth_code(_digest(code_value)),
-        300,
-        json.dumps(
-            {
-                "code": _auth_code(code_value).model_dump(mode="json"),
-                "wiki_username": "alice",
-                "wiki_cookies": {"session": "abc"},
-            }
-        ),
-    )
-
-
-async def _race(coro_factory, count: int = 5):
-    return await asyncio.gather(*(coro_factory() for _ in range(count)), return_exceptions=True)
-
-
 def test_authorization_code_cannot_be_redeemed_twice_concurrently(monkeypatch, fake_redis):
     _groups(monkeypatch)
     _store_code(fake_redis, "sff_code_race")
@@ -251,18 +158,6 @@ def test_refresh_token_of_another_client_is_rejected_without_consuming(monkeypat
     assert fake_redis.get(keys.plugin_oauth_refresh(_digest(token))) is not None
 
 
-def _register(client_id: str = "dcr-client"):
-    from mcp.shared.auth import OAuthClientInformationFull
-
-    info = OAuthClientInformationFull(
-        client_id=client_id,
-        redirect_uris=["https://chatgpt.com/cb"],
-        token_endpoint_auth_method="none",
-    )
-    asyncio.run(provider.register_client(info))
-    return info
-
-
 def test_registered_clients_expire_unless_they_obtain_tokens(monkeypatch, fake_redis):
     _register("unused")
     key = keys.plugin_oauth_client(_digest("unused"))
@@ -275,14 +170,6 @@ def test_registered_clients_expire_unless_they_obtain_tokens(monkeypatch, fake_r
     asyncio.run(provider.exchange_authorization_code(CLIENT, _auth_code("sff_code_keep")))
     assert fake_redis.ttl(keys.plugin_oauth_client(_digest("chatgpt"))) > (
         settings.PLUGIN_REFRESH_TOKEN_TTL_SEC
-    )
-
-
-def _register_request(client, ip: str = "203.0.113.7"):
-    return client.post(
-        "/register",
-        json={"redirect_uris": ["https://chatgpt.com/cb"], "token_endpoint_auth_method": "none"},
-        headers={"X-Real-IP": ip},
     )
 
 
@@ -324,48 +211,6 @@ def test_expired_clients_do_not_count_toward_the_cap(monkeypatch, fake_redis):
     fake_redis.zadd(keys.PLUGIN_OAUTH_CLIENT_INDEX, {"stale": 1})
     with TestClient(app) as client:
         assert _register_request(client).status_code == 201
-
-
-def _mcp_headers(token: str, session_id: str | None = None) -> dict:
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json, text/event-stream",
-        "MCP-Protocol-Version": "2025-06-18",
-    }
-    if session_id:
-        headers["Mcp-Session-Id"] = session_id
-    return headers
-
-
-def _mcp_tools_list(client, token: str):
-    """세션 스트림 모드라 initialize로 세션을 연 뒤에 tools/list를 보낸다."""
-    init = client.post(
-        "/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 0,
-            "method": "initialize",
-            "params": {
-                "protocolVersion": "2025-06-18",
-                "capabilities": {"elicitation": {}},
-                "clientInfo": {"name": "test", "version": "0"},
-            },
-        },
-        headers=_mcp_headers(token),
-    )
-    assert init.status_code == 200, init.text
-    session_id = init.headers.get("mcp-session-id")
-    assert session_id
-    client.post(
-        "/mcp",
-        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
-        headers=_mcp_headers(token, session_id),
-    )
-    return client.post(
-        "/mcp",
-        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
-        headers=_mcp_headers(token, session_id),
-    )
 
 
 def test_tools_list_without_a_session_is_rejected(monkeypatch):
@@ -410,59 +255,6 @@ def test_read_only_token_cannot_use_write_tools(monkeypatch):
     assert tools._session().username == "alice"
     with pytest.raises(PermissionError, match="wiki:write"):
         tools._write_session()
-
-
-class _FakeWikiApi:
-    """mediawiki.revisions가 쓰는 WikiApi 대역 — 편집 요청 파라미터를 기록한다."""
-
-    edits: list[dict] = []
-    revision = 7
-    exists = True
-    error = None
-
-    def __init__(self, **_kwargs):
-        pass
-
-    def token(self, _kind):
-        return "csrf"
-
-    def get(self, **_params):
-        if not type(self).exists:
-            return {"query": {"pages": [{"missing": True}]}}
-        return {
-            "query": {
-                "pages": [
-                    {
-                        "pageid": 1,
-                        "title": "문서",
-                        "revisions": [
-                            {
-                                "revid": _params.get("revids", type(self).revision),
-                                "slots": {"main": {"content": "기존"}},
-                            }
-                        ],
-                    }
-                ]
-            }
-        }
-
-    def post(self, **params):
-        if type(self).error:
-            raise type(self).error
-        type(self).edits.append(params)
-        return {"edit": {"result": "Success", "title": "문서", "newrevid": 11}}
-
-
-@pytest.fixture
-def fake_wiki_api(monkeypatch):
-    from app.integrations.mediawiki import revisions
-
-    _FakeWikiApi.edits = []
-    _FakeWikiApi.revision = 7
-    _FakeWikiApi.exists = True
-    _FakeWikiApi.error = None
-    monkeypatch.setattr(revisions, "WikiApi", _FakeWikiApi)
-    return _FakeWikiApi
 
 
 def test_update_saves_wikitext_verbatim_and_asserts_the_user(fake_wiki_api):
@@ -556,13 +348,13 @@ def test_chatgpt_file_schema_matches_the_server_object():
     """
     from app.mcp_server.main import mcp
 
-    parameters = mcp._tool_manager._tools["create_wiki_page"].parameters
+    parameters = tool_definition(mcp, "create_wiki_page").parameters
     file_schema = parameters["$defs"]["ChatGPTFile"]
     assert file_schema["type"] == "object"
     assert "download_url" in file_schema["properties"]
     assert "file_id" in file_schema["properties"]
     assert "ChatGPTFile" in str(parameters["properties"]["representative_image"])
-    create = mcp._tool_manager._tools["create_wiki_page"].parameters
+    create = tool_definition(mcp, "create_wiki_page").parameters
     assert create["$defs"]["ChatGPTFile"]["type"] == "object"
 
 

@@ -1,7 +1,10 @@
 import pytest
 
-from tests.drafts.test_policy_drafts import _fn
-from tests.mcp_server.test_plugin import _stub_tool_auth
+from tests.support.fake_wiki import (
+    make_mcp_server_connection_aliases_do_not_change_authoritative_account_id,
+)
+from tests.support.plugin import _stub_tool_auth
+from tests.support.policy_drafts import _fn
 from tests.support.tool_dependencies import patch_tool_dependency
 
 
@@ -9,12 +12,7 @@ def test_connection_aliases_do_not_change_authoritative_account_id(monkeypatch):
     _stub_tool_auth(monkeypatch)
     info = {"id": 123, "name": "alice"}
 
-    class Api:
-        def __init__(self, **kwargs):
-            pass
-
-        def userinfo(self):
-            return info
+    Api = make_mcp_server_connection_aliases_do_not_change_authoritative_account_id(info)
 
     patch_tool_dependency(monkeypatch, "WikiApi", Api)
     a = _fn("get_profile")()

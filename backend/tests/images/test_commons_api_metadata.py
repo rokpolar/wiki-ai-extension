@@ -4,7 +4,7 @@ import pytest
 
 from app.images.commons_metadata import inspect_commons
 from app.integrations.http import FetchResult
-from tests.images.test_commons_image_rights import IMAGE, ZERO, record
+from tests.support.commons_image_rights import IMAGE, ZERO, record
 
 
 def payload(**changes):

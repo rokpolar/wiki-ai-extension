@@ -1,8 +1,5 @@
-from copy import deepcopy
-
 import pytest
 
-import app.drafts.store as draft_store
 import app.products.records as record_store
 import app.storage.db as db
 import app.storage.draft_rows as draft_rows
@@ -12,36 +9,12 @@ from app.drafts import management as draft_management
 from app.drafts import status as workflow
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.publication import attempts as publication_attempts
-from tests.drafts.test_draft_publication import PRINCIPAL, approved, prepared
-from tests.products.test_record_contract import case_record
 from tests.publication_helpers import record_publication
 from tests.storage_fixtures import seed_record
-
-
-def copy_draft(draft, *, title, owner="alice", parent="", text=None):
-    row = {
-        key: deepcopy(draft[key])
-        for key in (
-            "page_title",
-            "mode",
-            "template_name",
-            "wikitext",
-            "content_hash",
-            "base_revision_id",
-            "policy_version",
-            "schema_version",
-            "validation",
-            "refs",
-        )
-    }
-    row.update(page_title=title, owner=owner)
-    if text is not None:
-        from app.core.hashing import content_hash
-
-        row.update(wikitext=text, content_hash=content_hash(text))
-    return draft_store.save_draft(
-        row, source_draft_id=parent, expected_content_hash=draft["content_hash"] if parent else ""
-    )
+from tests.support.draft_listing import copy_draft
+from tests.support.draft_publication import PRINCIPAL, approved, prepared
+from tests.support.fake_wiki import make_drafts_list_batches_wiki_titles_and_filters_category
+from tests.support.record_contract import case_record
 
 
 def test_list_keyset_filters_summary_and_account_isolation(monkeypatch):
@@ -247,14 +220,7 @@ def test_list_batches_wiki_titles_and_filters_category(monkeypatch):
         )
     calls = []
 
-    class Api:
-        def __init__(self, **kw):
-            pass
-
-        def get(self, **kw):
-            assert "rvlimit" not in kw, "MediaWiki forbids rvlimit on multi-title queries"
-            calls.append(kw)
-            return {"query": {"pages": [{"title": base["page_title"], "missing": True}]}}
+    Api = make_drafts_list_batches_wiki_titles_and_filters_category(base, calls)
 
     monkeypatch.setattr(draft_listing, "WikiApi", Api)
     listing = draft_listing.list_drafts(PRINCIPAL, {}, category="case")

@@ -1,4 +1,9 @@
 from app.products import search
+from tests.support.fake_wiki import (
+    make_products_capped_title_index_shares_one_refresh_between_threads,
+    make_products_partial_search_retains_candidates_from_successful_pages,
+    make_products_title_index_paginates_and_caches_complete_lookup,
+)
 
 
 def test_existing_titles_survive_empty_index_search_and_eight_other_results(monkeypatch):
@@ -42,18 +47,7 @@ def test_partial_failure_never_returns_no_match(monkeypatch):
 
 
 def test_title_index_paginates_and_caches_complete_lookup(monkeypatch):
-    class Site:
-        def __init__(self):
-            self.calls = []
-
-        def get(self, *args, **kwargs):
-            self.calls.append(kwargs)
-            if "apcontinue" not in kwargs:
-                return {
-                    "query": {"allpages": [{"title": "First"}]},
-                    "continue": {"apcontinue": "Next", "continue": "-||"},
-                }
-            return {"query": {"allpages": [{"title": "Fractal Design Terra"}]}}
+    Site = make_products_title_index_paginates_and_caches_complete_lookup()
 
     site = Site()
     monkeypatch.setattr(search, "readonly_site", lambda: site)
@@ -65,14 +59,7 @@ def test_title_index_paginates_and_caches_complete_lookup(monkeypatch):
 
 
 def test_partial_search_retains_candidates_from_successful_pages(monkeypatch):
-    class Site:
-        def get(self, *args, **kwargs):
-            if "sroffset" in kwargs:
-                raise TimeoutError("search page timed out")
-            return {
-                "query": {"search": [{"title": "Fractal Design Terra"}]},
-                "continue": {"sroffset": 50, "continue": "-||"},
-            }
+    Site = make_products_partial_search_retains_candidates_from_successful_pages()
 
     monkeypatch.setattr(search, "readonly_site", lambda: Site())
     monkeypatch.setattr(search, "product_title_index", lambda: ([], True, None))
@@ -105,20 +92,7 @@ def test_capped_title_index_shares_one_refresh_between_threads(monkeypatch):
 
     entered, release = Event(), Event()
 
-    class Site:
-        calls = 0
-
-        def get(self, *args, **kwargs):
-            self.calls += 1
-            entered.set()
-            assert release.wait(5)
-            offset = kwargs.get("apcontinue", 0)
-            return {
-                "query": {
-                    "allpages": [{"title": f"Product {i}"} for i in range(offset, offset + 500)]
-                },
-                "continue": {"apcontinue": offset + 500},
-            }
+    Site = make_products_capped_title_index_shares_one_refresh_between_threads(entered, release)
 
     site = Site()
     monkeypatch.setattr(search, "readonly_site", lambda: site)

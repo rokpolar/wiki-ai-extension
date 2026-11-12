@@ -8,14 +8,13 @@ import app.storage.db as db
 from app.documents import candidates
 from app.documents import store as ledger
 from app.products.projection import PARAMETER
-from tests.documents.test_web_documents import BODY, USER_DATA, prepare, submit, validate
-from tests.documents.test_web_documents import wiki as web_wiki_fixture
-from tests.drafts.test_draft_publication import PRINCIPAL
+from tests.support.draft_publication import PRINCIPAL
+from tests.support.web_documents import BODY, USER_DATA, prepare, submit, validate
 
 
 @pytest.fixture
-def wiki(monkeypatch):
-    return web_wiki_fixture.__wrapped__(monkeypatch)
+def wiki(document_wiki):
+    return document_wiki
 
 
 def test_general_article_source_conflict_requires_question_before_write(wiki):
@@ -152,7 +151,7 @@ def test_case_parameters_merge_only_within_the_same_configuration(wiki):
     )
     checked = validate(prepare(wiki, title="Example SFF", product=identity), text)
     assert checked["ready"], checked
-    from tests.documents.test_web_documents import _projection
+    from tests.support.web_documents import _projection
 
     scopes = {
         (c["name"], c["condition"]): c["fields"]
@@ -166,7 +165,7 @@ def test_case_parameters_merge_only_within_the_same_configuration(wiki):
 def test_body_edit_retains_existing_version_facts(wiki):
     from app.integrations.mediawiki.revisions import PageSnapshot
     from app.products.record import normalize_record
-    from tests.documents.test_web_documents import CPU, _projection
+    from tests.support.web_documents import CPU, _projection
 
     record = dict(
         CPU,

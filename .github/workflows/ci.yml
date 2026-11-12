@@ -39,6 +39,7 @@ jobs:
       - run: ruff check . ../scripts/regenerate-mcp-contracts.py
       - run: ruff format --check . ../scripts/regenerate-mcp-contracts.py
       - run: lint-imports --no-cache
+      - run: mypy --no-incremental
       - run: pytest -q --cov=app --cov-report=term --cov-report=xml:coverage.xml --cov-report=json:coverage.json
       - name: Upload coverage baseline
         if: always()

@@ -5,28 +5,25 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from mcp.server.elicitation import AcceptedElicitation
 from mcp.shared.exceptions import MCPError
 
-import app.mcp_server.tools.wiki_read as _deps_mcp_server_tools_wiki_read
 import app.storage.draft_rows as draft_rows
-from app.drafts import publish as publication
-from app.drafts import service as drafts
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.mcp_server.main import INSTRUCTIONS, mcp
+from app.mcp_server.main import INSTRUCTIONS
 from app.policy.editorial import RULES, policy_markdown
 from app.policy.validate import validate_draft
-from tests.draft_helpers import save_private_draft
-from tests.mcp_server.test_plugin import _stub_tool_auth
 from tests.publication_helpers import publish_draft
+from tests.support.policy_drafts import (
+    INFOBOX,
+    _allow_publish,
+    _codes,
+    _Ctx,
+    _draft_env,
+    _fn,
+    _new_draft,
+    _Wiki,
+)
 from tests.support.tool_dependencies import patch_tool_dependency
-
-INFOBOX = "{{Case\n|이름=FormD T1 V2.1\n|제조사=FormD\n}}\n"
-
-
-def _codes(result: dict, bucket: str = "errors") -> set[str]:
-    return {item["code"] for item in result[bucket]}
-
 
 # ─── 정책 문서 ─────────────────────────────────────────────────────────────
 
@@ -169,78 +166,6 @@ def test_validation_is_candid_about_unverified_claims():
 
 
 # ─── 초안과 게시 ───────────────────────────────────────────────────────────
-
-
-class _Wiki:
-    def __init__(self, page: PageSnapshot):
-        self.page = page
-        self.saved: list[str] = []
-        self.fail_after_save = False
-
-    def snapshot(self, title, **kw):
-        return self.page
-
-    def create(self, title, wikitext, **kw):
-        self.saved.append(wikitext)
-        self.page = PageSnapshot(title, True, 11, "t", wikitext, "https://wiki.test/x")
-        if self.fail_after_save:
-            raise ConnectionError("response lost")
-        return self.page
-
-
-def _draft_env(monkeypatch, wiki: _Wiki):
-    from app.integrations.mediawiki import revisions
-
-    _stub_tool_auth(monkeypatch)
-    patch_tool_dependency(
-        monkeypatch, "get_template_data", lambda name: {"params": {"이름": {}, "사진": {}}}
-    )
-    from app.drafts import saving
-    from app.products import wiki_inputs
-
-    monkeypatch.setattr(wiki_inputs, "is_template_allowed", lambda name: True)
-    monkeypatch.setattr(
-        saving, "get_template_data", _deps_mcp_server_tools_wiki_read.get_template_data
-    )
-    patch_tool_dependency(monkeypatch, "get_page_snapshot", wiki.snapshot)
-    for module in (drafts, saving):
-        monkeypatch.setattr(module, "get_page_snapshot", wiki.snapshot)
-    monkeypatch.setattr(drafts, "create_page", wiki.create)
-    monkeypatch.setattr(
-        revisions,
-        "find_published_revision",
-        lambda draft, attempt, **kw: wiki.page
-        if wiki.saved and wiki.page.wikitext == draft["wikitext"]
-        else None,
-    )
-
-
-def _fn(name):
-    return mcp._tool_manager._tools[name].fn
-
-
-def _allow_publish():
-    return AcceptedElicitation(data=publication.PublishConsent(decision="publish"))
-
-
-class _Ctx:
-    def __init__(self, result=None, error=None):
-        self.result, self.error = result, error
-
-    async def elicit(self, message, schema):
-        if self.error:
-            raise self.error
-        return self.result
-
-
-def _new_draft():
-    return save_private_draft(
-        page_title="FormD T1 V2.1",
-        mode="new",
-        template_name="Case",
-        fields={"이름": "FormD T1 V2.1"},
-        body_wikitext="== 개요 ==\n2.1판이다. 측판이 바뀌었다.",
-    )
 
 
 def test_publish_requires_matching_hash_and_human_approval(monkeypatch):

@@ -2,7 +2,7 @@
 
 from app.products.contract import example_record, record_schema
 from app.products.record import normalize_record
-from tests.products.test_record_contract import case_record
+from tests.support.record_contract import case_record
 
 
 def test_successful_alternate_official_read_preserves_failed_fetch_metadata():

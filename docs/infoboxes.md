@@ -1,26 +1,26 @@
 # Infobox schemas and normalization
 
-같은 의미의 제품 사양은 서버의 `parse` / `render`를 거쳐 같은 표시 문자열로 맞춘다. 단위 변환이 필요한 값, 조건이 빠진 복합 값, 출처가 붙은 원문은 바꾸지 않고 문제로 남긴다.
+Use the server's `parse` / `render` functions to give equivalent product facts the same display text. Leave values that require unit conversion, compound values with missing conditions and source-bearing raw text unchanged, and report the problem.
 
-내부 저장은 숫자·단위·조건·날짜 정밀도를 나눈 구조화 값이고, 아래 표는 위키에 보이는 형식이다.
+Store numbers, units, conditions and date precision separately. The tables below describe the Wiki display format. Korean template names and parameter keys are the actual interface identifiers and remain unchanged.
 
-사진 칸에는 검증된 위키 파일명만 넣는다. URL이나 `[[파일:]]` 문법은 저장하지 않는다. 이미지의 모델 일치, 라이선스, 출처, 파일 존재 검사는 기존과 같다. 사진이 없으면 다른 모델 사진으로 채우지 않는다.
+A photo field accepts only a verified Wiki filename, without a URL or `[[파일:]]` markup. Keep the existing model-match, license, source and file-existence checks. Do not use another model's image to fill a missing photo.
 
-알 수 없음은 빈 값으로 지우지 않는다. `해당 없음`, `아니요`, `0 mm`는 서로 다른 상태다.
+Do not erase an unknown value into an empty value. `해당 없음` (not applicable), `아니요` (no) and `0 mm` are distinct states.
 
-MHz와 MT/s, GB와 GiB, TB와 TiB, Wh와 mAh는 서로 변환하지 않는다. GPU 보드 전력과 칩 전력, CPU TDP와 PBP/MTP도 같은 값으로 합치지 않는다. PBP/MTP는 기존 `TDP` 칸의 의미를 바꾸지 않기 위해 새 매개변수로 추가하지 않았다.
+Do not convert between MHz and MT/s, GB and GiB, TB and TiB, or Wh and mAh. Keep GPU board power separate from chip power, and CPU TDP separate from PBP/MTP. PBP/MTP are not added as new parameters that would change the meaning of the existing `TDP` field.
 
-날짜 저장은 `YYYY`, `YYYY-MM`, `YYYY-MM-DD`이고 표시는 `2024년`, `2024년 5월`, `2024년 5월 12일`이다. 가격은 금액, 통화, 지역, 시점, 종류를 한 칸에 같이 보여 준다. 예: `1,590,000 KRW (KR, 2024년 5월, 출시가)`.
+Store dates as `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, and display them as `2024년`, `2024년 5월` or `2024년 5월 12일`. Display a price with its amount, currency, region, date and price type, for example `1,590,000 KRW (KR, 2024년 5월, 출시가)`.
 
-SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 않는다. `SKU 사양` JSON이 그 묶음을 유지한다.
+Do not combine SKU capacity and speed values by their positions in separate arrays. The `SKU 사양` JSON preserves each combination.
 
-새 템플릿을 추가할 때는 `backend/app/products/schema.py`의 필드 정의만 늘리면 TemplateData 제안, Page Forms 입력 종류, 파서, 렌더러, 이 문서의 매개변수 목록 검사가 같은 정의를 본다.
+For a new template, add field definitions in `backend/app/products/schema.py`. TemplateData proposals, Page Forms input types, parsing, rendering and this document's parameter-coverage check use the same definitions.
 
-## 템플릿과 매개변수
+## Templates and parameters
 
 ### Case
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 사이즈 | dimensions | mm |
 | 부피 | quantity | L |
@@ -30,17 +30,17 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | PCIe 슬롯 | integer | 슬롯 |
 | 메인보드 호환 | list |  |
 | 파워서플라이 호환 | list |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| CPU 높이 | 식별·파일·복합·생성값 |  |
-| GPU 크기 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| CPU 높이 | identity/file/compound/generated |  |
+| GPU 크기 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### Motherboard
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 소켓 | text |  |
 | 칩셋 | text |  |
@@ -50,14 +50,14 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | M.2 | list |  |
 | 출시일 | date |  |
 | 가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### CPU쿨러
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 냉각 방식 | enum |  |
 | CPU소켓 | list |  |
@@ -69,15 +69,15 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 보증기간 | warranty |  |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### Fan
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 팬 크기 | quantity | mm |
 | 베어링 | text |  |
@@ -91,15 +91,15 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 보증기간 | warranty |  |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### PSU
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 정격 출력 | quantity | W |
 | 폼팩터 | enum |  |
@@ -111,15 +111,15 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 보증기간 | warranty |  |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### GPU
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 칩셋제조사 | enum |  |
 | 칩셋명 | text |  |
@@ -131,17 +131,17 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 권장 파워 | quantity | W |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 크기 | 식별·파일·복합·생성값 |  |
-| 메모리 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 크기 | identity/file/compound/generated |  |
+| 메모리 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### CPU
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 소켓 규격 | text |  |
 | 기본클럭 | quantity | GHz |
@@ -153,16 +153,16 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 메모리 호환 | list |  |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 코어/스레드 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 코어/스레드 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### DRAM
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 메모리 규격 | enum |  |
 | 폼팩터 | text |  |
@@ -174,16 +174,16 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 방열판 | bool |  |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| SKU 사양 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| SKU 사양 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### SSD
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 용량 | quantity | GB |
 | 폼팩터 | text |  |
@@ -196,16 +196,16 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 보증기간 | warranty |  |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 읽기/쓰기 속도 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 읽기/쓰기 속도 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### HDD
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 용량 | quantity | GB |
 | 폼팩터 | text |  |
@@ -218,27 +218,27 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 보증기간 | warranty |  |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### 잡템
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 종류 | text |  |
 | 설명1 | text |  |
 | 설명2 | list |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### Laptop
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 프로세서 | text |  |
 | 메모리 용량 | quantity | GB |
@@ -252,15 +252,15 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 무게 | quantity | kg |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### MiniPC
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 프로세서 | text |  |
 | 메모리 용량 | quantity | GB |
@@ -271,15 +271,15 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 무게 | quantity | kg |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### Monitor
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 화면 크기 | quantity | in |
 | 화면 비율 | text |  |
@@ -296,15 +296,15 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 소비 전력 | quantity | W |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ### TabletPC
 
-| 매개변수 | 자료형 | 단위 |
+| Parameter | Type | Unit |
 |---|---|---|
 | 프로세서 | text |  |
 | 메모리 용량 | quantity | GB |
@@ -324,11 +324,11 @@ SKU의 용량과 속도는 별도 배열의 순서만으로 조합을 만들지 
 | 무게 | quantity | g |
 | 출시일 | date |  |
 | 출시가격 | price |  |
-| 이름 | 식별·파일·복합·생성값 |  |
-| 사진 | 식별·파일·복합·생성값 |  |
-| 제조사 | 식별·파일·복합·생성값 |  |
-| 정규화 사양 | 식별·파일·복합·생성값 |  |
-| 문서 상태 | 식별·파일·복합·생성값 |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
 
 ## Field semantics and formatting
 

@@ -1,7 +1,6 @@
-"""SFFWiki 공개 문서 작성 정책 (단일 버전).
-
-서버 instructions, `get_editorial_policy` 도구, 초안 검증, docs/editorial-policy.md가
-모두 이 모듈에서 나온다. 규칙을 바꾸면 EDITORIAL_POLICY_VERSION을 올린다.
+"""Single-version SFFWiki public article policy. Server instructions, get_editorial_policy,
+draft validation and docs/editorial-policy.md derive from this module. Increment
+EDITORIAL_POLICY_VERSION when rules change.
 """
 
 from __future__ import annotations

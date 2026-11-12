@@ -1,7 +1,6 @@
-"""미디어위키 Action API 저수준 클라이언트 (requests 기반).
-
-인증(clientlogin·userinfo)과 가입 승인(userrights)이 이 클라이언트를 공유한다.
-응답은 formatversion=2로 받아 불리언 필드(anon 등)를 그대로 쓸 수 있게 한다.
+"""Low-level requests client for the MediaWiki Action API, shared by clientlogin/userinfo and
+registration userrights operations. Request formatversion=2 to preserve boolean fields such
+as anon.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ DEFAULT_TIMEOUT_SEC = 15
 
 
 class WikiApi:
-    """api.php 호출 하나하나를 감싼다. 세션 쿠키는 인스턴스의 requests.Session에 쌓인다."""
+    """Wrap api.php calls; accumulate cookies in this instance's requests.Session."""
 
     def __init__(
         self,
@@ -67,7 +66,7 @@ class WikiApi:
         return requests.utils.dict_from_cookiejar(self.session.cookies)
 
     def userinfo(self, *props: str) -> dict:
-        """현재 쿠키의 사용자 정보. 익명이면 anon=True가 들어 있다."""
+        """Return userinfo for current cookies; anonymous users have anon=True."""
         params = {"action": "query", "meta": "userinfo"}
         if props:
             params["uiprop"] = "|".join(props)
@@ -75,7 +74,7 @@ class WikiApi:
 
 
 def is_logged_in(userinfo: dict) -> bool:
-    """userinfo가 로그인한(익명이 아닌) 사용자를 가리키는지 판단한다."""
+    """Determine whether userinfo identifies a logged-in, non-anonymous user."""
     return (
         not userinfo.get("anon") and int(userinfo.get("id") or 0) > 0 and bool(userinfo.get("name"))
     )

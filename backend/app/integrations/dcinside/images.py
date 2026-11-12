@@ -1,4 +1,4 @@
-"""디시 글 이미지 — 실제 이미지 URL 선택과 첨부 파일명 매칭."""
+"""Select real DC image URLs and match attachment filenames."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 from app.integrations.dcinside.models import DcImage
 
 LOADING_MARKERS = ("gallview_loading", "loading_ori.gif", "loading_btntype")
-# 디시 이미지 CDN 호스트 (dcimg1~9.dcinside.co.kr, image.dcinside.com 등)
+# DC image CDN hosts, such as dcimg1 through dcimg9.dcinside.co.kr and image.dcinside.com.
 _IMAGE_HOST_SUFFIXES = (".dcinside.co.kr", ".dcinside.com")
 
 
@@ -17,7 +17,7 @@ def _is_dc_image_host(url: str) -> bool:
 
 
 def resolve_image_url(src: str | None, data_original: str | None) -> str | None:
-    """img 태그 속성에서 디시 CDN의 실제 이미지 URL을 고른다 (로딩 플레이스홀더 제외)."""
+    """Select a real DC CDN image URL from img attributes, excluding loading placeholders."""
     for candidate in (data_original, src):
         if not candidate or any(marker in candidate for marker in LOADING_MARKERS):
             continue
@@ -27,13 +27,13 @@ def resolve_image_url(src: str | None, data_original: str | None) -> str | None:
 
 
 def _image_key(url: str) -> str | None:
-    """이미지·첨부 URL의 no 쿼리 값으로 매칭용 키를 만든다."""
+    """Derive a matching key from the URL's no query parameter."""
     no_values = parse_qs(urlparse(url).query).get("no")
     return no_values[0][:32] if no_values else None
 
 
 def match_attachment_filenames(images: list[DcImage], attachments: list[tuple[str, str]]) -> None:
-    """첨부파일 이름을 이미지 목록의 filename에 채운다 (개수가 같으면 순서대로, 아니면 no 키로)."""
+    """Fill image filenames from attachments by order when counts match, otherwise by no key."""
     if len(attachments) == len(images):
         for image, (_, filename) in zip(images, attachments, strict=True):
             image.filename = filename

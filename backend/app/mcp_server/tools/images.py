@@ -8,6 +8,7 @@ from typing import Literal
 
 import app.images.candidates_store as candidate_store
 from app.core.async_io import run_sync
+from app.core.errors import AppError
 from app.images import flow as photo_flow
 from app.images.candidates import candidate_payload, register_external_candidate
 from app.images.rights import assess_rights
@@ -176,9 +177,9 @@ def register_tools(mcp):
             raise ValueError("이미지 후보를 찾을 수 없습니다.")
         principal = context._draft_principal(session)
         if candidate.get("account_id") and candidate["account_id"] != principal.account_id:
-            raise ValueError("image_job_not_owned")
+            raise AppError("image_job_not_owned")
         if candidate.get("wiki_id") and candidate["wiki_id"] != principal.wiki_id:
-            raise ValueError("image_job_not_owned")
+            raise AppError("image_job_not_owned")
         if candidate.get("acquisition_job_id"):
             from app.images.jobs import require_image_job
 

@@ -1,4 +1,4 @@
-"""미디어위키 연동 — URL, Action API, 문서 조회·저장, 파일 업로드, TemplateData."""
+"""MediaWiki URLs, Action API, article reads/writes, uploads and TemplateData."""
 
 from app.integrations.mediawiki.api import WikiApi, is_logged_in
 from app.integrations.mediawiki.errors import (

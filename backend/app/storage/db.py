@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from app.core.config import settings
+from app.core.errors import AppError
 
 _LOCK = threading.RLock()
 _INITIALIZED = set()
@@ -36,7 +37,7 @@ def open_sqlite(
 ):
     """Open a Row connection without initializing schemas or creating directories."""
     if readonly and mode not in (None, "ro"):
-        raise ValueError("conflicting_sqlite_access_mode")
+        raise AppError("conflicting_sqlite_access_mode")
     mode = "ro" if readonly else mode
     target = Path(path).resolve().as_uri() + "?mode=" + mode if mode else path
     conn = sqlite3.connect(target, uri=bool(mode) or uri, timeout=timeout)

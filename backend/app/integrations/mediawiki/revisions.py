@@ -1,8 +1,6 @@
-"""revision을 확인하며 문서를 읽고 저장한다 (ChatGPT 플러그인용).
-
-`pages.py`의 저장 함수는 제목 충돌 정책과 초안 대체를 쓰는 문서 작업용이다. 여기 함수는
-읽은 revision이 그대로일 때만 저장하고, 연결한 사용자 이름을 assertion으로 붙인다.
-내용은 바꾸지 않고 받은 그대로 저장한다.
+"""Read and save ChatGPT plugin articles with revision checks. Unlike the
+title-conflict/draft-replacement operations in pages.py, save only when the read revision is
+current and assert the connected username. Save the supplied content unchanged.
 """
 
 from __future__ import annotations
@@ -16,7 +14,7 @@ from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.urls import page_url, with_query
 
-# 위키 세션이 만료됐거나 다른 계정으로 바뀌었을 때 MediaWiki가 돌려주는 오류 코드
+# MediaWiki codes for expired sessions or a changed account.
 _ASSERT_FAILURES = frozenset({"assertuserfailed", "assertnameduserfailed"})
 
 
@@ -88,9 +86,8 @@ def _edit(
     failure: str,
     **params,
 ) -> PageSnapshot:
-    """사용자 이름 assertion을 붙여 편집하고 저장된 문서를 다시 읽는다.
-
-    세션이 만료·교체됐으면 익명이나 다른 사람 이름으로 저장하지 않는다.
+    """Edit with a username assertion and reread the saved page. Never save anonymously or as
+    another user after session expiry/replacement.
     """
     api = WikiApi(cookies=wiki_cookies, timeout=20)
     try:
@@ -202,7 +199,7 @@ def create_page(
     wiki_cookies: dict,
     wiki_username: str,
 ) -> PageSnapshot:
-    """새 문서를 만든다. 같은 제목 문서가 이미 있으면 위키가 거부한다(createonly)."""
+    """Create a page with createonly; the Wiki rejects an existing title."""
     if not wikitext.strip():
         raise ValueError("빈 문서는 저장할 수 없습니다.")
     return _edit(
@@ -225,7 +222,7 @@ def update_page(
     wiki_cookies: dict,
     wiki_username: str,
 ) -> PageSnapshot:
-    """문서 전체를 new_wikitext로 바꾼다. 읽은 뒤 다른 편집이 있었으면 저장하지 않는다."""
+    """Replace the whole page with new_wikitext only if no edit occurred since the read."""
     if not new_wikitext.strip():
         raise ValueError("빈 문서로 덮어쓸 수 없습니다.")
     current = get_page_snapshot(page_title, wiki_cookies=wiki_cookies)

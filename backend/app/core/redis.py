@@ -1,7 +1,5 @@
-"""앱 데이터용 Redis 클라이언트.
-
-프로세스마다 커넥션 풀을 하나만 만들어 재사용한다. 모든 모듈은 `get_redis()`로
-클라이언트를 얻고, 키 이름은 `app.core.keys`에서 가져온다.
+"""Shared Redis client for application data. Reuse one connection pool per process through
+get_redis(); obtain key names from app.core.keys.
 """
 
 from __future__ import annotations
@@ -14,7 +12,7 @@ _client: redis.Redis | None = None
 
 
 def get_redis() -> redis.Redis:
-    """문자열 응답(decode_responses=True)으로 설정된 공유 Redis 클라이언트를 반환한다."""
+    """Return the shared Redis client configured with decode_responses=True."""
     global _client
     if _client is None:
         _client = redis.Redis.from_url(
@@ -27,6 +25,6 @@ def get_redis() -> redis.Redis:
 
 
 def reset_redis_client(client: redis.Redis | None = None) -> None:
-    """공유 클라이언트를 교체한다 (테스트·재연결용)."""
+    """Replace the shared client for tests or reconnection."""
     global _client
     _client = client

@@ -1,4 +1,6 @@
-"""플러그인 호출자의 위키 세션 확인 — OAuth 토큰 발급·검증과 도구 실행이 같은 규칙을 쓴다."""
+"""Verify caller Wiki sessions with the same rules for OAuth token issuance, validation and
+tool execution.
+"""
 
 from __future__ import annotations
 
@@ -9,13 +11,12 @@ from app.services.auth import fetch_user_groups, is_approved
 
 
 class WikiSessionRejected(Exception):
-    """위키 세션이 만료됐거나 계정이 더 이상 승인 상태가 아니다."""
+    """The Wiki session expired or the account is no longer approved."""
 
 
 def live_wiki_groups(username: str, cookies: dict) -> list[str] | None:
-    """현재 위키 세션의 그룹을 반환한다.
-
-    위키에 닿지 못하면 None이다. 세션이 만료됐거나 승인되지 않았으면 WikiSessionRejected.
+    """Return current Wiki groups, None if unreachable, or raise WikiSessionRejected for
+    expired/unapproved sessions.
     """
     try:
         groups = fetch_user_groups(username, cookies)
@@ -29,5 +30,5 @@ def live_wiki_groups(username: str, cookies: dict) -> list[str] | None:
 
 
 async def live_wiki_groups_async(username: str, cookies: dict) -> list[str] | None:
-    """위키 HTTP 호출이 이벤트 루프를 막지 않도록 스레드에서 실행한다."""
+    """Run Wiki HTTP calls in a thread without blocking the event loop."""
     return await anyio.to_thread.run_sync(live_wiki_groups, username, cookies)

@@ -1,17 +1,8 @@
-"""구조화 제품 기록의 검증과 인포박스 생성.
-
-입력 기록 모양:
-{
-  "product_id": "case:formd:t1:v2.1", "category": "case", "manufacturer": "FormD",
-  "model": "T1", "variant": null, "hardware_revision": "V2.1", "model_number": null,
-  "aliases": ["폼디 T1"],
-  "fields": {"volume": {"value": 9.95, "unit": "L", "source_ids": ["s1"]}, ...},
-  "configurations": [{"name": "샌드위치", "cpu_cooler_max_height": {...}, ...}],
-  "sources": [{"source_id": "s1", "url": "...", "checked_at": "2026-10-03",
-               "locator": "Specs 표", "applies_to": {"model": "T1", "hardware_revision": "V2.1"},
-               "kind": "official"}]
-}
-주요 사실은 출처 ID가 있어야 한다. 출처의 리비전이 기록과 다르면 합치지 않고 충돌로 낸다.
+"""Validate structured product records and generate infoboxes. A record contains product_id,
+category, manufacturer, model, variant, hardware_revision, model_number, aliases, fields,
+configurations and sources. Facts hold values, units and source_ids. Sources identify URLs,
+checked_at, locators, applicable model/revision and kind. Key facts require source IDs.
+Report source revision conflicts instead of merging them.
 """
 
 from __future__ import annotations
@@ -89,7 +80,7 @@ def _optional_conflict_target(record: dict, conflict: dict):
     return target, key
 
 
-# 하나만으로 모델을 확정할 수 없는 별칭 (여러 제품을 가리킨다)
+# Aliases that can refer to multiple products and cannot establish a model alone.
 AMBIGUOUS_ALIASES = frozenset({"통구리", "폼디", "엣지", "엣지와이파이", "트리니티"})
 
 

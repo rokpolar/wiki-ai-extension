@@ -1,7 +1,5 @@
-"""플러그인이 실제로 로드한 도구와 정책 버전.
-
-GitHub에 커밋이 있다는 사실과 이 프로세스에 로드된 코드는 다를 수 있다.
-build_commit은 배포할 때 PLUGIN_BUILD_COMMIT을 넣지 않으면 unknown이다.
+"""Report tools and policy versions actually loaded in this process. A GitHub commit does not
+prove deployed code. build_commit is unknown unless deployment sets PLUGIN_BUILD_COMMIT.
 """
 
 from __future__ import annotations
@@ -80,7 +78,7 @@ def build_commit() -> str:
 
 
 def tool_schema_version(tool_names: list[str]) -> str:
-    """등록된 도구 이름만으로 만든 짧은 해시. 설명 문장이 바뀌어도 이름은 같다."""
+    """Hash registered tool names only; description changes do not affect this short version."""
     payload = "\n".join(sorted(tool_names)).encode()
     return hashlib.sha256(payload).hexdigest()[:16]
 

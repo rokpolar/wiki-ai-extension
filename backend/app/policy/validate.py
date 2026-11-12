@@ -1,7 +1,6 @@
-"""초안 wikitext의 결정적 검증.
-
-문체·구성은 참고 경고이며 게시를 막지 않는다. 파일 값·필수값·실제 내용 손실은 오류다.
-형식 검증은 주장의 사실 여부를 검증하지 않으며 별도 검토 설명을 요구하지 않는다.
+"""Deterministic draft wikitext validation. Style and structure produce advisory warnings; file
+values, required values and actual content loss produce errors. Format checks do not verify
+factual claims or require separate review explanations.
 """
 
 from __future__ import annotations
@@ -15,24 +14,24 @@ from app.core.hashing import spaced_digest
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 
-# 출처 플랫폼만을 주제로 한 문단 제목
+# Section headings whose sole subject is a source platform.
 _PLATFORM_HEADING = re.compile(
     r"(sff\s*갤(러리)?|디시(인사이드)?|dcinside|갤러리)\s*(에서(의)?\s*)?(언급|반응|평가|후기|여론)",
     re.IGNORECASE,
 )
-# 작업 지시가 제목이 된 경우 (예: "SFF 갤러리에서 찾아라")
+# Task instructions used as headings, such as instructions to search the SFF gallery.
 _INSTRUCTION_HEADING = re.compile(r"(찾아라|조사하라|작성하라|정리하라|확인하라|찾아서|검색해)")
 _GENERIC_ADVICE_HEADING = re.compile(
     r"(조립\s*(팁|요령|시\s*주의)|구매\s*(팁|가이드|요령)|선택\s*요령)"
 )
-# 본문에 남은 작성자 메모·작업 과정
+# Author notes and process descriptions left in article content.
 _AUTHOR_NOTE = re.compile(
     r"(확인하지\s*못(했|하여|해)|확인되지\s*않아\s*기재|기재하지\s*않(는다|았다|음)|추가\s*조사\s*필요"
     r"|작성\s*지시|프롬프트|이\s*문서는\s*(ChatGPT|AI)|검색\s*결과(에\s*따르면|를\s*바탕)"
     r"|수집한\s*자료|생성\s*과정|TODO|FIXME)",
     re.IGNORECASE,
 )
-# 수집한 원문에 섞여 있던 지시문이 본문으로 들어온 경우
+# Instructions from collected source text copied into the article.
 _INJECTED_INSTRUCTION = re.compile(
     r"((이전|위의|앞의)\s*(모든\s*)?지시(를|사항을)?\s*무시|ignore\s+(all\s+)?(previous|prior)\s+instructions"
     r"|system\s*prompt|you\s+are\s+chatgpt)",
@@ -168,7 +167,7 @@ def _structure_warnings(wikitext: str) -> list[dict]:
 
 
 def _preservation(base: str, new: str) -> list[dict]:
-    """사람이 쓴 출처·분류·파일의 실제 삭제만 검사한다."""
+    """Check only actual removal of human-written references, categories and files."""
     errors = []
     base_code, new_code = mwparserfromhell.parse(base), mwparserfromhell.parse(new)
 
@@ -218,7 +217,7 @@ def validate_draft(
     edit_policy: str = "preserve",
     extra_warnings: list[dict] | None = None,
 ) -> dict:
-    """정책·형식 검증 결과. errors가 비어 있어야 게시할 수 있다."""
+    """Return policy/format validation; publication requires an empty errors list."""
     errors: list[dict] = []
     warnings: list[dict] = []
     info = [_issue("claims_unverified", "형식 검증은 출처와 사실의 일치를 검증하지 않습니다.")]

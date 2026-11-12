@@ -1,6 +1,6 @@
-"""재사용 근거를 원본의 이미지별 표시와 대조한다. 출처 표시는 허가를 대체하지 않는다.
-
-모델의 rights_status/confirmed 값은 받지 않는다. 모호한 범위, NC, 공정 이용은 자동 판정하지 않는다.
+"""Check reuse evidence against image-specific source statements; attribution is not
+permission. Do not accept caller rights_status/confirmed verdicts or automatically approve
+ambiguous scope, NC restrictions or fair use.
 """
 
 from __future__ import annotations
@@ -221,9 +221,8 @@ def _shared_grant(block):
 
 
 def evaluate_document(record: dict, soup, source_url: str) -> dict:
-    """이미 받아 둔 문서에서 이미지별 재사용 권리를 판정한다.
-
-    페이지 전체 footer의 라이선스를 특정 사진에 적용하지 않는다.
+    """Evaluate image-specific reuse rights in an already fetched document. Do not apply a
+    page-wide footer license to a particular photo.
     """
     pending = {"rights_status": "needs_review", "rights_evidence": ""}
     kind = record.get("reuse_basis_type", "unknown")
@@ -327,11 +326,10 @@ def evaluate_document(record: dict, soup, source_url: str) -> dict:
 
 
 def assess_rights(record: dict) -> dict:
-    """원본 페이지의 작은 이미지별 블록에서 라이선스/권리자를 확인한다.
-
-    페이지 전체의 footer 라이선스를 제3자 사진에 적용하지 않는다.
-    제조사/별도 허가는 이미지별 명시적 위키 재배포 문구가 필요하다.
-    user_owned는 외부 URL의 모델 주장만으로 확인하지 않는다.
+    """Check license/rights-holder evidence in a small image-specific source block. Do not
+    apply footer licenses to third-party photos. Manufacturer or separate permission needs
+    explicit Wiki redistribution terms for that image. A caller assertion about an external
+    URL does not establish user ownership.
     """
     pending = {"rights_status": "needs_review", "rights_evidence": ""}
     kind = record.get("reuse_basis_type", "unknown")

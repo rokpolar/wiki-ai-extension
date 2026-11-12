@@ -15,6 +15,7 @@ import app.images.sources as _image_sources
 import app.images.upload as _image_upload
 import app.images.views as _image_views
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
@@ -85,7 +86,7 @@ def _schedule(reason, attempts, now):
 def open_for_document(principal, snapshot, product):
     product = product or {}
     if not isinstance(product, dict):
-        raise ValueError("invalid_product_identity")
+        raise AppError("invalid_product_identity")
 
     product = dict(product)
     if not product.get("product_id"):
@@ -170,7 +171,7 @@ def open_for_document(principal, snapshot, product):
             and row["product_id"]
             and not identity_aliases.same_product(conn, owner, row["product_id"], product_id)
         ):
-            raise ValueError("image_product_identity_conflict")
+            raise AppError("image_product_identity_conflict")
         if product_id and not row["product_id"]:
             conn.execute("UPDATE image_jobs SET product_id=? WHERE job_id=?", (product_id, jid))
             row = _image_jobs._job(conn, jid)

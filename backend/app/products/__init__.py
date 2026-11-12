@@ -1,1 +1,1 @@
-"""제품명 정규화, 기존 문서 대조, 틀 필드 매핑."""
+"""Product name normalization, existing page matching and template field mapping."""

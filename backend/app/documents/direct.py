@@ -54,7 +54,7 @@ async def create_direct_page(
     if not pre_validation["ok"]:
         return {"saved": False, "page_title": title, "validation": pre_validation}
 
-    # 업로드 전에 실패할 수 있는 검사를 먼저 끝낸다 — 문서가 이미 있으면 파일을 하나도 올리지 않는다.
+    # Finish checks that can fail before upload; an existing page must not cause any file uploads.
     if (await run_sync(read_page, title, wiki_cookies=session.wiki_cookies)).exists:
         raise ToolError(
             f"문서 '{title}'가 이미 있습니다. 기존 문서는 get_wiki_page와 "
@@ -185,7 +185,7 @@ async def create_direct_page(
             wiki_username=session.username,
         )
     except Exception as exc:
-        # 파일 업로드와 문서 저장은 한 트랜잭션이 아니다. 파일은 지우지 않고 기록만 남긴다.
+        # File upload and article save are not one transaction. Retain files and record failures.
         if uploaded_files:
             await run_sync(
                 candidate_store.record_orphan_upload,

@@ -1,4 +1,4 @@
-"""TemplateData 조회 — 틀 파라미터 정의를 내부 형식으로 정리하고 Redis에 잠시 캐시한다."""
+"""Fetch TemplateData, normalize parameter definitions and cache them briefly in Redis."""
 
 from __future__ import annotations
 
@@ -14,13 +14,13 @@ from app.integrations.mediawiki.site import readonly_site
 
 logger = logging.getLogger(__name__)
 
-# templatedata API가 한 번에 받는 최대 제목 수
+# Maximum number of titles in one TemplateData request.
 _BATCH_SIZE = 50
-# 캐시에 "TemplateData 없음"을 기록하는 표식
+# Cache marker for absent TemplateData.
 
 
 def strip_template_namespace(title: str) -> str:
-    """'틀:인물정보' / 'Template:인물정보' → '인물정보'"""
+    """Remove the localized or English template namespace prefix."""
     return title.split(":", 1)[1] if ":" in title else title
 
 
@@ -31,7 +31,9 @@ def _template_title(template_name: str) -> str:
 
 
 def _localize(value) -> str:
-    """TemplateData 다국어 객체({ko: ..., en: ...}) 또는 문자열을 단일 문자열로 정리한다."""
+    """Normalize a multilingual TemplateData object ({ko: ..., en: ...}) or string to one
+    string.
+    """
     if isinstance(value, str):
         return value
     if isinstance(value, dict):
@@ -43,7 +45,7 @@ def _localize(value) -> str:
 
 
 def _normalize(page_data: dict) -> dict | None:
-    """templatedata API의 페이지 항목을 {description, params, param_order}로 정리한다."""
+    """Normalize an API page entry to {description, params, param_order}."""
     if page_data.get("missing"):
         return None
     raw_params = page_data.get("params") or {}
@@ -76,7 +78,7 @@ def _fetch_batch(names: list[str]) -> dict[str, dict | None]:
         redirects=1,
         includeMissingTitles=1,
     )
-    # 리다이렉트·정규화된 제목을 원래 요청한 이름으로 되돌린다
+    # Map redirected/normalized titles back to requested names.
     renamed: dict[str, str] = {}
     for mapping in (result.get("normalized") or []) + (result.get("redirects") or []):
         renamed[mapping["to"]] = renamed.get(mapping["from"], mapping["from"])
@@ -90,7 +92,7 @@ def _fetch_batch(names: list[str]) -> dict[str, dict | None]:
 
 
 def get_templates_data(names: list[str]) -> dict[str, dict | None]:
-    """여러 틀의 TemplateData를 한꺼번에 조회한다 (캐시 우선, 없는 것만 묶어서 요청)."""
+    """Fetch TemplateData in batches; use cached entries and request only missing ones."""
     client = get_redis()
     ttl = settings.TEMPLATEDATA_CACHE_SEC
     unique = list(dict.fromkeys(n for n in names if n))
@@ -101,7 +103,7 @@ def get_templates_data(names: list[str]) -> dict[str, dict | None]:
         try:
             cached = client.mget([keys.templatedata(name) for name in unique])
         except redis.RedisError as exc:
-            # 캐시를 못 쓰면 위키에서 바로 받는다 (Redis 없이 도는 도구 스크립트 포함)
+            # Fetch directly from the Wiki if Redis is unavailable, including standalone scripts.
             logger.warning("TemplateData 캐시 조회 실패: %s", exc)
             ttl = 0
     missing = []
@@ -129,14 +131,14 @@ def get_templates_data(names: list[str]) -> dict[str, dict | None]:
 
 
 def get_template_data(template_name: str) -> dict | None:
-    """틀 하나의 TemplateData. 없거나 조회에 실패하면 None."""
+    """Return one template's TemplateData, or None when absent or unavailable."""
     if not template_name:
         return None
     return get_templates_data([template_name]).get(template_name)
 
 
 def list_template_names(limit: int = 500) -> list[str]:
-    """틀 네임스페이스(10)의 리다이렉트가 아닌 틀 이름 목록."""
+    """List non-redirect template names in namespace 10."""
     site = readonly_site()
     names: list[str] = []
     apcontinue: str | None = None

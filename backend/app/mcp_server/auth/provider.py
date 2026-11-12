@@ -65,7 +65,7 @@ def _get(key: str) -> dict | None:
 
 
 def _take(key: str) -> dict | None:
-    """GETDEL로 읽으면서 지운다 — 같은 값으로 동시에 요청해도 하나만 성공한다 (RFC 6749 §4.1.2)."""
+    """Consume with GETDEL so only one concurrent request succeeds (RFC 6749 section 4.1.2)."""
     return _load(get_redis().getdel(key))
 
 
@@ -74,7 +74,7 @@ def _same_resource(resource: str | None) -> bool:
 
 
 async def _require_live_session(username: str, cookies: dict) -> None:
-    """위키 세션이 만료됐거나 승인이 취소됐으면 토큰을 내주지 않는다 (위키 장애면 통과)."""
+    """Refuse tokens for expired/revoked Wiki sessions; allow a Wiki outage."""
     try:
         await live_wiki_groups_async(username, cookies)
     except WikiSessionRejected as exc:
@@ -86,7 +86,7 @@ class WikiOAuthProvider(
 ):
     """Redis-backed OAuth provider that binds OAuth tokens to a wiki session."""
 
-    # ─── 클라이언트 ─────────────────────────────────────────────────────
+    # Clients.
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
         raw = await run_sync(get_redis().get, keys.plugin_oauth_client(_digest(client_id)))
@@ -100,8 +100,8 @@ class WikiOAuthProvider(
         await run_sync(self._register_client, client_info)
 
     def _register_client(self, client_info: OAuthClientInformationFull) -> None:
-        # 인증 없이 누구나 부를 수 있다 — IP 빈도·전체 개수는 RegistrationLimitMiddleware가 막고,
-        # 여기서는 토큰을 받지 않은 클라이언트가 PLUGIN_UNUSED_CLIENT_TTL_SEC 뒤 사라지게 한다.
+        # Public registration is bounded by IP rate and total count in RegistrationLimitMiddleware;
+        # expire clients without issued tokens after PLUGIN_UNUSED_CLIENT_TTL_SEC here.
         if not client_info.client_id:
             raise ValueError("OAuth client_id is required")
         client_hash = _digest(client_info.client_id)
@@ -112,7 +112,7 @@ class WikiOAuthProvider(
         pipe.execute()
 
     def _keep_client(self, client_id: str | None) -> None:
-        """토큰을 발급받은 클라이언트는 refresh token보다 오래 남긴다."""
+        """Retain clients that received tokens longer than their refresh-token lifetime."""
         if not client_id:
             return
         client_hash = _digest(client_id)
@@ -121,7 +121,7 @@ class WikiOAuthProvider(
         if client.expire(keys.plugin_oauth_client(client_hash), ttl):
             client.zadd(keys.PLUGIN_OAUTH_CLIENT_INDEX, {client_hash: _now() + ttl})
 
-    # ─── 인가 요청 → 위키 로그인 → authorization code ─────────────────────
+    # Authorization request, Wiki login and authorization code.
 
     async def authorize(
         self, client: OAuthClientInformationFull, params: AuthorizationParams
@@ -190,7 +190,7 @@ class WikiOAuthProvider(
         )
 
     def complete_wiki_login(self, transaction: str, username: str, password: str) -> str:
-        """위키 로그인에 성공하면 authorization code를 만들고 ChatGPT로 돌아갈 주소를 반환한다."""
+        """Create an authorization code after Wiki login and return the ChatGPT redirect URL."""
         tx_key = keys.plugin_oauth_transaction(_digest(transaction))
         if not _get(tx_key):
             raise ValueError(LOGIN_EXPIRED_MESSAGE)
@@ -241,8 +241,8 @@ class WikiOAuthProvider(
         return payload.get("wiki_session_id") if payload else None
 
     def _complete_login(self, transaction: str, username: str, session_id: str) -> str:
-        # 비밀번호를 틀리면 같은 화면에서 다시 시도할 수 있게, 로그인이 성공한 뒤에 소비한다.
-        # 동시에 두 번 성공해도 authorization code는 하나만 만들어진다.
+        # Consume only after successful login so users can retry a wrong password on the same screen.
+        # Even concurrent successful logins must create only one authorization code.
         payload = _take(keys.plugin_oauth_transaction(_digest(transaction)))
         if not payload:
             raise ValueError(LOGIN_EXPIRED_MESSAGE)
@@ -285,7 +285,7 @@ class WikiOAuthProvider(
             return None
         return code
 
-    # ─── 토큰 발급 ─────────────────────────────────────────────────────
+    # Token issuance.
 
     def _mint_access_token(
         self,
@@ -367,7 +367,7 @@ class WikiOAuthProvider(
         wiki_cookies: dict,
         wiki_session_id: str = "",
     ) -> OAuthToken:
-        """같은 위키 세션에 묶인 access/refresh 토큰 쌍을 발급한다."""
+        """Issue an access/refresh token pair bound to the same Wiki session."""
         self._keep_client(client_id)
         if wiki_session_id:
             oauth_sessions.extend(wiki_session_id)
@@ -493,7 +493,7 @@ class WikiOAuthProvider(
             )
         )
 
-    # ─── 토큰 검증·폐기 ─────────────────────────────────────────────────
+    # Token validation and revocation.
 
     async def load_access_token(self, token: str) -> AccessToken | None:
         key = keys.plugin_oauth_access(_digest(token))

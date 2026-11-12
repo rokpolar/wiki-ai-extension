@@ -1,4 +1,4 @@
-"""위키 URL 조립 — 서버용 API URL과 브라우저용 문서·편집 URL."""
+"""Build server API URLs and browser page/edit URLs."""
 
 from __future__ import annotations
 
@@ -15,22 +15,20 @@ def _site() -> ParseResult:
 
 
 def script_path(parsed: ParseResult) -> str:
-    """mwclient가 요구하는, 슬래시로 끝나는 스크립트 경로."""
+    """Return the slash-terminated script path required by mwclient."""
     path = parsed.path or "/"
     return path if path.endswith("/") else path + "/"
 
 
 def site_parts() -> tuple[str, str, str]:
-    """서버가 접속할 (scheme, host, script path)."""
+    """Return the server connection's (scheme, host, script path)."""
     parsed = _site()
     return parsed.scheme or "https", parsed.netloc, script_path(parsed)
 
 
 def api_url() -> str:
-    """서버가 호출할 api.php URL.
-
-    위키가 $wgForceHTTPS=true 이면 HTTP 내부 URL로 받은 CSRF 토큰이 무효(badtoken)가 되므로,
-    MW_SITE_URL이 http이고 MW_PUBLIC_URL이 https이면 공개 HTTPS URL을 사용한다.
+    """Build the api.php URL. If MW_SITE_URL is HTTP and MW_PUBLIC_URL is HTTPS, use the public
+    HTTPS URL: with $wgForceHTTPS, CSRF tokens from internal HTTP can fail as badtoken.
     """
     site = _site()
     public = settings.MW_PUBLIC_URL.strip()
@@ -47,7 +45,7 @@ def _public_parts() -> tuple[str, str, str]:
 
 
 def page_url(title: str) -> str:
-    """브라우저에서 열 문서 보기 URL."""
+    """Return the browser-facing page URL."""
     scheme, host, path = _public_parts()
     return f"{scheme}://{host}{path}index.php/{quote(title.replace(' ', '_'), safe=':')}"
 
@@ -60,5 +58,5 @@ def with_query(url: str, **parameters) -> str:
 
 
 def edit_url(title: str) -> str:
-    """브라우저에서 열 편집 화면 URL."""
+    """Return the browser-facing edit URL."""
     return with_query(page_url(title), action="edit")

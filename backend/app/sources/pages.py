@@ -19,9 +19,8 @@ def fetch_page_text(url: str, max_chars: int = 30000) -> dict:
 
 
 def _fetch_page_text(url: str, max_chars: int = 30000) -> dict:
-    """공개 웹 페이지를 받아 읽을 수 있는 텍스트를 반환한다.
-
-    원격 차단·타임아웃·DNS 실패는 예외 대신 success=false 결과로 돌려 호출자가 배치를 계속하게 한다.
+    """Fetch readable text from a public page. Return success=false for remote blocking,
+    timeouts or DNS failures so callers can continue a batch.
     """
     try:
         target = source_url(url)

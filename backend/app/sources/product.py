@@ -1,7 +1,6 @@
-"""제품 페이지에서 확인된 값만 구조화한다.
-
-사이트별 추출기는 `extract_html`로 추가한다. 모르는 사이트는 generic으로 떨어진다.
-추출에 실패해도 예외를 내지 않고 빈 값과 warnings로 남긴다. 없는 값은 채우지 않는다.
+"""Structure only confirmed product-page values. Add site-specific extractors through
+extract_html; unknown sites use generic extraction. Return empty values and warnings on
+extraction failure. Never fill missing facts.
 """
 
 from __future__ import annotations
@@ -33,7 +32,7 @@ def _label_key(label: str) -> str:
     return re.sub(r"\s+", "", (label or "").casefold())
 
 
-# 다나와 스펙 표의 항목명. 부분 일치가 아니라 정규화한 라벨이 같을 때만 넣는다.
+# Match normalized Danawa specification labels exactly, not by substring.
 _DANAWA_LABELS = {
     _label_key(label): key
     for label, key in {
@@ -111,7 +110,7 @@ def _text(node) -> str:
 
 
 def _assign_spec(product: dict, key: str, value: str) -> None:
-    """확인된 문자열만 넣는다. 이미 값이 있으면 덮어쓰지 않는다."""
+    """Set only confirmed strings; do not overwrite an existing value."""
     value = re.sub(r"\s+", " ", value).strip()
     if not value:
         return
@@ -139,7 +138,7 @@ def _finish_memory(product: dict) -> None:
 
 
 def _category_from_text(*chunks: str) -> str | None:
-    """스펙에 적힌 칩셋·분류 문구로만 GPU 여부를 정한다."""
+    """Identify GPUs only from chipset/category terms in specifications."""
     text = " ".join(chunks).casefold()
     if any(
         word in text
@@ -175,7 +174,7 @@ def _clean_text(product: dict, rows: list[tuple[str, str]]) -> str:
 
 
 def extract_danawa(html: str, url: str) -> dict:
-    """다나와 상품 정보 페이지. 스펙 표에 있는 라벨만 읽는다."""
+    """Read only labeled rows in the Danawa product specification table."""
     soup = BeautifulSoup(html, "html.parser")
     product = _blank_product(url, "danawa")
     title = (
@@ -211,7 +210,7 @@ def extract_danawa(html: str, url: str) -> dict:
 
 
 def extract_generic(html: str, url: str, readable=None) -> dict:
-    """JSON-LD Product와 스펙성 표만 읽는다. 페이지 전체 문장은 넣지 않는다."""
+    """Read JSON-LD Product and specification tables, not arbitrary page sentences."""
     soup = BeautifulSoup(html, "html.parser")
     product = _blank_product(url, _site_name(url))
     og = soup.find("meta", property="og:title")
@@ -334,7 +333,7 @@ def fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
 
 
 def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
-    """URL에서 제품 정보를 뽑는다. 원격 오류는 예외 대신 success=false."""
+    """Extract product information from a URL; return success=false for remote failures."""
     try:
         target = source_url(url)
     except ValueError as exc:

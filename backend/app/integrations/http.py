@@ -1,13 +1,9 @@
-"""외부 HTTP 요청 공통 계층 — User-Agent, 타임아웃, 응답 크기 제한, SSRF 방어.
-
-외부(사용자·검색 결과·게시글 HTML)에서 온 URL은 반드시 `fetch()`로 가져온다.
-- http/https만 허용하고, 호스트가 가리키는 모든 IP가 공인 주소인지 확인한다.
-- 소켓은 연결 직전에 다시 해석·검증한 IP로만 연다. 검증과 연결 사이에 DNS 응답이
-  바뀌어도(DNS rebinding) 내부 주소로 연결되지 않는다. Host 헤더·TLS SNI·인증서 검증은
-  원래 호스트 이름을 그대로 쓴다.
-- 환경 변수 프록시는 쓰지 않는다 (프록시가 대신 이름을 해석하면 위 검증이 무의미해진다).
-- 리다이렉트는 직접 따라가며 매 단계 URL을 다시 검증한다.
-- 본문은 스트리밍으로 읽으며 max_bytes를 넘으면 중단한다.
+"""Shared external HTTP requests with User-Agent, timeout, response-size limits and SSRF
+protection. Fetch all user/search/post URLs through fetch(). Allow only HTTP(S) hosts whose
+resolved addresses are all public. Resolve and validate again immediately before connecting,
+then pin the socket to that validated address to prevent DNS rebinding. Preserve the
+original Host header, TLS SNI and certificate hostname checks. Disable environment proxies.
+Follow redirects explicitly and validate each target. Stream the body and stop at max_bytes.
 """
 
 from __future__ import annotations
@@ -32,7 +28,7 @@ _CHUNK_SIZE = 64 * 1024
 
 
 class FetchError(Exception):
-    """외부 URL 요청 실패. code는 호출부가 사용자 메시지·재시도 판단에 쓴다."""
+    """External URL failure; callers use code to select user messages and retry policy."""
 
     def __init__(self, code: str, message: str, *, status: int | None = None):
         super().__init__(message)
@@ -61,9 +57,8 @@ class FetchResult:
 
 
 def build_session(headers: dict[str, str] | None = None) -> requests.Session:
-    """공통 User-Agent를 단 requests 세션을 만든다.
-
-    위키 API처럼 설정으로 정해진 신뢰 호스트 전용이다. 외부 URL은 `build_public_session()`을 쓴다.
+    """Build a session with the shared User-Agent for configured trusted hosts such as the Wiki
+    API. Use build_public_session() for external URLs.
     """
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT
@@ -73,7 +68,7 @@ def build_session(headers: dict[str, str] | None = None) -> requests.Session:
 
 
 def resolve_host(host: str) -> list[str]:
-    """호스트 이름을 IP 주소 목록으로 해석한다 (테스트에서 교체 가능)."""
+    """Resolve a hostname to IP addresses; replaceable in tests."""
     infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     return sorted({info[4][0] for info in infos})
 
@@ -86,7 +81,7 @@ def _is_public_ip(value: str) -> bool:
 
 
 def public_addresses(host: str) -> list[str]:
-    """호스트를 해석해 IP 목록을 반환한다. 하나라도 공인 주소가 아니면 FetchError."""
+    """Resolve a hostname; raise FetchError if any address is not public."""
     try:
         addresses = resolve_host(host)
     except (OSError, UnicodeError) as exc:
@@ -101,7 +96,7 @@ def public_addresses(host: str) -> list[str]:
 
 
 def validate_public_url(url: str) -> None:
-    """외부 요청을 보내도 되는 공인 http(s) URL인지 확인한다. 아니면 FetchError."""
+    """Validate a public HTTP(S) URL for external fetching; otherwise raise FetchError."""
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise FetchError("URL_NOT_ALLOWED", f"http/https URL만 허용됩니다: {url}")
@@ -116,11 +111,10 @@ def validate_public_url(url: str) -> None:
 
 
 class _PinnedConnectionMixin:
-    """소켓을 열기 직전에 호스트를 다시 해석·검증하고, 검증한 IP로만 연결한다.
-
-    `self.host`(원래 호스트 이름)는 바꾸지 않으므로 Host 헤더·SNI·인증서 호스트 검증은
-    그대로 원래 이름으로 이뤄진다. 검증과 연결이 같은 해석 결과를 쓰므로 DNS rebinding으로
-    내부 주소에 연결될 수 없다.
+    """Resolve and validate immediately before socket creation, then connect only to validated
+    IPs. Keep self.host unchanged for Host, SNI and certificate checks. Validation and
+    connection use the same resolution result to prevent DNS rebinding into private
+    addresses.
     """
 
     def _new_conn(self) -> socket.socket:
@@ -165,7 +159,7 @@ class _PinnedHTTPSConnectionPool(HTTPSConnectionPool):
 
 
 class PublicHTTPAdapter(requests.adapters.HTTPAdapter):
-    """연결마다 목적지 IP를 공인 주소로 검증·고정하는 어댑터. 프록시는 허용하지 않는다."""
+    """Validate and pin each connection to public destination IPs; reject proxies."""
 
     def init_poolmanager(self, *args, **kwargs) -> None:
         super().init_poolmanager(*args, **kwargs)
@@ -179,7 +173,7 @@ class PublicHTTPAdapter(requests.adapters.HTTPAdapter):
 
 
 def _harden_session(session: requests.Session) -> requests.Session:
-    """외부 URL용으로 세션에 IP 고정 어댑터를 달고 환경 변수 프록시를 끈다."""
+    """Install the IP-pinning adapter and disable environment proxies for external URLs."""
     if not getattr(session, "_public_pinned", False):
         adapter = PublicHTTPAdapter()
         session.mount("http://", adapter)
@@ -191,7 +185,7 @@ def _harden_session(session: requests.Session) -> requests.Session:
 
 
 def build_public_session(headers: dict[str, str] | None = None) -> requests.Session:
-    """외부(사용자 제공) URL 전용 세션 — 연결 시점 IP 검증·고정, 프록시 없음."""
+    """Build an external-URL session with connection-time IP validation/pinning and no proxies."""
     return _harden_session(build_session(headers))
 
 
@@ -218,11 +212,10 @@ def fetch(
     timeout: float | None = None,
     max_bytes: int | None = None,
 ) -> FetchResult:
-    """외부 URL을 SSRF 검증·크기 제한과 함께 GET한다.
-
-    HTTP 오류 상태(4xx/5xx)도 그대로 FetchResult로 돌려주므로 호출부가 상태 코드를 해석한다.
-    네트워크 오류·타임아웃·차단된 주소·크기 초과는 FetchError로 올린다.
-    호출부가 넘긴 requests 세션에도 IP 고정 어댑터를 달아, 어떤 경로로도 검증을 우회하지 못하게 한다.
+    """GET an external URL with SSRF checks and a body-size limit. Return HTTP errors as
+    FetchResult for callers to interpret. Raise FetchError for network failures, timeouts,
+    blocked addresses or excessive size. Harden supplied sessions too, so callers cannot
+    bypass IP pinning.
     """
     if session is None:
         session = build_public_session()

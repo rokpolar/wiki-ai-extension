@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import uuid
 
+from app.core.errors import AppError
 from app.storage.db import connect, transaction
 
 
@@ -22,7 +23,7 @@ def _retry(conn, owner, action, key, fingerprint):
     if not row:
         return None
     if row["fingerprint"] != fingerprint:
-        raise ValueError("idempotency_conflict")
+        raise AppError("idempotency_conflict")
     return {**json.loads(row["response_json"]), "already": True}
 
 

@@ -1,4 +1,4 @@
-"""ChatGPT가 도구 인자로 넘긴 파일을 위키 업로드용 이미지로 받는다."""
+"""Receive files supplied through ChatGPT tool arguments as images for Wiki upload."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from app.wikitext.image_check import inspect_image
 
 
 class ImageRejected(ValueError):
-    """이미지 바이트가 업로드 조건을 만족하지 않는다. error_code로 원인을 구분한다."""
+    """Image bytes fail upload requirements; error_code identifies the cause."""
 
     def __init__(self, error_code: str, message: str):
         super().__init__(message)
@@ -18,9 +18,9 @@ class ImageRejected(ValueError):
 
 
 def download_chatgpt_image(file_info: dict) -> dict:
-    """ChatGPT 임시 파일 URL을 받아 업로드 함수가 쓰는 {base64, mime, filename} 모양으로 바꾼다.
-
-    형식은 응답 헤더·요청 mime_type이 아니라 실제 바이트(파일 시그니처와 구조)로 판별한다.
+    """Download a temporary ChatGPT file URL as {base64, mime, filename} for the upload
+    function. Detect format from actual signatures and structure, not response headers or
+    requested mime_type.
     """
     url = str(file_info.get("download_url") or "").strip()
     if not url:

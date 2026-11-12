@@ -1,13 +1,8 @@
-"""ChatGPT MCP 플러그인 요청·응답 진단 로그.
-
-ChatGPT가 OAuth discovery → 클라이언트 등록 → 로그인 → 토큰 → MCP 호출 중 어디서 멈추는지
-서버 쪽에서 재구성할 수 있도록 요청마다 JSON 한 줄(JSONL)을 파일에 남기고 표준 출력에 요약을 찍는다.
-
-- 비밀번호·토큰 값은 `app.core.redaction` 규칙으로 가린다.
-- 쿠키는 이름만 남긴다.
-- 컨테이너 헬스체크(컨테이너 안 127.0.0.1에서 온 요청)는 기록하지 않는다.
-
-앱 코드는 `note(event, **fields)`로 현재 요청 기록에 판단 근거(예: authorize 거부 사유)를 덧붙인다.
+"""Redacted ChatGPT MCP request/response diagnostics in JSONL plus stdout summaries.
+Reconstruct discovery, registration, login, token and tool-call stages on the server. Apply
+app.core.redaction to passwords/tokens and retain cookie names only. Skip internal loopback
+health checks. Application note(event, **fields) calls add decision evidence to the current
+request.
 """
 
 from __future__ import annotations
@@ -73,11 +68,11 @@ _HTML_TITLE_RE = re.compile(r"<title>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _HTML_ERROR_RE = re.compile(r'<p class="error">(.*?)</p>', re.IGNORECASE | re.DOTALL)
 
 
-# ─── 본문 캡처 ───────────────────────────────────────────────────────────
+# Body capture.
 
 
 class _Capture:
-    """ASGI 본문 조각을 limit 바이트까지만 모은다 (전체 크기는 따로 센다)."""
+    """Capture at most limit body bytes while counting the full body size."""
 
     __slots__ = ("limit", "chunks", "size", "kept")
 
@@ -130,7 +125,7 @@ def _render_body(capture: _Capture, content_type: str) -> dict[str, Any] | None:
         else:
             out["form"] = masked_pairs(parse_qsl(text, keep_blank_values=True))
     elif ctype == "text/html":
-        # 우리 로그인 화면이면 제목과 오류 문구만 남긴다
+        # For our login page, retain only the title and error text.
         title = _HTML_TITLE_RE.search(text)
         error = _HTML_ERROR_RE.search(text)
         if title:
@@ -159,20 +154,22 @@ def _client_ip(scope: Scope, headers: dict[str, str]) -> str:
 
 
 def should_skip(scope: Scope, headers: dict[str, str]) -> bool:
-    """컨테이너 헬스체크처럼 nginx를 거치지 않고 컨테이너 안에서 온 요청은 남기지 않는다."""
+    """Skip internal requests such as container health checks that bypass nginx."""
     client = scope.get("client")
     host = client[0] if client else None
     return host in INTERNAL_HOSTS and "x-real-ip" not in headers
 
 
-# ─── 앱 코드용 메모 ───────────────────────────────────────────────────────
+# Application notes.
 
 
-# ─── 기록 ─────────────────────────────────────────────────────────────────
+# Recording.
 
 
 class _JsonlWriter:
-    """RotatingFileHandler로 JSONL을 쓴다. 파일을 열 수 없으면 표준 출력 요약만 남긴다."""
+    """Write JSONL through RotatingFileHandler; retain stdout summaries if the file cannot
+    open.
+    """
 
     def __init__(self, path: str, max_bytes: int, backup_count: int) -> None:
         self.path = path
@@ -197,7 +194,7 @@ class _JsonlWriter:
 
 
 class RequestLogMiddleware:
-    """모든 HTTP 요청·응답을 마스킹해 JSONL로 남기는 ASGI 미들웨어 (가장 바깥에 둔다)."""
+    """Outermost ASGI middleware for redacted HTTP request/response JSONL records."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -223,8 +220,8 @@ class RequestLogMiddleware:
         response: dict[str, Any] = {"status": None, "headers": {}}
         notes: list[dict] = []
 
-        # 인증 미들웨어는 본문을 읽기 전에 401을 돌려준다. 그래도 어떤 JSON-RPC 메서드였는지
-        # 남도록, 크기를 아는 작은 본문은 먼저 읽어 두고 앱에 그대로 다시 넘긴다.
+        # Authentication can return 401 before reading the body; pre-read small bodies of known size
+        # so JSON-RPC method diagnostics remain available, then replay them unchanged to the app.
         replay: list[Message] = []
         length = request_headers.get("content-length", "")
         if (
@@ -282,7 +279,7 @@ class RequestLogMiddleware:
                     (time.perf_counter() - started) * 1000,
                 )
             except Exception:
-                # 진단 로그 때문에 요청이 실패하면 안 된다
+                # Diagnostic log failures must not fail requests.
                 logger.exception("요청 로그를 남기지 못했습니다.")
 
     def _emit(

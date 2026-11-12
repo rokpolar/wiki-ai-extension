@@ -1,4 +1,4 @@
-"""틀 목록·사용 정책 — AI Extension에서 고를 수 있는 틀과 차단된 틀."""
+"""Templates available to AI Extension and the policy for blocked templates."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from app.integrations.mediawiki import (
     strip_template_namespace,
 )
 
-# AI Extension에서 선택·생성을 허용하지 않는 틀 (위키에는 존재할 수 있음)
+# Templates that AI Extension must not select or create, even if they exist on the Wiki.
 BLOCKED_TEMPLATE_NAMES = frozenset({"후기"})
 _BLOCKED_KEYS = frozenset(name.casefold() for name in BLOCKED_TEMPLATE_NAMES)
 
@@ -52,7 +52,9 @@ def _template_info(name: str, td: dict | None) -> dict:
 
 
 def list_templates_for_ui() -> list[dict]:
-    """위키의 틀 목록과 TemplateData 요약 (차단된 틀 제외, 이름순). 결과는 잠시 캐시한다."""
+    """Cache the name-sorted Wiki template list and TemplateData summaries, excluding blocked
+    templates.
+    """
     client = get_redis()
     ttl = settings.TEMPLATEDATA_CACHE_SEC
     if ttl and (cached := client.get(keys.TEMPLATE_LIST_CACHE)):

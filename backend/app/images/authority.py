@@ -7,6 +7,7 @@ import time
 import uuid
 
 import app.images.candidates_store as candidate_store
+from app.core.errors import AppError
 from app.storage.db import transaction
 from app.storage.pipeline import connect, read_connection
 from app.storage.schema import initialize_group
@@ -66,7 +67,7 @@ def scoped_candidate(principal, candidate_id, job_id=""):
         None,
     )
     if candidate is None:
-        raise ValueError("image_candidate_not_found")
+        raise AppError("image_candidate_not_found")
     return candidate
 
 
@@ -244,21 +245,21 @@ def record_review(session, principal, candidate_id, *, decision, reason, evidenc
     if not session.is_admin or session.username != principal.username:
         raise PermissionError("image_admin_required")
     if decision not in {"approved", "held", "rejected", "revoked"} or not reason.strip():
-        raise ValueError("image_review_decision_required")
+        raise AppError("image_review_decision_required")
     candidate = scoped_candidate(principal, candidate_id, job_id)
     data = dict(evidence or {})
     kind = data.pop("kind", "published_license")
     private_id = str(data.pop("document_id", ""))
     if kind not in KINDS or set(data) - PUBLIC_FIELDS:
-        raise ValueError("image_evidence_fields_invalid")
+        raise AppError("image_evidence_fields_invalid")
     sha = candidate.get("sha256") or ""
     evidence_id = ""
     if decision == "approved":
         if not sha or candidate.get("match_status") != "verified":
-            raise ValueError("image_model_unverified")
+            raise AppError("image_model_unverified")
         if kind == "published_license":
             if candidate.get("rights_status") != "verified":
-                raise ValueError("image_rights_unverified")
+                raise AppError("image_rights_unverified")
         else:
             required = (
                 "rights_holder",
@@ -269,19 +270,19 @@ def record_review(session, principal, candidate_id, *, decision, reason, evidenc
                 "withdrawal_terms",
             )
             if not private_id or any(not str(data.get(key) or "").strip() for key in required):
-                raise ValueError("image_written_evidence_incomplete")
+                raise AppError("image_written_evidence_incomplete")
             if (
                 data.get("image_sha256") != sha
                 or data.get("redistribution") is not True
                 or data.get("modification") is not True
             ):
-                raise ValueError("image_permission_scope_incompatible")
+                raise AppError("image_permission_scope_incompatible")
             if "sffwiki" not in data["purpose"].casefold():
-                raise ValueError("image_permission_purpose_incompatible")
+                raise AppError("image_permission_purpose_incompatible")
         if data.get("expires_at") and (
             type(data["expires_at"]) not in (int, float) or data["expires_at"] <= time.time()
         ):
-            raise ValueError("image_permission_expired")
+            raise AppError("image_permission_expired")
         data["_binding"] = _binding(candidate, kind)
         evidence_id = "imgrights_" + uuid.uuid4().hex
     now = time.time()

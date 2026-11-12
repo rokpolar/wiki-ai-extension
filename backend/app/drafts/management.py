@@ -13,6 +13,7 @@ import app.storage.db as db
 import app.storage.draft_rows as draft_rows
 import app.storage.requests as requests_store
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.principal import DraftPrincipal
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.drafts import automation
@@ -38,7 +39,7 @@ def management_url(draft_id: str, approval_request_id: str = "") -> str:
 def require_draft(principal: DraftPrincipal, draft_id: str) -> dict:
     draft = publication_store.draft_for(principal, draft_id.strip())
     if not draft:
-        raise ValueError("draft_not_found")
+        raise AppError("draft_not_found")
     return draft
 
 
@@ -254,7 +255,7 @@ def revalidate(
 ) -> dict:
     parent = require_draft(principal, draft_id)
     if expected_content_hash != parent["content_hash"]:
-        raise ValueError("draft_version_conflict")
+        raise AppError("draft_version_conflict")
     text = parent["wikitext"]
     fingerprint = hashing.digest(
         {
@@ -277,7 +278,7 @@ def revalidate(
             "already": True,
         }
     if parent["status"] == "published":
-        raise ValueError("published_draft_immutable")
+        raise AppError("published_draft_immutable")
     current = drafts.get_page_snapshot(parent["page_title"], wiki_cookies=wiki_cookies)
     if (
         parent["mode"] == "new"
@@ -285,24 +286,24 @@ def revalidate(
         or parent["mode"] == "edit"
         and (not current.exists or current.revision_id != parent["base_revision_id"])
     ):
-        raise ValueError("stale_draft")
+        raise AppError("stale_draft")
     link = draft_rows.draft_product(draft_id, parent["owner"])
     if link and product_id and product_id != link["product_id"]:
-        raise ValueError("product_draft_identity_conflict")
+        raise AppError("product_draft_identity_conflict")
     product = product_id or (link["product_id"] if link else "")
     edit_policy = "preserve"
     expected_record = record_hash or (link["record_hash"] or "" if link else "")
     if product:
         record = record_store.get_product_record(product, parent["owner"])
         if not expected_record or not record or record["record_hash"] != expected_record:
-            raise ValueError("record_comparison_required")
+            raise AppError("record_comparison_required")
         normalized = normalize_record(record["record"])
         if not normalized["ok"]:
-            raise ValueError("record_needs_review")
+            raise AppError("record_needs_review")
         if not matches_record_identity(text, record["record"], normalized):
-            raise ValueError("product_draft_identity_conflict")
+            raise AppError("product_draft_identity_conflict")
         if revision_document_errors(text, record["record"], normalized):
-            raise ValueError("revision_sections_required")
+            raise AppError("revision_sections_required")
         if parent["mode"] == "edit" and automation.can_replace(
             principal, parent["page_title"], record["record"]
         ):

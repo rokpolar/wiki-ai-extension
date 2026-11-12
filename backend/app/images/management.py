@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections import Counter, defaultdict
 
+from app.core.errors import AppError
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
 from app.images.authority import REVIEWED_EVIDENCE, review_lookup
@@ -29,7 +30,7 @@ FILTERS = {
 
 def _all(principal, job_id=None):
     if not principal.username or not principal.account_id or not principal.wiki_id:
-        raise ValueError("image_queue_scope_required")
+        raise AppError("image_queue_scope_required")
     with read_connection() as conn:
         if conn is None:
             return []
@@ -204,7 +205,7 @@ def _all(principal, job_id=None):
 def list_jobs(principal, *, filters=None, limit=20, offset=0):
     filters = filters or {}
     if set(filters) - FILTERS or not 1 <= limit <= 100 or offset < 0:
-        raise ValueError("image_job_filters_or_pagination_invalid")
+        raise AppError("image_job_filters_or_pagination_invalid")
     all_jobs = _all(principal)
 
     def matches(job):
@@ -248,7 +249,7 @@ def list_jobs(principal, *, filters=None, limit=20, offset=0):
 def job_detail(principal, job_id):
     job = next(iter(_all(principal, job_id=job_id)), None)
     if job is None:
-        raise ValueError("image_job_not_found_in_scope")
+        raise AppError("image_job_not_found_in_scope")
     return job
 
 

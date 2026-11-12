@@ -1,4 +1,4 @@
-"""운영자 대시보드용 영구 로그 저장·조회."""
+"""Store and query persistent administrator dashboard logs."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def append_admin_log(
     source: str = "task",
     extra: dict[str, Any] | None = None,
 ) -> str:
-    """운영자 로그 한 건을 저장하고 로그 ID를 반환한다."""
+    """Save one administrator log entry and return its ID."""
     log_id = secrets.token_urlsafe(12)
     now = time.time()
     record = {
@@ -68,7 +68,7 @@ def list_admin_logs(
     limit: int = 100,
     offset: int = 0,
 ) -> tuple[list[dict], int]:
-    """필터에 맞는 로그 한 페이지와 전체 매칭 건수를 반환한다."""
+    """Return one filtered log page and the total match count."""
     client = get_redis()
     now = time.time()
     cutoff = now - _retention_sec()

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import mwparserfromhell
 
+from app.core.errors import AppError
+
 PHOTO_PARAMS = ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일")
 
 
@@ -49,7 +51,7 @@ def apply_photo_field(wikitext, filename, *, replace_missing=False):
     code = mwparserfromhell.parse(wikitext or "")
     templates = list(code.filter_templates(recursive=False))
     if not templates:
-        raise ValueError("photo_template_missing")
+        raise AppError("photo_template_missing")
     target = templates[0]
     current = None
     for param in target.params:
@@ -62,7 +64,7 @@ def apply_photo_field(wikitext, filename, *, replace_missing=False):
         current.value = filename
     updated = str(code)
     if not same_non_photo(wikitext, updated):
-        raise ValueError("article_body_not_preserved")
+        raise AppError("article_body_not_preserved")
     return {"wikitext": updated, "changed": True, "reason": "photo_updated"}
 
 

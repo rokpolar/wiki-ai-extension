@@ -1,4 +1,6 @@
-"""외부 이미지 후보: 바이트 검사와 재사용 권리를 분리한다. 출처만으로 허가하지 않는다."""
+"""External image candidates: check bytes separately from reuse rights; a source alone does not
+grant permission.
+"""
 
 from __future__ import annotations
 
@@ -123,7 +125,7 @@ def register_external_candidate(
     account_id: str = "",
     wiki_id: str = "",
 ) -> dict:
-    """후보를 기록한다. 내려받아 검사까지만 하고 위키에는 올리지 않는다."""
+    """Record, download and inspect a candidate without uploading it to the Wiki."""
     required = {
         "product_id": product_id,
         "source_page_url": source_page_url,
@@ -229,7 +231,7 @@ def register_external_candidate(
 
 
 def candidate_payload(candidate: dict) -> tuple[dict | None, dict]:
-    """업로드 직전에 다시 받는다. 후보 때와 내용이 다르면 올리지 않는다."""
+    """Download again immediately before upload; refuse if bytes differ from the candidate."""
     content, check = fetch_external_image(candidate["image_url"])
     if content is None:
         return None, check

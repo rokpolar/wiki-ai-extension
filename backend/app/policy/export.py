@@ -1,4 +1,4 @@
-"""docs/editorial-policy.md를 정책 모듈에서 다시 만든다."""
+"""Regenerate docs/editorial-policy.md from the policy module."""
 
 from pathlib import Path
 

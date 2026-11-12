@@ -11,6 +11,7 @@ import app.images.acquisition as photo_acquisition
 import app.images.jobs as photo_jobs
 import app.images.views as photo_views
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.hashing import sha256_text
 from app.storage.db import transaction
 from app.storage.pipeline import connect, read_connection
@@ -112,9 +113,9 @@ def begin(job_id):
             row = _job(conn, job_id)
             lock = _loads(row["lock_json"], {})
             if lock.get("until", 0) > now:
-                raise ValueError("image_job_already_running")
+                raise AppError("image_job_already_running")
             if row["reflect_status"] == "verified":
-                raise ValueError("image_job_already_completed")
+                raise AppError("image_job_already_completed")
             # Expired attempts remain visible as interrupted and can be recovered.
             conn.execute(
                 "UPDATE image_job_runs SET outcome='interrupted', finished_at=? WHERE job_id=? AND finished_at IS NULL",
@@ -154,7 +155,7 @@ def assert_active_lease():
         row = conn.execute("SELECT lock_json FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
     lock = json.loads(row[0]) if row else {}
     if lock.get("token_hash") != sha256_text(token) or lock.get("until", 0) <= time.time():
-        raise ValueError("image_job_lease_lost")
+        raise AppError("image_job_lease_lost")
 
 
 def finish(job_id, run_id, token, result=None, error=""):
@@ -167,7 +168,7 @@ def finish(job_id, run_id, token, result=None, error=""):
             row = _job(conn, job_id)
             lock = _loads(row["lock_json"], {})
             if lock.get("token_hash") != sha256_text(token):
-                raise ValueError("image_job_lease_lost")
+                raise AppError("image_job_lease_lost")
             if result and not result.get("selected"):
                 failures = {
                     c.get("file_validation", {}).get("result") for c in result.get("candidates", [])
@@ -221,12 +222,12 @@ def retry_job(principal, job_id):
     )
     history = run_history(principal, job_id)
     if not history or history[-1]["outcome"] != "failed":
-        raise ValueError("image_job_not_failed")
+        raise AppError("image_job_not_failed")
     policy = retry_policy(history[-1]["error_code"], row["attempts"])
     if policy["action"] == "recover_wiki_file_first":
-        raise ValueError("use_photo_backfill_resume_for_upload_recovery")
+        raise AppError("use_photo_backfill_resume_for_upload_recovery")
     if not policy["retryable"] or not row["next_retry_at"] or row["next_retry_at"] > time.time():
-        raise ValueError("image_job_retry_not_due_or_evidence_required")
+        raise AppError("image_job_retry_not_due_or_evidence_required")
     job = photo_views.public_job(job_id)
     sources = []
     for kind, stage in job["search"]["stages"].items():

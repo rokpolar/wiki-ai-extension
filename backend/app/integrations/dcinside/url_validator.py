@@ -10,14 +10,14 @@ GALLERY_ID_PATTERN = re.compile(r"^[a-z0-9_]+$")
 
 
 def build_canonical_url(gallery_type: str, gallery_id: str, post_no: int) -> str:
-    """갤러리 유형·ID·글 번호로 정규 디시 글 URL을 생성합니다."""
+    """Build a canonical DC post URL from gallery type, ID and post number."""
     if gallery_type == "board":
         return f"https://gall.dcinside.com/board/view/?id={gallery_id}&no={post_no}"
     return f"https://gall.dcinside.com/{gallery_type}/board/view/" f"?id={gallery_id}&no={post_no}"
 
 
 def parse_dc_url(raw: str) -> DcUrlParts:
-    """디시인사이드 글 URL을 검증하고 DcUrlParts로 파싱합니다."""
+    """Validate a DCInside post URL and parse it into DcUrlParts."""
     raw = raw.strip()
     if not raw:
         raise InvalidDcUrlError("INVALID_DC_URL", "URL이 비어 있습니다.")

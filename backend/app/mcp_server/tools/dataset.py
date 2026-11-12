@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import app.images.backfill_view as photo_backfill_view
+from app.core.errors import AppError
 from app.mcp_server import context
 
 
@@ -18,7 +19,7 @@ def register_tools(mcp):
 
         session = context._session()
         if not 1 <= len(product_ids) <= 20:
-            raise ValueError("one_to_twenty_product_ids_required")
+            raise AppError("one_to_twenty_product_ids_required")
         return dataset.export_rows(
             session.username, product_ids=product_ids, latest_only=latest_only
         )
@@ -38,7 +39,7 @@ def register_tools(mcp):
 
         session = context._session()
         if not 1 <= limit <= 100 or offset < 0:
-            raise ValueError("invalid_backfill_pagination")
+            raise AppError("invalid_backfill_pagination")
         if include_image_jobs:
             principal = context._draft_principal(session)
             return photo_backfill_view.list_missing_photo_tasks(

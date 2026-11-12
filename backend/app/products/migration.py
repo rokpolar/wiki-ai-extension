@@ -1,12 +1,7 @@
-"""기존 문서 인포박스를 구조화 스키마로 옮길 수 있는지 보는 dry-run. 위키를 고치지 않는다.
-
-각 칸을 다음 중 하나로 분류한다.
-- empty: 비어 있음
-- parsed: 숫자·단위·치수처럼 규칙으로 바로 읽힘 (제안 값 포함)
-- composite: 여러 값, 조건, 메모가 한 칸에 섞여 있음 → 사람이 나눠야 함
-- not_filename: 사진 칸에 URL이나 파일 문법
-- unknown_param: 스키마에 대응하는 칸이 없음
-- text: 그대로 옮길 수 있는 짧은 글
+"""Inspect existing infobox migration without Wiki writes. Classify each field as empty, parsed
+(deterministic number/unit/dimensions with a proposal), composite (values/conditions/notes
+requiring manual separation), not_filename (URL or file syntax in a photo field),
+unknown_param (no schema mapping), or text (short text that can be copied).
 """
 
 from __future__ import annotations
@@ -118,7 +113,7 @@ def dry_run(page_title: str, wikitext: str, revision_id: int | None) -> dict:
 
 
 def templatedata_proposal(category: str) -> dict:
-    """TemplateData 개선안. 기존 칸 이름은 그대로 두고 설명·자료형·예시만 채운다."""
+    """Propose TemplateData descriptions, types and examples without changing parameter names."""
     from app.products.format_contract import suggested_values, templatedata_type
 
     schema = CATEGORIES[category]

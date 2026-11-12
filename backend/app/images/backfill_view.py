@@ -8,6 +8,7 @@ import app.images.extract as _image_extract
 import app.images.jobs as _image_jobs
 import app.images.judgment as _image_judgment
 import app.images.views as _image_views
+from app.core.errors import AppError
 from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
@@ -108,7 +109,7 @@ def _attach_verified_candidate(conn, row, job):
 def review_legacy_image_candidates(owner, account_id, wiki_id, *, dry_run=False):
     """Classify stored candidates without deleting them or assigning a wiki."""
     if not owner or not account_id or not wiki_id:
-        raise ValueError("image_queue_scope_required")
+        raise AppError("image_queue_scope_required")
     counts = {"linked": 0, "migration_review": 0, "rejected": 0, "unresolved": 0}
     with read_connection() if dry_run else connect() as conn:
         if conn is None:
@@ -188,7 +189,7 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
     migration_review and cannot authorize a wiki write or candidate reuse.
     """
     if not account_id or not wiki_id:
-        raise ValueError("image_queue_scope_required")
+        raise AppError("image_queue_scope_required")
     with read_connection() as conn:
         tables = _image_views._table_names(conn) if conn is not None else set()
         scoped_jobs = (

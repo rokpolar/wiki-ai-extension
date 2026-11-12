@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 
+from app.core.errors import AppError
 from app.core.hashing import digest
 from app.products import identity_aliases
 from app.storage.db import connect, transaction
@@ -31,19 +32,19 @@ def save_draft(
     with connect() as conn:
         with transaction(conn):
             if product_id and identity_aliases.resolve(conn, owner, product_id) != product_id:
-                raise ValueError("legacy_product_id_read_only")
+                raise AppError("legacy_product_id_read_only")
             if source_draft_id:
                 parent = conn.execute(
                     "SELECT * FROM drafts WHERE draft_id=? AND owner=?", (source_draft_id, owner)
                 ).fetchone()
                 if not parent or parent["content_hash"] != expected_content_hash:
-                    raise ValueError("draft_version_conflict")
+                    raise AppError("draft_version_conflict")
                 if parent["page_title"] != row["page_title"] or (
                     parent["mode"] != row["mode"] and parent["status"] != "published"
                 ):
-                    raise ValueError("draft_target_conflict")
+                    raise AppError("draft_target_conflict")
                 if parent["status"] == "published" and row["mode"] != "edit":
-                    raise ValueError("published_draft_immutable")
+                    raise AppError("published_draft_immutable")
             retried = _retry(conn, owner, "draft", idempotency_key, fingerprint)
             if retried:
                 draft_id = retried["draft_id"]
@@ -55,7 +56,7 @@ def save_draft(
                         (owner, product_id),
                     ).fetchone()
                     if not product or _stored_hash(product) != record_hash:
-                        raise ValueError("record_version_conflict")
+                        raise AppError("record_version_conflict")
                 old = conn.execute(
                     "SELECT draft_id FROM draft_fingerprints WHERE owner=? AND fingerprint=?",
                     (owner, fingerprint),
@@ -154,7 +155,7 @@ def save_completion(draft_id, owner, result):
                 or _stored_hash(current) != result["record_hash"]
                 or link["record_hash"] != result["record_hash"]
             ):
-                raise ValueError("record_version_conflict")
+                raise AppError("record_version_conflict")
             conn.execute(
                 "INSERT INTO draft_completions VALUES (?,?,?,?) ON CONFLICT(draft_id) DO UPDATE SET result_json=excluded.result_json,updated_at=excluded.updated_at",
                 (draft_id, owner, json.dumps(result, ensure_ascii=False), time.time()),

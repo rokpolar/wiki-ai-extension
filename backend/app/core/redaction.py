@@ -1,8 +1,7 @@
-"""진단 로그에 남기기 전에 비밀번호·토큰·쿠키 값을 가린다.
-
-- 비밀번호는 값을 남기지 않는다.
-- client_secret·authorization code·access/refresh token·transaction 등은 값 대신
-  SHA-256 앞 12자리와 길이만 남긴다. Redis 키(`_digest(token)`)와 앞자리로 대조할 수 있다.
+"""Redact passwords, tokens and cookies before diagnostic logging. Never retain password
+values. Replace client secrets, authorization codes, access/refresh tokens and transactions
+with the first 12 SHA-256 characters and length, so prefixes can be compared with Redis
+token digests.
 """
 
 from __future__ import annotations
@@ -19,9 +18,9 @@ REDACTED = "[redacted]"
 _TEMP_FILE_URL_RE = re.compile(
     r"https?://(?:[\w.-]+\.)?(?:oaiusercontent\.com|files\.openai\.com)/[^\s\"<>]*", re.I
 )
-# 값을 전혀 남기지 않는 필드
+# Fields whose values must never be retained.
 PASSWORD_FIELDS = frozenset({"password"})
-# 값 대신 지문(sha256 앞 12자리 + 길이)을 남기는 필드
+# Fields represented by a SHA-256 prefix (12 characters) and length.
 SECRET_FIELDS = frozenset(
     {
         "access_token",
@@ -46,12 +45,12 @@ SECRET_FIELDS = frozenset(
 )
 
 _SECRET_KEYS_PATTERN = "|".join(sorted(re.escape(k) for k in PASSWORD_FIELDS | SECRET_FIELDS))
-# 잘린 JSON·텍스트에서도 비밀값이 새지 않게 한다 (닫는 따옴표가 잘려 나간 경우 포함)
+# Prevent leaks from truncated JSON/text, including missing closing quotes.
 _JSON_SECRET_RE = re.compile(
     rf'("(?:{_SECRET_KEYS_PATTERN})"\s*:\s*)"(?:[^"\\]|\\.)*(?:"|$)', re.IGNORECASE
 )
 _FORM_SECRET_RE = re.compile(rf"(^|[?&])((?:{_SECRET_KEYS_PATTERN})=)[^&\s]*", re.IGNORECASE)
-# 호스트가 도구 호출에 붙이는 위치·브라우저 정보. 진단에 쓰지 않으므로 값을 남기지 않는다
+# Host-provided location/browser context is unused for diagnostics; do not retain its values.
 HOST_METADATA_FIELD = "_meta"
 _HOST_METADATA_RE = re.compile(r'("_meta"\s*:\s*)\{(?:[^{}]|\{[^{}]*(?:\}|$))*(?:\}|$)')
 
@@ -62,7 +61,7 @@ def fingerprint(value: str) -> str:
 
 
 def mask(value: Any, key: str | None = None) -> Any:
-    """키 이름을 보고 비밀값을 지운다. 숫자(JSON-RPC error code 등)는 그대로 둔다."""
+    """Redact secrets by key name; retain numbers such as JSON-RPC error codes."""
     if isinstance(value, str):
         value = _TEMP_FILE_URL_RE.sub(REDACTED, value)
         if (key or "").lower() in {
@@ -95,7 +94,7 @@ def mask(value: Any, key: str | None = None) -> Any:
 
 
 def redact_text(text: str) -> str:
-    """파싱할 수 없는(잘렸거나 형식이 다른) 본문에서 비밀 필드 값을 지운다."""
+    """Redact secret fields in truncated or otherwise unparseable bodies."""
     text = _TEMP_FILE_URL_RE.sub(REDACTED, text)
     text = _HOST_METADATA_RE.sub(rf'\1"{REDACTED}"', text)
     text = _JSON_SECRET_RE.sub(rf'\1"{REDACTED}"', text)
@@ -103,7 +102,7 @@ def redact_text(text: str) -> str:
 
 
 def masked_pairs(pairs: list[tuple[str, str]]) -> dict[str, Any]:
-    """쿼리·폼 (키, 값) 목록을 가린 dict로 만든다. 같은 키가 여러 번이면 목록으로 모은다."""
+    """Redact query/form pairs into a dictionary; collect repeated keys into lists."""
     out: dict[str, Any] = {}
     for key, value in pairs:
         masked = mask(value, key)
@@ -122,7 +121,9 @@ def masked_query(query: str) -> dict[str, Any] | None:
 
 
 def masked_url(url: str) -> str:
-    """Location 헤더의 쿼리(code·transaction 등)를 가린다. error·state 등은 그대로 보인다."""
+    """Redact sensitive Location query values such as code and transaction; retain error and
+    state.
+    """
     try:
         parts = urlsplit(url)
     except ValueError:
@@ -142,14 +143,14 @@ def masked_url(url: str) -> str:
 
 
 def masked_authorization(value: str) -> dict[str, Any]:
-    """Authorization 헤더를 방식과 지문으로 바꾼다. Basic이면 client_id만 그대로 보인다."""
+    """Return the authorization scheme and fingerprint; keep only client_id readable for Basic."""
     scheme, _, credential = value.partition(" ")
     info: dict[str, Any] = {"scheme": scheme}
     credential = credential.strip()
     if not credential:
         return info
     if scheme.lower() == "basic":
-        # client_secret_basic — client_id는 보이고 secret은 지문만 남긴다
+        # client_secret_basic: retain client_id, but only a fingerprint of the secret.
         try:
             client_id, _, secret = base64.b64decode(credential).decode("utf-8").partition(":")
             info["client_id"] = client_id

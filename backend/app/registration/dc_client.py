@@ -1,4 +1,4 @@
-"""자동 승인용 디시 조회 — 전역 요청 간격 제한, 가입 신청 글 조회, 갤로그 활동량 집계."""
+"""DC registration queries, global request spacing and Gallog activity counts."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class GallogActivity:
 
 
 class RedisRequestGate:
-    """여러 워커 프로세스가 디시에 보내는 요청 간격을 Redis로 전역 조절한다."""
+    """Use Redis to space DC requests across worker processes."""
 
     def __init__(self, client: redis.Redis, delay_sec: float):
         self.client = client
@@ -121,9 +121,8 @@ class RegistrationDcClient:
         threshold: int,
         use_cache: bool = True,
     ) -> GallogActivity:
-        """갤로그에서 gallery_name 갤러리에 쓴 글 수를 threshold에 닿을 때까지 센다.
-
-        갤로그 필터가 해당 갤러리 하나뿐이면 첫 페이지의 총계를 그대로 쓴다.
+        """Count posts in gallery_name until threshold. If the Gallog filter selects only this
+        gallery, use the total on the first page.
         """
         if not _UID_RE.fullmatch(uid):
             raise DcParseError("INVALID_UID", "유효하지 않은 data-uid입니다.", retryable=False)

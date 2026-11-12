@@ -3,6 +3,7 @@
 import json
 
 import app.storage.legacy as legacy_records
+from app.core.errors import AppError
 from app.products import identity_aliases
 from app.publication import approvals as publication_store
 from app.publication import history as publication_history
@@ -74,7 +75,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, principal=
                 and record["wiki_title"].replace("_", " ").strip().casefold()
                 != title_key.casefold()
             ):
-                raise ValueError("product_title_conflict")
+                raise AppError("product_title_conflict")
             record["record_hash"] = legacy_records._stored_hash(record)
             record["record"] = json.loads(record.pop("record_json"))
             title_key = title_key or (record["wiki_title"] or "").replace("_", " ").strip()

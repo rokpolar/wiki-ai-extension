@@ -1,7 +1,5 @@
-"""호출 횟수 제한 — Redis 고정 창 카운터.
-
-비용이 들거나(문서 작업) 계정 탈취에 쓰일 수 있는(로그인) 요청을 사용자·IP별로 제한한다.
-Redis에 닿지 않으면 제한을 확인할 수 없으므로 요청을 거부한다 (fail-closed).
+"""Redis fixed-window counters for costly document actions and login attempts per user/IP. Fail
+closed if Redis is unavailable and limits cannot be checked.
 """
 
 from __future__ import annotations
@@ -17,7 +15,7 @@ from app.core.redis import get_redis
 
 
 def consume(bucket: str, *, limit: int, window_sec: int, message: str) -> None:
-    """버킷 카운터를 1 올리고 한도를 넘으면 ApiError(429)를 던진다."""
+    """Increment a bucket and raise ApiError(429) if the limit is exceeded."""
     key = keys.rate_limit(bucket)
     try:
         pipe = get_redis().pipeline()
@@ -35,7 +33,7 @@ def consume(bucket: str, *, limit: int, window_sec: int, message: str) -> None:
 
 
 def check_login_ip(request: Request) -> None:
-    """본문 파싱 전에 IP별 요청량을 제한한다."""
+    """Limit requests per IP before parsing the body."""
     message = "로그인 시도가 너무 많습니다. 잠시 후 다시 시도하세요."
     window = settings.LOGIN_RATE_WINDOW_SEC
     consume(
@@ -47,7 +45,7 @@ def check_login_ip(request: Request) -> None:
 
 
 def check_login_account(username: str) -> None:
-    """크기 검증을 통과한 계정의 로그인 시도만 센다."""
+    """Count login attempts only after account-size validation."""
     consume(
         f"login:user:{username.strip().lower()}",
         limit=settings.LOGIN_ACCOUNT_RATE_LIMIT,
@@ -57,7 +55,7 @@ def check_login_account(username: str) -> None:
 
 
 def check_job(session: dict) -> None:
-    """문서 작업 등록을 사용자별로 제한한다 (운영자는 한도가 더 크다)."""
+    """Limit document jobs per user; administrators have a higher limit."""
     limit = (
         settings.ADMIN_JOB_RATE_LIMIT if session.get("is_admin") else settings.USER_JOB_RATE_LIMIT
     )

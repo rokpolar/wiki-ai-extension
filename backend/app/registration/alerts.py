@@ -1,4 +1,6 @@
-"""디시 파서 연속 실패 감시 — 임계치를 넘으면 운영자 로그·webhook으로 알리고 회로를 연다."""
+"""Monitor consecutive DC parser failures; log, notify a webhook and open the circuit at the
+threshold.
+"""
 
 from __future__ import annotations
 

@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from app.core.async_io import run_sync
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.principal import DraftPrincipal
 from app.core.request_context import note
 from app.drafts import automation
@@ -504,7 +505,7 @@ def web_decision(
 ) -> dict:
     draft = draft_management.require_draft(principal, draft_id)
     if expected_hash != draft["content_hash"]:
-        raise ValueError("hash_mismatch")
+        raise AppError("hash_mismatch")
     ready = draft_management.readiness(draft, principal, wiki_cookies, expected_hash)
     if not ready["ready"] or ready.get("already_published"):
         raise ValueError(ready["error_code"] or "published_draft_immutable")
@@ -514,9 +515,9 @@ def web_decision(
         else None
     )
     if approval_request_id and not request:
-        raise ValueError("approval_request_not_found")
+        raise AppError("approval_request_not_found")
     if request and request["channel"] != "web":
-        raise ValueError("approval_channel_conflict")
+        raise AppError("approval_channel_conflict")
     request = request or publication_store.issue_request(
         draft, principal, "web", secrets.token_hex(8)
     )

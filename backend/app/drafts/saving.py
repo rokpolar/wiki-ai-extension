@@ -7,6 +7,7 @@ from typing import Literal
 
 import app.products.records as record_store
 import app.storage.draft_rows as draft_rows
+from app.core.errors import error_result
 from app.drafts import automation
 from app.drafts import management as draft_management
 from app.drafts import service as draft_service
@@ -175,12 +176,13 @@ def save_draft(
             edit_policy=edit_policy,
         )
     except ValueError as exc:
-        return {
-            "saved": False,
-            "outcome": "review",
-            "error_code": str(exc),
-            "next_actions": ["get_product_draft_status"],
-        }
+        return error_result(
+            exc,
+            outcome="review",
+            published=None,
+            saved=False,
+            next_actions=["get_product_draft_status"],
+        )
     except sqlite3.Error:
         return {
             "saved": False,

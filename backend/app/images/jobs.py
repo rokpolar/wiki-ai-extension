@@ -2,6 +2,7 @@
 
 import app.images.judgment as _image_judgment
 import app.images.views as _image_views
+from app.core.errors import AppError
 from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
@@ -89,7 +90,7 @@ def target_key(*, page_id=None, title="", product_id=""):
         return "title:" + title.replace("_", " ").strip().casefold()
     if product_id:
         return "product:" + product_id
-    raise ValueError("image_target_required")
+    raise AppError("image_target_required")
 
 
 def job_id_for(account_id, wiki_id, owner, key):
@@ -138,14 +139,14 @@ def _insert_job(
 def _job(conn, job_id):
     row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
     if not row:
-        raise ValueError("image_job_not_found")
+        raise AppError("image_job_not_found")
     return row
 
 
 def require_image_job(job_id, owner, account_id, wiki_id, product_id="", page_title=""):
     """The authenticated account, wiki, product and page must match the stored job."""
     if not account_id or not wiki_id:
-        raise ValueError("image_job_not_owned")
+        raise AppError("image_job_not_owned")
     with connect() as conn:
         ensure(conn)
         row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
@@ -158,15 +159,15 @@ def require_image_job(job_id, owner, account_id, wiki_id, product_id="", page_ti
         or row["account_id"] != account_id
         or row["wiki_id"] != wiki_id
     ):
-        raise ValueError("image_job_not_owned")
+        raise AppError("image_job_not_owned")
     if product_id and not product_matches:
-        raise ValueError("image_job_not_owned")
+        raise AppError("image_job_not_owned")
     if (
         page_title
         and row["page_title"]
         and page_title.replace("_", " ").strip() != row["page_title"].replace("_", " ").strip()
     ):
-        raise ValueError("image_job_not_owned")
+        raise AppError("image_job_not_owned")
     return row
 
 

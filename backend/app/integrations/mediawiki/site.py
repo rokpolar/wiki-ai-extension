@@ -1,4 +1,6 @@
-"""mwclient Site 연결 — 읽기 전용 연결은 프로세스마다 재사용하고, 쓰기는 사용자 쿠키로 연다."""
+"""Cache read-only mwclient Site connections per process; open write connections with user
+cookies.
+"""
 
 from __future__ import annotations
 
@@ -28,7 +30,7 @@ def _new_site(*, do_init: bool = True) -> mwclient.Site:
         scheme=scheme,
         clients_useragent=USER_AGENT,
         do_init=do_init,
-        # mwclient 기본값(25회 × 최대 30초)은 위키 장애 시 요청을 수 분간 붙잡는다
+        # mwclient defaults (25 attempts, up to 30 seconds each) can block requests for minutes during outages.
         max_retries=2,
         retry_timeout=5,
         reqs={"timeout": 30},
@@ -36,7 +38,7 @@ def _new_site(*, do_init: bool = True) -> mwclient.Site:
 
 
 def readonly_site() -> mwclient.Site:
-    """로그인 없는 읽기 전용 Site. siteinfo 초기화 비용을 아끼려고 캐시한다."""
+    """Cache an anonymous read-only Site to avoid repeated siteinfo initialization."""
     global _readonly_site, _readonly_key
     parts = site_parts()
     with _readonly_lock:
@@ -54,7 +56,7 @@ def reset_readonly_site() -> None:
 
 
 def refresh_wiki_cookies(wiki_cookies: dict) -> dict:
-    """저장된 위키 쿠키가 아직 로그인 상태인지 확인하고, 갱신된 쿠키를 돌려준다."""
+    """Verify saved Wiki cookies remain logged in and return refreshed cookies."""
     api = WikiApi(cookies=wiki_cookies, timeout=10)
     try:
         userinfo = api.userinfo()
@@ -68,7 +70,7 @@ def refresh_wiki_cookies(wiki_cookies: dict) -> dict:
 
 
 def user_site(wiki_cookies: dict) -> mwclient.Site:
-    """사용자 위키 쿠키로 인증된 Site. 로그인·편집 권한이 없으면 WikiPermissionError."""
+    """Open a Site with user Wiki cookies; raise WikiPermissionError without login/edit rights."""
     cookies = refresh_wiki_cookies(wiki_cookies)
     site = _new_site(do_init=False)
     site.connection.cookies.update(cookies)

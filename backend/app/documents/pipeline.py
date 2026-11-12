@@ -16,6 +16,7 @@ import app.images.acquisition as photo_acquisition
 import app.storage.requests as requests_store
 from app.core.async_io import run_sync
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.hashing import content_hash
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
 from app.documents import candidates
@@ -81,9 +82,9 @@ def _existing_product_page(title, snapshot, product):
 def prepare(principal, cookies, title, run_key, publication_intent, *, product=None):
     title = required_title(title)
     if not run_key.strip() or len(run_key) > 160:
-        raise ValueError("run_key_required")
+        raise AppError("run_key_required")
     if publication_intent not in {"publish", "draft"}:
-        raise ValueError("explicit_execution_intent_required")
+        raise AppError("explicit_execution_intent_required")
     snapshot = get_page_snapshot(title, wiki_cookies=cookies)
     candidates.mainspace(snapshot, title)
     warning = None
@@ -165,7 +166,7 @@ def validate(
     render_preview=True,
 ):
     if answers and not preparation_id:
-        raise ValueError("preparation_required_for_answers")
+        raise AppError("preparation_required_for_answers")
     prepared = None
     if preparation_id:
         prepared = (
@@ -175,9 +176,9 @@ def validate(
         )
     if prepared:
         if title and not candidates.same_title(title, prepared["page_title"]):
-            raise ValueError("preparation_target_conflict")
+            raise AppError("preparation_target_conflict")
         if product is not None and product != prepared["product"]:
-            raise ValueError("preparation_product_conflict")
+            raise AppError("preparation_product_conflict")
         title, product = prepared["page_title"], prepared["product"]
         base_revision_id = prepared["base_revision_id"]
     title = required_title(title)
@@ -298,7 +299,7 @@ def _document_status(state, questions):
 def run_status(principal, run_key):
     """Per-document state of one run. Only a stored revision counts as published."""
     if not run_key.strip():
-        raise ValueError("run_key_required")
+        raise AppError("run_key_required")
     newest = {}
     for payload in ledger.run_payloads(principal, run_key):
         latest = ledger.latest_submission(payload["preparation_id"])
@@ -562,9 +563,9 @@ async def submit(
 ):
     prepared = await run_sync(ledger.preparation, principal, preparation_id)
     if mode != prepared["publication_intent"]:
-        raise ValueError("immutable_execution_contract")
+        raise AppError("immutable_execution_contract")
     if not key.strip() or len(key) > 160 or not expected_candidate_hash:
-        raise ValueError("idempotency_key_and_validated_candidate_hash_required")
+        raise AppError("idempotency_key_and_validated_candidate_hash_required")
     inputs = dict(
         mode=mode,
         wikitext=wikitext,

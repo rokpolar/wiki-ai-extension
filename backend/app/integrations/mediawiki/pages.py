@@ -15,7 +15,7 @@ class PageBatchError(WikiApiError):
 
 
 def get_page_wikitext(page_title: str) -> str | None:
-    """문서의 현재 wikitext. 문서가 없으면 None."""
+    """Return current page wikitext, or None if the page is absent."""
     page = readonly_site().pages[page_title]
     return page.text() if page.exists else None
 
@@ -68,7 +68,9 @@ def _append_unique(titles: list[str], candidates) -> None:
 
 
 def list_page_titles(prefix: str = "", limit: int = 50) -> list[str]:
-    """문서 제목 검색 — 접두사가 있으면 전문 검색 결과를 먼저, 이어서 네임스페이스별 접두사 목록."""
+    """Search titles: with a prefix, query full-text results first, then namespace prefix
+    lists.
+    """
     site = readonly_site()
     titles: list[str] = []
     if prefix:

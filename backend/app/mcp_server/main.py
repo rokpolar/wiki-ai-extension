@@ -20,9 +20,9 @@ from app.mcp_server.tools import register_tools
 from app.services.health import readiness
 
 auth = AuthSettings(
-    # 문자열로 넘긴다. AnyHttpUrl(...)을 먼저 만들면 pydantic이 경로 없는 URL 끝에 "/"를 붙여
-    # issuer가 "https://sffwiki.org/"가 된다. AuthSettings·OAuthMetadata는 빈 경로를 보존하므로
-    # 문자열이면 issuer·authorization_servers가 설정값("https://sffwiki.org")과 정확히 같아진다.
+    # Pass a string: constructing AnyHttpUrl first adds a trailing slash to an origin URL,
+    # changing the issuer. AuthSettings/OAuthMetadata preserve an empty path in a string,
+    # so issuer and authorization_servers remain exactly equal to the configured origin.
     issuer_url=settings.plugin_public_url,
     resource_server_url=settings.plugin_resource_url,
     validate_token_resource=True,
@@ -59,12 +59,10 @@ async def readyz(request):
 
 
 def _require_read_scope_only(starlette_app) -> None:
-    """/mcp 전송 계층에서는 wiki:read만 요구한다.
-
-    mcp 2.0.1은 required_scopes 하나로 (1) /mcp의 모든 요청에 요구할 scope와 (2) 보호 리소스
-    메타데이터의 scopes_supported를 함께 정한다. read·write를 모두 광고하되 읽기 전용 토큰도
-    읽기 도구를 쓸 수 있도록, /mcp 인증 미들웨어만 wiki:read로 낮춘다. 쓰기 도구는
-    tools._write_session()이 wiki:write를 직접 확인한다.
+    """Require wiki:read only at the /mcp transport layer. MCP 2.0.1 shares required_scopes
+    between transport authentication and advertised scopes_supported. Advertise read/write,
+    but lower only transport middleware to read so read-only tokens remain usable. Write
+    tools enforce wiki:write separately.
     """
     for route in starlette_app.routes:
         if getattr(route, "path", None) == "/mcp" and isinstance(
@@ -76,9 +74,9 @@ def _require_read_scope_only(starlette_app) -> None:
 
 
 def create_app():
-    """ASGI 앱을 만든다. 호출할 때마다 새 MCP 세션 매니저(수명 주기)를 가진 앱이 생긴다."""
-    # 세션 스트림이어야 도구 실행 중에 elicitation 확인 창을 띄우고 답을 받을 수 있다.
-    # JSON 한 번으로 끝나는 stateless 모드에는 그 왕복 채널이 없다. 워커는 1개여야 세션이 유지된다.
+    """Create an ASGI application with a fresh MCP session-manager lifecycle on each call."""
+    # Session streams support elicitation round-trips while tools run; stateless single-JSON mode
+    # has no reply channel. Use one worker to preserve sessions.
     starlette_app = mcp.streamable_http_app(
         streamable_http_path="/mcp",
         json_response=False,
@@ -90,7 +88,7 @@ def create_app():
     )
     _require_read_scope_only(starlette_app)
     starlette_app.add_middleware(RegistrationLimitMiddleware)
-    # 마지막에 추가한 미들웨어가 가장 바깥이다 — 등록 제한 응답까지 요청 로그에 남는다
+    # Last-added middleware is outermost; log registration-limit responses too.
     starlette_app.add_middleware(RequestLogMiddleware)
     return starlette_app
 

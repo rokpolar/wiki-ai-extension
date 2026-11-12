@@ -1,4 +1,4 @@
-"""전역 예외 처리 — 모든 오류 응답을 {"error": 메시지, "code": 코드}로 맞춘다."""
+"""Global exception handlers normalize errors to {"error": message, "code": code}."""
 
 from __future__ import annotations
 

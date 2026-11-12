@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import app.core.hashing as hashing
 import app.storage.legacy as legacy_records
+from app.core.errors import AppError
 from app.core.principal import DraftPrincipal
 from app.drafts import service as drafts
 from app.integrations.mediawiki import WikiApi, WikiApiError
@@ -37,7 +38,7 @@ def _date(value):
             parsed.replace(tzinfo=UTC).timestamp() if parsed.tzinfo is None else parsed.timestamp()
         )
     except (ValueError, AttributeError) as exc:
-        raise ValueError("invalid_date_filter") from exc
+        raise AppError("invalid_date_filter") from exc
 
 
 def _live(rows, cookies):
@@ -85,9 +86,9 @@ def list_drafts(
     cursor="",
 ) -> dict:
     if sort not in SORTS or not 1 <= limit <= 100 or mode not in {"", "new", "edit"}:
-        raise ValueError("invalid_list_filter")
+        raise AppError("invalid_list_filter")
     if len(title) > 300 or len(cursor) > 4096:
-        raise ValueError("invalid_list_filter")
+        raise AppError("invalid_list_filter")
     filters = {
         "status": status,
         "category": category,
@@ -107,7 +108,7 @@ def list_drafts(
         try:
             decoded = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
             if decoded["account_id"] != principal.account_id or decoded["filters"] != fingerprint:
-                raise ValueError("invalid_cursor")
+                raise AppError("invalid_cursor")
             snapshot = float(decoded["snapshot"])
             boundary = decoded["key"], decoded["draft_id"]
             valid_key = (
@@ -123,9 +124,9 @@ def list_drafts(
                 or not valid_key
                 or not isinstance(boundary[1], str)
             ):
-                raise ValueError("invalid_cursor")
+                raise AppError("invalid_cursor")
         except (ValueError, KeyError, TypeError, binascii.Error) as exc:
-            raise ValueError("invalid_cursor") from exc
+            raise AppError("invalid_cursor") from exc
     field, direction = SORTS[sort]
     where = ["d.updated_at<=?"]
     values = [snapshot]

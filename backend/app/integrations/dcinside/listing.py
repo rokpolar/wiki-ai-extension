@@ -1,4 +1,4 @@
-"""디시 갤러리 목록·갤로그 페이지 파서."""
+"""DC gallery list and Gallog page parsers."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ class GallogPage:
 
 
 def parse_gallery_list(html: str) -> list[GalleryPost]:
-    """갤러리 목록 HTML에서 일반 글(공지·광고 제외) 목록을 추출한다."""
+    """Extract ordinary posts from gallery HTML, excluding notices and advertisements."""
     rows = BeautifulSoup(html, "html.parser").select("tr.ub-content[data-no]")
     if not rows:
         raise DcParseError("SCHEMA", "갤러리 목록의 일반 글 행을 찾지 못했습니다.")
@@ -111,7 +111,7 @@ def _has_next_page(soup: BeautifulSoup) -> bool:
 
 
 def parse_gallog_page(html: str) -> GallogPage:
-    """갤로그 게시글 페이지에서 총 글 수·글별 갤러리명·필터·비공개 여부·다음 페이지를 읽는다."""
+    """Read Gallog totals, per-post gallery names, filters, privacy state and next-page links."""
     soup = BeautifulSoup(html, "html.parser")
     text = soup.get_text(" ", strip=True)
     total_match = _TOTAL_RE.search(text)

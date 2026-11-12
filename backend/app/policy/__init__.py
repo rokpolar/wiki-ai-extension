@@ -1,1 +1,3 @@
-"""공개 문서 작성 정책과 초안 검증. 서버 지시문, 검증, 문서가 이 패키지를 같이 쓴다."""
+"""Public article policy and draft validation, shared by server instructions, validators and
+documentation.
+"""

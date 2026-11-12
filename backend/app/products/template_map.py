@@ -1,7 +1,6 @@
-"""추출된 제품 값을 위키 틀 필드로 옮긴다. LLM을 쓰지 않고, 없는 값은 비운다.
-
-중앙 스키마의 칸 매핑을 재사용한다. 원문 값은 검증된 Product Record가 아니며,
-사양의 단위·출처·제품 동일성 검증은 Record 저장 단계에서 별도로 수행한다.
+"""Map extracted product values to Wiki template fields without an LLM; leave unknown values
+empty. Reuse central schema mappings. Source values are not validated Product Records:
+units, provenance and identity are checked separately when records are saved.
 """
 
 from __future__ import annotations
@@ -54,7 +53,9 @@ def _map_fields(product: dict, category: str) -> dict[str, str]:
 
 
 def extra_facts(product: dict) -> list[dict[str, str]]:
-    """틀 칸이 없는 확인된 값. 자동으로 인포박스에 넣지 않는다."""
+    """Return confirmed facts without template fields; do not insert them into infoboxes
+    automatically.
+    """
     facts = []
     if product.get("model_number"):
         facts.append({"name": "모델번호", "value": product["model_number"]})

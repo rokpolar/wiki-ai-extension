@@ -1,4 +1,4 @@
-"""HTTP 라우터 모음. API는 모두 /api 아래에 있고, 그 밖의 GET 경로는 SPA 화면이다."""
+"""HTTP routers: APIs live below /api; other GET paths serve the SPA."""
 
 from app.api import admin, auth, mcp_drafts, spa, system, wiki_chrome
 

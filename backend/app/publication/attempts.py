@@ -10,6 +10,7 @@ import app.storage.db as db
 import app.storage.legacy as legacy_records
 import app.storage.requests as requests_store
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.principal import DraftPrincipal
 from app.publication.approvals import binding, transition
 from app.storage.db import transaction
@@ -38,7 +39,7 @@ def claim(draft: dict, principal: DraftPrincipal, approval: dict) -> tuple[dict,
             ).fetchone()
             if old:
                 if old["account_id"] != principal.account_id or old["binding_hash"] != fingerprint:
-                    raise ValueError("publication_binding_conflict")
+                    raise AppError("publication_binding_conflict")
                 return dict(old), False
             claim_target(conn, principal.wiki_id, draft["page_title"], draft["draft_id"])
             taken = conn.execute(
@@ -46,7 +47,7 @@ def claim(draft: dict, principal: DraftPrincipal, approval: dict) -> tuple[dict,
                 (approval["approval_id"], principal.account_id, fingerprint, now),
             )
             if taken.rowcount != 1:
-                raise ValueError("approval_expired_or_consumed")
+                raise AppError("approval_expired_or_consumed")
             row = {
                 "attempt_id": requests_store.new_id("pat"),
                 "draft_id": draft["draft_id"],
@@ -149,7 +150,7 @@ def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) 
     from app.publication.targets import release_target
 
     if not isinstance(revision_id, int) or revision_id <= 0:
-        raise ValueError("publication_unconfirmed")
+        raise AppError("publication_unconfirmed")
     with db.connect() as conn:
         with transaction(conn):
             current = conn.execute(
@@ -157,7 +158,7 @@ def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) 
                 (attempt["attempt_id"], draft["draft_id"]),
             ).fetchone()
             if not current or current["binding_hash"] != attempt["binding_hash"]:
-                raise ValueError("publication_binding_conflict")
+                raise AppError("publication_binding_conflict")
             conn.execute(
                 "INSERT INTO publications VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(draft_id) DO UPDATE SET revision_id=excluded.revision_id,approval_source=excluded.approval_source WHERE publications.revision_id IS NULL OR publications.revision_id<=0",
                 (
@@ -191,7 +192,7 @@ def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) 
                 publication["revision_id"] != revision_id
                 or publication["content_hash"] != draft["content_hash"]
             ):
-                raise ValueError("publication_binding_conflict")
+                raise AppError("publication_binding_conflict")
             bound = json.loads(current["binding_json"])
             if bound.get("product_id") and bound.get("record_hash"):
                 record = conn.execute(

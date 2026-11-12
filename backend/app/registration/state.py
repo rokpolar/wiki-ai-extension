@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.core.errors import AppError
 from app.integrations.dcinside import GalleryPost
 from app.registration.matcher import normalize_wiki_username
 from app.storage.db import open_sqlite, transaction
@@ -271,7 +272,7 @@ class ApprovalState:
 
     def update_attempt(self, attempt_id: str, status: str, detail: dict) -> None:
         if status not in {"uncertain", "confirmed", "needs_review"}:
-            raise ValueError("invalid_approval_attempt_status")
+            raise AppError("invalid_approval_attempt_status")
         with self._connection() as connection:
             connection.execute(
                 "UPDATE approval_attempts SET status=?,detail_json=?,updated_at=? WHERE attempt_id=?",
@@ -280,21 +281,21 @@ class ApprovalState:
 
     def promote_dry_run(self, post_no: int, *, operator: str, reason: str) -> bool:
         if not operator.strip() or not reason.strip():
-            raise ValueError("operator_and_reason_required")
+            raise AppError("operator_and_reason_required")
         with self._connection() as connection:
             with transaction(connection):
                 row = connection.execute(
                     "SELECT status FROM approval_posts WHERE post_no=?", (post_no,)
                 ).fetchone()
                 if row is None:
-                    raise ValueError("approval_post_not_found")
+                    raise AppError("approval_post_not_found")
                 if row[0] != "dry_run":
                     if connection.execute(
                         "SELECT 1 FROM approval_events WHERE post_no=? AND action='promote_dry_run'",
                         (post_no,),
                     ).fetchone():
                         return False
-                    raise ValueError("dry_run_required")
+                    raise AppError("dry_run_required")
                 connection.execute(
                     "INSERT INTO approval_events(post_no,action,operator,detail_json,created_at) VALUES (?,?,?,?,?)",
                     (

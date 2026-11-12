@@ -17,7 +17,7 @@
 ## 1. 설정
 
 ```bash
-cd /home/ubuntu/projects/sffwiki_docker
+cd /srv/mediawiki
 cp /opt/sffwiki/current/backup/sffwiki.env.example backup.env
 chmod 600 backup.env
 # backup.env 에서 MYSQL_PASSWORD 등 확인 (docker-compose.yml 과 동일)
@@ -62,7 +62,7 @@ gunzip -c /var/backups/sffwiki/latest/database.sql.gz | \
 파일:
 
 ```bash
-tar -C /home/ubuntu/projects/sffwiki_docker -xzf /var/backups/sffwiki/latest/filesystem.tar.gz
+tar -C /srv/mediawiki -xzf /var/backups/sffwiki/latest/filesystem.tar.gz
 ```
 
 자세한 절차: [Manual:Restoring a wiki from backup](https://www.mediawiki.org/wiki/Manual:Restoring_a_wiki_from_backup)

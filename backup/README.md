@@ -11,9 +11,9 @@
 운영 경로는 [ops/README.md](../ops/README.md)의 `/opt/sffwiki/current`와 `/etc/sffwiki/operations.conf`를 따릅니다.
 
 ```bash
-cp /opt/sffwiki/current/backup/sffwiki.env.example /home/ubuntu/projects/sffwiki_docker/backup.env
+cp /opt/sffwiki/current/backup/sffwiki.env.example /srv/mediawiki/backup.env
 cp /opt/sffwiki/current/backup/ai-extension.env.example /opt/sffwiki/current/backup.env
-chmod 600 /home/ubuntu/projects/sffwiki_docker/backup.env /opt/sffwiki/current/backup.env
+chmod 600 /srv/mediawiki/backup.env /opt/sffwiki/current/backup.env
 # 실제 DB 자격 증명·경로·그룹을 먼저 설정합니다.
 sudo /opt/sffwiki/current/backup/scripts/daily-backup.sh
 ```

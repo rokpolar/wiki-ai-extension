@@ -14,7 +14,7 @@
 
 ## 서버에 배치
 
-프로덕션 경로는 `/home/ubuntu/projects/sffwiki_docker` 입니다. 설정을 복원할 때:
+설치 경로 예시는 `/srv/mediawiki`입니다. 실제 경로는 비공개 운영 설정에 지정합니다. 설정을 복원할 때:
 
 ```bash
 rsync -av \

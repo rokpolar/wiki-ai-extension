@@ -63,19 +63,19 @@ def test_gallery_and_view_extract_uid():
             106,
             "가입 신청합니다",
             "https://gall.dcinside.com/mgallery/board/view/?id=upza&no=106",
-            "mjatalmo",
+            "synthetic_public_account",
         )
     ]
     parsed = parse_dc_post(fixture("registration_post_view.html"), parse_dc_url(posts[0].url))
-    assert parsed.author_uid == "mjatalmo"
+    assert parsed.author_uid == "synthetic_public_account"
     assert parsed.body_text == "위키 계정은 test_user 입니다."
 
 
 def test_gallog_total_and_private_are_distinct():
     public = parse_gallog_page(fixture("registration_gallog_public.html"))
     private = parse_gallog_page(fixture("registration_gallog_private.html"))
-    assert (public.total_count, public.private) == (1152, False)
-    assert (private.total_count, private.private) == (37, True)
+    assert (public.total_count, public.private) == (123, False)
+    assert (private.total_count, private.private) == (17, True)
     with pytest.raises(DcParseError) as exc_info:
         parse_gallog_page("<html><body>changed</body></html>")
     assert exc_info.value.code == "SCHEMA"
@@ -83,23 +83,27 @@ def test_gallog_total_and_private_are_distinct():
 
 def test_single_gallery_total_returns_without_pagination(fake_redis, dc_pages):
     dc_pages["pages"] = [fixture("registration_gallog_public.html")]
-    result = _client(fake_redis).count_gallery_activity("mjatalmo", "SFF", threshold=100)
-    assert (result.post_count, result.threshold_reached) == (1152, True)
+    result = _client(fake_redis).count_gallery_activity(
+        "synthetic_public_account", "SFF", threshold=100
+    )
+    assert (result.post_count, result.threshold_reached) == (123, True)
     assert dc_pages["calls"] == 1
 
 
 def test_private_gallog_is_cached(fake_redis, dc_pages):
     dc_pages["pages"] = [fixture("registration_gallog_private.html")]
     client = _client(fake_redis)
-    assert client.count_gallery_activity("realize4724", "SFF", threshold=100).private
-    assert client.count_gallery_activity("realize4724", "SFF", threshold=100).private
+    assert client.count_gallery_activity("synthetic_private_account", "SFF", threshold=100).private
+    assert client.count_gallery_activity("synthetic_private_account", "SFF", threshold=100).private
     assert dc_pages["calls"] == 1
 
 
 def test_empty_http_200_is_not_treated_as_private(fake_redis, dc_pages):
     dc_pages["pages"] = ["  "]
     with pytest.raises(DcFetchError) as exc_info:
-        _client(fake_redis).count_gallery_activity("realize4724", "SFF", threshold=100)
+        _client(fake_redis).count_gallery_activity(
+            "synthetic_private_account", "SFF", threshold=100
+        )
     assert exc_info.value.code == "EMPTY"
 
 

@@ -1,0 +1,23 @@
+# Refactor retention and release gates
+
+The ordinary code refactor has completed stages 1–10, 12 and 13. Stage 11's legacy image deletion is deferred by explicit user decision. Public repository preparation is separate from a public visibility change.
+
+## Retained work
+
+- Legacy image candidates and visible backfill tasks remain accessible. Missing identity, model or rights evidence is not filled by guesswork. Keep the legacy reader, migration/repair CLIs and `photo_identity_review` until an approved migration proves data and list preservation.
+- The user-approved Be Quiet orphan job was linked after backup. Only its merge link and one history event changed; both jobs were retained. A subsequent user ChatGPT Web run completed private prepare/validate/submit/read successfully and was confirmed from logs and DB.
+- `product_preparations`, `product_submissions` and `product_write_locks` remain for B001 audit reads. `orphan_uploads` remains for active direct-create failure recording.
+- B001 is still in progress. Preserve `app/audits`, its compatibility entry point, tests, `docs/audits` evidence and hash-chain history. Structural inventory coverage is not completion of factual/source/image-rights review.
+- The independent `filter-extension` and its contract checks remain until its private-repository extraction and deployment transition are approved and verified.
+
+## Repository release gates
+
+Before history changes, prepare a complete private mirror/rollback, an isolated extraction/rewrite result and exact affected refs/path/author counts. Verify preserved audit data and retained paths in the candidate. The user must approve the irreversible repository steps immediately before execution. No ordinary PR approval authorizes force-pushing rewritten history.
+
+After an approved rewrite, scan the rewritten history for credentials, private identifiers and server paths; verify CI and deployment references and ensure no open PR is lost. The repository owner performs the public visibility change directly in GitHub. Do not label the repository ready for public release while these gates or retained audit-data review remain unresolved.
+
+## Verification rules
+
+Each stage is merged and deployed separately. Deployment requires green CI on the exact merged main commit, not only the PR HEAD. Use backup copies and the isolated native Wiki, then verify operating services, logs, database rows/schema and connected contract diagnostics. Preserve fixed hash tests and report any unverified behavior explicitly.
+
+DB changes and contract changes additionally require actual connected ChatGPT document traffic before the next stage. Agent profile/draft reads do not satisfy that requirement. Public Wiki edits, DNS/nginx/account/permission changes and frontend changes need their own authorization when outside the approved plan.

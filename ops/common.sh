@@ -7,8 +7,8 @@ fi
 : "${SFFWIKI_CURRENT_RELEASE:=/opt/sffwiki/current}"
 : "${AI_EXTENSION_DIR:=${OPS_REPO_DIR}}"
 : "${FILTER_EXTENSION_DIR:=${AI_EXTENSION_DIR}/filter-extension}"
-: "${REFURB_EXTENSION_DIR:=/home/ubuntu/projects/refurb-extension}"
-: "${SFFWIKI_DIR:=/home/ubuntu/projects/sffwiki_docker}"
+: "${REFURB_EXTENSION_DIR:=${OPS_REPO_DIR}/../refurb-extension}"
+: "${SFFWIKI_DIR:=${OPS_REPO_DIR}/../sffwiki_docker}"
 : "${SFFWIKI_PROFILE:=full}"
 : "${AUTO_APPROVAL_ENABLED:=false}"
 : "${COMPOSE_PROJECT_NAME:=wiki_ai_extension}"
@@ -61,7 +61,7 @@ ops_install_schedule() {
   python3 - "${target}" "${SFFWIKI_CURRENT_RELEASE}" <<'PY'
 import pathlib, re, sys
 path, release = pathlib.Path(sys.argv[1]), sys.argv[2]
-text=path.read_text().replace('/home/ubuntu/projects/wiki_ai_extension', release)
+text=path.read_text()
 text=re.sub(r'/[^\s]*/ops/(health-check|filter-refresh|refurb-refresh)\.sh', lambda m: release+'/ops/'+m.group(1)+'.sh', text)
 path.write_text(text)
 PY

@@ -2,7 +2,7 @@
 
 full 프로필은 API·MCP·Redis를 기동·중단·점검합니다. 가입 승인을 사용하면 registration worker와 beat도 함께 관리합니다. 비동기 소스 추출 worker는 제거했습니다.
 
-모든 lifecycle·백업 스크립트는 `ops/common.sh`와 선택적 `/etc/sffwiki/operations.conf`를 사용합니다. `operations.conf.example`을 기준으로 경로를 지정하고 소유자 root, 모드 0600으로 보호하세요. 현재 운영의 가입 승인은 비활성 상태이며 기본값 `AUTO_APPROVAL_ENABLED=false`를 유지합니다. Compose의 `registration` 프로필도 기본 기동에서 제외됩니다.
+모든 lifecycle·백업 스크립트는 `ops/common.sh`와 선택적 `/etc/sffwiki/operations.conf`를 사용합니다. `operations.conf.example`을 기준으로 경로를 지정하고 소유자 root, 모드 0600으로 보호하세요. 예시 설정의 가입 승인은 기본값 `AUTO_APPROVAL_ENABLED=false`입니다. 실제 운영 값은 비공개 설정으로 관리합니다. Compose의 `registration` 프로필도 기본 기동에서 제외됩니다.
 
 기본 `SFFWIKI_PROFILE=full`은 위키와 API·MCP·Redis 및 필터 API·Redis를 유지합니다. `startup-prep.sh`는 두 Extension 스택의 필요한 서비스를 다시 시작한 뒤 readiness를 확인하며, 실패하면 성공으로 보고하지 않습니다. AI의 `COMPOSE_PROJECT_NAME` 기본값은 `wiki_ai_extension`, 필터의 독립된 `FILTER_COMPOSE_PROJECT_NAME` 기본값은 `wiki_filter_extension`입니다. 기존 필터 배포에서 다른 프로젝트 이름을 사용했다면 operations.conf에 그 이름을 지정하세요. `wiki-only`는 두 Extension 스택을 기동하지 않는 명시적 위키 전용 유지보수 모드입니다. 튜닝 설치기는 이 모드에서만 AI 서비스를 중지하며 restart policy를 `no`로 바꾸지 않습니다. 가입 승인 worker·beat는 `AUTO_APPROVAL_ENABLED=true`를 명시한 경우에만 기동·필수 상태 점검에 포함합니다. 애플리케이션의 실제 승인 기능 `.env` 변경도 별도 승인한 rollout에서 수행하세요.
 
@@ -23,13 +23,15 @@ OpenSearch는 기본적으로 `docker exec opensearch curl`로 컨테이너 내�
 
 `nginx-main-routes.conf.example`은 기존 위키 server 블록 안에 넣을 경로 예시입니다. 공개 필터 refresh를 차단하고 OAuth 로그인 본문을 16KiB로 제한합니다. 전용 MCP 호스트에는 `nginx-chatgpt-plugin.conf.example`의 OAuth 로그인 제한과 스트리밍 프록시 설정을 적용합니다.
 
-브라우저 작업실은 별도 호스트의 루트에서 운영합니다. `WEB_PUBLIC_URL`을 공개 origin(예: `https://workspace.example.com`)으로 설정하고, `nginx-workspace.conf.example`의 호스트와 인증서 경로를 같은 값으로 교체합니다. DNS 레코드와 해당 호스트의 TLS 인증서를 준비한 뒤 `nginx -t`를 통과하면 프록시를 reload합니다. 이전 `AI_EXTENSION_BASE_PATH` 설정은 제거합니다. 위키의 `MW_PUBLIC_URL`과 MCP의 `PLUGIN_PUBLIC_URL`은 각 서비스의 실제 주소를 유지합니다.
+브라우저 작업실은 별도 호스트의 루트에서 운영합니다. `WEB_PUBLIC_URL`을 공개 origin(예: `https://workspace.example.com`)으로 설정하고, `nginx-workspace.conf.example`의 호스트와 인증서 경로를 같은 값으로 교체합니다. DNS 레코드와 해당 호스트의 TLS 인증서를 준비한 뒤 `nginx -t`를 통과하면 프록시를 reload합니다. 작업실 경로 접두사는 지원하지 않습니다. 위키의 `MW_PUBLIC_URL`과 MCP의 `PLUGIN_PUBLIC_URL`은 각 서비스의 실제 주소를 유지합니다.
 
 작업실 프록시는 `/api/auth/login` 본문을 16KiB로 제한하고 API 응답을 캐시하지 않습니다. 세션·웹 로그인 CSRF 쿠키의 경로는 `/`이며, 로그인 Origin 검사와 초안 관리 링크는 `WEB_PUBLIC_URL`을 사용합니다. 이전 호스트의 `/ai-extension` 경로 프록시와 정확한 로그인 경로 예외는 전환 시 함께 제거합니다. 프런트엔드에는 실제 위키 주소만 주입하여 작업실 호스트에서도 위키로 돌아가는 링크를 유지합니다.
 
 전환 후 새 호스트의 `/login`, `/mcp-drafts`, `/api/auth/csrf`, 로그인 Origin 검사, 쿠키 경로와 초안 관리 링크를 확인합니다. 실제 nginx 설정 검사·서비스 reload·배포는 별도 운영 작업입니다.
 
 같은 예시의 `location = /index.php`는 기존 `/index.php/` prefix 프록시의 자동 슬래시 redirect를 막습니다. 위키 upstream 이름은 운영 설정에 맞추고, `proxy_pass`에 URI를 덧붙이지 않아 `title`, `action`, `oldid` 쿼리를 그대로 전달합니다. 적용 후 한글·공백·괄호·이름공간과 지정 revision 링크를 확인합니다.
+
+`PUBLIC_WIKI_URL`은 비공개 `operations.conf`에 실제 위키 주소로 명시합니다. 기본 예시 주소를 운영 점검 대상으로 사용하지 마세요. `REFURB_EXTENSION_DIR`과 `SFFWIKI_DIR`도 실제 설치 경로를 명시하는 것을 권장합니다. 이 저장소의 예시를 설치하는 것과 실제 운영 설정 변경은 별도 작업입니다.
 
 MCP 도구 호출 흐름은 요청 기록에서 읽기 전용으로 집계합니다. `plugin` 컨테이너에서 실행합니다.
 

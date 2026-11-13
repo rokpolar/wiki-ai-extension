@@ -123,6 +123,7 @@ def read(snapshot, identity):
         else _json(params.get("SKU 사양"), []),
         "sources": deepcopy(data.get("sources", [])),
         "revisions": deepcopy(data.get("revisions", [])) if valid else [],
+        "source_conflicts": deepcopy(data.get("source_conflicts", [])) if valid else [],
     }
     return {
         "record": record,

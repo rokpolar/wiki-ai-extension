@@ -347,6 +347,7 @@ def normalize_record(record: dict, *, _derivation_record=None, _path_prefix="") 
             sources=record.get("sources"),
             skus=record.get("skus"),
             revisions=record.get("revisions"),
+            source_conflicts=record.get("source_conflicts"),
             identity={key: record.get(key) for key in IDENTITY},
         )
     revision_sections = []

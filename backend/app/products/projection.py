@@ -22,6 +22,7 @@ def infobox_projection(
     skus=None,
     revisions=None,
     identity=None,
+    source_conflicts=None,
 ) -> str:
     """Keep unit, axes, currency, conditions and each configuration together.
 
@@ -52,6 +53,8 @@ def infobox_projection(
             for c in configurations
         ],
     }
+    if source_conflicts:
+        data["source_conflicts"] = deepcopy(source_conflicts)
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     text = text.replace("<", "\\u003c").replace(">", "\\u003e").replace("|", "\\u007c")
     return "<nowiki>" + text + "</nowiki>"

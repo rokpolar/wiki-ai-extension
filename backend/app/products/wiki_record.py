@@ -8,10 +8,17 @@ from types import SimpleNamespace
 import mwparserfromhell
 
 from app.core.hashing import spaced_digest
-from app.products.infobox import category_for_template
+from app.products.infobox import (
+    category_for_template,
+    conditional_infobox_fields,
+    rendered_infobox,
+    research_targets,
+)
 from app.products.linking import current_infobox
+from app.products.memory import infobox_fields as memory_infobox_fields
 from app.products.projection import CONTRACT, PARAMETER
 from app.products.schema import CATEGORIES
+from app.products.values import ValueProblem, canonical_text, parse, render
 
 
 def _json(value, default):
@@ -42,7 +49,65 @@ def _value(text, spec):
         for value in spec["choices"]:
             if text == spec.get("labels", {}).get(value, value):
                 return {"value": value}
-    # Composite values require explicit source/condition review; no prose-number guessing.
+    if kind in {"dimensions", "date", "price", "warranty", "number_set"}:
+        try:
+            canonical_text(spec, text)
+            return parse(spec, text)
+        except (ValueProblem, ValueError, TypeError, KeyError):
+            return None
+    # Free-form composites stay raw; do not guess axes or configuration conditions.
+    return None
+
+
+def _recover_display(data, display, category):
+    """Prove the original display with its existing hash; never infer freshness."""
+    expected_hash = data.get("display_hash")
+    if not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+        return None
+    if "이름" not in display:
+        return None
+    if any(
+        not isinstance(data.get(key, []), list)
+        or any(not isinstance(row, dict) for row in data.get(key, []))
+        for key in ("skus", "revisions", "source_conflicts")
+    ):
+        return None
+    if spaced_digest(display) == expected_hash:
+        return display.copy()
+    schema = CATEGORIES[category]
+    for bare in (False, True):
+        try:
+            fields = deepcopy(data["fields"])
+            if bare:
+                for fact in fields.values():
+                    if isinstance(fact, dict):
+                        fact.pop("condition", None)
+            values = {
+                key: text
+                for key, fact in fields.items()
+                if key in schema["fields"]
+                and (text := render(schema["fields"][key], fact)) is not None
+            }
+            expected = rendered_infobox(category, values)
+            if category == "ram":
+                expected.update(memory_infobox_fields(data))
+            configs = [
+                {"name": c["name"], "condition": c.get("condition", ""), **c["fields"]}
+                for c in data.get("configurations", [])
+            ]
+            expected.update(conditional_infobox_fields(category, fields, configs))
+        except (ValueProblem, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        combined = display.copy()
+        for param, value in expected.items():
+            if param not in display or value == display[param]:
+                continue
+            candidate = {**display, param: value}
+            if spaced_digest(candidate) == expected_hash:
+                return candidate
+            combined[param] = value
+        if spaced_digest(combined) == expected_hash:
+            return combined
     return None
 
 
@@ -69,10 +134,12 @@ def read(snapshot, identity):
         for s in schema.get(section, {}).values()
         if s.get("param") and not s["param"].startswith("@")
     }
-    valid = (
+    displayed.add("SKU 사양")
+    targets = research_targets(category)
+    displayed.update(target["param"] for target in targets)
+    shaped = (
         bool(display)
         and data.get("version") == CONTRACT["version"]
-        and data.get("display_hash") == digest
         and data.get("category") == category
         and isinstance(data.get("identity", {}), dict)
         and isinstance(data.get("fields"), dict)
@@ -81,49 +148,107 @@ def read(snapshot, identity):
             isinstance(c, dict) and isinstance(c.get("fields"), dict) and c.get("name")
             for c in data.get("configurations", [])
         )
+    )
+    valid = (
+        shaped
+        and data.get("display_hash") == digest
         and not any(params.get(k, "").strip() and k not in keys for k in displayed)
     )
+    original_display = _recover_display(data, display, category) if shaped and not valid else None
+    changed = (
+        {
+            k
+            for k in set(original_display) | displayed
+            if params.get(k, "") != original_display.get(k, "")
+        }
+        if original_display is not None
+        else set()
+    )
+    reusable = valid or original_display is not None
+    affected = {
+        path for target in targets if target["param"] in changed for path in target["record_paths"]
+    }
+    if category == "case" and "부피" in changed:
+        affected.add("fields.volume_method")
     fields, unresolved = {}, []
     if valid:
         fields = deepcopy(data.get("fields", {}))
-        for key, spec in schema["fields"].items():
-            if key not in fields and params.get(spec.get("param")) == "해당 없음":
-                fields[key] = {"state": "not_applicable"}
     else:
+        if reusable:
+            fields = deepcopy(data["fields"])
         for key, spec in schema["fields"].items():
-            text = params.get(spec.get("param"), "")
+            param = spec.get("param")
+            if reusable and "fields." + key not in affected:
+                continue
+            fields.pop(key, None)
+            text = params.get(param, "")
             value = _value(text, spec)
             if value is not None:
                 fields[key] = value
             elif text:
                 unresolved.append({"field": key, "raw_value": text})
+        if reusable:
+            for target in targets:
+                if target["param"] in changed and params.get(target["param"]):
+                    for path in target["record_paths"]:
+                        key = path.removeprefix("fields.")
+                        if (
+                            path.startswith("fields.")
+                            and schema["fields"][key].get("param") != target["param"]
+                        ):
+                            unresolved.append({"field": key, "raw_value": params[target["param"]]})
+    for key, spec in schema["fields"].items():
+        if key not in fields and params.get(spec.get("param")) == "해당 없음":
+            fields[key] = {"state": "not_applicable"}
     configs = (
         [
             {
                 "name": c["name"],
                 "condition": c.get("condition", ""),
-                **deepcopy(c.get("fields", {})),
+                **{
+                    key: deepcopy(value)
+                    for key, value in c.get("fields", {}).items()
+                    if "configurations[]." + key not in affected
+                },
             }
             for c in data.get("configurations", [])
         ]
-        if valid
+        if reusable
         else []
     )
+    if reusable:
+        for key, spec in schema.get("configurations", {}).items():
+            param = spec.get("param")
+            if param in changed and params.get(param):
+                unresolved.append({"field": "configurations[]." + key, "raw_value": params[param]})
+    skus = (
+        deepcopy(data.get("skus", _json(params.get("SKU 사양"), [])))
+        if reusable and "SKU 사양" not in changed
+        else _json(params.get("SKU 사양"), [])
+    )
+    if reusable and affected and "SKU 사양" not in changed:
+        for sku in skus:
+            for path in affected:
+                if path.startswith("skus[]."):
+                    sku.pop(path.removeprefix("skus[]."), None)
+        for target in targets:
+            if target["param"] in changed and params.get(target["param"]):
+                for path in target["record_paths"]:
+                    if path.startswith("skus[]."):
+                        unresolved.append({"field": path, "raw_value": params[target["param"]]})
     record = {
         "variant": None,
         "hardware_revision": None,
         "model_number": None,
         "aliases": [],
-        **(deepcopy(data.get("identity", {})) if valid else {}),
+        **(deepcopy(data.get("identity", {})) if reusable else {}),
         **identity,
         "fields": fields,
         "configurations": configs,
-        "skus": deepcopy(data.get("skus", _json(params.get("SKU 사양"), [])))
-        if valid
-        else _json(params.get("SKU 사양"), []),
+        "skus": skus,
         "sources": deepcopy(data.get("sources", [])),
-        "revisions": deepcopy(data.get("revisions", [])) if valid else [],
-        "source_conflicts": deepcopy(data.get("source_conflicts", [])) if valid else [],
+        "revisions": deepcopy(data.get("revisions", [])) if reusable else [],
+        "source_conflicts": deepcopy(data.get("source_conflicts", [])) if reusable else [],
     }
     return {
         "record": record,
@@ -131,6 +256,9 @@ def read(snapshot, identity):
         "infobox_fields": params,
         "unresolved_fields": unresolved,
         "projection_valid": valid,
+        "projection_reconciled": original_display is not None,
+        "changed_infobox_fields": sorted(changed),
+        "unreconciled_projection": deepcopy(data) if data and not reusable else None,
         "source_of_truth": "mediawiki",
     }
 

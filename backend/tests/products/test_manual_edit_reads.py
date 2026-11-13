@@ -1,0 +1,183 @@
+"""Manual display edits must not discard unrelated structured data."""
+
+from copy import deepcopy
+
+import pytest
+
+from app.integrations.mediawiki.revisions import PageSnapshot
+from app.products.contract import example_record
+from app.products.projection import PARAMETER
+from app.products.record import normalize_record
+from app.products.schema import CATEGORIES
+from app.products.wiki_record import read
+
+
+@pytest.fixture
+def case_page():
+    record = example_record("case")
+    record["product_id"] = "case:example:existing-id"
+    record["aliases"] = ["Existing case alias"]
+    record["skus"] = [{"sku": "EXAMPLE-1", "source_ids": ["s1"]}]
+    record["fields"]["radiator_support"] = {"state": "not_applicable"}
+    record["configurations"] = [
+        {
+            "name": "Default",
+            "cpu_cooler_max_height": {"value": 50, "unit": "mm", "source_ids": ["s1"]},
+            "gpu_max_length": {"value": 300, "unit": "mm", "source_ids": ["s1"]},
+        }
+    ]
+    record["revisions"] = [{"name": "V1", "fields": deepcopy(record["fields"])}]
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    return record, result["infobox_fields"]
+
+
+def observe(params, revision=20):
+    text = "{{Case\n" + "\n".join(f"|{k}={v}" for k, v in params.items()) + "\n}}"
+    return read(
+        PageSnapshot("Example Example Model", True, revision, "t", text, "u"), {"category": "case"}
+    )
+
+
+def test_one_numeric_edit_preserves_other_metadata(case_page):
+    record, params = case_page
+    before = observe(params)
+    original = deepcopy(params)
+    params["부피"] = "12.34 L"
+    result = observe(params, 21)
+    assert not result["projection_valid"] and result["projection_reconciled"]
+    assert result["wiki_revision_id"] == 21
+    assert result["record"]["fields"]["volume"]["value"] == 12.34
+    for key in ("configurations", "skus", "revisions", "sources", "product_id", "aliases"):
+        assert result["record"][key] == before["record"][key], key
+    for key, value in before["record"]["fields"].items():
+        if key not in {"volume", "volume_method"}:
+            assert result["record"]["fields"][key] == value
+    assert result["changed_infobox_fields"] == ["부피"]
+    assert params[PARAMETER] == original[PARAMETER]
+
+
+def test_changed_configuration_is_not_returned_as_old_typed_value(case_page):
+    _, params = case_page
+    before = observe(params)
+    params["CPU 높이"] = "브래킷을 교체한 구성: 사용자가 적은 복합 조건"
+    result = observe(params)
+    assert result["projection_reconciled"]
+    assert result["record"]["skus"] == before["record"]["skus"]
+    assert result["record"]["revisions"] == before["record"]["revisions"]
+    assert result["record"]["configurations"]
+    for config in result["record"]["configurations"]:
+        assert "cpu_cooler_max_height" not in config
+    assert any(x["raw_value"] == params["CPU 높이"] for x in result["unresolved_fields"])
+    for old, new in zip(
+        before["record"]["configurations"], result["record"]["configurations"], strict=True
+    ):
+        if "gpu_max_length" in old:
+            assert new["gpu_max_length"] == old["gpu_max_length"]
+
+
+def test_deleted_value_is_not_resurrected(case_page):
+    _, params = case_page
+    params.pop("부피")
+    result = observe(params)
+    assert result["projection_reconciled"]
+    assert "volume" not in result["record"]["fields"]
+    assert result["record"]["skus"]
+
+
+def test_explicit_axes_are_read_without_dropping_other_fields(case_page):
+    _, params = case_page
+    params["사이즈"] = "150 × 250 × 350 mm (W×D×H)"
+    result = observe(params)
+    assert result["projection_reconciled"]
+    assert result["record"]["fields"]["dimensions"]["axes"] == {"W": 150, "D": 250, "H": 350}
+    assert result["record"]["skus"]
+
+
+def test_new_visible_sku_parameter_overrides_old_hidden_skus(case_page):
+    _, params = case_page
+    params["SKU 사양"] = '[{"sku":"NEW","source_ids":[]}]'
+    result = observe(params)
+    assert result["projection_reconciled"]
+    assert result["record"]["skus"] == [{"sku": "NEW", "source_ids": []}]
+    assert result["record"]["revisions"]
+
+
+def test_multiple_edits_are_reconciled_against_the_original_hash(case_page):
+    _, params = case_page
+    params["부피"] = "12.34 L"
+    params["사이즈"] = "150 × 250 × 350 mm (W×D×H)"
+    result = observe(params)
+    assert result["projection_reconciled"]
+    assert result["record"]["fields"]["volume"]["value"] == 12.34
+    assert result["record"]["skus"]
+
+
+@pytest.mark.parametrize(
+    ("category", "param", "value", "removed"),
+    [
+        ("gpu", "크기", "길이 999 mm", ("length", "height", "thickness", "slot_width")),
+        ("gpu", "메모리", "99 GB 새 메모리", ("memory_type", "memory_size")),
+        ("cpu", "코어/스레드", "99 코어 / 999 스레드", ("cores", "threads")),
+        ("ssd", "읽기/쓰기 속도", "읽기 999 MB/s", ("read_speed", "write_speed")),
+    ],
+)
+def test_composite_edits_remove_stale_component_values(category, param, value, removed):
+    normalized = normalize_record(example_record(category))
+    assert normalized["ok"], normalized["errors"]
+    params = normalized["infobox_fields"]
+    params[param] = value
+    template = CATEGORIES[category]["template"]
+    text = "{{" + template + "\n" + "\n".join(f"|{k}={v}" for k, v in params.items()) + "\n}}"
+    result = read(PageSnapshot("Example", True, 21, "t", text, "u"), {"category": category})
+    assert result["projection_reconciled"]
+    assert not any(key in result["record"]["fields"] for key in removed)
+    assert any(x["raw_value"] == value for x in result["unresolved_fields"])
+
+
+def test_volume_edit_drops_the_old_measurement_method(case_page):
+    _, params = case_page
+    params["부피"] = "12.34 L"
+    result = observe(params)
+    assert "volume_method" not in result["record"]["fields"]
+
+
+@pytest.mark.parametrize("param", ["용량", "SKU 사양"])
+def test_ram_edits_preserve_unrelated_sku_values_and_revisions(param):
+    record = example_record("ram")
+    record["skus"] = [{"sku": "OLD", "capacity_gb": 16, "speed_mts": [6000], "source_ids": ["s1"]}]
+    record["revisions"] = [{"name": "V1", "fields": deepcopy(record["fields"])}]
+    normalized = normalize_record(record)
+    assert normalized["ok"], normalized["errors"]
+    params = normalized["infobox_fields"]
+    params[param] = "32 GB" if param == "용량" else '[{"sku":"NEW","capacity_gb":32}]'
+    text = "{{DRAM\n" + "\n".join(f"|{k}={v}" for k, v in params.items()) + "\n}}"
+    result = read(PageSnapshot("Example", True, 21, "t", text, "u"), {"category": "ram"})
+    assert result["projection_reconciled"]
+    assert result["record"]["revisions"] == normalized["normalized_record"]["revisions"]
+    sku = result["record"]["skus"][0]
+    if param == "용량":
+        assert "capacity_gb" not in sku
+        assert sku["speed_mts"] == [6000] and sku["sku"] == "OLD"
+    else:
+        assert sku == {"sku": "NEW", "capacity_gb": 32}
+
+
+def test_changed_name_does_not_reuse_another_products_metadata(case_page):
+    _, params = case_page
+    params["이름"] = "Different product"
+    result = observe(params)
+    assert not result["projection_reconciled"]
+    assert not result["record"].get("product_id")
+    assert result["unreconciled_projection"]["skus"]
+
+
+def test_unrecoverable_format_keeps_raw_projection_separate(case_page):
+    _, params = case_page
+    params["이름"] = "Different product"
+    params["부피"] = "복잡한 조건의 새 값"
+    result = observe(params)
+    assert not result["projection_reconciled"]
+    assert "volume" not in result["record"]["fields"]
+    assert result["unreconciled_projection"]["revisions"]
+    assert any(x["raw_value"] == params["부피"] for x in result["unresolved_fields"])

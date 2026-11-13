@@ -4,6 +4,17 @@ Use the server's `parse` / `render` functions to give equivalent product facts t
 
 Store numbers, units, conditions and date precision separately. The tables below describe the Wiki display format. Korean template names and parameter keys are the actual interface identifiers and remain unchanged.
 
+Manual edits are reconciled at read time without rewriting the Wiki or stored Records.
+When the reader can reconstruct the prior display and match its existing hash, it
+reparses only changed parameters and retains unrelated fields, configurations, SKUs,
+revisions and identity. Edited configuration values are removed from the old typed
+view and retained as raw `unresolved_fields` when they cannot be parsed safely.
+`projection_valid=false` still reports the stale embedded JSON;
+`projection_reconciled=true` reports the reconciled read view, which can have unresolved
+fields. If the original display cannot be proven, the original data is returned as
+`unreconciled_projection` rather than treated as current facts. Neither flag verifies
+specification accuracy. Article prose is not automatically converted into product facts.
+
 A photo field accepts only a verified Wiki filename, without a URL or `[[파일:]]` markup. Keep the existing model-match, license, source and file-existence checks. Do not use another model's image to fill a missing photo.
 
 Do not erase an unknown value into an empty value. `해당 없음` (not applicable), `아니요` (no) and `0 mm` are distinct states.

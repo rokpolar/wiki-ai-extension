@@ -24,7 +24,7 @@ def _with_format(wikitext: str, changes: list[dict]) -> str:
     code = mwparserfromhell.parse(wikitext or "")
     chosen = None
     for template in code.filter_templates(recursive=False):
-        if category_for_template(str(template.name).strip().split(":")[-1]):
+        if category_for_template(str(template.name)):
             chosen = template
             break
     if chosen is None:

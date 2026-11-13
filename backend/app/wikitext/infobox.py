@@ -7,7 +7,7 @@ from app.core.titles import template_key
 
 def find_template(wikitext, template):
     for node in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
-        if template_key(node.name) == template.casefold():
+        if template_key(node.name) == template_key(template):
             return node
     return None
 

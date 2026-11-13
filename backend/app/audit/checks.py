@@ -13,6 +13,7 @@ from app.audit.catalog import (
     PSU_BODY_TOPICS,
     PSU_RECOMMENDED,
 )
+from app.core.titles import template_name
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.policy.validate import validate_draft
 from app.products.dimensions import axis_problem
@@ -102,7 +103,7 @@ def inspect(data):
 
 
 def _name(template):
-    return str(template.name).strip().replace("_", " ").split(":")[-1].strip()
+    return template_name(template.name)
 
 
 def _product_only(page):

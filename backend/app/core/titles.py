@@ -5,5 +5,20 @@ def title_key(title):
     return title.replace("_", " ").strip()
 
 
+# MediaWiki resolves {{틀:X}} and {{Template:X}} to the same page as {{X}}.
+TEMPLATE_NAMESPACES = frozenset({"틀", "template"})
+
+
+def template_name(name):
+    """The template's page name: underscores and runs of spaces become one space and a
+    leading template-namespace prefix is dropped. Other prefixes stay, because
+    {{:X}} or {{사용자:X}} transclude a different page.
+    """
+    text = " ".join(str(name).replace("_", " ").split())
+    prefix, sep, rest = text.partition(":")
+    return rest.strip() if sep and prefix.strip().casefold() in TEMPLATE_NAMESPACES else text
+
+
 def template_key(name):
-    return str(name).strip().replace("_", " ").split(":", 1)[-1].strip().casefold()
+    """One comparison rule for every template name in the code base."""
+    return template_name(name).casefold()

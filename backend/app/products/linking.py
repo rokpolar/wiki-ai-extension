@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import mwparserfromhell
 
 from app.products.record import infobox_hash, normalize_record
@@ -46,18 +44,11 @@ def matches_record_identity(wikitext: str, record: dict, normalized: dict) -> bo
 def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> list[dict]:
     """Version-specific facts must not masquerade as common infobox facts."""
     if record.get("category") == "ram":
-        from app.products.memory import SKU_PARAM
+        from app.products.memory import SKU_PARAM, load_sku_rows
 
-        expected = normalized["infobox_fields"].get(SKU_PARAM)
-        actual = current_infobox(wikitext, normalized["template"]).get(SKU_PARAM)
-        matches = True
-        if expected or actual:
-            try:
-                matches = (
-                    bool(actual) and bool(expected) and json.loads(actual) == json.loads(expected)
-                )
-            except (ValueError, TypeError):
-                matches = False
+        expected = load_sku_rows(normalized["infobox_fields"].get(SKU_PARAM))
+        actual = load_sku_rows(current_infobox(wikitext, normalized["template"]).get(SKU_PARAM))
+        matches = expected == actual and expected is not None
         if not matches:
             return [
                 {

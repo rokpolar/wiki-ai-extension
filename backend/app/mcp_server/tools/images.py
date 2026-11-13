@@ -16,6 +16,189 @@ from app.mcp_server import context
 from app.products.wiki_inputs import required_title as _required_title
 
 
+def _recoverable(candidate):
+    """A previous failure that a retry may settle rather than repeat."""
+    from app.images.authority import USE_BLOCK_CODES
+
+    return candidate.get("error_code") in {
+        "upload_outcome_unknown",
+        "provenance_write_failed",
+        "verification_failed",
+        "file_hash_mismatch",
+        "provenance_review_required",
+        "image_admin_approval_required",
+        "image_rights_changed",
+        *USE_BLOCK_CODES.values(),
+    }
+
+
+def _upload_blocked(candidate_id, candidate, recoverable):
+    """The response that stops an upload before any download, or None."""
+    if candidate["status"] == "failed" and not candidate.get("wiki_filename") and not recoverable:
+        return {
+            "candidate_id": candidate_id,
+            "status": "failed",
+            "error_code": candidate.get("error_code") or "invalid_image",
+        }
+    if candidate.get("rights_status") != "verified":
+        return {
+            "candidate_id": candidate_id,
+            "status": "rights_review_required",
+            "rights_status": candidate.get("rights_status", "needs_review"),
+            "error_code": "rights_review_required",
+        }
+    if candidate.get("acquisition_job_id") and candidate.get("match_status") != "verified":
+        return {
+            "candidate_id": candidate_id,
+            "status": "needs_review",
+            "match_status": candidate.get("match_status") or "",
+            "error_code": "model_mismatch"
+            if candidate.get("match_status") == "rejected"
+            else "product_match_unverified",
+        }
+    if candidate.get("match_status") != "verified":
+        return {
+            "candidate_id": candidate_id,
+            "status": "needs_review",
+            "match_status": candidate["match_status"],
+            "error_code": "model_mismatch"
+            if candidate["match_status"] == "rejected"
+            else "product_match_unverified",
+        }
+    if (
+        candidate["status"] not in {"validated", "verified"}
+        and not candidate.get("wiki_filename")
+        and not recoverable
+    ):
+        return {
+            "candidate_id": candidate_id,
+            "status": "failed",
+            "error_code": candidate["error_code"] or "invalid_image",
+        }
+    return None
+
+
+async def _upload_candidate(candidate_id, page_title):
+    """Upload one verified candidate once; recover an uncertain earlier attempt first."""
+    from app.images.receipts import record_unless_running, upload_once
+
+    session = await run_sync(context._write_session)
+    title = _required_title(page_title)
+    candidate = await run_sync(
+        candidate_store.get_image_candidate, candidate_id.strip(), session.username
+    )
+    if not candidate:
+        raise ValueError("이미지 후보를 찾을 수 없습니다.")
+    principal = context._draft_principal(session)
+    if candidate.get("account_id") and candidate["account_id"] != principal.account_id:
+        raise AppError("image_job_not_owned")
+    if candidate.get("wiki_id") and candidate["wiki_id"] != principal.wiki_id:
+        raise AppError("image_job_not_owned")
+    if candidate.get("acquisition_job_id"):
+        from app.images.jobs import require_image_job
+
+        await run_sync(
+            require_image_job,
+            candidate["acquisition_job_id"],
+            session.username,
+            principal.account_id,
+            principal.wiki_id,
+            candidate.get("product_id") or "",
+            title,
+        )
+    recoverable = _recoverable(candidate)
+    blocked = _upload_blocked(candidate_id, candidate, recoverable)
+    if blocked:
+        return blocked
+    from app.images.authority import validate_use
+
+    try:
+        await run_sync(validate_use, principal, candidate)
+    except PermissionError as exc:
+        detail = getattr(exc, "detail", None)
+        return {
+            "candidate_id": candidate_id,
+            "status": "needs_review",
+            "error_code": getattr(exc, "code", "image_admin_approval_required"),
+            **({"product_recheck": detail} if detail else {}),
+        }
+    payload, check = await run_sync(candidate_payload, candidate)
+    if payload is None:
+        validation = check.get("file_validation") or {}
+        # An unreachable source proves nothing about the image or an uncertain upload.
+        keep_state = (
+            recoverable
+            or candidate.get("wiki_filename")
+            or validation.get("result") == "download_failed"
+        )
+        await run_sync(
+            record_unless_running,
+            principal,
+            candidate,
+            title,
+            {} if keep_state else {"status": "failed", "error_code": check["error_code"]},
+            file_validation_json=json.dumps(validation),
+        )
+        return {"candidate_id": candidate_id, **check}
+    from app.images.upload import _proven_file, default_file_lookup, default_uploader
+
+    def upload():
+        from app.images.authority import validate_use
+
+        validate_use(principal, candidate)
+        return photo_flow.upload_and_verify(
+            payload,
+            {
+                "source": "external",
+                "candidate_id": candidate_id,
+                "source_page_url": candidate["source_page_url"],
+                "license": candidate["license_name"] or candidate["reuse_basis_type"],
+                "rights_status": candidate["rights_status"],
+            },
+            page_title=title,
+            task_id=context.UPLOAD_TASK_ID,
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+            provenance=candidate,
+        )
+
+    recovery = default_uploader(session, title)
+
+    def verify(name, sha):
+        proven = _proven_file(default_file_lookup, name, sha)
+        if not proven or proven.get("transient"):
+            return None
+        return {"filename": proven["filename"]}
+
+    def commit(conn, result):
+        filename = result.get("filename")
+        # An uncertain attempt keeps the filename and record the last owner proved.
+        uploaded = {"wiki_filename": filename} if filename else {}
+        if filename and filename != candidate.get("wiki_filename"):
+            uploaded["uploaded_at"] = time.time()
+        if result.get("provenance_status"):
+            uploaded["provenance_status"] = result["provenance_status"]
+        candidate_store.write_image_candidate(
+            conn,
+            candidate_id,
+            status=result["status"],
+            error_code=result.get("error_code"),
+            **uploaded,
+        )
+
+    return await run_sync(
+        upload_once,
+        principal,
+        candidate,
+        title,
+        upload=upload,
+        recover=recovery.recover,
+        verify=verify,
+        provenance=lambda name: recovery.provenance(candidate, name),
+        commit=commit,
+    )
+
+
 def register_tools(mcp):
     @mcp.tool(title="Register external image candidate", annotations=context.WRITE_EXTERNAL_IMAGE)
     def register_external_image(
@@ -165,172 +348,4 @@ def register_tools(mcp):
         verified reuse rights, byte/hash inspection and imageinfo checks remain mandatory.
         Use the verified filename with update_wiki_page only for an empty infobox photo.
         """
-        from app.images.authority import USE_BLOCK_CODES
-        from app.images.receipts import record_unless_running, upload_once
-
-        session = await run_sync(context._write_session)
-        title = _required_title(page_title)
-        candidate = await run_sync(
-            candidate_store.get_image_candidate, candidate_id.strip(), session.username
-        )
-        if not candidate:
-            raise ValueError("이미지 후보를 찾을 수 없습니다.")
-        principal = context._draft_principal(session)
-        if candidate.get("account_id") and candidate["account_id"] != principal.account_id:
-            raise AppError("image_job_not_owned")
-        if candidate.get("wiki_id") and candidate["wiki_id"] != principal.wiki_id:
-            raise AppError("image_job_not_owned")
-        if candidate.get("acquisition_job_id"):
-            from app.images.jobs import require_image_job
-
-            await run_sync(
-                require_image_job,
-                candidate["acquisition_job_id"],
-                session.username,
-                principal.account_id,
-                principal.wiki_id,
-                candidate.get("product_id") or "",
-                title,
-            )
-        recoverable = candidate.get("error_code") in {
-            "upload_outcome_unknown",
-            "provenance_write_failed",
-            "verification_failed",
-            "file_hash_mismatch",
-            "provenance_review_required",
-            "image_admin_approval_required",
-            "image_rights_changed",
-            *USE_BLOCK_CODES.values(),
-        }
-        if (
-            candidate["status"] == "failed"
-            and not candidate.get("wiki_filename")
-            and not recoverable
-        ):
-            return {
-                "candidate_id": candidate_id,
-                "status": "failed",
-                "error_code": candidate.get("error_code") or "invalid_image",
-            }
-        if candidate.get("rights_status") != "verified":
-            return {
-                "candidate_id": candidate_id,
-                "status": "rights_review_required",
-                "rights_status": candidate.get("rights_status", "needs_review"),
-                "error_code": "rights_review_required",
-            }
-        if candidate.get("acquisition_job_id") and candidate.get("match_status") != "verified":
-            return {
-                "candidate_id": candidate_id,
-                "status": "needs_review",
-                "match_status": candidate.get("match_status") or "",
-                "error_code": "model_mismatch"
-                if candidate.get("match_status") == "rejected"
-                else "product_match_unverified",
-            }
-        if candidate.get("match_status") != "verified":
-            return {
-                "candidate_id": candidate_id,
-                "status": "needs_review",
-                "match_status": candidate["match_status"],
-                "error_code": "model_mismatch"
-                if candidate["match_status"] == "rejected"
-                else "product_match_unverified",
-            }
-        if (
-            candidate["status"] not in {"validated", "verified"}
-            and not candidate.get("wiki_filename")
-            and not recoverable
-        ):
-            return {
-                "candidate_id": candidate_id,
-                "status": "failed",
-                "error_code": candidate["error_code"] or "invalid_image",
-            }
-        from app.images.authority import validate_use
-
-        try:
-            await run_sync(validate_use, principal, candidate)
-        except PermissionError as exc:
-            detail = getattr(exc, "detail", None)
-            return {
-                "candidate_id": candidate_id,
-                "status": "needs_review",
-                "error_code": getattr(exc, "code", "image_admin_approval_required"),
-                **({"product_recheck": detail} if detail else {}),
-            }
-        payload, check = await run_sync(candidate_payload, candidate)
-        if payload is None:
-            validation = check.get("file_validation") or {}
-            # An unreachable source proves nothing about the image or an uncertain upload.
-            keep_state = (
-                recoverable
-                or candidate.get("wiki_filename")
-                or validation.get("result") == "download_failed"
-            )
-            await run_sync(
-                record_unless_running,
-                principal,
-                candidate,
-                title,
-                {} if keep_state else {"status": "failed", "error_code": check["error_code"]},
-                file_validation_json=json.dumps(validation),
-            )
-            return {"candidate_id": candidate_id, **check}
-        from app.images.upload import _proven_file, default_file_lookup, default_uploader
-
-        def upload():
-            from app.images.authority import validate_use
-
-            validate_use(principal, candidate)
-            return photo_flow.upload_and_verify(
-                payload,
-                {
-                    "source": "external",
-                    "candidate_id": candidate_id,
-                    "source_page_url": candidate["source_page_url"],
-                    "license": candidate["license_name"] or candidate["reuse_basis_type"],
-                    "rights_status": candidate["rights_status"],
-                },
-                page_title=title,
-                task_id=context.UPLOAD_TASK_ID,
-                wiki_cookies=session.wiki_cookies,
-                wiki_username=session.username,
-                provenance=candidate,
-            )
-
-        recovery = default_uploader(session, title)
-
-        def verify(name, sha):
-            proven = _proven_file(default_file_lookup, name, sha)
-            if not proven or proven.get("transient"):
-                return None
-            return {"filename": proven["filename"]}
-
-        def commit(conn, result):
-            filename = result.get("filename")
-            # An uncertain attempt keeps the filename and record the last owner proved.
-            uploaded = {"wiki_filename": filename} if filename else {}
-            if filename and filename != candidate.get("wiki_filename"):
-                uploaded["uploaded_at"] = time.time()
-            if result.get("provenance_status"):
-                uploaded["provenance_status"] = result["provenance_status"]
-            candidate_store.write_image_candidate(
-                conn,
-                candidate_id,
-                status=result["status"],
-                error_code=result.get("error_code"),
-                **uploaded,
-            )
-
-        return await run_sync(
-            upload_once,
-            principal,
-            candidate,
-            title,
-            upload=upload,
-            recover=recovery.recover,
-            verify=verify,
-            provenance=lambda name: recovery.provenance(candidate, name),
-            commit=commit,
-        )
+        return await _upload_candidate(candidate_id, page_title)

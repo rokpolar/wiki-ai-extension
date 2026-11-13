@@ -294,244 +294,252 @@ def validate_result(result, schema):
             raise ValueError("Open questions/findings cannot complete")
 
 
+def _start(items, claims, results, payload, schema):
+    batch, session = payload["batch_id"], payload["session_id"]
+    if batch not in claims or not session.strip() or claims[batch] is not None:
+        raise ValueError("Batch already claimed or invalid session")
+    eligible = [
+        x
+        for x in items.values()
+        if x["batch_id"] == batch
+        and x["review_status"] in {"PENDING", "RECHECK_REQUIRED"}
+        and x["wiki_exists"]
+    ]
+    if not eligible:
+        raise ValueError("No pending/recheck items; completed items cannot be reprocessed")
+    claims[batch] = session
+    for item in eligible:
+        item["review_status"] = "IN_PROGRESS"
+
+
+def _pause(items, claims, results, payload, schema):
+    batch = payload["batch_id"]
+    if batch not in claims or claims[batch] != payload["session_id"]:
+        raise ValueError("Only the owning session may pause a batch")
+    claims[batch] = None
+    for item in items.values():
+        if item["batch_id"] == batch and item["review_status"] == "IN_PROGRESS":
+            item["review_status"] = "PENDING"
+
+
+def _retry(items, claims, results, payload, schema):
+    ids = payload["page_ids"]
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError("Retry needs distinct page IDs")
+    for pid in ids:
+        item = items[pid]
+        if (
+            claims[item["batch_id"]] is not None
+            or item["review_status"] not in {"HELD", "FAILED", "NEEDS_USER_INPUT"}
+            or not item["wiki_exists"]
+        ):
+            raise ValueError("Pause the batch and explicitly select held/failed items for retry")
+        reset_review(item, "EXPLICIT_RETRY")
+
+
+def _observe(items, claims, results, payload, schema):
+    if not payload["observations"]:
+        raise ValueError("Empty observations")
+    seen = set()
+    for observation in payload["observations"]:
+        required = {
+            "page_id",
+            "wiki_title",
+            "wiki_revision_id",
+            "wiki_exists",
+            "evidence_refs",
+        }
+        optional = {"observed_identity", "observed_at"}
+        if not required <= set(observation) or set(observation) - required - optional:
+            raise ValueError(
+                "Observation requires exact page/title/revision/existence/evidence fields"
+            )
+        pid = observation["page_id"]
+        refs = observation["evidence_refs"]
+        if (
+            type(pid) is not int
+            or pid in seen
+            or pid not in items
+            or not isinstance(refs, list)
+            or not refs
+            or any(not isinstance(r, str) or not r.strip() for r in refs)
+        ):
+            raise ValueError("Duplicate/unknown observation or missing evidence")
+        seen.add(pid)
+        item = items[pid]
+        observed = None
+        if "observed_identity" in observation:
+            Draft202012Validator(identity_schema()).validate(observation["observed_identity"])
+            require_timestamp(observation.get("observed_at"))
+            if not observation["wiki_exists"]:
+                raise ValueError("Missing page cannot provide observed identity")
+            observed = {
+                **{k: copy.deepcopy(observation[k]) for k in required},
+                "observed_at": observation["observed_at"],
+                "values": copy.deepcopy(observation["observed_identity"]),
+                "evidence_level": "WEB_REPORTED",
+            }
+        elif "observed_at" in observation:
+            raise ValueError("Observation timestamp requires observed identity")
+        if (
+            not isinstance(observation["wiki_exists"], bool)
+            or not isinstance(observation["wiki_title"], str)
+            or not observation["wiki_title"].strip()
+        ):
+            raise ValueError("Invalid existence/title observation")
+        rev = observation["wiki_revision_id"]
+        if (observation["wiki_exists"] and (type(rev) is not int or rev < 1)) or (
+            not observation["wiki_exists"] and rev is not None
+        ):
+            raise ValueError("Existing page needs revision; missing page needs null revision")
+        if (
+            item["wiki_revision_id"] is not None
+            and rev is not None
+            and rev < item["wiki_revision_id"]
+        ):
+            raise ValueError("Stale observation cannot roll back the known Wiki revision")
+        page_changed = (item["wiki_title"], item["wiki_revision_id"], item["wiki_exists"]) != (
+            observation["wiki_title"],
+            rev,
+            observation["wiki_exists"],
+        )
+        identity_changed = observed is not None and (
+            item["observed_identity"] is None
+            or item["observed_identity"]["values"] != observed["values"]
+        )
+        if page_changed or identity_changed:
+            reset_review(
+                item,
+                "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED"
+                if page_changed
+                else "WEB_OBSERVED_IDENTITY_CHANGED",
+            )
+            item.update(
+                {k: observation[k] for k in ("wiki_title", "wiki_revision_id", "wiki_exists")}
+            )
+            item["latest_observation"] = observation
+            item["observed_identity"] = observed
+            item.update(projection_valid=None, projection_validation_status="RECHECK_REQUIRED")
+            if not item["wiki_exists"]:
+                item.update(review_status="HELD", next_action="REVIEW_MISSING_PAGE_WITH_USER")
+            # Release only this batch; completed results/history are preserved.
+            claims[item["batch_id"]] = None
+            for sibling in items.values():
+                if (
+                    sibling["batch_id"] == item["batch_id"]
+                    and sibling["review_status"] == "IN_PROGRESS"
+                ):
+                    sibling["review_status"] = "PENDING"
+        elif observed is not None:
+            item["observed_identity"] = observed
+
+
+def _import(items, claims, results, payload, schema):
+    seen = set()
+    for result in payload["results"]:
+        validate_result(result, schema)
+        pid, rid = result["page_id"], result["result_id"]
+        if pid in seen or rid in results:
+            raise ValueError("Duplicate product/result in import")
+        seen.add(pid)
+        if pid not in items:
+            raise ValueError("Unknown page ID in result")
+        item = items[pid]
+        if (
+            result["batch_id"] != item["batch_id"]
+            or claims[item["batch_id"]] != result["session_id"]
+        ):
+            raise ValueError("Result belongs to a different batch/session")
+        if not item["wiki_exists"] or (result["wiki_title"], result["wiki_revision_id"]) != (
+            item["wiki_title"],
+            item["wiki_revision_id"],
+        ):
+            raise ValueError("Stale result title/revision; observe and re-review")
+        if item["review_status"] != "IN_PROGRESS":
+            raise ValueError("Completed/held item requires an explicit retry or revision change")
+        previous = results.get(item["last_result_id"])
+        if previous and (previous["wiki_title"], previous["wiki_revision_id"]) == (
+            result["wiki_title"],
+            result["wiki_revision_id"],
+        ):
+            for group, key in (("questions", "question_id"), ("findings", "finding_id")):
+                carried = {entry[key]: entry for entry in result[group]}
+                for old in previous[group]:
+                    if old["status"] == "OPEN" and old[key] not in carried:
+                        raise ValueError(
+                            "Open questions/findings cannot disappear on retry; record the answer/resolution"
+                        )
+                    if (
+                        old["status"] == "OPEN"
+                        and group == "questions"
+                        and carried[old[key]]["question"] != old["question"]
+                    ):
+                        raise ValueError(
+                            "Keep the original open question text when recording a decision"
+                        )
+        results[rid] = result
+        fields = (
+            "identity_verification_status",
+            "fact_verification_status",
+            "source_verification_status",
+            "sku_verification_status",
+            "image_verification_status",
+        )
+        item.update(
+            {
+                field: result["checks"][key]["status"]
+                for field, key in zip(fields, CHECKS, strict=True)
+            }
+        )
+        item.update(
+            review_status=result["review_status"],
+            priority=result["priority"],
+            last_checked_at=result["checked_at"],
+            last_result_id=rid,
+            projection_valid=result["projection_valid"],
+            projection_validation_status="WEB_RESULT_RECORDED",
+            recheck_reason=None,
+            next_action="DONE"
+            if result["review_status"] == "COMPLETED"
+            else "EXPLICIT_RETRY_OR_USER_DECISION",
+        )
+        latest = result.get("latest_wiki_read")
+        if latest is not None and "observed_identity" in latest:
+            item["observed_identity"] = {
+                **{
+                    k: latest[k]
+                    for k in ("page_id", "wiki_title", "wiki_revision_id", "wiki_exists")
+                },
+                "observed_at": latest["checked_at"],
+                "values": copy.deepcopy(latest["observed_identity"]),
+                "evidence_refs": [latest["evidence_ref"]],
+                "result_id": rid,
+                "evidence_level": "WEB_REPORTED",
+            }
+        item["result_history"].append(rid)
+    for batch in claims:
+        if not any(
+            x["batch_id"] == batch and x["review_status"] == "IN_PROGRESS" for x in items.values()
+        ):
+            claims[batch] = None
+
+
+# Event type -> (exact payload fields, handler). Event hashes cover the stored event only,
+# so splitting the handlers changes no recorded hash.
+_EVENTS = {
+    "START": ({"batch_id", "session_id"}, _start),
+    "PAUSE": ({"batch_id", "session_id"}, _pause),
+    "RETRY": ({"page_ids"}, _retry),
+    "OBSERVE": ({"observations"}, _observe),
+    "IMPORT": ({"results"}, _import),
+}
+
+
 def apply_event(items, claims, results, event, schema):
     kind, payload = event["type"], event["payload"]
-    keys = {
-        "START": {"batch_id", "session_id"},
-        "PAUSE": {"batch_id", "session_id"},
-        "RETRY": {"page_ids"},
-        "OBSERVE": {"observations"},
-        "IMPORT": {"results"},
-    }
-    if kind not in keys or set(payload) != keys[kind]:
+    if kind not in _EVENTS or set(payload) != _EVENTS[kind][0]:
         raise ValueError("Unknown event type/payload fields")
-    if kind == "START":
-        batch, session = payload["batch_id"], payload["session_id"]
-        if batch not in claims or not session.strip() or claims[batch] is not None:
-            raise ValueError("Batch already claimed or invalid session")
-        eligible = [
-            x
-            for x in items.values()
-            if x["batch_id"] == batch
-            and x["review_status"] in {"PENDING", "RECHECK_REQUIRED"}
-            and x["wiki_exists"]
-        ]
-        if not eligible:
-            raise ValueError("No pending/recheck items; completed items cannot be reprocessed")
-        claims[batch] = session
-        for item in eligible:
-            item["review_status"] = "IN_PROGRESS"
-    elif kind == "PAUSE":
-        batch = payload["batch_id"]
-        if batch not in claims or claims[batch] != payload["session_id"]:
-            raise ValueError("Only the owning session may pause a batch")
-        claims[batch] = None
-        for item in items.values():
-            if item["batch_id"] == batch and item["review_status"] == "IN_PROGRESS":
-                item["review_status"] = "PENDING"
-    elif kind == "RETRY":
-        ids = payload["page_ids"]
-        if not ids or len(set(ids)) != len(ids):
-            raise ValueError("Retry needs distinct page IDs")
-        for pid in ids:
-            item = items[pid]
-            if (
-                claims[item["batch_id"]] is not None
-                or item["review_status"] not in {"HELD", "FAILED", "NEEDS_USER_INPUT"}
-                or not item["wiki_exists"]
-            ):
-                raise ValueError(
-                    "Pause the batch and explicitly select held/failed items for retry"
-                )
-            reset_review(item, "EXPLICIT_RETRY")
-    elif kind == "OBSERVE":
-        if not payload["observations"]:
-            raise ValueError("Empty observations")
-        seen = set()
-        for observation in payload["observations"]:
-            required = {
-                "page_id",
-                "wiki_title",
-                "wiki_revision_id",
-                "wiki_exists",
-                "evidence_refs",
-            }
-            optional = {"observed_identity", "observed_at"}
-            if not required <= set(observation) or set(observation) - required - optional:
-                raise ValueError(
-                    "Observation requires exact page/title/revision/existence/evidence fields"
-                )
-            pid = observation["page_id"]
-            refs = observation["evidence_refs"]
-            if (
-                type(pid) is not int
-                or pid in seen
-                or pid not in items
-                or not isinstance(refs, list)
-                or not refs
-                or any(not isinstance(r, str) or not r.strip() for r in refs)
-            ):
-                raise ValueError("Duplicate/unknown observation or missing evidence")
-            seen.add(pid)
-            item = items[pid]
-            observed = None
-            if "observed_identity" in observation:
-                Draft202012Validator(identity_schema()).validate(observation["observed_identity"])
-                require_timestamp(observation.get("observed_at"))
-                if not observation["wiki_exists"]:
-                    raise ValueError("Missing page cannot provide observed identity")
-                observed = {
-                    **{k: copy.deepcopy(observation[k]) for k in required},
-                    "observed_at": observation["observed_at"],
-                    "values": copy.deepcopy(observation["observed_identity"]),
-                    "evidence_level": "WEB_REPORTED",
-                }
-            elif "observed_at" in observation:
-                raise ValueError("Observation timestamp requires observed identity")
-            if (
-                not isinstance(observation["wiki_exists"], bool)
-                or not isinstance(observation["wiki_title"], str)
-                or not observation["wiki_title"].strip()
-            ):
-                raise ValueError("Invalid existence/title observation")
-            rev = observation["wiki_revision_id"]
-            if (observation["wiki_exists"] and (type(rev) is not int or rev < 1)) or (
-                not observation["wiki_exists"] and rev is not None
-            ):
-                raise ValueError("Existing page needs revision; missing page needs null revision")
-            if (
-                item["wiki_revision_id"] is not None
-                and rev is not None
-                and rev < item["wiki_revision_id"]
-            ):
-                raise ValueError("Stale observation cannot roll back the known Wiki revision")
-            page_changed = (item["wiki_title"], item["wiki_revision_id"], item["wiki_exists"]) != (
-                observation["wiki_title"],
-                rev,
-                observation["wiki_exists"],
-            )
-            identity_changed = observed is not None and (
-                item["observed_identity"] is None
-                or item["observed_identity"]["values"] != observed["values"]
-            )
-            if page_changed or identity_changed:
-                reset_review(
-                    item,
-                    "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED"
-                    if page_changed
-                    else "WEB_OBSERVED_IDENTITY_CHANGED",
-                )
-                item.update(
-                    {k: observation[k] for k in ("wiki_title", "wiki_revision_id", "wiki_exists")}
-                )
-                item["latest_observation"] = observation
-                item["observed_identity"] = observed
-                item.update(projection_valid=None, projection_validation_status="RECHECK_REQUIRED")
-                if not item["wiki_exists"]:
-                    item.update(review_status="HELD", next_action="REVIEW_MISSING_PAGE_WITH_USER")
-                # Release only this batch; completed results/history are preserved.
-                claims[item["batch_id"]] = None
-                for sibling in items.values():
-                    if (
-                        sibling["batch_id"] == item["batch_id"]
-                        and sibling["review_status"] == "IN_PROGRESS"
-                    ):
-                        sibling["review_status"] = "PENDING"
-            elif observed is not None:
-                item["observed_identity"] = observed
-    elif kind == "IMPORT":
-        seen = set()
-        for result in payload["results"]:
-            validate_result(result, schema)
-            pid, rid = result["page_id"], result["result_id"]
-            if pid in seen or rid in results:
-                raise ValueError("Duplicate product/result in import")
-            seen.add(pid)
-            if pid not in items:
-                raise ValueError("Unknown page ID in result")
-            item = items[pid]
-            if (
-                result["batch_id"] != item["batch_id"]
-                or claims[item["batch_id"]] != result["session_id"]
-            ):
-                raise ValueError("Result belongs to a different batch/session")
-            if not item["wiki_exists"] or (result["wiki_title"], result["wiki_revision_id"]) != (
-                item["wiki_title"],
-                item["wiki_revision_id"],
-            ):
-                raise ValueError("Stale result title/revision; observe and re-review")
-            if item["review_status"] != "IN_PROGRESS":
-                raise ValueError(
-                    "Completed/held item requires an explicit retry or revision change"
-                )
-            previous = results.get(item["last_result_id"])
-            if previous and (previous["wiki_title"], previous["wiki_revision_id"]) == (
-                result["wiki_title"],
-                result["wiki_revision_id"],
-            ):
-                for group, key in (("questions", "question_id"), ("findings", "finding_id")):
-                    carried = {entry[key]: entry for entry in result[group]}
-                    for old in previous[group]:
-                        if old["status"] == "OPEN" and old[key] not in carried:
-                            raise ValueError(
-                                "Open questions/findings cannot disappear on retry; record the answer/resolution"
-                            )
-                        if (
-                            old["status"] == "OPEN"
-                            and group == "questions"
-                            and carried[old[key]]["question"] != old["question"]
-                        ):
-                            raise ValueError(
-                                "Keep the original open question text when recording a decision"
-                            )
-            results[rid] = result
-            fields = (
-                "identity_verification_status",
-                "fact_verification_status",
-                "source_verification_status",
-                "sku_verification_status",
-                "image_verification_status",
-            )
-            item.update(
-                {
-                    field: result["checks"][key]["status"]
-                    for field, key in zip(fields, CHECKS, strict=True)
-                }
-            )
-            item.update(
-                review_status=result["review_status"],
-                priority=result["priority"],
-                last_checked_at=result["checked_at"],
-                last_result_id=rid,
-                projection_valid=result["projection_valid"],
-                projection_validation_status="WEB_RESULT_RECORDED",
-                recheck_reason=None,
-                next_action="DONE"
-                if result["review_status"] == "COMPLETED"
-                else "EXPLICIT_RETRY_OR_USER_DECISION",
-            )
-            latest = result.get("latest_wiki_read")
-            if latest is not None and "observed_identity" in latest:
-                item["observed_identity"] = {
-                    **{
-                        k: latest[k]
-                        for k in ("page_id", "wiki_title", "wiki_revision_id", "wiki_exists")
-                    },
-                    "observed_at": latest["checked_at"],
-                    "values": copy.deepcopy(latest["observed_identity"]),
-                    "evidence_refs": [latest["evidence_ref"]],
-                    "result_id": rid,
-                    "evidence_level": "WEB_REPORTED",
-                }
-            item["result_history"].append(rid)
-        for batch in claims:
-            if not any(
-                x["batch_id"] == batch and x["review_status"] == "IN_PROGRESS"
-                for x in items.values()
-            ):
-                claims[batch] = None
-    else:
-        raise ValueError("Unknown audit event type")
+    _EVENTS[kind][1](items, claims, results, payload, schema)
 
 
 def replay(root):

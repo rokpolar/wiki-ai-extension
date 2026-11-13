@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
 
@@ -94,6 +95,15 @@ class EditCommand(DraftTextCommand):
     idempotency_key: str = Field(min_length=1, max_length=200)
 
 
+@contextmanager
+def _api_errors():
+    """Report domain ValueErrors as the matching API error."""
+    try:
+        yield
+    except ValueError as exc:
+        raise _value_error(exc) from exc
+
+
 def _value_error(exc: ValueError) -> ApiError:
     code = str(exc)
     return ApiError(
@@ -144,7 +154,7 @@ def list_drafts(
     caller: Caller = Depends(_caller),
 ):
     response.headers["Cache-Control"] = "private, no-store"
-    try:
+    with _api_errors():
         return draft_listing.list_drafts(
             caller.principal,
             caller.cookies,
@@ -161,32 +171,26 @@ def list_drafts(
             limit=limit,
             cursor=cursor,
         )
-    except ValueError as exc:
-        raise _value_error(exc) from exc
 
 
 @router.get("/{draft_id}")
 def get_draft(draft_id: str, response: Response, caller: Caller = Depends(_caller)):
     response.headers["Cache-Control"] = "private, no-store"
-    try:
+    with _api_errors():
         return draft_management.detail(caller.principal, draft_id, caller.cookies)
-    except ValueError as exc:
-        raise _value_error(exc) from exc
 
 
 @router.get("/{draft_id}/preview")
 def preview(draft_id: str, response: Response, caller: Caller = Depends(_caller)):
     response.headers["Cache-Control"] = "private, no-store"
-    try:
+    with _api_errors():
         draft = draft_management.require_draft(caller.principal, draft_id)
         return drafts.preview(draft, wiki_cookies=caller.cookies)
-    except ValueError as exc:
-        raise _value_error(exc) from exc
 
 
 @router.post("/{draft_id}/revalidate")
 def revalidate(draft_id: str, command: RevalidateCommand, caller: Caller = Depends(_write_caller)):
-    try:
+    with _api_errors():
         return draft_management.revalidate(
             caller.principal,
             draft_id,
@@ -196,8 +200,6 @@ def revalidate(draft_id: str, command: RevalidateCommand, caller: Caller = Depen
             product_id=command.product_id,
             record_hash=command.record_hash,
         )
-    except ValueError as exc:
-        raise _value_error(exc) from exc
 
 
 def _render(draft: dict, cookies: dict, text: str | None = None):
@@ -212,10 +214,8 @@ def _render(draft: dict, cookies: dict, text: str | None = None):
 @router.get("/{draft_id}/render")
 def render(draft_id: str, response: Response, caller: Caller = Depends(_caller)):
     response.headers["Cache-Control"] = "private, no-store"
-    try:
+    with _api_errors():
         return _render(draft_management.require_draft(caller.principal, draft_id), caller.cookies)
-    except ValueError as exc:
-        raise _value_error(exc) from exc
 
 
 @router.post("/{draft_id}/render")
@@ -226,7 +226,7 @@ def render_edit(
     caller: Caller = Depends(_write_caller),
 ):
     response.headers["Cache-Control"] = "private, no-store"
-    try:
+    with _api_errors():
         draft = draft_review.require_version(
             caller.principal, draft_id, command.expected_content_hash
         )
@@ -237,8 +237,6 @@ def render_edit(
                 {**draft, "wikitext": command.wikitext}, wiki_cookies=caller.cookies
             )["diff"],
         }
-    except ValueError as exc:
-        raise _value_error(exc) from exc
 
 
 @router.post("/{draft_id}/edit")
@@ -249,7 +247,7 @@ def edit(
     caller: Caller = Depends(_write_caller),
 ):
     response.headers["Cache-Control"] = "private, no-store"
-    try:
+    with _api_errors():
         return draft_review.save_edit(
             caller.principal,
             draft_id,
@@ -258,13 +256,11 @@ def edit(
             caller.cookies,
             command.idempotency_key,
         )
-    except ValueError as exc:
-        raise _value_error(exc) from exc
 
 
 @router.post("/{draft_id}/approval")
 def approve(draft_id: str, command: ApprovalCommand, caller: Caller = Depends(_write_caller)):
-    try:
+    with _api_errors():
         return publication.web_decision(
             caller.principal,
             draft_id,
@@ -273,15 +269,11 @@ def approve(draft_id: str, command: ApprovalCommand, caller: Caller = Depends(_w
             command.decision,
             command.approval_request_id,
         )
-    except ValueError as exc:
-        raise _value_error(exc) from exc
 
 
 @router.post("/{draft_id}/publish")
 async def publish(draft_id: str, command: PublishCommand, caller: Caller = Depends(_write_caller)):
-    try:
+    with _api_errors():
         return await publication.publish(
             caller.principal, draft_id, command.content_hash, caller.cookies, command.edit_summary
         )
-    except ValueError as exc:
-        raise _value_error(exc) from exc

@@ -17,15 +17,20 @@ def initialize(conn):
     initialize_group(conn, "documents")
 
 
-def preparation(principal, preparation_id):
-    with db.connect() as conn:
-        row = conn.execute(
-            "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
-            (preparation_id, principal.account_id, principal.wiki_id),
-        ).fetchone()
+def _owned_payload(conn, principal, preparation_id):
+    """The preparation payload when it belongs to this account and wiki."""
+    row = conn.execute(
+        "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
+        (preparation_id, principal.account_id, principal.wiki_id),
+    ).fetchone()
     if not row:
         raise AppError("document_preparation_not_owned")
     return json.loads(row[0])
+
+
+def preparation(principal, preparation_id):
+    with db.connect() as conn:
+        return _owned_payload(conn, principal, preparation_id)
 
 
 def has_preparation(principal, run_key, page_title):
@@ -91,13 +96,7 @@ def attach_image_job(principal, preparation_id, job_id):
     """Fill a missing image job on an existing preparation without changing its contract."""
     with db.connect() as conn:
         with transaction(conn):
-            row = conn.execute(
-                "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
-                (preparation_id, principal.account_id, principal.wiki_id),
-            ).fetchone()
-            if not row:
-                raise AppError("document_preparation_not_owned")
-            payload = json.loads(row[0])
+            payload = _owned_payload(conn, principal, preparation_id)
             if payload.get("image_job_id"):
                 return payload
             payload["image_job_id"] = job_id
@@ -118,13 +117,7 @@ _QUESTION_FIELDS = ("code", "field", "message", "question", "choices", "issue_id
 def _update_preparation(principal, preparation_id, change):
     with db.connect() as conn:
         with transaction(conn):
-            row = conn.execute(
-                "SELECT payload_json FROM document_preparations WHERE preparation_id=? AND account_id=? AND wiki_id=?",
-                (preparation_id, principal.account_id, principal.wiki_id),
-            ).fetchone()
-            if not row:
-                raise AppError("document_preparation_not_owned")
-            payload = json.loads(row[0])
+            payload = _owned_payload(conn, principal, preparation_id)
             before = json.dumps(payload.get("question_state"), sort_keys=True)
             change(payload)
             if json.dumps(payload.get("question_state"), sort_keys=True) != before:

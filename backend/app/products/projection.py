@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from copy import deepcopy
 from pathlib import Path
 
@@ -10,6 +11,22 @@ from app.core.hashing import spaced_digest
 
 CONTRACT = json.loads(Path(__file__).with_name("product_projection.json").read_text())
 PARAMETER = CONTRACT["parameter"]
+_NOWIKI = re.compile(r"</?nowiki>", re.I)
+
+
+def load_projection(raw, default=None):
+    """Read the JSON stored in the projection parameter (nowiki tags removed). Invalid JSON
+    returns default; callers check the type they need.
+    """
+    try:
+        return json.loads(_NOWIKI.sub("", raw or ""))
+    except (ValueError, TypeError):
+        return default
+
+
+def display_hash(display):
+    """The hash written as display_hash in the projection; same bytes as spaced_digest."""
+    return spaced_digest(display)
 
 
 def infobox_projection(
@@ -41,7 +58,7 @@ def infobox_projection(
         "version": CONTRACT["version"],
         "document_status": document_status,
         "display_fields": sorted(display),
-        "display_hash": spaced_digest(display),
+        "display_hash": display_hash(display),
         "category": category,
         "identity": deepcopy(identity or {}),
         "sources": deepcopy(sources or []),

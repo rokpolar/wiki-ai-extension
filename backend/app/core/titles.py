@@ -5,6 +5,18 @@ def title_key(title):
     return title.replace("_", " ").strip()
 
 
+def _wiki_title(title):
+    text = " ".join(title.replace("_", " ").split())
+    return text[:1].upper() + text[1:]
+
+
+def same_title(left, right):
+    """Ignore only MediaWiki whitespace and first-letter normalization; other case differences
+    identify different pages.
+    """
+    return _wiki_title(left) == _wiki_title(right)
+
+
 # MediaWiki resolves {{틀:X}} and {{Template:X}} to the same page as {{X}}.
 TEMPLATE_NAMESPACES = frozenset({"틀", "template"})
 

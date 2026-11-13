@@ -23,7 +23,7 @@ from app.drafts import service as drafts
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.urls import edit_url, page_url
-from app.products.linking import current_infobox, matches_record_identity, revision_document_errors
+from app.products.linking import current_infobox, linked_record_problem
 from app.products.record import normalize_record
 from app.products.wiki_record import embedded_product_id
 from app.publication import approvals as publication_store
@@ -134,18 +134,13 @@ def readiness(
                 "error_code": "record_needs_review",
                 "next_action": "open management_url to review the frozen Record; use prepare_document for changes",
             }
-        if not matches_record_identity(draft["wikitext"], record["record"], normalized):
+        problem = linked_record_problem(draft["wikitext"], record["record"], normalized)
+        if problem:
+            code, errors = problem
             return {
                 **base,
-                "error_code": "product_draft_identity_conflict",
-                "next_action": "open management_url to edit and revalidate the draft",
-            }
-        revision_errors = revision_document_errors(draft["wikitext"], record["record"], normalized)
-        if revision_errors:
-            return {
-                **base,
-                "error_code": revision_errors[0]["code"],
-                "validation_errors": revision_errors,
+                "error_code": code,
+                **({"validation_errors": errors} if errors else {}),
                 "next_action": "open management_url to edit and revalidate the draft",
             }
     # Current revision, Record and structural validation above are the publication
@@ -281,12 +276,7 @@ def revalidate(
     if parent["status"] == "published":
         raise AppError("published_draft_immutable")
     current = drafts.get_page_snapshot(parent["page_title"], wiki_cookies=wiki_cookies)
-    if (
-        parent["mode"] == "new"
-        and current.exists
-        or parent["mode"] == "edit"
-        and (not current.exists or current.revision_id != parent["base_revision_id"])
-    ):
+    if drafts.base_changed(parent, current):
         raise AppError("stale_draft")
     link = draft_rows.draft_product(draft_id, parent["owner"])
     if link and product_id and product_id != link["product_id"]:
@@ -302,10 +292,9 @@ def revalidate(
         normalized = normalize_record(record["record"])
         if not normalized["ok"]:
             raise AppError("record_needs_review")
-        if not matches_record_identity(text, record["record"], normalized):
-            raise AppError("product_draft_identity_conflict")
-        if revision_document_errors(text, record["record"], normalized):
-            raise AppError("revision_sections_required")
+        problem = linked_record_problem(text, record["record"], normalized)
+        if problem:
+            raise AppError(problem[0] if not problem[1] else "revision_sections_required")
         if parent["mode"] == "edit" and automation.can_replace(
             principal, parent["page_title"], record["record"]
         ):

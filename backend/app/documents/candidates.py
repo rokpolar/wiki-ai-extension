@@ -3,7 +3,6 @@
 import difflib
 import re
 from copy import deepcopy
-from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -14,6 +13,8 @@ import app.products.records as record_store
 import app.storage.db as db
 from app.core.errors import AppError
 from app.core.hashing import content_hash
+from app.core.timeutil import utc_date
+from app.core.titles import same_title
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
@@ -24,10 +25,11 @@ from app.products.format_contract import rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
 from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.normalize import canonical_product_id, identity_key
-from app.products.projection import PARAMETER, infobox_projection
+from app.products.projection import PARAMETER, infobox_projection, load_projection
 from app.products.record import CORE_FIELDS, normalize_record
 from app.products.schema import CATEGORIES, SOURCE_KINDS
 from app.products.values import ValueProblem, render
+from app.wikitext.infobox import params_of
 
 NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
 
@@ -91,29 +93,17 @@ def ask(code, message, question, *, field="", source_ids=None, choices=None):
     )
 
 
-def _wiki_title(title):
-    text = " ".join(title.replace("_", " ").split())
-    return text[:1].upper() + text[1:]
-
-
-def same_title(left, right):
-    """Ignore only MediaWiki whitespace and first-letter normalization; other case differences
-    identify different pages.
-    """
-    return _wiki_title(left) == _wiki_title(right)
-
-
 def mainspace(snapshot, title):
     if snapshot.namespace != 0 or not same_title(snapshot.page_title, title):
         raise AppError("main_namespace_target_required")
 
 
 def product_boxes(code):
-    return [
+    found = (
         (node, category_for_template(str(node.name)))
         for node in code.filter_templates(recursive=False)
-        if category_for_template(str(node.name))
-    ]
+    )
+    return [(node, category) for node, category in found if category]
 
 
 def _plain(value):
@@ -281,7 +271,7 @@ def _sources(inputs, product, evidence_date=None):
                     source_ids=[sid],
                 )
             )
-        source.setdefault("checked_at", evidence_date or datetime.now(UTC).date().isoformat())
+        source.setdefault("checked_at", evidence_date or utc_date())
         source.setdefault("locator", "사용자 제공 자료" if kind == "user_provided" else "본문 근거")
         source.setdefault("read_status", "client_reported")
         if product:
@@ -374,7 +364,7 @@ def _public_sources(record, params, retained_ids=()):
 def _product(code, node, category, identity, sources, conflicts, baseline=None):
     warnings: list[dict[str, Any]]
     errors, questions, warnings = [], [], []
-    params = {str(p.name).strip(): str(p.value).strip() for p in node.params}
+    params = params_of(node)
     if len({str(p.name).strip() for p in node.params}) != len(node.params):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
     identity = dict(identity or {})
@@ -439,10 +429,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
             # An observed public ID is durable identity, not a fresh normalization request.
             preserved_id = observed_id
             identity["product_id"] = observed_id
-    title_name = " ".join(
-        str(identity.get(k) or "")
-        for k in ("manufacturer", "model", "hardware_revision", "variant")
-    ).strip()
+    title_name = page_identity.full_name(identity)
     if identity_key(_plain(params.get("이름", ""))) != identity_key(title_name):
         questions.append(
             ask(
@@ -695,9 +682,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
                         and "configurations[]." + key not in visible_paths
                     ):
                         current.setdefault(key, fact)
-        from app.products.wiki_record import _json
-
-        proposed = _json(params.get(PARAMETER), {})
+        proposed = load_projection(params.get(PARAMETER), {})
         record["revisions"] = (
             proposed.get("revisions", inherited.get("revisions", []))
             if isinstance(proposed, dict)
@@ -795,20 +780,11 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
     return record, errors, questions, warnings
 
 
-def _full_product_name(record):
-    return " ".join(
-        str(record[key])
-        for key in ("manufacturer", "model", "hardware_revision", "variant")
-        if record.get(key)
-    )
-
-
 def _resolve_title(title, record, snapshot, before, category, owner, decision):
     from app.products.linking import current_infobox
-    from app.products.wiki_record import _json
 
     params = current_infobox(str(before), CATEGORIES[category]["template"])
-    spec = _json(params.get(PARAMETER), {})
+    spec = load_projection(params.get(PARAMETER), {})
     stored = record_store.get_product_record(record["product_id"], owner) if owner else None
     result = page_identity.resolve(
         title,
@@ -826,7 +802,7 @@ def _resolve_title(title, record, snapshot, before, category, owner, decision):
 
 
 def _title_question(title, record, snapshot, resolution):
-    product = _full_product_name(record)
+    product = page_identity.full_name(record)
     keep = choice(
         "기존 문서 유지",
         f"'{title}' 문서를 그대로 두고 '{product}' 제품으로 연결한 뒤 다시 검증합니다. 사양 근거나 게시 승인은 아닙니다.",
@@ -1002,13 +978,15 @@ def validate(
         image_param = find_representative_image_param(templatedata)
         baseline = None
         if len(old_boxes) == 1 and identity:
-            from app.products.wiki_record import _json, read
+            from app.products.wiki_record import read
 
             # Caller identity must not overwrite the evidence used to detect an ID conflict.
             prior = read(snapshot, {"category": old_boxes[0][1]})
             old_node = old_boxes[0][0]
             old_spec = (
-                _json(str(old_node.get(PARAMETER).value), {}) if old_node.has(PARAMETER) else {}
+                load_projection(str(old_node.get(PARAMETER).value), {})
+                if old_node.has(PARAMETER)
+                else {}
             )
             old_identity = old_spec.get("identity") if isinstance(old_spec, dict) else None
             if (
@@ -1038,16 +1016,14 @@ def validate(
             if prior["projection_valid"] and old_boxes[0][1] == category:
                 baseline = prior["record"]
                 # Reconcile changed version sections instead of retaining stale hidden facts.
+                proposed = load_projection(
+                    str(node.get(PARAMETER).value) if node.has(PARAMETER) else "", {}
+                )
+                unchanged_facts = (
+                    not isinstance(proposed, dict)
+                    or proposed.get("revisions", baseline["revisions"]) == baseline["revisions"]
+                )
                 for version in baseline.get("revisions", []):
-                    from app.products.wiki_record import _json
-
-                    proposed = _json(
-                        str(node.get(PARAMETER).value) if node.has(PARAMETER) else "", {}
-                    )
-                    unchanged_facts = (
-                        not isinstance(proposed, dict)
-                        or proposed.get("revisions", baseline["revisions"]) == baseline["revisions"]
-                    )
                     if (
                         _section_text(code, version["name"])
                         != _section_text(before, version["name"])
@@ -1066,9 +1042,7 @@ def validate(
         errors.extend(e)
         questions.extend(q)
         warnings.extend(w)
-        size = axis_problem(
-            category, {str(p.name).strip(): str(p.value).strip() for p in node.params}
-        )
+        size = axis_problem(category, params_of(node))
         if size:
             old_box = old_boxes[0][0] if len(old_boxes) == 1 else None
             kept = (
@@ -1131,9 +1105,7 @@ def validate(
         base_wikitext=snapshot.wikitext,
         edit_policy=edit_policy,
         templatedata=templatedata,
-        fields={str(p.name).strip(): str(p.value).strip() for p in boxes[0][0].params}
-        if boxes
-        else None,
+        fields=params_of(boxes[0][0]) if boxes else None,
     )
     errors.extend(structural["errors"])
     warnings.extend(structural["warnings"])

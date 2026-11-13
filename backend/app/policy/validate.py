@@ -13,6 +13,7 @@ from app.core.hashing import spaced_digest
 from app.core.titles import template_key
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.fileinfo import normalize_file_name
+from app.integrations.mediawiki.uploads import REPRESENTATIVE_IMAGE_PARAM_CANDIDATES
 
 # Section headings whose sole subject is a source platform.
 _PLATFORM_HEADING = re.compile(
@@ -117,7 +118,7 @@ def _violations(wikitext: str, *, template_name: str | None, image_param: str | 
             if not value:
                 continue
             if (
-                name in {"사진", "대표사진", "대표 사진", "image", "photo", "썸네일"}
+                name in REPRESENTATIVE_IMAGE_PARAM_CANDIDATES
                 or (image_param and name == image_param)
             ) and not normalize_file_name(value):
                 found.append(

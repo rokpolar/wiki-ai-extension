@@ -7,6 +7,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from app.core.hashing import digest as core_digest
+
 INPUTS = {
     "inventory": "inventory/latest-inventory.json",
     "id_queue": "remediation/product-id-queue.json",
@@ -18,10 +20,8 @@ INPUTS = {
 }
 
 
-def digest(value) -> str:
-    return hashlib.sha256(
-        json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
-    ).hexdigest()
+# Audit event hashes use the shared compact JSON digest (pinned by the hash golden test).
+digest = core_digest
 
 
 def build_inventory(repo: Path, *, source_commit: str, generated_at: str) -> dict:

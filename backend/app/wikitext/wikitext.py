@@ -2,6 +2,8 @@ import re
 
 import mwparserfromhell
 
+from app.wikitext.infobox import params_of
+
 _MD_BOLD_RE = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^\s)]+)\)")
 # Convert ## and deeper headings only; a single # is a Wiki numbered list.
@@ -51,7 +53,7 @@ def list_templates(existing_wikitext: str) -> list[dict]:
     code = mwparserfromhell.parse(existing_wikitext or "")
     result: list[dict] = []
     for tpl in code.filter_templates(recursive=False):
-        params = {str(p.name).strip(): str(p.value).strip() for p in tpl.params}
+        params = params_of(tpl)
         result.append({"name": str(tpl.name).strip(), "params": params})
     return result
 

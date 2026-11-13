@@ -136,12 +136,7 @@ def save_edit(
         raise AppError("publication_in_progress")
     current = drafts.get_page_snapshot(parent["page_title"], wiki_cookies=wiki_cookies)
     # Old policy can be revalidated during saving, but a changed base must never be silently rebased.
-    if (
-        parent["mode"] == "new"
-        and current.exists
-        or parent["mode"] == "edit"
-        and (not current.exists or current.revision_id != parent["base_revision_id"])
-    ):
+    if drafts.base_changed(parent, current):
         raise AppError("stale_draft")
     result = saving.save_draft(
         principal,

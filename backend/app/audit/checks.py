@@ -21,10 +21,10 @@ from app.products.format_report import report_wikitext
 from app.products.infobox import category_for_template, research_targets
 from app.products.linking import current_infobox
 from app.products.normalize import identity_key
-from app.products.projection import PARAMETER, public_product_document
+from app.products.projection import PARAMETER, load_projection, public_product_document
 from app.products.record import CORE_FIELDS
 from app.products.schema import CATEGORIES
-from app.products.wiki_record import _json, read
+from app.products.wiki_record import read
 
 _TEST_TITLE = re.compile(r"test|테스트", re.IGNORECASE)
 _TOKEN = re.compile(r"[0-9a-z가-힣]+")
@@ -88,7 +88,7 @@ def inspect(data):
         page.template = _name(box)
         page.category = category_for_template(page.template)
         page.params = current_infobox(data["wikitext"], page.template)
-        parsed = _json(page.params.get(PARAMETER), None)
+        parsed = load_projection(page.params.get(PARAMETER))
         page.spec = parsed if isinstance(parsed, dict) else None
         page.kind = "product"
     status = (page.spec or {}).get("document_status")

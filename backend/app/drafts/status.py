@@ -4,6 +4,7 @@ import json
 
 import app.storage.legacy as legacy_records
 from app.core.errors import AppError
+from app.core.titles import title_key
 from app.products import identity_aliases
 from app.publication import approvals as publication_store
 from app.publication import history as publication_history
@@ -31,7 +32,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, principal=
     if not product_id and not wiki_title:
         raise ValueError("product_id or wiki_title is required")
     requested = product_id
-    title_key = wiki_title.replace("_", " ").strip()
+    title = title_key(wiki_title)
     with read_connection() as conn:
         if conn is None:
             return _empty(product_id)
@@ -46,7 +47,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, principal=
                 "AND replace(d.page_title,'_',' ')=? COLLATE NOCASE "
                 "UNION SELECT product_id FROM document_publications WHERE owner=? "
                 "AND replace(page_title,'_',' ')=? COLLATE NOCASE AND product_id IS NOT NULL",
-                (owner, title_key, owner, title_key, owner, title_key),
+                (owner, title, owner, title, owner, title),
             ).fetchall()
             ids = sorted({identity_aliases.resolve(conn, owner, row["product_id"]) for row in raw})
             if len(ids) > 1:
@@ -70,15 +71,14 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, principal=
         record = dict(row) if row else None
         if record:
             if (
-                title_key
+                title
                 and record["wiki_title"]
-                and record["wiki_title"].replace("_", " ").strip().casefold()
-                != title_key.casefold()
+                and title_key(record["wiki_title"]).casefold() != title.casefold()
             ):
                 raise AppError("product_title_conflict")
             record["record_hash"] = legacy_records._stored_hash(record)
             record["record"] = json.loads(record.pop("record_json"))
-            title_key = title_key or (record["wiki_title"] or "").replace("_", " ").strip()
+            title = title or title_key(record["wiki_title"] or "")
         if ids:
             publications = publication_history.read_for_product(
                 conn, owner, product_id, include_aliases=True
@@ -97,14 +97,14 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, principal=
                 for r in conn.execute(
                     "SELECT * FROM document_publications WHERE owner=? AND "
                     "replace(page_title,'_',' ')=? COLLATE NOCASE AND revision_id>0 ORDER BY published_at DESC",
-                    (owner, title_key),
+                    (owner, title),
                 )
             ]
             drafts = conn.execute(
                 "SELECT draft_id,page_title,mode,status,content_hash,base_revision_id,updated_at "
                 "FROM drafts WHERE owner=? AND replace(page_title,'_',' ')=? COLLATE NOCASE "
                 "ORDER BY updated_at DESC,draft_id",
-                (owner, title_key),
+                (owner, title),
             ).fetchall()
         if principal:
             publications = [

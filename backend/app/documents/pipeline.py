@@ -2,7 +2,6 @@
 
 import json
 import time
-from datetime import UTC, datetime
 
 import anyio
 import mwclient.errors
@@ -18,7 +17,8 @@ from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.hashing import content_hash
-from app.core.titles import title_key
+from app.core.timeutil import utc_date
+from app.core.titles import same_title, title_key
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
 from app.documents import candidates
 from app.documents import store as ledger
@@ -31,11 +31,13 @@ from app.integrations.mediawiki.errors import (
 from app.integrations.mediawiki.native import preview
 from app.integrations.mediawiki.revisions import find_published_revision, get_page_snapshot
 from app.policy.editorial import policy_document
+from app.products import page_identity
 from app.products.schema import schema_document
 from app.products.search import find_product_pages
 from app.products.wiki_inputs import required_title
 from app.publication import engine as publication_engine
 from app.wikitext import render_check
+from app.wikitext.infobox import params_of
 
 WORKFLOW_STATES = {
     "ready": "ready",
@@ -65,15 +67,13 @@ def _existing_product_page(title, snapshot, product):
     product = product if isinstance(product, dict) else {}
     if snapshot.exists or not product.get("manufacturer") or not product.get("model"):
         return None, None
-    name = " ".join(
-        str(product.get(key) or "") for key in ("model", "hardware_revision", "variant")
-    ).strip()
+    name = page_identity.full_name(product, with_manufacturer=False)
     try:
         found = find_product_pages(product_name=name, manufacturer=str(product["manufacturer"]))
     except _SEARCH_ERRORS:
         return None, "duplicate_check_incomplete"
     exact = found.get("exact_match")
-    if exact and not candidates.same_title(exact["page_title"], title):
+    if exact and not same_title(exact["page_title"], title):
         return exact["page_title"], None
     if found.get("match_status") == "ambiguous":
         return found["probable_matches"][0]["page_title"], None
@@ -132,7 +132,7 @@ def prepare(
         page_mode="edit" if snapshot.exists else "new",
         base_revision_id=snapshot.revision_id,
         existing_wikitext=snapshot.wikitext,
-        evidence_date=datetime.now(UTC).date().isoformat(),
+        evidence_date=utc_date(),
         contract_version=WEB_DOCUMENT_CONTRACT_VERSION,
     )
 
@@ -196,7 +196,7 @@ def validate(
             else ledger.preparation(principal, preparation_id)
         )
     if prepared:
-        if title and not candidates.same_title(title, prepared["page_title"]):
+        if title and not same_title(title, prepared["page_title"]):
             raise AppError("preparation_target_conflict")
         if product is not None and product != prepared["product"]:
             raise AppError("preparation_product_conflict")
@@ -415,9 +415,7 @@ async def questions(result, ctx=None, *, use_elicitation=False, principal=None):
 def _attach_render_check(result):
     """Publishing does not render again, so this informs the reader and never blocks."""
     boxes = candidates.product_boxes(mwparserfromhell.parse(result["wikitext"]))
-    params = (
-        {str(p.name).strip(): str(p.value).strip() for p in boxes[0][0].params} if boxes else {}
-    )
+    params = params_of(boxes[0][0]) if boxes else {}
     checked = render_check.check(result["preview"], params)
     result["render_check"] = checked
     if checked["parse_warnings"] or checked["missing_values"]:

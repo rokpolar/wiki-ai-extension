@@ -111,17 +111,9 @@ def test_ref_source_ids_require_exact_names():
 
 
 def test_resume_after_midnight_keeps_the_validated_candidate_hash(wiki, monkeypatch):
-    from datetime import datetime
-
     prepared = prepare(wiki)
     checked = validate(prepared)
-
-    class NextDay:
-        @staticmethod
-        def now(tz):
-            return datetime(2030, 1, 1, tzinfo=tz)
-
-    monkeypatch.setattr(candidates, "datetime", NextDay)
+    monkeypatch.setattr(candidates, "utc_date", lambda: "2030-01-01")
     assert submit(prepared, checked)["published"]
 
 

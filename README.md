@@ -2,9 +2,9 @@
 
 An MCP server and private draft workspace for MediaWiki. The model runs in the connected client; this server does not call an LLM. It checks document inputs, source applicability, image evidence, account permissions and revision conflicts before writing to the Wiki.
 
-## Current completion plan
+## Current work
 
-Finish the structure and product-name review by November 15, 2026 (KST). Specification, source and image audits are excluded; revisions are checked only when relevant to structure/name changes or write conflicts. All 312 products have passed the structure and product-name review using recorded snapshots; code data-preservation and read-path checks remain separate. See the [weekly plan](docs/sffwiki-week-plan-2026-11-13.md) and [current progress](docs/audits/product-quality/structural-review-progress.json).
+The 312-product structure/name review and document-data preservation fix are complete and deployed in PR #85 (`17356bc`). The active backlog is limited to validation warning cleanup, blocking injected article instructions, and checking the separate filter/comparison UI against current Wiki data. See the [remaining-work plan](docs/sffwiki-week-plan-2026-11-13.md) and [Issue #23](https://github.com/rokpolar/wiki-ai-extension/issues/23). Specification, source and image audits are excluded.
 
 ## Document workflow
 

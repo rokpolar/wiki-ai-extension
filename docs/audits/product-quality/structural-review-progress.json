@@ -15,14 +15,14 @@
   ],
   "revision_policy": "Record on the single review read; re-read only for structure/name/identity changes or immediately before an authorized write. Unrelated revision changes do not reset review.",
   "total_products": 312,
-  "reviewed_products": 35,
-  "passed_products": 35,
-  "pending_products": 277,
+  "reviewed_products": 312,
+  "passed_products": 312,
+  "pending_products": 0,
   "blocked_products": 0,
-  "next_batch": "B002",
+  "next_batch": null,
   "legacy_full_five_check_completed": 0,
   "legacy_checkpoint_head": "51f230e70d797d5fe7da9e87b567a64836634dfbb5a577a2a4943529b2069cd3",
-  "basis": "Accept existing recorded Web structure checks and name/alias triage under scope v2. No new live Wiki read or fact/source/image verification claimed.",
+  "basis": "B001: recorded Web structure/name evidence. B002–B009: offline structure/name review of collected raw wikitext; no new Wiki or external reads.",
   "batches": [
     {
       "batch_id": "B001",
@@ -70,8 +70,8 @@
     {
       "batch_id": "B002",
       "total": 35,
-      "reviewed": 0,
-      "status": "PENDING",
+      "reviewed": 35,
+      "status": "DONE",
       "page_ids": [
         193,
         194,
@@ -113,8 +113,8 @@
     {
       "batch_id": "B003",
       "total": 35,
-      "reviewed": 0,
-      "status": "PENDING",
+      "reviewed": 35,
+      "status": "DONE",
       "page_ids": [
         231,
         232,
@@ -156,8 +156,8 @@
     {
       "batch_id": "B004",
       "total": 35,
-      "reviewed": 0,
-      "status": "PENDING",
+      "reviewed": 35,
+      "status": "DONE",
       "page_ids": [
         266,
         267,
@@ -199,8 +199,8 @@
     {
       "batch_id": "B005",
       "total": 35,
-      "reviewed": 0,
-      "status": "PENDING",
+      "reviewed": 35,
+      "status": "DONE",
       "page_ids": [
         301,
         302,
@@ -242,8 +242,8 @@
     {
       "batch_id": "B006",
       "total": 35,
-      "reviewed": 0,
-      "status": "PENDING",
+      "reviewed": 35,
+      "status": "DONE",
       "page_ids": [
         336,
         337,
@@ -285,8 +285,8 @@
     {
       "batch_id": "B007",
       "total": 34,
-      "reviewed": 0,
-      "status": "PENDING",
+      "reviewed": 34,
+      "status": "DONE",
       "page_ids": [
         371,
         372,
@@ -327,8 +327,8 @@
     {
       "batch_id": "B008",
       "total": 34,
-      "reviewed": 0,
-      "status": "PENDING",
+      "reviewed": 34,
+      "status": "DONE",
       "page_ids": [
         405,
         406,
@@ -369,8 +369,8 @@
     {
       "batch_id": "B009",
       "total": 34,
-      "reviewed": 0,
-      "status": "PENDING",
+      "reviewed": 34,
+      "status": "DONE",
       "page_ids": [
         439,
         440,
@@ -690,5 +690,27 @@
       "product_name": "PASS",
       "evidence": "B001-live-wiki-audit-2026-11-12.json"
     }
-  ]
+  ],
+  "export_commit": "59a6eec3fa5adb7be598f3cacf764275433d38b2",
+  "export_manifest": "exports/structure-name-277-2026-11-12T23-39-44Z/manifest.json",
+  "results_file": "structure-name-results.jsonl",
+  "review_method": {
+    "structure": [
+      "one supported top-level product infobox; unique parameter keys",
+      "JSON parse and projection version 1",
+      "identity/fields/array container types; object rows",
+      "template/projection/initial category agreement",
+      "embedded ID consistency when supplied; absent optional IDs do not block"
+    ],
+    "product_name": [
+      "export page_id and initial title binding",
+      "title and infobox name agree after existing identity_key normalization",
+      "title matches model/full identity/declared alias"
+    ],
+    "limitations": [
+      "Snapshot review at recorded fetched_at/revision; not a new live Wiki read.",
+      "No specification values, sources, images or full SKU validation.",
+      "No edit/validator roundtrip was executed; Issue #66 data-loss regression is a separate remaining task."
+    ]
+  }
 }

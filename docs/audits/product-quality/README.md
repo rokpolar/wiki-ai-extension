@@ -4,7 +4,7 @@
 
 - 현재 계획: [이번 주 완료 계획](../../sffwiki-week-plan-2026-11-13.md). 마감 2026-11-15(일) 23:59 KST.
 - 현재 정책: [audit-policy.md](audit-policy.md).
-- 현재 진행률: [structural-review-progress.json](structural-review-progress.json). B001 35개 완료 / 전체 312개, 남은 277개. 다음 B002.
+- 현재 진행률: [structural-review-progress.json](structural-review-progress.json). 312/312 구조·제품명 점검 완료, 남은 0개.
 - B001 근거: [구조 감사](reviews/B001-live-wiki-audit-2026-11-12.json), [제품명 별칭 설명](reviews/B001-identity-warning-followup-2026-11-13.json). 기존 근거를 재사용했으며 새 실시간 읽기를 뜻하지 않는다.
 
 ## 실행
@@ -13,7 +13,7 @@
 
 revision은 조회 때 기록한다. 구조·제품명·ID 변경이 확인되거나 실제 편집 직전 충돌 확인이 필요한 때만 재조회한다. 일반 revision 증가로 배치 전체를 되돌리지 않는다.
 
-진행률 한 파일과 실제 결함 목록만 갱신한다. 한 행의 애매함 때문에 다음 제품/배치를 멈추지 않는다. 기존 B001은 종료했고 B002부터 진행한다. 전체 일정과 코드 결함·읽기 경로 확인은 위 주간 계획을 따른다.
+진행률 한 파일과 실제 결함 목록만 갱신한다. 한 행의 애매함 때문에 다음 제품/배치를 멈추지 않는다. B001은 기존 근거, B002–B009는 수집 원문 점검으로 종료했다. 제품별 결과는 [structure-name-results.jsonl](structure-name-results.jsonl)에 있다. 이 결과는 수집 당시 revision 기준이며 새 실시간 조회가 아니다. 전체 일정과 코드 결함·읽기 경로 확인은 위 주간 계획을 따른다.
 
 ## 기존 자료 보존
 

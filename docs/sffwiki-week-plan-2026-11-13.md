@@ -8,7 +8,7 @@ SFFWiki는 사용자가 직접 고치는 제품 위키다. 구조화된 데이�
 
 이번 주에는 다음 세 가지를 끝낸다.
 
-1. 기존 312개 제품의 구조와 제품명 점검을 마친다. B001은 기존 근거를 재사용해 35개 완료, 다음은 B002다.
+1. 기존 312개 제품의 구조와 제품명 점검을 마친다. B001은 기존 근거 35개, B002–B009는 수집 원문 277개를 점검하여 312/312 완료했다.
 2. 편집·검증 과정에서 기존 구조 데이터가 사라지는 문제를 확인하고, 재현되는 결함만 고친다. Issue #66의 ID·배열 보존이 우선이다.
 3. 수동 수정 뒤 현재 Wiki 데이터를 검색·구조화 조회 경로에서 읽을 수 있는지 소량의 대표 사례로 확인한다. 새 RAG 시스템 구축이나 답변 정확도 평가는 추가하지 않는다.
 
@@ -36,7 +36,7 @@ B001을 모든 항목의 완벽한 기준으로 만들지 않는다. 제품 하�
 
 ## 진행과 재개
 
-- 현재 범위 진행률: [structural-review-progress.json](audits/product-quality/structural-review-progress.json). 35/312 완료, 277개 남음, B002부터 시작.
+- 현재 범위 진행률: [structural-review-progress.json](audits/product-quality/structural-review-progress.json). 312/312 완료, 남은 0개. B002–B009 [제품별 결과](audits/product-quality/structure-name-results.jsonl)는 수집 당시 revision을 사용한 오프라인 점검이다. Wiki 쓰기·새 실시간 조회·사양/출처/이미지 검사는 없었다. 남은 작업은 #66 구조 보존 회귀와 수정 후 읽기 확인이다.
 - 기존 `progress.json`, queue, event chain, result schema/config는 종전 5-check 이력이다. 기존 완료 0/312는 구조/제품명 작업의 진행률이 아니다. 기존 해시와 이벤트를 수정하지 않는다.
 - 구조/제품명 점검은 위 진행률 파일의 배치/제품 결과만 기록한다. 종전 session/start/observe/import-results를 통과시키기 위한 새 워크플로·스키마·해시 체계를 만들지 않는다.
 - 기존 B001 구조 35건과 제품명 정상 30건·별칭 설명 5건을 새 범위의 완료로 인정한다. 새 Wiki 읽기를 했다고 주장하지 않는다. 7건 OBSERVE에 따른 종전 RECHECK_REQUIRED를 새 범위의 자동 재시작 사유로 쓰지 않는다.

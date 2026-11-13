@@ -291,7 +291,8 @@ def revalidate(
     if link and product_id and product_id != link["product_id"]:
         raise AppError("product_draft_identity_conflict")
     product = product_id or (link["product_id"] if link else "")
-    edit_policy = "preserve"
+    # A replacement requested at preparation stays a replacement through web edits.
+    edit_policy = "replace" if parent["refs"].get("edit_policy") == "replace" else "preserve"
     expected_record = record_hash or (link["record_hash"] or "" if link else "")
     if product:
         record = record_store.get_product_record(product, parent["owner"])

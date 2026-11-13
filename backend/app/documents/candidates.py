@@ -864,6 +864,28 @@ def _title_question(title, record, snapshot, resolution):
     )
 
 
+def removed_sections(before, after):
+    """Headings present in the current article but missing from the candidate, with their
+    line counts, so a replacement can say exactly what it deletes.
+    """
+
+    def sections(parsed):
+        found: dict[str, int] = {}
+        for section in parsed.get_sections(include_lead=False, flat=True):
+            headings = section.filter_headings()
+            if headings:
+                title = str(headings[0].title).strip()
+                found.setdefault(title, len(str(section).strip().splitlines()))
+        return found
+
+    kept = sections(after)
+    return [
+        {"title": title, "lines": lines}
+        for title, lines in sections(before).items()
+        if title not in kept
+    ]
+
+
 def _section_text(parsed, title):
     return [
         str(section)
@@ -884,6 +906,7 @@ def validate(
     image_selection=None,
     owner="",
     title_decision="",
+    edit_policy="preserve",
 ):
     from app.images.photo_field import reflect_empty_photo
 
@@ -1109,6 +1132,7 @@ def validate(
         image_param=image_param,
         mode="edit" if snapshot.exists else "new",
         base_wikitext=snapshot.wikitext,
+        edit_policy=edit_policy,
         templatedata=templatedata,
         fields={str(p.name).strip(): str(p.value).strip() for p in boxes[0][0].params}
         if boxes
@@ -1159,6 +1183,7 @@ def validate(
             "schema": PRODUCT_SCHEMA_VERSION,
             "image_selection": image_selection or {"filename": "", "evidence_digest": ""},
             **({"title_decision": title_decision} if title_decision else {}),
+            **({"edit_policy": edit_policy} if edit_policy != "preserve" else {}),
         }
     )
     return dict(
@@ -1178,9 +1203,12 @@ def validate(
         warnings=warnings,
         policy_version=EDITORIAL_POLICY_VERSION,
         schema_version=PRODUCT_SCHEMA_VERSION,
+        edit_policy=edit_policy,
+        removed_sections=removed_sections(before, code) if snapshot.exists else [],
         verification={
             "format": "server_verified" if not errors else "failed",
-            "claims": "client_reviewed",
+            # The server checks format and identity only; caller-observed facts stay unverified.
+            "claims": "unverified",
             "server_source_verified": False,
         },
         diff="\n".join(

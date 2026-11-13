@@ -193,46 +193,7 @@ def test_infobox_reference_is_checked_in_the_final_wikitext():
 # ─── 문서 생성과 사진 ────────────────────────────────────────────────────────
 
 
-def test_required_photo_failure_does_not_create_the_page(monkeypatch):
-    created: list = []
-    _create_env(monkeypatch, created=created)
-    _verified(monkeypatch, ok=False)
-    out = asyncio.run(
-        tools_create(
-            image_policy="required",
-            representative_image={"download_url": "https://f/x", "file_id": "1"},
-            ctx=_Ctx(_allow()),
-        )
-    )
-    assert out["saved"] is False
-    assert created == []
-    assert orphan_rows("alice")[0]["filenames"] == ["Rep_abc.png"]
-
-
-def test_required_policy_without_any_photo_does_not_create(monkeypatch):
-    created: list = []
-    _create_env(monkeypatch, created=created)
-    out = asyncio.run(tools_create(image_policy="required"))
-    assert out["saved"] is False
-    assert created == []
-
-
-def test_unavailable_dialog_does_not_block_attachment_upload(monkeypatch):
-    created: list = []
-    _create_env(monkeypatch, created=created)
-    _verified(monkeypatch)
-    out = asyncio.run(
-        tools_create(
-            representative_image={"download_url": "https://f/x", "file_id": "1"},
-            ctx=_Ctx(error=MCPError(-32603, "x")),
-        )
-    )
-    assert out["saved"] is True
-    assert out["photo_decision"] == "allow"
-    assert "|사진=Rep_abc.png" in created[0]
-
-
-def test_verified_photo_is_written_and_referenced(monkeypatch):
+def test_retired_create_uploads_and_writes_nothing(monkeypatch):
     created: list = []
     _create_env(monkeypatch, created=created)
     _verified(monkeypatch)
@@ -240,42 +201,15 @@ def test_verified_photo_is_written_and_referenced(monkeypatch):
         tools_create(
             image_policy="required",
             representative_image={"download_url": "https://f/x", "file_id": "1"},
+            existing_image_filename="파일:Old.png",
             ctx=_Ctx(_allow()),
         )
     )
-    assert out["saved"] is True
-    assert "|사진=Rep_abc.png" in created[0]
-    assert out["infobox_image_referenced"] is True
-
-
-def test_existing_wiki_file_satisfies_required_policy(monkeypatch):
-    created: list = []
-    _create_env(monkeypatch, created=created)
-    _verified(monkeypatch)
-    out = asyncio.run(tools_create(image_policy="required", existing_image_filename="파일:Old.png"))
-    assert out["saved"] is True
-    assert "|사진=Old.png" in created[0]
-
-
-def test_upload_then_page_failure_is_recorded_not_deleted(monkeypatch):
-    _create_env(monkeypatch, fail_create=True)
-    _verified(monkeypatch)
-    with pytest.raises(RuntimeError):
-        asyncio.run(
-            tools_create(
-                representative_image={"download_url": "https://f/x", "file_id": "1"},
-                ctx=_Ctx(_allow()),
-            )
-        )
-    orphan = orphan_rows("alice")
-    assert orphan[0]["filenames"] == ["Rep_abc.png"]
-    assert "edit conflict" in orphan[0]["reason"]
-
-
-def test_infobox_url_is_rejected_before_any_upload(monkeypatch):
-    _create_env(monkeypatch)
-    with pytest.raises(ValueError, match="위키 파일명"):
-        asyncio.run(tools_create(fields={"사진": "https://maker.example/p.png"}))
+    assert out["saved"] is False and out["published"] is False
+    assert out["error_code"] == "document_workflow_required"
+    assert out["required_tools"] == ["prepare_document", "validate_document", "submit_document"]
+    assert created == []
+    assert orphan_rows("alice") == []
 
 
 def test_gallery_reports_each_warning_without_overwriting(monkeypatch):

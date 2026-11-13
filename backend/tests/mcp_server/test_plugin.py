@@ -280,18 +280,19 @@ def test_update_saves_wikitext_verbatim_and_asserts_the_user(fake_wiki_api):
     assert edit["nocreate"] == 1
 
 
-def test_update_tool_does_not_rewrite_existing_content(monkeypatch, fake_wiki_api):
+def test_text_update_is_retired_and_writes_nothing(monkeypatch, fake_wiki_api):
     from app.mcp_server.main import mcp
 
     _stub_tool_auth(monkeypatch)
     text = "== 개요 ==\n- 원래 불릿\n**별표 유지**\n"
-    asyncio.run(
+    result = asyncio.run(
         mcp.call_tool(
             "update_wiki_page",
             {"page_title": "문서", "base_revision_id": 7, "new_wikitext": text},
         )
     )
-    assert fake_wiki_api.edits[0]["text"] == text
+    assert fake_wiki_api.edits == []
+    assert '"document_workflow_required"' in str(result)
 
 
 def test_edit_assertion_failure_becomes_permission_error(fake_wiki_api):
@@ -358,7 +359,7 @@ def test_chatgpt_file_schema_matches_the_server_object():
     assert create["$defs"]["ChatGPTFile"]["type"] == "object"
 
 
-def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):
+def test_retired_create_uploads_nothing(monkeypatch):
     from app.integrations.mediawiki.revisions import PageSnapshot
     from app.mcp_server.main import mcp
     from app.products import wiki_inputs
@@ -381,17 +382,17 @@ def test_create_does_not_upload_anything_when_the_page_exists(monkeypatch):
         monkeypatch, "upload_gallery_reports", lambda *a, **kw: uploads.append("gal")
     )
 
-    with pytest.raises(Exception, match="이미 있습니다"):
-        asyncio.run(
-            mcp.call_tool(
-                "create_wiki_page",
-                {
-                    "page_title": "기존 문서",
-                    "template_name": "틀",
-                    "fields": {},
-                    "body_wikitext": "본문",
-                    "representative_image": {"download_url": "https://f/x", "file_id": "1"},
-                },
-            )
+    result = asyncio.run(
+        mcp.call_tool(
+            "create_wiki_page",
+            {
+                "page_title": "기존 문서",
+                "template_name": "틀",
+                "fields": {},
+                "body_wikitext": "본문",
+                "representative_image": {"download_url": "https://f/x", "file_id": "1"},
+            },
         )
+    )
+    assert '"document_workflow_required"' in str(result)
     assert uploads == []

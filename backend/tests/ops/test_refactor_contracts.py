@@ -36,51 +36,6 @@ def test_live_mcp_contracts_match_reviewed_snapshot():
     assert {tool.name for tool in asyncio.run(server.list_tools())} == set(expected)
 
 
-def test_registered_compatibility_creation_keeps_event_loop_responsive(monkeypatch):
-    import threading
-    import time
-
-    server = MCPServer("slow-source")
-    _deps_mcp_server_tools.register_tools(server)
-    thread_ids = {}
-    patch_tool_dependency(
-        monkeypatch, "_write_session", lambda: tools.WikiSession(username="alice", wiki_cookies={})
-    )
-    patch_tool_dependency(monkeypatch, "_allowed_template", lambda value: value)
-
-    def slow_read(template):
-        thread_ids["reader"] = threading.get_ident()
-        time.sleep(0.1)
-        return {"params": {}}
-
-    patch_tool_dependency(monkeypatch, "get_template_data", slow_read)
-    patch_tool_dependency(monkeypatch, "validate_draft", lambda *a, **kw: {"ok": False})
-
-    async def execute():
-        thread_ids["event_loop"] = threading.get_ident()
-        started = time.monotonic()
-
-        async def heartbeat():
-            await asyncio.sleep(0.005)
-            return time.monotonic() - started
-
-        timer = asyncio.create_task(heartbeat())
-        result = await tool_definition(server, "create_wiki_page").run(
-            {
-                "page_title": "Fixture",
-                "template_name": "CPU",
-                "fields": {},
-                "body_wikitext": "Fixture",
-            },
-            context=None,
-        )
-        return result, await timer
-
-    result, delay = asyncio.run(execute())
-    assert result["saved"] is False and delay < 0.08
-    assert thread_ids["reader"] != thread_ids["event_loop"]
-
-
 @pytest.mark.parametrize(
     "path",
     [

@@ -14,6 +14,9 @@ from app.integrations.mediawiki.errors import WikiApiError
 from app.mcp_server import context
 from app.mcp_server.auth.provider import WRITE_SCOPE
 
+# Wiki errors whose code tells the caller what to do instead of a generic outage.
+PASSTHROUGH_WIKI_CODES = frozenset({"incomplete_revision"})
+
 
 def failure(exc):
     if isinstance(exc, AppError) and exc.message_ko is not None:
@@ -25,6 +28,11 @@ def failure(exc):
             exc,
             outcome="needs_revision",
             next_action="Correct the input or ask a concrete question in this conversation; never fall back to a draft.",
+        )
+    if isinstance(exc, WikiApiError) and exc.code in PASSTHROUGH_WIKI_CODES:
+        return error_result(
+            exc.code,
+            next_action="Read the page again with get_wiki_page; do not write until its text is readable.",
         )
     return error_result(
         exc.code.lower()
@@ -69,6 +77,7 @@ def register_tools(mcp):
         publication_intent: Literal["publish", "draft"],
         product: dict | None = None,
         capability_probe: bool = False,
+        edit_policy: Literal["preserve", "replace"] = "preserve",
     ) -> dict:
         """Start Web article writing in main namespace (0), without creating a Draft or Work item.
 
@@ -83,6 +92,9 @@ def register_tools(mcp):
         Draft requests store private versions in SQLite and return their web management URL.
         Publish requests use an internal submission ledger and do not create a review draft.
         capability_probe checks actual callability with empty title/run_key and performs no storage.
+        edit_policy=preserve (default) keeps existing references, categories and files.
+        Use edit_policy=replace ONLY when the user asked to delete parts of the article or rewrite it;
+        validate/submit then list the removed sections so you can tell the user what goes away.
         """
         try:
             session = context._session(WRITE_SCOPE)
@@ -98,6 +110,7 @@ def register_tools(mcp):
                     run_key,
                     publication_intent,
                     product=product,
+                    edit_policy=edit_policy,
                 ),
                 run_key,
             )

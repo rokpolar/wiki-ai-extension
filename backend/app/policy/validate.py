@@ -267,7 +267,7 @@ def validate_draft(
     warnings = [item for item in warnings if item["code"] not in _OMITTED_STYLE_WARNINGS]
     if mode == "edit" and base_wikitext:
         removed = _preservation(base_wikitext, wikitext)
-        if edit_policy == "replace_product":
+        if edit_policy in {"replace", "replace_product"}:
             info.extend(removed)
         else:
             errors.extend(removed)

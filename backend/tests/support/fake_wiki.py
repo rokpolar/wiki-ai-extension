@@ -700,6 +700,9 @@ def make_support_web_documents_wiki(PRINCIPAL, PageSnapshot, WikiApiError):
 
         def get(self, **kwargs):
             title = kwargs["titles"]
+            if not self.revisions:
+                # MediaWiki reports a page that was never saved as missing, not as empty.
+                return {"query": {"pages": [{"title": title, "ns": 0, "missing": True}]}}
             return {
                 "query": {
                     "pages": [{"title": title, "pageid": 42, "ns": 0, "revisions": self.revisions}]

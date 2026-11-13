@@ -64,12 +64,21 @@ def get_page_snapshot(
             transient=True,
         )
     slot = (revision.get("slots") or {}).get("main") or {}
-    content = slot.get("content") or revision.get("content") or ""
+    content = slot["content"] if "content" in slot else revision.get("content")
+    hidden = any(slot.get(flag) or revision.get(flag) for flag in ("texthidden", "textmissing"))
+    if revision.get("revid") is None or content is None or hidden:
+        # An existing page whose text could not be read is not an empty page: writing over it
+        # would erase content nobody saw.
+        raise WikiApiError(
+            "문서의 현재 revision 원문을 읽지 못했습니다. 다시 읽은 뒤 진행하세요.",
+            code="incomplete_revision",
+            transient=True,
+        )
     title = page.get("title") or page_title
     return PageSnapshot(
         page_title=title,
         exists=True,
-        revision_id=int(revision["revid"]) if revision.get("revid") is not None else None,
+        revision_id=int(revision["revid"]),
         revision_timestamp=revision.get("timestamp"),
         wikitext=content,
         url=with_query(page.get("fullurl") or page_url(title), oldid=revision_id),

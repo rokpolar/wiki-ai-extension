@@ -13,6 +13,7 @@ from mcp.shared.exceptions import NoBackChannelError
 import app.drafts.store as draft_store
 import app.storage.db as db
 from app.core.config import settings
+from app.core.errors import AppError
 from app.documents import candidates, pipeline
 from app.documents import store as ledger
 from app.drafts import status as workflow
@@ -155,9 +156,27 @@ def test_question_no_writes_then_corrected_candidate_revalidates_and_publishes(w
         revised,
         corrected,
         key="answered",
-        answers=[dict(issue_id=question["issue_id"], answer="자료의 잘못된 모델 표기를 수정함")],
+        answers=[
+            dict(
+                issue_id=question["issue_id"],
+                effect=question["choices"][0]["effect"],
+                answer="자료의 잘못된 모델 표기를 수정함",
+            )
+        ],
     )
     assert result["published"] and counts()["drafts"] == 0
+    # submit records the answer on the preparation, as validate_document does.
+    with db.connect() as conn:
+        payload = json.loads(
+            conn.execute(
+                "SELECT payload_json FROM document_preparations WHERE preparation_id=?",
+                (p["preparation_id"],),
+            ).fetchone()[0]
+        )
+    assert (
+        payload["question_state"][question["issue_id"]]["answer"]["effect"]
+        == (question["choices"][0]["effect"])
+    )
 
 
 def test_changed_payload_cannot_reuse_key(wiki):
@@ -240,9 +259,9 @@ def test_mode_and_account_bindings_cannot_change(wiki):
         asyncio.run(
             pipeline.submit(PRINCIPAL, {}, p["preparation_id"], "draft", "a", CPU_TEXT, "x")
         )
-    with pytest.raises(PermissionError):
+    with pytest.raises(AppError, match="document_preparation_not_owned"):
         ledger.preparation(replace(PRINCIPAL, account_id="other"), p["preparation_id"])
-    with pytest.raises(PermissionError):
+    with pytest.raises(AppError, match="document_preparation_not_owned"):
         pipeline.read_submission(replace(PRINCIPAL, wiki_id="other"), p["preparation_id"], "x")
 
 

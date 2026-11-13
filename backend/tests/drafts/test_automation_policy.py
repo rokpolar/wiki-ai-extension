@@ -138,22 +138,32 @@ def test_workflow_and_matching_advertise_the_account_edit_policy(monkeypatch):
     assert profile["preflight"]["execution_path"] == "web"
     assert "submit_product" not in profile["preflight"]["required_tools"]
     assert _fn("get_product_schema")("cpu")["categories"]["cpu"]["template"] == "CPU"
-    matched = match_products(
-        [
-            {
-                "page_title": "ASRock B850I Lightning WiFi",
-                "wikitext": "{{Motherboard|이름=Other model}}",
-            }
-        ],
-        product_name="ASRock B850I Lightning WiFi",
-        manufacturer="ASRock",
-    )
-    matched.update(match_status="exact", search_complete=True)
-    patch_tool_dependency(monkeypatch, "find_product_pages", lambda **kwargs: matched)
-    result = _fn("find_matching_product_pages")(
-        [{"product_name": "B850I Lightning WiFi", "manufacturer": "ASRock"}]
-    )
-    assert result["items"][0]["exact_match"]["auto_edit_allowed"]
+
+    def matching(infobox_name, status="candidate_found", complete=True):
+        matched = match_products(
+            [
+                {
+                    "page_title": "ASRock B850I Lightning WiFi",
+                    "wikitext": f"{{{{Motherboard|이름={infobox_name}|제조사=ASRock}}}}",
+                }
+            ],
+            product_name="B850I Lightning WiFi",
+            manufacturer="ASRock",
+        )
+        matched.update(match_status=status, search_complete=complete)
+        patch_tool_dependency(monkeypatch, "find_product_pages", lambda **kwargs: matched)
+        result = _fn("find_matching_product_pages")(
+            [{"product_name": "B850I Lightning WiFi", "manufacturer": "ASRock"}]
+        )
+        return result, result["items"][0]["exact_match"]["auto_edit_allowed"]
+
+    result, allowed = matching("ASRock B850I Lightning WiFi")
+    assert allowed
+    # A title match alone never authorizes an edit: the infobox names another model,
+    # the search was incomplete, or several exact candidates remain.
+    assert not matching("Other model")[1]
+    assert not matching("ASRock B850I Lightning WiFi", status="incomplete", complete=False)[1]
+    assert not matching("ASRock B850I Lightning WiFi", status="ambiguous")[1]
     assert result["automation_policy"]["automatic_edit_publication"]
 
 

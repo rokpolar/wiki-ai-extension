@@ -79,12 +79,31 @@ def _existing_product_page(title, snapshot, product):
     return None, None if found.get("search_complete") else "duplicate_check_incomplete"
 
 
-def prepare(principal, cookies, title, run_key, publication_intent, *, product=None):
+EDIT_POLICIES = ("preserve", "replace")
+
+
+def edit_policy_of(prepared):
+    """Preparations stored before edit_policy existed always preserved existing content."""
+    return (prepared or {}).get("edit_policy") or "preserve"
+
+
+def prepare(
+    principal,
+    cookies,
+    title,
+    run_key,
+    publication_intent,
+    *,
+    product=None,
+    edit_policy="preserve",
+):
     title = required_title(title)
     if not run_key.strip() or len(run_key) > 160:
         raise AppError("run_key_required")
     if publication_intent not in {"publish", "draft"}:
         raise AppError("explicit_execution_intent_required")
+    if edit_policy not in EDIT_POLICIES:
+        raise AppError("invalid_edit_policy")
     snapshot = get_page_snapshot(title, wiki_cookies=cookies)
     candidates.mainspace(snapshot, title)
     warning = None
@@ -108,6 +127,7 @@ def prepare(principal, cookies, title, run_key, publication_intent, *, product=N
         run_key=run_key,
         publication_intent=publication_intent,
         product=product,
+        edit_policy=edit_policy,
         page_mode="edit" if snapshot.exists else "new",
         base_revision_id=snapshot.revision_id,
         existing_wikitext=snapshot.wikitext,
@@ -215,6 +235,7 @@ def validate(
         image_selection=image_selection,
         owner=principal.username,
         title_decision=_title_decision(prepared),
+        edit_policy=edit_policy_of(prepared),
     )
     result.update(
         preparation_id=preparation_id or None,
@@ -527,7 +548,7 @@ def _save_explicit_draft(principal, cookies, prepared, row, candidate, sources):
             policy_version=candidate["policy_version"],
             schema_version=candidate["schema_version"],
             validation=dict(ok=True, errors=[], warnings=candidate["warnings"], review_items=[]),
-            refs=dict(sources=sources, images=[], related=[], edit_policy="preserve"),
+            refs=dict(sources=sources, images=[], related=[], edit_policy=edit_policy_of(prepared)),
         ),
         idempotency_key=row["submission_id"],
     )
@@ -615,6 +636,7 @@ async def submit(
         preparation_id=preparation_id,
         sources=sources,
         conflicts=conflicts,
+        answers=answers,
         render_preview=False,
     )
     if not candidate["ready"]:

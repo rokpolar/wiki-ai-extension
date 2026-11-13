@@ -7,19 +7,18 @@ import pytest
 
 import app.storage.db as db
 import app.storage.draft_rows as draft_rows
-from app.documents import candidates
 from app.drafts import management as draft_management
 from app.drafts import service as drafts
-from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.projection import PARAMETER
 from tests.support.web_documents import (
     CPU,
-    CPU_TEXT,
-    USER_DATA,
     _projection,
     prepare,
     submit,
     validate,
+)
+from tests.support.web_documents import (
+    existing_product_page as existing_page,
 )
 
 TITLE = "Intel Core i5-12400"
@@ -29,26 +28,6 @@ LEGACY_ID = "cpu:intel:core-i5-12400"
 @pytest.fixture(name="wiki")
 def identity_wiki(document_wiki):
     return document_wiki
-
-
-def existing_page(wiki, *, product_id=LEGACY_ID, identity=None, valid=True):
-    candidate = candidates.validate(
-        TITLE, CPU_TEXT, wiki.snapshot(TITLE), product=CPU, sources=USER_DATA
-    )
-    assert candidate["ready"]
-    data = _projection(candidate["wikitext"])
-    data["identity"].update(identity or {})
-    if product_id is not None:
-        data["identity"]["product_id"] = product_id
-    if not valid:
-        data["display_hash"] = "invalid"
-    code = mwparserfromhell.parse(candidate["wikitext"])
-    code.filter_templates(recursive=False)[0].add(
-        PARAMETER, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
-    )
-    text = str(code)
-    wiki.pages[TITLE] = PageSnapshot(TITLE, True, 811, "t", text, "https://wiki.test/page", 42, 0)
-    return text
 
 
 @pytest.mark.parametrize("product_id", [LEGACY_ID, "cpu:intel:corei512400"])

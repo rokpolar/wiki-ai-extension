@@ -10,9 +10,24 @@ from app.documents import pipeline
 from app.products import search
 from app.products.projection import PARAMETER
 from app.products.wiki_record import read
-from tests.documents.test_document_product_identity import LEGACY_ID, TITLE, existing_page
 from tests.support.draft_publication import PRINCIPAL
-from tests.support.web_documents import CPU, USER_DATA, _projection, prepare, submit, validate
+from tests.support.web_documents import (
+    CPU,
+    USER_DATA,
+    _projection,
+    prepare,
+    submit,
+    validate,
+)
+from tests.support.web_documents import (
+    IDENTITY_TITLE as TITLE,
+)
+from tests.support.web_documents import (
+    LEGACY_PRODUCT_ID as LEGACY_ID,
+)
+from tests.support.web_documents import (
+    existing_product_page as existing_page,
+)
 
 
 def replace_projection(text, data):

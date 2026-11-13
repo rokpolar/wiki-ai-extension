@@ -3,12 +3,15 @@
 import asyncio
 import json
 
+import mwparserfromhell
+
 import app.storage.db as db
 from app.documents import candidates, pipeline
 from app.integrations.mediawiki import revisions
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server import context as tools
+from app.products.projection import PARAMETER
 from app.publication import engine as publication_engine
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.fake_wiki import make_support_web_documents_wiki
@@ -125,3 +128,29 @@ def rendered(wiki, monkeypatch, preview):
 
 
 CPU_TITLE = "Intel Core i5-12400"
+
+
+IDENTITY_TITLE = "Intel Core i5-12400"
+LEGACY_PRODUCT_ID = "cpu:intel:core-i5-12400"
+
+
+def existing_product_page(wiki, *, product_id=LEGACY_PRODUCT_ID, identity=None, valid=True):
+    candidate = candidates.validate(
+        IDENTITY_TITLE, CPU_TEXT, wiki.snapshot(IDENTITY_TITLE), product=CPU, sources=USER_DATA
+    )
+    assert candidate["ready"]
+    data = _projection(candidate["wikitext"])
+    data["identity"].update(identity or {})
+    if product_id is not None:
+        data["identity"]["product_id"] = product_id
+    if not valid:
+        data["display_hash"] = "invalid"
+    code = mwparserfromhell.parse(candidate["wikitext"])
+    code.filter_templates(recursive=False)[0].add(
+        PARAMETER, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    )
+    text = str(code)
+    wiki.pages[IDENTITY_TITLE] = PageSnapshot(
+        IDENTITY_TITLE, True, 811, "t", text, "https://wiki.test/page", 42, 0
+    )
+    return text

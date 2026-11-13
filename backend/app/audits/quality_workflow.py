@@ -16,7 +16,7 @@ import re
 import tempfile
 from collections import Counter
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
@@ -30,10 +30,11 @@ from app.audits.quality_schema import (
     identity_schema,
     result_schema,
 )
+from app.core.timeutil import utc_iso
 
 
 def now():
-    return datetime.now(UTC).isoformat()
+    return utc_iso()
 
 
 def require_timestamp(value):

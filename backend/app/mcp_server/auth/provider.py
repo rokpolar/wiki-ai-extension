@@ -26,7 +26,7 @@ from mcp.server.auth.provider import (
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyUrl
 
-from app.core import keys
+from app.core import keys, timeutil
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.hashing import sha256_text as _digest
@@ -45,7 +45,7 @@ LOGIN_EXPIRED_MESSAGE = "로그인 요청이 만료되었습니다. ChatGPT에�
 
 
 def _now() -> int:
-    return int(time.time())
+    return int(timeutil.now())
 
 
 def _load(raw: str | bytes | None) -> dict | None:

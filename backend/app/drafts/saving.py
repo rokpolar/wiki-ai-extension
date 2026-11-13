@@ -13,7 +13,7 @@ from app.drafts import management as draft_management
 from app.drafts import service as draft_service
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.revisions import get_page_snapshot
-from app.products.linking import current_infobox, matches_record_identity, revision_document_errors
+from app.products.linking import current_infobox, linked_record_problem
 from app.products.record import normalize_record
 from app.products.wiki_inputs import allowed_template as _allowed_template
 from app.products.wiki_inputs import required_title as _required_title
@@ -135,23 +135,23 @@ def save_draft(
                 "error_code": "product_template_conflict",
                 "outcome": "review",
             }
-        if not matches_record_identity(wikitext, linked["record"], record_validation):
+        problem = linked_record_problem(wikitext, linked["record"], record_validation)
+        if problem and not problem[1]:
             return {
                 "saved": False,
-                "error_code": "product_draft_identity_conflict",
+                "error_code": problem[0],
                 "outcome": "review",
+            }
+        if problem:
+            return {
+                "saved": False,
+                "outcome": "review",
+                "error_code": problem[0],
+                "errors": problem[1],
+                "next_actions": ["keep only common facts in the infobox"],
             }
         if mode == "edit" and automation.can_replace(principal, title, linked["record"]):
             edit_policy = "replace_product"
-        revision_errors = revision_document_errors(wikitext, linked["record"], record_validation)
-        if revision_errors:
-            return {
-                "saved": False,
-                "outcome": "review",
-                "error_code": revision_errors[0]["code"],
-                "errors": revision_errors,
-                "next_actions": ["keep only common facts in the infobox"],
-            }
     try:
         draft = draft_service.build_and_validate(
             owner=owner,

@@ -12,10 +12,17 @@ def find_template(wikitext, template):
     return None
 
 
+def params_of(node, *, keep_empty=True):
+    """Stripped name -> stripped value for one template; later duplicates win. With
+    keep_empty=False an empty duplicate is skipped, so it cannot hide an earlier value.
+    """
+    return {
+        str(p.name).strip(): str(p.value).strip()
+        for p in node.params
+        if keep_empty or str(p.value).strip()
+    }
+
+
 def infobox_params(wikitext, template):
     node = find_template(wikitext, template)
-    return (
-        {str(p.name).strip(): str(p.value).strip() for p in node.params if str(p.value).strip()}
-        if node is not None
-        else {}
-    )
+    return params_of(node, keep_empty=False) if node is not None else {}

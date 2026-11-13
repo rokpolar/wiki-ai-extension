@@ -15,11 +15,11 @@ import logging
 import re
 import secrets
 import unicodedata
-from datetime import UTC, datetime
 
 import mwclient
 import mwclient.errors
 
+from app.core.timeutil import utc_date
 from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.revisions import get_page_snapshot, update_page
 from app.integrations.mediawiki.site import user_site
@@ -269,7 +269,7 @@ def provenance_wikitext(
         "이용 근거": provenance["reuse_basis"],
         "저작자 표시": provenance.get("attribution_text"),
         "변경 여부": provenance.get("changes", "none"),
-        "확인일": datetime.now(UTC).date().isoformat(),
+        "확인일": utc_date(),
         "SHA256": hashlib.sha256(content).hexdigest() if content is not None else sha256,
     }
     return "== 파일 정보 ==\n" + "\n".join(

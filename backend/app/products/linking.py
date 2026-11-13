@@ -39,6 +39,18 @@ def matches_record_identity(wikitext: str, record: dict, normalized: dict) -> bo
     return identity_key(box.get("이름", "")) in {identity_key(name) for name in names if name}
 
 
+def linked_record_problem(wikitext: str, record: dict, normalized: dict):
+    """First problem between a draft text and its linked, normalized Record, or None.
+
+    Returns (error_code, errors): the identity check comes before version-section checks.
+    Callers turn the code into their own response shape.
+    """
+    if not matches_record_identity(wikitext, record, normalized):
+        return "product_draft_identity_conflict", []
+    errors = revision_document_errors(wikitext, record, normalized)
+    return (errors[0]["code"], errors) if errors else None
+
+
 def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> list[dict]:
     """Version-specific facts must not masquerade as common infobox facts."""
     if record.get("category") == "ram":

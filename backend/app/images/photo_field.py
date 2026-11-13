@@ -5,8 +5,9 @@ from __future__ import annotations
 import mwparserfromhell
 
 from app.core.errors import AppError
+from app.integrations.mediawiki.uploads import REPRESENTATIVE_IMAGE_PARAM_CANDIDATES
 
-PHOTO_PARAMS = ("사진", "대표사진", "대표 사진", "image", "photo", "썸네일")
+PHOTO_PARAMS = REPRESENTATIVE_IMAGE_PARAM_CANDIDATES
 
 
 def photo_value(wikitext):

@@ -14,6 +14,7 @@ from app.core.titles import template_key
 from app.products.normalize import identity_key, normalize_sku, query_recall
 from app.products.page_identity import strip_maker
 from app.products.schema import CATEGORIES
+from app.wikitext.infobox import params_of
 
 PROBABLE_MIN = 0.55
 
@@ -58,7 +59,7 @@ def _infobox(wikitext: str) -> tuple[str, dict[str, str]]:
     for template in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
         name = template_key(template.name)
         if name in allowed:
-            return name, {str(p.name).strip(): str(p.value).strip() for p in template.params}
+            return name, params_of(template)
     return "", {}
 
 

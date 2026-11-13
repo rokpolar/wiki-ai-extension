@@ -1,13 +1,11 @@
 """Read current wiki facts; audit Records never override a newer wiki revision."""
 
-import json
 import re
 from copy import deepcopy
 from types import SimpleNamespace
 
 import mwparserfromhell
 
-from app.core.hashing import spaced_digest
 from app.products.infobox import (
     category_for_template,
     conditional_infobox_fields,
@@ -17,16 +15,9 @@ from app.products.infobox import (
 from app.products.linking import current_infobox
 from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.memory import infobox_fields as memory_infobox_fields
-from app.products.projection import CONTRACT, PARAMETER
+from app.products.projection import CONTRACT, PARAMETER, display_hash, load_projection
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text, parse, render
-
-
-def _json(value, default):
-    try:
-        return json.loads(re.sub(r"</?nowiki>", "", value or "", flags=re.I))
-    except (ValueError, TypeError):
-        return default
 
 
 def _value(text, spec):
@@ -73,7 +64,7 @@ def _recover_display(data, display, category):
         for key in ("skus", "revisions", "source_conflicts")
     ):
         return None
-    if spaced_digest(display) == expected_hash:
+    if display_hash(display) == expected_hash:
         return display.copy()
     schema = CATEGORIES[category]
     for bare in (False, True):
@@ -104,10 +95,10 @@ def _recover_display(data, display, category):
             if param not in display or value == display[param]:
                 continue
             candidate = {**display, param: value}
-            if spaced_digest(candidate) == expected_hash:
+            if display_hash(candidate) == expected_hash:
                 return candidate
             combined[param] = value
-        if spaced_digest(combined) == expected_hash:
+        if display_hash(combined) == expected_hash:
             return combined
     return None
 
@@ -116,7 +107,7 @@ def read(snapshot, identity):
     category = identity["category"]
     schema = CATEGORIES[category]
     params = current_infobox(snapshot.wikitext, schema["template"])
-    data = _json(params.get(PARAMETER), {})
+    data = load_projection(params.get(PARAMETER), {})
     if not isinstance(data, dict):
         data = {}
     keys = data.get("display_fields", [])
@@ -128,7 +119,7 @@ def read(snapshot, identity):
         and PARAMETER not in keys
         else {}
     )
-    digest = spaced_digest(display)
+    digest = display_hash(display)
     displayed = {
         s["param"].split(".", 1)[0]
         for section in ("fields", "configurations")

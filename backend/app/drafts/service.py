@@ -150,6 +150,13 @@ def preview(draft: dict, *, wiki_cookies: dict | None) -> dict:
     }
 
 
+def base_changed(draft: dict, current) -> bool:
+    """The page the draft was written against is gone or moved on (policy changes aside)."""
+    if draft["mode"] == "new":
+        return bool(current.exists)
+    return not current.exists or current.revision_id != draft["base_revision_id"]
+
+
 def stale_reasons(draft: dict, current) -> list[str]:
     """Every reason at once. A version change must not hide that the page now exists."""
     reasons = []

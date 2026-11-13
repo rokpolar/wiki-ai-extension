@@ -13,6 +13,7 @@ import app.products.records as record_store
 from app.images.backfill_apply import scope_candidate_rows
 from app.images.backfill_manifest import canonical_manifest, plan_revisions
 from app.integrations.mediawiki.errors import MediaWikiNotConfigured
+from app.products.projection import load_projection
 from app.storage.db import open_sqlite
 
 
@@ -28,12 +29,7 @@ def _normalized_spec(wikitext):
     for template in code.filter_templates(recursive=False):
         if not template.has("정규화 사양"):
             continue
-        raw = str(template.get("정규화 사양").value)
-        raw = raw.replace("<nowiki>", "").replace("</nowiki>", "").strip()
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            return {}
+        data = load_projection(str(template.get("정규화 사양").value).strip(), {})
         return data if isinstance(data, dict) else {}
     return {}
 

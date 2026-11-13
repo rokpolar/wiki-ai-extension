@@ -20,6 +20,7 @@ from types import SimpleNamespace
 import requests
 
 from app.products.format_report import report_wikitext
+from app.products.projection import load_projection
 from app.products.schema import CATEGORIES
 from app.products.wiki_record import read as read_wiki_record
 
@@ -97,14 +98,7 @@ def _explicit_status(infobox: dict, record: dict) -> str:
     if value:
         return value
     # Do not infer test/production from a title that contains 'Test'.
-    data = infobox.get("정규화 사양", "")
-    match = re.search(r"<nowiki>(.*?)</nowiki>", data, flags=re.I | re.S)
-    if match:
-        data = match.group(1)
-    try:
-        parsed = json.loads(data)
-    except (ValueError, TypeError):
-        parsed = {}
+    parsed = load_projection(infobox.get("정규화 사양", ""), {})
     if isinstance(parsed, dict) and parsed.get("document_status"):
         return str(parsed["document_status"]).casefold()
     return "unspecified"

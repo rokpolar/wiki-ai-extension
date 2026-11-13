@@ -12,14 +12,17 @@ _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 _SCOPE = ("hardware_revision", "variant")
 
 
-def _full_name(record):
-    parts = [record.get("manufacturer"), record.get("model"), *map(record.get, _SCOPE)]
+def full_name(record, *, with_manufacturer=True):
+    """Manufacturer, model, hardware revision and variant joined by spaces, empty parts left out."""
+    parts = [record.get("model"), *map(record.get, _SCOPE)]
+    if with_manufacturer:
+        parts.insert(0, record.get("manufacturer"))
     return " ".join(str(part) for part in parts if part)
 
 
 def title_names_product(title, record):
     key = identity_key(title)
-    return key in {identity_key(record["model"]), identity_key(_full_name(record))}
+    return key in {identity_key(record["model"]), identity_key(full_name(record))}
 
 
 def maker_prefixes(manufacturer):
@@ -76,8 +79,8 @@ def resolve(title, record, *, page_exists, params=None, spec=None, bound_product
         return {"status": "same_product", "basis": "projection_alias"}
     if not _short_title(title, record):
         return {"status": "unproven", "basis": "title_not_an_abbreviation"}
-    full = identity_key(_full_name(record))
-    if stored.get("model") and identity_key(_full_name(stored)) == full:
+    full = identity_key(full_name(record))
+    if stored.get("model") and identity_key(full_name(stored)) == full:
         return {"status": "same_product", "basis": "projection_identity"}
     if identity_key(params.get("이름", "")) == full:
         return {"status": "same_product", "basis": "infobox_name"}

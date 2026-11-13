@@ -459,9 +459,7 @@ def test_footnote_evidence_allows_review_without_inventing_a_url(wiki):
 def test_style_warning_and_missing_photo_do_not_block(wiki):
     result = pipeline.validate(PRINCIPAL, {}, "조립 안내", BODY, sources=USER_DATA)
     assert result["ready"], result
-    assert "short_section" in {item["code"] for item in result["warnings"]} or "structure" in {
-        item["code"] for item in result["warnings"]
-    }
+    assert not {"short_section", "structure"} & {item["code"] for item in result["warnings"]}
 
 
 def test_user_decision_does_not_authorize_an_unverified_image(wiki, monkeypatch):

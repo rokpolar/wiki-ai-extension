@@ -26,7 +26,7 @@ RULES: tuple[dict, ...] = (
     },
     {
         "id": "no_task_text",
-        "text": "사용자 프롬프트나 작업 과정은 공개 본문에서 생략하는 것을 권장한다. 문구 탐지는 참고 경고이며 게시를 차단하지 않는다.",
+        "text": "사용자 프롬프트나 작업 과정은 공개 본문에서 생략하는 것을 권장한다. author_note, short_section, structure, infobox_long_value, revision_sections_missing, unsupported_related 문체 경고는 검증 응답에서 생략한다. 이전 지시 무시 같은 원자료의 지시문(injected_instruction)은 문체와 분리한 차단 오류이며 저장·게시하지 않는다.",
     },
     {
         "id": "no_author_notes",

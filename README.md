@@ -4,7 +4,7 @@ An MCP server and private draft workspace for MediaWiki. The model runs in the c
 
 ## Current work
 
-The 312-product structure/name review and document-data preservation fix are complete and deployed in PR #85 (`17356bc`). The active backlog is limited to validation warning cleanup, blocking injected article instructions, and checking the separate filter/comparison UI against current Wiki data. See the [remaining-work plan](docs/sffwiki-week-plan-2026-11-13.md) and [Issue #23](https://github.com/rokpolar/wiki-ai-extension/issues/23). Specification, source and image audits are excluded.
+The 312-product structure/name review and document-data preservation fix are complete and deployed in PR #85 (`17356bc`). PR #87 implements blocking embedded article instructions and omitting six style-only warnings. The separate filter/comparison UI was checked against current Wiki data without finding a defect. Deployment evidence is recorded in Issue #23. See the [remaining-work plan](docs/sffwiki-week-plan-2026-11-13.md) and [Issue #23](https://github.com/rokpolar/wiki-ai-extension/issues/23). Specification, source and image audits are excluded.
 
 ## Document workflow
 

@@ -86,7 +86,7 @@ def test_long_multiline_text_is_valid_record_input_and_advisory_in_drafts():
     rendered = "{{잡템|이름=Example Example Model|종류=" + text + "}}"
     validation = validate_draft(rendered, template_name="잡템")
     assert validation["ok"] and not validation["review_items"]
-    assert any(w["code"] == "infobox_long_value" for w in validation["warnings"])
+    assert not any(w["code"] == "infobox_long_value" for w in validation["warnings"])
 
 
 def test_rewrite_ratio_is_not_checked_but_actual_reference_loss_is():
@@ -128,7 +128,7 @@ def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypat
     )
     draft = save_private_draft(**args)
     assert draft["saved"] and draft["validation"]["ok"], draft
-    assert any(
+    assert not any(
         w["code"] == "revision_sections_missing" and w["severity"] == "warning"
         for w in draft["validation"]["warnings"]
     )

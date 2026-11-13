@@ -1,6 +1,5 @@
-"""Deterministic draft wikitext validation. Style and structure produce advisory warnings; file
-values, required values and actual content loss produce errors. Format checks do not verify
-factual claims or require separate review explanations.
+"""Deterministic draft validation. Instructions, required values and content loss
+produce errors. Style advice is omitted; format checks do not verify factual claims.
 """
 
 from __future__ import annotations
@@ -44,6 +43,16 @@ _RELATED_HEADINGS = frozenset({"관련 문서", "같이 보기", "관련 제품"
 _TRAILING = frozenset({"각주", "갤러리", "같이 보기", "외부 링크", "참고 자료", "출처"})
 _SENTENCE_END = re.compile(r"[.!?다요음됨]\s|[.!?다요음됨]$")
 _INFOBOX_VALUE_MAX = 80
+_OMITTED_STYLE_WARNINGS = frozenset(
+    {
+        "author_note",
+        "short_section",
+        "structure",
+        "infobox_long_value",
+        "revision_sections_missing",
+        "unsupported_related",
+    }
+)
 
 
 def _sections(code) -> list[tuple[str, str]]:
@@ -248,12 +257,14 @@ def validate_draft(
                 "links": unsupported,
                 "message": "관계 유형과 근거가 없는 관련 문서 링크",
             }
-        if issue["code"] == "infobox_image_not_filename" and _key(issue) not in legacy:
+        if issue["code"] == "injected_instruction" or (
+            issue["code"] == "infobox_image_not_filename" and _key(issue) not in legacy
+        ):
             errors.append(issue)
         else:
             warnings.append(issue)
-    warnings.extend(_structure_warnings(wikitext))
     warnings.extend(extra_warnings or [])
+    warnings = [item for item in warnings if item["code"] not in _OMITTED_STYLE_WARNINGS]
     if mode == "edit" and base_wikitext:
         removed = _preservation(base_wikitext, wikitext)
         if edit_policy == "replace_product":

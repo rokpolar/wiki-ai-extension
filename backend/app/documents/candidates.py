@@ -332,9 +332,9 @@ def _linked(sources, target, raw=""):
     return list(dict.fromkeys(ids))
 
 
-def _public_sources(record, params):
+def _public_sources(record, params, retained_ids=()):
     """Publish citation identity, not raw user material or private research notes."""
-    used = set()
+    used = set(retained_ids)
 
     def collect(value):
         if isinstance(value, dict):
@@ -345,7 +345,7 @@ def _public_sources(record, params):
             for child in value:
                 collect(child)
 
-    for key in ("fields", "configurations", "skus", "revisions"):
+    for key in ("fields", "configurations", "skus", "revisions", "source_conflicts"):
         collect(record.get(key, {}))
     visible = "; ".join(
         f"{key}: {_plain(value)}" for key, value in params.items() if key != PARAMETER
@@ -378,6 +378,31 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
     if len({str(p.name).strip() for p in node.params}) != len(node.params):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
     identity = dict(identity or {})
+    from types import SimpleNamespace
+
+    from app.products.wiki_record import read
+
+    proposed = read(SimpleNamespace(wikitext=str(node), revision_id=None), {"category": category})
+    retained = baseline or {}
+    preserve_projection = proposed["projection_valid"] and all(
+        identity_key(str(proposed["record"].get(key) or ""))
+        == identity_key(str(identity.get(key) or ""))
+        for key in ("manufacturer", "model")
+    )
+    if preserve_projection:
+        retained = proposed["record"]
+    if retained.get("aliases"):
+        identity.setdefault("aliases", deepcopy(retained["aliases"]))
+    # Existing hidden metadata has no separate visible parameter. Preserve it rather
+    # than regenerating empty arrays during an unrelated article edit.
+    sources = deepcopy(sources)
+    for source in retained.get("sources", []):
+        if not any(s["source_id"] == source["source_id"] for s in sources):
+            sources.append(deepcopy(source))
+    conflicts = deepcopy(conflicts)
+    for conflict in retained.get("source_conflicts", []):
+        if conflict not in conflicts:
+            conflicts.append(deepcopy(conflict))
     if (
         identity.get("category") not in {None, "", category}
         or not identity.get("manufacturer")
@@ -429,7 +454,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
         )
     fields: dict[str, Any]
     configs: dict[tuple[str, str], dict[str, Any]]
-    fields, configs, skus = {}, {}, []
+    fields, configs, skus = {}, {}, deepcopy(retained.get("skus", []))
     schema = CATEGORIES[category]
     values = {k: v for k, v in params.items() if k not in NON_SPEC_PARAMS and v}
     normalized_conflicts = []
@@ -649,6 +674,10 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
         "sources": sources,
         "source_conflicts": normalized_conflicts,
     }
+    if preserve_projection:
+        record["fields"] = deepcopy(retained["fields"])
+        record["configurations"] = deepcopy(retained["configurations"])
+        record["revisions"] = deepcopy(retained["revisions"])
     if baseline:
         # Only inherit typed data from the actual compared wiki revision, never from an
         # arbitrary candidate's hidden JSON. Reparse every visible parameter above.
@@ -678,13 +707,15 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
             else inherited.get("revisions", [])
         )
         if isinstance(record["revisions"], list):
-            retained = {
+            retained_version_names = {
                 v.get("name")
                 for v in record["revisions"]
                 if isinstance(v, dict) and isinstance(v.get("name"), str)
             }
             for version in inherited.get("revisions", []):
-                if version["name"] not in retained and _section_text(code, version["name"]):
+                if version["name"] not in retained_version_names and _section_text(
+                    code, version["name"]
+                ):
                     errors.append(
                         issue(
                             "version_facts_removed",
@@ -755,10 +786,13 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
                 clean["fields"],
                 clean["configurations"],
                 {k: v for k, v in params.items() if k != PARAMETER},
-                sources=_public_sources(clean, params),
+                sources=_public_sources(
+                    clean, params, [s["source_id"] for s in retained.get("sources", [])]
+                ),
                 skus=skus,
                 revisions=clean.get("revisions", []),
                 identity=identity,
+                source_conflicts=clean.get("source_conflicts"),
             ),
         )
     return record, errors, questions, warnings

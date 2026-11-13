@@ -1,7 +1,7 @@
 {
   "kind": "sffwiki_product_quality_queue",
   "schema_version": 1,
-  "checkpoint_head": "5d62c0f050958536b975032e1f17bea979ed418a91905ae0ec71ba5b5672525b",
+  "checkpoint_head": "51f230e70d797d5fe7da9e87b567a64836634dfbb5a577a2a4943529b2069cd3",
   "total_products": 312,
   "items": [
     {
@@ -368,7 +368,7 @@
     {
       "page_id": 110,
       "wiki_title": "Fractal Terra",
-      "wiki_revision_id": 817,
+      "wiki_revision_id": 839,
       "category": "case",
       "manufacturer": "Fractal Design",
       "model": "Terra",
@@ -389,7 +389,7 @@
       "identity_evidence_level": "HISTORICAL_EVIDENCE_ONLY",
       "live_identity_lookup_status": "NOT_VERIFIED",
       "canonical_migration_status": "APPLIED_HISTORICAL_EVIDENCE_ONLY",
-      "projection_valid": true,
+      "projection_valid": null,
       "historical_flags": [],
       "source_count_observed_in_snapshot": 2,
       "evidence_refs": [
@@ -416,18 +416,27 @@
       "source_verification_status": "NOT_VERIFIED",
       "sku_verification_status": "NOT_VERIFIED",
       "image_verification_status": "NOT_VERIFIED",
-      "review_status": "PENDING",
+      "review_status": "RECHECK_REQUIRED",
       "priority": "UNASSESSED",
-      "next_action": "CHAT_WEB_REVIEW",
+      "next_action": "RECHECK_CURRENT_WIKI_REVISION",
       "last_checked_at": null,
       "last_result_id": null,
       "result_history": [],
       "wiki_exists": true,
-      "recheck_reason": null,
-      "projection_validation_status": "HISTORICAL_SNAPSHOT",
+      "recheck_reason": "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED",
+      "projection_validation_status": "RECHECK_REQUIRED",
       "manufacturer_page_candidate": null,
       "missing_sources": null,
-      "key_specs_checklist_ref": "audit-policy.md#case"
+      "key_specs_checklist_ref": "audit-policy.md#case",
+      "latest_observation": {
+        "page_id": 110,
+        "wiki_title": "Fractal Terra",
+        "wiki_revision_id": 839,
+        "wiki_exists": true,
+        "evidence_refs": [
+          "https://sffwiki.org/index.php?curid=110&oldid=839"
+        ]
+      }
     },
     {
       "page_id": 113,
@@ -972,7 +981,7 @@
     {
       "page_id": 141,
       "wiki_title": "CORSAIR SF750 Platinum ATX 3.1",
-      "wiki_revision_id": 809,
+      "wiki_revision_id": 837,
       "category": "psu",
       "manufacturer": "CORSAIR",
       "model": "SF750 Platinum ATX 3.1",
@@ -989,7 +998,7 @@
       "identity_evidence_level": "HISTORICAL_EVIDENCE_ONLY",
       "live_identity_lookup_status": "NOT_VERIFIED",
       "canonical_migration_status": "NOT_APPLICABLE",
-      "projection_valid": true,
+      "projection_valid": null,
       "historical_flags": [],
       "source_count_observed_in_snapshot": 3,
       "evidence_refs": [
@@ -1013,23 +1022,32 @@
       "source_verification_status": "NOT_VERIFIED",
       "sku_verification_status": "NOT_VERIFIED",
       "image_verification_status": "NOT_VERIFIED",
-      "review_status": "PENDING",
+      "review_status": "RECHECK_REQUIRED",
       "priority": "UNASSESSED",
-      "next_action": "CHAT_WEB_REVIEW",
+      "next_action": "RECHECK_CURRENT_WIKI_REVISION",
       "last_checked_at": null,
       "last_result_id": null,
       "result_history": [],
       "wiki_exists": true,
-      "recheck_reason": null,
-      "projection_validation_status": "HISTORICAL_SNAPSHOT",
+      "recheck_reason": "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED",
+      "projection_validation_status": "RECHECK_REQUIRED",
       "manufacturer_page_candidate": null,
       "missing_sources": null,
-      "key_specs_checklist_ref": "audit-policy.md#psu"
+      "key_specs_checklist_ref": "audit-policy.md#psu",
+      "latest_observation": {
+        "page_id": 141,
+        "wiki_title": "CORSAIR SF750 Platinum ATX 3.1",
+        "wiki_revision_id": 837,
+        "wiki_exists": true,
+        "evidence_refs": [
+          "https://sffwiki.org/index.php?curid=141&oldid=837"
+        ]
+      }
     },
     {
       "page_id": 142,
       "wiki_title": "CORSAIR SF1000 Platinum ATX 3.1",
-      "wiki_revision_id": 810,
+      "wiki_revision_id": 841,
       "category": "psu",
       "manufacturer": "CORSAIR",
       "model": "SF1000 Platinum ATX 3.1",
@@ -1046,7 +1064,7 @@
       "identity_evidence_level": "HISTORICAL_EVIDENCE_ONLY",
       "live_identity_lookup_status": "NOT_VERIFIED",
       "canonical_migration_status": "NOT_APPLICABLE",
-      "projection_valid": true,
+      "projection_valid": null,
       "historical_flags": [],
       "source_count_observed_in_snapshot": 2,
       "evidence_refs": [
@@ -1070,23 +1088,32 @@
       "source_verification_status": "NOT_VERIFIED",
       "sku_verification_status": "NOT_VERIFIED",
       "image_verification_status": "NOT_VERIFIED",
-      "review_status": "PENDING",
+      "review_status": "RECHECK_REQUIRED",
       "priority": "UNASSESSED",
-      "next_action": "CHAT_WEB_REVIEW",
+      "next_action": "RECHECK_CURRENT_WIKI_REVISION",
       "last_checked_at": null,
       "last_result_id": null,
       "result_history": [],
       "wiki_exists": true,
-      "recheck_reason": null,
-      "projection_validation_status": "HISTORICAL_SNAPSHOT",
+      "recheck_reason": "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED",
+      "projection_validation_status": "RECHECK_REQUIRED",
       "manufacturer_page_candidate": null,
       "missing_sources": null,
-      "key_specs_checklist_ref": "audit-policy.md#psu"
+      "key_specs_checklist_ref": "audit-policy.md#psu",
+      "latest_observation": {
+        "page_id": 142,
+        "wiki_title": "CORSAIR SF1000 Platinum ATX 3.1",
+        "wiki_revision_id": 841,
+        "wiki_exists": true,
+        "evidence_refs": [
+          "https://sffwiki.org/index.php?curid=142&oldid=841"
+        ]
+      }
     },
     {
       "page_id": 143,
       "wiki_title": "CORSAIR SF850 Platinum ATX 3.1",
-      "wiki_revision_id": 807,
+      "wiki_revision_id": 838,
       "category": "psu",
       "manufacturer": "CORSAIR",
       "model": "SF850 Platinum ATX 3.1",
@@ -1103,7 +1130,7 @@
       "identity_evidence_level": "HISTORICAL_EVIDENCE_ONLY",
       "live_identity_lookup_status": "NOT_VERIFIED",
       "canonical_migration_status": "NOT_APPLICABLE",
-      "projection_valid": true,
+      "projection_valid": null,
       "historical_flags": [],
       "source_count_observed_in_snapshot": 2,
       "evidence_refs": [
@@ -1127,18 +1154,27 @@
       "source_verification_status": "NOT_VERIFIED",
       "sku_verification_status": "NOT_VERIFIED",
       "image_verification_status": "NOT_VERIFIED",
-      "review_status": "PENDING",
+      "review_status": "RECHECK_REQUIRED",
       "priority": "UNASSESSED",
-      "next_action": "CHAT_WEB_REVIEW",
+      "next_action": "RECHECK_CURRENT_WIKI_REVISION",
       "last_checked_at": null,
       "last_result_id": null,
       "result_history": [],
       "wiki_exists": true,
-      "recheck_reason": null,
-      "projection_validation_status": "HISTORICAL_SNAPSHOT",
+      "recheck_reason": "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED",
+      "projection_validation_status": "RECHECK_REQUIRED",
       "manufacturer_page_candidate": null,
       "missing_sources": null,
-      "key_specs_checklist_ref": "audit-policy.md#psu"
+      "key_specs_checklist_ref": "audit-policy.md#psu",
+      "latest_observation": {
+        "page_id": 143,
+        "wiki_title": "CORSAIR SF850 Platinum ATX 3.1",
+        "wiki_revision_id": 838,
+        "wiki_exists": true,
+        "evidence_refs": [
+          "https://sffwiki.org/index.php?curid=143&oldid=838"
+        ]
+      }
     },
     {
       "page_id": 144,
@@ -1315,7 +1351,7 @@
     {
       "page_id": 147,
       "wiki_title": "SSUPD MESHROOM D",
-      "wiki_revision_id": 815,
+      "wiki_revision_id": 842,
       "category": "case",
       "manufacturer": "SSUPD",
       "model": "MESHROOM D",
@@ -1332,7 +1368,7 @@
       "identity_evidence_level": "HISTORICAL_EVIDENCE_ONLY",
       "live_identity_lookup_status": "NOT_VERIFIED",
       "canonical_migration_status": "NOT_APPLICABLE",
-      "projection_valid": true,
+      "projection_valid": null,
       "historical_flags": [],
       "source_count_observed_in_snapshot": 1,
       "evidence_refs": [
@@ -1357,18 +1393,27 @@
       "source_verification_status": "NOT_VERIFIED",
       "sku_verification_status": "NOT_VERIFIED",
       "image_verification_status": "NOT_VERIFIED",
-      "review_status": "PENDING",
+      "review_status": "RECHECK_REQUIRED",
       "priority": "UNASSESSED",
-      "next_action": "CHAT_WEB_REVIEW",
+      "next_action": "RECHECK_CURRENT_WIKI_REVISION",
       "last_checked_at": null,
       "last_result_id": null,
       "result_history": [],
       "wiki_exists": true,
-      "recheck_reason": null,
-      "projection_validation_status": "HISTORICAL_SNAPSHOT",
+      "recheck_reason": "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED",
+      "projection_validation_status": "RECHECK_REQUIRED",
       "manufacturer_page_candidate": null,
       "missing_sources": null,
-      "key_specs_checklist_ref": "audit-policy.md#case"
+      "key_specs_checklist_ref": "audit-policy.md#case",
+      "latest_observation": {
+        "page_id": 147,
+        "wiki_title": "SSUPD MESHROOM D",
+        "wiki_revision_id": 842,
+        "wiki_exists": true,
+        "evidence_refs": [
+          "https://sffwiki.org/index.php?curid=147&oldid=842"
+        ]
+      }
     },
     {
       "page_id": 148,
@@ -1431,7 +1476,7 @@
     {
       "page_id": 150,
       "wiki_title": "LIAN LI A4-H2O",
-      "wiki_revision_id": 814,
+      "wiki_revision_id": 836,
       "category": "case",
       "manufacturer": "LIAN LI",
       "model": "A4-H2O",
@@ -1452,7 +1497,7 @@
       "identity_evidence_level": "HISTORICAL_EVIDENCE_ONLY",
       "live_identity_lookup_status": "NOT_VERIFIED",
       "canonical_migration_status": "APPLIED_HISTORICAL_EVIDENCE_ONLY",
-      "projection_valid": true,
+      "projection_valid": null,
       "historical_flags": [],
       "source_count_observed_in_snapshot": 1,
       "evidence_refs": [
@@ -1479,18 +1524,27 @@
       "source_verification_status": "NOT_VERIFIED",
       "sku_verification_status": "NOT_VERIFIED",
       "image_verification_status": "NOT_VERIFIED",
-      "review_status": "PENDING",
+      "review_status": "RECHECK_REQUIRED",
       "priority": "UNASSESSED",
-      "next_action": "CHAT_WEB_REVIEW",
+      "next_action": "RECHECK_CURRENT_WIKI_REVISION",
       "last_checked_at": null,
       "last_result_id": null,
       "result_history": [],
       "wiki_exists": true,
-      "recheck_reason": null,
-      "projection_validation_status": "HISTORICAL_SNAPSHOT",
+      "recheck_reason": "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED",
+      "projection_validation_status": "RECHECK_REQUIRED",
       "manufacturer_page_candidate": null,
       "missing_sources": null,
-      "key_specs_checklist_ref": "audit-policy.md#case"
+      "key_specs_checklist_ref": "audit-policy.md#case",
+      "latest_observation": {
+        "page_id": 150,
+        "wiki_title": "LIAN LI A4-H2O",
+        "wiki_revision_id": 836,
+        "wiki_exists": true,
+        "evidence_refs": [
+          "https://sffwiki.org/index.php?curid=150&oldid=836"
+        ]
+      }
     },
     {
       "page_id": 151,
@@ -1610,7 +1664,7 @@
     {
       "page_id": 153,
       "wiki_title": "Phanteks T30-120",
-      "wiki_revision_id": 816,
+      "wiki_revision_id": 840,
       "category": "fan",
       "manufacturer": "Phanteks",
       "model": "T30-120",
@@ -1631,7 +1685,7 @@
       "identity_evidence_level": "HISTORICAL_EVIDENCE_ONLY",
       "live_identity_lookup_status": "NOT_VERIFIED",
       "canonical_migration_status": "APPLIED_HISTORICAL_EVIDENCE_ONLY",
-      "projection_valid": true,
+      "projection_valid": null,
       "historical_flags": [],
       "source_count_observed_in_snapshot": 1,
       "evidence_refs": [
@@ -1658,18 +1712,27 @@
       "source_verification_status": "NOT_VERIFIED",
       "sku_verification_status": "NOT_VERIFIED",
       "image_verification_status": "NOT_VERIFIED",
-      "review_status": "PENDING",
+      "review_status": "RECHECK_REQUIRED",
       "priority": "UNASSESSED",
-      "next_action": "CHAT_WEB_REVIEW",
+      "next_action": "RECHECK_CURRENT_WIKI_REVISION",
       "last_checked_at": null,
       "last_result_id": null,
       "result_history": [],
       "wiki_exists": true,
-      "recheck_reason": null,
-      "projection_validation_status": "HISTORICAL_SNAPSHOT",
+      "recheck_reason": "WIKI_TITLE_REVISION_OR_EXISTENCE_CHANGED",
+      "projection_validation_status": "RECHECK_REQUIRED",
       "manufacturer_page_candidate": null,
       "missing_sources": null,
-      "key_specs_checklist_ref": "audit-policy.md#fan"
+      "key_specs_checklist_ref": "audit-policy.md#fan",
+      "latest_observation": {
+        "page_id": 153,
+        "wiki_title": "Phanteks T30-120",
+        "wiki_revision_id": 840,
+        "wiki_exists": true,
+        "evidence_refs": [
+          "https://sffwiki.org/index.php?curid=153&oldid=840"
+        ]
+      }
     },
     {
       "page_id": 159,

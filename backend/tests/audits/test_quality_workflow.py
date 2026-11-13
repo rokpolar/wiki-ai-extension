@@ -112,8 +112,11 @@ def observation(root, **changes):
     }
 
 
-def test_shipped_population_batches_and_zero_actual_reviews():
-    queue, progress, results = w.status(SHIPPED)
+def test_initial_population_batches_and_zero_actual_reviews(tmp_path):
+    # Initial-state guarantees must not assume the live ledger stays empty.
+    root = tmp_path / "full-initial-audit"
+    w.initialize(root, w.read(SHIPPED / "inventory.json"))
+    queue, progress, results = w.status(root)
     assert len(queue["items"]) == progress["total_products"] == progress["prepared_products"] == 312
     assert progress["verified_products"] == progress["checkpoint_sequence"] == 0 and results == {}
     assert progress["total_batches"] == 9 and progress["batch_counts"] == {"READY": 9}
@@ -137,7 +140,30 @@ def test_shipped_population_batches_and_zero_actual_reviews():
         for x in queue["items"]
     )
     assert progress["last_completed_batch"] is None and progress["next_resume_batch"] == "B001"
-    assert not list((SHIPPED / "events").glob("*.json"))
+    assert not list((root / "events").glob("*.json"))
+
+
+def test_shipped_checkpoints_preserve_population_and_initial_identity():
+    queue, progress, _ = w.status(SHIPPED)
+    products = w.read(SHIPPED / "inventory.json")["products"]
+    assert queue["total_products"] == progress["total_products"] == len(products) == 312
+    assert [x["page_id"] for x in queue["items"]] == [p["page_id"] for p in products]
+    assert [pid for b in progress["batches"] for pid in b["page_ids"]] == [
+        p["page_id"] for p in products
+    ]
+    for item, product in zip(queue["items"], products, strict=True):
+        assert item["initial_identity"] == {
+            k: product[k] for k in ("page_id", "wiki_title", "wiki_revision_id", *IDENTITY_FIELDS)
+        }
+        for field in (
+            "embedded_product_id",
+            "known_product_id",
+            "canonical_product_id",
+            "historical_alias_ids",
+            "historical_record_ids",
+            "historical_receipt_revision_id",
+        ):
+            assert item[field] == product[field]
 
 
 @pytest.mark.parametrize("size", [30, 35, 40])

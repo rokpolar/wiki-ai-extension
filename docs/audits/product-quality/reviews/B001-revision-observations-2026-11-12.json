@@ -1,0 +1,67 @@
+{
+  "observations": [
+    {
+      "page_id": 110,
+      "wiki_title": "Fractal Terra",
+      "wiki_revision_id": 839,
+      "wiki_exists": true,
+      "evidence_refs": [
+        "https://sffwiki.org/index.php?curid=110&oldid=839"
+      ]
+    },
+    {
+      "page_id": 141,
+      "wiki_title": "CORSAIR SF750 Platinum ATX 3.1",
+      "wiki_revision_id": 837,
+      "wiki_exists": true,
+      "evidence_refs": [
+        "https://sffwiki.org/index.php?curid=141&oldid=837"
+      ]
+    },
+    {
+      "page_id": 142,
+      "wiki_title": "CORSAIR SF1000 Platinum ATX 3.1",
+      "wiki_revision_id": 841,
+      "wiki_exists": true,
+      "evidence_refs": [
+        "https://sffwiki.org/index.php?curid=142&oldid=841"
+      ]
+    },
+    {
+      "page_id": 143,
+      "wiki_title": "CORSAIR SF850 Platinum ATX 3.1",
+      "wiki_revision_id": 838,
+      "wiki_exists": true,
+      "evidence_refs": [
+        "https://sffwiki.org/index.php?curid=143&oldid=838"
+      ]
+    },
+    {
+      "page_id": 147,
+      "wiki_title": "SSUPD MESHROOM D",
+      "wiki_revision_id": 842,
+      "wiki_exists": true,
+      "evidence_refs": [
+        "https://sffwiki.org/index.php?curid=147&oldid=842"
+      ]
+    },
+    {
+      "page_id": 150,
+      "wiki_title": "LIAN LI A4-H2O",
+      "wiki_revision_id": 836,
+      "wiki_exists": true,
+      "evidence_refs": [
+        "https://sffwiki.org/index.php?curid=150&oldid=836"
+      ]
+    },
+    {
+      "page_id": 153,
+      "wiki_title": "Phanteks T30-120",
+      "wiki_revision_id": 840,
+      "wiki_exists": true,
+      "evidence_refs": [
+        "https://sffwiki.org/index.php?curid=153&oldid=840"
+      ]
+    }
+  ]
+}

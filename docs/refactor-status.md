@@ -7,10 +7,12 @@ The ordinary code refactor has completed stages 1–10, 12 and 13. Stage 11's le
 - Legacy image candidates and visible backfill tasks remain accessible. Missing identity, model or rights evidence is not filled by guesswork. Keep the legacy reader, migration/repair CLIs and `photo_identity_review` until an approved migration proves data and list preservation.
 - The user-approved Be Quiet orphan job was linked after backup. Only its merge link and one history event changed; both jobs were retained. A subsequent user ChatGPT Web run completed private prepare/validate/submit/read successfully and was confirmed from logs and DB.
 - `product_preparations`, `product_submissions` and `product_write_locks` remain for B001 audit reads. `orphan_uploads` remains for active direct-create failure recording.
-- The [November 13 weekly plan](sffwiki-week-plan-2026-11-13.md) replaces the B001 five-check completion gate. All 312 products have passed the snapshot-based structure and product-name review. Edit/validator data-preservation checks remain separate. Specification/source/image audits are excluded. Preserve the legacy audit code, evidence and hash-chain as history; do not use its zero full-five-check count as current progress.
+- The [November 13 weekly plan](sffwiki-week-plan-2026-11-13.md) replaces the B001 five-check completion gate. All 312 products have passed the snapshot-based structure and product-name review. Issue #66 edit/validator preservation checks and deployment are complete in PR #85 (`17356bc`); see the [remaining-work plan](sffwiki-week-plan-2026-11-13.md). Specification/source/image audits are excluded. Preserve the legacy audit code, evidence and hash-chain as history; do not use its zero full-five-check count as current progress.
 - The product filter has moved, with 74 historical commits, to the separate private `wiki-filter-extension` repository. Its approved deployment transition preserved the Redis instance, settings and schedules. This repository retains the neutral contract and synthetic producer examples; the separate consumer checks its pinned examples independently.
 
-## Repository release gates
+## Optional public-release procedure (outside the active backlog)
+
+The repository is currently PRIVATE. Public visibility and history rewriting are not requested current work or product-release blockers. The owner may request this separately. If requested, follow the procedure below.
 
 Before history changes, prepare a complete private mirror/rollback, an isolated extraction/rewrite result and exact affected refs/path/author counts. Verify preserved audit data and retained paths in the candidate. The user must approve the irreversible repository steps immediately before execution. No ordinary PR approval authorizes force-pushing rewritten history.
 

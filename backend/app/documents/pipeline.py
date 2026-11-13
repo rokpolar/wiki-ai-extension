@@ -568,6 +568,37 @@ def _save_explicit_draft(principal, cookies, prepared, row, candidate, sources):
     return ledger.finish(row, result, "draft_saved")
 
 
+async def _recover_attempt(prepared, row, cached_candidate, attempt, cookies):
+    """Settle an earlier write attempt first: its result, or a reason to wait. None means the
+    attempt is past its lease and the submission may continue.
+    """
+    try:
+        recovered = await run_sync(_reconcile, prepared, row, cached_candidate, attempt, cookies)
+    except WikiApiError:
+        return dict(
+            outcome="uncertain",
+            published=False,
+            submission_id=row["submission_id"],
+            error_code="wiki_unavailable",
+            next_action="Retry this same submission; do not create another candidate.",
+        )
+    if recovered:
+        return recovered
+    wait = (
+        settings.PLUGIN_PUBLISH_LEASE_SEC
+        if row["state"] == "publishing"
+        else settings.PLUGIN_PUBLISH_RETRY_GRACE_SEC
+    )
+    if row["updated_at"] > time.time() - wait:
+        return dict(
+            outcome=row["state"],
+            published=False,
+            submission_id=row["submission_id"],
+            next_action="Retry the SAME submission after its lease/grace period.",
+        )
+    return None
+
+
 async def submit(
     principal,
     cookies,
@@ -600,32 +631,9 @@ async def submit(
     attempt = json.loads(row["attempt_json"]) if row["attempt_json"] else None
     cached_candidate = json.loads(row["payload_json"]).get("_candidate")
     if attempt:
-        try:
-            recovered = await run_sync(
-                _reconcile, prepared, row, cached_candidate, attempt, cookies
-            )
-        except WikiApiError:
-            return dict(
-                outcome="uncertain",
-                published=False,
-                submission_id=row["submission_id"],
-                error_code="wiki_unavailable",
-                next_action="Retry this same submission; do not create another candidate.",
-            )
+        recovered = await _recover_attempt(prepared, row, cached_candidate, attempt, cookies)
         if recovered:
             return recovered
-        wait = (
-            settings.PLUGIN_PUBLISH_LEASE_SEC
-            if row["state"] == "publishing"
-            else settings.PLUGIN_PUBLISH_RETRY_GRACE_SEC
-        )
-        if row["updated_at"] > time.time() - wait:
-            return dict(
-                outcome=row["state"],
-                published=False,
-                submission_id=row["submission_id"],
-                next_action="Retry the SAME submission after its lease/grace period.",
-            )
     candidate = await run_sync(
         validate,
         principal,

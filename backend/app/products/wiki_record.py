@@ -2,6 +2,7 @@
 
 import re
 from copy import deepcopy
+from functools import cache
 from types import SimpleNamespace
 
 import mwparserfromhell
@@ -103,13 +104,8 @@ def _recover_display(data, display, category):
     return None
 
 
-def read(snapshot, identity):
-    category = identity["category"]
-    schema = CATEGORIES[category]
-    params = current_infobox(snapshot.wikitext, schema["template"])
-    data = load_projection(params.get(PARAMETER), {})
-    if not isinstance(data, dict):
-        data = {}
+def _display(params, data):
+    """The visible values the projection claims it was rendered from."""
     keys = data.get("display_fields", [])
     display = (
         {k: params.get(k, "") for k in keys}
@@ -119,7 +115,13 @@ def read(snapshot, identity):
         and PARAMETER not in keys
         else {}
     )
-    digest = display_hash(display)
+    return keys, display
+
+
+@cache
+def _displayed_params(category):
+    """Every infobox parameter that carries structured data for this category."""
+    schema = CATEGORIES[category]
     displayed = {
         s["param"].split(".", 1)[0]
         for section in ("fields", "configurations")
@@ -127,9 +129,12 @@ def read(snapshot, identity):
         if s.get("param") and not s["param"].startswith("@")
     }
     displayed.add(SKU_PARAM)
-    targets = research_targets(category)
-    displayed.update(target["param"] for target in targets)
-    shaped = (
+    displayed.update(target["param"] for target in research_targets(category))
+    return frozenset(displayed)
+
+
+def _shaped(data, category, display):
+    return (
         bool(display)
         and data.get("version") == CONTRACT["version"]
         and data.get("category") == category
@@ -141,9 +146,116 @@ def read(snapshot, identity):
             for c in data.get("configurations", [])
         )
     )
+
+
+# A changed case volume also invalidates how the volume was measured.
+_EXTRA_AFFECTED = {("case", "부피"): ("fields.volume_method",)}
+
+
+def _affected_paths(category, targets, changed):
+    affected = {
+        path for target in targets if target["param"] in changed for path in target["record_paths"]
+    }
+    for (owner, param), paths in _EXTRA_AFFECTED.items():
+        if category == owner and param in changed:
+            affected.update(paths)
+    return affected
+
+
+def _changed_targets(targets, changed, params):
+    """Research targets whose visible parameter changed and still holds a value."""
+    return [t for t in targets if t["param"] in changed and params.get(t["param"])]
+
+
+def _read_fields(schema, params, data, valid, reusable, affected, changed_targets, unresolved):
+    if valid:
+        fields = deepcopy(data.get("fields", {}))
+    else:
+        fields = deepcopy(data["fields"]) if reusable else {}
+        for key, spec in schema["fields"].items():
+            param = spec.get("param")
+            if reusable and "fields." + key not in affected:
+                continue
+            fields.pop(key, None)
+            text = params.get(param, "")
+            value = _value(text, spec)
+            if value is not None:
+                fields[key] = value
+            elif text:
+                unresolved.append({"field": key, "raw_value": text})
+        if reusable:
+            for target in changed_targets:
+                for path in target["record_paths"]:
+                    key = path.removeprefix("fields.")
+                    if (
+                        path.startswith("fields.")
+                        and schema["fields"][key].get("param") != target["param"]
+                    ):
+                        unresolved.append({"field": key, "raw_value": params[target["param"]]})
+    for key, spec in schema["fields"].items():
+        if key not in fields and params.get(spec.get("param")) == "해당 없음":
+            fields[key] = {"state": "not_applicable"}
+    return fields
+
+
+def _read_configurations(schema, params, data, reusable, affected, changed, unresolved):
+    if not reusable:
+        return []
+    configs = [
+        {
+            "name": c["name"],
+            "condition": c.get("condition", ""),
+            **{
+                key: deepcopy(value)
+                for key, value in c.get("fields", {}).items()
+                if "configurations[]." + key not in affected
+            },
+        }
+        for c in data.get("configurations", [])
+    ]
+    for key, spec in schema.get("configurations", {}).items():
+        param = spec.get("param")
+        if param in changed and params.get(param):
+            unresolved.append({"field": "configurations[]." + key, "raw_value": params[param]})
+    return configs
+
+
+def _read_skus(params, data, reusable, affected, changed, changed_targets, unresolved):
+    wiki_skus = load_sku_rows(params.get(SKU_PARAM))
+    if reusable and SKU_PARAM not in changed:
+        skus = deepcopy(data.get("skus", wiki_skus or []))
+    elif wiki_skus is None:
+        # A malformed value is kept raw instead of becoming record.skus.
+        unresolved.append({"field": "skus", "raw_value": params[SKU_PARAM]})
+        return []
+    else:
+        return wiki_skus
+    if reusable and affected and SKU_PARAM not in changed:
+        for sku in skus:
+            for path in affected:
+                if path.startswith("skus[]."):
+                    sku.pop(path.removeprefix("skus[]."), None)
+        for target in changed_targets:
+            for path in target["record_paths"]:
+                if path.startswith("skus[]."):
+                    unresolved.append({"field": path, "raw_value": params[target["param"]]})
+    return skus
+
+
+def read(snapshot, identity):
+    category = identity["category"]
+    schema = CATEGORIES[category]
+    params = current_infobox(snapshot.wikitext, schema["template"])
+    data = load_projection(params.get(PARAMETER), {})
+    if not isinstance(data, dict):
+        data = {}
+    keys, display = _display(params, data)
+    displayed = _displayed_params(category)
+    targets = research_targets(category)
+    shaped = _shaped(data, category, display)
     valid = (
         shaped
-        and data.get("display_hash") == digest
+        and data.get("display_hash") == display_hash(display)
         and not any(params.get(k, "").strip() and k not in keys for k in displayed)
     )
     original_display = _recover_display(data, display, category) if shaped and not valid else None
@@ -157,81 +269,14 @@ def read(snapshot, identity):
         else set()
     )
     reusable = valid or original_display is not None
-    affected = {
-        path for target in targets if target["param"] in changed for path in target["record_paths"]
-    }
-    if category == "case" and "부피" in changed:
-        affected.add("fields.volume_method")
-    fields, unresolved = {}, []
-    if valid:
-        fields = deepcopy(data.get("fields", {}))
-    else:
-        if reusable:
-            fields = deepcopy(data["fields"])
-        for key, spec in schema["fields"].items():
-            param = spec.get("param")
-            if reusable and "fields." + key not in affected:
-                continue
-            fields.pop(key, None)
-            text = params.get(param, "")
-            value = _value(text, spec)
-            if value is not None:
-                fields[key] = value
-            elif text:
-                unresolved.append({"field": key, "raw_value": text})
-        if reusable:
-            for target in targets:
-                if target["param"] in changed and params.get(target["param"]):
-                    for path in target["record_paths"]:
-                        key = path.removeprefix("fields.")
-                        if (
-                            path.startswith("fields.")
-                            and schema["fields"][key].get("param") != target["param"]
-                        ):
-                            unresolved.append({"field": key, "raw_value": params[target["param"]]})
-    for key, spec in schema["fields"].items():
-        if key not in fields and params.get(spec.get("param")) == "해당 없음":
-            fields[key] = {"state": "not_applicable"}
-    configs = (
-        [
-            {
-                "name": c["name"],
-                "condition": c.get("condition", ""),
-                **{
-                    key: deepcopy(value)
-                    for key, value in c.get("fields", {}).items()
-                    if "configurations[]." + key not in affected
-                },
-            }
-            for c in data.get("configurations", [])
-        ]
-        if reusable
-        else []
+    affected = _affected_paths(category, targets, changed)
+    changed_targets = _changed_targets(targets, changed, params)
+    unresolved: list[dict] = []
+    fields = _read_fields(
+        schema, params, data, valid, reusable, affected, changed_targets, unresolved
     )
-    if reusable:
-        for key, spec in schema.get("configurations", {}).items():
-            param = spec.get("param")
-            if param in changed and params.get(param):
-                unresolved.append({"field": "configurations[]." + key, "raw_value": params[param]})
-    wiki_skus = load_sku_rows(params.get(SKU_PARAM))
-    if reusable and SKU_PARAM not in changed:
-        skus = deepcopy(data.get("skus", wiki_skus or []))
-    elif wiki_skus is None:
-        # A malformed value is kept raw instead of becoming record.skus.
-        unresolved.append({"field": "skus", "raw_value": params[SKU_PARAM]})
-        skus = []
-    else:
-        skus = wiki_skus
-    if reusable and affected and SKU_PARAM not in changed:
-        for sku in skus:
-            for path in affected:
-                if path.startswith("skus[]."):
-                    sku.pop(path.removeprefix("skus[]."), None)
-        for target in targets:
-            if target["param"] in changed and params.get(target["param"]):
-                for path in target["record_paths"]:
-                    if path.startswith("skus[]."):
-                        unresolved.append({"field": path, "raw_value": params[target["param"]]})
+    configs = _read_configurations(schema, params, data, reusable, affected, changed, unresolved)
+    skus = _read_skus(params, data, reusable, affected, changed, changed_targets, unresolved)
     record = {
         "variant": None,
         "hardware_revision": None,

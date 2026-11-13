@@ -219,27 +219,27 @@ def _record_verified_reflection(item, latest, filename, sha, revision):
         )
 
 
-def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, renderer, uploader):
-    stored = _owned_candidates(
-        item.get("owner") or "",
-        item.get("product_id") or "",
-        item.get("account_id") or "",
-        item.get("wiki_id") or "",
-    )
-    evidence = _image_backfill_manifest._item_evidence(item, stored)
-    prior = _prior_payload(manifest_hash, key)
-    latest = reader(item.get("page_id"), item.get("page_title"))
+class _Stop(Exception):
+    """Ends one manifest item early with the result _apply_one returns."""
+
+    def __init__(self, result):
+        super().__init__(result.get("hold_reason", ""))
+        self.result = result
+
+
+def _check_target(item, latest, prior, *, manifest_hash, key, evidence, file_lookup, renderer):
+    """Hold a changed page; settle a write another run already completed."""
     if latest.get("page_id") and item.get("page_id") and latest["page_id"] != item["page_id"]:
-        return _finish(
-            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+        raise _Stop(
+            _finish(manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate")
         )
     if (
         latest.get("product_id")
         and item.get("product_id")
         and latest["product_id"] != item["product_id"]
     ):
-        return _finish(
-            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+        raise _Stop(
+            _finish(manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate")
         )
     revision_matches = latest.get("revision_id") == item.get("latest_revision_id") and latest.get(
         "body_hash"
@@ -249,15 +249,17 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             latest, item, prior, latest.get("observed") or {}, file_lookup, renderer
         )
         if recovered and recovered.get("transient"):
-            return _finish(
-                manifest_hash,
-                key,
-                "retryable",
-                {
-                    "evidence": evidence,
-                    "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
-                },
-                hold_reason="source_unavailable",
+            raise _Stop(
+                _finish(
+                    manifest_hash,
+                    key,
+                    "retryable",
+                    {
+                        "evidence": evidence,
+                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                    },
+                    hold_reason="source_unavailable",
+                )
             )
         if recovered and recovered.get("filename"):
             _remember(
@@ -274,27 +276,38 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                     kept=True,
                 ),
             )
-            return {
-                "target_key": key,
-                "applied": False,
-                "already": True,
-                "revision_id": latest.get("revision_id"),
-                "filename": recovered["filename"],
-                "hold_reason": "",
-            }
-        return _finish(
-            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
+            raise _Stop(
+                {
+                    "target_key": key,
+                    "applied": False,
+                    "already": True,
+                    "revision_id": latest.get("revision_id"),
+                    "filename": recovered["filename"],
+                    "hold_reason": "",
+                }
+            )
+        raise _Stop(
+            _finish(manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate")
         )
+
+
+def _keep_existing_photo(item, latest, *, manifest_hash, key, evidence, file_lookup):
+    """Never replace a verified photo. Returns the current photo value, if any."""
     current = _image_photo_field.photo_value(latest.get("wikitext") or "")
     if current:
         looked = file_lookup(current)
         if looked.get("transient"):
-            return _finish(
-                manifest_hash,
-                key,
-                "retryable",
-                {"evidence": evidence, "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC},
-                hold_reason="source_unavailable",
+            raise _Stop(
+                _finish(
+                    manifest_hash,
+                    key,
+                    "retryable",
+                    {
+                        "evidence": evidence,
+                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                    },
+                    hold_reason="source_unavailable",
+                )
             )
         if looked.get("observed_file_status") == "verified":
             _remember(
@@ -311,21 +324,30 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
                     kept=True,
                 ),
             )
-            return {
-                "target_key": key,
-                "applied": False,
-                "already": True,
-                "revision_id": latest.get("revision_id"),
-                "filename": looked.get("filename") or current,
-                "hold_reason": "",
-            }
-        return _finish(
-            manifest_hash,
-            key,
-            "held",
-            {"evidence": evidence},
-            hold_reason="existing_photo_preserved",
+            raise _Stop(
+                {
+                    "target_key": key,
+                    "applied": False,
+                    "already": True,
+                    "revision_id": latest.get("revision_id"),
+                    "filename": looked.get("filename") or current,
+                    "hold_reason": "",
+                }
+            )
+        raise _Stop(
+            _finish(
+                manifest_hash,
+                key,
+                "held",
+                {"evidence": evidence},
+                hold_reason="existing_photo_preserved",
+            )
         )
+    return current
+
+
+def _choose_candidate(item, latest, stored, *, manifest_hash, key, evidence, uploader):
+    """The verified, rights-checked candidate to upload, and the uploader's gate."""
     identity = _image_judgment.identity_from(
         latest.get("product") or {}, latest.get("page_title") or ""
     )
@@ -344,58 +366,71 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             identity,
         )
         if refreshed.get("fetch_error"):
-            return _finish(
-                manifest_hash,
-                key,
-                "retryable",
-                {
-                    "evidence": evidence,
-                    "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
-                },
-                hold_reason="source_unavailable",
+            raise _Stop(
+                _finish(
+                    manifest_hash,
+                    key,
+                    "retryable",
+                    {
+                        "evidence": evidence,
+                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                    },
+                    hold_reason="source_unavailable",
+                )
             )
         if refreshed.get("sha256") and refreshed["sha256"] == scoped[0].get("sha256"):
             observed = refreshed
         elif refreshed.get("sha256"):
-            return _finish(
+            raise _Stop(
+                _finish(
+                    manifest_hash,
+                    key,
+                    "held",
+                    {"evidence": evidence, "candidate_ids": [scoped[0].get("candidate_id")]},
+                    hold_reason="rights_unverified",
+                )
+            )
+    if stored and not observed.get("sha256"):
+        raise _Stop(
+            _finish(
                 manifest_hash,
                 key,
                 "held",
-                {"evidence": evidence, "candidate_ids": [scoped[0].get("candidate_id")]},
+                {
+                    "evidence": evidence,
+                    "candidate_ids": [row.get("candidate_id") for row in stored],
+                },
                 hold_reason="rights_unverified",
             )
-    if stored and not observed.get("sha256"):
-        return _finish(
-            manifest_hash,
-            key,
-            "held",
-            {"evidence": evidence, "candidate_ids": [row.get("candidate_id") for row in stored]},
-            hold_reason="rights_unverified",
         )
     if observed.get("observed_file_status") in {"invalid", "quality_review"}:
-        return _finish(
-            manifest_hash,
-            key,
-            "held",
-            {"evidence": evidence, "file_validation": observed.get("file_validation") or {}},
-            hold_reason="candidate_invalid"
-            if observed["observed_file_status"] == "invalid"
-            else "quality_review_required",
+        raise _Stop(
+            _finish(
+                manifest_hash,
+                key,
+                "held",
+                {"evidence": evidence, "file_validation": observed.get("file_validation") or {}},
+                hold_reason="candidate_invalid"
+                if observed["observed_file_status"] == "invalid"
+                else "quality_review_required",
+            )
         )
     match = _image_judgment.judge_product_match(identity, observed)
     rights = _image_judgment.judge_rights(observed)
     if match["match_status"] != "verified" or rights["rights_status"] != "verified":
         reason = match.get("failure_reason") or rights.get("failure_reason") or "rights_unverified"
         state = "retryable" if reason == "source_unavailable" else "held"
-        return _finish(
-            manifest_hash,
-            key,
-            state,
-            {
-                "evidence": evidence,
-                "next_retry_at": _image_acquisition._schedule(reason, 1, _now()),
-            },
-            hold_reason=reason,
+        raise _Stop(
+            _finish(
+                manifest_hash,
+                key,
+                state,
+                {
+                    "evidence": evidence,
+                    "next_retry_at": _image_acquisition._schedule(reason, 1, _now()),
+                },
+                hold_reason=reason,
+            )
         )
     candidate = _validated_candidate(item, observed, match, rights)
     approved_record = next(
@@ -427,26 +462,37 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         try:
             authorize(candidate)
         except PermissionError as exc:
-            return _blocked_use(manifest_hash, key, evidence, exc)
+            raise _Stop(_blocked_use(manifest_hash, key, evidence, exc)) from None
     if not candidate["sha256"]:
-        return _finish(
-            manifest_hash, key, "held", {"evidence": evidence}, hold_reason="no_candidate_found"
+        raise _Stop(
+            _finish(
+                manifest_hash, key, "held", {"evidence": evidence}, hold_reason="no_candidate_found"
+            )
         )
+    return candidate, observed, authorize
+
+
+def _obtain_file(
+    item, latest, prior, candidate, observed, *, manifest_hash, key, evidence, file_lookup, uploader
+):
+    """A wiki file holding the candidate's bytes: reuse, recover or upload once."""
     filename = ""
     receipt_name = (prior or {}).get("filename") or ""
     receipt_sha = (prior or {}).get("sha256") or ""
     if receipt_name and receipt_sha == candidate["sha256"]:
         proven = _image_upload._proven_file(file_lookup, receipt_name, receipt_sha)
         if proven and proven.get("transient"):
-            return _finish(
-                manifest_hash,
-                key,
-                "retryable",
-                {
-                    "evidence": evidence,
-                    "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
-                },
-                hold_reason="source_unavailable",
+            raise _Stop(
+                _finish(
+                    manifest_hash,
+                    key,
+                    "retryable",
+                    {
+                        "evidence": evidence,
+                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                    },
+                    hold_reason="source_unavailable",
+                )
             )
         if proven and proven.get("filename"):
             filename = proven["filename"]
@@ -454,12 +500,17 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
     if not filename and named:
         looked = file_lookup(named)
         if looked.get("transient"):
-            return _finish(
-                manifest_hash,
-                key,
-                "retryable",
-                {"evidence": evidence, "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC},
-                hold_reason="source_unavailable",
+            raise _Stop(
+                _finish(
+                    manifest_hash,
+                    key,
+                    "retryable",
+                    {
+                        "evidence": evidence,
+                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                    },
+                    hold_reason="source_unavailable",
+                )
             )
         same_hash = bool(looked.get("sha256")) and looked.get("sha256") == candidate["sha256"]
         if looked.get("observed_file_status") == "verified" and same_hash:
@@ -471,31 +522,35 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             recover = getattr(uploader, "recover", None)
             _image_backfill_manifest._assert_apply_lease()
             if intent.get("sha256") != candidate["sha256"]:
-                return _finish(
-                    manifest_hash,
-                    key,
-                    "held",
-                    {"evidence": evidence},
-                    hold_reason="upload_candidate_changed",
+                raise _Stop(
+                    _finish(
+                        manifest_hash,
+                        key,
+                        "held",
+                        {"evidence": evidence},
+                        hold_reason="upload_candidate_changed",
+                    )
                 )
             try:
                 uploaded = recover(intent) if recover else None
             except PermissionError as exc:
-                return _blocked_use(manifest_hash, key, evidence, exc)
+                raise _Stop(_blocked_use(manifest_hash, key, evidence, exc)) from None
             except (OSError, TimeoutError, ConnectionError, WikiApiError):
                 uploaded = None
             if (uploaded or {}).get("absent"):
                 intent = None
             elif not uploaded or not uploaded.get("filename"):
-                return _finish(
-                    manifest_hash,
-                    key,
-                    "retryable",
-                    {
-                        "evidence": evidence,
-                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
-                    },
-                    hold_reason=(uploaded or {}).get("error_code") or "upload_outcome_unknown",
+                raise _Stop(
+                    _finish(
+                        manifest_hash,
+                        key,
+                        "retryable",
+                        {
+                            "evidence": evidence,
+                            "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                        },
+                        hold_reason=(uploaded or {}).get("error_code") or "upload_outcome_unknown",
+                    )
                 )
             else:
                 filename = uploaded["filename"]
@@ -518,18 +573,20 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             try:
                 uploaded = uploader(candidate)
             except PermissionError as exc:
-                return _blocked_use(manifest_hash, key, evidence, exc)
+                raise _Stop(_blocked_use(manifest_hash, key, evidence, exc)) from None
             except (OSError, TimeoutError, ConnectionError):
-                return _finish(
-                    manifest_hash,
-                    key,
-                    "retryable",
-                    {
-                        "evidence": evidence,
-                        "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
-                    },
-                    hold_reason="upload_failed",
-                )
+                raise _Stop(
+                    _finish(
+                        manifest_hash,
+                        key,
+                        "retryable",
+                        {
+                            "evidence": evidence,
+                            "next_retry_at": _now() + settings.PHOTO_BACKFILL_RETRY_SEC,
+                        },
+                        hold_reason="upload_failed",
+                    )
+                ) from None
             filename = (uploaded or {}).get("filename") or ""
         if filename:
             # Save the remote receipt before parsing or attempting an article edit.
@@ -548,31 +605,61 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             )
     proven = _image_upload._proven_file(file_lookup, filename, candidate["sha256"])
     if filename and (not proven or proven.get("transient")):
-        return _finish(
-            manifest_hash,
-            key,
-            "retryable" if proven else "held",
-            {"evidence": evidence},
-            hold_reason="source_unavailable" if proven else "file_hash_mismatch",
+        raise _Stop(
+            _finish(
+                manifest_hash,
+                key,
+                "retryable" if proven else "held",
+                {"evidence": evidence},
+                hold_reason="source_unavailable" if proven else "file_hash_mismatch",
+            )
         )
     if not filename:
-        return _finish(
-            manifest_hash, key, "failed", {"evidence": evidence}, hold_reason="upload_failed"
+        raise _Stop(
+            _finish(
+                manifest_hash, key, "failed", {"evidence": evidence}, hold_reason="upload_failed"
+            )
         )
+    return filename
+
+
+def _confirm_provenance(candidate, latest, filename, *, manifest_hash, key, evidence, uploader):
     confirm = getattr(uploader, "provenance", None)
     if confirm:
         try:
             record = confirm({**candidate, "page_title": latest["page_title"]}, filename)
         except PermissionError as exc:
-            return _blocked_use(manifest_hash, key, evidence, exc)
+            raise _Stop(_blocked_use(manifest_hash, key, evidence, exc)) from None
         if record != "written":
-            return _finish(
-                manifest_hash,
-                key,
-                "held",
-                {"evidence": evidence, "filename": filename},
-                hold_reason=PROVENANCE_ERRORS[record],
+            raise _Stop(
+                _finish(
+                    manifest_hash,
+                    key,
+                    "held",
+                    {"evidence": evidence, "filename": filename},
+                    hold_reason=PROVENANCE_ERRORS[record],
+                )
             )
+
+
+def _reflect(
+    item,
+    latest,
+    current,
+    filename,
+    candidate,
+    observed,
+    authorize,
+    *,
+    manifest_hash,
+    key,
+    evidence,
+    reader,
+    writer,
+    file_lookup,
+    renderer,
+):
+    """Write the photo into the article and verify the saved revision renders it."""
     try:
         edited = _image_photo_field.apply_photo_field(
             latest["wikitext"],
@@ -637,7 +724,7 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
             )
         current = _image_photo_field.photo_value(latest.get("wikitext") or "")
         if current and not _image_upload._same_filename(current, filename):
-            looked = file_lookup(current)
+            file_lookup(current)
             if current:
                 return _finish(
                     manifest_hash,
@@ -716,6 +803,52 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         "filename": filename if confirmed else "",
         "hold_reason": failure,
     }
+
+
+def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, renderer, uploader):
+    stored = _owned_candidates(
+        item.get("owner") or "",
+        item.get("product_id") or "",
+        item.get("account_id") or "",
+        item.get("wiki_id") or "",
+    )
+    evidence = _image_backfill_manifest._item_evidence(item, stored)
+    prior = _prior_payload(manifest_hash, key)
+    latest = reader(item.get("page_id"), item.get("page_title"))
+    run = dict(manifest_hash=manifest_hash, key=key, evidence=evidence)
+    try:
+        _check_target(item, latest, prior, **run, file_lookup=file_lookup, renderer=renderer)
+        current = _keep_existing_photo(item, latest, **run, file_lookup=file_lookup)
+        candidate, observed, authorize = _choose_candidate(
+            item, latest, stored, **run, uploader=uploader
+        )
+        filename = _obtain_file(
+            item,
+            latest,
+            prior,
+            candidate,
+            observed,
+            **run,
+            file_lookup=file_lookup,
+            uploader=uploader,
+        )
+        _confirm_provenance(candidate, latest, filename, **run, uploader=uploader)
+        return _reflect(
+            item,
+            latest,
+            current,
+            filename,
+            candidate,
+            observed,
+            authorize,
+            **run,
+            reader=reader,
+            writer=writer,
+            file_lookup=file_lookup,
+            renderer=renderer,
+        )
+    except _Stop as stop:
+        return stop.result
 
 
 def _stored_identity(principal, candidate):

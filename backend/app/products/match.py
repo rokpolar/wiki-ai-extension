@@ -11,6 +11,7 @@ import re
 import mwparserfromhell
 
 from app.products.normalize import identity_key, normalize_sku, query_recall
+from app.products.page_identity import strip_maker
 from app.products.schema import CATEGORIES
 
 PROBABLE_MIN = 0.55
@@ -98,11 +99,10 @@ def score_candidate(
     sku_hit = bool(requested_sku) and requested_sku in {page_sku, normalize_sku(title)}
     candidate_name = f"{title} {page_name}"
     recall = query_recall(product_name, candidate_name) if product_name else 0.0
-    maker = identity_key(manufacturer)
 
     def model_key(name):
-        key = identity_key(name)
-        return key[len(maker) :] if maker and key.startswith(maker) else key
+        # Search and submission share one manufacturer-prefix rule (page_identity).
+        return strip_maker(identity_key(name), manufacturer)
 
     name_equal = bool(product_name) and any(
         model_key(product_name) == model_key(name) for name in (title, page_name)

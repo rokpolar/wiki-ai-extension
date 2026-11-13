@@ -67,24 +67,44 @@ def _append_unique(titles: list[str], candidates) -> None:
             titles.append(title)
 
 
+def _title_rank(title: str, query: str) -> int | None:
+    """0 exact, 1 prefix, 2 every query word in the title; None when only the body matched."""
+    folded, wanted = " ".join(title.casefold().split()), " ".join(query.casefold().split())
+    bare = folded.split(":", 1)[1].strip() if ":" in folded else folded
+    if wanted in {folded, bare}:
+        return 0
+    if folded.startswith(wanted) or bare.startswith(wanted):
+        return 1
+    if all(word in folded for word in wanted.split()):
+        return 2
+    return None
+
+
 def list_page_titles(prefix: str = "", limit: int = 50) -> list[str]:
-    """Search titles: with a prefix, query full-text results first, then namespace prefix
-    lists.
+    """Search page titles. Exact and prefix title matches come first; pages whose title
+    does not contain the query (full-text body hits) are left out.
     """
     site = readonly_site()
     titles: list[str] = []
     if prefix:
-        result = site.get("query", list="search", srsearch=prefix, srlimit=limit)
+        result = site.get("query", list="search", srsearch=prefix, srlimit=50)
         _append_unique(titles, (item["title"] for item in result["query"].get("search", [])))
 
     for namespace in _PREFIX_SEARCH_NAMESPACES if prefix else _BROWSE_NAMESPACES:
-        if len(titles) >= limit:
+        if not prefix and len(titles) >= limit:
             break
         params: dict = {"list": "allpages", "apnamespace": namespace, "aplimit": limit}
         if prefix:
             params["apprefix"] = prefix
         result = site.get("query", **params)
         _append_unique(titles, (page["title"] for page in result["query"].get("allpages", [])))
+    if prefix:
+        ranked = [
+            (rank, i, t)
+            for i, t in enumerate(titles)
+            if (rank := _title_rank(t, prefix)) is not None
+        ]
+        titles = [title for _rank, _i, title in sorted(ranked)]
     return titles[:limit]
 
 

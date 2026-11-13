@@ -24,7 +24,7 @@ def preparation(principal, preparation_id):
             (preparation_id, principal.account_id, principal.wiki_id),
         ).fetchone()
     if not row:
-        raise PermissionError("document_preparation_not_owned")
+        raise AppError("document_preparation_not_owned")
     return json.loads(row[0])
 
 
@@ -48,7 +48,9 @@ def save_preparation(principal, payload):
             ).fetchone()
             if contract:
                 old = json.loads(contract[0])
-                if old["publication_intent"] != payload["publication_intent"]:
+                if old["publication_intent"] != payload["publication_intent"] or old.get(
+                    "edit_policy", "preserve"
+                ) != payload.get("edit_policy", "preserve"):
                     raise AppError("immutable_execution_contract")
             conn.execute(
                 "INSERT OR IGNORE INTO document_preparations VALUES (?,?,?,?,?,?)",
@@ -72,9 +74,14 @@ def save_preparation(principal, payload):
                     ),
                 ).fetchone()[0]
             )
-            if (saved["publication_intent"], saved["product"]) != (
+            if (
+                saved["publication_intent"],
+                saved["product"],
+                saved.get("edit_policy", "preserve"),
+            ) != (
                 payload["publication_intent"],
                 payload["product"],
+                payload.get("edit_policy", "preserve"),
             ):
                 raise AppError("immutable_execution_contract")
     return saved
@@ -89,7 +96,7 @@ def attach_image_job(principal, preparation_id, job_id):
                 (preparation_id, principal.account_id, principal.wiki_id),
             ).fetchone()
             if not row:
-                raise PermissionError("document_preparation_not_owned")
+                raise AppError("document_preparation_not_owned")
             payload = json.loads(row[0])
             if payload.get("image_job_id"):
                 return payload
@@ -116,7 +123,7 @@ def _update_preparation(principal, preparation_id, change):
                 (preparation_id, principal.account_id, principal.wiki_id),
             ).fetchone()
             if not row:
-                raise PermissionError("document_preparation_not_owned")
+                raise AppError("document_preparation_not_owned")
             payload = json.loads(row[0])
             before = json.dumps(payload.get("question_state"), sort_keys=True)
             change(payload)

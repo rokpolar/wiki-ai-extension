@@ -22,16 +22,28 @@ def title_names_product(title, record):
     return key in {identity_key(record["model"]), identity_key(_full_name(record))}
 
 
+def maker_prefixes(manufacturer):
+    """Identity keys of every contiguous run of the manufacturer's words, including ''."""
+    words = [identity_key(word) for word in _TOKEN.findall(str(manufacturer or ""))]
+    return {"".join(words[i:j]) for i in range(len(words)) for j in range(i, len(words) + 1)}
+
+
+def strip_maker(key, manufacturer):
+    """Drop the longest leading manufacturer word run, so "Fractal Terra" and
+    "Fractal Design Terra" compare equal while every model token is kept.
+    """
+    for prefix in sorted(maker_prefixes(manufacturer), key=len, reverse=True):
+        if prefix and key.startswith(prefix) and len(key) > len(prefix):
+            return key[len(prefix) :]
+    return key
+
+
 def _short_title(title, record):
     """True when the title is the model after some of the manufacturer's own words."""
     key, model = identity_key(title), identity_key(record["model"])
     if not model or not key.endswith(model):
         return False
-    prefix = key[: -len(model)]
-    words = [identity_key(word) for word in _TOKEN.findall(str(record["manufacturer"]))]
-    return prefix in {
-        "".join(words[i:j]) for i in range(len(words)) for j in range(i, len(words) + 1)
-    }
+    return key[: -len(model)] in maker_prefixes(record["manufacturer"])
 
 
 def _differs(left, right):

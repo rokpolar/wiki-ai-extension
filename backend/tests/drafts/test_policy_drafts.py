@@ -19,11 +19,9 @@ from tests.support.policy_drafts import (
     _codes,
     _Ctx,
     _draft_env,
-    _fn,
     _new_draft,
     _Wiki,
 )
-from tests.support.tool_dependencies import patch_tool_dependency
 
 # ─── 정책 문서 ─────────────────────────────────────────────────────────────
 
@@ -257,33 +255,21 @@ def test_other_users_cannot_read_a_draft(monkeypatch):
 # ─── 기존 쓰기 경로 ────────────────────────────────────────────────────────
 
 
-def test_legacy_create_uses_shared_advisory_style_rules(monkeypatch):
-    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
-    _draft_env(monkeypatch, wiki)
-    patch_tool_dependency(monkeypatch, "create_page", wiki.create)
-    result = asyncio.run(
-        _fn("create_wiki_page")(
-            page_title="FormD T1 V2.1",
-            template_name="Case",
-            fields={"이름": "FormD T1 V2.1"},
-            body_wikitext="== 개요 ==\n본문이다. 두 문장이다.\n== SFF 갤러리에서의 언급 ==\n평이 있다. 좋다.",
-        )
+def test_new_article_validation_keeps_shared_advisory_style_rules():
+    result = validate_draft(
+        INFOBOX
+        + "== 개요 ==\n본문이다. 두 문장이다.\n== SFF 갤러리에서의 언급 ==\n평이 있다. 좋다.",
+        template_name="Case",
     )
-    assert result["saved"] is True
-    assert "platform_section" in _codes(result["validation"], "warnings")
-    assert len(wiki.saved) == 1
+    assert "platform_section" in _codes(result, "warnings")
 
 
-def test_legacy_update_omits_author_note_warning(monkeypatch):
+def test_edit_validation_omits_author_note_warning():
     base = INFOBOX + "== 개요 ==\n본문이다. 두 문장이다."
-    wiki = _Wiki(PageSnapshot("FormD T1 V2.1", True, 270, "t", base, "u"))
-    _draft_env(monkeypatch, wiki)
-    patch_tool_dependency(monkeypatch, "update_page", wiki.create)
-    result = _fn("update_wiki_page")(
-        page_title="FormD T1 V2.1",
-        base_revision_id=270,
-        new_wikitext=base + "\n이 부분은 확인하지 못했으므로 기재하지 않는다.",
+    result = validate_draft(
+        base + "\n이 부분은 확인하지 못했으므로 기재하지 않는다.",
+        template_name="Case",
+        mode="edit",
+        base_wikitext=base,
     )
-    assert result["saved"] is True
-    assert "author_note" not in _codes(result["validation"], "warnings")
-    assert len(wiki.saved) == 1
+    assert "author_note" not in _codes(result, "warnings")

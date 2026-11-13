@@ -10,6 +10,7 @@ from mcp.server import MCPServer
 
 import app.mcp_server.tools as _deps_mcp_server_tools
 import app.storage.db as db
+from app.core.errors import AppError
 from app.documents import pipeline
 from app.documents import store as ledger
 from app.integrations.mediawiki.revisions import PageSnapshot
@@ -347,7 +348,7 @@ def test_old_candidate_hash_cannot_publish_a_changed_candidate(wiki):  # noqa: F
 def test_another_account_or_target_cannot_resume(wiki):  # noqa: F811
     prepared, checked = ask(wiki)
     other = replace(PRINCIPAL, account_id="other-account")
-    with pytest.raises(PermissionError):
+    with pytest.raises(AppError, match="document_preparation_not_owned"):
         validate(prepared, principal=other)
     assert ledger.open_questions(other, "run") == []
     with pytest.raises(ValueError, match="preparation_target_conflict"):

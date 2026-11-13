@@ -2,6 +2,17 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## 0.22.0 — one write path
+
+- `create_wiki_page` and text edits through `update_wiki_page` are retired. They write nothing and return `document_workflow_required`; the image-only photo insert, `delete_wiki_page` and `move_wiki_page` remain.
+- `prepare_document(edit_policy="replace")` lets a user-requested deletion or rewrite remove references, categories and files. Validation reports `removed_sections` for every edit.
+- `find_matching_product_pages` allows automatic editing only for a complete search with one conflict-free title and infobox match. A bad row fails alone with `invalid_product_input`.
+- Search and submission share one manufacturer-prefix rule, so "Fractal Terra" and "Fractal Design Terra" match while other models and versions stay distinct.
+- An existing page whose revision text cannot be read now fails with `incomplete_revision` instead of being treated as empty.
+- `search_wiki_pages` ranks exact and prefix title matches first and drops pages that only match in their body.
+- `submit_document` records `answers` like `validate_document`. A preparation owned by another account reports `document_preparation_not_owned`.
+- Validation reports `verification.claims="unverified"`: the server checks format and identity, not the caller's observed facts.
+
 ## Unreleased — public repository preparation
 
 - Consolidated document writing around prepare, validate and submit, with explicit private draft storage and web management.

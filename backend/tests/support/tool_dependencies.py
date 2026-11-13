@@ -4,7 +4,7 @@ import importlib
 
 OWNERS = {
     "WikiApi": ["app.integrations.mediawiki.identity"],
-    "_allowed_template": ["app.mcp_server.tools.wiki_read", "app.mcp_server.tools.direct"],
+    "_allowed_template": ["app.mcp_server.tools.wiki_read"],
     "_draft_principal": [
         "app.mcp_server.context",
         "app.integrations.mediawiki.identity",
@@ -14,20 +14,20 @@ OWNERS = {
     "_session": ["app.mcp_server.context"],
     "_write_session": ["app.mcp_server.context"],
     "candidate_payload": ["app.mcp_server.tools.images"],
-    "create_page": ["app.mcp_server.tools.direct"],
+    "create_page": ["app.integrations.mediawiki.revisions"],
     "find_product_pages": ["app.mcp_server.tools.wiki_read"],
     "get_access_token": ["app.mcp_server.context", "app.mcp_server.tools.profile"],
     "get_page_snapshot": [
         "app.mcp_server.tools.wiki_read",
         "app.mcp_server.tools.products",
-        "app.mcp_server.tools.direct",
+        "app.documents.direct",
     ],
-    "get_template_data": ["app.mcp_server.tools.wiki_read", "app.mcp_server.tools.direct"],
+    "get_template_data": ["app.mcp_server.tools.wiki_read", "app.documents.direct"],
     "live_wiki_groups": ["app.mcp_server.context"],
-    "update_page": ["app.mcp_server.tools.direct"],
+    "update_page": ["app.documents.direct"],
     "upload_gallery_reports": ["app.integrations.mediawiki.uploads"],
-    "validate_draft": ["app.mcp_server.tools.direct"],
-    "verify_wiki_file": ["app.mcp_server.tools.wiki_read", "app.mcp_server.tools.direct"],
+    "validate_draft": ["app.documents.direct"],
+    "verify_wiki_file": ["app.mcp_server.tools.wiki_read", "app.documents.direct"],
 }
 
 

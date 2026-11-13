@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.core.errors import ApiError, AppError
+from app.core.errors import AppError
 from app.core.jsonutil import clamp as _clamp
 from app.drafts import automation
 from app.integrations.mediawiki import get_template_data, list_page_titles
@@ -21,17 +21,45 @@ AUDIT_MAX_PAGES = 50
 _FIND_FIELDS = ("product_name", "manufacturer", "model_number")
 
 
+def _row_input(item):
+    """Validate one batch row on its own; a bad row never stops the others."""
+    if not isinstance(item, dict):
+        return None, None
+    if any(item.get(key) is not None and not isinstance(item[key], str) for key in _FIND_FIELDS):
+        return None, None
+    aliases = item.get("aliases")
+    if aliases is not None and (
+        not isinstance(aliases, list) or any(not isinstance(alias, str) for alias in aliases)
+    ):
+        return None, None
+    return {key: (item.get(key) or "").strip() for key in _FIND_FIELDS}, aliases or []
+
+
+def _auto_edit_allowed(found, exact, principal):
+    """Only a complete search with one confirmed, conflict-free page may be edited directly."""
+    return bool(
+        exact
+        and automation.enabled(principal)
+        and found["search_complete"]
+        and found["match_status"] == "candidate_found"
+        and exact.get("title_identity_match")
+        and not exact.get("body_identity_conflict")
+    )
+
+
 def _find_one(item, principal):
     """Keep one row small: the caller opens a page only after seeing a likely match."""
-    query = {key: str(item.get(key) or "").strip() for key in _FIND_FIELDS}
+    query, aliases = _row_input(item)
+    if query is None:
+        return dict(success=False, error_code="invalid_product_input")
     if not any(query.values()):
         return dict(query, success=False, error_code="product_identity_required")
     try:
-        found = find_product_pages(**query, aliases=item.get("aliases"))
-    except (ApiError, WikiApiError, ValueError) as exc:
+        found = find_product_pages(**query, aliases=aliases)
+    except Exception as exc:  # one row's lookup failure must not end the batch
         return dict(query, success=False, error_code=type(exc).__name__)
     exact = dict(found["exact_match"]) if found["exact_match"] else None
-    if exact and exact.get("title_identity_match") and automation.enabled(principal):
+    if exact and _auto_edit_allowed(found, exact, principal):
         exact["auto_edit_allowed"] = True
         exact["edit_action"] = (
             "replace existing content with officially sourced facts, then publish after validation"

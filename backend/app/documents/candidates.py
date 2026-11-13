@@ -1,7 +1,6 @@
 """Validate an unsaved article. Product facts are derived from its visible infobox."""
 
 import difflib
-import json
 import re
 from copy import deepcopy
 from datetime import UTC, datetime
@@ -23,6 +22,7 @@ from app.products import page_identity
 from app.products.dimensions import axis_problem
 from app.products.format_contract import rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
+from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.normalize import canonical_product_id, identity_key
 from app.products.projection import PARAMETER, infobox_projection
 from app.products.record import CORE_FIELDS, normalize_record
@@ -110,9 +110,9 @@ def mainspace(snapshot, title):
 
 def product_boxes(code):
     return [
-        (node, category_for_template(str(node.name).strip().split(":")[-1]))
+        (node, category_for_template(str(node.name)))
         for node in code.filter_templates(recursive=False)
-        if category_for_template(str(node.name).strip().split(":")[-1])
+        if category_for_template(str(node.name))
     ]
 
 
@@ -649,20 +649,17 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
                 fields[key] = fact
             except (ValueError, ValueProblem, KeyError, TypeError) as exc:
                 errors.append(issue("unparsed_infobox_value", str(exc), field=param))
-    if params.get("SKU 사양"):
-        try:
-            skus = json.loads(params["SKU 사양"])
-            if not isinstance(skus, list) or any(not isinstance(s, dict) for s in skus):
-                raise ValueError()
-            for sku in skus:
-                sku["source_ids"] = _linked(sources, "infobox:SKU 사양", params["SKU 사양"])
-        except (ValueError, TypeError):
+    if params.get(SKU_PARAM):
+        skus = load_sku_rows(params[SKU_PARAM])
+        if skus is None:
             errors.append(
                 issue(
                     "invalid_skus", "SKU 사양에는 조합별 JSON 배열을 사용하세요.", field="SKU 사양"
                 )
             )
             skus = []
+        for sku in skus:
+            sku["source_ids"] = _linked(sources, "infobox:" + SKU_PARAM, params[SKU_PARAM])
     record = {
         **identity,
         "category": category,

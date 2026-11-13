@@ -1,11 +1,28 @@
 """RAM family summaries and explicit SKU combinations shared with the public filter."""
 
 import json
+import re
 
 from app.products.values import number_text
 
 SKU_PARAM = "SKU 사양"
 SKU_KEYS = ("sku", "capacity_gb", "speed_mts", "timings", "voltage_v")
+
+
+def load_sku_rows(raw) -> list[dict] | None:
+    """Read the SKU JSON written in the infobox. Blank is no rows; anything other than a list
+    of objects is None, so every reader rejects the same malformed values.
+    """
+    text = re.sub(r"</?nowiki>", "", str(raw or ""), flags=re.I).strip()
+    if not text:
+        return []
+    try:
+        rows = json.loads(text)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        return None
+    return rows
 
 
 def sku_rows(record: dict) -> list[dict]:

@@ -10,6 +10,7 @@ import mwparserfromhell
 
 from app.core.errors import issue as _issue
 from app.core.hashing import spaced_digest
+from app.core.titles import template_key
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 
@@ -69,8 +70,7 @@ def _sections(code) -> list[tuple[str, str]]:
 
 def _first_template(code, template_name: str | None):
     for template in code.filter_templates(recursive=False):
-        name = str(template.name).strip()
-        if not template_name or name.replace("_", " ").casefold() == template_name.casefold():
+        if not template_name or template_key(template.name) == template_key(template_name):
             return template
     return None
 

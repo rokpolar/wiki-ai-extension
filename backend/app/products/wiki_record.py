@@ -15,6 +15,7 @@ from app.products.infobox import (
     research_targets,
 )
 from app.products.linking import current_infobox
+from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.memory import infobox_fields as memory_infobox_fields
 from app.products.projection import CONTRACT, PARAMETER
 from app.products.schema import CATEGORIES
@@ -134,7 +135,7 @@ def read(snapshot, identity):
         for s in schema.get(section, {}).values()
         if s.get("param") and not s["param"].startswith("@")
     }
-    displayed.add("SKU 사양")
+    displayed.add(SKU_PARAM)
     targets = research_targets(category)
     displayed.update(target["param"] for target in targets)
     shaped = (
@@ -221,12 +222,16 @@ def read(snapshot, identity):
             param = spec.get("param")
             if param in changed and params.get(param):
                 unresolved.append({"field": "configurations[]." + key, "raw_value": params[param]})
-    skus = (
-        deepcopy(data.get("skus", _json(params.get("SKU 사양"), [])))
-        if reusable and "SKU 사양" not in changed
-        else _json(params.get("SKU 사양"), [])
-    )
-    if reusable and affected and "SKU 사양" not in changed:
+    wiki_skus = load_sku_rows(params.get(SKU_PARAM))
+    if reusable and SKU_PARAM not in changed:
+        skus = deepcopy(data.get("skus", wiki_skus or []))
+    elif wiki_skus is None:
+        # A malformed value is kept raw instead of becoming record.skus.
+        unresolved.append({"field": "skus", "raw_value": params[SKU_PARAM]})
+        skus = []
+    else:
+        skus = wiki_skus
+    if reusable and affected and SKU_PARAM not in changed:
         for sku in skus:
             for path in affected:
                 if path.startswith("skus[]."):
@@ -268,7 +273,7 @@ def embedded_product_id(wikitext):
     categories = [
         category
         for node in mwparserfromhell.parse(wikitext).filter_templates(recursive=False)
-        if (category := category_for_template(str(node.name).strip().split(":")[-1]))
+        if (category := category_for_template(str(node.name)))
     ]
     if len(categories) != 1:
         return None

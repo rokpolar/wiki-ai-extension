@@ -52,7 +52,8 @@ def test_infobox_matching_keeps_namespace_empty_and_top_level_rules():
     text = "{{Wrapper|x={{CPU|이름=중첩}}}}{{틀:CPU|이름= A |빈칸= |이름=B}}"
     assert str(find_template(text, "cpu").name) == "틀:CPU"
     assert infobox_params(text, "CPU") == {"이름": "B"}
-    assert find_template(text, "틀:CPU") is None
+    # A namespaced request names the same template page as the bare name.
+    assert str(find_template(text, "틀:CPU").name) == "틀:CPU"
     assert infobox_params("{{CPU_쿨러|a=1}}", "CPU 쿨러") == {"a": "1"}
 
 

@@ -15,6 +15,7 @@ import app.storage.requests as requests_store
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.principal import DraftPrincipal
+from app.core.titles import template_key
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.drafts import automation
 from app.drafts import completion as draft_completion
@@ -170,7 +171,7 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
                 for node in mwparserfromhell.parse(draft["wikitext"]).filter_templates(
                     recursive=False
                 )
-                if str(node.name).strip().split(":")[-1].casefold() == template.casefold()
+                if template_key(node.name) == template_key(template)
             ),
             "",
         )

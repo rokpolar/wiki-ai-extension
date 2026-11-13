@@ -10,6 +10,7 @@ import re
 
 import mwparserfromhell
 
+from app.core.titles import template_key
 from app.products.normalize import identity_key, normalize_sku, query_recall
 from app.products.page_identity import strip_maker
 from app.products.schema import CATEGORIES
@@ -55,7 +56,7 @@ def _distinct_cpu_model(requested, manufacturer, title, page_name):
 def _infobox(wikitext: str) -> tuple[str, dict[str, str]]:
     allowed = {spec["template"].casefold() for spec in CATEGORIES.values()}
     for template in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
-        name = str(template.name).strip().split(":")[-1].casefold()
+        name = template_key(template.name)
         if name in allowed:
             return name, {str(p.name).strip(): str(p.value).strip() for p in template.params}
     return "", {}

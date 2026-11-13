@@ -3,6 +3,7 @@
 Callers own validation and escaping. This module never turns an extract into a Record.
 """
 
+from app.core.titles import template_key
 from app.products.schema import CATEGORIES
 from app.products.values import render
 
@@ -13,7 +14,7 @@ NON_SPEC_PARAMS = frozenset({"이름", "제조사", "사진", "SKU 사양", "정
 
 
 def category_for_template(template_name: str) -> str | None:
-    name = template_name.replace("_", " ").strip().casefold()
+    name = template_key(template_name)
     return next(
         (
             key

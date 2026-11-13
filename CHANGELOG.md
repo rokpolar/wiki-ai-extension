@@ -2,6 +2,11 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## 0.22.1 — one template-name and SKU rule
+
+- Every template-name comparison uses `core.titles.template_key`: underscores and repeated spaces collapse, and only a `틀:`/`Template:` prefix is dropped. `{{틀:CPU}}` is now validated like `{{CPU}}`; `{{:CPU}}` and other namespaces are no longer mistaken for the template.
+- Documents, record comparison and structured reads share `products.memory.load_sku_rows`. A value that is not a list of objects becomes an `unresolved_fields` entry instead of `record.skus`.
+
 ## 0.22.0 — one write path
 
 - `create_wiki_page` and text edits through `update_wiki_page` are retired. They write nothing and return `document_workflow_required`; the image-only photo insert, `delete_wiki_page` and `move_wiki_page` remain.

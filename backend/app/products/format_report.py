@@ -12,8 +12,7 @@ def report_wikitext(title: str, wikitext: str, revision_id: int | None = None) -
     chosen = None
     category = None
     for template in templates:
-        name = str(template.name).strip().split(":")[-1]
-        category = category_for_template(name)
+        category = category_for_template(str(template.name))
         if category:
             chosen = template
             break

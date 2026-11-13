@@ -18,6 +18,7 @@ from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.hashing import content_hash
+from app.core.titles import title_key
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
 from app.documents import candidates
 from app.documents import store as ledger
@@ -330,7 +331,7 @@ def run_status(principal, run_key):
             for entry in (payload.get("question_state") or {}).values()
             if entry["status"] != "resolved"
         ]
-        newest[ledger.title_key(payload["page_title"])] = dict(
+        newest[title_key(payload["page_title"])] = dict(
             page_title=payload["page_title"],
             preparation_id=payload["preparation_id"],
             status=_document_status(latest["state"] if latest else "", questions),

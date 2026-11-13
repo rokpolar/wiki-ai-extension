@@ -10,7 +10,7 @@ from app.drafts import status as workflow
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.publication import attempts as publication_attempts
 from tests.publication_helpers import record_publication
-from tests.storage_fixtures import seed_record
+from tests.storage_fixtures import record_history, seed_record
 from tests.support.draft_listing import copy_draft
 from tests.support.draft_publication import PRINCIPAL, approved, prepared
 from tests.support.fake_wiki import make_drafts_list_batches_wiki_titles_and_filters_category
@@ -200,7 +200,7 @@ def test_published_record_metadata_changes_keep_publication_checkpoint(monkeypat
     assert current["record_hash"] != saved["record_hash"] and current["wiki_revision_id"] == 101
     status = workflow.status("alice", record["product_id"], wiki_cookies={})
     assert status["outcome"] == "published" and status["publication"]["revision_id"] == 101
-    assert len(record_store.record_history(record["product_id"], "alice")) == 2
+    assert len(record_history(record["product_id"], "alice")) == 2
     assert (
         draft_management.detail(PRINCIPAL, draft["draft_id"], {})["publication"]["revision_id"]
         == 101

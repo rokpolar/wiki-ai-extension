@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import mwparserfromhell
-
 from app.products.record import infobox_hash, normalize_record
 from app.wikitext.infobox import infobox_params as current_infobox
 
@@ -73,26 +71,3 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
                 }
             )
     return issues
-
-
-def revision_document_warnings(wikitext: str, record: dict) -> list[dict]:
-    """Heading choices are advisory; version data remains subject to fact validation."""
-    from app.products.normalize import identity_key
-
-    headings = {
-        identity_key(str(h.title)) for h in mwparserfromhell.parse(wikitext).filter_headings()
-    }
-    missing = [
-        r["name"] for r in record.get("revisions", []) if identity_key(r["name"]) not in headings
-    ]
-    return (
-        [
-            {
-                "code": "revision_sections_missing",
-                "message": "버전별 제목을 권장합니다.",
-                "revisions": missing,
-            }
-        ]
-        if missing
-        else []
-    )

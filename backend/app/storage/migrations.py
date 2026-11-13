@@ -34,7 +34,7 @@ PRESERVED = {
     "product_preparations": "B001 identity audit still reads this table",
     "product_submissions": "B001 identity audit and retained uncertain submission",
     "product_write_locks": "B001 identity audit still reads this table",
-    "orphan_uploads": "Active direct creation records failed uploads",
+    "orphan_uploads": "Historical failed-upload rows from retired direct creation",
 }
 _REQUIRED = {
     "pipeline_migrations",

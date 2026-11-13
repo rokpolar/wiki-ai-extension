@@ -232,18 +232,6 @@ def test_verify_approves_when_not_dry_run(approval_env, monkeypatch):
     assert wiki.removed == ["TestUser"]
 
 
-def test_dry_run_promotion_is_explicit_idempotent_and_revalidates(approval_env, monkeypatch):
-    state, dc, wiki = approval_env
-    verify_post.apply(args=[77]).get(propagate=True)
-    monkeypatch.setattr("app.core.config.settings.AUTO_APPROVAL_DRY_RUN", False)
-    assert verify_post.apply(args=[77]).get(propagate=True)["status"] == "dry_run"
-    assert state.promote_dry_run(77, operator="operator", reason="start live")
-    assert not state.promote_dry_run(77, operator="operator", reason="same request")
-    dc.activity = GallogActivity("uid77", "SFF", 1, 1, threshold_reached=False)
-    assert verify_post.apply(args=[77]).get(propagate=True)["status"] == "rejected"
-    assert wiki.removed == []
-
-
 def test_successful_rights_write_with_lost_response_reconciles_without_rewrite(
     approval_env, monkeypatch
 ):

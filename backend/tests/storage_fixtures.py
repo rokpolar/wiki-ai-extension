@@ -58,3 +58,16 @@ def orphan_rows(owner):
             "SELECT * FROM orphan_uploads WHERE owner=? ORDER BY created_at DESC", (owner,)
         ).fetchall()
     return [{**dict(row), "filenames": json.loads(row["filenames_json"])} for row in rows]
+
+
+def record_history(product_id, owner):
+    """Rows of the frozen Record history table; only tests read it."""
+    import json as _json
+
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT record_hash,snapshot_json,created_at FROM product_record_history "
+            "WHERE product_id=? AND owner=? ORDER BY created_at",
+            (product_id, owner),
+        ).fetchall()
+    return [{**dict(row), "snapshot": _json.loads(row["snapshot_json"])} for row in rows]

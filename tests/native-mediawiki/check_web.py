@@ -16,20 +16,27 @@ def main():
     # Refuse production before importing clients or authenticating.
     public = urlsplit(os.environ.get("MW_PUBLIC_URL", ""))
     site = urlsplit(os.environ.get("MW_SITE_URL", ""))
-    assert public.scheme == "http" and public.hostname == "127.0.0.1" and public.port == 49330
+    assert (
+        public.scheme == "http"
+        and public.hostname == "127.0.0.1"
+        and public.port == 49330
+    )
     assert site.scheme == "http" and site.hostname in {"wiki", "127.0.0.1"}
     assert os.environ.get("PLUGIN_DB_PATH", "").startswith("/tmp/web-review-")
 
+    import app.storage.db as store
+    from app.documents import pipeline
     from app.integrations.mediawiki.api import WikiApi
+    from app.integrations.mediawiki.identity import from_userinfo
     from app.integrations.mediawiki.revisions import get_page_snapshot
-    from app.plugin import document_pipeline as pipeline
-    from app.plugin import publication_engine, store
-    from app.plugin.principal import from_userinfo
+    from app.publication import engine as publication_engine
     from app.services.auth import wiki_clientlogin
 
     login = wiki_clientlogin("NativeAdmin", "NativeFixturePassword123")
     cookies = login.cookies
-    principal = from_userinfo(login.username, WikiApi(cookies=cookies).userinfo("groups"))
+    principal = from_userinfo(
+        login.username, WikiApi(cookies=cookies).userinfo("groups")
+    )
     suffix = uuid.uuid4().hex[:12]
     evidence = [
         dict(
@@ -44,7 +51,12 @@ def main():
 
     def prepare(title, product=None):
         return pipeline.prepare(
-            principal, cookies, title, "web-review-" + suffix, "publish", product=product
+            principal,
+            cookies,
+            title,
+            "web-review-" + suffix,
+            "publish",
+            product=product,
         )
 
     def validate(prepared, text, **kwargs):
@@ -77,7 +89,9 @@ def main():
     checked = validate(p, body)
     assert checked["ready"] and checked["preview"]["rendered_html"]
     result = submit(p, checked, body, "general")
-    assert result["published"] and result["namespace"] == 0 and result["revision_id"] > 0
+    assert (
+        result["published"] and result["namespace"] == 0 and result["revision_id"] > 0
+    )
     assert (
         pipeline.read_submission(principal, p["preparation_id"], "general")["receipt"]
         == result["receipt"]
@@ -111,7 +125,10 @@ def main():
     finally:
         publication_engine.create_page = create
     assert result["published"] and result["already"] and len(calls) == 1
-    assert get_page_snapshot(title, wiki_cookies=cookies).revision_id == result["revision_id"]
+    assert (
+        get_page_snapshot(title, wiki_cookies=cookies).revision_id
+        == result["revision_id"]
+    )
     results.append({k: result[k] for k in ("page_title", "revision_id", "url")})
 
     p = prepare("Web 질문 검증 " + suffix)
@@ -126,7 +143,8 @@ def main():
     checked = validate(p, body, conflicts=conflicts)
     assert checked["outcome"] == "needs_user_input"
     assert (
-        submit(p, checked, body, "question", conflicts=conflicts)["outcome"] == "needs_user_input"
+        submit(p, checked, body, "question", conflicts=conflicts)["outcome"]
+        == "needs_user_input"
     )
     assert not get_page_snapshot(p["page_title"], wiki_cookies=cookies).exists
     revised = body + "\n구성을 구분하여 절차를 적용한다."
@@ -146,11 +164,17 @@ def main():
             )
         }
     assert counts == dict(
-        drafts=0, product_records=0, work_items=0, document_publications=3, publication_targets=0
+        drafts=0,
+        product_records=0,
+        work_items=0,
+        document_publications=3,
+        publication_targets=0,
     )
     print(
         json.dumps(
-            dict(passed=True, isolated_wiki=public.netloc, results=results, counts=counts),
+            dict(
+                passed=True, isolated_wiki=public.netloc, results=results, counts=counts
+            ),
             ensure_ascii=False,
         )
     )

@@ -10,7 +10,6 @@ from __future__ import annotations
 import difflib
 
 import app.drafts.store as draft_store
-import app.products.records as record_store
 import app.storage.draft_rows as draft_rows
 from app.core.errors import AppError
 from app.core.hashing import content_hash as content_hash
@@ -22,7 +21,6 @@ from app.publication import attempts as publication_attempts
 
 def assess(
     *,
-    owner: str,
     wikitext: str,
     template_name: str | None,
     image_param: str | None,
@@ -30,25 +28,18 @@ def assess(
     base_wikitext: str,
     templatedata: dict | None,
     fields: dict | None,
-    related: list[dict] | None,
-    product_id: str = "",
     edit_policy: str = "preserve",
 ) -> dict:
     """Validate a candidate without creating a Draft, Record, or wiki page."""
-    from app.products.linking import revision_document_warnings
-
-    record = record_store.get_product_record(product_id, owner) if product_id else None
     return validate_draft(
         wikitext,
         template_name=template_name,
         image_param=image_param,
         mode=mode,
         base_wikitext=base_wikitext,
-        related=related,
         templatedata=templatedata,
         fields=fields,
         edit_policy=edit_policy,
-        extra_warnings=revision_document_warnings(wikitext, record["record"]) if record else None,
     )
 
 
@@ -76,7 +67,6 @@ def build_and_validate(
     edit_policy: str = "preserve",
 ) -> dict:
     validation = assess(
-        owner=owner,
         wikitext=wikitext,
         template_name=template_name,
         image_param=image_param,
@@ -84,8 +74,6 @@ def build_and_validate(
         base_wikitext=base_wikitext,
         templatedata=templatedata,
         fields=fields,
-        related=related,
-        product_id=product_id,
         edit_policy=edit_policy,
     )
     return draft_store.save_draft(

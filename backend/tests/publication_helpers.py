@@ -5,7 +5,7 @@ import time
 import app.storage.db as db
 import app.storage.draft_rows as draft_rows
 import app.storage.requests as requests_store
-from app.publication.history import remember
+from app.storage.legacy import remember
 
 
 def record_publication(draft: dict, revision_id: int, approval_source: str) -> dict:
@@ -38,12 +38,23 @@ def record_publication(draft: dict, revision_id: int, approval_source: str) -> d
     return draft_rows.get_publication(draft["draft_id"]) or row
 
 
-async def publish_draft(draft_id: str, content_hash: str, ctx=None) -> dict:
-    """Exercise the shared publication engine after removal of its MCP wrapper."""
+async def publish_draft(draft_id: str, content_hash: str, approve: bool = False) -> dict:
+    """Exercise the shared publication engine; approve=True first records a web approval."""
     from app.drafts import publish as publication
     from app.mcp_server import context as tools
 
     session = tools._write_session()
-    return await publication.publish(
-        tools._draft_principal(session), draft_id, content_hash, session.wiki_cookies, ctx=ctx
-    )
+    principal = tools._draft_principal(session)
+    if approve:
+        approve_on_web(principal, draft_id)
+    return await publication.publish(principal, draft_id, content_hash, session.wiki_cookies)
+
+
+def approve_on_web(principal, draft_id: str) -> dict:
+    """The human approval the web workspace records before a draft may be published."""
+    import app.storage.draft_rows as draft_rows
+    from app.publication import approvals
+
+    draft = draft_rows.get_draft(draft_id, principal.username)
+    request = approvals.issue_request(draft, principal, "web", "test-web-approval")
+    return approvals.decide(request["approval_id"], draft, principal, True)

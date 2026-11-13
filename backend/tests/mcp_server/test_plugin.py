@@ -373,7 +373,9 @@ def test_retired_create_uploads_nothing(monkeypatch):
         "get_page_snapshot",
         lambda title, **kw: PageSnapshot(title, True, 3, None, "기존", "https://wiki.test/x"),
     )
-    monkeypatch.setattr("app.images.flow.download_chatgpt_image", lambda info: uploads.append(info))
+    monkeypatch.setattr(
+        "app.images.files.download_chatgpt_image", lambda info: uploads.append(info)
+    )
     monkeypatch.setattr(
         "app.images.flow.upload_representative_image",
         lambda *a, **kw: uploads.append("rep"),

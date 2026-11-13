@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import app.products.records as record_store
 import app.storage.db as db
 from app.products.record import normalize_record
-from tests.storage_fixtures import seed_record
+from tests.storage_fixtures import record_history, seed_record
 
 
 def save(record):
@@ -58,4 +58,4 @@ def test_legacy_raw_record_survives_additive_migration():
     assert stored["record"] == malformed
     assert stored["record_hash"] == saved["record_hash"]
     assert not normalize_record(stored["record"])["ok"]
-    assert len(record_store.record_history("legacy", "alice")) == 1
+    assert len(record_history("legacy", "alice")) == 1

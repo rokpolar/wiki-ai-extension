@@ -1,9 +1,6 @@
 """Tool overlap regressions on isolated records, drafts and Work ledgers."""
 
-import asyncio
-
 import pytest
-from mcp.server.elicitation import AcceptedElicitation
 
 import app.mcp_server.tools.images as _deps_mcp_server_tools_images
 import app.mcp_server.tools.wiki_read as _deps_mcp_server_tools_wiki_read
@@ -12,18 +9,10 @@ from app.images import flow as photo_flow
 from app.products.record import normalize_record
 from app.products.template_map import map_product_to_template
 from tests import contract_snapshots
-from tests.publication_helpers import publish_draft
 from tests.support.draft_publication import prepared
-from tests.support.policy_drafts import _Ctx, _fn
+from tests.support.policy_drafts import _fn
 from tests.support.record_contract import case_record
 from tests.support.tool_dependencies import patch_tool_dependency
-
-
-def test_explicit_rejection_stops_the_publication_engine(monkeypatch):
-    _, draft = prepared(monkeypatch)
-    ctx = _Ctx(AcceptedElicitation(data=publication.PublishConsent(decision="cancel")))
-    result = asyncio.run(publish_draft(draft["draft_id"], draft["content_hash"], ctx=ctx))
-    assert result["outcome"] == "user_rejected" and not result["published"]
 
 
 def test_single_document_default_and_direct_compatibility_are_not_conflicting():
@@ -55,13 +44,13 @@ def test_shared_wiki_input_checks_are_used_by_both_write_paths():
 
 
 def test_only_one_active_publication_approval_and_readiness_implementation():
-    from app.drafts import publish as publication
     from app.drafts import service as drafts
 
     assert not hasattr(photo_flow, "ask_publish_approval")
     assert not hasattr(photo_flow, "PublishConsent")
     assert not hasattr(drafts, "check_publishable")
-    assert publication.PublishConsent.model_fields["decision"]
+    # Approval comes from the web workspace; no in-tool consent prompt remains.
+    assert not hasattr(publication, "PublishConsent")
 
 
 @pytest.mark.parametrize(

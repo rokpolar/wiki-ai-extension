@@ -47,7 +47,7 @@ services:
       AUTO_APPROVAL_ENABLED: 'false'
     ports:
       - 127.0.0.1:49331:8001
-    command: uvicorn app.plugin.main:app --host 0.0.0.0 --port 8001 --workers 1 --no-access-log
+    command: uvicorn app.mcp_server.main:app --host 0.0.0.0 --port 8001 --workers 1 --no-access-log
     depends_on:
       - redis
     mem_limit: 1g

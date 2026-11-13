@@ -6,10 +6,6 @@ import secrets
 import time
 from typing import Literal
 
-import anyio
-from mcp.shared.exceptions import MCPError, NoBackChannelError
-from pydantic import BaseModel
-
 from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.errors import AppError
@@ -22,10 +18,6 @@ from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.urls import edit_url
 from app.publication import approvals as publication_store
 from app.publication import attempts as publication_attempts
-
-
-class PublishConsent(BaseModel):
-    decision: Literal["publish", "cancel"]
 
 
 def result(
@@ -108,7 +100,7 @@ def fallback(draft: dict, principal: DraftPrincipal, correlation_id: str, reason
 
 
 async def obtain_approval(
-    draft: dict, principal: DraftPrincipal, ctx
+    draft: dict, principal: DraftPrincipal
 ) -> tuple[dict | None, dict | None]:
     if existing := await run_sync(publication_store.approved_request, draft, principal):
         if existing["channel"] != "automation_policy" or await run_sync(
@@ -130,92 +122,10 @@ async def obtain_approval(
         return await run_sync(
             publication_store.decide, request["approval_id"], draft, principal, True
         ), None
-    capability = capabilities(ctx)
-    note("publish_approval_capabilities", correlation_id=correlation_id, **capability)
-    failure = "approval_context_unavailable"
-    if (
-        ctx is not None
-        and capability["elicitation_form"] is not False
-        and capability["backchannel"] is not False
-    ):
-        request = await run_sync(
-            publication_store.issue_request, draft, principal, "mcp_elicitation", correlation_id
-        )
-        if capability["backchannel"] is True and capability["elicitation_form"] is True:
-            await run_sync(
-                publication_store.set_state,
-                draft["draft_id"],
-                "awaiting_approval",
-                correlation_id=correlation_id,
-            )
-        try:
-            with anyio.fail_after(settings.PLUGIN_APPROVAL_TIMEOUT_SEC):
-                response = await ctx.elicit(
-                    f"'{draft['page_title']}' 초안을 게시할까요? "
-                    f"({'새 문서' if draft['mode'] == 'new' else '기존 문서 수정'}, hash {draft['content_hash'][:12]})",
-                    PublishConsent,
-                )
-            if (
-                response.action in {"decline", "cancel"}
-                or response.action == "accept"
-                and response.data.decision == "cancel"
-            ):
-                await run_sync(
-                    publication_store.decide, request["approval_id"], draft, principal, False
-                )
-                return None, result(
-                    draft,
-                    "user_rejected",
-                    error_code="user_declined",
-                    approval_channel="mcp_elicitation",
-                    correlation_id=correlation_id,
-                    next_action="request approval again only if the user asks",
-                )
-            if response.action != "accept" or response.data.decision != "publish":
-                raise ValueError("invalid approval response")
-            return await run_sync(
-                publication_store.decide, request["approval_id"], draft, principal, True
-            ), None
-        except NoBackChannelError as exc:
-            failure = "no_backchannel"
-            note(
-                "publish_elicit_failed",
-                correlation_id=correlation_id,
-                error_type=type(exc).__name__,
-                error_code=failure,
-            )
-        except TimeoutError as exc:
-            failure = "approval_timeout"
-            note(
-                "publish_elicit_failed",
-                correlation_id=correlation_id,
-                error_type=type(exc).__name__,
-                error_code=failure,
-            )
-        except MCPError as exc:
-            failure = "elicitation_unsupported" if exc.code == -32601 else "approval_protocol_error"
-            note(
-                "publish_elicit_failed",
-                correlation_id=correlation_id,
-                error_type=type(exc).__name__,
-                error_code=failure,
-                error_location="elicitation/create",
-                approval_channel="mcp_elicitation",
-            )
-        except (ValueError, RuntimeError, AttributeError) as exc:
-            failure = "approval_protocol_error"
-            note(
-                "publish_elicit_failed",
-                correlation_id=correlation_id,
-                error_type=type(exc).__name__,
-                error_code=failure,
-            )
-        await run_sync(publication_store.unavailable, request["approval_id"], failure)
-    elif capability["backchannel"] is False:
-        failure = "no_backchannel"
-    elif capability["elicitation_form"] is False:
-        failure = "elicitation_unsupported"
-    return None, await run_sync(fallback, draft, principal, correlation_id, failure)
+    # Consent comes from the web workspace; the server never asks inside a tool call.
+    return None, await run_sync(
+        fallback, draft, principal, correlation_id, "approval_context_unavailable"
+    )
 
 
 def blocked(draft: dict, ready: dict, correlation_id: str | None = None) -> dict:
@@ -244,17 +154,9 @@ async def publish(
     expected_hash: str,
     wiki_cookies: dict,
     edit_summary: str = "ChatGPT 문서 게시",
-    ctx=None,
 ) -> dict:
     try:
-        return await _publish(
-            principal,
-            draft_id,
-            expected_hash,
-            wiki_cookies,
-            edit_summary,
-            ctx,
-        )
+        return await _publish(principal, draft_id, expected_hash, wiki_cookies, edit_summary)
     except publication_store.PublicationAdvanced:
         # Another request may consume approval after our first lookup. Read the durable
         # result; never request a second approval or downgrade that publisher's state.
@@ -277,7 +179,6 @@ async def _publish(
     expected_hash: str,
     wiki_cookies: dict,
     edit_summary: str = "ChatGPT 문서 게시",
-    ctx=None,
 ) -> dict:
     draft = await run_sync(draft_management.require_draft, principal, draft_id)
     # Hash validation must precede even ledger recovery; an arbitrary hash is never accepted.
@@ -334,7 +235,7 @@ async def _publish(
         if not ready["ready"]:
             return await run_sync(blocked, draft, ready, attempt["correlation_id"])
         if not await run_sync(publication_attempts.retry_uncertain, attempt):
-            approval, response = await obtain_approval(draft, principal, ctx)
+            approval, response = await obtain_approval(draft, principal)
             if response:
                 return response
             if not await run_sync(publication_attempts.retry_uncertain, attempt, approval):
@@ -353,10 +254,10 @@ async def _publish(
         )
         if not ready["ready"]:
             return await run_sync(blocked, draft, ready)
-        approval, response = await obtain_approval(draft, principal, ctx)
+        approval, response = await obtain_approval(draft, principal)
         if response:
             return response
-        # Consent can wait for a human; repeat revision, Record and validation checks afterward.
+        # Repeat revision, Record and validation checks right before claiming the write.
         ready = await run_sync(
             draft_management.readiness, draft, principal, wiki_cookies, expected_hash
         )

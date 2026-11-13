@@ -279,39 +279,6 @@ class ApprovalState:
                 (status, json.dumps(detail, ensure_ascii=False), time.time(), attempt_id),
             )
 
-    def promote_dry_run(self, post_no: int, *, operator: str, reason: str) -> bool:
-        if not operator.strip() or not reason.strip():
-            raise AppError("operator_and_reason_required")
-        with self._connection() as connection:
-            with transaction(connection):
-                row = connection.execute(
-                    "SELECT status FROM approval_posts WHERE post_no=?", (post_no,)
-                ).fetchone()
-                if row is None:
-                    raise AppError("approval_post_not_found")
-                if row[0] != "dry_run":
-                    if connection.execute(
-                        "SELECT 1 FROM approval_events WHERE post_no=? AND action='promote_dry_run'",
-                        (post_no,),
-                    ).fetchone():
-                        return False
-                    raise AppError("dry_run_required")
-                connection.execute(
-                    "INSERT INTO approval_events(post_no,action,operator,detail_json,created_at) VALUES (?,?,?,?,?)",
-                    (
-                        post_no,
-                        "promote_dry_run",
-                        operator,
-                        json.dumps({"reason": reason, "previous_status": "dry_run"}),
-                        time.time(),
-                    ),
-                )
-                connection.execute(
-                    "UPDATE approval_posts SET status='discovered',next_retry_at=NULL,updated_at=? WHERE post_no=?",
-                    (time.time(), post_no),
-                )
-                return True
-
     def scan_checkpoint(self) -> dict | None:
         with self._connection() as connection:
             row = connection.execute(

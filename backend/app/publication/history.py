@@ -2,25 +2,12 @@
 
 from app.products import identity_aliases
 from app.storage.legacy import backfill_publication_history
-from app.storage.legacy import remember as remember
 from app.storage.schema import initialize_group
 
 
 def initialize(conn):
     initialize_group(conn, "publication_history")
     backfill_publication_history(conn)
-
-
-def for_product(owner, product_id, *, include_aliases=False):
-    """Read historical receipts without initializing or updating the database."""
-    from app.storage.db import read_connection
-
-    with read_connection() as conn:
-        return (
-            read_for_product(conn, owner, product_id, include_aliases=include_aliases)
-            if conn
-            else []
-        )
 
 
 def read_for_product(conn, owner, product_id, *, include_aliases=False):

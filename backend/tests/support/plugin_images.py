@@ -62,8 +62,7 @@ def _create_env(monkeypatch, *, created: list | None = None, fail_create: bool =
         lambda title, **kw: PageSnapshot(title, False, None, None, "", "https://wiki.test/x"),
     )
     monkeypatch.setattr(
-        photo_flow,
-        "download_chatgpt_image",
+        "app.images.files.download_chatgpt_image",
         lambda info: {"base64": "eA==", "mime": "image/png", "filename": "a.png"},
     )
     monkeypatch.setattr(photo_flow, "upload_representative_image", lambda *a, **kw: "Rep_abc.png")

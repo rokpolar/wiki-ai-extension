@@ -40,10 +40,6 @@ _INJECTED_INSTRUCTION = re.compile(
 _IMAGE_URL = re.compile(
     r"https?://\S+?\.(?:png|jpe?g|gif|webp)(?:\?\S*)?(?=[\s\]|]|$)", re.IGNORECASE
 )
-_RELATED_HEADINGS = frozenset({"관련 문서", "같이 보기", "관련 제품"})
-_TRAILING = frozenset({"각주", "갤러리", "같이 보기", "외부 링크", "참고 자료", "출처"})
-_SENTENCE_END = re.compile(r"[.!?다요음됨]\s|[.!?다요음됨]$")
-_INFOBOX_VALUE_MAX = 80
 _OMITTED_STYLE_WARNINGS = frozenset(
     {
         "author_note",
@@ -78,7 +74,7 @@ def _first_template(code, template_name: str | None):
 def _violations(wikitext: str, *, template_name: str | None, image_param: str | None) -> list[dict]:
     code = mwparserfromhell.parse(wikitext or "")
     found: list[dict] = []
-    for title, body in _sections(code):
+    for title, _body in _sections(code):
         if _PLATFORM_HEADING.search(title):
             found.append(
                 _issue("platform_section", f"출처 플랫폼만 다루는 문단: '{title}'", heading=title)
@@ -93,25 +89,12 @@ def _violations(wikitext: str, *, template_name: str | None, image_param: str | 
                     "generic_advice", f"제품과 무관할 수 있는 조언 문단: '{title}'", heading=title
                 )
             )
-        if title in _RELATED_HEADINGS:
-            links = [
-                str(link.title).strip() for link in mwparserfromhell.parse(body).filter_wikilinks()
-            ]
-            found.append(
-                _issue("related_section", f"관련 문서 문단: '{title}'", heading=title, links=links)
-            )
     prose = str(code)
     for template in code.filter_templates(recursive=False):
         prose = prose.replace(str(template), "")
     for ref in code.filter_tags(matches=lambda node: node.tag == "ref"):
         prose = prose.replace(str(ref), "")
     for line in prose.splitlines():
-        if _AUTHOR_NOTE.search(line):
-            found.append(
-                _issue(
-                    "author_note", "작성자 메모나 작업 과정이 본문에 있음", line=line.strip()[:160]
-                )
-            )
         if _INJECTED_INSTRUCTION.search(line):
             found.append(
                 _issue(
@@ -142,37 +125,11 @@ def _violations(wikitext: str, *, template_name: str | None, image_param: str | 
                 )
             if _AUTHOR_NOTE.search(value):
                 found.append(_issue("infobox_note", f"'{name}' 값에 작성자 메모", field=name))
-            if "\n" in value or len(value) > _INFOBOX_VALUE_MAX:
-                found.append(
-                    _issue("infobox_long_value", f"'{name}' 값이 길거나 여러 줄", field=name)
-                )
     return found
 
 
 def _key(issue: dict) -> tuple:
     return (issue["code"], issue.get("heading"), issue.get("field"), issue.get("line"))
-
-
-def _structure_warnings(wikitext: str) -> list[dict]:
-    code = mwparserfromhell.parse(wikitext or "")
-    warnings = []
-    sections = _sections(code)
-    titles = [title for title, _ in sections]
-    if titles and titles[0] != "개요":
-        warnings.append(_issue("structure", "첫 문단은 '개요'를 권장합니다.", heading=titles[0]))
-    for title, body in sections:
-        if title in _TRAILING or "{|" in body:
-            continue
-        text = mwparserfromhell.parse(body).strip_code().strip()
-        if text and len(_SENTENCE_END.findall(text)) < 2 and "\n*" not in body:
-            warnings.append(
-                _issue(
-                    "short_section",
-                    f"'{title}' 문단이 짧습니다. 관련 문단에 합치세요.",
-                    heading=title,
-                )
-            )
-    return warnings
 
 
 def _preservation(base: str, new: str) -> list[dict]:
@@ -219,12 +176,10 @@ def validate_draft(
     image_param: str | None = None,
     mode: str = "new",
     base_wikitext: str = "",
-    related: list[dict] | None = None,
     templatedata: dict | None = None,
     fields: dict | None = None,
     image_status: dict | None = None,
     edit_policy: str = "preserve",
-    extra_warnings: list[dict] | None = None,
 ) -> dict:
     """Return policy/format validation; publication requires an empty errors list."""
     errors: list[dict] = []
@@ -241,29 +196,13 @@ def validate_draft(
         if mode == "edit"
         else set()
     )
-    related_titles = {
-        item.get("title")
-        for item in related or []
-        if item.get("relation_type") and item.get("evidence")
-    }
     for issue in current:
-        if issue["code"] == "related_section":
-            unsupported = [link for link in issue["links"] if link not in related_titles]
-            if not unsupported:
-                continue
-            issue = {
-                **issue,
-                "code": "unsupported_related",
-                "links": unsupported,
-                "message": "관계 유형과 근거가 없는 관련 문서 링크",
-            }
         if issue["code"] == "injected_instruction" or (
             issue["code"] == "infobox_image_not_filename" and _key(issue) not in legacy
         ):
             errors.append(issue)
         else:
             warnings.append(issue)
-    warnings.extend(extra_warnings or [])
     warnings = [item for item in warnings if item["code"] not in _OMITTED_STYLE_WARNINGS]
     if mode == "edit" and base_wikitext:
         removed = _preservation(base_wikitext, wikitext)
@@ -299,7 +238,7 @@ def validate_draft(
         for item in bucket:
             item.update(
                 severity=severity,
-                status="unresolved" if severity in {"error", "review_item"} else "non_blocking",
+                status="unresolved" if severity == "error" else "non_blocking",
                 source_ids=item.get("source_ids", []),
                 issue_id=spaced_digest(item)[:24],
                 target={key: item[key] for key in ("heading", "field", "line") if key in item},

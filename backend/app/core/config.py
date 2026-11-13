@@ -23,14 +23,12 @@ class Settings(BaseSettings):
     CELERY_TASK_TIME_LIMIT: int = 360
     CELERY_RESULT_EXPIRES: int = 86400
 
-    MAX_IMAGES: int = 4
     MAX_IMAGE_SIZE_BYTES: int = 10 * 1024 * 1024
 
     # External page fetches (DCInside).
     HTTP_FETCH_TIMEOUT: int = 15
     HTTP_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
 
-    DC_MAX_IMAGES: int = 10
     DC_MAX_IMAGE_BYTES: int = 10 * 1024 * 1024
 
     # Automatic registration approval based on DC gallery posts.

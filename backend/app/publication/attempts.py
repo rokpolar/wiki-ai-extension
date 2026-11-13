@@ -226,7 +226,7 @@ def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) 
                             (bound["product_id"], draft["owner"]),
                         ).fetchone(),
                     )
-            from app.publication.history import remember
+            from app.storage.legacy import remember
 
             remember(conn, draft["draft_id"], draft["owner"], bound, revision_id)
             release_target(conn, draft["draft_id"])

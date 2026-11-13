@@ -19,7 +19,7 @@ from tests.product_helpers import BODY, configure, frozen_record
 from tests.publication_helpers import publish_draft
 from tests.support.automation_policy import family_record
 from tests.support.draft_publication import PRINCIPAL
-from tests.support.policy_drafts import _allow_publish, _Ctx, _fn
+from tests.support.policy_drafts import _fn
 from tests.support.record_contract import case_record
 
 
@@ -178,7 +178,5 @@ def test_publication_paths_need_no_separate_completion_or_review_explanation(mon
         )
         assert request["wikitext"] == wiki.saved[0]
     else:
-        result = asyncio.run(
-            publish_draft(draft["draft_id"], draft["content_hash"], ctx=_Ctx(_allow_publish()))
-        )
+        result = asyncio.run(publish_draft(draft["draft_id"], draft["content_hash"], approve=True))
     assert result["published"] and len(wiki.saved) == 1

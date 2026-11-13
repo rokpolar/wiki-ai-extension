@@ -19,15 +19,6 @@ def get_product_record(product_id: str, owner: str) -> dict | None:
     return row
 
 
-def record_history(product_id, owner):
-    with connect() as conn:
-        rows = conn.execute(
-            "SELECT record_hash,snapshot_json,created_at FROM product_record_history WHERE product_id=? AND owner=? ORDER BY created_at",
-            (product_id, owner),
-        ).fetchall()
-    return [{**dict(row), "snapshot": json.loads(row["snapshot_json"])} for row in rows]
-
-
 def product_ids_for_title(title, owner):
     title = title.replace("_", " ").strip()
     with connect() as conn:

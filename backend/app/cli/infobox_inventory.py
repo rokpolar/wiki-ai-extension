@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 import requests
 
-from app.cli.infobox_format import report_wikitext
+from app.products.format_report import report_wikitext
 from app.products.schema import CATEGORIES
 from app.products.wiki_record import read as read_wiki_record
 

@@ -5,8 +5,6 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from mcp.shared.exceptions import MCPError
-
 import app.storage.draft_rows as draft_rows
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server.main import INSTRUCTIONS
@@ -15,9 +13,7 @@ from app.policy.validate import validate_draft
 from tests.publication_helpers import publish_draft
 from tests.support.policy_drafts import (
     INFOBOX,
-    _allow_publish,
     _codes,
-    _Ctx,
     _draft_env,
     _new_draft,
     _Wiki,
@@ -71,11 +67,6 @@ def test_related_link_evidence_is_optional():
     rejected = validate_draft(text, template_name="Case")
     assert rejected["ok"]
     assert "unsupported_related" not in _codes(rejected, "warnings")
-    related = [
-        {"title": title, "relation_type": "same_series", "evidence": "제조사 시리즈 페이지"}
-        for title in ("MSI MPG B650I EDGE WIFI", "Thermalright AXP90-X47 FULL", "Phanteks T30-120")
-    ]
-    assert validate_draft(text, template_name="Case", related=related)["ok"]
 
 
 def test_generic_advice_is_advisory_without_review_explanation():
@@ -180,15 +171,12 @@ def test_publish_requires_matching_hash_and_human_approval(monkeypatch):
     draft = _new_draft()
     assert draft["validation"]["ok"]
     publish = publish_draft
-    wrong = asyncio.run(
-        publish(draft_id=draft["draft_id"], content_hash="0" * 64, ctx=_Ctx(_allow_publish()))
-    )
+    wrong = asyncio.run(publish(draft_id=draft["draft_id"], content_hash="0" * 64))
     assert wrong["error_code"] == "hash_mismatch"
     waiting = asyncio.run(
         publish(
             draft_id=draft["draft_id"],
             content_hash=draft["content_hash"],
-            ctx=_Ctx(error=MCPError(-1, "x")),
         )
     )
     assert waiting["decision"] == "approval_unavailable"
@@ -197,16 +185,10 @@ def test_publish_requires_matching_hash_and_human_approval(monkeypatch):
         publish(
             draft_id=draft["draft_id"],
             content_hash=draft["content_hash"],
-            ctx=_Ctx(_allow_publish()),
+            approve=True,
         )
     )
-    again = asyncio.run(
-        publish(
-            draft_id=draft["draft_id"],
-            content_hash=draft["content_hash"],
-            ctx=_Ctx(_allow_publish()),
-        )
-    )
+    again = asyncio.run(publish(draft_id=draft["draft_id"], content_hash=draft["content_hash"]))
     assert done["published"] and not done["already"]
     assert again["already"] is True
     assert len(wiki.saved) == 1
@@ -221,7 +203,7 @@ def test_lost_response_after_save_is_reconciled_not_resaved(monkeypatch):
         publish_draft(
             draft_id=draft["draft_id"],
             content_hash=draft["content_hash"],
-            ctx=_Ctx(_allow_publish()),
+            approve=True,
         )
     )
     assert result["published"] is True
@@ -238,7 +220,7 @@ def test_draft_is_stale_after_someone_else_creates_the_page(monkeypatch):
         publish_draft(
             draft_id=draft["draft_id"],
             content_hash=draft["content_hash"],
-            ctx=_Ctx(_allow_publish()),
+            approve=True,
         )
     )
     assert result["error_code"] == "stale"

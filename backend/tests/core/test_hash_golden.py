@@ -78,7 +78,6 @@ def test_issue_ids_stay_fixed():
         image_param=None,
         mode="new",
         base_wikitext="",
-        related=None,
         templatedata=None,
         fields=None,
     )

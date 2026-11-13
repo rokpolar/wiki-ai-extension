@@ -2,6 +2,12 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — retired code removed
+
+- Draft publication no longer asks for consent inside a tool call; approval always comes from the web workspace. Without one, a draft returns `approval_required` with its web approval link as before.
+- Removed code with no remaining caller: the direct-creation upload helpers and `orphan_uploads` writes, the always-discarded style checks and `related`/`extra_warnings` validation inputs, the `promote-dry-run` and dataset export CLIs, the canonical Product ID migrator, unused settings (`MAX_IMAGES`, `DC_MAX_IMAGES`), the unused HDD template copy and empty packages.
+- The isolated MediaWiki harness imports the current modules again.
+
 ## 0.22.1 — one template-name and SKU rule
 
 - Every template-name comparison uses `core.titles.template_key`: underscores and repeated spaces collapse, and only a `틀:`/`Template:` prefix is dropped. `{{틀:CPU}}` is now validated like `{{CPU}}`; `{{:CPU}}` and other namespaces are no longer mistaken for the template.

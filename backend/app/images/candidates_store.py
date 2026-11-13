@@ -1,6 +1,5 @@
 """Image candidate and orphan upload persistence."""
 
-import json
 import time
 
 from app.storage.db import connect, transaction
@@ -109,13 +108,3 @@ def write_image_candidate(conn, candidate_id: str, **fields) -> None:
 def update_image_candidate(candidate_id: str, **fields) -> None:
     with connect() as conn:
         write_image_candidate(conn, candidate_id, **fields)
-
-
-def record_orphan_upload(owner: str, page_title: str, filenames: list[str], reason: str) -> str:
-    record_id = new_id("orph")
-    with connect() as conn:
-        conn.execute(
-            "INSERT INTO orphan_uploads VALUES (?, ?, ?, ?, ?, ?)",
-            (record_id, owner, page_title, json.dumps(filenames), reason[:500], time.time()),
-        )
-    return record_id

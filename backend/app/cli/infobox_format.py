@@ -12,7 +12,7 @@ import sys
 import mwparserfromhell
 
 from app.core.errors import AppError
-from app.products.format_report import report_wikitext as report_wikitext
+from app.products.format_report import report_wikitext
 from app.products.infobox import category_for_template
 
 

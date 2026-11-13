@@ -23,7 +23,7 @@ def test_embedded_instructions_never_save_or_publish(document_wiki, intent):
     assert document_wiki.writes == []
 
 
-def test_style_findings_do_not_return_through_extra_warnings():
+def test_style_findings_are_not_reported():
     omitted = {
         "author_note",
         "short_section",
@@ -32,12 +32,11 @@ def test_style_findings_do_not_return_through_extra_warnings():
         "revision_sections_missing",
         "unsupported_related",
     }
-    text = "== 설명 ==\n확인하지 못했으므로 기재하지 않는다.\n== 같이 보기 ==\n[[제품]]"
-    result = validate_draft(
-        text,
-        template_name=None,
-        extra_warnings=[{"code": code, "message": "Fixture"} for code in omitted],
+    text = (
+        "== 설명 ==\n확인하지 못했으므로 기재하지 않는다.\n== 같이 보기 ==\n[[제품]]"
+        "\n{{CPU|이름=" + "아주 긴 값 " * 20 + "}}"
     )
+    result = validate_draft(text, template_name="CPU")
     assert result["ok"]
     assert not omitted & {w["code"] for w in result["warnings"]}
 

@@ -9,7 +9,6 @@ from mcp.shared.exceptions import MCPError
 
 import app.images.candidates_store as candidate_store
 from app.images import candidates as images
-from app.images import flow as photo_flow
 from app.integrations import http
 from app.integrations.http import FetchError, FetchResult
 from app.integrations.mediawiki import fileinfo
@@ -62,13 +61,6 @@ def test_oversized_bytes_and_pixels_are_rejected():
 
 
 # ─── 허가 ───────────────────────────────────────────────────────────────────
-
-
-def test_attachment_write_does_not_require_elicitation():
-    ctx = _Ctx(error=MCPError(-32603, "no back channel"))
-    result = asyncio.run(photo_flow.ask_photo_approval(ctx, owner="alice", count=1, placement="x"))
-    assert result["decision"] == "allow"
-    assert ctx.calls == 0
 
 
 # ─── 외부 이미지 URL ─────────────────────────────────────────────────────────

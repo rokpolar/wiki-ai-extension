@@ -11,14 +11,14 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import app.storage.db as db
+import app.storage.draft_rows as draft_rows
 import requests
-
 from app.core.config import settings
+from app.documents import pipeline
 from app.integrations.mediawiki.api import WikiApi
+from app.integrations.mediawiki.identity import resolve
 from app.integrations.mediawiki.revisions import get_page_snapshot
-from app.plugin import document_pipeline as pipeline
-from app.plugin import store
-from app.plugin.principal import resolve
 from app.services.auth import wiki_clientlogin
 
 expected_commit = os.environ["EXPECTED_BUILD_COMMIT"]
@@ -40,7 +40,7 @@ general = WikiApi(cookies=cookies).get(
 )
 assert general["query"]["general"]["wikiid"] == "nativecheck"
 
-with store.connect() as conn:
+with db.connect() as conn:
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     tables = {
         r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
@@ -99,7 +99,7 @@ _, saved = prepare_and_submit(draft_title, "draft")
 assert saved["outcome"] == "draft_saved" and saved["saved"] and not saved["published"]
 assert saved["storage_backend"] == "sqlite" and saved["visibility"] == "private"
 assert saved["management_url"].startswith(settings.web_public_url + "/mcp-drafts?")
-draft = store.get_draft(saved["draft_id"], who.username)
+draft = draft_rows.get_draft(saved["draft_id"], who.username)
 assert not get_page_snapshot(draft_title, wiki_cookies=cookies).exists
 
 browser = requests.Session()
@@ -146,9 +146,9 @@ response = browser.post(
     timeout=30,
 )
 assert response.status_code == 200, response.text
-child = store.get_draft(response.json()["draft_id"], who.username)
+child = draft_rows.get_draft(response.json()["draft_id"], who.username)
 assert child["wikitext"] == edited and child["draft_id"] != draft["draft_id"]
-assert store.get_draft(draft["draft_id"], who.username)["wikitext"] == text
+assert draft_rows.get_draft(draft["draft_id"], who.username)["wikitext"] == text
 response = browser.post(
     base + f"/api/mcp-drafts/{child['draft_id']}/approval",
     json={
@@ -185,7 +185,7 @@ for path in ("/", "/login", "/mcp-drafts"):
         response.status_code == 200 and 'window.AI_EXTENSION_BASE = ""' in response.text
     )
     assert "{{WIKI_PUBLIC_URL}}" not in response.text
-with store.connect() as conn:
+with db.connect() as conn:
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
 # Use a real OAuth + MCP transport session in the isolated wiki realm.

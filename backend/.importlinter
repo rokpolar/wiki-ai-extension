@@ -7,7 +7,7 @@ type = layers
 # Highest layers first. Colon-separated siblings can import each other.
 layers =
     app.main
-    app.cli : app.api : app.mcp_server : app.plugin
+    app.cli : app.api : app.mcp_server
     app.services
     app.audit : app.audits : app.registration
     app.documents

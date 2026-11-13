@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from mcp.server.elicitation import AcceptedElicitation
-
 import app.mcp_server.tools.wiki_read as _deps_mcp_server_tools_wiki_read
-from app.drafts import publish as publication
 from app.drafts import service as drafts
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server.main import mcp
@@ -54,20 +51,6 @@ def _draft_env(monkeypatch, wiki: _Wiki):
 
 def _fn(name):
     return tool_definition(mcp, name).fn
-
-
-def _allow_publish():
-    return AcceptedElicitation(data=publication.PublishConsent(decision="publish"))
-
-
-class _Ctx:
-    def __init__(self, result=None, error=None):
-        self.result, self.error = result, error
-
-    async def elicit(self, message, schema):
-        if self.error:
-            raise self.error
-        return self.result
 
 
 def _new_draft():

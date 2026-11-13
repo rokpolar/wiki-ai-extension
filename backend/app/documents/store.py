@@ -7,7 +7,7 @@ import app.core.hashing as hashing
 import app.storage.db as db
 import app.storage.requests as requests_store
 from app.core.errors import AppError
-from app.core.titles import title_key as title_key
+from app.core.titles import title_key
 from app.publication.targets import claim_target, release_target
 from app.storage.db import transaction
 from app.storage.schema import initialize_group

@@ -5,8 +5,9 @@ import json
 import mwparserfromhell
 import pytest
 
-from app.cli.infobox_format import RevisionConflict, apply_approved, migration_plan, report_wikitext
+from app.cli.infobox_format import RevisionConflict, apply_approved, migration_plan
 from app.products.format_contract import CARGO_DEFERRED, canonical_param, rewrite_normalizable
+from app.products.format_report import report_wikitext
 from app.products.infobox import rendered_infobox, template_params
 from app.products.migration import templatedata_proposal
 from app.products.schema import CATEGORIES

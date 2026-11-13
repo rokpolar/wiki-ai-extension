@@ -62,11 +62,6 @@ def _infobox(wikitext: str) -> tuple[str, dict[str, str]]:
     return "", {}
 
 
-def infobox_fields(wikitext: str) -> dict[str, str]:
-    """Read the first product infobox, including inline and multiline parameters."""
-    return _infobox(wikitext)[1]
-
-
 def _field(fields: dict[str, str], names: tuple[str, ...]) -> str:
     folded = {key.casefold(): value for key, value in fields.items()}
     for name in names:

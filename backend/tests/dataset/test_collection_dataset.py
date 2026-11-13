@@ -1,14 +1,12 @@
 """The corpus survives publication errors and roundtrips through linked exports."""
 
 import json
-import sys
 from concurrent.futures import ThreadPoolExecutor
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import pytest
 
-from app.cli import export_dataset
 from app.dataset import dataset
 
 
@@ -190,37 +188,6 @@ def test_xlsx_six_sheets_exact_data_no_formula_injection_and_long_values(tmp_pat
     workbook = openpyxl.load_workbook(output, read_only=True)
     assert workbook.sheetnames == list(counts)
     assert list(workbook["products"].values)[1][4] == rec["model"]
-
-
-def test_cli_exports_filters_status_and_prevents_accidental_overwrite(
-    tmp_path, monkeypatch, capsys
-):
-    capture()
-    capture(rec=record("9800X3D"))
-    path = tmp_path / "data.jsonl"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "export_dataset",
-            "--owner",
-            "alice",
-            "--output",
-            str(path),
-            "--product-id",
-            "cpu:amd:9700X",
-        ],
-    )
-    export_dataset.main()
-    assert json.loads(capsys.readouterr().out)["counts"]["products"] == 1
-    assert {json.loads(line)["product_id"] for line in path.read_text().splitlines()} == {
-        "cpu:amd:9700X"
-    }
-    with pytest.raises(SystemExit):
-        export_dataset.main()
-    monkeypatch.setattr(sys, "argv", ["export_dataset", "--owner", "alice"])
-    export_dataset.main()
-    assert json.loads(capsys.readouterr().out)["products"] == 2
 
 
 def test_late_previous_submission_cannot_reset_current_photo_backfill():

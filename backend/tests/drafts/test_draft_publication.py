@@ -2,10 +2,8 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from types import SimpleNamespace
 
 import pytest
-from mcp.shared.exceptions import NoBackChannelError
 
 import app.drafts.store as draft_store
 import app.storage.db as db
@@ -24,7 +22,7 @@ from tests.support.draft_publication import PRINCIPAL, approved, prepared
 from tests.support.fake_wiki import (
     make_drafts_history_recovery_identifies_original_revision_after_later_edit,
 )
-from tests.support.policy_drafts import _allow_publish, _Ctx, _draft_env, _new_draft, _Wiki
+from tests.support.policy_drafts import _draft_env, _new_draft, _Wiki
 
 
 def test_actual_concurrent_publish_calls_edit_once(monkeypatch):
@@ -160,7 +158,6 @@ def test_unavailable_all_channels_returns_manual_text_not_waiting(monkeypatch):
             draft["draft_id"],
             draft["content_hash"],
             {},
-            ctx=_Ctx(error=NoBackChannelError("elicitation/create")),
         )
     )
     assert (
@@ -173,19 +170,6 @@ def test_unavailable_all_channels_returns_manual_text_not_waiting(monkeypatch):
     )
 
 
-def test_native_timeout_is_not_user_rejection(monkeypatch):
-    _, draft = prepared(monkeypatch)
-    response = asyncio.run(
-        publication.publish(
-            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=_Ctx(error=TimeoutError())
-        )
-    )
-    assert (
-        response["approval_fallback_reason"] == "approval_timeout"
-        and response["outcome"] == "approval_required"
-    )
-
-
 def test_permission_error_does_not_become_approval_failure(monkeypatch):
     from app.integrations.mediawiki.errors import WikiPermissionError
 
@@ -195,15 +179,14 @@ def test_permission_error_does_not_become_approval_failure(monkeypatch):
         raise WikiPermissionError("denied")
 
     monkeypatch.setattr(drafts, "create_page", denied)
+    approved(draft)
     response = asyncio.run(
-        publication.publish(
-            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=_Ctx(_allow_publish())
-        )
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
     )
     assert response["outcome"] == "permission_denied" and not response["published"]
 
 
-def test_record_hash_change_during_approval_is_blocked(monkeypatch):
+def test_record_hash_change_after_approval_is_blocked(monkeypatch):
     from copy import deepcopy
 
     from tests.support.record_contract import case_record
@@ -233,23 +216,15 @@ def test_record_hash_change_during_approval_is_blocked(monkeypatch):
         },
     )
 
-    class ChangedRecord:
-        async def elicit(self, *args):
-            changed = deepcopy(record)
-            changed["fields"]["volume"]["value"] = 12
-            assert seed_record(
-                "alice",
-                changed,
-                wiki_title=None,
-                wiki_revision_id=None,
-                infobox_hash=None,
-            )["saved"]
-            return _allow_publish()
-
+    approved(draft)
+    # The Record changes after the human approved but before the write.
+    changed = deepcopy(record)
+    changed["fields"]["volume"]["value"] = 12
+    assert seed_record("alice", changed, wiki_title=None, wiki_revision_id=None, infobox_hash=None)[
+        "saved"
+    ]
     response = asyncio.run(
-        publication.publish(
-            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=ChangedRecord()
-        )
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
     )
     assert response["error_code"] == "record_version_conflict" and wiki.saved == []
 
@@ -329,34 +304,6 @@ def test_concurrent_claims_consume_one_approval(monkeypatch):
         publication_store.decide(approval["approval_id"], draft, PRINCIPAL, False)
 
 
-def test_native_rejection_does_not_request_web_approval(monkeypatch):
-    wiki, draft = prepared(monkeypatch)
-    response = SimpleNamespace(action="decline", data=None)
-    result = asyncio.run(
-        publication.publish(
-            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=_Ctx(response)
-        )
-    )
-    assert result["outcome"] == "user_rejected" and "approval_url" not in result
-    assert wiki.saved == []
-
-
-def test_explicit_unsupported_capability_skips_elicitation(monkeypatch):
-    wiki, draft = prepared(monkeypatch)
-    ctx = _Ctx(error=AssertionError("must not invoke elicitation"))
-    ctx.request_context = SimpleNamespace(
-        session=SimpleNamespace(can_send_request=False, client_capabilities=None)
-    )
-    result = asyncio.run(
-        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=ctx)
-    )
-    assert (
-        result["outcome"] == "approval_required"
-        and result["approval_fallback_reason"] == "no_backchannel"
-    )
-    assert wiki.saved == []
-
-
 def test_missing_publication_revision_never_succeeds(monkeypatch):
     wiki, draft = prepared(monkeypatch)
     monkeypatch.setattr(
@@ -364,28 +311,23 @@ def test_missing_publication_revision_never_succeeds(monkeypatch):
         "create_page",
         lambda *a, **kw: PageSnapshot(draft["page_title"], True, None, "t", draft["wikitext"], "u"),
     )
+    approved(draft)
     result = asyncio.run(
-        publication.publish(
-            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=_Ctx(_allow_publish())
-        )
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
     )
     assert result["published"] is False
     assert draft_rows.get_publication(draft["draft_id"]) is None
     assert wiki.saved == []
 
 
-def test_revision_changes_while_waiting_for_consent_block_write(monkeypatch):
+def test_revision_change_after_approval_blocks_write(monkeypatch):
     wiki, draft = prepared(monkeypatch)
 
-    class ChangedCtx:
-        async def elicit(self, *args):
-            wiki.page = PageSnapshot(draft["page_title"], True, 99, "t", "other", "u")
-            return _allow_publish()
-
+    approved(draft)
+    # Someone edits the page after the approval and before the write.
+    wiki.page = PageSnapshot(draft["page_title"], True, 99, "t", "other", "u")
     result = asyncio.run(
-        publication.publish(
-            PRINCIPAL, draft["draft_id"], draft["content_hash"], {}, ctx=ChangedCtx()
-        )
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
     )
     assert result["outcome"] == "stale_draft" and wiki.saved == []
 
@@ -528,7 +470,7 @@ def test_web_csrf_and_own_only_reads(monkeypatch, user_client, admin_client):
     assert admin_client.get(f"/api/mcp-drafts/{draft['draft_id']}").status_code == 404
 
 
-def test_no_backchannel_keeps_draft_retryable_and_offers_web_approval(monkeypatch):
+def test_unapproved_draft_stays_retryable_and_offers_web_approval(monkeypatch):
     wiki = _Wiki(PageSnapshot("FormD T1 V2.1", False, None, None, "", "u"))
     _draft_env(monkeypatch, wiki)
     draft = _new_draft()
@@ -536,7 +478,6 @@ def test_no_backchannel_keeps_draft_retryable_and_offers_web_approval(monkeypatc
         publish_draft(
             draft_id=draft["draft_id"],
             content_hash=draft["content_hash"],
-            ctx=_Ctx(error=NoBackChannelError("elicitation/create")),
         )
     )
     assert result["outcome"] == "approval_required"

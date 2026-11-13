@@ -27,10 +27,6 @@ def is_template_allowed(name: str) -> bool:
     return not normalized or normalized.casefold() not in _BLOCKED_KEYS
 
 
-def blocked_template_message(name: str) -> str:
-    return f"'{normalize_template_name(name)}' 틀은 AI Extension에서 사용할 수 없습니다."
-
-
 def _split_params_by_required(td: dict) -> tuple[list[str], list[str]]:
     params = td.get("params") or {}
     order = td.get("param_order") or list(params)

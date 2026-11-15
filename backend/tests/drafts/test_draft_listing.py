@@ -113,14 +113,14 @@ def test_date_only_upper_bound_includes_entire_day_but_timestamps_stay_inclusive
 def test_listing_uses_owner_sort_index_and_does_not_read_wikitext(monkeypatch, sort):
     from contextlib import contextmanager
 
-    from app.storage import catalog, pipeline
+    from app.storage import catalog, db
 
     prepared(monkeypatch)
     statements = []
 
     @contextmanager
     def traced():
-        with pipeline.connect() as conn:
+        with db.connect() as conn:
             conn.set_trace_callback(statements.append)
             yield conn
 
@@ -129,7 +129,7 @@ def test_listing_uses_owner_sort_index_and_does_not_read_wikitext(monkeypatch, s
     draft_listing.list_drafts(PRINCIPAL, {}, sort=sort)
     query = next(sql for sql in statements if "SELECT d.draft_id,d.owner" in sql)
     assert "wikitext" not in query and "d.*" not in query
-    with pipeline.connect() as conn:
+    with db.connect() as conn:
         plan = [row["detail"] for row in conn.execute("EXPLAIN QUERY PLAN " + query)]
     assert any("SEARCH d USING INDEX draft_owner_" in detail for detail in plan)
     assert not any("TEMP B-TREE" in detail or "SCAN d " in detail for detail in plan)

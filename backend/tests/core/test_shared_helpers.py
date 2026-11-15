@@ -13,7 +13,7 @@ from app.core.hashing import canonical_json, digest, spaced_digest
 from app.core.http import client_ip, client_ip_from, csrf_key, liveness, readiness_response
 from app.core.jsonutil import clamp, loads
 from app.core.titles import template_key, title_key
-from app.storage import db, pipeline
+from app.storage import db
 from app.wikitext.infobox import find_template, infobox_params
 
 
@@ -78,7 +78,7 @@ def test_readonly_variants_keep_timeouts_query_only_and_missing_file_behavior(
 ):
     target = tmp_path / "nested" / "data.sqlite3"
     monkeypatch.setattr(db.settings, "PLUGIN_DB_PATH", str(target))
-    for reader in [db.read_connection, pipeline.read_connection]:
+    for reader in [db.read_connection, db.query_only_connection]:
         with reader() as conn:
             assert conn is None
     assert not target.parent.exists()
@@ -88,7 +88,7 @@ def test_readonly_variants_keep_timeouts_query_only_and_missing_file_behavior(
         conn.commit()
     for reader, timeout, query_only in [
         (db.read_connection, 5000, 0),
-        (pipeline.read_connection, 10000, 1),
+        (db.query_only_connection, 10000, 1),
     ]:
         with reader() as conn:
             assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == timeout

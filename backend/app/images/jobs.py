@@ -8,7 +8,7 @@ from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
 from app.core.timeutil import now as _now
 from app.products import identity_aliases
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from app.storage.schema import initialize_group
 
 
@@ -97,7 +97,7 @@ def job_id_for(account_id, wiki_id, owner, key):
     return "imgjob_" + _digest([account_id, wiki_id, owner, key])[:32]
 
 
-def _insert_job(
+def insert_job_row(
     conn, *, account_id, wiki_id, owner, key, product_id, title, page_id, review, created_at
 ):
     jid = job_id_for(account_id, wiki_id, owner, key)
@@ -136,7 +136,7 @@ def _insert_job(
     return jid
 
 
-def _job(conn, job_id):
+def fetch_job_row(conn, job_id):
     row = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
     if not row:
         raise AppError("image_job_not_found")
@@ -189,13 +189,13 @@ def selection_for_hash(job_id):
     if not row or row["match_status"] != "verified" or row["rights_status"] != "verified":
         return {
             "filename": "",
-            "evidence_digest": _image_views._selection_digest(row) if row else "",
+            "evidence_digest": _image_views.selection_digest(row) if row else "",
         }
     if not row["wiki_filename"] or row["file_status"] not in {"verified", "ready"}:
-        return {"filename": "", "evidence_digest": _image_views._selection_digest(row)}
+        return {"filename": "", "evidence_digest": _image_views.selection_digest(row)}
     return {
         "filename": row["wiki_filename"],
-        "evidence_digest": _image_views._selection_digest(row),
+        "evidence_digest": _image_views.selection_digest(row),
     }
 
 
@@ -210,10 +210,10 @@ def record_intent(principal, prepared, submission_id, candidate):
             if row and row["match_status"] == "verified" and row["rights_status"] == "verified":
                 image = {
                     "filename": row["wiki_filename"],
-                    "evidence_digest": _image_views._selection_digest(row),
+                    "evidence_digest": _image_views.selection_digest(row),
                 }
             elif row:
-                image = {"filename": "", "evidence_digest": _image_views._selection_digest(row)}
+                image = {"filename": "", "evidence_digest": _image_views.selection_digest(row)}
         append_event(
             conn,
             source_ref=f"intent:{submission_id}",
@@ -237,7 +237,7 @@ def note_direct(owner, title, filename, reports, *, account_id="", wiki_id=""):
     review = 0 if account_id and wiki_id else 1
     with connect() as conn:
         ensure(conn)
-        jid = _insert_job(
+        jid = insert_job_row(
             conn,
             account_id=account_id,
             wiki_id=wiki_id,

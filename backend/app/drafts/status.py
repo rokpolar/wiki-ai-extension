@@ -76,7 +76,7 @@ def status(owner, product_id="", wiki_title="", wiki_cookies=None, *, principal=
                 and title_key(record["wiki_title"]).casefold() != title.casefold()
             ):
                 raise AppError("product_title_conflict")
-            record["record_hash"] = legacy_records._stored_hash(record)
+            record["record_hash"] = legacy_records.stored_record_hash(record)
             record["record"] = json.loads(record.pop("record_json"))
             title = title or title_key(record["wiki_title"] or "")
         if ids:

@@ -3,7 +3,7 @@
 import json
 
 from app.storage.db import connect
-from app.storage.legacy import _stored_hash
+from app.storage.legacy import stored_record_hash
 
 
 def get_product_record(product_id: str, owner: str) -> dict | None:
@@ -14,7 +14,7 @@ def get_product_record(product_id: str, owner: str) -> dict | None:
     if not found:
         return None
     row = dict(found)
-    row["record_hash"] = _stored_hash(row)
+    row["record_hash"] = stored_record_hash(row)
     row["record"] = json.loads(row.pop("record_json"))
     return row
 

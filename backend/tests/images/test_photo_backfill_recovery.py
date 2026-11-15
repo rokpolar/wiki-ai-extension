@@ -11,10 +11,10 @@ import app.images.jobs as photo_jobs
 import app.images.judgment as photo_judgment
 import app.images.upload as photo_upload
 import app.images.views as photo_views
-import app.storage.pipeline as photo_pipeline
+import app.storage.db as photo_pipeline
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.photo_acquisition import VERIFIED
 from tests.support.photo_backfill_defects import TEXT, _item, _manifest, _page
@@ -257,17 +257,17 @@ def test_lease_reclaim_fences_the_previous_holder(monkeypatch):
     item = manifest["items"][0]
     clock = [1000.0]
     patch_photo_dependency(monkeypatch, "_now", lambda: clock[0])
-    first = photo_backfill_manifest._claim_apply(item, manifest["manifest_hash"], "page:7", None)
+    first = photo_backfill_manifest.claim_apply(item, manifest["manifest_hash"], "page:7", None)
     assert first
     # A different manifest cannot bypass the document lease.
-    assert photo_backfill_manifest._claim_apply(item, "another-manifest", "page:7", None) is None
+    assert photo_backfill_manifest.claim_apply(item, "another-manifest", "page:7", None) is None
     clock[0] += photo_backfill_manifest._APPLY_LEASE_SEC + 1
-    second = photo_backfill_manifest._claim_apply(item, manifest["manifest_hash"], "page:7", None)
+    second = photo_backfill_manifest.claim_apply(item, manifest["manifest_hash"], "page:7", None)
     assert second and first != second
     context = photo_backfill_manifest._APPLY_LEASE.set(first)
     try:
         with pytest.raises(ValueError, match="photo_apply_lease_lost"):
-            photo_backfill_manifest._assert_apply_lease()
+            photo_backfill_manifest.assert_apply_lease()
         with pytest.raises(ValueError, match="photo_apply_lease_lost"):
             photo_backfill_apply._remember(manifest["manifest_hash"], "page:7", "held", {})
     finally:
@@ -341,7 +341,7 @@ def test_default_uploader_recovers_actual_name_and_repairs_provenance(monkeypatc
         lambda url: {"url": url, "status": 200, "text": VERIFIED["html"]},
     )
     with connect() as conn:
-        job_id = photo_jobs._insert_job(
+        job_id = photo_jobs.insert_job_row(
             conn,
             account_id=PRINCIPAL.account_id,
             wiki_id=PRINCIPAL.wiki_id,

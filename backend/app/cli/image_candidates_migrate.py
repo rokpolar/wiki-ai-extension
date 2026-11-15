@@ -8,13 +8,12 @@ from pathlib import Path
 
 from app.core.errors import AppError
 from app.images.backfill_view import review_legacy_image_candidates
-from app.storage.db import open_sqlite
-from app.storage.pipeline import read_connection
+from app.storage.db import open_sqlite, query_only_connection
 
 
 def backup_database(path):
     target = Path(path)
-    with read_connection() as source:
+    with query_only_connection() as source:
         if source is None:
             raise AppError("image_database_missing")
         # Never overwrite an earlier backup.

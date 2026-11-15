@@ -7,7 +7,7 @@ from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
 from app.core.principal import DraftPrincipal
 from app.core.timeutil import now as _now
-from app.storage.pipeline import connect, read_connection
+from app.storage.db import connect, query_only_connection
 
 STAGES = ("wiki_file", "official_page", "official_media", "commons_external")
 
@@ -16,7 +16,7 @@ def empty_stages():
     return {name: {"performed": False, "limited": False, "queries": []} for name in STAGES}
 
 
-def _search_progress(stages, complete):
+def search_progress(stages, complete):
     """Distinguish a never-started search from incomplete exploration."""
     if complete:
         return "complete"
@@ -29,7 +29,7 @@ def _search_progress(stages, complete):
     return "not_started"
 
 
-def _latest_queries(stage):
+def latest_queries(stage):
     """The newest attempt per requested URL; an older failure stops counting once retried."""
     latest = {}
     for query in stage.get("queries") or []:
@@ -46,21 +46,21 @@ def _query_failure(query):
     return f"http_{status}" if status == 429 or status >= 500 else ""
 
 
-def _stage_done(stage):
+def stage_done(stage):
     if not stage.get("performed") or stage.get("limited"):
         return False
-    return not any(_query_failure(query) for query in _latest_queries(stage).values())
+    return not any(_query_failure(query) for query in latest_queries(stage).values())
 
 
 def _stage_failures(stage):
     return [
         {"url": url, "reason": reason}
-        for url, query in _latest_queries(stage).items()
+        for url, query in latest_queries(stage).items()
         if (reason := _query_failure(query))
     ]
 
 
-def _search_view(stages, complete):
+def search_view(stages, complete):
     stages = stages if isinstance(stages, dict) else {}
     pending = []
     urls = []
@@ -70,7 +70,7 @@ def _search_view(stages, complete):
         stage = stages.get(name) if isinstance(stages.get(name), dict) else {}
         if stage.get("limited"):
             limited = True
-        if not _stage_done(stage):
+        if not stage_done(stage):
             pending.append(name)
         if failed := _stage_failures(stage):
             failures[name] = failed
@@ -79,7 +79,7 @@ def _search_view(stages, complete):
                 urls.append(str(query["url"]))
     return {
         "complete": bool(complete),
-        "progress": _search_progress(stages, bool(complete)),
+        "progress": search_progress(stages, bool(complete)),
         "stages": stages,
         "pending_stages": pending,
         "stage_failures": failures,
@@ -88,7 +88,7 @@ def _search_view(stages, complete):
     }
 
 
-def _public(row):
+def public_view(row):
     selected = _loads(row["selected_json"], {})
     lock = _loads(row["lock_json"], {})
     stages = _loads(row["stages_json"], {})
@@ -96,7 +96,7 @@ def _public(row):
     reason = (
         ""
         if row["failure_reason"] == "search_not_performed"
-        and _search_progress(stages, row["search_complete"]) != "not_started"
+        and search_progress(stages, row["search_complete"]) != "not_started"
         else row["failure_reason"]
     )
     return {
@@ -110,7 +110,7 @@ def _public(row):
         "target_key": row["target_key"],
         "base_revision_id": row["base_revision_id"],
         "result_revision_id": row["result_revision_id"],
-        "search": _search_view(stages, row["search_complete"]),
+        "search": search_view(stages, row["search_complete"]),
         "candidates": list(selected.get("candidates") or []),
         "selected": selected.get("selected"),
         "wiki_filename": row["wiki_filename"],
@@ -129,11 +129,11 @@ def _public(row):
         "locked": bool(lock.get("until") and lock["until"] > _now()),
         "migration_review": bool(row["migration_review"]),
         "merged_into": row["merged_into"],
-        "evidence_digest": _selection_digest(row),
+        "evidence_digest": selection_digest(row),
     }
 
 
-def _selection_digest(row):
+def selection_digest(row):
     selected = _loads(row["selected_json"], {}).get("selected") or {}
     return _digest(
         {
@@ -146,7 +146,7 @@ def _selection_digest(row):
     )
 
 
-def _table_names(conn):
+def table_names(conn):
     return {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
 
@@ -165,20 +165,20 @@ def overlay(owner, rows):
         "upload_status",
         "reflect_status",
     )
-    with read_connection() as conn:
+    with query_only_connection() as conn:
         jobs = (
             conn.execute("SELECT * FROM image_jobs WHERE owner=?", (owner,)).fetchall()
-            if conn is not None and "image_jobs" in _table_names(conn)
+            if conn is not None and "image_jobs" in table_names(conn)
             else []
         )
     by_product = {row["product_id"]: row for row in jobs if row["product_id"]}
     enriched = []
     for row in rows:
         if job := by_product.get(row["product_id"]):
-            extra = _public(job)
+            extra = public_view(job)
         else:
             extra = {
-                "search": _search_view(empty_stages(), False),
+                "search": search_view(empty_stages(), False),
                 "candidates": [],
                 "failure_reason": row.get("reason") or "search_not_performed",
                 "match_status": "needs_review",
@@ -216,7 +216,7 @@ def assessment(job, *, approved=False):
 def public_job(job_id):
     with connect() as conn:
         _image_jobs.ensure(conn)
-        job = _public(_image_jobs._job(conn, job_id))
+        job = public_view(_image_jobs.fetch_job_row(conn, job_id))
     principal = DraftPrincipal(job["owner"], job["wiki_id"], 0, job["account_id"])
     approved = bool(_image_authority.current_review(principal, job.get("selected") or {}))
     history = _image_runtime.run_history(principal, job_id)

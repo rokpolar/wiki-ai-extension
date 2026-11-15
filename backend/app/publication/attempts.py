@@ -199,7 +199,7 @@ def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) 
                     "SELECT * FROM product_records WHERE product_id=? AND owner=?",
                     (bound["product_id"], draft["owner"]),
                 ).fetchone()
-                if record and legacy_records._stored_hash(record) == bound["record_hash"]:
+                if record and legacy_records.stored_record_hash(record) == bound["record_hash"]:
                     from app.products.linking import current_infobox
                     from app.products.record import infobox_hash, normalize_record
 

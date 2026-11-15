@@ -8,8 +8,7 @@ import uuid
 
 import app.images.candidates_store as candidate_store
 from app.core.errors import AppError
-from app.storage.db import transaction
-from app.storage.pipeline import connect, read_connection
+from app.storage.db import connect, query_only_connection, transaction
 from app.storage.schema import initialize_group
 
 REVIEWED_EVIDENCE = "Administrator reviewed evidence: "
@@ -166,7 +165,7 @@ def _has_authority_events(conn):
 
 def current_review(principal, candidate):
     if not candidate.get("candidate_id") and candidate.get("sha256"):
-        with read_connection() as conn:
+        with query_only_connection() as conn:
             if not _has_authority_events(conn):
                 return None
             ids = [
@@ -186,7 +185,7 @@ def current_review(principal, candidate):
             if review:
                 return review
         return None
-    with read_connection() as conn:
+    with query_only_connection() as conn:
         if not _has_authority_events(conn):
             return None
         row = conn.execute(

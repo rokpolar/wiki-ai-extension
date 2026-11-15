@@ -18,7 +18,7 @@ def product_record_hash(
     )
 
 
-def _stored_hash(row):
+def stored_record_hash(row):
     return product_record_hash(
         json.loads(row["record_json"]),
         row["wiki_title"],
@@ -33,7 +33,7 @@ def _remember_record(conn, row):
         (
             row["owner"],
             row["product_id"],
-            _stored_hash(row),
+            stored_record_hash(row),
             json.dumps(dict(row), ensure_ascii=False),
             row["updated_at"],
         ),
@@ -68,7 +68,7 @@ def remember(conn, draft_id, owner, bound, revision_id, *, settled_hash=None):
             "SELECT * FROM product_records WHERE owner=? AND product_id=?", (owner, product_id)
         ).fetchone()
         if current:
-            current_hash = _stored_hash(current)
+            current_hash = stored_record_hash(current)
             if current_hash == record_hash:
                 settled_hash = current_hash
             elif current["wiki_revision_id"] == revision_id:

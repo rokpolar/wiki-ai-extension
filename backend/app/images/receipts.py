@@ -9,8 +9,7 @@ import app.images.candidates_store as candidate_store
 from app.core.errors import AppError
 from app.core.hashing import sha256_text
 from app.integrations.mediawiki.uploads import PROVENANCE_ERRORS
-from app.storage.db import transaction
-from app.storage.pipeline import connect
+from app.storage.db import connect, transaction
 from app.storage.schema import initialize_group
 
 logger = logging.getLogger(__name__)

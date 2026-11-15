@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from app.storage.pipeline import connect
+from app.storage.db import connect
 
 _SORT_INDEXES = {
     "d.updated_at": "draft_owner_updated",

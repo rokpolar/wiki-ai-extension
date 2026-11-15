@@ -3,6 +3,7 @@
 import difflib
 import re
 from copy import deepcopy
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -16,6 +17,7 @@ from app.core.hashing import content_hash
 from app.core.timeutil import utc_date
 from app.core.titles import same_title
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
+from app.images.photo_field import reflect_empty_photo
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.policy.validate import validate_draft
@@ -23,12 +25,14 @@ from app.products import page_identity
 from app.products.dimensions import axis_problem
 from app.products.format_contract import rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
+from app.products.linking import current_infobox
 from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.normalize import canonical_product_id, identity_key
 from app.products.projection import PARAMETER, infobox_projection, load_projection
 from app.products.record import CORE_FIELDS, normalize_record
 from app.products.schema import CATEGORIES, SOURCE_KINDS
 from app.products.values import ValueProblem, render
+from app.products.wiki_record import read
 from app.wikitext.infobox import params_of
 
 NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
@@ -365,9 +369,6 @@ def _retained_metadata(node, category, identity, sources, conflicts, baseline):
     """Hidden metadata (aliases, sources, conflicts) the edit must keep, and whether the
     candidate's own projection still describes the same product.
     """
-    from types import SimpleNamespace
-
-    from app.products.wiki_record import read
 
     proposed = read(SimpleNamespace(wikitext=str(node), revision_id=None), {"category": category})
     retained = baseline or {}
@@ -840,8 +841,6 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
 
 
 def _resolve_title(title, record, snapshot, before, category, owner, decision):
-    from app.products.linking import current_infobox
-
     params = current_infobox(str(before), CATEGORIES[category]["template"])
     spec = load_projection(params.get(PARAMETER), {})
     stored = record_store.get_product_record(record["product_id"], owner) if owner else None
@@ -1008,7 +1007,6 @@ def _general_conflicts(conflicts, evidence, errors, questions):
 
 def _baseline_for(snapshot, code, before, node, category, old_box, errors):
     """The current wiki Record to compare against, or None when it cannot be trusted."""
-    from app.products.wiki_record import read
 
     old_node, old_category = old_box
     # Caller identity must not overwrite the evidence used to detect an ID conflict.
@@ -1186,8 +1184,6 @@ def validate(
     title_decision="",
     edit_policy="preserve",
 ):
-    from app.images.photo_field import reflect_empty_photo
-
     mainspace(snapshot, title)
     text = reflect_empty_photo(text or "", image_selection)
     code = mwparserfromhell.parse(text)

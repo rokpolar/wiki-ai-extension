@@ -28,7 +28,7 @@ from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server import context as tools
 from app.mcp_server.main import mcp
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.image_samples import png
 from tests.support.fake_wiki import make_support_image_upload_e2e_mockwiki
 from tests.support.mcp_tools import tool_definition
@@ -113,7 +113,7 @@ def setup_image_pipeline(monkeypatch):
 
     monkeypatch.setattr(WikiApi, "get", query)
     with connect() as conn:
-        jid = photo_jobs._insert_job(
+        jid = photo_jobs.insert_job_row(
             conn,
             account_id=P.account_id,
             wiki_id=P.wiki_id,
@@ -169,7 +169,7 @@ def setup_image_pipeline(monkeypatch):
         observed = photo_judgment.parse_html_observation(
             original["html"], SOURCE, {"model_number": "U-750"}
         )
-        photo_judgment._validate_observation(observed, images.fetch_external_image)
+        photo_judgment.validate_observation(observed, images.fetch_external_image)
         observed.update(filename=name, candidate_id=row["candidate_id"], product_id=PRODUCT)
 
         def reader(*args):

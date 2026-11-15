@@ -13,8 +13,7 @@ import app.images.views as photo_views
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.hashing import sha256_text
-from app.storage.db import transaction
-from app.storage.pipeline import connect, read_connection
+from app.storage.db import connect, query_only_connection, transaction
 from app.storage.schema import initialize_group
 
 ACTIVE_LEASE = ContextVar("active_image_job_lease", default=None)
@@ -104,13 +103,13 @@ def state_view(job, *, approved=False):
 
 def begin(job_id):
     from app.core.jsonutil import loads as _loads
-    from app.images.jobs import _job, append_event
+    from app.images.jobs import append_event, fetch_job_row
 
     now, token = time.time(), secrets.token_hex(24)
     run_id = "imgrun_" + secrets.token_hex(16)
     with connect() as conn:
         with transaction(conn):
-            row = _job(conn, job_id)
+            row = fetch_job_row(conn, job_id)
             lock = _loads(row["lock_json"], {})
             if lock.get("until", 0) > now:
                 raise AppError("image_job_already_running")
@@ -151,7 +150,7 @@ def assert_active_lease():
     if lease is None:
         return
     job_id, token = lease
-    with read_connection() as conn:
+    with query_only_connection() as conn:
         row = conn.execute("SELECT lock_json FROM image_jobs WHERE job_id=?", (job_id,)).fetchone()
     lock = json.loads(row[0]) if row else {}
     if lock.get("token_hash") != sha256_text(token) or lock.get("until", 0) <= time.time():
@@ -160,12 +159,12 @@ def assert_active_lease():
 
 def finish(job_id, run_id, token, result=None, error=""):
     from app.core.jsonutil import loads as _loads
-    from app.images.jobs import _job
+    from app.images.jobs import fetch_job_row
 
     now = time.time()
     with connect() as conn:
         with transaction(conn):
-            row = _job(conn, job_id)
+            row = fetch_job_row(conn, job_id)
             lock = _loads(row["lock_json"], {})
             if lock.get("token_hash") != sha256_text(token):
                 raise AppError("image_job_lease_lost")
@@ -196,7 +195,7 @@ def finish(job_id, run_id, token, result=None, error=""):
 
 
 def run_history(principal, job_id):
-    with read_connection() as conn:
+    with query_only_connection() as conn:
         if (
             conn is None
             or not conn.execute(

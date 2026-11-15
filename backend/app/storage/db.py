@@ -25,6 +25,11 @@ def read_connection(path=None, *, timeout=5, query_only=False):
         yield conn
 
 
+def query_only_connection():
+    """Read-only connection that waits up to 10 seconds and refuses writes."""
+    return read_connection(timeout=10, query_only=True)
+
+
 def open_sqlite(
     path,
     *,
@@ -73,7 +78,7 @@ def connect():
                 try:
                     if lock_file:
                         fcntl.flock(lock_file, fcntl.LOCK_EX)
-                    from app.storage.pipeline import initialize
+                    from app.storage.schema import initialize
 
                     initialize(conn)
                     if key:

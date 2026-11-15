@@ -139,19 +139,19 @@ def stage(*queries, limited=False):
 
 def test_temporary_failure_keeps_the_stage_open():
     current = stage(query("u", result="source_unavailable"))
-    assert photo_views._stage_done(current) is False
+    assert photo_views.stage_done(current) is False
     assert photo_views._stage_failures(current) == [{"url": "u", "reason": "source_unavailable"}]
-    assert photo_views._stage_done(stage(query("u", status=503))) is False
+    assert photo_views.stage_done(stage(query("u", status=503))) is False
 
 
 @pytest.mark.parametrize("status", [404, 410, 200])
 def test_final_answers_finish_the_stage(status):
-    assert photo_views._stage_done(stage(query("u", status=status))) is True
+    assert photo_views.stage_done(stage(query("u", status=status))) is True
 
 
 def test_later_success_clears_an_old_failure():
     current = stage(query("u", result="source_unavailable"), query("u", status=200))
-    assert photo_views._stage_done(current) is True
+    assert photo_views.stage_done(current) is True
 
 
 def test_redirected_source_matches_its_requested_url():
@@ -177,15 +177,15 @@ def test_unvalidated_candidates_keep_the_limit():
 
 
 def test_old_rows_without_new_fields_still_read():
-    assert photo_views._stage_done({"performed": True, "limited": False, "queries": []}) is True
-    assert photo_views._stage_done({}) is False
+    assert photo_views.stage_done({"performed": True, "limited": False, "queries": []}) is True
+    assert photo_views.stage_done({}) is False
 
 
 def test_view_reports_pending_stage_and_reason():
     stages = photo_views.empty_stages()
     stages["wiki_file"]["performed"] = True
     stages["official_page"].update(stage(query("u", status=502)))
-    view = photo_views._search_view(stages, False)
+    view = photo_views.search_view(stages, False)
     assert "official_page" in view["pending_stages"]
     assert view["stage_failures"] == {"official_page": [{"url": "u", "reason": "http_502"}]}
 
@@ -233,7 +233,7 @@ def test_stored_default_reason_is_not_shown_after_a_search(wiki, search):  # noq
 def job_row(key, *, page_id=None, candidates=(), filename=""):
     with db.connect() as conn:
         photo_jobs.ensure(conn)
-        job_id = photo_jobs._insert_job(
+        job_id = photo_jobs.insert_job_row(
             conn,
             account_id="a",
             wiki_id="w",

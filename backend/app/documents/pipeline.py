@@ -2,6 +2,7 @@
 
 import json
 import time
+from types import SimpleNamespace
 
 import anyio
 import mwclient.errors
@@ -20,9 +21,13 @@ from app.core.hashing import content_hash
 from app.core.timeutil import utc_date
 from app.core.titles import same_title, title_key
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
+from app.dataset.photo_outcomes import record_published_result
 from app.documents import candidates
 from app.documents import store as ledger
+from app.drafts import management as draft_management
 from app.drafts import publish as publication
+from app.drafts import service as drafts
+from app.images.jobs import record_intent, selection_for_hash
 from app.integrations.mediawiki.errors import (
     WikiApiError,
     WikiPermissionError,
@@ -218,7 +223,6 @@ def validate(
             current_revision_id=snapshot.revision_id,
             next_action="Read current article and prepare with a new run_key; retain the same task context.",
         )
-    from app.images.jobs import selection_for_hash
 
     image_selection = (
         selection_for_hash(prepared.get("image_job_id"))
@@ -497,10 +501,6 @@ def _published(prepared, row, candidate, snapshot, *, already=False):
         ),
     )
     try:
-        from types import SimpleNamespace
-
-        from app.dataset.photo_outcomes import record_published_result
-
         record_published_result(
             SimpleNamespace(
                 username=prepared["owner"],
@@ -532,9 +532,6 @@ def _reconcile(prepared, row, candidate, attempt, cookies):
 
 
 def _save_explicit_draft(principal, cookies, prepared, row, candidate, sources):
-    from app.drafts import management as draft_management
-    from app.drafts import service as drafts
-
     draft = draft_store.save_draft(
         dict(
             owner=principal.username,
@@ -667,7 +664,6 @@ async def submit(
         if attempt:
             return dict(result, outcome="uncertain", error_code="previous_submission_unresolved")
         return await run_sync(ledger.finish, row, result, "needs_revision")
-    from app.images.jobs import record_intent
 
     await run_sync(record_intent, principal, prepared, row["submission_id"], candidate)
     if mode == "draft":

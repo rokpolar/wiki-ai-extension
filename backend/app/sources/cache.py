@@ -14,8 +14,7 @@ from urllib.parse import urlsplit
 
 from app.core.config import settings
 from app.integrations.http import FetchError, FetchResult, fetch
-from app.storage.db import transaction
-from app.storage.pipeline import connect
+from app.storage.db import connect, transaction
 from app.storage.schema import initialize_group
 
 _initialized = set()

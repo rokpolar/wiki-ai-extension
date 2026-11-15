@@ -17,7 +17,7 @@ from app.dataset import dataset
 from app.documents import pipeline
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.photo_acquisition import (
     CPU,

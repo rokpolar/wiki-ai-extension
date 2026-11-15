@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import app.images.backfill_view as photo_backfill_view
 from app.core.errors import AppError
+from app.dataset import dataset
 from app.mcp_server import context
 
 
@@ -15,7 +16,6 @@ def register_tools(mcp):
         Owner scoped. At most 20 explicit product IDs. Research remains available when
         publication failed; captured research is not a claim of factual verification.
         """
-        from app.dataset import dataset
 
         session = context._session()
         if not 1 <= len(product_ids) <= 20:
@@ -35,7 +35,6 @@ def register_tools(mcp):
         articles, and explicitly mark unbound legacy rows for migration review.
         A pending image job is never proof of reusable image rights.
         """
-        from app.dataset import dataset
 
         session = context._session()
         if not 1 <= limit <= 100 or offset < 0:

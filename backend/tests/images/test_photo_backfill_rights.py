@@ -3,7 +3,7 @@
 import app.images.backfill_apply as photo_backfill_apply
 import app.images.candidates_store as candidate_store
 import app.images.judgment as photo_judgment
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.photo_acquisition import VERIFIED
 from tests.support.photo_backfill_defects import _candidate, _item, _manifest, _page

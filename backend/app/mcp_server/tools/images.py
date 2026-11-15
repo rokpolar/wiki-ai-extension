@@ -140,7 +140,7 @@ async def _upload_candidate(candidate_id, page_title):
             file_validation_json=json.dumps(validation),
         )
         return {"candidate_id": candidate_id, **check}
-    from app.images.upload import _proven_file, default_file_lookup, default_uploader
+    from app.images.upload import default_file_lookup, default_uploader, proven_file
 
     def upload():
         from app.images.authority import validate_use
@@ -165,7 +165,7 @@ async def _upload_candidate(candidate_id, page_title):
     recovery = default_uploader(session, title)
 
     def verify(name, sha):
-        proven = _proven_file(default_file_lookup, name, sha)
+        proven = proven_file(default_file_lookup, name, sha)
         if not proven or proven.get("transient"):
             return None
         return {"filename": proven["filename"]}

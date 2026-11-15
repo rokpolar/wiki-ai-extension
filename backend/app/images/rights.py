@@ -13,10 +13,10 @@ from bs4 import BeautifulSoup
 from app.images.extract import (
     _SRCSET_ATTRS,
     _URL_ATTRS,
-    _accept_url,
     _in_footer,
     _is_chrome,
     _srcset_urls,
+    accept_url,
 )
 from app.integrations.http import FetchError, build_public_session, fetch
 
@@ -203,7 +203,7 @@ def _image_urls(element, source_url: str) -> set:
     values = [element.get(key) for key in (*_URL_ATTRS, "href")]
     for attr in _SRCSET_ATTRS:
         values.extend(_srcset_urls(element.get(attr)))
-    return {url for url in (_accept_url(source_url, value) for value in values) if url}
+    return {url for url in (accept_url(source_url, value) for value in values) if url}
 
 
 def _foreign_images(block, target: str, source_url: str) -> tuple[list, bool]:
@@ -232,7 +232,7 @@ def evaluate_document(record: dict, soup, source_url: str) -> dict:
         return pending
     if _commons_file_page(record.get("source_page_url", "")):
         return _commons_rights(record, source_url, soup)
-    target = _accept_url(source_url, record.get("image_url")) or ""
+    target = accept_url(source_url, record.get("image_url")) or ""
     if not target:
         return pending
     for link in soup.find_all(["a", "img", "source"]):

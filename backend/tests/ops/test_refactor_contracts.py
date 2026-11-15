@@ -19,7 +19,7 @@ from app.mcp_server import context as tools
 from app.publication import approvals as publication_store
 from app.publication import attempts as publication_attempts
 from app.sources import product
-from app.storage import pipeline
+from app.storage import schema as pipeline
 from app.storage.admin_logs import append_admin_log
 from tests import contract_snapshots
 from tests.support.draft_listing import copy_draft

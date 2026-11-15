@@ -16,8 +16,7 @@ from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
 from app.core.timeutil import now as _now
-from app.storage.db import transaction
-from app.storage.pipeline import connect
+from app.storage.db import connect, transaction
 
 _APPLY_LEASE_SEC = 300
 
@@ -130,7 +129,7 @@ def plan_revisions(start, end, *, read_revision, read_latest, now=None):
     return canonical_manifest({"items": items})
 
 
-def _recheck_source(item, identity):
+def recheck_source(item, identity):
     """Fetch the source again. Manifest verdicts are not reused."""
     url = item.get("official_source_url") or item.get("candidate_url") or ""
     if not url:
@@ -145,10 +144,10 @@ def _recheck_source(item, identity):
         fetched.get("text") or "", fetched.get("url") or url, identity
     )
     checked = []
-    for observed in _image_judgment._prioritize_extracted(observations, identity)[
+    for observed in _image_judgment.prioritize_extracted(observations, identity)[
         : settings.PHOTO_MAX_CANDIDATES
     ]:
-        _image_judgment._validate_observation(observed, _image_acquisition._image_bytes)
+        _image_judgment.validate_observation(observed, _image_acquisition.image_bytes)
         checked.append(observed)
         if (
             observed.get("observed_file_status") == "ready"
@@ -160,7 +159,7 @@ def _recheck_source(item, identity):
     return checked[0] if checked else {}
 
 
-def _report_key(item):
+def report_key(item):
     try:
         return _image_jobs.target_key(
             page_id=item.get("page_id"), title=item.get("page_title") or ""
@@ -174,7 +173,7 @@ def _report_key(item):
         )
 
 
-def _item_evidence(item, stored=None):
+def item_evidence(item, stored=None):
     rows = item.get("stored_candidates") or [] if stored is None else stored
     return _digest(
         {
@@ -197,7 +196,7 @@ def _item_evidence(item, stored=None):
     )
 
 
-def _checkpoint(conn, manifest_hash, key):
+def read_checkpoint(conn, manifest_hash, key):
     return conn.execute(
         "SELECT * FROM photo_apply_checkpoints WHERE manifest_hash=? AND target_key=?",
         (manifest_hash, key),
@@ -214,8 +213,8 @@ _TRANSITIONS = {
 }
 
 
-def _save_checkpoint(conn, manifest_hash, key, state, payload):
-    prior = _checkpoint(conn, manifest_hash, key)
+def save_checkpoint(conn, manifest_hash, key, state, payload):
+    prior = read_checkpoint(conn, manifest_hash, key)
     current = prior["state"] if prior else ""
     if state not in _TRANSITIONS.get(current, set()):
         raise AppError("invalid_photo_transition")
@@ -233,14 +232,14 @@ def _save_checkpoint(conn, manifest_hash, key, state, payload):
     )
 
 
-def _claim_apply(item, manifest_hash, key, expected_prior):
+def claim_apply(item, manifest_hash, key, expected_prior):
     # The lease is scoped to the document, not the manifest: two batches cannot edit it.
     scope = _digest([item.get("account_id") or "", item.get("wiki_id") or "", key])
     token = secrets.token_hex(24)
     with connect() as conn:
         with transaction(conn):
             _image_jobs.ensure(conn)
-            prior = _checkpoint(conn, manifest_hash, key)
+            prior = read_checkpoint(conn, manifest_hash, key)
             if (dict(prior) if prior else None) != (
                 dict(expected_prior) if expected_prior else None
             ):
@@ -256,7 +255,7 @@ def _claim_apply(item, manifest_hash, key, expected_prior):
     return (scope, token) if claimed else None
 
 
-def _renew_apply(conn, scope, token):
+def renew_apply(conn, scope, token):
     changed = conn.execute(
         "UPDATE photo_apply_leases SET expires_at=? WHERE scope=? AND token=? AND expires_at>?",
         (_now() + _APPLY_LEASE_SEC, scope, token, _now()),
@@ -265,8 +264,8 @@ def _renew_apply(conn, scope, token):
         raise AppError("photo_apply_lease_lost")
 
 
-def _assert_apply_lease():
+def assert_apply_lease():
     lease = _APPLY_LEASE.get()
     if lease:
         with connect() as conn:
-            _renew_apply(conn, *lease)
+            renew_apply(conn, *lease)

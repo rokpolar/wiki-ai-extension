@@ -17,7 +17,7 @@ import app.images.views as photo_views
 from app.core.config import settings
 from app.images import candidates as images
 from app.integrations.http import FetchError, FetchResult
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.image_samples import gif, png
 from tests.support.photo_dependencies import patch_photo_dependency
 from tests.support.photo_quality_pipeline import CASES, GOOD, job, licensed_image, run_html
@@ -337,7 +337,7 @@ def test_same_photo_across_models_is_reviewed_without_cross_account_disclosure(m
         image_fetcher=lambda url: (b"image", {"status": "validated", "sha256": "c" * 64}),
     )
     with connect() as conn:
-        second = photo_jobs._insert_job(
+        second = photo_jobs.insert_job_row(
             conn,
             account_id="a",
             wiki_id="w",

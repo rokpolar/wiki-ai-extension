@@ -12,7 +12,8 @@ import pytest
 
 import app.storage.db as db
 from app.core.config import settings
-from app.storage import migrations, pipeline
+from app.storage import migrations
+from app.storage import schema as pipeline
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "pre_retirement.sql.fixture"
 

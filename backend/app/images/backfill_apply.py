@@ -21,15 +21,14 @@ from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.uploads import (
     PROVENANCE_ERRORS,
 )
-from app.storage.db import transaction
-from app.storage.pipeline import connect, read_connection
+from app.storage.db import connect, query_only_connection, transaction
 
 
 def _pulse_apply(lease, stopped):
     while not stopped.wait(min(30, _image_backfill_manifest._APPLY_LEASE_SEC / 3)):
         try:
             with connect() as conn:
-                _image_backfill_manifest._renew_apply(conn, *lease)
+                _image_backfill_manifest.renew_apply(conn, *lease)
         except Exception:
             # Every subsequent write checks the token again and fails closed.
             return
@@ -102,10 +101,10 @@ def _remember(manifest_hash, key, state, payload):
             _image_jobs.ensure(conn)
             lease = _image_backfill_manifest._APPLY_LEASE.get()
             if lease:
-                _image_backfill_manifest._renew_apply(conn, *lease)
-                prior = _image_backfill_manifest._checkpoint(conn, manifest_hash, key)
+                _image_backfill_manifest.renew_apply(conn, *lease)
+                prior = _image_backfill_manifest.read_checkpoint(conn, manifest_hash, key)
                 payload = {**(_loads(prior["result_json"], {}) if prior else {}), **payload}
-            _image_backfill_manifest._save_checkpoint(conn, manifest_hash, key, state, payload)
+            _image_backfill_manifest.save_checkpoint(conn, manifest_hash, key, state, payload)
 
 
 def _finish(manifest_hash, key, state, payload, **public):
@@ -134,12 +133,12 @@ def _recover_completed(latest, item, prior, observed, file_lookup, renderer):
     elif (
         observed.get("filename")
         and observed.get("sha256")
-        and _image_upload._same_filename(observed.get("filename"), current)
+        and _image_upload.same_filename(observed.get("filename"), current)
     ):
         intended, sha = observed["filename"], observed["sha256"]
-    if not intended or not _image_upload._same_filename(current, intended):
+    if not intended or not _image_upload.same_filename(current, intended):
         return None
-    proven = _image_upload._proven_file(file_lookup, current, sha)
+    proven = _image_upload.proven_file(file_lookup, current, sha)
     if not proven or proven.get("transient"):
         return proven
     rendered = renderer(latest.get("wikitext") or "") or ""
@@ -167,7 +166,7 @@ def _conflict(exc):
 def _prior_payload(manifest_hash, key):
     with connect() as conn:
         _image_jobs.ensure(conn)
-        row = _image_backfill_manifest._checkpoint(conn, manifest_hash, key)
+        row = _image_backfill_manifest.read_checkpoint(conn, manifest_hash, key)
     if not row:
         return None
     payload = _loads(row["result_json"], {})
@@ -355,10 +354,10 @@ def _choose_candidate(item, latest, stored, *, manifest_hash, key, evidence, upl
     if not observed.get("image_url") and (
         item.get("official_source_url") or item.get("candidate_url")
     ):
-        observed = _image_backfill_manifest._recheck_source(item, identity) or observed
+        observed = _image_backfill_manifest.recheck_source(item, identity) or observed
     scoped = [row for row in stored if row.get("wiki_scoped") and row.get("source_page_url")]
     if not observed.get("sha256") and scoped:
-        refreshed = _image_backfill_manifest._recheck_source(
+        refreshed = _image_backfill_manifest.recheck_source(
             {
                 "official_source_url": scoped[0].get("source_page_url") or "",
                 "candidate_url": scoped[0].get("image_url") or "",
@@ -427,7 +426,7 @@ def _choose_candidate(item, latest, stored, *, manifest_hash, key, evidence, upl
                 state,
                 {
                     "evidence": evidence,
-                    "next_retry_at": _image_acquisition._schedule(reason, 1, _now()),
+                    "next_retry_at": _image_acquisition.retry_schedule(reason, 1, _now()),
                 },
                 hold_reason=reason,
             )
@@ -480,7 +479,7 @@ def _obtain_file(
     receipt_name = (prior or {}).get("filename") or ""
     receipt_sha = (prior or {}).get("sha256") or ""
     if receipt_name and receipt_sha == candidate["sha256"]:
-        proven = _image_upload._proven_file(file_lookup, receipt_name, receipt_sha)
+        proven = _image_upload.proven_file(file_lookup, receipt_name, receipt_sha)
         if proven and proven.get("transient"):
             raise _Stop(
                 _finish(
@@ -520,7 +519,7 @@ def _obtain_file(
         if intent:
             # An interrupted remote write must be reconciled, never blindly repeated.
             recover = getattr(uploader, "recover", None)
-            _image_backfill_manifest._assert_apply_lease()
+            _image_backfill_manifest.assert_apply_lease()
             if intent.get("sha256") != candidate["sha256"]:
                 raise _Stop(
                     _finish(
@@ -569,7 +568,7 @@ def _obtain_file(
                     stage="uploading",
                 ),
             )
-            _image_backfill_manifest._assert_apply_lease()
+            _image_backfill_manifest.assert_apply_lease()
             try:
                 uploaded = uploader(candidate)
             except PermissionError as exc:
@@ -603,7 +602,7 @@ def _obtain_file(
                     stage="uploaded",
                 ),
             )
-    proven = _image_upload._proven_file(file_lookup, filename, candidate["sha256"])
+    proven = _image_upload.proven_file(file_lookup, filename, candidate["sha256"])
     if filename and (not proven or proven.get("transient")):
         raise _Stop(
             _finish(
@@ -692,7 +691,7 @@ def _reflect(
         ),
     )
     try:
-        _image_backfill_manifest._assert_apply_lease()
+        _image_backfill_manifest.assert_apply_lease()
         if authorize:
             authorize(candidate)
         saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
@@ -723,7 +722,7 @@ def _reflect(
                 manifest_hash, key, "held", {"evidence": evidence}, hold_reason="reinvestigate"
             )
         current = _image_photo_field.photo_value(latest.get("wikitext") or "")
-        if current and not _image_upload._same_filename(current, filename):
+        if current and not _image_upload.same_filename(current, filename):
             file_lookup(current)
             if current:
                 return _finish(
@@ -754,14 +753,14 @@ def _reflect(
                     {"evidence": evidence},
                     hold_reason="article_body_not_preserved",
                 )
-            _image_backfill_manifest._assert_apply_lease()
+            _image_backfill_manifest.assert_apply_lease()
             try:
                 if authorize:
                     authorize(candidate)
             except PermissionError as exc:
                 return _blocked_use(manifest_hash, key, evidence, exc)
             saved = writer(latest["page_title"], edited["wikitext"], latest["revision_id"])
-    proven = _image_upload._proven_file(file_lookup, filename, candidate["sha256"])
+    proven = _image_upload.proven_file(file_lookup, filename, candidate["sha256"])
     confirmed = (
         filename
         and _image_photo_field.photo_value(saved.get("wikitext") or "").replace("_", " ")
@@ -812,7 +811,7 @@ def _apply_one(item, *, key, manifest_hash, reader, writer, file_lookup, rendere
         item.get("account_id") or "",
         item.get("wiki_id") or "",
     )
-    evidence = _image_backfill_manifest._item_evidence(item, stored)
+    evidence = _image_backfill_manifest.item_evidence(item, stored)
     prior = _prior_payload(manifest_hash, key)
     latest = reader(item.get("page_id"), item.get("page_title"))
     run = dict(manifest_hash=manifest_hash, key=key, evidence=evidence)
@@ -855,7 +854,7 @@ def _stored_identity(principal, candidate):
     """Identity from the server's own job row. Nothing the caller supplied is consulted."""
     scope = (principal.username, principal.account_id, principal.wiki_id)
     job_id = candidate.get("acquisition_job_id")
-    with read_connection() as conn:
+    with query_only_connection() as conn:
         if conn is None:
             return None
         row = conn.execute(
@@ -891,7 +890,7 @@ def _recheck_observed(candidate, identity):
     if status not in (None, 200):
         return {**unavailable, "http_status": status}
     page = fetched.get("url") or url
-    target = _image_extract._accept_url(page, candidate.get("image_url"))
+    target = _image_extract.accept_url(page, candidate.get("image_url"))
     observed = next(
         (
             item
@@ -963,8 +962,8 @@ def _coverage(manifest_hash, items):
     with connect() as conn:
         _image_jobs.ensure(conn)
         for item in items:
-            key = _image_backfill_manifest._report_key(item)
-            prior = _image_backfill_manifest._checkpoint(conn, manifest_hash, key)
+            key = _image_backfill_manifest.report_key(item)
+            prior = _image_backfill_manifest.read_checkpoint(conn, manifest_hash, key)
             saved = _loads(prior["result_json"], {}) if prior else {}
             rows.append(
                 {
@@ -1004,10 +1003,10 @@ def apply_manifest(
         if processed >= batch:
             break
         item = _bound_item(raw, execution)
-        key = _image_backfill_manifest._report_key(item)
+        key = _image_backfill_manifest.report_key(item)
         with connect() as conn:
             _image_jobs.ensure(conn)
-            prior = _image_backfill_manifest._checkpoint(conn, expected, key)
+            prior = _image_backfill_manifest.read_checkpoint(conn, expected, key)
         if item.get("_context_mismatch"):
             saved = _loads(prior["result_json"], {}) if prior else {}
             if (
@@ -1021,14 +1020,14 @@ def apply_manifest(
                     expected,
                     key,
                     "held",
-                    {"evidence": _image_backfill_manifest._item_evidence(item, [])},
+                    {"evidence": _image_backfill_manifest.item_evidence(item, [])},
                     hold_reason="account_context_mismatch",
                 )
             )
             processed += 1
             continue
         if key.startswith("unidentified:"):
-            evidence = _image_backfill_manifest._item_evidence(item, [])
+            evidence = _image_backfill_manifest.item_evidence(item, [])
             saved = _loads(prior["result_json"], {}) if prior else {}
             if prior and prior["state"] == "held" and saved.get("evidence") == evidence:
                 continue
@@ -1052,13 +1051,13 @@ def apply_manifest(
             item.get("account_id") or "",
             item.get("wiki_id") or "",
         )
-        evidence = _image_backfill_manifest._item_evidence(item, stored)
+        evidence = _image_backfill_manifest.item_evidence(item, stored)
         saved = _loads(prior["result_json"], {}) if prior else {}
         if prior and prior["state"] in {"held", "failed"} and saved.get("evidence") == evidence:
             continue
         if prior and prior["state"] == "retryable" and (saved.get("next_retry_at") or 0) > _now():
             continue
-        lease = _image_backfill_manifest._claim_apply(item, expected, key, prior)
+        lease = _image_backfill_manifest.claim_apply(item, expected, key, prior)
         if not lease:
             results.append({"target_key": key, "skipped": "locked"})
             continue

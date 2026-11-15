@@ -18,7 +18,7 @@ from app.images.runtime import (
     run_history,
     state_view,
 )
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.support.photo_quality_pipeline import job
 
 P = DraftPrincipal("alice", "w", 1, "a")

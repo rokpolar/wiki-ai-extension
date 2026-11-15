@@ -93,7 +93,7 @@ def default_uploader(session, page_title):
     def provenance(intent, name):
         """Check the file's public record, repairing it only under current authority."""
 
-        _image_backfill_manifest._assert_apply_lease()
+        _image_backfill_manifest.assert_apply_lease()
         authorize(intent)
         record = provenance_wikitext(
             intent.get("page_title") or page_title, intent, sha256=intent.get("sha256") or ""
@@ -134,7 +134,7 @@ def default_uploader(session, page_title):
             for image in response.get("query", {}).get("allimages", []):
                 found = True
                 name = image.get("name") or ""
-                proven = _proven_file(default_file_lookup, name, intent.get("sha256"))
+                proven = proven_file(default_file_lookup, name, intent.get("sha256"))
                 if not proven or proven.get("transient"):
                     continue
                 state = provenance(intent, name)
@@ -177,7 +177,7 @@ def default_file_lookup(filename):
     return {"observed_file_status": "unavailable", "filename": filename, "transient": True}
 
 
-def _upload_or_recover(uploader, file_lookup, selected, filename):
+def upload_or_recover(uploader, file_lookup, selected, filename):
     fallback = filename or (selected.get("image_url") or "").split("?", 1)[0].rsplit("/", 1)[-1]
     try:
         uploaded = uploader(selected)
@@ -187,7 +187,7 @@ def _upload_or_recover(uploader, file_lookup, selected, filename):
         recover = getattr(uploader, "recover", None)
         recovered = recover(selected) if recover else None
         name = (recovered or {}).get("filename") or fallback
-        proven = _proven_file(file_lookup, name, selected.get("sha256"))
+        proven = proven_file(file_lookup, name, selected.get("sha256"))
         if proven and proven.get("filename"):
             return proven["filename"], "recovered"
         return filename, "failed"
@@ -195,11 +195,11 @@ def _upload_or_recover(uploader, file_lookup, selected, filename):
     return name, "uploaded" if name else "failed"
 
 
-def _same_filename(left, right):
+def same_filename(left, right):
     return (left or "").replace("_", " ").strip() == (right or "").replace("_", " ").strip()
 
 
-def _proven_file(file_lookup, filename, sha):
+def proven_file(file_lookup, filename, sha):
     """A wiki file is the same image only when its bytes hash matches."""
     if not filename or not sha:
         return None

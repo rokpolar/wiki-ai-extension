@@ -61,14 +61,14 @@ def extract_image_candidates(html, url, identity):
     page_url = url if isinstance(url, str) else ""
     soup = BeautifulSoup(html, "html.parser")
     base_tag = soup.find("base", href=True)
-    base = (_accept_url(page_url, base_tag["href"]) if base_tag else None) or page_url
+    base = (accept_url(page_url, base_tag["href"]) if base_tag else None) or page_url
 
     order = []
     found = {}
     linked = {}
 
     def add(raw, source, node=None, caption_hint=""):
-        resolved = _accept_url(base, raw)
+        resolved = accept_url(base, raw)
         if not resolved:
             return
         slot = found.get(resolved)
@@ -137,7 +137,7 @@ def _anchor_is_image(anchor, raw):
 
 def _explicit_image_link(base, anchor):
     raw = anchor.get("href") or ""
-    resolved = _accept_url(base, raw)
+    resolved = accept_url(base, raw)
     if not resolved or not _likely_image(resolved):
         return False
     text = " ".join(anchor.get_text(" ", strip=True).split()).casefold()
@@ -182,7 +182,7 @@ def _consume_jsonld(script, add, linked):
 
 
 def _remember_link(linked, raw, structured):
-    """Defer canonicalization to _accept_url by storing the raw value temporarily.
+    """Defer canonicalization to accept_url by storing the raw value temporarily.
 
     Caller must pass the unresolved string. Finalization remaps after accept.
     """
@@ -378,7 +378,7 @@ def _links_and_license(scope, node, page_url):
         return links, license_url, license_name
     base = page_url
     for anchor in container.find_all("a", href=True):
-        href = _accept_url(base, anchor.get("href"))
+        href = accept_url(base, anchor.get("href"))
         if href and href not in links:
             links.append(href)
         if href and not license_url and _is_license(href):
@@ -416,9 +416,12 @@ def _direct(structured, caption, identity, ambiguous):
         return True
     if not structured:
         return False
-    compact_number = _compact(target_number)
-    compact_name = _compact(target_name)
-    observed = {_compact(structured.get("model_number")), _compact(structured.get("model"))}
+    compact_number = compact_url_text(target_number)
+    compact_name = compact_url_text(target_name)
+    observed = {
+        compact_url_text(structured.get("model_number")),
+        compact_url_text(structured.get("model")),
+    }
     observed.discard("")
     if compact_number and compact_number in observed:
         return True
@@ -482,7 +485,7 @@ def _name_in(caption, name):
     return _number_in(caption, name)
 
 
-def _compact(value):
+def compact_url_text(value):
     return re.sub(r"[^a-z0-9]+", "", (value or "").casefold())
 
 
@@ -565,7 +568,7 @@ def _likely_image(url):
     return bool(_IMAGE_QUERY.search(urlsplit(url).query))
 
 
-def _accept_url(base, raw):
+def accept_url(base, raw):
     if raw is None:
         return None
     text = str(raw).strip()
@@ -598,7 +601,7 @@ def _accept_url(base, raw):
 def _remap_products(linked, base):
     mapped = {}
     for raw, products in linked.items():
-        resolved = _accept_url(base, raw)
+        resolved = accept_url(base, raw)
         if not resolved:
             continue
         bucket = mapped.setdefault(resolved, [])

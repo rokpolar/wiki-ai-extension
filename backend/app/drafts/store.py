@@ -10,7 +10,7 @@ from app.core.hashing import digest
 from app.products import identity_aliases
 from app.storage.db import connect, transaction
 from app.storage.draft_rows import get_draft
-from app.storage.legacy import _stored_hash
+from app.storage.legacy import stored_record_hash
 from app.storage.requests import _remember_request, _retry, new_id
 
 
@@ -55,7 +55,7 @@ def save_draft(
                         "SELECT * FROM product_records WHERE owner=? AND product_id=?",
                         (owner, product_id),
                     ).fetchone()
-                    if not product or _stored_hash(product) != record_hash:
+                    if not product or stored_record_hash(product) != record_hash:
                         raise AppError("record_version_conflict")
                 old = conn.execute(
                     "SELECT draft_id FROM draft_fingerprints WHERE owner=? AND fingerprint=?",
@@ -152,7 +152,7 @@ def save_completion(draft_id, owner, result):
             if (
                 not link
                 or not current
-                or _stored_hash(current) != result["record_hash"]
+                or stored_record_hash(current) != result["record_hash"]
                 or link["record_hash"] != result["record_hash"]
             ):
                 raise AppError("record_version_conflict")

@@ -18,8 +18,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from app.core.errors import AppError
 from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest
-from app.storage.db import transaction
-from app.storage.pipeline import connect, read_connection
+from app.storage.db import connect, query_only_connection, transaction
 from app.storage.schema import initialize_group
 
 
@@ -320,7 +319,7 @@ def repair_photo_backfill(owner, *, dry_run=False):
 def photo_backfill(owner, *, limit=100, offset=0, status="pending"):
     if status not in {"pending", "complete"}:
         raise AppError("invalid_backfill_status")
-    with read_connection() as conn:
+    with query_only_connection() as conn:
         if (
             conn is None
             or not conn.execute(

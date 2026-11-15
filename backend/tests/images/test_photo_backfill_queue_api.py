@@ -9,7 +9,7 @@ import app.images.jobs as photo_jobs
 import app.images.views as photo_views
 from app.dataset import dataset
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.photo_dependencies import patch_photo_dependency
 
@@ -19,7 +19,7 @@ def test_image_jobs_are_visible_without_dataset_snapshot():
         dataset._initialize(conn)
         photo_jobs.ensure(conn)
         for number in range(72):
-            photo_jobs._insert_job(
+            photo_jobs.insert_job_row(
                 conn,
                 account_id="account-a",
                 wiki_id="wiki-a",
@@ -31,7 +31,7 @@ def test_image_jobs_are_visible_without_dataset_snapshot():
                 review=0,
                 created_at=float(number + 1),
             )
-        photo_jobs._insert_job(
+        photo_jobs.insert_job_row(
             conn,
             account_id="account-b",
             wiki_id="wiki-b",
@@ -93,7 +93,7 @@ def test_old_backfill_remains_migration_review_and_job_prevents_duplicate():
                 2.0,
             ),
         )
-        photo_jobs._insert_job(
+        photo_jobs.insert_job_row(
             conn,
             account_id="account-a",
             wiki_id="wiki-a",
@@ -137,13 +137,13 @@ def test_legacy_projection_bound_to_other_wiki_is_hidden():
 
 
 def test_partial_search_is_distinct_from_unperformed_search():
-    assert photo_views._search_progress(photo_views.empty_stages(), False) == "not_started"
+    assert photo_views.search_progress(photo_views.empty_stages(), False) == "not_started"
     stages = photo_views.empty_stages()
     stages["official_page"]["performed"] = True
     stages["official_page"]["queries"].append({"url": "https://maker.example/sp750", "at": 1})
-    assert photo_views._search_progress(stages, False) == "partial"
-    assert photo_views._search_progress(stages, True) == "complete"
-    view = photo_views._search_view(stages, False)
+    assert photo_views.search_progress(stages, False) == "partial"
+    assert photo_views.search_progress(stages, True) == "complete"
+    view = photo_views.search_view(stages, False)
     assert view["executed_urls"] == ["https://maker.example/sp750"]
     assert "wiki_file" in view["pending_stages"]
     assert "official_page" not in view["pending_stages"]
@@ -193,7 +193,7 @@ def test_reflected_photo_is_not_listed_as_unfinished():
     with connect() as conn:
         dataset._initialize(conn)
         photo_jobs.ensure(conn)
-        job_id = photo_jobs._insert_job(
+        job_id = photo_jobs.insert_job_row(
             conn,
             account_id="account-a",
             wiki_id="wiki-a",
@@ -218,7 +218,7 @@ def test_legacy_candidate_review_is_idempotent_and_does_not_assign_a_wiki():
     with connect() as conn:
         dataset._initialize(conn)
         photo_jobs.ensure(conn)
-        job_id = photo_jobs._insert_job(
+        job_id = photo_jobs.insert_job_row(
             conn,
             account_id="account-a",
             wiki_id="wiki-a",
@@ -366,7 +366,7 @@ def test_legacy_candidate_review_is_idempotent_and_does_not_assign_a_wiki():
 def test_fetched_official_page_is_partial_until_every_stage_finishes():
     with connect() as conn:
         photo_jobs.ensure(conn)
-        job_id = photo_jobs._insert_job(
+        job_id = photo_jobs.insert_job_row(
             conn,
             account_id="account-a",
             wiki_id="wiki-a",
@@ -399,7 +399,7 @@ def test_completed_job_must_suppress_its_pending_legacy_projection():
     with connect() as c:
         dataset._initialize(c)
         photo_jobs.ensure(c)
-        jid = photo_jobs._insert_job(
+        jid = photo_jobs.insert_job_row(
             c,
             account_id="a",
             wiki_id="w",
@@ -481,7 +481,7 @@ def test_queue_must_not_expose_foreign_candidate_inside_owned_job():
 def test_link_report_must_refresh_previously_unbound_candidate():
     with connect() as c:
         photo_jobs.ensure(c)
-        jid = photo_jobs._insert_job(
+        jid = photo_jobs.insert_job_row(
             c,
             account_id="a",
             wiki_id="w",
@@ -617,7 +617,7 @@ def test_read_filters_foreign_snapshots_already_stored_in_job():
 def test_completed_product_does_not_hide_a_different_document():
     with connect() as conn:
         dataset._initialize(conn)
-        jid = photo_jobs._insert_job(
+        jid = photo_jobs.insert_job_row(
             conn,
             account_id="a",
             wiki_id="w",
@@ -660,8 +660,6 @@ def test_read_connection_enforces_query_only_and_does_not_initialize(monkeypatch
 
     import pytest
 
-    from app.storage.pipeline import read_connection
-
     with connect() as conn:
         dataset._initialize(conn)
 
@@ -670,7 +668,9 @@ def test_read_connection_enforces_query_only_and_does_not_initialize(monkeypatch
 
     monkeypatch.setattr(dataset, "_initialize", initialize_would_write)
     patch_photo_dependency(monkeypatch, "ensure", initialize_would_write)
-    with read_connection() as conn:
+    from app.storage.db import query_only_connection
+
+    with query_only_connection() as conn:
         assert conn.execute("PRAGMA query_only").fetchone()[0] == 1
         with pytest.raises(sqlite3.OperationalError, match="readonly"):
             conn.execute("CREATE TABLE forbidden_write (id INTEGER)")
@@ -681,7 +681,7 @@ def test_read_connection_enforces_query_only_and_does_not_initialize(monkeypatch
 def test_newer_observed_absence_is_not_hidden_by_old_completion():
     with connect() as conn:
         dataset._initialize(conn)
-        jid = photo_jobs._insert_job(
+        jid = photo_jobs.insert_job_row(
             conn,
             account_id="a",
             wiki_id="w",

@@ -51,7 +51,7 @@ def test_legacy_raw_record_survives_additive_migration():
     with db.connect() as conn:
         conn.execute("DELETE FROM pipeline_migrations")
         conn.execute("DELETE FROM product_record_history")
-        from app.storage.pipeline import initialize
+        from app.storage.schema import initialize
 
         initialize(conn)
     stored = record_store.get_product_record("legacy", "alice")

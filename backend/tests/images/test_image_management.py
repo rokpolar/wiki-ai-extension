@@ -10,7 +10,7 @@ from app.core.principal import DraftPrincipal
 from app.images.management import job_detail, list_jobs, pipeline_metrics
 from app.images.sources import ADAPTERS
 from app.images.sources import source_candidates as extract_image_candidates
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.support.photo_quality_pipeline import job, licensed_image
 
 P = DraftPrincipal("alice", "w", 1, "a")
@@ -63,7 +63,7 @@ def test_read_only_missing_database_is_not_created(tmp_path, monkeypatch):
 def test_72_jobs_paginate_without_leaking_other_accounts():
     with connect() as conn:
         for n in range(72):
-            photo_jobs._insert_job(
+            photo_jobs.insert_job_row(
                 conn,
                 account_id="a",
                 wiki_id="w",
@@ -75,7 +75,7 @@ def test_72_jobs_paginate_without_leaking_other_accounts():
                 review=0,
                 created_at=1,
             )
-        photo_jobs._insert_job(
+        photo_jobs.insert_job_row(
             conn,
             account_id="other",
             wiki_id="w",

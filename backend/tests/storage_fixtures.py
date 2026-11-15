@@ -47,7 +47,7 @@ def seed_record(
     return {
         "saved": True,
         "product_id": record["product_id"],
-        "record_hash": legacy_records._stored_hash(saved),
+        "record_hash": legacy_records.stored_record_hash(saved),
         "wiki_revision_id": wiki_revision_id,
     }
 

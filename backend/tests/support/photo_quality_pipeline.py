@@ -6,7 +6,7 @@ from pathlib import Path
 import app.images.acquisition as photo_acquisition
 import app.images.jobs as photo_jobs
 from app.images import candidates as images
-from app.storage.pipeline import connect
+from app.storage.db import connect
 
 CASES = json.loads(
     (Path(__file__).parents[1] / "fixtures/photo_acquisition/observed_defects.json").read_text()
@@ -19,7 +19,7 @@ GOOD = "https://cdn.example/exact.png"
 def job(identity=None):
     identity = identity or {"model": "Unit 750", "model_number": "U-750"}
     with connect() as conn:
-        jid = photo_jobs._insert_job(
+        jid = photo_jobs.insert_job_row(
             conn,
             account_id="a",
             wiki_id="w",

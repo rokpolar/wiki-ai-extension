@@ -10,8 +10,7 @@ import argparse
 import json
 
 from app.images.jobs import append_event, ensure
-from app.storage.db import transaction
-from app.storage.pipeline import connect
+from app.storage.db import connect, transaction
 
 
 def _has_candidates(row):

@@ -20,3 +20,10 @@ layers =
     app.integrations
     app.storage
     app.core : app.schemas : app.celery_app
+
+[importlinter:contract:audit-independence]
+name = Live wiki audit and offline quality ledger stay independent
+type = independence
+modules =
+    app.audit
+    app.audits

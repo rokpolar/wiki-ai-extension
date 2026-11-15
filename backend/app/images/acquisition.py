@@ -24,7 +24,7 @@ from app.core.timeutil import now as _now
 from app.integrations.http import FetchError, build_public_session, fetch
 from app.products import identity_aliases
 from app.products.normalize import canonical_product_id
-from app.storage.pipeline import connect
+from app.storage.db import connect
 
 
 def _refresh_limited(stage):
@@ -32,7 +32,7 @@ def _refresh_limited(stage):
     stage["limited"] = any(
         query.get("result") == "budget_limited"
         or (query.get("candidate_count") or 0) > (query.get("validated_count") or 0)
-        for query in _image_views._latest_queries(stage).values()
+        for query in _image_views.latest_queries(stage).values()
     )
 
 
@@ -53,7 +53,7 @@ def _search_complete(stages, *, external_required):
         return False
     if not external_required:
         return False
-    return all(_image_views._stage_done(stages[name]) for name in _image_views.STAGES[1:])
+    return all(_image_views.stage_done(stages[name]) for name in _image_views.STAGES[1:])
 
 
 def _failure_for(match, rights, file_status, upload_status, search_complete, selected, stages=None):
@@ -74,12 +74,12 @@ def _failure_for(match, rights, file_status, upload_status, search_complete, sel
         return "source_unavailable"
     if search_complete:
         return "no_candidate_found"
-    if stages is not None and _image_views._search_progress(stages, False) == "partial":
+    if stages is not None and _image_views.search_progress(stages, False) == "partial":
         return ""
     return "search_not_performed"
 
 
-def _schedule(reason, attempts, now):
+def retry_schedule(reason, attempts, now):
     return _image_runtime.retry_policy(reason, attempts, now=now)["next_retry_at"]
 
 
@@ -111,7 +111,7 @@ def open_for_document(principal, snapshot, product):
                 account, wiki, owner, _image_jobs.target_key(title=title)
             )
             old = conn.execute("SELECT * FROM image_jobs WHERE job_id=?", (previous,)).fetchone()
-            jid = _image_jobs._insert_job(
+            jid = _image_jobs.insert_job_row(
                 conn,
                 account_id=account,
                 wiki_id=wiki,
@@ -148,7 +148,7 @@ def open_for_document(principal, snapshot, product):
                     ),
                 )
         else:
-            jid = _image_jobs._insert_job(
+            jid = _image_jobs.insert_job_row(
                 conn,
                 account_id=account,
                 wiki_id=wiki,
@@ -164,7 +164,7 @@ def open_for_document(principal, snapshot, product):
             "UPDATE image_jobs SET base_revision_id=COALESCE(base_revision_id, ?), page_title=? WHERE job_id=?",
             (snapshot.revision_id, title, jid),
         )
-        row = _image_jobs._job(conn, jid)
+        row = _image_jobs.fetch_job_row(conn, jid)
         product_id = product.get("product_id") or ""
         if (
             product_id
@@ -174,7 +174,7 @@ def open_for_document(principal, snapshot, product):
             raise AppError("image_product_identity_conflict")
         if product_id and not row["product_id"]:
             conn.execute("UPDATE image_jobs SET product_id=? WHERE job_id=?", (product_id, jid))
-            row = _image_jobs._job(conn, jid)
+            row = _image_jobs.fetch_job_row(conn, jid)
         selected = _loads(row["selected_json"], {"candidates": []})
         selected["identity"] = _image_judgment.identity_from(product, title)
         if product.get("manufacturer"):
@@ -469,7 +469,7 @@ def prepare_probe(job_id, snapshot, product, *, file_lookup=None, budget=None):
     official = bool(isinstance(product, dict) and product.get("official_source_url"))
     with connect() as conn:
         _image_jobs.ensure(conn)
-        row = _image_jobs._job(conn, job_id)
+        row = _image_jobs.fetch_job_row(conn, job_id)
         stages = _loads(row["stages_json"], _image_views.empty_stages())
         filename = _image_photo_field.photo_value(snapshot.wikitext or "")
         if not budget.allow():
@@ -500,10 +500,10 @@ def prepare_probe(job_id, snapshot, product, *, file_lookup=None, budget=None):
             )
             if filename and observed.get("observed_file_status") == "verified":
                 _save_judgment(
-                    conn, _image_jobs._job(conn, job_id), observed, identity, "wiki_file"
+                    conn, _image_jobs.fetch_job_row(conn, job_id), observed, identity, "wiki_file"
                 )
         # No official URL: leave external stages unperformed. A time limit is not completion.
-        row = _image_jobs._job(conn, job_id)
+        row = _image_jobs.fetch_job_row(conn, job_id)
         complete = _search_complete(stages, external_required=official)
         reason = _failure_for(
             row["match_status"],
@@ -516,7 +516,7 @@ def prepare_probe(job_id, snapshot, product, *, file_lookup=None, budget=None):
         )
         if not official and not _loads(row["selected_json"], {}).get("selected"):
             complete = False
-            if _image_views._search_progress(stages, False) == "not_started":
+            if _image_views.search_progress(stages, False) == "not_started":
                 reason = "search_not_performed"
         conn.execute(
             """UPDATE image_jobs SET stages_json=?, search_complete=?, failure_reason=?,
@@ -525,7 +525,7 @@ def prepare_probe(job_id, snapshot, product, *, file_lookup=None, budget=None):
                 _json(stages),
                 int(complete),
                 reason,
-                _schedule(reason, row["attempts"], _now()),
+                retry_schedule(reason, row["attempts"], _now()),
                 _now(),
                 job_id,
             ),
@@ -567,7 +567,7 @@ def _reconcile_intent(uploader, pending, selected):
         return None
 
 
-def _image_bytes(url):
+def image_bytes(url):
     return _image_candidates.fetch_external_image(url)
 
 
@@ -619,11 +619,11 @@ def _acquire(
     image_fetcher=None,
 ):
     file_lookup = file_lookup or _image_upload.default_file_lookup
-    image_fetcher = image_fetcher or _image_bytes
+    image_fetcher = image_fetcher or image_bytes
     sources = sources or []
     with connect() as conn:
         _image_jobs.ensure(conn)
-        row = _image_jobs._job(conn, job_id)
+        row = _image_jobs.fetch_job_row(conn, job_id)
         stages = _loads(row["stages_json"], _image_views.empty_stages())
         downloaded = 0
         budget = Budget(settings.PHOTO_ACQUIRE_MAX_REQUESTS, settings.PHOTO_ACQUIRE_TIMEOUT_SEC)
@@ -681,7 +681,7 @@ def _acquire(
                 if fetched.get("status") in (None, 200)
                 else []
             )
-            observations = _image_judgment._prioritize_extracted(observations, identity)
+            observations = _image_judgment.prioritize_extracted(observations, identity)
             remaining = max(0, settings.PHOTO_MAX_CANDIDATES - downloaded)
             if len(observations) > remaining:
                 stages[kind]["limited"] = True
@@ -701,9 +701,11 @@ def _acquire(
                     stages[kind]["limited"] = True
                     break
                 observed["source_kind"] = kind
-                _image_judgment._validate_observation(observed, image_fetcher)
+                _image_judgment.validate_observation(observed, image_fetcher)
                 downloaded += 1
-                _save_judgment(conn, _image_jobs._job(conn, job_id), observed, identity, kind)
+                _save_judgment(
+                    conn, _image_jobs.fetch_job_row(conn, job_id), observed, identity, kind
+                )
                 query["validated_count"] += 1
                 _commit_progress(conn, job_id, stages)
             stages[kind]["performed"] = True
@@ -720,7 +722,7 @@ def _acquire(
                 payload={"url": fetched.get("url") or source["url"], "stage": kind},
             )
             _commit_progress(conn, job_id, stages)
-        row = _image_jobs._job(conn, job_id)
+        row = _image_jobs.fetch_job_row(conn, job_id)
         selected = _loads(row["selected_json"], {}).get("selected")
         upload_status = row["upload_status"]
         filename = row["wiki_filename"]
@@ -739,7 +741,7 @@ def _acquire(
                 data = _loads(row["selected_json"], {})
                 pending = data.get("upload_intent")
                 proven = (
-                    _image_upload._proven_file(file_lookup, filename, selected.get("sha256"))
+                    _image_upload.proven_file(file_lookup, filename, selected.get("sha256"))
                     if filename
                     else None
                 )
@@ -755,7 +757,7 @@ def _acquire(
                         upload_status = "blocked"
                     else:
                         recovered_name = (recovered or {}).get("filename") or ""
-                        proven = _image_upload._proven_file(
+                        proven = _image_upload.proven_file(
                             file_lookup, recovered_name, selected.get("sha256")
                         )
                         filename = (
@@ -769,7 +771,7 @@ def _acquire(
                         (_json(data), job_id),
                     )
                     conn.commit()
-                    filename, upload_status = _image_upload._upload_or_recover(
+                    filename, upload_status = _image_upload.upload_or_recover(
                         uploader, file_lookup, selected, filename
                     )
                 conn.execute(
@@ -778,7 +780,7 @@ def _acquire(
                 )
                 conn.commit()
             proven = (
-                _image_upload._proven_file(file_lookup, filename, selected.get("sha256"))
+                _image_upload.proven_file(file_lookup, filename, selected.get("sha256"))
                 if selected and filename
                 else None
             )
@@ -810,7 +812,7 @@ def _acquire(
                 filename,
                 reason,
                 0,
-                _schedule(reason, row["attempts"], _now()),
+                retry_schedule(reason, row["attempts"], _now()),
                 _now(),
                 job_id,
             ),

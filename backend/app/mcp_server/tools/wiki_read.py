@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.audit import report
+from app.audit.run import audit
 from app.core.errors import AppError
 from app.core.jsonutil import clamp as _clamp
 from app.drafts import automation
@@ -10,9 +12,11 @@ from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
 from app.integrations.mediawiki.fileinfo import read_file_pages, verify_wiki_file
 from app.integrations.mediawiki.revisions import get_page_snapshot
 from app.mcp_server import context
+from app.products.schema import CATEGORIES
 from app.products.search import find_product_pages
 from app.products.templates import list_templates_for_ui
 from app.products.wiki_inputs import allowed_template as _allowed_template
+from app.products.wiki_record import read
 from app.wikitext.patches import section_spans
 from app.wikitext.wikitext import list_templates
 
@@ -86,8 +90,6 @@ def register_tools(mcp):
     @mcp.tool(title="Read current wiki product facts", annotations=context.READ_ONLY)
     def get_wiki_product(page_title: str, category: str) -> dict:
         """Read current infobox/specification facts. Audit Records never override wiki edits."""
-        from app.products.schema import CATEGORIES
-        from app.products.wiki_record import read
 
         if category not in CATEGORIES:
             raise AppError("invalid_category")
@@ -180,8 +182,6 @@ def register_tools(mcp):
         not_checked per check. not_checked means the check could not run, not that
         the page is fine. Findings are evidence for review, never approval to edit.
         """
-        from app.audit import report
-        from app.audit.run import audit
 
         context._session()
         count = _clamp(limit, 1, AUDIT_MAX_PAGES)

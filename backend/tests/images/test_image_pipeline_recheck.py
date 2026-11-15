@@ -24,7 +24,7 @@ from app.integrations.http import FetchResult
 from app.integrations.mediawiki import uploads
 from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiUnavailableError
-from app.storage.pipeline import connect, read_connection
+from app.storage.db import connect, query_only_connection
 from tests.image_samples import png
 from tests.support.image_upload_e2e import (
     ADMIN,
@@ -87,7 +87,7 @@ def recheck(p):
 
 
 def receipt():
-    with read_connection() as conn:
+    with query_only_connection() as conn:
         row = conn.execute("SELECT * FROM image_upload_receipts").fetchone()
     return {**dict(row), "result": json.loads(row["result_json"])}
 

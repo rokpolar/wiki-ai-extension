@@ -13,7 +13,7 @@ from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
 from app.core.timeutil import now as _now
-from app.storage.pipeline import connect, read_connection
+from app.storage.db import connect, query_only_connection
 
 
 def _candidate_disposition(row, jobs, account_id, wiki_id):
@@ -45,12 +45,14 @@ def _candidate_disposition(row, jobs, account_id, wiki_id):
     )
     model = str(identity.get("model_number") or identity.get("model") or "")
     revision = str(identity.get("hardware_revision") or "")
-    if model and _image_extract._compact(model) not in _image_extract._compact(evidence):
+    if model and _image_extract.compact_url_text(model) not in _image_extract.compact_url_text(
+        evidence
+    ):
         return "unresolved", None
     if revision and revision.casefold() not in evidence.casefold():
         found = re.search(r"rev(?:ision)?\s*[a-z0-9.]+", evidence, re.I)
         return ("rejected" if found else "unresolved"), None
-    if model and _image_judgment._conflicts(
+    if model and _image_judgment.judgment_conflicts(
         f"{model} {revision} {identity.get('output') or ''}", evidence
     ):
         return "rejected", None
@@ -111,7 +113,7 @@ def review_legacy_image_candidates(owner, account_id, wiki_id, *, dry_run=False)
     if not owner or not account_id or not wiki_id:
         raise AppError("image_queue_scope_required")
     counts = {"linked": 0, "migration_review": 0, "rejected": 0, "unresolved": 0}
-    with read_connection() if dry_run else connect() as conn:
+    with query_only_connection() if dry_run else connect() as conn:
         if conn is None:
             return {**counts, "total": 0}
         if not dry_run:
@@ -190,8 +192,8 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
     """
     if not account_id or not wiki_id:
         raise AppError("image_queue_scope_required")
-    with read_connection() as conn:
-        tables = _image_views._table_names(conn) if conn is not None else set()
+    with query_only_connection() as conn:
+        tables = _image_views.table_names(conn) if conn is not None else set()
         scoped_jobs = (
             conn.execute(
                 """SELECT * FROM image_jobs
@@ -239,7 +241,7 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
 
     entries = []
     for job in jobs:
-        item = _image_views._public(job)
+        item = _image_views.public_view(job)
 
         # Old jobs can retain snapshots of foreign or unbound candidates. Filter at read
         # time as well as ingestion; a stored wiki_scoped flag is not identity evidence.
@@ -310,7 +312,7 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
                 "detail": {},
                 "job_id": None,
                 "page_title": str(detail.get("page_title") or ""),
-                "search": _image_views._search_view(_image_views.empty_stages(), False),
+                "search": _image_views.search_view(_image_views.empty_stages(), False),
                 "candidates": [],
                 "failure_reason": row["reason"] or "search_not_performed",
                 "match_status": "needs_review",

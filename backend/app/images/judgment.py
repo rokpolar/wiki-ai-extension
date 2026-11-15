@@ -94,7 +94,7 @@ def _power_numbers(text):
     return set(re.findall(r"(?<!\d)(\d{3,4})(?!\d)", text or ""))
 
 
-def _conflicts(left, right):
+def judgment_conflicts(left, right):
     for extractor in (_watts, _tiers, _generations):
         wanted, seen = extractor(left), extractor(right)
         if wanted and seen and wanted != seen:
@@ -134,7 +134,7 @@ def _judge_product_match(identity, observed):
         and not number
         and not observed.get("direct_product_image")
     )
-    if _conflicts(_identity_text(identity), blob):
+    if judgment_conflicts(_identity_text(identity), blob):
         return {
             "match_status": "rejected",
             "failure_reason": "model_mismatch",
@@ -162,7 +162,7 @@ def _judge_product_match(identity, observed):
         number
         and models
         and number not in models
-        and _image_extract._compact(number) not in _image_extract._compact(blob)
+        and _image_extract.compact_url_text(number) not in _image_extract.compact_url_text(blob)
     ):
         return {
             "match_status": "rejected",
@@ -178,8 +178,8 @@ def _judge_product_match(identity, observed):
     target = number or name
     linked = (
         bool(target)
-        and _image_extract._compact(target)
-        and _image_extract._compact(target) in _image_extract._compact(blob)
+        and _image_extract.compact_url_text(target)
+        and _image_extract.compact_url_text(target) in _image_extract.compact_url_text(blob)
     )
     direct = bool(observed.get("direct_product_image")) and linked
     numbered = bool(number) and (models == [number] or (not models and number in caption))
@@ -308,7 +308,7 @@ def parse_html_observation(html, url, identity):
     }
 
 
-def _prioritize_extracted(candidates, identity):
+def prioritize_extracted(candidates, identity):
     # Spend the bounded download budget on product-linked images before UI assets.
     # This order is not a match or rights approval.
     return sorted(
@@ -321,7 +321,7 @@ def _prioritize_extracted(candidates, identity):
     )
 
 
-def _validate_observation(observed, image_fetcher):
+def validate_observation(observed, image_fetcher):
     """Keep byte failures and quality holds distinct from product/rights judgments."""
     content, check = image_fetcher(observed["image_url"])
     observed["file_validation"] = check.get("file_validation") or {}

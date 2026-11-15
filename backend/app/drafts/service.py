@@ -144,7 +144,7 @@ def preview(draft: dict, *, wiki_cookies: dict | None) -> dict:
         "content_hash": draft["content_hash"],
         "current_revision_id": current.revision_id,
         "base_revision_id": draft["base_revision_id"],
-        "stale": _stale_reason(draft, current),
+        "stale": first_stale_reason(draft, current),
         "diff": diff[:20000],
         "validation": draft["validation"],
     }
@@ -177,7 +177,7 @@ def stale_reasons(draft: dict, current) -> list[str]:
     return reasons
 
 
-def _stale_reason(draft: dict, current) -> str | None:
+def first_stale_reason(draft: dict, current) -> str | None:
     reasons = stale_reasons(draft, current)
     return reasons[0] if reasons else None
 

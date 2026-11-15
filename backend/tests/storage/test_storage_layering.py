@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.dataset import dataset
 from app.registration.state import ApprovalState
 from app.sources import cache
-from app.storage import pipeline
+from app.storage import db as pipeline
 
 
 def schema_snapshot(path):

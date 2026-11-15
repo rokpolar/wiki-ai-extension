@@ -97,7 +97,7 @@ def readiness(
             "next_action": "get_wiki_draft",
         }
     base["current_revision_id"] = snapshot.revision_id
-    reason = drafts._stale_reason(draft, snapshot)
+    reason = drafts.first_stale_reason(draft, snapshot)
     if reason:
         return {
             **base,

@@ -18,7 +18,7 @@ from app.integrations.mediawiki import uploads
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server import context as tools
 from app.mcp_server.main import mcp
-from app.storage.pipeline import connect
+from app.storage.db import connect
 from tests.image_samples import png
 from tests.support.mcp_tools import tool_definition
 from tests.support.photo_dependencies import patch_photo_dependency
@@ -74,7 +74,7 @@ def _register(monkeypatch, kwargs=None, source=None, content=None, product_page=
         },
     )
     with connect() as conn:
-        job_id = photo_jobs._insert_job(
+        job_id = photo_jobs.insert_job_row(
             conn,
             account_id="test-account",
             wiki_id="test-wiki",

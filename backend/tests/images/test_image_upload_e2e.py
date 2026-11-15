@@ -379,7 +379,7 @@ def test_operation_views_read_reviews_without_per_candidate_queries(pipeline, mo
     def unexpected():
         raise AssertionError("per-candidate review query")
 
-    monkeypatch.setattr(image_authority, "read_connection", unexpected)
+    monkeypatch.setattr(image_authority, "query_only_connection", unexpected)
     detail = job_detail(P, p.jid)
     assert detail["candidates"][0]["administrator_approved"]
     assert detail["administrator_approved"]

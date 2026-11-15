@@ -2,10 +2,10 @@
 
 from app.core.jsonutil import loads as _loads
 from app.core.timeutil import now as _now
-from app.images.jobs import _job, append_event, ensure
+from app.images.jobs import append_event, ensure, fetch_job_row
 from app.images.photo_field import photo_value
-from app.images.views import _search_progress
-from app.storage.pipeline import connect
+from app.images.views import search_progress
+from app.storage.db import connect
 
 
 def record_published_result(principal, prepared, snapshot, candidate):
@@ -14,7 +14,7 @@ def record_published_result(principal, prepared, snapshot, candidate):
     with connect() as conn:
         ensure(conn)
         if job_id:
-            row = _job(conn, job_id)
+            row = fetch_job_row(conn, job_id)
             verified = (
                 row["match_status"] == "verified"
                 and row["rights_status"] == "verified"
@@ -32,11 +32,11 @@ def record_published_result(principal, prepared, snapshot, candidate):
                     job_id,
                 ),
             )
-            row = _job(conn, job_id)
+            row = fetch_job_row(conn, job_id)
             reason = "" if verified else (row["failure_reason"] or "")
             if not verified and not reason:
                 if (
-                    _search_progress(_loads(row["stages_json"], {}), bool(row["search_complete"]))
+                    search_progress(_loads(row["stages_json"], {}), bool(row["search_complete"]))
                     == "not_started"
                 ):
                     reason = "search_not_performed"

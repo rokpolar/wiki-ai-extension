@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import secrets
 import time
-from typing import Literal
+from typing import Literal, cast
 
 from app.core.async_io import run_sync
 from app.core.config import settings
@@ -262,7 +262,7 @@ async def _publish(
             draft_management.readiness, draft, principal, wiki_cookies, expected_hash
         )
         if not ready["ready"]:
-            return await run_sync(blocked, draft, ready, approval["correlation_id"])
+            return await run_sync(blocked, draft, ready, cast(dict, approval)["correlation_id"])
         try:
             attempt, created = await run_sync(
                 publication_attempts.claim, draft, principal, approval

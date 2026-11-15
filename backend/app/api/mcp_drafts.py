@@ -5,7 +5,7 @@ from __future__ import annotations
 import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -55,7 +55,7 @@ def _write_caller(request: Request, session: dict = Depends(require_approved_ses
     ):
         raise ApiError(403, "CSRF_ORIGIN_DENIED", "같은 SFFWiki 화면에서 작업을 다시 실행하세요.")
     token = request.headers.get("x-csrf-token", "")
-    known = get_redis().get(_csrf_key(request))
+    known = cast(str | bytes | None, get_redis().get(_csrf_key(request)))
     if isinstance(known, bytes):
         known = known.decode()
     if not known or not token or not secrets.compare_digest(token, known):

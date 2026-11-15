@@ -8,6 +8,7 @@ approved attempt.
 from __future__ import annotations
 
 import difflib
+from typing import cast
 
 import app.drafts.store as draft_store
 import app.storage.draft_rows as draft_rows
@@ -206,7 +207,7 @@ def reconcile(
         current = find_published_revision(draft, attempt, wiki_cookies=wiki_cookies)
         if current:
             publication = publication_attempts.confirm(
-                draft, attempt, current.revision_id, "reconciled_after_lost_response"
+                draft, attempt, cast(int, current.revision_id), "reconciled_after_lost_response"
             )
             return {"published": True, "already": True, **publication, "url": current.url}
     return None

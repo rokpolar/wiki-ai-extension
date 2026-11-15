@@ -19,6 +19,9 @@ from app.mcp_server.request_log import RequestLogMiddleware
 from app.mcp_server.tools import register_tools
 from app.services.health import readiness
 
+if not settings.plugin_public_url:
+    raise RuntimeError("PLUGIN_PUBLIC_URL must be set to the public MCP origin")
+
 auth = AuthSettings(
     # Pass a string: constructing AnyHttpUrl first adds a trailing slash to an origin URL,
     # changing the issuer. AuthSettings/OAuthMetadata preserve an empty path in a string,

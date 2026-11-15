@@ -11,6 +11,7 @@ import json
 import secrets
 import time
 from dataclasses import dataclass
+from typing import cast
 
 from fastapi import Cookie, Depends, Response
 
@@ -81,7 +82,7 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
     cache_key = keys.user_groups_cache(username)
     client = get_redis()
     if cached := client.get(cache_key):
-        return json.loads(cached)
+        return json.loads(cast(str, cached))
 
     expired = ApiError(
         401, "WIKI_SESSION_EXPIRED", "위키 로그인이 만료되었습니다. 다시 로그인하세요."
@@ -148,7 +149,7 @@ def get_session(sid: str | None) -> dict | None:
     if not raw:
         return None
     client.expire(keys.session(sid), settings.SESSION_TTL_SEC)
-    return json.loads(raw)
+    return json.loads(cast(str, raw))
 
 
 def delete_session(sid: str) -> None:

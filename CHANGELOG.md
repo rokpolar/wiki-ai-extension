@@ -2,6 +2,12 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — tooling and configuration
+
+- `PLUGIN_PUBLIC_URL` has no production default; the MCP server refuses to start without it. The HTTP user agent and the infobox inventory CLI derive their URLs from settings.
+- mypy covers drafts, policy, audit, audits, api and services in addition to the earlier packages. CI checks every shell script with `bash -n` and ShellCheck errors, and ruff covers all of `scripts/`.
+- The module import check runs each module in its own interpreter in parallel (one test instead of 213).
+
 ## Unreleased — retired code removed
 
 - Draft publication no longer asks for consent inside a tool call; approval always comes from the web workspace. Without one, a draft returns `approval_required` with its web approval link as before.

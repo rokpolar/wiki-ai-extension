@@ -12,7 +12,6 @@ from types import SimpleNamespace
 import pytest
 
 import app.core.hashing as hashing
-import app.core.hashing as photo_hashing
 import app.storage.legacy as legacy_records
 from app.audit import report
 from app.core.config import settings
@@ -32,7 +31,7 @@ CANONICAL = "83eba707fecf8fcefbf849c131d0250379201653f6b8ffc979cb2779bbf3d560"
 
 def test_canonical_json_digests_match_and_stay_fixed():
     assert hashing.digest(VALUE) == CANONICAL
-    assert photo_hashing.digest(VALUE) == CANONICAL
+    assert hashing.digest(VALUE) == CANONICAL
     assert dataset._id("snap", "PSU", VALUE) == "snap_c3b4a0ef3fa5fd973bcf08f19f2f89cc"
     assert (
         legacy_records.product_record_hash(VALUE, "제목", 12, "abc")

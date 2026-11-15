@@ -1,18 +1,16 @@
 """Fail CI if independently bundled producer/consumer contracts diverge."""
 
 import ast
-from copy import deepcopy
 import hashlib
 import json
 import sys
+from copy import deepcopy
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 source = (root / "shared/product_projection.json").read_bytes()
 for relative in ("backend/app/products/product_projection.json",):
-    assert (
-        root / relative
-    ).read_bytes() == source, f"Projection contract differs: {relative}"
+    assert (root / relative).read_bytes() == source, f"Projection contract differs: {relative}"
 
 
 def policy_ast(relative):

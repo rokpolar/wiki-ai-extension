@@ -40,7 +40,19 @@ fail_under = 86.14
 
 [tool.mypy]
 python_version = "3.11"
-files = ["app/core", "app/storage", "app/wikitext", "app/publication", "app/documents"]
+files = [
+    "app/core",
+    "app/storage",
+    "app/wikitext",
+    "app/publication",
+    "app/documents",
+    "app/drafts",
+    "app/policy",
+    "app/audit",
+    "app/audits",
+    "app/api",
+    "app/services",
+]
 follow_imports = "silent"
 ignore_missing_imports = true
 check_untyped_defs = true

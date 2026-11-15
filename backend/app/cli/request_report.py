@@ -19,6 +19,8 @@ _FIELD = r"{}\W+([a-z_]+)"
 _REVISION = re.compile(r"revision_id\W+([1-9][0-9]*)")
 # Historical logs contain retired submissions whose confirmed revisions must still count.
 # This allow-list is log parsing only; it never advertises callable tools.
+# submit_product is retired but still appears in logs older than 0.20.0, whose
+# published revisions this report must keep counting.
 _SETTLED_TOOLS = {"submit_document", "get_document_submission", "submit_product"}
 
 

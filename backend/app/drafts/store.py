@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from typing import cast
 
 from app.core.errors import AppError
 from app.core.hashing import digest
@@ -125,7 +126,7 @@ def save_draft(
                 _remember_request(
                     conn, owner, "draft", idempotency_key, fingerprint, {"draft_id": draft_id}
                 )
-    return {**get_draft(draft_id, owner), "already": already}
+    return {**cast(dict, get_draft(draft_id, owner)), "already": already}
 
 
 def product_drafts(product_id, owner):
@@ -135,7 +136,8 @@ def product_drafts(product_id, owner):
             (product_id, owner),
         ).fetchall()
     return [
-        {**get_draft(row["draft_id"], owner), "record_hash": row["record_hash"]} for row in rows
+        {**cast(dict, get_draft(row["draft_id"], owner)), "record_hash": row["record_hash"]}
+        for row in rows
     ]
 
 

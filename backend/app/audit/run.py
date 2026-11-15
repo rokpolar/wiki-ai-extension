@@ -1,6 +1,7 @@
 """Run the audit over a page set. A page that cannot be read is reported, never passed."""
 
 from collections import defaultdict
+from typing import Any
 
 from app.audit.catalog import GROUPS, SEVERITY_WEIGHT
 from app.audit.checks import (
@@ -125,7 +126,8 @@ def _duplicates(pages):
 
 
 def _audit_page(page, extra):
-    checks, found = {}, {}
+    checks: dict[str, Any] = {}
+    found: dict[str, Any] = {}
     unread = {_OPTIONAL_READS[name]: name for name in page.data["incomplete"]}
     for group in GROUPS:
         if group in unread:
@@ -231,11 +233,11 @@ def audit(titles=None, *, category="", offset=0, limit=None, check_sources=False
     _attach_files(pages)
     if check_sources:
         _attach_links(pages)
-    extra = defaultdict(lambda: defaultdict(list))
+    extra: defaultdict[str, defaultdict[str, list]] = defaultdict(lambda: defaultdict(list))
     for producer in (_shared_sources, _repeated_bodies, _duplicates):
         for page, group, item in producer(pages):
             extra[page.title][group].append(item)
-    issues = []
+    issues: list[dict] = []
     for page in pages:
         checks, found = _audit_page(page, extra[page.title])
         rows.append(_page_row(page, checks, found))

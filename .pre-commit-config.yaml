@@ -5,7 +5,13 @@ repos:
         name: Backend lint, format and import layers
         entry: make lint
         language: system
-        files: ^(backend/.*\.py|backend/\.importlinter|backend/pyproject\.toml|scripts/regenerate-mcp-contracts\.py|Makefile)$
+        files: ^(backend/.*\.py|backend/\.importlinter|backend/pyproject\.toml|scripts/.*\.py|Makefile)$
+        pass_filenames: false
+      - id: backend-typecheck
+        name: Backend type check
+        entry: make typecheck
+        language: system
+        files: ^backend/(app/.*\.py|pyproject\.toml)$
         pass_filenames: false
       - id: backend-contracts
         name: MCP contracts and product projection

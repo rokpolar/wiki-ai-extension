@@ -18,6 +18,7 @@ from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -567,12 +568,14 @@ def replay(root):
     for size in sizes:
         batches.append(rows[offset : offset + size])
         offset += size
-    items, claims = {}, {}
+    items: dict[Any, Any] = {}
+    claims: dict[str, Any] = {}
     for n, products in enumerate(batches, 1):
         batch = f"B{n:03d}"
         claims[batch] = None
         items.update({p["page_id"]: initial_item(p, batch) for p in products})
-    head, results, events = digest(config), {}, []
+    head, events = digest(config), []
+    results: dict[str, Any] = {}
     for n, path in enumerate(sorted((root / "events").glob("*.json")), 1):
         event = read(path)
         if set(event) != {

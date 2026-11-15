@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 from app.core.hashing import digest as core_digest
 
@@ -199,7 +200,7 @@ def build_inventory(repo: Path, *, source_commit: str, generated_at: str) -> dic
         )
     if set(ledger) - {p["page_id"] for p in products}:
         raise ValueError("Historical ledger page absent from the product population")
-    links = {}
+    links: dict[Any, Any] = {}
     for product in products:
         ids = {
             product["embedded_product_id"],

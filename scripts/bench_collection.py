@@ -9,17 +9,13 @@ No network, wiki, model or production database access is performed.
 from __future__ import annotations
 
 import argparse
-import asyncio
 import hashlib
-import socket
-import threading
-from datetime import datetime, timezone
-from importlib.metadata import version
 import json
 import math
 import os
 import platform
 import resource
+import socket
 import sqlite3
 import statistics
 import subprocess
@@ -27,6 +23,8 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
+from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from unittest.mock import patch
 
@@ -51,9 +49,7 @@ def fixture(dataset, total):
                     "category": "cpu",
                     "manufacturer": "Fixture",
                     "model": product_id,
-                    "fields": {
-                        "cores": {"value": index % 32 + 1, "source_ids": ["s1"]}
-                    },
+                    "fields": {"cores": {"value": index % 32 + 1, "source_ids": ["s1"]}},
                     "configurations": [
                         {
                             "name": "stock",
@@ -109,12 +105,8 @@ def fixture(dataset, total):
                         index // 1000,
                     )
                 )
-            conn.executemany(
-                "INSERT INTO dataset_snapshots VALUES (?,?,?,?,?,?,?)", snapshots
-            )
-            conn.executemany(
-                "INSERT INTO dataset_outcomes VALUES (?,?,?,?,?,?)", outcomes
-            )
+            conn.executemany("INSERT INTO dataset_snapshots VALUES (?,?,?,?,?,?,?)", snapshots)
+            conn.executemany("INSERT INTO dataset_outcomes VALUES (?,?,?,?,?,?)", outcomes)
     return time.perf_counter() - started
 
 
@@ -125,7 +117,7 @@ def measure(dataset, operation, repeats):
     for _ in range(repeats):
         stats = [0, 0]
 
-        def counted(value, *args, **kwargs):
+        def counted(value, *args, stats=stats, **kwargs):
             stats[0] += 1
             stats[1] += len(value.encode("utf-8") if isinstance(value, str) else value)
             return original_loads(value, *args, **kwargs)
@@ -151,10 +143,7 @@ def query_plan(dataset, products):
     if hasattr(dataset, "_snapshot_selection"):
         selection, parameters = dataset._snapshot_selection("bench", products)
         with dataset.connect() as conn:
-            plan = [
-                row[3]
-                for row in conn.execute("EXPLAIN QUERY PLAN " + selection, parameters)
-            ]
+            plan = [row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + selection, parameters)]
         return plan, "_snapshot_selection (snapshot selection only)"
     statements = []
     real_connect = dataset.connect
@@ -168,9 +157,7 @@ def query_plan(dataset, products):
     with patch.object(dataset, "connect", traced):
         dataset.export_rows("bench", product_ids=products)
     selects = dict.fromkeys(
-        statement
-        for statement in statements
-        if statement.lstrip().upper().startswith("SELECT")
+        statement for statement in statements if statement.lstrip().upper().startswith("SELECT")
     )
     with real_connect() as conn:
         plan = [
@@ -184,81 +171,13 @@ def query_plan(dataset, products):
     )
 
 
-def event_loop_probe(repeats):
-    """Invoke the real registered tool with a 100ms fake TemplateData read."""
-    from mcp.server import MCPServer
-    from app.mcp_server import context as tools
-
-    server = MCPServer("offline-benchmark")
-    tools.register_tools(server)
-    tool = server._tool_manager._tools["create_wiki_page"]
-    heartbeat_ms, tool_ms, on_loop = [], [], []
-    state = {}
-
-    def slow_read(_):
-        state["io_thread"] = threading.get_ident()
-        time.sleep(0.1)
-        return None
-
-    async def once():
-        state["loop_thread"] = threading.get_ident()
-        start = time.perf_counter()
-
-        async def heartbeat():
-            await asyncio.sleep(0.005)
-            return (time.perf_counter() - start) * 1000
-
-        timer = asyncio.create_task(heartbeat())
-        await asyncio.sleep(0)
-        result = await tool.run(
-            {
-                "page_title": "Offline benchmark",
-                "template_name": "CPU",
-                "fields": {},
-                "body_wikitext": "",
-            },
-            context=None,
-        )
-        assert result["saved"] is False, "Probe must stop before any storage/wiki write"
-        return await timer, (time.perf_counter() - start) * 1000
-
-    with patch.object(
-        tools,
-        "_write_session",
-        lambda: tools.WikiSession(username="bench", wiki_cookies={}),
-    ), patch.object(tools, "get_template_data", slow_read), patch.object(
-        tools, "validate_draft", lambda *a, **kw: {"ok": False, "offline_probe": True}
-    ):
-        asyncio.run(once())
-        for _ in range(repeats):
-            heartbeat, elapsed = asyncio.run(once())
-            heartbeat_ms.append(heartbeat)
-            tool_ms.append(elapsed)
-            on_loop.append(state["io_thread"] == state["loop_thread"])
-    return {
-        "injected_sync_io_ms": 100,
-        "heartbeat_target_ms": 5,
-        "heartbeat_p50_ms": round(statistics.median(heartbeat_ms), 3),
-        "heartbeat_p95_ms": round(
-            sorted(heartbeat_ms)[math.ceil(0.95 * repeats) - 1], 3
-        ),
-        "heartbeat_samples_ms": [round(value, 6) for value in heartbeat_ms],
-        "tool_samples_ms": [round(value, 6) for value in tool_ms],
-        "io_on_event_loop": on_loop,
-        "saved": False,
-        "scope": "registered create_wiki_page Tool.run only; fake synchronous read; no Redis/filter timing",
-    }
-
-
 def worker(total, repeats):
-    from app.dataset import dataset
     from app.core.config import settings
+    from app.dataset import dataset
     from app.integrations.http import FetchResult
     from app.sources import cache
 
-    with tempfile.TemporaryDirectory(
-        prefix="sffwiki-offline-benchmark-", dir="/tmp"
-    ) as scratch:
+    with tempfile.TemporaryDirectory(prefix="sffwiki-offline-benchmark-", dir="/tmp") as scratch:
         settings.PLUGIN_DB_PATH = str(Path(scratch) / "isolated.sqlite3")
         creation = fixture(dataset, total)
         baseline = rss_bytes()
@@ -267,15 +186,16 @@ def worker(total, repeats):
             products = [f"cpu:benchmark:{index:04}" for index in range(count)]
             results[f"selected_{count}"] = measure(
                 dataset,
-                lambda: dataset.export_rows("bench", product_ids=products),
+                lambda products=products: dataset.export_rows("bench", product_ids=products),
                 repeats,
             )
             plan, origin = query_plan(dataset, products)
             results[f"selected_{count}"].update(sql_plan=plan, sql_plan_origin=origin)
         results["status"] = measure(dataset, lambda: dataset.status("bench"), repeats)
-        with patch.object(
-            cache, "fetch", lambda url: FetchResult(url, 200, {}, b"x" * 65536)
-        ), patch.object(cache, "_pace", lambda host: None):
+        with (
+            patch.object(cache, "fetch", lambda url: FetchResult(url, 200, {}, b"x" * 65536)),
+            patch.object(cache, "_pace", lambda host: None),
+        ):
             cache.cached_fetch("https://example.invalid/cache-hot")
             statements = []
             real_connect = cache.connect
@@ -304,9 +224,7 @@ def worker(total, repeats):
                     for row in conn.execute("PRAGMA table_info(source_cache)")
                 )
                 byte_expr = (
-                    "stored_bytes"
-                    if has_stored_bytes
-                    else "length(CAST(result_json AS BLOB))"
+                    "stored_bytes" if has_stored_bytes else "length(CAST(result_json AS BLOB))"
                 )
                 recomputed = conn.execute(
                     f"SELECT COUNT(*),COALESCE(SUM({byte_expr}),0) FROM source_cache"
@@ -330,7 +248,6 @@ def worker(total, repeats):
                     "BEGIN IMMEDIATE" in statement for statement in statements
                 ),
             )
-        results["event_loop_probe"] = event_loop_probe(repeats)
         return {
             "snapshots": total,
             "products": min(total, 1000),
@@ -358,19 +275,19 @@ def main():
     if args.worker:
 
         def reject_network(*args, **kwargs):
-            raise AssertionError(
-                "Network access is forbidden in this offline fixture benchmark"
-            )
+            raise AssertionError("Network access is forbidden in this offline fixture benchmark")
 
-        with patch.object(socket, "getaddrinfo", reject_network), patch.object(
-            socket.socket, "connect", reject_network
-        ), patch.object(socket, "create_connection", reject_network):
+        with (
+            patch.object(socket, "getaddrinfo", reject_network),
+            patch.object(socket.socket, "connect", reject_network),
+            patch.object(socket, "create_connection", reject_network),
+        ):
             result = worker(args.worker, args.repeats)
         print(json.dumps(result))
         return
     report = {
         "provenance": {
-            "started_at_utc": datetime.now(timezone.utc).isoformat(),
+            "started_at_utc": datetime.now(UTC).isoformat(),
             "backend_root": str(backend_root),
             "backend_source": "working_tree"
             if backend_root == (ROOT / "backend").resolve()
@@ -397,8 +314,7 @@ def main():
             "machine": platform.machine(),
             "sqlite": sqlite3.sqlite_version,
             "packages": {
-                name: version(name)
-                for name in ("mcp", "fastapi", "pydantic", "jsonschema")
+                name: version(name) for name in ("mcp", "fastapi", "pydantic", "jsonschema")
             },
             "timer": "perf_counter; warmed queries; isolated subprocess per fixture size",
             "rss": "getrusage process high-water mark, including fixture creation; not per-call allocation",

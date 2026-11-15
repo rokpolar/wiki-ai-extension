@@ -21,7 +21,11 @@ from urllib3.util import connection as urllib3_connection
 
 from app.core.config import settings
 
-USER_AGENT = "Mozilla/5.0 (compatible; WikiAIExtensionBot/1.0; +https://sffwiki.org/ai-extension)"
+USER_AGENT = (
+    "Mozilla/5.0 (compatible; WikiAIExtensionBot/1.0"
+    + (f"; +{settings.plugin_public_url}/ai-extension" if settings.plugin_public_url else "")
+    + ")"
+)
 MAX_REDIRECTS = 5
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _CHUNK_SIZE = 64 * 1024

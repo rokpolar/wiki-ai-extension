@@ -100,7 +100,7 @@ def to_markdown(report):
         "",
     ]
     ranked = [p for p in report["pages"] if p["priority_score"] > 0][:_TOP_PAGES]
-    by_page = {}
+    by_page: dict[str, list] = {}
     for item in report["issues"]:
         by_page.setdefault(item["page_title"], []).append(item["issue_code"])
     lines += _table(

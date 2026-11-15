@@ -1,22 +1,27 @@
 """테스트 공통 설정 — 외부 의존성(Redis·위키·네트워크·Celery broker)을 모두 격리한다."""
 
-import fakeredis
-import pytest
-import requests
-from fastapi.testclient import TestClient
+import os
 
-from app.celery_app import celery_app
-from app.core.config import settings
-from app.core.redis import reset_redis_client
-from app.integrations import http
-from app.integrations.mediawiki.site import reset_readonly_site
-from app.main import app
-from app.services.auth import require_admin, require_approved_session, require_session
-from tests.support.image_upload_e2e import setup_image_pipeline
-from tests.support.login_security import open_oauth_client
-from tests.support.photo_acquisition import setup_photo_wiki
-from tests.support.plugin import setup_revision_wiki_api
-from tests.support.web_documents import setup_document_wiki
+# Deployment must set the public MCP origin; tests use the old production default.
+os.environ.setdefault("PLUGIN_PUBLIC_URL", "https://sffwiki.org")
+
+import fakeredis  # noqa: E402
+import pytest  # noqa: E402
+import requests  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.celery_app import celery_app  # noqa: E402
+from app.core.config import settings  # noqa: E402
+from app.core.redis import reset_redis_client  # noqa: E402
+from app.integrations import http  # noqa: E402
+from app.integrations.mediawiki.site import reset_readonly_site  # noqa: E402
+from app.main import app  # noqa: E402
+from app.services.auth import require_admin, require_approved_session, require_session  # noqa: E402
+from tests.support.image_upload_e2e import setup_image_pipeline  # noqa: E402
+from tests.support.login_security import open_oauth_client  # noqa: E402
+from tests.support.photo_acquisition import setup_photo_wiki  # noqa: E402
+from tests.support.plugin import setup_revision_wiki_api  # noqa: E402
+from tests.support.web_documents import setup_document_wiki  # noqa: E402
 
 # Celery는 실제 broker/result backend 대신 메모리를 쓴다
 celery_app.conf.update(broker_url="memory://", result_backend="cache+memory://")

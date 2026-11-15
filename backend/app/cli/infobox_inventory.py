@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import requests
 
+from app.core.config import settings
 from app.products.format_report import report_wikitext
 from app.products.projection import load_projection
 from app.products.schema import CATEGORIES
@@ -232,11 +233,17 @@ def scan(api, *, categories=None, max_pages=None, batch_size: int = 20) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--api-url", default="https://sffwiki.org/api.php")
+    parser.add_argument(
+        "--api-url",
+        default=f"{settings.MW_PUBLIC_URL.rstrip('/')}/api.php" if settings.MW_PUBLIC_URL else None,
+        help="MediaWiki api.php URL (default: MW_PUBLIC_URL/api.php)",
+    )
     parser.add_argument("--output", default="-", help="JSON path, or - for stdout")
     parser.add_argument("--max-pages", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=20)
     args = parser.parse_args()
+    if not args.api_url:
+        parser.error("--api-url is required when MW_PUBLIC_URL is not set")
     if args.max_pages is not None and args.max_pages < 1:
         parser.error("--max-pages must be positive")
     report = scan(

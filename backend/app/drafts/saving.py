@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import Literal
+from typing import Literal, cast
 
 import app.products.records as record_store
 import app.storage.draft_rows as draft_rows
@@ -90,7 +90,7 @@ def save_draft(
         wikitext = (
             full_wikitext
             if parent and full_wikitext.strip()
-            else generate_wikitext(template, clean_fields, body_wikitext.strip())
+            else generate_wikitext(cast(str, template), clean_fields, body_wikitext.strip())
         )
         if parent and full_wikitext.strip():
             fields = current_infobox(wikitext, template) if template else None

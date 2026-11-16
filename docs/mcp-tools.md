@@ -1,0 +1,49 @@
+# MCP 도구와 통합 계약
+
+일반 MCP는 29개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`에 있습니다.
+
+| 변경 전 | 현재 인터페이스 |
+|---|---|
+| `create_wiki_page` | `prepare_document` → `validate_document` → `submit_document` |
+| `update_wiki_page` | `set_representative_image(page_title, base_revision_id, filename, template_name)` |
+| `get_wiki_product` | `get_wiki_page(include_product=true, category="cpu")` |
+| `extract_product_for_template` | `fetch_product_source(template_name="CPU")`의 `template_mapping` |
+| `review_image_candidate_rights` | `register_external_image(candidate_id=..., rights_evidence={...})` |
+| `get_photo_backfill` | `list_image_jobs(view="backfill")` |
+| `normalize_product_record`, `get_product_draft_status`, `dry_run_infobox_migration` | 아래 운영 CLI |
+
+현재 조회는 원문을 유지합니다. 제품 정보는 선택적 `product` 필드, 추출 실패는 `product_error`로 반환합니다. 제품 분류를 생략하면 인포박스에서 추론합니다. 출처 추출값은 기존 최상위 필드에 남고 틀 매핑 제안은 `template_mapping`에만 들어갑니다.
+
+`prepare_document`는 정책과 제품 스키마를 함께 반환합니다. 작성 중에는 이를 사용하고, 독립적인 검토나 조회에만 `get_editorial_policy`와 `get_product_schema`를 호출합니다.
+
+이미지 탐색과 직접 등록은 같은 후보 저장소와 `candidate_id`를 사용합니다. `acquire_representative_image`는 업로드하지 않습니다. 권리·제품 일치·파일 검증과 기존 관리자 검토 조건을 충족한 후보를 `upload_image_candidate`에 전달합니다. 업로드 결과는 연결된 이미지 작업에도 기록되어 다음 문서 검증에 반영됩니다. 파일명이나 근거가 바뀌면 `validate_document`를 다시 호출합니다. 기존 파일은 `check_wiki_file`로 확인합니다.
+
+권리 보완은 후보의 계정·위키·이미지 URL·제품을 바꾸지 않습니다. `rights_evidence`는 rights_holder, reuse_basis, reuse_basis_type, license_name, license_url, attribution_text만 받습니다. 선택적 elicitation이 불가능하면 같은 인자로 대화에서 받은 근거를 전달합니다. 사용자 답은 업로드 승인이나 권리 검증 결과가 아닙니다.
+
+`list_image_jobs(view="backfill")`은 현재 작업과 구형 보완 큐를 합친 뒤 필터·페이지 처리를 수행합니다. 계정·위키가 확인되지 않은 구형 자료는 `migration_review`로 유지합니다. 목록/상세, 문서 준비/검증/제출, 실행 상태/제출 영수증, 검색/제품 일치 판정은 각각 유지합니다.
+
+## 운영 명령
+
+아래 명령은 서버의 로컬 운영 환경에서 실행합니다. 파일 입력은 JSON입니다. 문서 게시나 이미지 업로드는 수행하지 않습니다.
+
+```sh
+cd backend
+.venv/bin/python -m app.cli.product_operations normalize-record record.json
+.venv/bin/python -m app.cli.product_operations inspect-infobox page-snapshot.json
+.venv/bin/python -m app.cli.product_operations product-history \
+  --owner ACCOUNT --account-id ACCOUNT_ID --wiki-id WIKI_ID --user-id USER_ID \
+  --product-id PRODUCT_ID
+```
+
+틀 이전 입력은 `page_title`, `wikitext`, `revision_id`를 가진 저장된 문서 스냅샷입니다. 이력은 `--product-id` 또는 `--wiki-title`로 조회합니다. 저장된 게시 이력은 현재 위키 본문이 같다는 증거가 아닙니다.
+
+## 계약 갱신
+
+의도한 계약 변경 후 저장소 루트에서 backend 가상 환경으로 실행합니다.
+
+```sh
+backend/.venv/bin/python scripts/regenerate-mcp-contracts.py
+backend/.venv/bin/python scripts/regenerate-mcp-contracts.py --check
+```
+
+배포 후 클라이언트의 연결 메타데이터를 새로 읽고 새 대화에서 확인합니다. 서버의 계약 해시, 실제 호스트 도구 목록, 호출 probe가 일치해야 합니다. 이전 이름은 별칭으로 다시 노출하지 않습니다.

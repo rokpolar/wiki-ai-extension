@@ -76,10 +76,10 @@ def test_draft_save_failure_does_not_gain_a_published_field():
         outcome="review",
         published=None,
         saved=False,
-        next_actions=["get_product_draft_status"],
+        next_actions=["list_wiki_drafts"],
     ) == {
         "saved": False,
         "outcome": "review",
         "error_code": "draft_not_found",
-        "next_actions": ["get_product_draft_status"],
+        "next_actions": ["list_wiki_drafts"],
     }

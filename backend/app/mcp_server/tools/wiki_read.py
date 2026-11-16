@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from app.audit import report
 from app.audit.run import audit
-from app.core.errors import AppError
 from app.core.jsonutil import clamp as _clamp
 from app.drafts import automation
 from app.integrations.mediawiki import get_template_data, list_page_titles
@@ -12,6 +11,7 @@ from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
 from app.integrations.mediawiki.fileinfo import read_file_pages, verify_wiki_file
 from app.integrations.mediawiki.revisions import get_page_snapshot
 from app.mcp_server import context
+from app.products.infobox import category_for_template
 from app.products.schema import CATEGORIES
 from app.products.search import find_product_pages
 from app.products.templates import list_templates_for_ui
@@ -87,16 +87,6 @@ def _file_rights(filename):
 
 
 def register_tools(mcp):
-    @mcp.tool(title="Read current wiki product facts", annotations=context.READ_ONLY)
-    def get_wiki_product(page_title: str, category: str) -> dict:
-        """Read current infobox/specification facts. Audit Records never override wiki edits."""
-
-        if category not in CATEGORIES:
-            raise AppError("invalid_category")
-        session = context._session()
-        snapshot = get_page_snapshot(page_title, wiki_cookies=session.wiki_cookies)
-        return read(snapshot, {"category": category})
-
     @mcp.tool(title="List SFFWiki templates", annotations=context.READ_ONLY)
     def list_wiki_templates(prefix: str = "", limit: int = 50) -> dict:
         """List allowed SFFWiki templates and TemplateData summaries."""
@@ -122,11 +112,14 @@ def register_tools(mcp):
         return {"pages": list_page_titles(query.strip(), _clamp(limit, 1, 50))}
 
     @mcp.tool(title="Read SFFWiki page", annotations=context.READ_ONLY)
-    def get_wiki_page(page_title: str) -> dict:
+    def get_wiki_page(page_title: str, include_product: bool = False, category: str = "") -> dict:
         """Read the current full wikitext, revision ID, and section outline.
 
         Always call this before editing. Use sections to choose where new facts belong
-        instead of appending them at the end of the page.
+        instead of appending them at the end of the page. include_product adds current
+        infobox/specification facts under product, using category or an inferred infobox
+        category. Product extraction errors never discard the page text; product_error
+        explains unavailable or invalid product data. Historical Records do not override it.
         """
         session = context._session()
         snapshot = get_page_snapshot(page_title.strip(), wiki_cookies=session.wiki_cookies)
@@ -139,6 +132,24 @@ def register_tools(mcp):
         result["sections"] = (
             section_spans(snapshot.wikitext, snapshot.revision_id) if snapshot.exists else []
         )
+        if include_product:
+            try:
+                selected_category = category.strip() or next(
+                    (
+                        found
+                        for template in result["top_level_templates"]
+                        if (found := category_for_template(template["name"]))
+                    ),
+                    "",
+                )
+                if selected_category not in CATEGORIES:
+                    result["product_error"] = (
+                        "invalid_category" if category.strip() else "product_infobox_not_found"
+                    )
+                else:
+                    result["product"] = read(snapshot, {"category": selected_category})
+            except (ValueError, KeyError, TypeError, AttributeError):
+                result["product_error"] = "product_extraction_failed"
         return result
 
     @mcp.tool(title="Find matching product pages", annotations=context.READ_ONLY)

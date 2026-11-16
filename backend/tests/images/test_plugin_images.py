@@ -16,18 +16,13 @@ from app.integrations.mediawiki.fileinfo import infobox_references_file, normali
 from app.mcp_server.main import mcp
 from app.wikitext.image_check import inspect_image
 from tests.image_samples import gif, jpeg, png
-from tests.storage_fixtures import orphan_rows
 from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import _stub_tool_auth
 from tests.support.plugin_images import (
     MAX,
-    _allow,
     _candidate_kwargs,
-    _create_env,
     _Ctx,
     _FakeApi,
-    _verified,
-    tools_create,
 )
 
 # ─── 이미지 바이트 검사 ──────────────────────────────────────────────────────
@@ -183,25 +178,6 @@ def test_infobox_reference_is_checked_in_the_final_wikitext():
 
 
 # ─── 문서 생성과 사진 ────────────────────────────────────────────────────────
-
-
-def test_retired_create_uploads_and_writes_nothing(monkeypatch):
-    created: list = []
-    _create_env(monkeypatch, created=created)
-    _verified(monkeypatch)
-    out = asyncio.run(
-        tools_create(
-            image_policy="required",
-            representative_image={"download_url": "https://f/x", "file_id": "1"},
-            existing_image_filename="파일:Old.png",
-            ctx=_Ctx(_allow()),
-        )
-    )
-    assert out["saved"] is False and out["published"] is False
-    assert out["error_code"] == "document_workflow_required"
-    assert out["required_tools"] == ["prepare_document", "validate_document", "submit_document"]
-    assert created == []
-    assert orphan_rows("alice") == []
 
 
 def test_gallery_reports_each_warning_without_overwriting(monkeypatch):

@@ -361,7 +361,7 @@ cd backend
 
 Use `--api-url` for an isolated Wiki. Failed reads fail the command rather than certifying incomplete coverage. Statuses include valid_projection, legacy_without_projection, stale_or_invalid_projection, multiple_product_templates, missing_page_or_revision, missing_wikitext and audit_error.
 
-`agent_ready_candidate` is a structural classification: valid projection, asserted root fields linked to existing source IDs, explicit production status and no obvious test-title flag. It does not verify manufacturer claims, SKU applicability, image rights or publication authorization. Test-like pages remain in the inventory. Retained historical audit snapshots are in [docs/audits](audits/infobox-backfill/summary.md); their counts are observations at their recorded revisions.
+`agent_ready_candidate` is a structural classification: valid projection, asserted root fields linked to existing source IDs, explicit production status and no obvious test-title flag. It does not verify manufacturer claims, SKU applicability, image rights or publication authorization. Test-like pages remain in the inventory.
 
 ## Format-only migration review
 

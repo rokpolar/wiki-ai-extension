@@ -121,15 +121,16 @@ def register_tools(mcp):
     def acquire_representative_image(
         preparation_id: str,
         sources: list[dict] | None = None,
-        upload: bool = False,
         capability_probe: bool = False,
     ) -> dict:
         """Continue image search from URLs the caller actually fetched. Does not trust caller verdicts.
 
         sources=[{url, kind: official_page|official_media|commons_external}]. The server fetches each URL
         again, separates file existence from product match and rights, and never treats an official page
-        as permission. upload=true uses the existing rights check and uploader only after match, rights
-        and byte checks pass. A time limit or skipped stage is not a completed search.
+        as permission. Returns persistent candidate_ids shared with register_external_image and
+        upload_image_candidate. This tool never uploads. Upload the selected verified candidate with
+        upload_image_candidate before validate_document. A time limit or skipped stage is not a
+        completed search.
         """
 
         try:
@@ -150,10 +151,6 @@ def register_tools(mcp):
                 sources or [],
                 fetcher=photo_acquisition.default_html_fetcher,
                 identity=identity,
-                upload=upload,
-                uploader=photo_upload.default_uploader(session, prepared["page_title"])
-                if upload
-                else None,
                 file_lookup=photo_upload.default_file_lookup,
             )
         except ERRORS as exc:

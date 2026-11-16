@@ -88,13 +88,15 @@ def test_unknown_conflict_path_cannot_silently_disappear():
     assert not result["ok"]
 
 
-def test_collection_policy_recommends_photos_and_supports_general_sources():
+def test_editorial_policy_recommends_photos_and_supports_general_sources():
     rules = {r["id"]: r["text"] for r in policy_document()["rules"]}
     assert "쇼핑몰" in rules["infobox_research"]
     assert "필수가 아니다" in rules["infobox_research"]
     assert "한 장" in rules["photos"]
     assert "게시를 막지" in rules["photos"]
-    assert "SFF 적합성·갤러리 연관성을 요구하지" in rules["collection_publication"]
+    assert "SFF 적합성·갤러리 연관성을 요구하지" in rules["infobox_research"]
+    assert "collection_publication" not in rules
+    assert "web_public_article" not in rules
 
 
 def test_hdd_extraction_and_shipped_template_use_same_parameters():

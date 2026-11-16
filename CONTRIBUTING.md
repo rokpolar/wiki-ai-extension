@@ -17,7 +17,7 @@ Keep these boundaries when changing the code:
 - Tool descriptions, input schemas and annotations are a public contract. Run `make contracts`. Regenerate fixtures only for an intentional contract change and name the affected tools in the PR. A deployed contract change needs client metadata refresh and a real client call.
 - Schema retirement needs a backup, dry-run, copy test, one guarded transaction and an explicit retention decision. Keep startup DDL aligned with any retirement.
 - Test doubles belong in `tests/support`; shared database/session fixtures belong in `conftest.py`. Do not import helpers from another `test_*` module. Access MCP registry internals only through `tests/support/mcp_tools.py`.
-- Preserve B001 audit code, evidence and hash-chain history until that work is explicitly closed. Retained legacy image paths are not removal candidates merely because their records lack scope.
+- Retained legacy image paths are not removal candidates merely because their records lack scope.
 
 Explain the concrete trigger and resulting behavior, validation, deployment need and remaining uncertainty in the PR. Separate offline checks, isolated real-Wiki checks, CI and real client traffic. Do not claim a public write from a draft result or readiness response.
 

@@ -21,31 +21,21 @@ def register_tools(mcp):
         return fetch_page_text(url, max_chars)
 
     @mcp.tool(title="Fetch product source", annotations=context.READ_EXTERNAL)
-    def fetch_product_source(url: str, include_raw: bool = False) -> dict:
-        """Extract product name, manufacturer, model number, and labeled specs from a product URL.
+    def fetch_product_source(url: str, include_raw: bool = False, template_name: str = "") -> dict:
+        """Extract product identity and labeled specifications from a public product URL.
 
-        Danawa pages are parsed first. Other sites use a generic spec-table fallback.
-        Missing values stay null. Raw page text is omitted unless include_raw is true.
-        Image URLs are candidates only; this tool does not upload them.
+        Danawa uses a dedicated parser; other sites use a generic spec-table fallback.
+        Missing values stay null. include_raw adds raw page text. Optional template_name
+        adds template_mapping with suggested fields, unmapped facts and missing fields.
+        Raw source facts remain separate from these unverified mapping suggestions.
+        Image URLs are candidates only. Nothing is saved or uploaded; review the
+        sourced article with validate_document before submit_document.
         """
         context._session()
-        return load_product_source(url, include_raw=include_raw)
-
-    @mcp.tool(title="Extract product for template", annotations=context.READ_EXTERNAL)
-    def extract_product_for_template(url: str, template_name: str) -> dict:
-        """Map a product page onto an existing wiki template without calling an LLM.
-
-        Suggestions use the central product-schema parameter mapping. They are partial,
-        unverified source extracts, not a Product Record or proof of source/identity review.
-        Use validate_document to review sourced article content before submit_document.
-
-        Only values present in the source are filled. Unmapped facts are returned
-        separately so they are not written into infobox fields that do not exist.
-        Review fields before create_wiki_page. This tool does not save the page.
-        """
-        context._session()
-        product = load_product_source(url)
-        mapped = map_product_to_template(product, template_name.strip())
-        if not product.get("success", False):
-            mapped["warnings"] = [product.get("message") or "제품 정보를 가져오지 못했습니다."]
-        return mapped
+        product = load_product_source(url, include_raw=include_raw)
+        if template_name.strip():
+            product = {
+                **product,
+                "template_mapping": map_product_to_template(product, template_name.strip()),
+            }
+        return product

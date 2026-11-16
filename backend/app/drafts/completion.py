@@ -88,7 +88,7 @@ def complete(
         return {
             "outcome": "review",
             "error_code": "product_draft_link_missing",
-            "next_actions": ["get_product_draft_status"],
+            "next_actions": ["list_wiki_drafts"],
             "last_successful_step": "record_saved" if stored else None,
         }
     if (
@@ -101,7 +101,7 @@ def complete(
         return {
             "outcome": "review",
             "error_code": "checkpoint_hash_conflict",
-            "next_actions": ["get_product_draft_status"],
+            "next_actions": ["list_wiki_drafts"],
             "last_successful_step": "draft_saved",
         }
     normalized = normalize_record(stored["record"])
@@ -111,7 +111,7 @@ def complete(
             "error_code": "record_needs_review",
             "validation": normalized,
             "last_successful_step": "draft_saved",
-            "next_actions": ["get_product_draft_status", "prepare_document"],
+            "next_actions": ["list_wiki_drafts", "prepare_document"],
         }
     preview = draft_service.preview(draft, wiki_cookies=wiki_cookies)
     revision_errors = revision_document_errors(draft["wikitext"], stored["record"], normalized)

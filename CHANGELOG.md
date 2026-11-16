@@ -5,10 +5,14 @@ Runtime and contract versions are defined in [versions.py](backend/app/core/vers
 ## Unreleased — tooling and configuration
 
 - `PLUGIN_PUBLIC_URL` has no production default; the MCP server refuses to start without it. The HTTP user agent and the infobox inventory CLI derive their URLs from settings.
-- mypy covers drafts, policy, audit, audits, api and services in addition to the earlier packages. CI checks every shell script with `bash -n` and ShellCheck errors, and ruff covers all of `scripts/`.
+- mypy covers drafts, policy, audit, api and services in addition to the earlier packages. CI checks every shell script with `bash -n` and ShellCheck errors, and ruff covers all of `scripts/`.
 - The module import check runs each module in its own interpreter in parallel (one test instead of 213).
 
 ## Unreleased — retired code removed
+
+- Simplified editorial guidance and removed heading/author-note style warnings. Required fields, photo filename checks, embedded-instruction errors and reference/category/file preservation checks remain. Editorial policy is now `2026-11-16.1`; saved drafts require current-policy revalidation.
+
+- Removed the obsolete offline quality-audit package, CLI, related tests and repository audit reports. Current read-only Wiki checks and database retention rules remain.
 
 - Draft publication no longer asks for consent inside a tool call; approval always comes from the web workspace. Without one, a draft returns `approval_required` with its web approval link as before.
 - Removed code with no remaining caller: the direct-creation upload helpers and `orphan_uploads` writes, the always-discarded style checks and `related`/`extra_warnings` validation inputs, the `promote-dry-run` and dataset export CLIs, the canonical Product ID migrator, unused settings (`MAX_IMAGES`, `DC_MAX_IMAGES`), the unused HDD template copy and empty packages.

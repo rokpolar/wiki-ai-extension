@@ -338,7 +338,7 @@ def list_missing_photo_tasks(owner, account_id, wiki_id, *, limit=20, offset=0):
         "legacy_photo_backfill": sum(item["source"] == "legacy_photo_backfill" for item in entries),
     }
     return {
-        "items": entries[offset : offset + limit],
+        "items": entries[offset:] if limit is None else entries[offset : offset + limit],
         "total": len(entries),
         "offset": offset,
         "limit": limit,

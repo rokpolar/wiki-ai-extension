@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 import app.storage.draft_rows as draft_rows
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server.main import INSTRUCTIONS
@@ -32,18 +34,16 @@ def test_instructions_docs_and_tool_share_one_policy():
 # ─── 결정적 검증 ───────────────────────────────────────────────────────────
 
 
-def test_instruction_heading_is_advisory():
+def test_instruction_heading_has_no_style_warning():
     text = (
         INFOBOX
         + "== 개요 ==\n본문이다. 두 문장이다.\n== SFF 갤러리에서 찾아라 ==\n내용이다. 더 있다."
     )
-    assert "instruction_in_heading" in _codes(
-        validate_draft(text, template_name="Case"), "warnings"
-    )
+    assert not validate_draft(text, template_name="Case")["warnings"]
     assert validate_draft(text, template_name="Case")["ok"]
 
 
-def test_platform_section_is_advisory_and_footnote_source_is_allowed():
+def test_platform_heading_and_footnote_source_have_no_style_warning():
     bad = (
         INFOBOX
         + "== 개요 ==\n본문이다. 두 문장이다.\n== SFF 갤러리에서의 언급 ==\n좋다는 평이다. 많다."
@@ -53,7 +53,7 @@ def test_platform_section_is_advisory_and_footnote_source_is_allowed():
         + "== 개요 ==\n2.1판은 측판 고정 방식이 바뀌었다.<ref>[https://gall.dcinside.com/x SFF 갤러리 글]</ref> "
         + "이전 판과 내부 치수는 같다.\n== 각주 ==\n<references />"
     )
-    assert "platform_section" in _codes(validate_draft(bad, template_name="Case"), "warnings")
+    assert not validate_draft(bad, template_name="Case")["warnings"]
     assert validate_draft(bad, template_name="Case")["ok"]
     assert validate_draft(good, template_name="Case")["ok"]
 
@@ -69,13 +69,13 @@ def test_related_link_evidence_is_optional():
     assert "unsupported_related" not in _codes(rejected, "warnings")
 
 
-def test_generic_advice_is_advisory_without_review_explanation():
+def test_assembly_advice_has_no_style_warning_or_review_requirement():
     text = (
         INFOBOX
         + "== 개요 ==\n본문이다. 두 문장이다.\n== 조립 팁 ==\n선정리를 먼저 한다. 케이블을 묶는다."
     )
     result = validate_draft(text, template_name="Case")
-    assert "generic_advice" in _codes(result, "warnings")
+    assert not result["warnings"]
     assert result["ok"] and not result["review_items"]
     assert "선정리를 먼저 한다" in text
 
@@ -108,7 +108,7 @@ def test_injected_instructions_block_and_author_notes_are_omitted():
     assert "external_image_link" in _codes(result, "warnings")
 
 
-def test_infobox_photo_url_is_blocked_but_long_note_is_advisory():
+def test_infobox_photo_url_is_blocked_without_note_or_length_warnings():
     text = (
         "{{Case\n|이름=T1\n|사진=https://maker.example/t1.jpg\n"
         "|부피=약 9.95 L이며 정확한 값은 확인하지 못했으므로 공식 값을 다시 확인해야 한다고 판단해 일단 남겨 두며 측판과 손잡이를 포함한 외형 치수 기준인지 내부 공간 기준인지도 아직 모른다\n}}\n"
@@ -116,11 +116,10 @@ def test_infobox_photo_url_is_blocked_but_long_note_is_advisory():
     )
     result = validate_draft(text, template_name="Case", image_param="사진")
     assert _codes(result) == {"infobox_image_not_filename"}
-    assert "infobox_note" in _codes(result, "warnings")
-    assert "infobox_long_value" not in _codes(result, "warnings")
+    assert not result["warnings"]
 
 
-def test_existing_and_new_style_findings_are_both_advisory():
+def test_existing_and_new_style_findings_are_not_reported():
     base = (
         INFOBOX
         + "== 개요 ==\n본문이다. 두 문장이다.\n== SFF 갤러리에서의 언급 ==\n평이 있다. 좋다.\n[[분류:케이스]]"
@@ -129,7 +128,7 @@ def test_existing_and_new_style_findings_are_both_advisory():
     added = kept + "\n출시가는 확인하지 못했다."
     kept_result = validate_draft(kept, template_name="Case", mode="edit", base_wikitext=base)
     assert kept_result["ok"]
-    assert "platform_section" in _codes(kept_result, "warnings")
+    assert not kept_result["warnings"]
     assert "author_note" not in _codes(
         validate_draft(added, template_name="Case", mode="edit", base_wikitext=base), "warnings"
     )
@@ -150,6 +149,33 @@ def test_edit_that_drops_categories_refs_or_files_is_rejected():
         item["kind"] for item in result["errors"] if item["code"] == "removed_existing_content"
     }
     assert kinds == {"ref", "category", "file"}
+
+
+@pytest.mark.parametrize("mode", ["new", "edit"])
+def test_missing_required_fields_still_block(mode):
+    result = validate_draft(
+        "{{Case|이름=}}",
+        template_name="Case",
+        mode=mode,
+        base_wikitext="{{Case|이름=}}" if mode == "edit" else "",
+        templatedata={"params": {"이름": {"required": True}}},
+        fields={"이름": ""},
+    )
+    assert not result["ok"]
+    assert _codes(result) == {"missing_required_field"}
+    assert result["missing_fields"] == ["이름"]
+
+
+def test_unchanged_legacy_photo_url_remains_nonblocking():
+    text = "{{Case|이름=T1|사진=https://maker.example/t1.jpg}}"
+    result = validate_draft(
+        text + "\n본문 보강",
+        template_name="Case",
+        mode="edit",
+        base_wikitext=text,
+    )
+    assert result["ok"]
+    assert _codes(result, "warnings") == {"infobox_image_not_filename"}
 
 
 def test_validation_is_candid_about_unverified_claims():
@@ -237,13 +263,13 @@ def test_other_users_cannot_read_a_draft(monkeypatch):
 # ─── 기존 쓰기 경로 ────────────────────────────────────────────────────────
 
 
-def test_new_article_validation_keeps_shared_advisory_style_rules():
+def test_new_article_validation_omits_platform_style_warning():
     result = validate_draft(
         INFOBOX
         + "== 개요 ==\n본문이다. 두 문장이다.\n== SFF 갤러리에서의 언급 ==\n평이 있다. 좋다.",
         template_name="Case",
     )
-    assert "platform_section" in _codes(result, "warnings")
+    assert not result["warnings"]
 
 
 def test_edit_validation_omits_author_note_warning():

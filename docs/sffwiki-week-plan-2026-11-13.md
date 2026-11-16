@@ -16,11 +16,11 @@ SFFWiki의 목적은 사용자가 직접 고치는 위키와 구조화 데이터
 
 ## 이미 완료한 작업
 
-- 제품 구조·제품명 312/312: [현재 진행률](audits/product-quality/structural-review-progress.json). [#62](https://github.com/rokpolar/wiki-ai-extension/issues/62) 종료.
+- 제품 구조·제품명 312/312 완료. [#62](https://github.com/rokpolar/wiki-ai-extension/issues/62) 종료.
 - #66 구조 데이터 소실 수정, 관련 회귀 326 passed, 테스트 공용 helper 정리 후 문서 테스트 135 passed.
 - [PR #85](https://github.com/rokpolar/wiki-ai-extension/pull/85) 병합 및 commit `17356bc04c51cdbc8b0d036cf405ab51a3f6b448` 운영 배포. PR/병합 CI 각 4/4 SUCCESS.
 - 격리 실제 Wiki에서 validate→submit→read 데이터 보존과 수동 수정 후 조회/검색 확인. 운영에서는 기존 문서 3개를 읽기 전용으로 확인하고 원문/revision·DB 6개 테이블 보존 및 API/MCP readiness 확인. [배포 근거](https://github.com/rokpolar/wiki-ai-extension/pull/85#issuecomment-6840646153). #66 종료.
-- NVIDIA page136의 이동·편집 이력·리다이렉트는 #58 댓글과 저장소의 삭제 후 대조 보고서에 완료 근거가 있다. B001 제품명/variant 경고도 별칭 설명으로 종료했다. 사양 재조사를 재개하지 않는다.
+- NVIDIA page136의 이동·편집 이력·리다이렉트는 #58 댓글에 완료 근거가 있다. B001 제품명/variant 경고도 별칭 설명으로 종료했다. 사양 재조사를 재개하지 않는다.
 - 문서 재개 시 mode/account 바인딩과 중복 게시 보호는 현재 문서 회귀에 있다. 클라이언트 3종을 반복 실행하는 과거 계획은 폐기했다. 별도 필터 화면 확인도 위 3번에서 완료했다.
 
 ## 폐기하거나 활성 범위에서 뺀 작업
@@ -33,4 +33,4 @@ SFFWiki의 목적은 사용자가 직접 고치는 위키와 구조화 데이터
 
 ## 이력 보존
 
-기존 inventory, 5-check queue/progress, events, 원본 수집 자료와 보고서는 변경하지 않는다. 기존 상태의 미검증 표시는 현재 잔여 작업이 아니다. 미추적 개인 계획 파일 `refactor-plan.md`는 수정하지 않는다.
+2026-11-16 사용자 요청으로 과거 감사 코드·CLI·관련 테스트와 저장소의 감사 기록을 삭제했다. 이전 자료는 Git 이력에서 확인할 수 있다. 현재 위키 점검 기능과 운영 DB는 유지한다. 미추적 개인 계획 파일 `refactor-plan.md`는 수정하지 않는다.

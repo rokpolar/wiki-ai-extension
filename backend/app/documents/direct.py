@@ -13,29 +13,12 @@ from app.policy.validate import validate_draft
 from app.products.linking import current_infobox
 from app.products.templates import normalize_template_name
 
-WORKFLOW_TOOLS = ["prepare_document", "validate_document", "submit_document"]
-
-
-def workflow_required(page_title):
-    """Answer a retired direct text write without touching the wiki, drafts or files."""
-    return {
-        "outcome": "blocked",
-        "saved": False,
-        "published": False,
-        "page_title": (page_title or "").strip(),
-        "error_code": "document_workflow_required",
-        "required_tools": WORKFLOW_TOOLS,
-        "next_action": "Write the article with prepare_document, validate_document and "
-        "submit_document. Direct text writes are retired.",
-    }
-
 
 def update_image_only(
     *,
     session,
     page_title,
     base_revision_id,
-    new_wikitext,
     edit_summary,
     image_filename,
     template_name,
@@ -56,8 +39,6 @@ def update_image_only(
     old_fields = current_infobox(current.wikitext, template_name)
     if any(old_fields.get(key) for key in (*REPRESENTATIVE_IMAGE_PARAM_CANDIDATES, image_param)):
         return {"saved": False, "error_code": "existing_image_preserved"}
-    if not same_non_photo(current.wikitext, new_wikitext):
-        return {"saved": False, "error_code": "article_body_not_preserved"}
     try:
         applied = apply_photo_field(current.wikitext, image_name)
     except ValueError as exc:

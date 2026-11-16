@@ -37,7 +37,7 @@ flowchart TD
 | `images` | Candidate bytes, model/rights evidence, scoped authority, upload receipts, jobs and backfill checkpoints |
 | `mcp_server`, `api` | Transport/authentication adapters to shared domain services |
 | `registration` | Optional account approval jobs and a separate approval database |
-| `audit`, `audits` | Read-only page checks and the retained quality-audit ledger; these remain distinct |
+| `audit` | Read-only checks of current Wiki pages |
 
 Import-linter enforces the dependency contract in `backend/.importlinter`. Tests isolate external boundaries and centralize support in `backend/tests/support`.
 

@@ -22,7 +22,7 @@ def test_single_document_default_and_direct_compatibility_are_not_conflicting():
     assert "Frozen batch/Work/Codex/Firefox automation path" not in INSTRUCTIONS
     assert "Private draft review:" in INSTRUCTIONS
     assert "Direct page operations:" in INSTRUCTIONS
-    assert "document_workflow_required" in INSTRUCTIONS
+    assert "set_representative_image" in INSTRUCTIONS
     assert "Sharing a source alone authorizes neither publication nor draft storage" in INSTRUCTIONS
     assert "that subject and edit it; create one only when none exists" not in INSTRUCTIONS
 

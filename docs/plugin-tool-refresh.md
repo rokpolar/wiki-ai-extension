@@ -11,3 +11,5 @@ After an intentional contract change, the user refreshes the connection's metada
 Verify a real document through prepare → validate → submit(mode="draft") → get_wiki_draft when public publication is not authorized. Record a new run_key/draft_id and confirm the calls, results, error codes and retired-tool attempts in request logs. Agent diagnostic reads and probes do not count as actual document writing. See [publication](publication.md).
 
 Image uploads are write actions. Host confirmation does not replace server permissions or image-specific reuse evidence. Additional rights-information elicitation is separate from write confirmation; unsupported elicitation is not consent. See [images](images.md).
+
+The 0.23.0 tool consolidation changes the public inventory from 37 to 29 tools. Refresh metadata after deployment; old names are not registered as aliases. See [tool migration](mcp-tools.md) for replacements and local operator commands.

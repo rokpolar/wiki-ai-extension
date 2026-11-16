@@ -19,7 +19,6 @@ OWNERS = {
     "get_access_token": ["app.mcp_server.context", "app.mcp_server.tools.profile"],
     "get_page_snapshot": [
         "app.mcp_server.tools.wiki_read",
-        "app.mcp_server.tools.products",
         "app.documents.direct",
     ],
     "get_template_data": ["app.mcp_server.tools.wiki_read", "app.documents.direct"],

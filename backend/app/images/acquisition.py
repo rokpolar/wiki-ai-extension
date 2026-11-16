@@ -6,6 +6,7 @@ import time
 
 import app.images.authority as _image_authority
 import app.images.candidates as _image_candidates
+import app.images.candidates_store as _candidate_store
 import app.images.evaluation as _image_evaluation
 import app.images.jobs as _image_jobs
 import app.images.judgment as _image_judgment
@@ -398,6 +399,8 @@ def _save_judgment(conn, row, observed, identity, stage):
                 "result": "image_changed",
                 "expected_sha256": previous["file_validation"].get("expected_sha256"),
             }
+    if stage != "wiki_file" and candidate["image_url"]:
+        _candidate_store.save_discovered_candidate(conn, row, candidate)
     retained = [
         item
         for item in selected.get("candidates", [])

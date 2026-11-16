@@ -56,7 +56,7 @@ def capability_preflight(
                 else None,
             }
             for feature, names in {
-                "wiki_product": ["get_wiki_product"],
+                "wiki_product": ["get_wiki_page"],
             }.items()
         },
         "inventory_evidence": "client_reported" if client_tools is not None else "not_provided",

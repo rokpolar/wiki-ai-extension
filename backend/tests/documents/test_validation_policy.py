@@ -31,10 +31,15 @@ def test_style_findings_are_not_reported():
         "infobox_long_value",
         "revision_sections_missing",
         "unsupported_related",
+        "platform_section",
+        "instruction_in_heading",
+        "generic_advice",
+        "infobox_note",
     }
     text = (
         "== 설명 ==\n확인하지 못했으므로 기재하지 않는다.\n== 같이 보기 ==\n[[제품]]"
-        "\n{{CPU|이름=" + "아주 긴 값 " * 20 + "}}"
+        "\n{{CPU|이름=" + "아주 긴 값 " * 20 + "|비고=TODO 추가 조사 필요}}"
+        "\n== 갤러리 반응 ==\n설명\n== 조립 팁 ==\n설명\n== 검색해 ==\n설명"
     )
     result = validate_draft(text, template_name="CPU")
     assert result["ok"]

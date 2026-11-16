@@ -145,7 +145,9 @@ def test_actual_product_tools_reject_empty_danawa_but_keep_partial_data(monkeypa
     assert empty["success"] is False and empty["error_type"] == "invalid_content"
     partial = fn("fetch_product_source")("https://prod.danawa.com/partial")
     assert partial["success"] and partial["product_name"] == "Verified model"
-    mapped = fn("extract_product_for_template")("https://prod.danawa.com/partial", "GPU")
+    mapped = fn("fetch_product_source")("https://prod.danawa.com/partial", template_name="GPU")[
+        "template_mapping"
+    ]
     assert mapped["fields"]["이름"] == "Verified model"
 
 

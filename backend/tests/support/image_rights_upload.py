@@ -183,11 +183,10 @@ def _edit(monkeypatch, *, old_photo="", conflict=False, lose_reference=False):
         return states[-1]
 
     patch_tool_dependency(monkeypatch, "update_page", update)
-    result = tool_definition(mcp, "update_wiki_page").fn(
+    result = tool_definition(mcp, "set_representative_image").fn(
         page_title="T1",
         base_revision_id=1,
-        new_wikitext=old,
-        representative_image_filename="Verified.png",
+        filename="Verified.png",
         template_name="Case",
     )
     return result, saved

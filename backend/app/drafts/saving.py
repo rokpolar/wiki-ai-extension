@@ -118,7 +118,7 @@ def save_draft(
                 "saved": False,
                 "error_code": "record_version_conflict",
                 "outcome": "review",
-                "next_actions": ["get_product_draft_status"],
+                "next_actions": ["list_wiki_drafts"],
             }
         record_validation = normalize_record(linked["record"])
         if not record_validation["ok"]:
@@ -181,7 +181,7 @@ def save_draft(
             outcome="review",
             published=None,
             saved=False,
-            next_actions=["get_product_draft_status"],
+            next_actions=["list_wiki_drafts"],
         )
     except sqlite3.Error:
         return {

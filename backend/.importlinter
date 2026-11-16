@@ -9,7 +9,7 @@ layers =
     app.main
     app.cli : app.api : app.mcp_server
     app.services
-    app.audit : app.audits : app.registration
+    app.audit : app.registration
     app.documents
     app.drafts
     app.dataset
@@ -20,10 +20,3 @@ layers =
     app.integrations
     app.storage
     app.core : app.schemas : app.celery_app
-
-[importlinter:contract:audit-independence]
-name = Live wiki audit and offline quality ledger stay independent
-type = independence
-modules =
-    app.audit
-    app.audits

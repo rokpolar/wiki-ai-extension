@@ -125,17 +125,35 @@ def test_discovered_candidates_are_visible_only_in_their_own_job():
         list_jobs(P, filters={"quality_status": "valid_image", "verified_after": 40})["total"] == 1
     )
     assert pipeline_metrics(P)["candidate_discovery"]["rate"] == 1
+    real_id = detail["candidates"][0]["candidate_id"]
     with connect() as conn:
         value = json.loads(
             conn.execute("SELECT selected_json FROM image_jobs WHERE job_id=?", (jid,)).fetchone()[
                 0
             ]
         )
+        other = photo_jobs.insert_job_row(
+            conn,
+            account_id="a",
+            wiki_id="w",
+            owner="alice",
+            key="title:Unit 750",
+            product_id="psu:maker:unit750",
+            title="Unit 750",
+            page_id=2,
+            review=0,
+            created_at=2.0,
+        )
+        conn.execute(
+            "UPDATE image_jobs SET selected_json=? WHERE job_id=?",
+            (json.dumps({**value, "candidates": [{**value["candidates"][0]}]}), other),
+        )
         value["candidates"][0]["candidate_id"] = "discovered_foreign"
         conn.execute(
             "UPDATE image_jobs SET selected_json=? WHERE job_id=?", (json.dumps(value), jid)
         )
-    assert job_detail(P, jid)["candidates"] == []
+    assert [c["candidate_id"] for c in job_detail(P, jid)["candidates"]] == [real_id]
+    assert job_detail(P, other)["candidates"] == []
 
 
 def test_filters_are_validated():

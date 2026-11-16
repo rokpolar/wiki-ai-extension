@@ -1,4 +1,4 @@
-"""Register the unchanged public tool contract at the MCP boundary."""
+"""Register the public document and image tool contract at the MCP boundary."""
 
 from . import (
     dataset,

@@ -99,16 +99,3 @@ def test_principal_ids_stay_fixed(wiki_url):
     who = principal_module.from_userinfo("alice", {"name": "alice", "id": 7})
     assert (who.wiki_id, who.user_id) == ("24844492e6b05909e738c84d", 7)
     assert who.account_id == "880065b0696e9ca273ad5bc63e13b7e90688fa59402b2df27f9677565e7c4995"
-
-
-def test_audit_event_chain_digest_matches_the_recorded_b001_event():
-    from pathlib import Path
-
-    from app.audits.quality_identity import digest as audit_digest
-    from app.core.hashing import digest as core_digest
-
-    events = Path(__file__).resolve().parents[3] / "docs/audits/product-quality/events"
-    event = json.loads((events / "00000001.json").read_text())
-    body = {key: value for key, value in event.items() if key != "event_hash"}
-    assert audit_digest(body) == core_digest(body) == event["event_hash"]
-    assert event["event_hash"] == "51f230e70d797d5fe7da9e87b567a64836634dfbb5a577a2a4943529b2069cd3"

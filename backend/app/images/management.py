@@ -9,7 +9,7 @@ from app.core.errors import AppError
 from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
 from app.images.authority import REVIEWED_EVIDENCE, review_lookup
-from app.images.backfill_view import unwritten_document_jobs
+from app.images.backfill_view import list_missing_photo_tasks, unwritten_document_jobs
 from app.images.runtime import retry_policy, state_view
 from app.images.views import public_view
 from app.storage.db import query_only_connection
@@ -101,7 +101,7 @@ def _all(principal, job_id=None):
                 )
                 if cid != expected or candidate.get("product_id") != job["product_id"]:
                     continue
-            elif cid:
+            if cid and (not cid.startswith("discovered_") or cid in registered):
                 stored = registered.get(cid)
                 if not stored or stored["product_id"] != job["product_id"]:
                     continue
@@ -111,7 +111,9 @@ def _all(principal, job_id=None):
                     "rights_status": stored.get("rights_status") or "needs_review",
                     "file_validation": _loads(stored.get("file_validation_json"), {}),
                 }
-            elif candidate.get("migration_review") or candidate.get("wiki_scoped") is False:
+            elif not cid and (
+                candidate.get("migration_review") or candidate.get("wiki_scoped") is False
+            ):
                 continue
             candidate = {**candidate, "reviews": reviews.get(cid, [])}
             visible.append(candidate)
@@ -202,20 +204,32 @@ def _all(principal, job_id=None):
     return jobs
 
 
-def list_jobs(principal, *, filters=None, limit=20, offset=0):
+def list_jobs(principal, *, filters=None, limit=20, offset=0, view="all"):
     filters = filters or {}
-    if set(filters) - FILTERS or not 1 <= limit <= 100 or offset < 0:
+    if (
+        set(filters) - FILTERS
+        or not 1 <= limit <= 100
+        or offset < 0
+        or view not in {"all", "backfill"}
+    ):
         raise AppError("image_job_filters_or_pagination_invalid")
     all_jobs = _all(principal)
+    entries = all_jobs
+    if view == "backfill":
+        queue = list_missing_photo_tasks(
+            principal.username, principal.account_id, principal.wiki_id, limit=None
+        )
+        current = {job["job_id"]: job for job in all_jobs}
+        entries = [{**item, **current.get(item.get("job_id"), {})} for item in queue["items"]]
 
     def matches(job):
         values = {
-            "manufacturer": job["manufacturer"],
+            "manufacturer": job.get("manufacturer", ""),
             "product_name": job["page_title"],
-            "status": job["processing_status"],
+            "status": job.get("processing_status", job.get("status", "")),
             "match_status": job["match_status"],
             "rights_status": job["rights_status"],
-            "failure_reason": job["last_failure_reason"],
+            "failure_reason": job.get("last_failure_reason", job.get("failure_reason", "")),
         }
         for key, value in filters.items():
             if key in values and str(value).casefold() not in str(values[key]).casefold():
@@ -224,19 +238,19 @@ def list_jobs(principal, *, filters=None, limit=20, offset=0):
                 c.get("file_validation", {}).get("result") for c in job["candidates"]
             }:
                 return False
-            if key == "retryable" and job["retry"]["retryable"] is not value:
+            if key == "retryable" and job.get("retry", {}).get("retryable", False) is not value:
                 return False
             if key == "verified_after" and (
-                job["last_verified_at"] is None or job["last_verified_at"] < float(value)
+                job.get("last_verified_at") is None or job["last_verified_at"] < float(value)
             ):
                 return False
             if key == "verified_before" and (
-                job["last_verified_at"] is None or job["last_verified_at"] > float(value)
+                job.get("last_verified_at") is None or job["last_verified_at"] > float(value)
             ):
                 return False
         return True
 
-    jobs = [job for job in all_jobs if matches(job)]
+    jobs = [job for job in entries if matches(job)]
     return {
         "items": jobs[offset : offset + limit],
         "total": len(jobs),

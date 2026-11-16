@@ -10,7 +10,7 @@ python -m app.cli.db_migrate --database "$PLUGIN_DB_PATH" --apply --backup-dir /
 
 기본 DB 경로는 `PLUGIN_DB_PATH` 설정을 따른다. 결과에는 대상 테이블과 행 수, 보존 이유가 표시되며 실제 행 내용이나 자격 정보는 출력하지 않는다.
 
-현재 `drop-unread-tables-v1`은 예전 제품·Work·수집·소스 추출·사전 승인·위키 초안의 미사용 테이블 14개를 제거한다. B001 감사가 읽는 `product_preparations`, `product_submissions`, `product_write_locks`와 직접 생성 실패의 업로드를 기록하는 `orphan_uploads`는 보존한다. 예전 불확실 제출 기록은 게시 완료로 바꾸지 않는다.
+현재 `drop-unread-tables-v1`은 예전 제품·Work·수집·소스 추출·사전 승인·위키 초안의 미사용 테이블 14개를 제거한다. 과거 실행 기록인 `product_preparations`, `product_submissions`, `product_write_locks`와 직접 생성 실패의 업로드를 기록하는 `orphan_uploads`는 보존한다. 예전 불확실 제출 기록은 게시 완료로 바꾸지 않는다. 과거 감사 코드·저장소 기록 삭제는 이 DB 마이그레이션의 삭제 대상을 늘리지 않는다.
 
 적용 순서:
 

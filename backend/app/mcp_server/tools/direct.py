@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from app.core.async_io import run_sync
 from app.documents import direct as direct_creation
 from app.integrations.mediawiki.deletions import delete_page
@@ -85,59 +83,27 @@ def register_tools(mcp):
             dry_run=dry_run,
         )
 
-    @mcp.tool(
-        title="Create SFFWiki page",
-        annotations=context.WRITE_NEW,
-        meta={"openai/fileParams": ["representative_image"]},
-    )
-    async def create_wiki_page(
-        page_title: str,
-        template_name: str,
-        fields: dict[str, str],
-        body_wikitext: str,
-        edit_summary: str = "ChatGPT 문서 생성",
-        representative_image: context.ChatGPTFile | None = None,
-        existing_image_filename: str = "",
-        image_policy: Literal["optional", "required"] = "optional",
-        ctx: context.Context | None = None,
-    ) -> dict:
-        """Retired direct creation. Writes and uploads nothing.
-
-        Every new article goes through prepare_document, validate_document and
-        submit_document so identity, revision and evidence checks always run. This tool
-        only returns error_code=document_workflow_required with saved=false.
-        """
-        await run_sync(context._session)
-        return direct_creation.workflow_required(page_title)
-
-    @mcp.tool(title="Update SFFWiki page", annotations=context.WRITE_REPLACE)
-    def update_wiki_page(
+    @mcp.tool(title="Set SFFWiki representative image", annotations=context.WRITE_REPLACE)
+    def set_representative_image(
         page_title: str,
         base_revision_id: int,
-        new_wikitext: str,
-        edit_summary: str = "ChatGPT 문서 수정",
-        representative_image_filename: str = "",
-        template_name: str = "",
+        filename: str,
+        template_name: str,
     ) -> dict:
-        """Add a representative photo to an empty infobox photo field. Nothing else.
+        """Insert a verified wiki file into an empty infobox photo field.
 
-        Article text edits go through prepare_document, validate_document and
-        submit_document; without representative_image_filename this tool writes nothing
-        and returns error_code=document_workflow_required. For the photo: base_revision_id
-        must come from the latest get_wiki_page, new_wikitext must be that same article,
-        and template_name names its infobox. The server inserts the verified file only into
-        an empty photo field, rejects any other text change, and rereads the infobox after saving.
+        Read get_wiki_page first and pass its latest revision. The server reads the
+        current text, preserves all other content and existing photos, and verifies
+        the final file reference. For article text use prepare_document,
+        validate_document and submit_document. This tool does not upload files.
         """
         session = context._write_session()
-        if not representative_image_filename:
-            return direct_creation.workflow_required(page_title)
         return direct_creation.update_image_only(
             session=session,
             page_title=page_title.strip(),
             base_revision_id=base_revision_id,
-            new_wikitext=new_wikitext,
-            edit_summary=edit_summary,
-            image_filename=representative_image_filename,
+            edit_summary="ChatGPT 대표 이미지 추가",
+            image_filename=filename,
             template_name=template_name,
             snapshot_result=context._snapshot_dict,
         )

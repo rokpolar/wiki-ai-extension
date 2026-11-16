@@ -31,9 +31,9 @@ DROP_TABLES = (
     "upload_preapprovals",
 )
 PRESERVED = {
-    "product_preparations": "B001 identity audit still reads this table",
-    "product_submissions": "B001 identity audit and retained uncertain submission",
-    "product_write_locks": "B001 identity audit still reads this table",
+    "product_preparations": "Historical product workflow rows; retirement requires a separate migration",
+    "product_submissions": "Historical product submissions, including uncertain outcomes",
+    "product_write_locks": "Historical product workflow rows; retirement requires a separate migration",
     "orphan_uploads": "Historical failed-upload rows from retired direct creation",
 }
 _REQUIRED = {

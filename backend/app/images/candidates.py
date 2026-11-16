@@ -107,6 +107,23 @@ def fetch_external_image(image_url: str) -> tuple[bytes | None, dict]:
     }
 
 
+def _check_candidate_urls(*urls):
+    # ChatGPT temporary file capabilities belong to the attachment path and never to audit rows.
+    for value in urls:
+        parsed = urlparse(value)
+        host = (parsed.hostname or "").casefold()
+        if (
+            parsed.username
+            or parsed.password
+            or host == "oaiusercontent.com"
+            or host.endswith(".oaiusercontent.com")
+            or host == "files.openai.com"
+        ):
+            raise ValueError(
+                "임시 첨부 URL과 자격 증명이 포함된 URL은 외부 이미지 후보로 저장하지 않습니다."
+            )
+
+
 def register_external_candidate(
     owner: str,
     *,
@@ -137,20 +154,7 @@ def register_external_candidate(
     missing = [key for key, value in required.items() if not (value or "").strip()]
     if missing:
         raise ValueError(f"이미지 후보에 필요한 값이 없습니다: {', '.join(missing)}")
-    # ChatGPT temporary file capabilities belong to the attachment path and never to audit rows.
-    for value in (image_url, source_page_url, license_url):
-        parsed = urlparse(value)
-        host = (parsed.hostname or "").casefold()
-        if (
-            parsed.username
-            or parsed.password
-            or host == "oaiusercontent.com"
-            or host.endswith(".oaiusercontent.com")
-            or host == "files.openai.com"
-        ):
-            raise ValueError(
-                "임시 첨부 URL과 자격 증명이 포함된 URL은 외부 이미지 후보로 저장하지 않습니다."
-            )
+    _check_candidate_urls(image_url, source_page_url, license_url)
     if acquisition_job_id:
         from app.images.jobs import require_image_job
 
@@ -256,3 +260,37 @@ def candidate_payload(candidate: dict) -> tuple[dict | None, dict]:
         "height": check["height"],
         "filename": name or None,
     }, check
+
+
+def update_candidate_rights(owner, candidate_id, account_id, wiki_id, evidence):
+    """Recheck published rights evidence for the same scoped image and bytes."""
+    candidate = candidate_store.get_image_candidate(candidate_id, owner)
+    if not candidate:
+        raise ValueError("이미지 후보를 찾을 수 없습니다.")
+    if (candidate.get("account_id"), candidate.get("wiki_id")) != (account_id, wiki_id):
+        raise PermissionError("image_migration_or_scope_review")
+    allowed = {
+        "rights_holder",
+        "reuse_basis",
+        "reuse_basis_type",
+        "license_name",
+        "license_url",
+        "attribution_text",
+    }
+    if set(evidence) - allowed or any(not isinstance(value, str) for value in evidence.values()):
+        raise ValueError("지원하는 라이선스/허가 근거 필드만 전달하세요.")
+    _check_candidate_urls(evidence.get("license_url", ""))
+    _, check = candidate_payload(candidate)
+    if check["status"] != "validated":
+        return {"candidate_id": candidate_id, **check}
+    rights = assess_rights({**candidate, **evidence})
+    state = {
+        "status": "validated"
+        if rights["rights_status"] == "verified"
+        else "rights_review_required",
+        "error_code": None if rights["rights_status"] == "verified" else "rights_review_required",
+    }
+    if candidate.get("wiki_filename") or candidate.get("error_code") == "upload_outcome_unknown":
+        state = {"status": candidate["status"], "error_code": candidate.get("error_code")}
+    candidate_store.update_image_candidate(candidate_id, **evidence, **rights, **state)
+    return {**candidate, **evidence, **rights, **state}

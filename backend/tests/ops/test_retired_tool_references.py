@@ -8,6 +8,15 @@ import pytest
 
 RETIRED_TOOLS = frozenset(
     {
+        "create_wiki_page",
+        "update_wiki_page",
+        "get_wiki_product",
+        "extract_product_for_template",
+        "review_image_candidate_rights",
+        "get_photo_backfill",
+        "normalize_product_record",
+        "get_product_draft_status",
+        "dry_run_infobox_migration",
         "prepare_product",
         "submit_product",
         "get_product_submission",
@@ -65,12 +74,12 @@ def references(source, path):
     return failures, historical
 
 
-def test_application_strings_do_not_advertise_any_of_the_26_retired_tools():
+def test_application_strings_do_not_advertise_retired_tools():
     root = Path(__file__).parents[2] / "app"
     files = sorted(root.rglob("*.py"))
     assert root / "mcp_server/main.py" in files
     assert root / "mcp_server/instructions.py" in files
-    assert len(RETIRED_TOOLS) == 26
+    assert len(RETIRED_TOOLS) == 35
     failures, historical = [], []
     for path in files:
         found, allowed = references(path.read_text(), path.relative_to(root).as_posix())

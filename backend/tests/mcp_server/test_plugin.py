@@ -11,7 +11,6 @@ from app.core.config import settings
 from app.core.errors import ApiError
 from app.mcp_server import context as tools
 from app.mcp_server.auth.provider import _digest, provider
-from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import (
     CLIENT,
     SCOPES,
@@ -280,21 +279,6 @@ def test_update_saves_wikitext_verbatim_and_asserts_the_user(fake_wiki_api):
     assert edit["nocreate"] == 1
 
 
-def test_text_update_is_retired_and_writes_nothing(monkeypatch, fake_wiki_api):
-    from app.mcp_server.main import mcp
-
-    _stub_tool_auth(monkeypatch)
-    text = "== 개요 ==\n- 원래 불릿\n**별표 유지**\n"
-    result = asyncio.run(
-        mcp.call_tool(
-            "update_wiki_page",
-            {"page_title": "문서", "base_revision_id": 7, "new_wikitext": text},
-        )
-    )
-    assert fake_wiki_api.edits == []
-    assert '"document_workflow_required"' in str(result)
-
-
 def test_edit_assertion_failure_becomes_permission_error(fake_wiki_api):
     from app.integrations.mediawiki import WikiApiError, WikiPermissionError
     from app.integrations.mediawiki.revisions import create_page
@@ -340,61 +324,3 @@ def test_chatgpt_image_mime_comes_from_signature(monkeypatch):
     image = files.download_chatgpt_image({"download_url": "https://files.example/x"})
     assert image["mime"] == "image/png"
     assert (image["width"], image["height"]) == (2, 2)
-
-
-def test_chatgpt_file_schema_matches_the_server_object():
-    """모델 화면의 경로 문자열과 서버 스키마의 파일 객체는 다른 층이다.
-
-    서버 inputSchema는 download_url과 file_id를 가진 객체여야 한다.
-    """
-    from app.mcp_server.main import mcp
-
-    parameters = tool_definition(mcp, "create_wiki_page").parameters
-    file_schema = parameters["$defs"]["ChatGPTFile"]
-    assert file_schema["type"] == "object"
-    assert "download_url" in file_schema["properties"]
-    assert "file_id" in file_schema["properties"]
-    assert "ChatGPTFile" in str(parameters["properties"]["representative_image"])
-    create = tool_definition(mcp, "create_wiki_page").parameters
-    assert create["$defs"]["ChatGPTFile"]["type"] == "object"
-
-
-def test_retired_create_uploads_nothing(monkeypatch):
-    from app.integrations.mediawiki.revisions import PageSnapshot
-    from app.mcp_server.main import mcp
-    from app.products import wiki_inputs
-
-    _stub_tool_auth(monkeypatch)
-    uploads: list = []
-    monkeypatch.setattr(wiki_inputs, "is_template_allowed", lambda name: True)
-    patch_tool_dependency(monkeypatch, "get_template_data", lambda name: {"params": {"사진": {}}})
-    patch_tool_dependency(
-        monkeypatch,
-        "get_page_snapshot",
-        lambda title, **kw: PageSnapshot(title, True, 3, None, "기존", "https://wiki.test/x"),
-    )
-    monkeypatch.setattr(
-        "app.images.files.download_chatgpt_image", lambda info: uploads.append(info)
-    )
-    monkeypatch.setattr(
-        "app.images.flow.upload_representative_image",
-        lambda *a, **kw: uploads.append("rep"),
-    )
-    patch_tool_dependency(
-        monkeypatch, "upload_gallery_reports", lambda *a, **kw: uploads.append("gal")
-    )
-
-    result = asyncio.run(
-        mcp.call_tool(
-            "create_wiki_page",
-            {
-                "page_title": "기존 문서",
-                "template_name": "틀",
-                "fields": {},
-                "body_wikitext": "본문",
-                "representative_image": {"download_url": "https://f/x", "file_id": "1"},
-            },
-        )
-    )
-    assert '"document_workflow_required"' in str(result)
-    assert uploads == []

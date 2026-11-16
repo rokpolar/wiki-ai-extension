@@ -15,23 +15,6 @@ from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.integrations.mediawiki.uploads import REPRESENTATIVE_IMAGE_PARAM_CANDIDATES
 
-# Section headings whose sole subject is a source platform.
-_PLATFORM_HEADING = re.compile(
-    r"(sff\s*갤(러리)?|디시(인사이드)?|dcinside|갤러리)\s*(에서(의)?\s*)?(언급|반응|평가|후기|여론)",
-    re.IGNORECASE,
-)
-# Task instructions used as headings, such as instructions to search the SFF gallery.
-_INSTRUCTION_HEADING = re.compile(r"(찾아라|조사하라|작성하라|정리하라|확인하라|찾아서|검색해)")
-_GENERIC_ADVICE_HEADING = re.compile(
-    r"(조립\s*(팁|요령|시\s*주의)|구매\s*(팁|가이드|요령)|선택\s*요령)"
-)
-# Author notes and process descriptions left in article content.
-_AUTHOR_NOTE = re.compile(
-    r"(확인하지\s*못(했|하여|해)|확인되지\s*않아\s*기재|기재하지\s*않(는다|았다|음)|추가\s*조사\s*필요"
-    r"|작성\s*지시|프롬프트|이\s*문서는\s*(ChatGPT|AI)|검색\s*결과(에\s*따르면|를\s*바탕)"
-    r"|수집한\s*자료|생성\s*과정|TODO|FIXME)",
-    re.IGNORECASE,
-)
 # Instructions from collected source text copied into the article.
 _INJECTED_INSTRUCTION = re.compile(
     r"((이전|위의|앞의)\s*(모든\s*)?지시(를|사항을)?\s*무시|ignore\s+(all\s+)?(previous|prior)\s+instructions"
@@ -41,28 +24,6 @@ _INJECTED_INSTRUCTION = re.compile(
 _IMAGE_URL = re.compile(
     r"https?://\S+?\.(?:png|jpe?g|gif|webp)(?:\?\S*)?(?=[\s\]|]|$)", re.IGNORECASE
 )
-_OMITTED_STYLE_WARNINGS = frozenset(
-    {
-        "author_note",
-        "short_section",
-        "structure",
-        "infobox_long_value",
-        "revision_sections_missing",
-        "unsupported_related",
-    }
-)
-
-
-def _sections(code) -> list[tuple[str, str]]:
-    out = []
-    for section in code.get_sections(levels=[2, 3, 4], include_lead=False):
-        headings = section.filter_headings(recursive=False)
-        if not headings:
-            continue
-        title = headings[0].title.strip_code().strip()
-        body = str(section)[len(str(headings[0])) :]
-        out.append((title, body))
-    return out
 
 
 def _first_template(code, template_name: str | None):
@@ -75,21 +36,6 @@ def _first_template(code, template_name: str | None):
 def _violations(wikitext: str, *, template_name: str | None, image_param: str | None) -> list[dict]:
     code = mwparserfromhell.parse(wikitext or "")
     found: list[dict] = []
-    for title, _body in _sections(code):
-        if _PLATFORM_HEADING.search(title):
-            found.append(
-                _issue("platform_section", f"출처 플랫폼만 다루는 문단: '{title}'", heading=title)
-            )
-        if _INSTRUCTION_HEADING.search(title):
-            found.append(
-                _issue("instruction_in_heading", f"작업 지시가 제목이 됨: '{title}'", heading=title)
-            )
-        if _GENERIC_ADVICE_HEADING.search(title):
-            found.append(
-                _issue(
-                    "generic_advice", f"제품과 무관할 수 있는 조언 문단: '{title}'", heading=title
-                )
-            )
     prose = str(code)
     for template in code.filter_templates(recursive=False):
         prose = prose.replace(str(template), "")
@@ -124,8 +70,6 @@ def _violations(wikitext: str, *, template_name: str | None, image_param: str | 
                 found.append(
                     _issue("infobox_image_not_filename", f"'{name}'에 파일명이 아닌 값", field=name)
                 )
-            if _AUTHOR_NOTE.search(value):
-                found.append(_issue("infobox_note", f"'{name}' 값에 작성자 메모", field=name))
     return found
 
 
@@ -204,7 +148,6 @@ def validate_draft(
             errors.append(issue)
         else:
             warnings.append(issue)
-    warnings = [item for item in warnings if item["code"] not in _OMITTED_STYLE_WARNINGS]
     if mode == "edit" and base_wikitext:
         removed = _preservation(base_wikitext, wikitext)
         if edit_policy in {"replace", "replace_product"}:

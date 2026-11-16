@@ -132,8 +132,11 @@ def test_axp90_x53_record_checkpoint_completes_after_interruption(monkeypatch):
     _draft_env(monkeypatch, wiki)
     saved = frozen_record(record=record)
     assert saved["saved"]
+    from app.cli.product_operations import get_product_history
+    from tests.support.draft_publication import PRINCIPAL
+
     assert (
-        _fn("get_product_draft_status")(product_id=record["product_id"])["last_successful_step"]
+        get_product_history(PRINCIPAL, product_id=record["product_id"])["last_successful_step"]
         == "record_saved"
     )
     draft = save_private_draft(

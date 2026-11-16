@@ -318,8 +318,14 @@ def test_additive_migration_keeps_old_approvals_unverified():
 def test_rights_information_elicitation_is_optional_and_not_confirmation(monkeypatch):
     _stub_tool_auth(monkeypatch)
     row = _register(monkeypatch, _candidate_kwargs())
-    fn = tool_definition(mcp, "review_image_candidate_rights").fn
-    unavailable = asyncio.run(fn(row["candidate_id"], _Ctx(error=MCPError(-32603, "no channel"))))
+    fn = tool_definition(mcp, "register_external_image").fn
+    unavailable = asyncio.run(
+        fn(
+            candidate_id=row["candidate_id"],
+            use_elicitation=True,
+            ctx=_Ctx(error=MCPError(-32603, "no channel")),
+        )
+    )
     assert unavailable["error_code"] == "rights_information_unavailable"
     details = tools.ImageRightsDetails(
         reuse_basis_type="user_owned",
@@ -327,7 +333,13 @@ def test_rights_information_elicitation_is_optional_and_not_confirmation(monkeyp
         reuse_basis="Self-owned photo, SFFWiki reuse permitted",
         ownership_statement="I own the copyright and permit SFFWiki to reuse this image.",
     )
-    result = asyncio.run(fn(row["candidate_id"], _Ctx(AcceptedElicitation(data=details))))
+    result = asyncio.run(
+        fn(
+            candidate_id=row["candidate_id"],
+            use_elicitation=True,
+            ctx=_Ctx(AcceptedElicitation(data=details)),
+        )
+    )
     assert result["rights_status"] == "needs_review"
 
 
@@ -363,10 +375,10 @@ def test_update_rejects_direct_photo_url(monkeypatch):
     )
     update = MagicMock()
     patch_tool_dependency(monkeypatch, "update_page", update)
-    result = tool_definition(mcp, "update_wiki_page").fn(
-        "T1", 1, "{{Case|사진=https://maker.example/photo}}"
-    )
-    assert result["saved"] is False
+    with pytest.raises(ValueError, match="파일명"):
+        tool_definition(mcp, "set_representative_image").fn(
+            "T1", 1, "https://maker.example/photo", "Case"
+        )
     update.assert_not_called()
 
 
@@ -377,7 +389,7 @@ def test_mcp_annotations_advertise_external_writes():
         assert annotations.read_only_hint is False
         assert annotations.destructive_hint is False
         assert annotations.open_world_hint is True
-    assert descriptors["update_wiki_page"].annotations.destructive_hint is True
+    assert descriptors["set_representative_image"].annotations.destructive_hint is True
     assert not {"confirmed", "consent", "user_approved"} & set(
         descriptors["upload_image_candidate"].input_schema["properties"]
     )
@@ -572,11 +584,10 @@ def test_namespaced_template_does_not_bypass_human_photo_preservation(monkeypatc
     patch_tool_dependency(monkeypatch, "get_template_data", lambda _: {"params": {"사진": {}}})
     update = MagicMock()
     patch_tool_dependency(monkeypatch, "update_page", update)
-    result = tool_definition(mcp, "update_wiki_page").fn(
+    result = tool_definition(mcp, "set_representative_image").fn(
         "T1",
         1,
-        "{{틀:Case|사진=}}",
-        representative_image_filename="Verified.png",
+        filename="Verified.png",
         template_name="틀:Case",
     )
     assert result["error_code"] == "existing_image_preserved"
@@ -594,11 +605,10 @@ def test_custom_template_photo_parameter_is_preserved(monkeypatch):
     patch_tool_dependency(monkeypatch, "get_template_data", lambda _: {"params": {"제품사진": {}}})
     update = MagicMock()
     patch_tool_dependency(monkeypatch, "update_page", update)
-    result = tool_definition(mcp, "update_wiki_page").fn(
+    result = tool_definition(mcp, "set_representative_image").fn(
         "T1",
         1,
-        "{{Case|제품사진=}}",
-        representative_image_filename="Verified.png",
+        filename="Verified.png",
         template_name="Case",
     )
     assert result["error_code"] == "existing_image_preserved"

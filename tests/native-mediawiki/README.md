@@ -12,4 +12,4 @@
 
 서버가 반환한 도구 목록을 호스트의 inventory로 전달하지 않는다. 이 검사는 실제 MCP 호출·계약 일치를 입증한다. 연결 호스트의 metadata Refresh와 inventory 사전 점검은 별도로 확인한다.
 
-`check_forms.py`의 설치용 페이지는 `native_fixtures.py`가 생성한다. 이 코드는 테스트 위키용이며 운영 설치 CLI가 아니다. `check_filter.py`는 별도 필터 서비스 검증에 사용한다. 비공개 `wiki-filter-extension` checkout을 검사 컨테이너의 `/filter-source`에 읽기 전용으로 마운트하고 `FILTER_EXTENSION_SOURCE_DIR=/filter-source`를 지정한다. 이 값은 본 저장소 하위 경로가 아니라 별도 저장소의 루트다. 위키·Redis 주소는 위 격리 조건을 유지한다.
+`check_forms.py`의 설치용 페이지는 `native_fixtures.py`가 생성한다. 이 코드는 테스트 위키용이며 운영 설치 CLI가 아니다. `check_filter.py`는 별도 필터 서비스 검증에 사용한다. 비공개 사이트 저장소 `sffwiki` checkout의 `filter/` 폴더를 검사 컨테이너의 `/filter-source`에 읽기 전용으로 마운트하고 `FILTER_EXTENSION_SOURCE_DIR=/filter-source`를 지정한다. 이 값은 본 저장소 하위 경로가 아니라 별도 저장소의 `filter/` 폴더다. 위키·Redis 주소는 위 격리 조건을 유지한다.

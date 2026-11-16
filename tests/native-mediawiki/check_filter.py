@@ -8,11 +8,11 @@ from pathlib import Path
 os.environ["CARGO_PRODUCT_INDEX"] = "true"
 filter_directory = os.environ.get("FILTER_EXTENSION_SOURCE_DIR")
 if not filter_directory:
-    raise SystemExit("Set FILTER_EXTENSION_SOURCE_DIR to the separate filter checkout")
+    raise SystemExit("Set FILTER_EXTENSION_SOURCE_DIR to the filter/ folder of the sffwiki checkout")
 filter_source = Path(filter_directory).resolve()
 if not (filter_source / "backend/mediawiki_read.py").is_file():
     raise SystemExit(
-        "FILTER_EXTENSION_SOURCE_DIR must point to the separate filter checkout"
+        "FILTER_EXTENSION_SOURCE_DIR must point to the filter/ folder of the sffwiki checkout"
     )
 sys.path.insert(0, str(filter_source / "backend"))
 from mediawiki_read import fetch_wikitext_batch, list_pages_using_template  # noqa: E402

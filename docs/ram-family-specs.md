@@ -19,7 +19,7 @@ These are synthetic format examples. Major facts still require sources; validate
 
 Normalization displays `용량=16 / 32 GB` and `동작 클럭=4800 / 5600 / 6000 MT/s`, and emits a flat JSON array in `SKU 사양`. Preserve the Record's original source IDs. Saving or publishing stops with `memory_sku_mismatch` when SKU metadata differs from or is missing from the Record. Do not invent capacity × speed combinations from infobox summaries.
 
-The active filter source is maintained in the separate private [wiki-filter-extension](https://github.com/rokpolar/wiki-filter-extension) repository. Its public path remains `/filter-extension/?g=DRAM`. Numeric selection matches actual array values, and multiple specifications must match together in one SKU. Existing URLs containing range filters remain supported, but evaluate actual array values. For SKUs 16 GB/6000 and 32 GB/5600, a query for 32 GB/6000 must not match.
+The active filter source is maintained in the `filter/` folder of the separate private [sffwiki](https://github.com/rokpolar/sffwiki) site repository. Its public path remains `/filter-extension/?g=DRAM`. Numeric selection matches actual array values, and multiple specifications must match together in one SKU. Existing URLs containing range filters remain supported, but evaluate actual array values. For SKUs 16 GB/6000 and 32 GB/5600, a query for 32 GB/6000 must not match.
 
 A legacy page without SKU data can match a combination of single values or one multi-value constraint. If several constraints are selected and the page has multiple values without SKU combinations, exclude it. Do not overwrite the original text or infer combinations from list positions. Interpret `32GB (16GB×2)` as a 32 GB total only when the arithmetic agrees. Invalid JSON and units are not evidence for a combination.
 
@@ -29,7 +29,7 @@ Checks:
 python -m pytest -q backend/tests/products/test_memory_specs.py
 
 # Run the following in the separate filter checkout.
-cd ../wiki-filter-extension
+cd ../sffwiki/filter
 python -m pytest -q backend/tests
 cd frontend
 npm ci

@@ -41,6 +41,8 @@ def test_review_titles(title):
 @pytest.mark.parametrize("title", ["X/TB4", "후기", "후기/a", "X/후기록", "X/사용 후기", PRODUCT])
 def test_titles_that_are_not_reviews(title):
     assert not is_review_title(title)
+    # The inline copy in public_product_document must agree with is_review_title.
+    assert public_product_document(title, "{{Case|이름=X}}")
 
 
 def test_review_rule_is_main_namespace_only():

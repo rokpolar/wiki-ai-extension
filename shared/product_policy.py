@@ -8,27 +8,16 @@ from pathlib import Path
 CONTRACT = json.loads(Path(__file__).with_name("product_projection.json").read_text())
 
 
-def is_review_title(title, *, namespace=0):
-    """A review subpage: namespace 0 and a path segment after the first is exactly 후기.
-
-    People write reviews through Form:후기Form, so a review is never a product or an AI edit
-    target. The shared policy and the application copy must stay identical.
-    """
-    if namespace != 0:
-        return False
-    return "후기" in [part.strip() for part in str(title).replace("_", " ").split("/")[1:]]
-
-
 def public_product_document(title, wikitext="", status=None, *, namespace=0):
     if namespace != 0:
+        return False
+    if "후기" in str(title).replace("_", " ").split("/")[1:]:
         return False
     prefix = str(title).replace("_", " ").split(":", 1)
     if len(prefix) == 2 and prefix[0].strip().casefold() in {
         name.casefold()
         for name in CONTRACT["document_policy"]["non_product_namespaces"]
     }:
-        return False
-    if is_review_title(title):
         return False
     statuses = set(CONTRACT["document_policy"]["test_statuses"])
     if str(status or "").strip().casefold() in statuses:

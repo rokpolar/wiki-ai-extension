@@ -8,7 +8,6 @@ from copy import deepcopy
 from pathlib import Path
 
 from app.core.hashing import spaced_digest
-from app.core.titles import is_review_title
 
 CONTRACT = json.loads(Path(__file__).with_name("product_projection.json").read_text())
 PARAMETER = CONTRACT["parameter"]
@@ -81,12 +80,12 @@ def infobox_projection(
 def public_product_document(title, wikitext="", status=None, *, namespace=0):
     if namespace != 0:
         return False
+    if "후기" in str(title).replace("_", " ").split("/")[1:]:
+        return False
     prefix = str(title).replace("_", " ").split(":", 1)
     if len(prefix) == 2 and prefix[0].strip().casefold() in {
         name.casefold() for name in CONTRACT["document_policy"]["non_product_namespaces"]
     }:
-        return False
-    if is_review_title(title):
         return False
     statuses = set(CONTRACT["document_policy"]["test_statuses"])
     if str(status or "").strip().casefold() in statuses:

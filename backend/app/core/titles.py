@@ -40,11 +40,12 @@ def is_review_title(title, *, namespace=0):
     """A review subpage: namespace 0 and a path segment after the first is exactly 후기.
 
     People write reviews through Form:후기Form, so a review is never a product or an AI edit
-    target. The shared policy and the application copy must stay identical.
+    target. public_product_document repeats this expression inline because the shared policy
+    must stay self-contained; keep the two the same.
     """
     if namespace != 0:
         return False
-    return "후기" in [part.strip() for part in str(title).replace("_", " ").split("/")[1:]]
+    return "후기" in str(title).replace("_", " ").split("/")[1:]
 
 
 def has_review_list(wikitext):

@@ -29,7 +29,7 @@ Checks:
 python -m pytest -q backend/tests/products/test_memory_specs.py
 
 # Run the following in the separate filter checkout.
-cd ../sffwiki/filter
+cd ../wiki-filter-extension
 python -m pytest -q backend/tests
 cd frontend
 npm ci
@@ -38,4 +38,4 @@ npm test
 npm run build
 ```
 
-The separate filter repository tracks the build output in `backend/static`. Its current cache prefix is `filter:v4`; it keeps older index formats separate. No DB schema change or bulk conversion of product data is required. Wiki template and home-page sources are in `sffwiki/pages/`; before an authorized application, compare the latest revision and back up its text. Private drafts, approvals and publication records remain preserved.
+The separate filter repository tracks the build output in `backend/static`. Its current cache prefix is `filter:v4`; it keeps older index formats separate. No DB schema change or bulk conversion of product data is required. Wiki template and home-page sources are in `infra/sffwiki/pages/` of the private sffwiki repo; before an authorized application, compare the latest revision and back up its text. Private drafts, approvals and publication records remain preserved.

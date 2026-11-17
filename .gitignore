@@ -1,9 +1,6 @@
 .env
 .env.local
 backup.env
-sffwiki/.env
-sffwiki/backup.env
-sffwiki/LocalSettings.php
 *.pyc
 __pycache__/
 .pytest_cache/
@@ -29,11 +26,9 @@ frontend/node_modules/
 # 개발 의존성 디렉터리와 공유 의존성 심볼릭 링크를 모두 제외한다.
 **/node_modules
 
-# DB dumps / backups (see backup/README.md for on-server backups)
+# DB dumps and backups
 *.sql
 *.sql.gz
-sffwiki/images/
-sffwiki/extensions/
 
 # 로컬 seed 원본과 실행 기록은 저장소에 올리지 않는다
 /sffwiki_initial_seed.xlsx

@@ -54,4 +54,4 @@ Private drafts are account scoped and versioned. Browser edits create a new vali
 
 `/livez` checks process availability. `/readyz` checks Redis, the existing database and configuration without creating a database or editing the Wiki. Deployment initializes a new volume deliberately, validates backup copies, preserves project/volume names and checks both deployed build commits.
 
-Read-only diagnostics, offline tests and isolated Wiki writes are separate evidence from real connected-client traffic. See [publication](publication.md), [images](images.md), [operations](../ops/README.md) and [retained work](refactor-status.md).
+Read-only diagnostics, offline tests and isolated Wiki writes are separate evidence from real connected-client traffic. See [publication](publication.md), [images](images.md), [operations](operations.md) and [retained work](refactor-status.md).

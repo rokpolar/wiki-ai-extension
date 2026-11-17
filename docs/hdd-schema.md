@@ -1,6 +1,6 @@
 # HDD product data
 
-HDD is a separate `hdd` category and uses the `HDD` infobox. Do not substitute SSD DRAM, NAND or TBW fields. For an installation without the template, an authorized operator must apply `sffwiki/pages/Template_HDD.wikitext` and check its TemplateData first. The template-list service does not block HDD. Extraction values, structured facts and infobox mappings use the central schema.
+HDD is a separate `hdd` category and uses the `HDD` infobox. Do not substitute SSD DRAM, NAND or TBW fields. For an installation without the template, an authorized operator must apply `infra/sffwiki/pages/Template_HDD.wikitext` from the private sffwiki repo and check its TemplateData first. The template-list service does not block HDD. Extraction values, structured facts and infobox mappings use the central schema.
 
 The Korean infobox names below are interface identifiers.
 

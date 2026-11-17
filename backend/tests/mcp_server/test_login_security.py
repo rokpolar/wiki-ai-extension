@@ -1,10 +1,8 @@
 """Public login boundaries, accurate OAuth consent, and nonblocking Redis."""
 
 import asyncio
-import re
 import threading
 from contextvars import ContextVar
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import anyio
@@ -191,19 +189,6 @@ def test_expired_oauth_page_keeps_no_referrer(oauth_client):
     assert response.headers.get_list("referrer-policy") == ["no-referrer"]
     assert response.headers["cache-control"] == "no-store"
     assert "<form" not in response.text
-
-
-@pytest.mark.parametrize(
-    "name", ["nginx-chatgpt-plugin.conf.example", "nginx-main-routes.conf.example"]
-)
-def test_nginx_oauth_location_bounds_actual_form_route_and_preserves_app_policy(name):
-    text = (Path(__file__).resolve().parents[3] / "ops" / name).read_text()
-    block = re.search(r"location\s*=\s*" + re.escape(LOGIN_PATH) + r"\s*\{([^}]+)\}", text)
-    assert block is not None
-    assert re.search(r"client_max_body_size\s+16k\s*;", block[1])
-    assert "proxy_pass http://127.0.0.1:49218;" in block[1]
-    assert not re.search(r"(?:add_header|proxy_hide_header)\s+Referrer-Policy", block[1])
-    assert "location = /oauth/login" not in text
 
 
 def test_oauth_cancel_consumes_transaction_without_credentials(oauth_client, monkeypatch):

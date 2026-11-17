@@ -2,6 +2,12 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — host operations moved out
+
+- Removed the `ops/`, `backup/` and `sffwiki/` folders (cron, systemd, backup, health-check and MediaWiki page sources) and the tests that only exercised them. They live in `infra/` of the private sffwiki repository and run from `/opt/sffwiki/site`.
+- Added `scripts/install-release-path.sh`, a self-contained release switch. It only repoints `/opt/sffwiki/current` and no longer reads `/etc/sffwiki/operations.conf`. AI deploys use it in place of `ops/install-release-path.sh`.
+- Added `docs/operations.md` with the deploy steps and the request report and document quality audit notes that were in `ops/README.md`.
+
 ## Unreleased — registration moved out
 
 - Removed the DCInside registration approval service (Celery worker and beat, the `registration` compose profile, the DCInside client, the `AUTO_APPROVAL_*`, `MW_APPROVAL_*`, `CELERY_*` and `DC_*` settings and the Celery dependency). It runs from the `registration/` folder of the sffwiki repository.

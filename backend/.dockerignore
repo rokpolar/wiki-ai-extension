@@ -5,4 +5,3 @@
 .ruff_cache/
 tests/
 requirements-dev.txt
-celerybeat-schedule*

@@ -28,7 +28,7 @@ describe("dirty route transitions", () => {
   it("does not change URL or unmount route when canceled", async () => {
     const r = await import("./router.js"); r.startRouter();
     r.registerNavigationGuard(() => false);
-    expect(await r.navigate("/admin/dashboard")).toBe(false);
+    expect(await r.navigate("/login")).toBe(false);
     expect(window.location.pathname).toBe("/mcp-drafts");
     expect(r.router.route).toBe("/mcp-drafts");
     expect(entries).toHaveLength(1);
@@ -37,14 +37,14 @@ describe("dirty route transitions", () => {
     const r = await import("./router.js"); r.startRouter();
     let resolve;
     r.registerNavigationGuard(() => new Promise(done => { resolve = done; }));
-    const first = r.navigate("/admin/dashboard");
-    expect(await r.navigate("/login")).toBe(false);
+    const first = r.navigate("/login");
+    expect(await r.navigate("/")).toBe(false);
     resolve(true); expect(await first).toBe(true);
-    expect(r.router.route).toBe("/admin/dashboard");
+    expect(r.router.route).toBe("/login");
   });
   it("restores back navigation before asking and preserves forward after cancel", async () => {
     const r = await import("./router.js"); r.startRouter();
-    await r.navigate("/admin/dashboard"); await r.navigate("/mcp-drafts");
+    await r.navigate("/login"); await r.navigate("/mcp-drafts");
     let resolve;
     r.registerNavigationGuard(() => new Promise(done => { resolve = done; }));
     history.go(-1); await settle();
@@ -52,7 +52,7 @@ describe("dirty route transitions", () => {
     resolve(false); await settle();
     expect(index).toBe(2); expect(r.router.route).toBe("/mcp-drafts");
     history.go(-1); await settle(); resolve(true); await settle();
-    expect(index).toBe(1); expect(r.router.route).toBe("/admin/dashboard");
+    expect(index).toBe(1); expect(r.router.route).toBe("/login");
     history.go(1); await settle(); resolve(true); await settle();
     expect(index).toBe(2); expect(r.router.route).toBe("/mcp-drafts");
   });

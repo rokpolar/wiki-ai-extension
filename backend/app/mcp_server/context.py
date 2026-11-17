@@ -25,7 +25,7 @@ from app.publication import approvals as publication_store
 from app.services import rate_limit
 from app.services.auth import is_admin
 
-# Job ID stored in upload descriptions to identify plugin uploads instead of Celery tasks.
+# Job ID stored in upload descriptions to identify plugin uploads.
 UPLOAD_TASK_ID = "chatgpt-plugin"
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)

@@ -1,0 +1,154 @@
+<includeonly>{| class="wikitable" style="float:right; width:300px"
+! colspan="2" | {{{이름|{{PAGENAME}}}}}
+|-
+{{#if:{{{사진|}}}|{{!}} colspan="2" style="text-align:center" {{!}} [[파일:{{{사진}}}|250px]]}}
+|-
+! 제조사
+| {{{제조사|}}}
+|-
+! 용량
+| {{{용량|}}}
+|-
+! 폼팩터
+| {{{폼팩터|}}}
+|-
+! 인터페이스
+| {{{인터페이스|}}}
+|-
+! 회전 속도
+| {{{회전 속도|}}}
+|-
+! 캐시
+| {{{캐시|}}}
+|-
+! 기록 방식
+| {{{기록 방식|}}}
+|-
+! 전송 속도
+| {{{전송 속도|}}}
+|-
+! 연간 작업 부하
+| {{{연간 작업 부하|}}}
+|-
+! 보증기간
+| {{{보증기간|}}}
+|-
+! 출시일
+| {{{출시일|}}}
+|-
+! 출시가격
+| {{{출시가격|}}}
+|}
+{{#if:{{{정규화 사양|}}}{{{문서 상태|}}}|}}
+[[분류:HDD]]
+</includeonly><noinclude>
+== 사용법 ==
+HDD 전용 틀입니다. 용량은 GB 기준으로 입력하고 제조사 모델번호·용량별 사양을 구분합니다.
+<pre>
+{{HDD
+|이름 =
+|사진 =
+|제조사 =
+|용량 =
+|폼팩터 =
+|인터페이스 =
+|회전 속도 =
+|캐시 =
+|기록 방식 =
+|전송 속도 =
+|연간 작업 부하 =
+|보증기간 =
+|출시일 =
+|정규화 사양 =
+|문서 상태 = production
+|출시가격 =
+}}
+</pre>
+<templatedata>
+{
+  "params": {
+    "이름": {
+      "label": "이름",
+      "type": "string",
+      "description": "제조사와 전체 모델명. 하드웨어 버전은 같은 문서의 버전별 문단에 기록한다."
+    },
+    "사진": {
+      "label": "사진",
+      "type": "wiki-file-name",
+      "description": "위키에 올린 파일명만. URL이나 [[파일:]] 문법은 넣지 않는다."
+    },
+    "용량": {
+      "label": "용량",
+      "type": "string",
+      "description": "capacity (quantity, 단위 GB). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "<숫자> GB"
+    },
+    "폼팩터": {
+      "label": "폼팩터",
+      "type": "string",
+      "description": "form_factor (text). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": ""
+    },
+    "인터페이스": {
+      "label": "인터페이스",
+      "type": "string",
+      "description": "interface (text). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": ""
+    },
+    "회전 속도": {
+      "label": "회전 속도",
+      "type": "number",
+      "description": "rotation_speed (integer, 단위 RPM). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "<숫자> RPM"
+    },
+    "캐시": {
+      "label": "캐시",
+      "type": "string",
+      "description": "cache (quantity, 단위 MB). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "<숫자> MB"
+    },
+    "기록 방식": {
+      "label": "기록 방식",
+      "type": "string",
+      "description": "recording_method (enum). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "CMR, SMR, HAMR"
+    },
+    "전송 속도": {
+      "label": "전송 속도",
+      "type": "string",
+      "description": "read_speed (quantity, 단위 MB/s). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "<숫자> MB/s"
+    },
+    "연간 작업 부하": {
+      "label": "연간 작업 부하",
+      "type": "string",
+      "description": "workload (quantity, 단위 TB/year). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "<숫자> TB/year"
+    },
+    "보증기간": {
+      "label": "보증기간",
+      "type": "string",
+      "description": "warranty (warranty). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "3년 (KR)"
+    },
+    "출시일": {
+      "label": "출시일",
+      "type": "date",
+      "description": "release_date (date). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "2024년 5월"
+    },
+    "출시가격": {
+      "label": "출시가격",
+      "type": "string",
+      "description": "price (price). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다.",
+      "example": "1,590,000 KRW (KR, 2024년 1월, 출시가)"
+    },
+    "제조사": {
+      "type": "string"
+    },
+    "정규화 사양": {"type": "string", "description": "생성기가 제공하는 nowiki JSON. 표시 사양을 수정하면 다시 생성해야 합니다."},
+    "문서 상태": {"type": "string", "description": "production 또는 test. 시험 문서는 공개 제품 인덱스에서 제외합니다.", "default": "production"}
+  }
+}
+</templatedata>
+</noinclude>

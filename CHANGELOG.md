@@ -2,6 +2,12 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — registration moved out
+
+- Removed the DCInside registration approval service (Celery worker and beat, the `registration` compose profile, the DCInside client, the `AUTO_APPROVAL_*`, `MW_APPROVAL_*`, `CELERY_*` and `DC_*` settings and the Celery dependency). It runs from the `registration/` folder of the sffwiki repository.
+- Removed the admin dashboard of automatic approval logs (`/admin/dashboard`, `/api/admin/dashboard/logs`). Its only writer moved with the service, so it has shown no new entries since the 2026-11-16 cutover.
+- The registration SQLite schema group is gone from `storage/schema.py`. It was created only in the separate approval database, never in the document database.
+
 ## Unreleased — tooling and configuration
 
 - `PLUGIN_PUBLIC_URL` has no production default; the MCP server refuses to start without it. The HTTP user agent and the infobox inventory CLI derive their URLs from settings.

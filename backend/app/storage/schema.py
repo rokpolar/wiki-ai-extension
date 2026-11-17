@@ -371,51 +371,6 @@ CREATE TABLE IF NOT EXISTS source_host_slots (
 );
 """,
     ),
-    "registration": (
-        "script",
-        """
-                CREATE TABLE IF NOT EXISTS metadata (
-                    key TEXT PRIMARY KEY,
-                    value TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS approval_posts (
-                    post_no INTEGER PRIMARY KEY,
-                    title TEXT NOT NULL,
-                    url TEXT NOT NULL,
-                    author_uid TEXT,
-                    status TEXT NOT NULL DEFAULT 'discovered',
-                    attempts INTEGER NOT NULL DEFAULT 0,
-                    wiki_username TEXT,
-                    result_detail TEXT,
-                    next_retry_at REAL,
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS approval_posts_status_retry
-                    ON approval_posts(status, next_retry_at);
-                CREATE TABLE IF NOT EXISTS approval_bindings (
-                    post_no INTEGER NOT NULL UNIQUE,
-                    dc_uid TEXT NOT NULL UNIQUE,
-                    wiki_username TEXT NOT NULL,
-                    wiki_username_key TEXT NOT NULL UNIQUE,
-                    created_at REAL NOT NULL,
-                    FOREIGN KEY(post_no) REFERENCES approval_posts(post_no)
-                );
-                CREATE TABLE IF NOT EXISTS approval_attempts (
-                    attempt_id TEXT PRIMARY KEY, post_no INTEGER NOT NULL,
-                    username TEXT NOT NULL, prior_groups TEXT NOT NULL,
-                    status TEXT NOT NULL, detail_json TEXT NOT NULL,
-                    created_at REAL NOT NULL, updated_at REAL NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS approval_attempt_post
-                    ON approval_attempts(post_no, created_at);
-                CREATE TABLE IF NOT EXISTS approval_events (
-                    event_id INTEGER PRIMARY KEY, post_no INTEGER NOT NULL,
-                    action TEXT NOT NULL, operator TEXT NOT NULL,
-                    detail_json TEXT NOT NULL, created_at REAL NOT NULL
-                );
-                """,
-    ),
     "source_cache_derived": (
         "execute",
         (

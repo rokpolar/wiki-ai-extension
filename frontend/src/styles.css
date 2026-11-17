@@ -834,8 +834,3 @@ textarea:focus {
 .mcp-drafts textarea { width: 100%; box-sizing: border-box; margin-top: .7rem; font: .85rem monospace; }
 .mcp-drafts pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40rem; overflow: auto; font-size: .85rem; }
 
-.admin-dashboard form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
-.admin-dashboard label { display: grid; gap: .3rem; }
-.admin-dashboard .log-table { overflow: auto; }
-.admin-dashboard table { border-collapse: collapse; width: 100%; }
-.admin-dashboard th, .admin-dashboard td { padding: .6rem; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }

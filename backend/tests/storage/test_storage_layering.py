@@ -15,7 +15,6 @@ import app.images.candidates_store as candidate_store
 import app.storage.db as db
 from app.core.config import settings
 from app.dataset import dataset
-from app.registration.state import ApprovalState
 from app.sources import cache
 from app.storage import db as pipeline
 
@@ -30,21 +29,16 @@ def schema_snapshot(path):
         ]
 
 
-def test_all_schema_objects_match_pre_refactor_plugin_and_registration_databases(tmp_path):
+def test_all_schema_objects_match_pre_refactor_plugin_database():
     with pipeline.connect() as conn:
         initial = {
             row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        assert not initial & {"dataset_snapshots", "source_cache", "approval_posts"}
+        assert not initial & {"dataset_snapshots", "source_cache"}
         dataset._initialize(conn)
     cache._ready()
-    registration = tmp_path / "registration.sqlite3"
-    ApprovalState(str(registration))
     expected = json.loads((Path(__file__).parents[1] / "fixtures/storage_schema.json").read_text())
-    assert expected == {
-        "plugin": schema_snapshot(settings.PLUGIN_DB_PATH),
-        "registration": schema_snapshot(registration),
-    }
+    assert expected == {"plugin": schema_snapshot(settings.PLUGIN_DB_PATH)}
 
 
 def test_table_ddl_and_raw_connection_and_begin_have_single_owners():

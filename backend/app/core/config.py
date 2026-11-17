@@ -9,7 +9,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    # Shared Redis for application data, sessions and the Celery broker/results.
+    # Shared Redis for application data and sessions.
     REDIS_URL: str = "redis://localhost:6379/0"
     REDIS_CONNECT_TIMEOUT_SEC: float = Field(default=3.0, gt=0, le=30)
     REDIS_SOCKET_TIMEOUT_SEC: float = Field(default=5.0, gt=0, le=60)
@@ -19,37 +19,11 @@ class Settings(BaseSettings):
     # Public Wiki URL for browser links and the clientlogin return URL.
     MW_PUBLIC_URL: str = ""
 
-    CELERY_TASK_SOFT_TIME_LIMIT: int = 300
-    CELERY_TASK_TIME_LIMIT: int = 360
-    CELERY_RESULT_EXPIRES: int = 86400
-
     MAX_IMAGE_SIZE_BYTES: int = 10 * 1024 * 1024
 
-    # External page fetches (DCInside).
+    # External page fetches.
     HTTP_FETCH_TIMEOUT: int = 15
     HTTP_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
-
-    DC_MAX_IMAGE_BYTES: int = 10 * 1024 * 1024
-
-    # Automatic registration approval based on DC gallery posts.
-    AUTO_APPROVAL_ENABLED: bool = False
-    AUTO_APPROVAL_DRY_RUN: bool = True
-    AUTO_APPROVAL_INTERVAL_SEC: int = 30
-    AUTO_APPROVAL_GALLERY_ID: str = "upza"
-    AUTO_APPROVAL_REQUIRED_GALLERY: str = "SFF"
-    AUTO_APPROVAL_MIN_POSTS: int = 100
-    AUTO_APPROVAL_DB_PATH: str = "/data/approvals/approvals.sqlite3"
-    AUTO_APPROVAL_DC_REQUEST_DELAY_SEC: float = 1.5
-    AUTO_APPROVAL_VERIFY_RATE_LIMIT: str = "10/m"
-    AUTO_APPROVAL_ACTIVITY_CACHE_SEC: int = 24 * 3600
-    AUTO_APPROVAL_MAX_RETRIES: int = 5
-    AUTO_APPROVAL_RETRY_DELAY_SEC: int = 120
-    AUTO_APPROVAL_PARSE_FAILURE_ALERT_THRESHOLD: int = 3
-    AUTO_APPROVAL_ALERT_COOLDOWN_SEC: int = 3600
-    AUTO_APPROVAL_ALERT_WEBHOOK_URL: str = ""
-    # Account@BotName and password issued by Special:BotPasswords.
-    MW_APPROVAL_USERNAME: str = ""
-    MW_APPROVAL_PASSWORD: str = ""
 
     # The browser workspace is served at the root of this origin.
     WEB_PUBLIC_URL: str = ""
@@ -121,11 +95,8 @@ class Settings(BaseSettings):
     USER_GROUPS_CACHE_SEC: int = 60
     # Template list and TemplateData cache duration; zero disables caching.
     TEMPLATEDATA_CACHE_SEC: int = 300
-    # Comma-separated Wiki usernames with administrator access to imports, queues and the dashboard.
+    # Comma-separated Wiki usernames with administrator access to imports and queues.
     ADMIN_USERNAMES: str = ""
-
-    # Retention in days for administrator statistics, logs and task records.
-    ADMIN_STATS_RETENTION_DAYS: int = 90
 
     # Limits for document actions (users/admins separately) and login attempts (IP/account).
     USER_JOB_RATE_LIMIT: int = 20

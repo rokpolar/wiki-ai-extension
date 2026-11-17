@@ -19,8 +19,6 @@ flowchart TD
     Images --> Storage
     MCP --> Redis[Redis sessions / OAuth / limits]
     API --> Redis
-    Beat[Optional registration Beat] --> Worker[Registration worker]
-    Worker --> Wiki
 ```
 
 ## Package ownership
@@ -29,23 +27,22 @@ flowchart TD
 |---|---|
 | `core` | Settings, principals, errors, stable serialization/hashes, request context and redaction |
 | `storage` | SQLite connection/transaction lifecycle, schema groups, raw shared rows and catalog reads |
-| `integrations` | MediaWiki and bounded external HTTP/DCInside transports |
+| `integrations` | MediaWiki and bounded external HTTP transports |
 | `products`, `wikitext`, `policy` | Typed facts, identities, template rendering and deterministic policy checks |
 | `documents` | Immutable preparation contracts, unsaved candidates, questions and submission records |
 | `drafts` | Private content versions, readiness, browser review and legacy record reads |
 | `publication` | Target claims, approval bindings, revision-safe writes and uncertain-write reconciliation |
 | `images` | Candidate bytes, model/rights evidence, scoped authority, upload receipts, jobs and backfill checkpoints |
 | `mcp_server`, `api` | Transport/authentication adapters to shared domain services |
-| `registration` | Optional account approval jobs and a separate approval database |
 | `audit` | Read-only checks of current Wiki pages |
 
-Import-linter enforces the dependency contract in `backend/.importlinter`. Tests isolate external boundaries and centralize support in `backend/tests/support`.
+New-account registration approval is not part of this repository; it lives in the `registration/` folder of the sffwiki repository. Import-linter enforces the dependency contract in `backend/.importlinter`. Tests isolate external boundaries and centralize support in `backend/tests/support`.
 
 ## Persistence and identity
 
 MediaWiki wikitext and revisions are the public document source. The embedded product projection records typed facts; Cargo/filter indexes are read models. SQLite stores execution evidence, private drafts, ownership, approval bindings and recovery state. It does not make an unverified source fact authoritative.
 
-API and MCP share the `plugin_data` SQLite volume. Registration uses its own approval database. Redis holds sessions, OAuth state, caches, limits and task transport. Long-running document writes do not hold a SQLite transaction across network calls; durable claims and attempt records protect concurrency and recovery.
+API and MCP share the `plugin_data` SQLite volume. Redis holds sessions, OAuth state, caches and limits. Long-running document writes do not hold a SQLite transaction across network calls; durable claims and attempt records protect concurrency and recovery.
 
 A preparation binds account, Wiki, target and publication intent. A changed candidate requires validation and a new submission key. An uncertain write must reconcile the same attempt using marker, author, parent revision and content hash before another write. Existing Product IDs must survive visible-content edits.
 

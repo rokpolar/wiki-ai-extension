@@ -7,15 +7,12 @@
 export const ROUTE_HOME = "/";
 export const ROUTE_MCP_DRAFTS = "/mcp-drafts";
 export const ROUTE_LOGIN = "/login";
-export const ROUTE_ADMIN_DASHBOARD = "/admin/dashboard";
 
-export const ALL_ROUTES = [ROUTE_HOME, ROUTE_LOGIN, ROUTE_MCP_DRAFTS, ROUTE_ADMIN_DASHBOARD];
+export const ALL_ROUTES = [ROUTE_HOME, ROUTE_LOGIN, ROUTE_MCP_DRAFTS];
 
 const USER_NAV = [{ path: ROUTE_MCP_DRAFTS, label: "문서 초안 관리", shortLabel: "초안 관리", icon: "document" }];
-const ADMIN_NAV = [...USER_NAV, { path: ROUTE_ADMIN_DASHBOARD, label: "가입 승인 로그", shortLabel: "승인 로그", icon: "chart" }];
-const ROUTE_ORDER = { [ROUTE_HOME]: 0, [ROUTE_MCP_DRAFTS]: 0, [ROUTE_ADMIN_DASHBOARD]: 1 };
-const DOCUMENT_TITLES = { [ROUTE_LOGIN]: "SFFWiki - 로그인", [ROUTE_ADMIN_DASHBOARD]: "SFFWiki - 가입 승인 로그" };
-const PAGE_HEADINGS = { [ROUTE_ADMIN_DASHBOARD]: "가입 승인 로그" };
+const ROUTE_ORDER = { [ROUTE_HOME]: 0, [ROUTE_MCP_DRAFTS]: 0 };
+const DOCUMENT_TITLES = { [ROUTE_LOGIN]: "SFFWiki - 로그인" };
 
 /** 경로 끝 슬래시를 없애고, 모르는 경로는 홈으로 본다. */
 export function normalizeRoute(path) {
@@ -39,17 +36,13 @@ export function safeReturnPath(next, base = "") {
   return path + parsed.search;
 }
 
-export function navItemsFor(isAdmin) {
-  return isAdmin ? ADMIN_NAV : USER_NAV;
+export function navItemsFor() {
+  return USER_NAV;
 }
 
 /** 좌우 스와이프로 오갈 수 있는 메인 화면들. */
-export function swipeableRoutesFor(isAdmin) {
-  return navItemsFor(isAdmin).map((item) => item.path);
-}
-
-export function isAdminOnlyRoute(path) {
-  return path.startsWith("/admin/");
+export function swipeableRoutesFor() {
+  return navItemsFor().map((item) => item.path);
 }
 
 /** 화면 전환 방향 (1: 오른쪽 화면으로, -1: 왼쪽 화면으로). */
@@ -61,6 +54,6 @@ export function documentTitleFor(route) {
   return DOCUMENT_TITLES[route] || "SFFWiki - 문서 초안 관리";
 }
 
-export function pageHeadingFor(route) {
-  return PAGE_HEADINGS[route] || "문서 초안 관리";
+export function pageHeadingFor() {
+  return "문서 초안 관리";
 }

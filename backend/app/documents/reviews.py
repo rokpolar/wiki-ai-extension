@@ -23,6 +23,7 @@ from mwparserfromhell.nodes import Heading
 
 from app.core.titles import has_review_list, is_review_title, template_key
 from app.images.files import ImageRejected, download_chatgpt_image
+from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.revisions import (
     PageSnapshot,
@@ -56,7 +57,10 @@ _PARAM_ESCAPES = str.maketrans(
         "_": "&#95;",
     }
 )
-_SUBST = re.compile(r"^(safesubst|subst|msgnw|msg|raw)\s*:", re.IGNORECASE)
+# Tags whose content MediaWiki shows literally, so a "<!--" inside them opens nothing.
+_LITERAL_TAGS = re.compile(
+    r"<(nowiki|pre|syntaxhighlight|source|code|math)\b[^>]*>.*?</\1\s*>", re.DOTALL | re.IGNORECASE
+)
 
 
 class ReviewInputError(ValueError):
@@ -75,7 +79,7 @@ def _is_product(product: PageSnapshot) -> bool:
     """A product page has a product infobox and is not excluded by the shared policy."""
     if not public_product_document(product.page_title, product.wikitext):
         return False
-    templates = mwparserfromhell.parse(product.wikitext).filter_templates(recursive=False)
+    templates = mwparserfromhell.parse(product.wikitext).filter_templates(recursive=True)
     return any(template_key(template.name) in _PRODUCT_TEMPLATES for template in templates)
 
 
@@ -113,19 +117,22 @@ def _param(value: str) -> str:
 
 
 def _template_name(template) -> str | None:
-    """The page a transclusion calls, or None when it cannot be known statically."""
+    """The name after the last colon of a transclusion, or None when it is computed.
+
+    Taking the last segment covers every prefix MediaWiki accepts before a template name
+    (subst:, 풀기:, 안전풀기:, msgnw:, 틀:, Template:) in any language without listing them.
+    It also matches other pages that happen to end in :후기, which is fine for a refusal.
+    """
     raw = re.sub(r"<!--.*?(-->|$)", "", str(template.name), flags=re.DOTALL).strip()
     if "{" in raw or "}" in raw:
         return None
-    while match := _SUBST.match(raw):
-        raw = raw[match.end() :].strip()
-    return template_key(raw.lstrip(":"))
+    return template_key(raw.rsplit(":", 1)[-1])
 
 
 def _body(review_text: str) -> str:
     text = str(review_text or "").strip()
     # MediaWiki hides everything after an unclosed comment; mwparserfromhell does not.
-    if re.search(r"<!--(?:(?!-->).)*\Z", text, re.DOTALL):
+    if re.search(r"<!--(?:(?!-->).)*\Z", _LITERAL_TAGS.sub("", text), re.DOTALL):
         raise ReviewInputError("unclosed_comment", "본문에 닫히지 않은 <!-- 주석이 있습니다.")
     for template in mwparserfromhell.parse(text).filter_templates(recursive=True):
         name = _template_name(template)
@@ -230,10 +237,23 @@ def _connect(product: PageSnapshot, session) -> dict:
     return {"status": "added", "revision_id": saved.revision_id}
 
 
+def _creator(title: str, wiki_cookies: dict) -> str:
+    """Who made the first revision of a page."""
+    payload = WikiApi(cookies=wiki_cookies, timeout=15).get(
+        action="query", prop="revisions", titles=title, rvprop="user", rvdir="newer", rvlimit=1
+    )
+    pages = payload.get("query", {}).get("pages", [])
+    revisions = (pages[0] if pages else {}).get("revisions") or [{}]
+    return str(revisions[0].get("user") or "")
+
+
 def _create(title: str, wikitext: str, product: PageSnapshot, session) -> PageSnapshot | dict:
-    """Create the page, taking the next number on a collision. An unconfirmed save is checked
-    by rereading the title, so a timeout after success is not reported as a failure that the
-    caller would retry into a duplicate review.
+    """Create the page, taking the next number when someone else holds the title.
+
+    After an unconfirmed save the title is reread. If it now exists and this account created
+    it, the save went through: MediaWiki may have changed the text (signatures, for example),
+    so the creator decides, not the content. That keeps a timeout after success from turning
+    into a second review.
     """
     for _ in range(3):
         try:
@@ -247,21 +267,25 @@ def _create(title: str, wikitext: str, product: PageSnapshot, session) -> PageSn
         except WikiApiError as exc:
             if exc.code != "articleexists" and not exc.transient:
                 raise
-            try:
-                current = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
-            except WikiApiError:
-                return {
-                    "saved": "unknown",
-                    "error_code": "save_outcome_unknown",
-                    "page_title": title,
-                    "message": "저장 결과를 확인하지 못했습니다. 이 제목을 먼저 확인하고, "
-                    "없을 때만 다시 시도하세요.",
-                }
-            if current.exists and current.wikitext.strip() == wikitext.strip():
-                return current
-            if not current.exists:
-                raise
-            # Someone took this number between the check and the save; take the next one.
+            if exc.code != "articleexists":
+                try:
+                    current = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
+                    mine = (
+                        current.exists and _creator(title, session.wiki_cookies) == session.username
+                    )
+                except WikiApiError:
+                    return {
+                        "saved": "unknown",
+                        "error_code": "save_outcome_unknown",
+                        "page_title": title,
+                        "message": "저장 결과를 확인하지 못했습니다. 이 제목을 먼저 확인하고, "
+                        "없을 때만 다시 시도하세요.",
+                    }
+                if mine:
+                    return current
+                if not current.exists:
+                    raise
+            # Someone else holds this number; take the next one.
             title = _free_title(
                 product.page_title,
                 session.username,
@@ -269,6 +293,24 @@ def _create(title: str, wikitext: str, product: PageSnapshot, session) -> PageSn
                 start=_number(title, session.username) + 1,
             )
     raise ReviewInputError("title_taken", "후기 문서 제목을 정하지 못했습니다. 다시 시도하세요.")
+
+
+def _upload(images: list[dict], title: str, session) -> list[dict]:
+    """Upload one photo at a time so a transport error on one keeps the others' results."""
+    task_id = f"review-{uuid.uuid4().hex[:12]}"
+    reports: list[dict] = []
+    for image in images:
+        try:
+            reports += upload_gallery_reports(
+                [image],
+                page_title=title,
+                task_id=task_id,
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+            )
+        except Exception:  # noqa: BLE001 - one failed photo must not lose the uploaded ones
+            reports.append({"status": "failed", "error_code": "upload_error", "filename": None})
+    return reports
 
 
 def submit_review(
@@ -313,13 +355,7 @@ def submit_review(
             images.append(download_chatgpt_image(photo))
         except ImageRejected as exc:
             raise ReviewInputError(exc.error_code, f"사진 {index + 1}: {exc}") from exc
-    reports = upload_gallery_reports(
-        images,
-        page_title=title,
-        task_id=f"review-{uuid.uuid4().hex[:12]}",
-        wiki_cookies=session.wiki_cookies,
-        wiki_username=session.username,
-    )
+    reports = _upload(images, title, session)
     uploaded = [item["filename"] for item in reports if item.get("filename")]
     if photos and not uploaded and not str(review_text or "").strip():
         return {"saved": False, "error_code": "photo_upload_failed", "photos": reports}

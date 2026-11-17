@@ -41,6 +41,7 @@ def wiki(monkeypatch):
         updated=[],
         uploads=[],
         taken_on_save=set(),
+        creators={},
     )
 
     def get(title, wiki_cookies=None, revision_id=None):
@@ -62,9 +63,10 @@ def wiki(monkeypatch):
         return snapshot(title, text, revision=901)
 
     def upload(images, *, page_title, task_id, wiki_cookies, wiki_username):
+        done = sum(count for _, count in state.uploads)
         state.uploads.append((page_title, len(images)))
         return [
-            {"status": "uploaded", "error_code": None, "filename": f"Review_{i + 1}.jpg"}
+            {"status": "uploaded", "error_code": None, "filename": f"Review_{done + i + 1}.jpg"}
             for i in range(len(images))
         ]
 
@@ -74,6 +76,7 @@ def wiki(monkeypatch):
     monkeypatch.setattr(reviews, "upload_gallery_reports", upload)
     monkeypatch.setattr(reviews, "download_chatgpt_image", lambda photo: {"base64": "", **photo})
     monkeypatch.setattr(reviews, "_today", lambda: "2026-11-18")
+    monkeypatch.setattr(reviews, "_creator", lambda title, cookies: state.creators.get(title, ""))
     return state
 
 
@@ -112,7 +115,7 @@ def test_saves_as_the_user_with_photos_source_and_connects_the_product(wiki):
         "파일:Review_1.jpg\n파일:Review_2.jpg\n</gallery>\n\n"
         "== 출처 ==\n* https://gall.dcinside.com/board/view/?id=sff&no=1\n"
     )
-    assert wiki.uploads == [(title, 2)]
+    assert wiki.uploads == [(title, 1), (title, 1)]
     product_title, product_text, base, _ = wiki.updated[0]
     assert product_title == PRODUCT and base == 854
     assert product_text.endswith("본문\n\n== 후기 ==\n{{후기 목록}}\n")
@@ -246,11 +249,13 @@ def test_source_url_braces_and_pipes_cannot_become_markup(wiki):
 
 def test_a_timeout_after_a_successful_save_is_not_a_failure(wiki, monkeypatch):
     def create(title, text, **kwargs):
-        wiki.pages[title] = text
+        # MediaWiki expands the signature, so the stored text differs from what was sent.
+        wiki.pages[title] = text.replace("~~~~", "[[사용자:alice|alice]] 2026-11-18")
+        wiki.creators[title] = "alice"
         raise WikiApiError("timeout", code="publication_unconfirmed", transient=True)
 
     monkeypatch.setattr(reviews, "create_review_page", create)
-    result = submit(review_text="한 번만", dry_run=False)
+    result = submit(review_text="한 번만 ~~~~", dry_run=False)
     assert result["saved"] is True and result["page_title"] == f"{PRODUCT}/후기/alice"
     assert f"{PRODUCT}/후기/alice 2" not in wiki.pages
 
@@ -282,3 +287,59 @@ def test_a_failed_save_after_upload_still_reports_the_uploaded_photos(wiki, monk
         "message": "protected",
         "photos": [{"status": "uploaded", "error_code": None, "filename": "Review_1.jpg"}],
     }
+
+
+def test_a_page_someone_else_created_during_a_timeout_takes_the_next_number(wiki, monkeypatch):
+    calls = []
+
+    def create(title, text, **kwargs):
+        calls.append(title)
+        if len(calls) == 1:
+            wiki.pages[title] = "bob got here first"
+            wiki.creators[title] = "bob"
+            raise WikiApiError("timeout", code="publication_unconfirmed", transient=True)
+        wiki.pages[title] = text
+        return snapshot(title, text, revision=900)
+
+    monkeypatch.setattr(reviews, "create_review_page", create)
+    result = submit(review_text="x", dry_run=False)
+    assert calls == [f"{PRODUCT}/후기/alice", f"{PRODUCT}/후기/alice 2"]
+    assert result["saved"] and result["page_title"] == f"{PRODUCT}/후기/alice 2"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["{{풀기:후기|작성자=bob}}", "{{안전풀기:후기|작성자=bob}}", "{{Template:후기|작성자=bob}}"],
+)
+def test_any_prefix_before_the_review_box_is_refused(wiki, text):
+    with pytest.raises(reviews.ReviewInputError) as caught:
+        submit(review_text=text)
+    assert caught.value.error_code == "nested_review_box"
+
+
+def test_a_wrapped_product_infobox_still_counts_as_a_product(wiki):
+    wiki.pages["Wrapped Case"] = "<div>{{Case|이름=Wrapped Case}}</div>\n본문"
+    assert submit(product_title="Wrapped Case", review_text="x")["page_title"] == (
+        "Wrapped Case/후기/alice"
+    )
+
+
+def test_a_literal_comment_opener_in_nowiki_is_allowed(wiki):
+    result = submit(review_text="<nowiki><!--</nowiki> 정상 후기", source_url="https://a.example/1")
+    assert "<nowiki><!--</nowiki> 정상 후기" in result["wikitext"]
+
+
+def test_a_transport_error_on_one_photo_keeps_the_uploaded_ones(wiki, monkeypatch):
+    def upload(images, *, page_title, **kwargs):
+        if wiki.uploads:
+            raise TimeoutError("read timeout")
+        wiki.uploads.append((page_title, len(images)))
+        return [{"status": "uploaded", "error_code": None, "filename": "Review_1.jpg"}]
+
+    monkeypatch.setattr(reviews, "upload_gallery_reports", upload)
+    result = submit(review_text="x", photos=[PHOTO, PHOTO], dry_run=False)
+    assert result["saved"] and result["photos"] == [
+        {"status": "uploaded", "error_code": None, "filename": "Review_1.jpg"},
+        {"status": "failed", "error_code": "upload_error", "filename": None},
+    ]
+    assert "파일:Review_1.jpg" in wiki.created[0][1]

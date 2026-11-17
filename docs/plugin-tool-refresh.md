@@ -12,4 +12,6 @@ Verify a real document through prepare → validate → submit(mode="draft") →
 
 Image uploads are write actions. Host confirmation does not replace server permissions or image-specific reuse evidence. Additional rights-information elicitation is separate from write confirmation; unsupported elicitation is not consent. See [images](images.md).
 
+0.24.0 adds `submit_review`, so the inventory is 30 tools; refresh metadata after deployment.
+
 The 0.23.0 tool consolidation changes the public inventory from 37 to 29 tools. Refresh metadata after deployment; old names are not registered as aliases. See [tool migration](mcp-tools.md) for replacements and local operator commands.

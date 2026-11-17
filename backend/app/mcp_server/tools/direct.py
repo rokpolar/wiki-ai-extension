@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.core.async_io import run_sync
 from app.documents import direct as direct_creation
+from app.documents import reviews
 from app.integrations.mediawiki.deletions import delete_page
 from app.integrations.mediawiki.moves import move_page
 from app.mcp_server import context
@@ -82,6 +83,51 @@ def register_tools(mcp):
             wiki_username=session.username,
             dry_run=dry_run,
         )
+
+    @mcp.tool(
+        title="Post a user's product review",
+        annotations=context.WRITE_NEW,
+        meta={"openai/fileParams": ["photos"]},
+    )
+    async def submit_review(
+        product_title: str,
+        review_text: str = "",
+        setup: str = "",
+        photos: list[context.ChatGPTFile] | None = None,
+        source_url: str = "",
+        dry_run: bool = True,
+    ) -> dict:
+        """Post a review page the user gave you: their text, their attached photos, or what
+        they took from a post they link. Never write a review the user did not supply.
+
+        review_text is the user's review as wikitext. Keep their facts and opinions; you may
+        fix formatting and spelling, and add short == headings ==. When the user gives a URL
+        (DCinside, Reddit or another community), read it with fetch_source_url, write its
+        facts in your own words and pass the URL as source_url; it is shown under == 출처 ==,
+        and the user is responsible for it. Never copy images from that page; only attached
+        photos are uploaded, as the user's own. setup is the optional 사용 구성 line.
+        The server picks the title 제품/후기/<connected username> (then "<name> 2", ...),
+        sets 작성자 to that account and saves as that account. The product page must exist.
+        Default dry_run=true returns the title and wikitext without uploading or saving; show
+        it to the user and use dry_run=false only after they agree. A saved review is never
+        edited by the AI afterwards. If the product page has no {{후기 목록}}, an == 후기 ==
+        section with it is appended; review_list reports already, added or failed.
+        """
+        session = await run_sync(context._write_session)
+        try:
+            return await run_sync(
+                lambda: reviews.submit_review(
+                    session=session,
+                    product_title=product_title,
+                    review_text=review_text,
+                    setup=setup,
+                    photos=[photo.model_dump() for photo in photos or []],
+                    source_url=source_url,
+                    dry_run=dry_run,
+                )
+            )
+        except reviews.ReviewInputError as exc:
+            return {"saved": False, "error_code": exc.error_code, "message": str(exc)}
 
     @mcp.tool(title="Set SFFWiki representative image", annotations=context.WRITE_REPLACE)
     def set_representative_image(

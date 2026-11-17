@@ -1,6 +1,6 @@
 # MCP 도구와 통합 계약
 
-일반 MCP는 29개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`에 있습니다.
+일반 MCP는 30개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`에 있습니다.
 
 | 변경 전 | 현재 인터페이스 |
 |---|---|
@@ -15,6 +15,8 @@
 현재 조회는 원문을 유지합니다. 제품 정보는 선택적 `product` 필드, 추출 실패는 `product_error`로 반환합니다. 제품 분류를 생략하면 인포박스에서 추론합니다. 출처 추출값은 기존 최상위 필드에 남고 틀 매핑 제안은 `template_mapping`에만 들어갑니다.
 
 `prepare_document`는 정책과 제품 스키마를 함께 반환합니다. 작성 중에는 이를 사용하고, 독립적인 검토나 조회에만 `get_editorial_policy`와 `get_product_schema`를 호출합니다.
+
+`submit_review`는 사용자가 준 후기 본문·첨부 사진·출처 URL로 `제품/후기/<연결 계정>` 문서를 새로 만듭니다(같은 사람이 다시 쓰면 `<계정> 2`). 작성자는 연결 계정으로 고정되고 그 계정으로 저장됩니다. 기본값 `dry_run=true`는 제목과 원문만 보여 주며, 저장 후 AI는 후기 문서를 고치거나 옮기거나 지우지 않습니다. 출처 URL은 `== 출처 ==` 문단에 남고 출처에 대한 책임은 사용자에게 있습니다. 출처 페이지의 이미지는 올리지 않고 첨부 사진만 올립니다. 제품 문서에 `{{후기 목록}}`이 없으면 끝에 `== 후기 ==` 문단을 붙입니다.
 
 이미지 탐색과 직접 등록은 같은 후보 저장소와 `candidate_id`를 사용합니다. `acquire_representative_image`는 업로드하지 않습니다. 권리·제품 일치·파일 검증과 기존 관리자 검토 조건을 충족한 후보를 `upload_image_candidate`에 전달합니다. 업로드 결과는 연결된 이미지 작업에도 기록되어 다음 문서 검증에 반영됩니다. 파일명이나 근거가 바뀌면 `validate_document`를 다시 호출합니다. 기존 파일은 `check_wiki_file`로 확인합니다.
 

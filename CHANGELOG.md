@@ -2,6 +2,11 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — assisted review posting
+
+- Added the `submit_review` MCP tool (SERVER_VERSION 0.24.0, 30 tools). It turns review text, attached photos and an optional source URL that the user supplies into a new `제품/후기/<username>` page, saved under the connected account with 작성자 fixed to it. `dry_run` defaults to true. Source URLs appear under `== 출처 ==`; images from the source page are never uploaded. A product page without `{{후기 목록}}` gets an `== 후기 ==` section.
+- `create_review_page` is the only write path past the review guard, and it only creates. Editing, moving and deleting review pages stay refused.
+
 ## Unreleased — host operations moved out
 
 - Removed the `ops/`, `backup/` and `sffwiki/` folders (cron, systemd, backup, health-check and MediaWiki page sources) and the tests that only exercised them. They live in `infra/` of the private sffwiki repository and run from `/opt/sffwiki/site`.

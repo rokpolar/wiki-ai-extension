@@ -28,6 +28,20 @@ class WikiUnavailableError(WikiApiError):
         super().__init__(message, code="unavailable", transient=True)
 
 
+class ReviewPageError(WikiApiError):
+    """People alone write review subpages and the product page's {{후기 목록}}."""
+
+    MESSAGES = {
+        "review_page_human_only": "후기 문서는 사람만 쓰고 고칩니다. AI는 후기 문서를 만들거나 "
+        "수정·이동·삭제할 수 없습니다.",
+        "review_list_removed": "제품 문서의 {{후기 목록}}을 지울 수 없습니다. 그대로 두고 다시 "
+        "제출하세요.",
+    }
+
+    def __init__(self, code: str = "review_page_human_only"):
+        super().__init__(self.MESSAGES[code], code=code)
+
+
 class PageConflictError(MediaWikiError):
     """The page title exists already or the target page is missing."""
 

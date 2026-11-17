@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from app.core.hashing import sha256_text
+from app.core.titles import has_review_list, is_review_title
 from app.integrations.mediawiki.api import WikiApi
-from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
+from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.urls import page_url, with_query
 
 # MediaWiki codes for expired sessions or a changed account.
@@ -96,8 +97,11 @@ def _edit(
     **params,
 ) -> PageSnapshot:
     """Edit with a username assertion and reread the saved page. Never save anonymously or as
-    another user after session expiry/replacement.
+    another user after session expiry/replacement. This is the one write-time check that
+    keeps the AI off review subpages; prepare and validate do not repeat it.
     """
+    if is_review_title(page_title):
+        raise ReviewPageError()
     api = WikiApi(cookies=wiki_cookies, timeout=20)
     try:
         result = api.post(
@@ -243,6 +247,8 @@ def update_page(
             f"현재 revision={current.revision_id}, 요청 revision={base_revision_id}. "
             "문서를 다시 읽고 수정안을 재적용하세요."
         )
+    if has_review_list(current.wikitext) and not has_review_list(new_wikitext):
+        raise ReviewPageError("review_list_removed")
     return _edit(
         page_title,
         wiki_cookies=wiki_cookies,

@@ -4,6 +4,7 @@ from threading import Lock
 from time import monotonic
 
 from app.core.config import settings
+from app.core.titles import is_review_title
 from app.integrations.mediawiki.pages import PageBatchError, get_pages_wikitext
 from app.integrations.mediawiki.site import readonly_site
 from app.products.match import exact_candidates, score_candidate
@@ -47,17 +48,21 @@ def product_title_index():
 
 def _read_title_index(site):
     titles = []
+    scanned = 0
     continuation = {}
     seen = set()
     try:
         while True:
             payload = site.get("query", list="allpages", apnamespace=0, aplimit=500, **continuation)
-            titles.extend(p["title"] for p in payload["query"].get("allpages", []))
+            pages = payload["query"].get("allpages", [])
+            scanned += len(pages)
+            # Reviews still count toward the scan limit.
+            titles.extend(p["title"] for p in pages if not is_review_title(p["title"]))
             continuation = payload.get("continue", {})
             if not continuation:
                 return titles, True, None
             marker = repr(continuation)
-            if len(titles) >= _INDEX_LIMIT or marker in seen:
+            if scanned >= _INDEX_LIMIT or marker in seen:
                 return titles, False, "title_index_limit"
             seen.add(marker)
     except Exception as exc:

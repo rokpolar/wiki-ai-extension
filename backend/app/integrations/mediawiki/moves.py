@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from app.core.hashing import sha256_text
+from app.core.titles import is_review_title
 from app.integrations.mediawiki.api import WikiApi, is_logged_in
-from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
+from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.urls import page_url
 
 _PERMISSION_ERRORS = {
@@ -86,6 +87,8 @@ def move_page(
     not an atomic lock against other editors. Never retry an uncertain write.
     """
     source, target = _title(page_title), _title(new_title)
+    if is_review_title(source) or is_review_title(target):
+        raise ReviewPageError()
     if expected_page_id <= 0 or base_revision_id <= 0 or not reason.strip():
         raise ValueError("양수 page ID·revision과 이동 사유가 필요합니다.")
     api = WikiApi(cookies=wiki_cookies, timeout=20)

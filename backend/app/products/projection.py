@@ -80,6 +80,8 @@ def infobox_projection(
 def public_product_document(title, wikitext="", status=None, *, namespace=0):
     if namespace != 0:
         return False
+    if "후기" in str(title).replace("_", " ").split("/")[1:]:
+        return False
     prefix = str(title).replace("_", " ").split(":", 1)
     if len(prefix) == 2 and prefix[0].strip().casefold() in {
         name.casefold() for name in CONTRACT["document_policy"]["non_product_namespaces"]

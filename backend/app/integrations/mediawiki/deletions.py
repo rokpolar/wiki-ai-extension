@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from app.core.hashing import sha256_text
+from app.core.titles import is_review_title
 from app.integrations.mediawiki.api import WikiApi, is_logged_in
-from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
+from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError, WikiPermissionError
 
 _PERMISSION_ERRORS = {
     "assertuserfailed",
@@ -60,6 +61,8 @@ def delete_page(
     title = page_title.strip()
     if not title or any(ord(char) < 32 or char in "|#" for char in title):
         raise ValueError("문서 제목이 비었거나 허용되지 않은 문자가 있습니다.")
+    if is_review_title(title):
+        raise ReviewPageError()
     if expected_page_id <= 0 or base_revision_id <= 0 or not reason.strip():
         raise ValueError("양수 page ID·revision과 삭제 사유가 필요합니다.")
     api = WikiApi(cookies=wiki_cookies, timeout=20)

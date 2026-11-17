@@ -70,6 +70,6 @@ The tracked `backend/static/ui` build must match the frontend source. Tests isol
 
 Preserve existing Compose project names, volumes and environment files. Back up first, test the new image against a backup copy and an isolated Wiki, retain rollback images, then replace the intended services. Set `PLUGIN_BUILD_COMMIT` to the exact release commit and inspect both `/readyz` responses, logs and connected `get_profile`.
 
-Refresh client metadata after a tool contract change and verify a real client run. Use private draft mode when publication is not authorized. Never use `down -v`, queue purges or volume pruning as a deployment step. See [operations](ops/README.md), [backups](backup/README.md) and [contributing](CONTRIBUTING.md).
+Refresh client metadata after a tool contract change and verify a real client run. Use private draft mode when publication is not authorized. Never use `down -v`, queue purges or volume pruning as a deployment step. See [operations](docs/operations.md) and [contributing](CONTRIBUTING.md). Host jobs and backups live in the private sffwiki repository.
 
 Runtime and contract versions come from [versions.py](backend/app/core/versions.py). The code is licensed under [AGPL-3.0](LICENSE). Third-party media and fixtures retain their own licenses; the software license does not grant image reuse rights.

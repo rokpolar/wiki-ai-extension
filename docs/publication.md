@@ -51,4 +51,4 @@ API and MCP share the existing SQLite volume. Before deployment, back up, start 
 
 A contract change needs a user-performed client metadata Refresh and a new conversation. Verify prepare → validate → submit(mode="draft") → get_wiki_draft in real client traffic before proceeding past a contract or DB-change gate. Logs and `request_report` must show successful calls, new error codes and retired-tool attempts. Agent diagnostic reads, offline tests and isolated Wiki writes do not count as real client document writing.
 
-See [operations](../ops/README.md), [images](images.md), [security](../SECURITY.md) and [retained refactor work](refactor-status.md).
+See [operations](operations.md), [images](images.md), [security](../SECURITY.md) and [retained refactor work](refactor-status.md).

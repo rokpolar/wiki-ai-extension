@@ -1,5 +1,0 @@
-# refurb-extension mall list refresh (~10 min). Worker also crawls; this is the backup/trigger.
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
-
-*/10 * * * * root flock -n /var/lock/sffwiki-refurb-refresh.lock /opt/sffwiki/current/ops/refurb-refresh.sh >> /var/log/sffwiki-refurb-refresh.log 2>&1

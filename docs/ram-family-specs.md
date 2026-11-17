@@ -28,8 +28,8 @@ Checks:
 ```sh
 python -m pytest -q backend/tests/products/test_memory_specs.py
 
-# Run the following in the separate filter checkout.
-cd ../wiki-filter-extension
+# Run the following in the filter folder of a sffwiki checkout.
+cd ../sffwiki/filter
 python -m pytest -q backend/tests
 cd frontend
 npm ci

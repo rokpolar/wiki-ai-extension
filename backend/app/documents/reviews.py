@@ -19,7 +19,7 @@ from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
 import mwparserfromhell
-from mwparserfromhell.nodes import Heading
+from mwparserfromhell.nodes import Heading, Template
 
 from app.core.titles import has_review_list, is_review_title, template_key
 from app.images.files import ImageRejected, download_chatgpt_image
@@ -59,7 +59,7 @@ _PARAM_ESCAPES = str.maketrans(
 )
 # Tags whose content MediaWiki shows literally, so a "<!--" inside them opens nothing.
 _LITERAL_TAGS = re.compile(
-    r"<(nowiki|pre|syntaxhighlight|source|code|math)\b[^>]*>.*?</\1\s*>", re.DOTALL | re.IGNORECASE
+    r"<(nowiki|pre|syntaxhighlight|source|math)\b[^>]*(?<!/)>.*?</\1\s*>", re.DOTALL | re.IGNORECASE
 )
 
 
@@ -79,8 +79,14 @@ def _is_product(product: PageSnapshot) -> bool:
     """A product page has a product infobox and is not excluded by the shared policy."""
     if not public_product_document(product.page_title, product.wikitext):
         return False
-    templates = mwparserfromhell.parse(product.wikitext).filter_templates(recursive=True)
-    return any(template_key(template.name) in _PRODUCT_TEMPLATES for template in templates)
+    code = mwparserfromhell.parse(product.wikitext)
+    return any(
+        template_key(template.name) in _PRODUCT_TEMPLATES
+        # Inside an HTML wrapper it still renders; inside another template's argument
+        # (an {{#if:}} branch, an example) it may not.
+        and not any(isinstance(node, Template) for node in code.get_ancestors(template))
+        for template in code.filter_templates(recursive=True)
+    )
 
 
 def _product(product_title: str, wiki_cookies: dict) -> PageSnapshot:
@@ -126,6 +132,8 @@ def _template_name(template) -> str | None:
     raw = re.sub(r"<!--.*?(-->|$)", "", str(template.name), flags=re.DOTALL).strip()
     if "{" in raw or "}" in raw:
         return None
+    if raw.startswith("#"):
+        return ""  # a parser function ({{#if:}}, {{#invoke:}}), not a page
     return template_key(raw.rsplit(":", 1)[-1])
 
 
@@ -237,30 +245,36 @@ def _connect(product: PageSnapshot, session) -> dict:
     return {"status": "added", "revision_id": saved.revision_id}
 
 
-def _creator(title: str, wiki_cookies: dict) -> str:
-    """Who made the first revision of a page."""
+def _first_revision(title: str, wiki_cookies: dict) -> dict:
+    """The first revision's user and edit summary; either may be hidden."""
     payload = WikiApi(cookies=wiki_cookies, timeout=15).get(
-        action="query", prop="revisions", titles=title, rvprop="user", rvdir="newer", rvlimit=1
+        action="query",
+        prop="revisions",
+        titles=title,
+        rvprop="user|comment",
+        rvdir="newer",
+        rvlimit=1,
     )
     pages = payload.get("query", {}).get("pages", [])
-    revisions = (pages[0] if pages else {}).get("revisions") or [{}]
-    return str(revisions[0].get("user") or "")
+    return ((pages[0] if pages else {}).get("revisions") or [{}])[0]
 
 
 def _create(title: str, wikitext: str, product: PageSnapshot, session) -> PageSnapshot | dict:
     """Create the page, taking the next number when someone else holds the title.
 
-    After an unconfirmed save the title is reread. If it now exists and this account created
-    it, the save went through: MediaWiki may have changed the text (signatures, for example),
-    so the creator decides, not the content. That keeps a timeout after success from turning
-    into a second review.
+    Each save carries a one-off marker in its edit summary. After an unconfirmed save the
+    title is reread: the page is ours only if its first revision carries this marker.
+    MediaWiki may have changed the text (signatures, for example), and the same account may
+    have saved a different review there, so neither text nor author decides. A first revision
+    whose summary cannot be read leaves the outcome unknown instead of saving again.
     """
+    marker = f"[review {uuid.uuid4().hex[:12]}]"
     for _ in range(3):
         try:
             return create_review_page(
                 title,
                 wikitext,
-                summary=SUMMARY,
+                summary=f"{SUMMARY} {marker}",
                 wiki_cookies=session.wiki_cookies,
                 wiki_username=session.username,
             )
@@ -268,23 +282,24 @@ def _create(title: str, wikitext: str, product: PageSnapshot, session) -> PageSn
             if exc.code != "articleexists" and not exc.transient:
                 raise
             if exc.code != "articleexists":
+                unknown = {
+                    "saved": "unknown",
+                    "error_code": "save_outcome_unknown",
+                    "page_title": title,
+                    "message": "저장 결과를 확인하지 못했습니다. 이 제목을 먼저 확인하고, "
+                    "없을 때만 다시 시도하세요.",
+                }
                 try:
                     current = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
-                    mine = (
-                        current.exists and _creator(title, session.wiki_cookies) == session.username
-                    )
+                    first = _first_revision(title, session.wiki_cookies) if current.exists else {}
                 except WikiApiError:
-                    return {
-                        "saved": "unknown",
-                        "error_code": "save_outcome_unknown",
-                        "page_title": title,
-                        "message": "저장 결과를 확인하지 못했습니다. 이 제목을 먼저 확인하고, "
-                        "없을 때만 다시 시도하세요.",
-                    }
-                if mine:
-                    return current
+                    return unknown
                 if not current.exists:
                     raise
+                if "comment" not in first:
+                    return unknown
+                if marker in str(first["comment"]):
+                    return current
             # Someone else holds this number; take the next one.
             title = _free_title(
                 product.page_title,

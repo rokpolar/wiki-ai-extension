@@ -41,7 +41,7 @@ def wiki(monkeypatch):
         updated=[],
         uploads=[],
         taken_on_save=set(),
-        creators={},
+        first={},
     )
 
     def get(title, wiki_cookies=None, revision_id=None):
@@ -76,7 +76,9 @@ def wiki(monkeypatch):
     monkeypatch.setattr(reviews, "upload_gallery_reports", upload)
     monkeypatch.setattr(reviews, "download_chatgpt_image", lambda photo: {"base64": "", **photo})
     monkeypatch.setattr(reviews, "_today", lambda: "2026-11-18")
-    monkeypatch.setattr(reviews, "_creator", lambda title, cookies: state.creators.get(title, ""))
+    monkeypatch.setattr(
+        reviews, "_first_revision", lambda title, cookies: state.first.get(title, {})
+    )
     return state
 
 
@@ -106,7 +108,7 @@ def test_saves_as_the_user_with_photos_source_and_connects_the_product(wiki):
     )
     assert result["saved"] and result["page_title"] == f"{PRODUCT}/후기/alice"
     title, text, summary, user = wiki.created[0]
-    assert user == "alice" and summary == reviews.SUMMARY
+    assert user == "alice" and summary.startswith(reviews.SUMMARY + " [review ")
     assert text == (
         "{{후기\n|작성자=alice\n|작성일=2026-11-18\n"
         "|사용 구성=Ryzen 7 7700 &#124; RTX 4060 LP\n|대표 사진=Review_1.jpg\n}}\n\n"
@@ -251,7 +253,7 @@ def test_a_timeout_after_a_successful_save_is_not_a_failure(wiki, monkeypatch):
     def create(title, text, **kwargs):
         # MediaWiki expands the signature, so the stored text differs from what was sent.
         wiki.pages[title] = text.replace("~~~~", "[[사용자:alice|alice]] 2026-11-18")
-        wiki.creators[title] = "alice"
+        wiki.first[title] = {"user": "alice", "comment": kwargs["summary"]}
         raise WikiApiError("timeout", code="publication_unconfirmed", transient=True)
 
     monkeypatch.setattr(reviews, "create_review_page", create)
@@ -296,7 +298,7 @@ def test_a_page_someone_else_created_during_a_timeout_takes_the_next_number(wiki
         calls.append(title)
         if len(calls) == 1:
             wiki.pages[title] = "bob got here first"
-            wiki.creators[title] = "bob"
+            wiki.first[title] = {"user": "bob", "comment": "bob's review"}
             raise WikiApiError("timeout", code="publication_unconfirmed", transient=True)
         wiki.pages[title] = text
         return snapshot(title, text, revision=900)
@@ -343,3 +345,62 @@ def test_a_transport_error_on_one_photo_keeps_the_uploaded_ones(wiki, monkeypatc
         {"status": "failed", "error_code": "upload_error", "filename": None},
     ]
     assert "파일:Review_1.jpg" in wiki.created[0][1]
+
+
+def _timeout_after(wiki, first):
+    """A save that lands but whose response is lost; first() gives the stored first revision."""
+
+    def create(title, text, **kwargs):
+        wiki.pages[title] = "stored"
+        wiki.first[title] = first(kwargs["summary"])
+        raise WikiApiError("timeout", code="publication_unconfirmed", transient=True)
+
+    return create
+
+
+def test_a_hidden_first_summary_leaves_the_outcome_unknown(wiki, monkeypatch):
+    monkeypatch.setattr(
+        reviews, "create_review_page", _timeout_after(wiki, lambda s: {"commenthidden": True})
+    )
+    result = submit(review_text="x", dry_run=False)
+    assert result["saved"] == "unknown" and result["page_title"] == f"{PRODUCT}/후기/alice"
+    assert f"{PRODUCT}/후기/alice 2" not in wiki.pages
+
+
+def test_the_same_users_other_review_is_not_mistaken_for_this_one(wiki, monkeypatch):
+    calls = []
+    other = _timeout_after(
+        wiki, lambda s: {"user": "alice", "comment": reviews.SUMMARY + " [review 0]"}
+    )
+
+    def create(title, text, **kwargs):
+        calls.append(title)
+        if len(calls) == 1:
+            return other(title, text, **kwargs)
+        wiki.pages[title] = text
+        return snapshot(title, text, revision=900)
+
+    monkeypatch.setattr(reviews, "create_review_page", create)
+    result = submit(review_text="두 번째 글", dry_run=False)
+    assert result["page_title"] == f"{PRODUCT}/후기/alice 2"
+
+
+@pytest.mark.parametrize(
+    "text", ["{{#if:후기|좋음|나쁨}}", "{{#invoke:후기|main}}", "{{후기 목록}}"]
+)
+def test_parser_functions_and_other_templates_are_allowed(wiki, text):
+    assert text in submit(review_text=text)["wikitext"]
+
+
+@pytest.mark.parametrize("text", ["<nowiki/><!--</nowiki>", "<code><!--</code>"])
+def test_tags_that_do_not_hide_a_comment_opener_are_still_caught(wiki, text):
+    with pytest.raises(reviews.ReviewInputError) as caught:
+        submit(review_text=text, source_url="https://a.example/1")
+    assert caught.value.error_code == "unclosed_comment"
+
+
+def test_an_infobox_inside_a_template_argument_is_not_a_product(wiki):
+    wiki.pages["CPU 구매 가이드"] = "{{#if:|{{CPU|이름=Example}}|CPU 구매 가이드}}\n본문"
+    with pytest.raises(reviews.ReviewInputError) as caught:
+        submit(product_title="CPU 구매 가이드", review_text="x")
+    assert caught.value.error_code == "not_a_product"

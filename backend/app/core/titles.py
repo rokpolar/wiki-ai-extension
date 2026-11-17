@@ -1,7 +1,5 @@
 """Title keys preserve the original namespace, whitespace and case contracts."""
 
-import re
-
 
 def title_key(title):
     return title.replace("_", " ").strip()
@@ -49,9 +47,11 @@ def is_review_title(title, *, namespace=0):
     return "후기" in [part.strip() for part in str(title).replace("_", " ").split("/")[1:]]
 
 
-# {{후기 목록}} on a product page lists its reviews; the AI must keep it.
-_REVIEW_LIST = re.compile(r"\{\{\s*(?:(?:틀|template)\s*:\s*)?후기[\s_]+목록\s*(?:\||\}\})", re.I)
-
-
 def has_review_list(wikitext):
-    return bool(_REVIEW_LIST.search(str(wikitext or "")))
+    """{{후기 목록}} on a product page lists its reviews; the AI must keep it. Only a live
+    transclusion counts, not one inside a comment or nowiki.
+    """
+    import mwparserfromhell
+
+    templates = mwparserfromhell.parse(str(wikitext or "")).filter_templates(recursive=True)
+    return any(template_key(str(template.name)) == "후기 목록" for template in templates)

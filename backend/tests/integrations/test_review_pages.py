@@ -64,6 +64,20 @@ def test_title_index_drops_reviews(monkeypatch):
     )
 
 
+def test_reviews_count_toward_the_title_scan_limit(monkeypatch):
+    class Site:
+        calls = 0
+
+        def get(self, *args, **kwargs):
+            self.calls += 1
+            pages = [{"title": f"{PRODUCT}/후기/{self.calls}-{i}"} for i in range(500)]
+            return {"query": {"allpages": pages}, "continue": {"apcontinue": str(self.calls)}}
+
+    site = Site()
+    assert search._read_title_index(site) == ([], False, "title_index_limit")
+    assert site.calls == search._INDEX_LIMIT // 500
+
+
 def test_product_matching_never_returns_a_review(monkeypatch):
     # A wiki search can still return a review subpage; matching drops it before any body read.
     monkeypatch.setattr(search, "product_title_index", lambda: ([PRODUCT], True, None))
@@ -193,7 +207,17 @@ def test_review_list_forms(text):
     assert has_review_list(f"== 후기 ==\n{text}\n")
 
 
-@pytest.mark.parametrize("text", ["후기 목록", "{{후기 목록록}}", "{{후기목록}}", "{{후기}}"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "후기 목록",
+        "{{후기 목록록}}",
+        "{{후기목록}}",
+        "{{후기}}",
+        "<!-- {{후기 목록}} -->",
+        "<nowiki>{{후기 목록}}</nowiki>",
+    ],
+)
 def test_not_a_review_list(text):
     assert not has_review_list(text)
 

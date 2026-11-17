@@ -88,7 +88,7 @@ def test_dry_run_previews_without_writing(wiki):
     assert result["dry_run"] and not result["saved"]
     assert result["page_title"] == f"{PRODUCT}/후기/alice"
     assert result["review_list"] == "will_add"
-    assert "|작성자=alice" in result["wikitext"] and "파일:<사진 1>" in result["wikitext"]
+    assert "|작성자=alice" in result["wikitext"] and "파일:사진 1.jpg" in result["wikitext"]
     assert "== 출처 ==\n* https://x.example/1" in result["wikitext"]
     assert not (wiki.created or wiki.updated or wiki.uploads)
 
@@ -106,7 +106,7 @@ def test_saves_as_the_user_with_photos_source_and_connects_the_product(wiki):
     assert user == "alice" and summary == reviews.SUMMARY
     assert text == (
         "{{후기\n|작성자=alice\n|작성일=2026-11-18\n"
-        "|사용 구성=Ryzen 7 7700 {{!}} RTX 4060 LP\n|대표 사진=Review_1.jpg\n}}\n\n"
+        "|사용 구성=Ryzen 7 7700 &#124; RTX 4060 LP\n|대표 사진=Review_1.jpg\n}}\n\n"
         "== 사용기 ==\n조용합니다.\n\n"
         '== 사진 ==\n<gallery mode="packed" heights="200">\n'
         "파일:Review_1.jpg\n파일:Review_2.jpg\n</gallery>\n\n"
@@ -152,11 +152,19 @@ def test_a_failed_product_connection_keeps_the_review(wiki, monkeypatch):
         ({"review_text": "x", "source_url": "javascript:alert(1)"}, "invalid_source_url"),
         ({"review_text": "x", "source_url": "https://a.example/b c"}, "invalid_source_url"),
         ({"review_text": "{{후기|작성자=bob}}"}, "nested_review_box"),
-        ({"review_text": "x", "setup": "{{CPU}}"}, "invalid_field"),
+        ({"review_text": "{{subst:후기|작성자=bob}}"}, "nested_review_box"),
+        ({"review_text": "{{ 틀:후<!-- -->기 |작성자=bob}}"}, "nested_review_box"),
+        ({"review_text": "{{ {{x}} |작성자=bob}}"}, "dynamic_template"),
+        (
+            {"review_text": "본문 <!-- 숨김", "source_url": "https://a.example/1"},
+            "unclosed_comment",
+        ),
+        ({"product_title": "대문", "review_text": "x"}, "not_a_product"),
     ],
 )
 def test_rejects_requests_that_are_not_a_user_review(wiki, kwargs, code):
     wiki.pages[f"{PRODUCT}/후기/bob"] = "bob's review"
+    wiki.pages["대문"] = "SFFWiki에 오신 것을 환영합니다."
     with pytest.raises(reviews.ReviewInputError) as caught:
         submit(dry_run=False, **kwargs)
     assert caught.value.error_code == code
@@ -210,4 +218,67 @@ def test_tool_accepts_chat_photos_and_reports_input_errors(wiki, monkeypatch):
         "saved": False,
         "error_code": "product_missing",
         "message": "제품 문서 '없는 제품'가 없습니다.",
+    }
+
+
+def test_setup_cannot_reopen_the_box_to_change_the_author(wiki):
+    # The comment trick from review: hide our closing braces, then supply 작성자 in the body.
+    result = submit(setup="<!--", review_text="-->\n|작성자=bob\n}}\n본문", dry_run=False)
+    text = wiki.created[0][1]
+    assert result["saved"] and "|작성자=alice\n" in text
+    assert "|사용 구성=&lt;!--\n" in text and "<!--" not in text.split("}}", 1)[0]
+
+
+def test_setup_markup_is_shown_as_text(wiki):
+    submit(review_text="x", setup="{{CPU}} [[분류:광고]] __NOTOC__ ~~~~", dry_run=False)
+    head = wiki.created[0][1].split("}}\n", 1)[0]
+    assert (
+        "{{CPU" not in head and "[[" not in head and "__NOTOC__" not in head and "~~~~" not in head
+    )
+
+
+def test_source_url_braces_and_pipes_cannot_become_markup(wiki):
+    submit(review_text="x", source_url="https://e.example/{{후기|작성자=bob}}?a='b'", dry_run=False)
+    text = wiki.created[0][1]
+    assert "== 출처 ==\n* https://e.example/%7B%7B후기%7C작성자=bob%7D%7D?a=%27b%27\n" in text
+    assert text.count("{{후기") == 1
+
+
+def test_a_timeout_after_a_successful_save_is_not_a_failure(wiki, monkeypatch):
+    def create(title, text, **kwargs):
+        wiki.pages[title] = text
+        raise WikiApiError("timeout", code="publication_unconfirmed", transient=True)
+
+    monkeypatch.setattr(reviews, "create_review_page", create)
+    result = submit(review_text="한 번만", dry_run=False)
+    assert result["saved"] is True and result["page_title"] == f"{PRODUCT}/후기/alice"
+    assert f"{PRODUCT}/후기/alice 2" not in wiki.pages
+
+
+def test_an_unreadable_outcome_is_reported_as_unknown_with_the_photos(wiki, monkeypatch):
+    def create(title, text, **kwargs):
+        monkeypatch.setattr(reviews, "get_page_snapshot", broken)
+        raise WikiApiError("timeout", code="publication_unconfirmed", transient=True)
+
+    def broken(*args, **kwargs):
+        raise WikiApiError("down", transient=True)
+
+    monkeypatch.setattr(reviews, "create_review_page", create)
+    result = submit(review_text="x", photos=[PHOTO], dry_run=False)
+    assert result["saved"] == "unknown" and result["error_code"] == "save_outcome_unknown"
+    assert result["page_title"] == f"{PRODUCT}/후기/alice"
+    assert result["photos"][0]["filename"] == "Review_1.jpg"
+
+
+def test_a_failed_save_after_upload_still_reports_the_uploaded_photos(wiki, monkeypatch):
+    def create(title, text, **kwargs):
+        raise WikiApiError("protected", code="protectedtitle")
+
+    monkeypatch.setattr(reviews, "create_review_page", create)
+    result = submit(review_text="x", photos=[PHOTO], dry_run=False)
+    assert result == {
+        "saved": False,
+        "error_code": "protectedtitle",
+        "message": "protected",
+        "photos": [{"status": "uploaded", "error_code": None, "filename": "Review_1.jpg"}],
     }

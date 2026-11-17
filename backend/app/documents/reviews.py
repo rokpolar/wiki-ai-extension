@@ -4,6 +4,10 @@ optionally, a link to where they read or wrote it. The AI formats; it never inve
 The page goes to `제품/후기/<username>`, numbered `<username> 2`, `<username> 3` like
 Form:후기Form, and is saved under the user's own wiki account. It is created once and never
 edited afterwards by the AI.
+
+User text is accepted as the user's own, but it may not change who the page says wrote it:
+the server builds the {{후기}} box, escapes everything it puts there, and parses the finished
+page to confirm there is exactly that one box with exactly the fields it set.
 """
 
 from __future__ import annotations
@@ -11,10 +15,13 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import datetime
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
-from app.core.titles import has_review_list, is_review_title
+import mwparserfromhell
+from mwparserfromhell.nodes import Heading
+
+from app.core.titles import has_review_list, is_review_title, template_key
 from app.images.files import ImageRejected, download_chatgpt_image
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.revisions import (
@@ -24,11 +31,32 @@ from app.integrations.mediawiki.revisions import (
     update_page,
 )
 from app.integrations.mediawiki.uploads import upload_gallery_reports
+from app.products.projection import CONTRACT, public_product_document
 
 SUMMARY = "ChatGPT 도움으로 사용자가 제공한 후기 등록"
 CONNECT_SUMMARY = "후기 목록 연결 (ChatGPT 후기 등록)"
 _MAX_NUMBER = 50
 _REDIRECT = re.compile(r"^\s*#\s*(redirect|넘겨주기)", re.IGNORECASE)
+_PRODUCT_TEMPLATES = frozenset(
+    spec["template"].casefold() for spec in CONTRACT["categories"].values()
+)
+# Characters that would make a 사용 구성 value markup instead of text.
+_PARAM_ESCAPES = str.maketrans(
+    {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "[": "&#91;",
+        "]": "&#93;",
+        "{": "&#123;",
+        "}": "&#125;",
+        "|": "&#124;",
+        "~": "&#126;",
+        "'": "&#39;",
+        "_": "&#95;",
+    }
+)
+_SUBST = re.compile(r"^(safesubst|subst|msgnw|msg|raw)\s*:", re.IGNORECASE)
 
 
 class ReviewInputError(ValueError):
@@ -43,6 +71,14 @@ def _today() -> str:
     return datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
 
 
+def _is_product(product: PageSnapshot) -> bool:
+    """A product page has a product infobox and is not excluded by the shared policy."""
+    if not public_product_document(product.page_title, product.wikitext):
+        return False
+    templates = mwparserfromhell.parse(product.wikitext).filter_templates(recursive=False)
+    return any(template_key(template.name) in _PRODUCT_TEMPLATES for template in templates)
+
+
 def _product(product_title: str, wiki_cookies: dict) -> PageSnapshot:
     title = " ".join(str(product_title or "").replace("_", " ").split())
     if not title:
@@ -50,39 +86,80 @@ def _product(product_title: str, wiki_cookies: dict) -> PageSnapshot:
     product = get_page_snapshot(title, wiki_cookies=wiki_cookies)
     if not product.exists:
         raise ReviewInputError("product_missing", f"제품 문서 '{title}'가 없습니다.")
-    if product.namespace != 0 or is_review_title(product.page_title):
-        raise ReviewInputError("not_a_product", f"'{product.page_title}'는 제품 문서가 아닙니다.")
     if _REDIRECT.match(product.wikitext):
         raise ReviewInputError(
             "product_is_redirect", f"'{product.page_title}'는 넘겨주기입니다. 대상 문서를 쓰세요."
         )
+    if product.namespace != 0 or is_review_title(product.page_title) or not _is_product(product):
+        raise ReviewInputError("not_a_product", f"'{product.page_title}'는 제품 문서가 아닙니다.")
     return product
 
 
 def _source(url: str) -> str:
+    """The user's source link as a bare external URL that cannot carry markup."""
     url = str(url or "").strip()
     if not url:
         return ""
     parts = urlsplit(url)
-    if parts.scheme not in {"http", "https"} or not parts.netloc or re.search(r"[\s\[\]<>]", url):
+    if parts.scheme not in {"http", "https"} or not parts.netloc or re.search(r"[\s<>\[\]]", url):
         raise ReviewInputError("invalid_source_url", "출처는 공백 없는 http(s) 주소여야 합니다.")
+    for char in "{}|'~\"":
+        url = url.replace(char, quote(char))
     return url
 
 
 def _param(value: str) -> str:
-    value = " ".join(str(value or "").split())
-    if "{{" in value or "}}" in value:
-        raise ReviewInputError("invalid_field", "사용 구성에는 틀 문법을 쓸 수 없습니다.")
-    return value.replace("|", "{{!}}")
+    return " ".join(str(value or "").split()).translate(_PARAM_ESCAPES)
+
+
+def _template_name(template) -> str | None:
+    """The page a transclusion calls, or None when it cannot be known statically."""
+    raw = re.sub(r"<!--.*?(-->|$)", "", str(template.name), flags=re.DOTALL).strip()
+    if "{" in raw or "}" in raw:
+        return None
+    while match := _SUBST.match(raw):
+        raw = raw[match.end() :].strip()
+    return template_key(raw.lstrip(":"))
 
 
 def _body(review_text: str) -> str:
     text = str(review_text or "").strip()
-    if re.search(r"\{\{\s*(틀:|template:)?\s*후기\s*[|}]", text, re.IGNORECASE):
-        raise ReviewInputError(
-            "nested_review_box", "본문에 {{후기}} 틀을 넣지 마세요. 서버가 머리 상자를 만듭니다."
-        )
+    # MediaWiki hides everything after an unclosed comment; mwparserfromhell does not.
+    if re.search(r"<!--(?:(?!-->).)*\Z", text, re.DOTALL):
+        raise ReviewInputError("unclosed_comment", "본문에 닫히지 않은 <!-- 주석이 있습니다.")
+    for template in mwparserfromhell.parse(text).filter_templates(recursive=True):
+        name = _template_name(template)
+        if name is None:
+            raise ReviewInputError(
+                "dynamic_template", "본문에 이름이 계산되는 틀 호출은 쓸 수 없습니다."
+            )
+        if name == "후기":
+            raise ReviewInputError(
+                "nested_review_box",
+                "본문에 {{후기}} 틀을 넣지 마세요. 서버가 머리 상자를 만듭니다.",
+            )
     return text
+
+
+def _check_page(wikitext: str, expected: dict[str, str], headings: list[str]) -> None:
+    """Parse the finished page: exactly one review box, first, with exactly our fields, and
+    the photo and source sections still live (not swallowed by a comment or tag)."""
+    code = mwparserfromhell.parse(wikitext)
+    boxes = [t for t in code.filter_templates(recursive=True) if _template_name(t) == "후기"]
+    first = code.filter_templates(recursive=False)[:1]
+    if len(boxes) != 1 or first != boxes:
+        raise ReviewInputError(
+            "review_box_altered", "후기 머리 상자가 하나가 아니거나 바뀌었습니다."
+        )
+    fields = {str(p.name).strip(): str(p.value).strip() for p in boxes[0].params}
+    if fields != expected:
+        raise ReviewInputError("review_box_altered", "후기 머리 상자의 칸이 바뀌었습니다.")
+    live = {str(node.title).strip() for node in code.nodes if isinstance(node, Heading)}
+    if not set(headings) <= live:
+        raise ReviewInputError(
+            "section_hidden",
+            "본문이 사진이나 출처 문단을 가립니다. 닫히지 않은 주석이나 태그를 확인하세요.",
+        )
 
 
 def review_wikitext(
@@ -96,21 +173,26 @@ def review_wikitext(
 ) -> str:
     """The whole review page. 작성자 is always the connected account."""
     photos = [name for name in (photos or []) if name]
-    head = ["{{후기", f"|작성자={username}", f"|작성일={date or _today()}"]
-    if setup:
-        head.append(f"|사용 구성={_param(setup)}")
+    fields = {"작성자": username, "작성일": date or _today()}
+    if setup.strip():
+        fields["사용 구성"] = _param(setup)
     if photos:
-        head.append(f"|대표 사진={photos[0]}")
-    parts = ["\n".join(head) + "\n}}"]
+        fields["대표 사진"] = photos[0]
+    parts = ["{{후기\n" + "".join(f"|{key}={value}\n" for key, value in fields.items()) + "}}"]
     body = _body(review_text)
     if body:
         parts.append(body)
+    headings = []
     if photos:
         lines = "\n".join(f"파일:{name}" for name in photos)
         parts.append(f'== 사진 ==\n<gallery mode="packed" heights="200">\n{lines}\n</gallery>')
+        headings.append("사진")
     if source_url:
         parts.append(f"== 출처 ==\n* {source_url}")
-    return "\n\n".join(parts) + "\n"
+        headings.append("출처")
+    wikitext = "\n\n".join(parts) + "\n"
+    _check_page(wikitext, fields, headings)
+    return wikitext
 
 
 def _free_title(product_title: str, username: str, wiki_cookies: dict, start: int = 1) -> str:
@@ -148,6 +230,47 @@ def _connect(product: PageSnapshot, session) -> dict:
     return {"status": "added", "revision_id": saved.revision_id}
 
 
+def _create(title: str, wikitext: str, product: PageSnapshot, session) -> PageSnapshot | dict:
+    """Create the page, taking the next number on a collision. An unconfirmed save is checked
+    by rereading the title, so a timeout after success is not reported as a failure that the
+    caller would retry into a duplicate review.
+    """
+    for _ in range(3):
+        try:
+            return create_review_page(
+                title,
+                wikitext,
+                summary=SUMMARY,
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+            )
+        except WikiApiError as exc:
+            if exc.code != "articleexists" and not exc.transient:
+                raise
+            try:
+                current = get_page_snapshot(title, wiki_cookies=session.wiki_cookies)
+            except WikiApiError:
+                return {
+                    "saved": "unknown",
+                    "error_code": "save_outcome_unknown",
+                    "page_title": title,
+                    "message": "저장 결과를 확인하지 못했습니다. 이 제목을 먼저 확인하고, "
+                    "없을 때만 다시 시도하세요.",
+                }
+            if current.exists and current.wikitext.strip() == wikitext.strip():
+                return current
+            if not current.exists:
+                raise
+            # Someone took this number between the check and the save; take the next one.
+            title = _free_title(
+                product.page_title,
+                session.username,
+                session.wiki_cookies,
+                start=_number(title, session.username) + 1,
+            )
+    raise ReviewInputError("title_taken", "후기 문서 제목을 정하지 못했습니다. 다시 시도하세요.")
+
+
 def submit_review(
     *,
     session,
@@ -165,12 +288,11 @@ def submit_review(
     product = _product(product_title, session.wiki_cookies)
     source = _source(source_url)
     title = _free_title(product.page_title, session.username, session.wiki_cookies)
-    placeholders = [f"<사진 {index + 1}>" for index in range(len(photos))]
     preview = review_wikitext(
         username=session.username,
         review_text=review_text,
         setup=setup,
-        photos=placeholders,
+        photos=[f"사진 {index + 1}.jpg" for index in range(len(photos))],
         source_url=source,
     )
     connect = "already" if has_review_list(product.wikitext) else "will_add"
@@ -202,37 +324,32 @@ def submit_review(
     if photos and not uploaded and not str(review_text or "").strip():
         return {"saved": False, "error_code": "photo_upload_failed", "photos": reports}
 
-    wikitext = review_wikitext(
-        username=session.username,
-        review_text=review_text,
-        setup=setup,
-        photos=uploaded,
-        source_url=source,
-    )
-    for _ in range(3):
-        try:
-            saved = create_review_page(
-                title,
-                wikitext,
-                summary=SUMMARY,
-                wiki_cookies=session.wiki_cookies,
-                wiki_username=session.username,
-            )
-            break
-        except WikiApiError as exc:
-            if exc.code != "articleexists":
-                raise
-            # Someone took this number between the check and the save; take the next one.
-            title = _free_title(
-                product.page_title,
-                session.username,
-                session.wiki_cookies,
-                start=_number(title, session.username) + 1,
-            )
-    else:
-        raise ReviewInputError(
-            "title_taken", "후기 문서 제목을 정하지 못했습니다. 다시 시도하세요."
+    # From here on every outcome reports the uploaded files, so they are never lost.
+    try:
+        wikitext = review_wikitext(
+            username=session.username,
+            review_text=review_text,
+            setup=setup,
+            photos=uploaded,
+            source_url=source,
         )
+        saved = _create(title, wikitext, product, session)
+    except ReviewInputError as exc:
+        return {
+            "saved": False,
+            "error_code": exc.error_code,
+            "message": str(exc),
+            "photos": reports,
+        }
+    except (WikiApiError, WikiPermissionError) as exc:
+        return {
+            "saved": False,
+            "error_code": getattr(exc, "code", "") or "save_failed",
+            "message": str(exc),
+            "photos": reports,
+        }
+    if isinstance(saved, dict):
+        return {**saved, "photos": reports}
     return {
         "saved": True,
         "page_title": saved.page_title,

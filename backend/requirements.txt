@@ -3,7 +3,6 @@
 fastapi==0.161.1
 starlette==1.9.0
 uvicorn==0.54.0
-celery==5.3.6
 redis==5.0.1
 python-multipart==0.0.32
 requests==2.34.2

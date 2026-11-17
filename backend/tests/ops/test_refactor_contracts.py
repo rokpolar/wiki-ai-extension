@@ -20,7 +20,6 @@ from app.publication import approvals as publication_store
 from app.publication import attempts as publication_attempts
 from app.sources import product
 from app.storage import schema as pipeline
-from app.storage.admin_logs import append_admin_log
 from tests import contract_snapshots
 from tests.support.draft_listing import copy_draft
 from tests.support.draft_publication import PRINCIPAL, approved, prepared
@@ -62,15 +61,8 @@ def test_retired_apis_never_dispatch_or_delete(client, fake_redis, path):
     assert fake_redis.get("preserved") == "value"
 
 
-def test_registration_logs_remain_read_only_and_protected(request, client):
-    append_admin_log("승인 완료", source="auto_approval", step="approved")
-    assert client.get("/api/admin/dashboard/logs").status_code == 401
-    user_client = request.getfixturevalue("user_client")
-    assert user_client.get("/api/admin/dashboard/logs").status_code == 403
-    admin_client = request.getfixturevalue("admin_client")
-    response = admin_client.get("/api/admin/dashboard/logs?source=auto_approval")
-    assert response.status_code == 200
-    assert response.json()["items"][0]["message"] == "승인 완료"
+def test_admin_dashboard_api_is_gone(client):
+    assert client.get("/api/admin/dashboard/logs").status_code == 404
     assert client.get("/health").json()["redis"] == "ok"
 
 
@@ -78,10 +70,6 @@ def test_active_apps_and_workers_do_not_import_archived_code():
     script = """
 import sys
 import app.main, app.mcp_server.main
-from app.celery_app import celery_app
-celery_app.loader.import_default_modules()
-assert celery_app.conf.include == ['app.registration.tasks']
-assert 'sources.*' not in celery_app.conf.task_routes
 assert not any(n.startswith(('app.ai', 'app.tasks', 'app.services.jobs', 'archive')) for n in sys.modules)
 assert 'OPENROUTER_API_KEY' not in app.main.settings.model_fields
 """

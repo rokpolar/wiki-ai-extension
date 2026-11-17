@@ -122,6 +122,6 @@ def test_hdd_extraction_and_shipped_template_use_same_parameters():
     assert is_template_allowed("HDD")
     assert mapped["fields"]["기록 방식"] == "CMR"
     assert mapped["fields"]["회전 속도"] == "7200 RPM"
-    text = (Path(__file__).resolve().parents[3] / "sffwiki/pages/Template_HDD.wikitext").read_text()
+    text = (Path(__file__).resolve().parents[1] / "fixtures/Template_HDD.wikitext").read_text()
     arguments = {str(argument.name) for argument in mwparserfromhell.parse(text).filter_arguments()}
     assert set(template_params("hdd")) <= arguments

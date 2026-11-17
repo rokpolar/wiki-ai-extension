@@ -388,54 +388,6 @@ def make_products_capped_title_index_shares_one_refresh_between_threads(entered,
     return Site
 
 
-def make_registration_registration_stubapi():
-    class StubApi:
-        def __init__(self, removed):
-            self.removed = removed
-            self.did_remove = False
-
-        def token(self, token_type):
-            assert token_type in {"login", "userrights"}
-            return token_type + "-token"
-
-        def get(self, **params):
-            if params.get("list") == "users":
-                groups = ["*", "user"] if self.did_remove else ["*", "user", "pending"]
-                return {"query": {"users": [{"name": "TestUser", "groups": groups}]}}
-            raise AssertionError(params)
-
-        def post(self, **params):
-            if params.get("action") == "login":
-                assert params["lgtoken"] == "login-token"
-                return {"login": {"result": "Success"}}
-            if params.get("action") == "userrights":
-                assert params["token"] == "userrights-token"
-                self.did_remove = bool(self.removed)
-                return {"userrights": {"removed": self.removed}}
-            raise AssertionError(params)
-
-    return StubApi
-
-
-def make_registration_approval_env():
-    class FakeWikiClient:
-        removed: list = []
-
-        def user_groups(self, username):
-            return username, ("*", "user", "pending")
-
-        def list_pending_users(self):
-            return ["TestUser"]
-
-        def remove_pending(self, username, *, reason):
-            from app.registration.wiki_approval import ApprovalResult
-
-            FakeWikiClient.removed.append(username)
-            return ApprovalResult(username, ("pending",), ("*", "user"))
-
-    return FakeWikiClient
-
-
 def make_support_image_upload_e2e_mockwiki(
     Image,
     PageSnapshot,

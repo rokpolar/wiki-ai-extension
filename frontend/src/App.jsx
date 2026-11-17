@@ -7,18 +7,15 @@ import WikiHeader from "./components/WikiHeader.jsx";
 import { base } from "./lib/api.js";
 import { confirmNavigation, navigate, queryParam, router, routerStore, startRouter } from "./lib/router.js";
 import {
-  ROUTE_ADMIN_DASHBOARD,
   ROUTE_HOME,
   ROUTE_LOGIN,
   documentTitleFor,
-  isAdminOnlyRoute,
   navItemsFor,
   pageHeadingFor,
   safeReturnPath
 } from "./lib/routes.js";
 import { checkSession, logout, session, sessionStore } from "./lib/session.js";
 import { useStore } from "./lib/store.js";
-import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import McpDraftsPage from "./pages/McpDraftsPage.jsx";
 
@@ -35,7 +32,7 @@ function onLoggedIn(user) {
 function Workspace({ user, route }) {
   return (
     <div className="app-shell">
-      <SideNav navItems={navItemsFor(user.is_admin)} route={route} pageHeading={pageHeadingFor(route)} />
+      <SideNav navItems={navItemsFor()} route={route} pageHeading={pageHeadingFor()} />
       <main className="workspace">
         {session.expired ? <SessionExpiredScreen onAction={onLogout} /> : null}
         {user.account_mismatch ? (
@@ -44,11 +41,7 @@ function Workspace({ user, route }) {
             계정을 바꾸려면 문서 작업실에서 로그아웃한 뒤 다시 로그인하세요.
           </p>
         ) : null}
-        {route === ROUTE_ADMIN_DASHBOARD && user.is_admin ? (
-          <AdminDashboardPage key={user.username} />
-        ) : (
-          <McpDraftsPage key={user.username} />
-        )}
+        <McpDraftsPage key={user.username} />
       </main>
     </div>
   );
@@ -80,10 +73,6 @@ export default function App() {
       stop();
     };
   }, []);
-
-  useEffect(() => {
-    if (user && !user.is_admin && isAdminOnlyRoute(route)) navigate("/mcp-drafts", { replace: true });
-  }, [user, route]);
 
   let content = null;
   if (!checked) content = <p role="status">계정 확인 중...</p>;

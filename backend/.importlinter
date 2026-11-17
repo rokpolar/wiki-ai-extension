@@ -9,7 +9,7 @@ layers =
     app.main
     app.cli : app.api : app.mcp_server
     app.services
-    app.audit : app.registration
+    app.audit
     app.documents
     app.drafts
     app.dataset
@@ -19,4 +19,4 @@ layers =
     app.wikitext : app.products : app.policy
     app.integrations
     app.storage
-    app.core : app.schemas : app.celery_app
+    app.core : app.schemas

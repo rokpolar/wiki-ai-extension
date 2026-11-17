@@ -1,4 +1,4 @@
-"""테스트 공통 설정 — 외부 의존성(Redis·위키·네트워크·Celery broker)을 모두 격리한다."""
+"""테스트 공통 설정 — 외부 의존성(Redis·위키·네트워크)을 모두 격리한다."""
 
 import os
 
@@ -10,7 +10,6 @@ import pytest  # noqa: E402
 import requests  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.celery_app import celery_app  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.redis import reset_redis_client  # noqa: E402
 from app.integrations import http  # noqa: E402
@@ -22,9 +21,6 @@ from tests.support.login_security import open_oauth_client  # noqa: E402
 from tests.support.photo_acquisition import setup_photo_wiki  # noqa: E402
 from tests.support.plugin import setup_revision_wiki_api  # noqa: E402
 from tests.support.web_documents import setup_document_wiki  # noqa: E402
-
-# Celery는 실제 broker/result backend 대신 메모리를 쓴다
-celery_app.conf.update(broker_url="memory://", result_backend="cache+memory://")
 
 USER_SESSION = {
     "username": "TestUser",

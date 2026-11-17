@@ -1,6 +1,6 @@
 # 격리 MediaWiki 검증
 
-운영 위키와 연결되지 않은 Docker 네트워크에서만 실행한다. 위키 데이터베이스 이름은 `nativecheck`, API 주소는 `http://wiki/`, Redis 주소는 `redis://redis:6379/0`이어야 한다. 가입 자동 승인은 비활성화한다.
+운영 위키와 연결되지 않은 Docker 네트워크에서만 실행한다. 위키 데이터베이스 이름은 `nativecheck`, API 주소는 `http://wiki/`, Redis 주소는 `redis://redis:6379/0`이어야 한다.
 
 `check.py`는 실제 문서 준비·검증·제출, 비공개 초안의 웹 수정·승인·게시, OAuth·PKCE와 MCP 프로필을 확인한다. 예전 제품 제출과 HTTP 영수증 복구 경로는 검사하지 않는다.
 

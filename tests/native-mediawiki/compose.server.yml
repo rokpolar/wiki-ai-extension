@@ -44,7 +44,6 @@ services:
       MW_SITE_URL: http://wiki/
       MW_PUBLIC_URL: http://127.0.0.1:49330/
       PLUGIN_PUBLIC_URL: http://127.0.0.1:49331
-      AUTO_APPROVAL_ENABLED: 'false'
     ports:
       - 127.0.0.1:49331:8001
     command: uvicorn app.mcp_server.main:app --host 0.0.0.0 --port 8001 --workers 1 --no-access-log

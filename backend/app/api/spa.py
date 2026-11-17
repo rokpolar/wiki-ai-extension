@@ -20,7 +20,6 @@ SPA_ROUTES = (
     "/",
     "/login",
     "/mcp-drafts",
-    "/admin/dashboard",
 )
 
 router = APIRouter(include_in_schema=False)

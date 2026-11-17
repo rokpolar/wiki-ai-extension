@@ -27,8 +27,7 @@ Use `get_profile` with the client's actual tool inventory to compare contracts. 
 | MCP server | OAuth, Wiki/source reads, document tools, private draft reads and image tools |
 | FastAPI workspace | Login, private draft editing, preview, approval and publication |
 | SQLite | Document attempts, private drafts, image evidence and recovery records |
-| Redis | Sessions, OAuth state, caches, limits and the registration task queue |
-| Registration worker and Beat | Optional account approval from registration posts; separate from document writing |
+| Redis | Sessions, OAuth state, caches and limits |
 | MediaWiki | Published wikitext and revisions; the authoritative public document |
 
 Product facts use a shared schema and a typed infobox projection. Image checks keep file validity, product identity and reuse rights separate. The application does not treat an official product page or a caller's verdict as image permission. See [architecture](docs/architecture.md), [infoboxes](docs/infoboxes.md) and [images](docs/images.md).
@@ -54,7 +53,7 @@ cd backend
 .venv/bin/uvicorn app.mcp_server.main:app --port 8001 --workers 1
 ```
 
-Compose supplies the same backend environment to `api` and `plugin`, with a shared `plugin_data` volume. The `registration` profile adds `registration_worker` and `beat`; start with automatic approval disabled and dry-run enabled. New database volumes must be initialized in the deployment procedure before readiness succeeds.
+Compose supplies the same backend environment to `api` and `plugin`, with a shared `plugin_data` volume. New-account registration approval is not part of this repository; it lives in the `registration/` folder of the [sffwiki](https://github.com/rokpolar/sffwiki) repository. New database volumes must be initialized in the deployment procedure before readiness succeeds.
 
 ```sh
 make lint contracts typecheck test coverage

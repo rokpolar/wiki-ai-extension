@@ -1,4 +1,4 @@
-# 공통 설정 — MCP/API와 가입 승인 worker·beat가 같은 코드·환경을 쓴다
+# 공통 설정 — MCP와 API가 같은 코드·환경을 쓴다
 x-backend: &backend
   build: ./backend
   volumes:
@@ -20,7 +20,7 @@ services:
     container_name: ai_extension_redis
     # 세션·작업 기록 등 TTL이 없는 키는 지우지 않도록 TTL 있는 키만 축출한다
     command: redis-server --maxmemory 2560mb --maxmemory-policy volatile-lru --lazyfree-lazy-eviction yes --lazyfree-lazy-expire yes --activedefrag yes --save 900 1 --save 300 10
-    # api/worker가 도커 네트워크(서비스명 redis)로만 접근하므로 호스트 포트를 공개하지 않음
+    # api/plugin이 도커 네트워크(서비스명 redis)로만 접근하므로 호스트 포트를 공개하지 않음
     volumes:
       - redis_data:/data
     healthcheck:
@@ -74,29 +74,8 @@ services:
       timeout: 12s
       retries: 3
 
-  registration_worker:
-    profiles: [registration]
-    <<: *backend
-    container_name: ai_extension_registration_worker
-    command: celery -A app.celery_app worker -Q registration --loglevel=info --concurrency=1 --max-tasks-per-child=100
-    volumes:
-      - ./backend:/app
-      - approval_data:/data/approvals
-    environment:
-      <<: *backend-env
-      AUTO_APPROVAL_DB_PATH: /data/approvals/approvals.sqlite3
-
-  beat:
-    profiles: [registration]
-    <<: *backend
-    container_name: ai_extension_beat
-    command: celery -A app.celery_app beat --loglevel=info --schedule /tmp/celerybeat-schedule
-    networks:
-      - default
-
 volumes:
   draft_data:
-  approval_data:
   plugin_log_data:
   plugin_data:
   redis_data:

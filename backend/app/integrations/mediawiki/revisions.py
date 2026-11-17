@@ -98,10 +98,28 @@ def _edit(
 ) -> PageSnapshot:
     """Edit with a username assertion and reread the saved page. Never save anonymously or as
     another user after session expiry/replacement. This is the one write-time check that
-    keeps the AI off review subpages; prepare and validate do not repeat it.
+    keeps the AI off review subpages; prepare and validate do not repeat it. The only way
+    past it is create_review_page, which creates a new review for the connected user.
     """
     if is_review_title(page_title):
         raise ReviewPageError()
+    return _save(
+        page_title,
+        wiki_cookies=wiki_cookies,
+        wiki_username=wiki_username,
+        failure=failure,
+        **params,
+    )
+
+
+def _save(
+    page_title: str,
+    *,
+    wiki_cookies: dict,
+    wiki_username: str,
+    failure: str,
+    **params,
+) -> PageSnapshot:
     api = WikiApi(cookies=wiki_cookies, timeout=20)
     try:
         result = api.post(
@@ -220,6 +238,33 @@ def create_page(
         wiki_cookies=wiki_cookies,
         wiki_username=wiki_username,
         failure="위키 문서 생성 실패",
+        text=wikitext,
+        summary=summary,
+        createonly=1,
+    )
+
+
+def create_review_page(
+    page_title: str,
+    wikitext: str,
+    *,
+    summary: str,
+    wiki_cookies: dict,
+    wiki_username: str,
+) -> PageSnapshot:
+    """Create a new review subpage for the connected user, from text and photos that user
+    supplied. createonly means an existing review, anyone's, is never replaced; editing,
+    moving and deleting reviews stay refused.
+    """
+    if not is_review_title(page_title):
+        raise ValueError("후기 문서 제목이 아닙니다.")
+    if not wikitext.strip():
+        raise ValueError("빈 문서는 저장할 수 없습니다.")
+    return _save(
+        page_title,
+        wiki_cookies=wiki_cookies,
+        wiki_username=wiki_username,
+        failure="후기 문서 생성 실패",
         text=wikitext,
         summary=summary,
         createonly=1,

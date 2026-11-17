@@ -4,6 +4,7 @@ from threading import Lock
 from time import monotonic
 
 from app.core.config import settings
+from app.core.titles import is_review_title
 from app.integrations.mediawiki.pages import PageBatchError, get_pages_wikitext
 from app.integrations.mediawiki.site import readonly_site
 from app.products.match import exact_candidates, score_candidate
@@ -52,7 +53,11 @@ def _read_title_index(site):
     try:
         while True:
             payload = site.get("query", list="allpages", apnamespace=0, aplimit=500, **continuation)
-            titles.extend(p["title"] for p in payload["query"].get("allpages", []))
+            titles.extend(
+                p["title"]
+                for p in payload["query"].get("allpages", [])
+                if not is_review_title(p["title"])
+            )
             continuation = payload.get("continue", {})
             if not continuation:
                 return titles, True, None

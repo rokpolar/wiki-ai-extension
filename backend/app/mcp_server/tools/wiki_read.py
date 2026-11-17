@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.audit import report
 from app.audit.run import audit
 from app.core.jsonutil import clamp as _clamp
+from app.core.titles import is_review_title
 from app.drafts import automation
 from app.integrations.mediawiki import get_template_data, list_page_titles
 from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
@@ -132,7 +133,10 @@ def register_tools(mcp):
         result["sections"] = (
             section_spans(snapshot.wikitext, snapshot.revision_id) if snapshot.exists else []
         )
-        if include_product:
+        if include_product and is_review_title(snapshot.page_title, namespace=snapshot.namespace):
+            # People write reviews; reading one never yields product data.
+            result["product_error"] = "review_page_human_only"
+        elif include_product:
             try:
                 selected_category = category.strip() or next(
                     (

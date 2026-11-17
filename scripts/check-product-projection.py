@@ -13,19 +13,21 @@ for relative in ("backend/app/products/product_projection.json",):
     assert (root / relative).read_bytes() == source, f"Projection contract differs: {relative}"
 
 
-def policy_ast(relative):
+def policy_ast(relative, name):
     tree = ast.parse((root / relative).read_text())
     policy = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "public_product_document"
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name
     )
     return ast.dump(policy, include_attributes=False)
 
 
-policy = policy_ast("shared/product_policy.py")
-for relative in ("backend/app/products/projection.py",):
-    assert policy_ast(relative) == policy, f"Public document policy differs: {relative}"
+# The application keeps the review rule with its other title rules.
+for name, relative in (
+    ("public_product_document", "backend/app/products/projection.py"),
+    ("is_review_title", "backend/app/core/titles.py"),
+):
+    policy = policy_ast("shared/product_policy.py", name)
+    assert policy_ast(relative, name) == policy, f"{name} differs: {relative}"
 # The producer schema may add validation details, but comparable fact shapes
 # must remain aligned with the neutral consumer contract.
 sys.path.insert(0, str(root / "backend"))

@@ -343,3 +343,31 @@ def test_a_name_starting_with_a_hash_survives_revalidation(wiki):
     once = written(wiki, page([*PARAMS, ("# of ports", "4")]))
     assert "\n|# of ports=4\n" in once["wikitext"]
     assert written(wiki, once["wikitext"])["wikitext"] == once["wikitext"]
+
+
+def test_motherboard_memory_and_size_rows_are_typed_and_laid_out(wiki):
+    edge = dict(category="motherboard", manufacturer="MSI", model="MPG B650I EDGE WIFI")
+    text = (
+        "{{Motherboard\n|크기=170 × 170 mm (W×D)\n|최대 메모리 용량=96GB\n|이름=MSI MPG B650I EDGE WIFI"
+        "\n|메모리 슬롯=2 슬롯\n|DDR 버전=DDR5\n|사이즈=Mini-ITX\n}}" + BODY
+    )
+    prepared = prepare(wiki, title="MSI MPG B650I EDGE WIFI", product=edge)
+    once = validate(prepared, text)
+    assert once["ready"], once["errors"] + once["questions"]
+    box = find_template(once["wikitext"], "Motherboard")
+    names = [str(p.name).strip() for p in box.params]
+    assert names == [
+        "이름",
+        "DDR 버전",
+        "메모리 슬롯",
+        "최대 메모리 용량",
+        "사이즈",
+        "크기",
+        "정규화 사양",
+    ]
+    assert str(box.get("최대 메모리 용량").value).strip() == "96 GB"
+    fields = load_projection(str(box.get("정규화 사양").value))["fields"]
+    assert fields["memory_slots"]["value"] == 2
+    assert fields["memory_max_capacity"]["value"] == 96
+    assert fields["dimensions"]["axes"] == {"W": 170, "D": 170}
+    assert validate(prepared, once["wikitext"])["wikitext"] == once["wikitext"]

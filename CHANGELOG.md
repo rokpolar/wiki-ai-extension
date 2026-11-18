@@ -2,6 +2,10 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — motherboard memory and board size rows
+
+- Motherboard infoboxes show `메모리 슬롯` (`2 슬롯`), `최대 메모리 용량` (`96 GB`) and `크기` (`170 × 170 mm (W×D)`), after `DDR 버전` and `사이즈`. These facts were stored before but had no row. The product filter keeps reading them under `@memory_slots`, `@memory_max_capacity` and `@dimensions`, so `product_projection.json` is unchanged. Needs the matching Template:Motherboard and form change from the sffwiki repository. SERVER_VERSION 0.27.0; PRODUCT_SCHEMA_VERSION is unchanged because record shapes did not change, so saved drafts stay current.
+
 ## Unreleased — the server lays out the product infobox
 
 - `validate_document` now writes the product infobox in the category's parameter order, one `|name=value` per line, with parameters outside that order after it in their written order and empty parameters dropped. Before, the model's order, spacing and empty parameters went to the wiki as written. Values and references are unchanged. SERVER_VERSION 0.26.0.

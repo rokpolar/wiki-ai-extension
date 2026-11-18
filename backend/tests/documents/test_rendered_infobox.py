@@ -5,6 +5,7 @@ import pytest
 
 from app.products.infobox import template_params
 from app.products.projection import infobox_projection
+from app.products.values import parse
 from app.products.wiki_record import read
 from app.wikitext.infobox import find_template
 from tests.support.web_documents import prepare, setup_document_wiki, submit, validate
@@ -138,14 +139,6 @@ def test_malformed_prices_are_rejected(wiki, price):
     }
 
 
-def test_a_commented_name_is_still_a_duplicate(wiki):
-    text = page([*PARAMS, ("TDP<!-- legacy -->", "125 W")])
-    checked = validate(prepare(wiki), text)
-    assert "duplicate_infobox_parameter" in {e["code"] for e in checked["errors"]}
-    names = [str(p.name).strip() for p in find_template(checked["wikitext"], "CPU").params]
-    assert names[-2:] == ["참고", "TDP<!-- legacy -->"]
-
-
 def test_positional_parameters_leave_the_infobox_as_written(wiki):
     text = page(PARAMS[::-1]).replace("{{CPU", "{{CPU|  익명 값  ", 1)
     box = find_template(validate(prepare(wiki), text)["wikitext"], "CPU")
@@ -198,15 +191,6 @@ def test_blocked_text_is_stable_when_validated_again(wiki):
     assert second["candidate_hash"] == first["candidate_hash"]
 
 
-def test_a_commented_projection_name_is_replaced_not_duplicated(wiki):
-    params = [*PARAMS, ("정규화 사양<!-- legacy -->", "<nowiki>{}</nowiki>")]
-    once = written(wiki, page(params))
-    box = find_template(once["wikitext"], "CPU")
-    assert [str(p.name).strip() for p in box.params].count("정규화 사양") == 1
-    assert "legacy" not in str(box)
-    assert written(wiki, once["wikitext"])["wikitext"] == once["wikitext"]
-
-
 def test_projection_bytes_do_not_depend_on_fact_order():
     fields = {
         "socket": {"value": "LGA1700", "source_ids": ["u1"]},
@@ -217,3 +201,24 @@ def test_projection_bytes_do_not_depend_on_fact_order():
     assert infobox_projection("cpu", fields, [], display) == infobox_projection(
         "cpu", reversed_fields, [], display
     )
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [("TDP<!-- legacy -->", "125 W"), ("정규화 사양<!-- legacy -->", "<nowiki>{}</nowiki>")],
+)
+def test_a_parameter_name_with_a_comment_is_refused_and_left_as_written(wiki, extra):
+    text = page([*PARAMS, extra])
+    checked = validate(prepare(wiki), text)
+    assert "infobox_parameter_name_markup" in {e["code"] for e in checked["errors"]}
+    assert checked["wikitext"] == text.strip()
+
+
+def test_spacing_inside_a_condition_does_not_change_the_page(wiki):
+    loose = written(wiki, page(with_param("TDP", "65 W (boost   mode)")))
+    tight = written(wiki, page(with_param("TDP", "65 W (boost mode)")))
+    assert loose["wikitext"] == tight["wikitext"]
+
+
+def test_large_integers_keep_every_digit():
+    assert parse({"kind": "integer"}, "9007199254740993") == {"value": 9007199254740993}

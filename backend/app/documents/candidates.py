@@ -23,7 +23,7 @@ from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.policy.validate import validate_draft
 from app.products import page_identity
 from app.products.dimensions import axis_problem
-from app.products.format_contract import bare_name, lay_out, rewrite_normalizable
+from app.products.format_contract import lay_out, plain_markup, rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
 from app.products.linking import current_infobox
 from app.products.memory import SKU_PARAM, load_sku_rows
@@ -203,6 +203,8 @@ def _fact(text, spec):
         raise ValueError("구성 조건을 명시하여 값을 분리해 주세요.")
     if condition:
         result["condition"] = condition
+    if "condition" in result:
+        result["condition"] = " ".join(result["condition"].split())
     render(spec, result)  # Reuse the shared numeric/date/unit rules.
     return result
 
@@ -773,14 +775,19 @@ def _embed_projection(node, category, normalized, params, identity, skus, retain
 def _product(code, node, category, identity, sources, conflicts, baseline=None):
     warnings: list[dict[str, Any]]
     errors, questions, warnings = [], [], []
-    names = [bare_name(p.name) for p in node.params]
-    if len(set(names)) != len(names):
+    names = [str(p.name).strip() for p in node.params]
+    if not all(plain_markup(name) for name in names):
+        # A comment or template call hides which name MediaWiki matches.
+        errors.append(
+            issue(
+                "infobox_parameter_name_markup",
+                "인포박스 칸 이름에서 주석이나 틀을 지워 주세요.",
+            )
+        )
+    elif len(set(names)) != len(names):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
     else:
-        # MediaWiki ignores comments in a parameter name, so drop them; the server then
-        # owns the layout, and everything below reads parameters in one order.
-        for param, name in zip(node.params, names, strict=True):
-            param.name = name
+        # The server owns the layout, so everything below reads parameters in one order.
         lay_out(node, category)
     params = params_of(node)
     identity = dict(identity or {})

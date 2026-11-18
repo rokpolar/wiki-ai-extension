@@ -190,7 +190,7 @@ def rewrite_normalizable(node, category: str) -> list[dict]:
         if not node.has(param):
             continue
         raw = str(node.get(param).value).strip()
-        if not raw or "\n" in raw or not _plain(raw):
+        if not raw or "\n" in raw or not plain_markup(raw):
             continue
         try:
             shown = canonical_param(category, param, raw)
@@ -203,15 +203,8 @@ def rewrite_normalizable(node, category: str) -> list[dict]:
     return changes
 
 
-def bare_name(name) -> str:
-    """A parameter name as MediaWiki matches it: comments removed, whitespace trimmed."""
-    code = mwparserfromhell.parse(str(name))
-    for comment in code.filter_comments():
-        code.remove(comment)
-    return str(code).strip()
-
-
-def _plain(text) -> bool:
+def plain_markup(text) -> bool:
+    """True when the text is only plain text: no comment, tag, link or template."""
     return all(isinstance(node, Text) for node in mwparserfromhell.parse(str(text)).nodes)
 
 
@@ -227,7 +220,7 @@ def lay_out(node, category: str) -> None:
     or a name containing markup is left as written, because moving it can change which
     value MediaWiki uses. Callers reject duplicate parameters first.
     """
-    if not all(p.showkey and _plain(p.name) for p in node.params):
+    if not all(p.showkey and plain_markup(p.name) for p in node.params):
         return
     values = {str(p.name).strip(): str(p.value).strip() for p in node.params}
     order = template_params(category)

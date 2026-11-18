@@ -265,11 +265,7 @@ def parse(spec: dict, text: str) -> dict:
             given = unit
         if kind == "integer" and "." in number:
             raise ValueProblem("정수가 필요합니다.")
-        result = {
-            "value": int(float(number))
-            if kind == "integer" or float(number).is_integer()
-            else float(number)
-        }
+        result = {"value": int(number)} if kind == "integer" else {}
         if kind == "quantity":
             result = {
                 "value": float(number) if "." in number else int(number),

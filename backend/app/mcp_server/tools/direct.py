@@ -195,7 +195,8 @@ def register_tools(mcp):
                 template_name=template_name,
                 snapshot_result=context._snapshot_dict,
             )
-        except (ValueError, PermissionError, ApiError) as exc:
+        except (ValueError, PermissionError, ApiError, ReviewPageError) as exc:
+            # All raised before any save: the review guard runs before the edit request.
             return refusal(exc)
         except WikiApiError as exc:
             # The edit is saved before the final reads, so a wiki error here may follow a
@@ -205,4 +206,5 @@ def register_tools(mcp):
                 "error_code": "outcome_unknown",
                 "message": "저장 결과를 확인하지 못했습니다. 저장됐을 수 있으니 get_wiki_page로 "
                 "다시 읽은 뒤에만 다시 시도하세요.",
+                "transient": False,  # not safe to retry blindly
             }

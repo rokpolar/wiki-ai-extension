@@ -661,4 +661,21 @@ def test_a_wiki_error_after_the_photo_save_is_not_a_safe_refusal(monkeypatch):
     result = tool_definition(mcp, "set_representative_image").fn("T1", 1, "Verified.png", "Case")
     assert saved == ["T1"]
     assert result["ok"] is False and result["error_code"] == "outcome_unknown"
-    assert "get_wiki_page" in result["message"] and result["transient"] is True
+    assert "get_wiki_page" in result["message"] and result["transient"] is False
+
+
+def test_the_review_guard_on_a_photo_edit_stays_a_definite_refusal(monkeypatch):
+    from app.integrations.mediawiki.errors import ReviewPageError
+    from app.mcp_server.tools import direct as direct_tools
+
+    _stub_tool_auth(monkeypatch)
+
+    def guarded(**kwargs):
+        raise ReviewPageError()
+
+    monkeypatch.setattr(direct_tools.direct_creation, "update_image_only", guarded)
+    result = tool_definition(mcp, "set_representative_image").fn(
+        "X/후기/a", 1, "Verified.png", "Case"
+    )
+    assert result["ok"] is False and result["error_code"] == "review_page_human_only"
+    assert result["transient"] is False

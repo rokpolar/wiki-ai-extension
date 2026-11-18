@@ -29,6 +29,14 @@ def display_hash(display):
     return spaced_digest(display)
 
 
+def _identity(identity: dict) -> dict:
+    """Identity keys in IDENTITY order, then any others sorted, whatever order the caller used."""
+    from app.products.schema import IDENTITY
+
+    keys = [k for k in IDENTITY if k in identity] + sorted(k for k in identity if k not in IDENTITY)
+    return {key: deepcopy(identity[key]) for key in keys}
+
+
 def infobox_projection(
     category: str,
     fields: dict,
@@ -65,7 +73,7 @@ def infobox_projection(
         "display_fields": sorted(display),
         "display_hash": display_hash(display),
         "category": category,
-        "identity": deepcopy(identity or {}),
+        "identity": _identity(identity or {}),
         "sources": deepcopy(sources or []),
         "skus": deepcopy(skus or []),
         "revisions": deepcopy(revisions or []),

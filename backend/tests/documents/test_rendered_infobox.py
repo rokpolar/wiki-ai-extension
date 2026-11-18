@@ -5,10 +5,10 @@ import pytest
 
 from app.documents import candidates
 from app.products.infobox import template_params
-from app.products.projection import infobox_projection
+from app.products.projection import infobox_projection, load_projection
 from app.products.values import parse
 from app.products.wiki_record import read
-from app.wikitext.infobox import find_template
+from app.wikitext.infobox import find_template, infobox_params
 from tests.support.web_documents import (
     CPU,
     USER_DATA,
@@ -245,3 +245,47 @@ def test_a_refused_infobox_gets_no_photo_and_loses_no_value(wiki):
     )
     assert "infobox_parameter_name_markup" in {e["code"] for e in checked["errors"]}
     assert checked["wikitext"] == text.strip()
+
+
+OPTIONAL_TDP = dict(field="TDP", source_ids=["u1"], details="선택 사양이 상충", severity="optional")
+
+
+def test_an_optional_conflict_survives_revalidation_unchanged(wiki):
+    once = validate(prepare(wiki), page(PARAMS), conflicts=[OPTIONAL_TDP])
+    again = validate(prepare(wiki), once["wikitext"], conflicts=[OPTIONAL_TDP])
+    assert once["ready"] and again["ready"], once["errors"] + again["errors"]
+    assert (again["wikitext"], again["candidate_hash"]) == (
+        once["wikitext"],
+        once["candidate_hash"],
+    )
+
+
+def test_identity_key_order_does_not_change_the_page(wiki):
+    reversed_cpu = dict(reversed(list(CPU.items())))
+    same = validate(prepare(wiki, product=reversed_cpu, run="reversed"), page(PARAMS))
+    assert same["wikitext"] == written(wiki, page(PARAMS))["wikitext"]
+
+
+def test_indexed_configuration_conflicts_follow_the_written_order(wiki):
+    terra = dict(category="case", manufacturer="Fractal Design", model="Terra")
+    text = (
+        "{{Case\n|이름=Fractal Design Terra\n|제조사=Fractal Design"
+        "\n|GPU 크기=B: 길이 300 mm; A: 길이 320 mm"
+        "\n|CPU 높이=A: 최대 70 mm; B: 최대 80 mm\n}}" + BODY
+    )
+    first_listed = dict(
+        field="configurations[0].cpu_cooler_max_height",
+        source_ids=["u1"],
+        details="선택 사양이 상충",
+        severity="optional",
+    )
+    checked = validate(
+        prepare(wiki, title="Fractal Design Terra", product=terra), text, conflicts=[first_listed]
+    )
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    projection = load_projection(infobox_params(checked["wikitext"], "Case")["정규화 사양"])
+    heights = {
+        c["name"]: c["fields"].get("cpu_cooler_max_height", {}).get("value")
+        for c in projection["configurations"]
+    }
+    assert heights == {"B": None, "A": 70}

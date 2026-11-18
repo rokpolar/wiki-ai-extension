@@ -431,6 +431,9 @@ def _normalize_conflicts(conflicts, schema, category, node, params, values, erro
             continue
         field = conflict["field"].removeprefix("fields.")
         key = next((k for k, s in schema["fields"].items() if s.get("param") == field), field)
+        if {**conflict, "field": key} in normalized_conflicts:
+            # A retained conflict already names the schema key the caller named by label.
+            continue
         normalized_conflicts.append({**conflict, "field": key})
         if conflict.get("severity") == "optional" and key not in CORE_FIELDS.get(category, set()):
             param = schema["fields"].get(key, {}).get("param")
@@ -789,11 +792,14 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
             )
         )
         return None, errors, questions, warnings
+    # Configurations are numbered in the order the writer listed them, and indexed
+    # conflicts refer to that numbering, so facts are parsed in the written order.
+    written = params_of(node)
     names = [str(p.name).strip() for p in node.params]
     if len(set(names)) != len(names):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
     else:
-        # The server owns the layout, so everything below reads parameters in one order.
+        # The server owns the layout; display values and evidence follow it.
         lay_out(node, category)
     params = params_of(node)
     identity = dict(identity or {})
@@ -827,7 +833,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
     fields: dict[str, Any] = {}
     configs: dict[tuple[str, str], dict[str, Any]] = {}
     schema = CATEGORIES[category]
-    values = {k: v for k, v in params.items() if k not in NON_SPEC_PARAMS and v}
+    values = {k: v for k, v in written.items() if k not in NON_SPEC_PARAMS and v}
     normalized_conflicts = _normalize_conflicts(
         conflicts, schema, category, node, params, values, errors
     )

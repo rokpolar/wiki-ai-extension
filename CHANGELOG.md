@@ -9,6 +9,7 @@ Runtime and contract versions are defined in [versions.py](backend/app/core/vers
 - Numbers with a thousands separator need 1-3 digits before the first comma, in prices as in every other quantity: `1,99 USD` and `1234,567 USD` are rejected instead of read as 199 and 1,234,567. `65.0 W` reads as 65 W instead of raising an error. Runs of spaces in a text value or a condition no longer change the stored facts.
 - An infobox parameter name with a comment or template call is refused (`infobox_parameter_name_markup`), because it hides which name MediaWiki matches. No live product page has one. An infobox with a positional parameter is left as written. A refused infobox is returned exactly as written, with no photo added. Values with markup or line breaks are no longer flattened by display normalization.
 
+- Facts are still parsed in the order the writer listed the parameters, so configurations keep their numbering for indexed conflicts. An optional conflict no longer doubles when the returned text is validated again, and the projection writes identity in a fixed key order.
 - Known limits: a value's internal spacing is normalized even on an unchanged edit; facts retained from an existing projection keep the key order they were stored with; RAM `용량=65.0 GB` is still reported as unparsed, as before.
 
 ## Unreleased — infobox order follows the wiki templates

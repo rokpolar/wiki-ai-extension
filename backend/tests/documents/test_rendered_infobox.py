@@ -106,3 +106,63 @@ def test_list_values_still_start_on_their_own_line(wiki):
     params = [*PARAMS[:-2], ("비고", "* 첫째\n* 둘째")]
     box = find_template(written(wiki, page(params))["wikitext"], "CPU")
     assert str(box.get("비고").value) == "\n* 첫째\n* 둘째\n"
+
+
+def with_param(name, value):
+    return [(n, value if n == name else v) for n, v in PARAMS]
+
+
+@pytest.mark.parametrize(
+    "price",
+    ["1,999 USD (US, 2022년 1월, 출시가)", ".50 USD (US, 2022-01)", "192 USD (US, 2022년 1월)"],
+)
+def test_price_display_forms_are_accepted(wiki, price):
+    written(wiki, page(with_param("출시가격", price)))
+
+
+@pytest.mark.parametrize(
+    "price",
+    ["1,99 USD (US, 2022-01)", "192 USD (US)", "192 USD (US, 2022-13)", ", USD (US, 2022-01)"],
+)
+def test_malformed_prices_are_rejected(wiki, price):
+    checked = validate(prepare(wiki), page(with_param("출시가격", price)))
+    assert {(e["code"], e.get("field")) for e in checked["errors"]} >= {
+        ("unparsed_infobox_value", "출시가격")
+    }
+
+
+def test_a_commented_name_is_still_a_duplicate(wiki):
+    text = page([*PARAMS, ("TDP<!-- legacy -->", "125 W")])
+    checked = validate(prepare(wiki), text)
+    assert "duplicate_infobox_parameter" in {e["code"] for e in checked["errors"]}
+    names = [str(p.name).strip() for p in find_template(checked["wikitext"], "CPU").params]
+    assert names[-2:] == ["참고", "TDP<!-- legacy -->"]
+
+
+def test_positional_parameters_leave_the_infobox_as_written(wiki):
+    text = page(PARAMS[::-1]).replace("{{CPU", "{{CPU|  익명 값  ", 1)
+    box = find_template(validate(prepare(wiki), text)["wikitext"], "CPU")
+    assert str(box.get("1").value) == "  익명 값  \n"
+    names = [str(p.name).strip() for p in box.params]
+    assert names[1:] == [n for n, _ in PARAMS[::-1]] + ["정규화 사양"]
+
+
+def test_the_written_template_name_is_kept(wiki):
+    text = page(PARAMS).replace("{{CPU", "{{틀:CPU", 1)
+    assert written(wiki, text)["wikitext"].startswith("{{틀:CPU\n|이름=")
+
+
+def test_a_list_in_a_text_field_survives_and_reads_back(wiki):
+    listing = "* Intel 7\n* 10 nm ESF"
+    prepared = prepare(wiki)
+    checked = written(wiki, page(with_param("공정", listing)))
+    box = find_template(checked["wikitext"], "CPU")
+    assert str(box.get("공정").value).strip() == listing
+    assert written(wiki, checked["wikitext"])["wikitext"] == checked["wikitext"]
+    submit(prepared, checked, text=checked["wikitext"])
+    assert read(wiki.pages[prepared["page_title"]], {"category": "cpu"})["projection_valid"]
+
+
+def test_whitespace_inside_a_value_does_not_change_the_projection(wiki):
+    spaced = written(wiki, page(with_param("공정", "Intel   7")))["wikitext"]
+    assert spaced == written(wiki, page(PARAMS))["wikitext"]

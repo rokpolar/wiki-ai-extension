@@ -27,7 +27,8 @@ def _strict_int(value) -> bool:
 
 
 def _single_page(payload: dict) -> dict:
-    pages = payload.get("query", {}).get("pages", [])
+    query = payload.get("query") if isinstance(payload, dict) else None
+    pages = query.get("pages") if isinstance(query, dict) else None
     if not isinstance(pages, list) or len(pages) != 1 or not isinstance(pages[0], dict):
         raise WikiApiError("삭제 대상 조회가 불완전합니다.", code="delete_lookup_failed")
     return pages[0]
@@ -110,7 +111,7 @@ def _jobs_pending(api: WikiApi) -> bool:
     return not (clean and _strict_int(jobs) and jobs == 0)
 
 
-def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> dict:
+def _file_status(api: WikiApi, file_title: str, page_id: int | None, username: str) -> dict:
     """Whether a photo on a review may go with it. Anything unclear keeps the file: it must
     be a local, non-redirect file whose every version this account uploaded, that no other
     page embeds, links to or transcludes, with no redirect to it, read in full and without
@@ -159,7 +160,7 @@ def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> 
     others = [
         use.get("title")
         for use in lists["fileusage"] + lists["linkshere"] + lists["transcludedin"]
-        if use.get("pageid") != page_id
+        if page_id is None or use.get("pageid") != page_id
     ]
     if others:
         return {**status, "reason": "used_elsewhere", "used_by": sorted(set(others))}
@@ -191,7 +192,9 @@ def _delete_files(
     """Delete the approved photos after the page is gone, one at a time. Each is rechecked
     (job queue, then the file itself) right before its delete request and may only drop
     out, never be added. MediaWiki has no conditional delete, so a reupload in the moment
-    between the recheck and the request cannot be excluded.
+    between the recheck and the request cannot be excluded. Links to the photo through
+    Special:Redirect/file or Special:FilePath are not recorded by MediaWiki, so, like links
+    from other sites, they cannot be seen.
     """
     reports = []
     for status in approved:
@@ -209,7 +212,8 @@ def _delete_one(api: WikiApi, status: dict, *, reason: str, token, username: str
     name = status["file"]
     if _jobs_pending(api):
         return {"file": name, "deleted": False, "reason": "links_may_be_stale"}
-    current = _file_status(api, name, -1, username)
+    # The review is gone by now, so any usage row at all keeps the photo.
+    current = _file_status(api, name, None, username)
     if not current["deletable"]:
         return {**current, "deleted": False}
     if current.get("file_page_id") != status["file_page_id"]:

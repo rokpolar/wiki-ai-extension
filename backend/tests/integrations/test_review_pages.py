@@ -773,3 +773,32 @@ def test_a_malformed_statistics_object_still_gives_a_preview(monkeypatch):
 
     api.get = get
     assert set(_reasons(call()).values()) == {"links_may_be_stale"}
+
+
+def test_any_usage_row_after_the_review_is_gone_keeps_the_photo(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    original_file = api._file
+
+    def file(name):
+        payload = original_file(name)
+        if api._review_gone():
+            payload["query"]["pages"][0]["fileusage"] = [{"pageid": -1, "title": "Guide"}]
+        return payload
+
+    api._file = file
+    [report] = call()["file_deletions"]
+    assert report["deleted"] is False and report["reason"] == "used_elsewhere"
+
+
+def test_a_malformed_verification_read_keeps_the_page_log_id(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES)
+    original_get = api.get
+
+    def get(**params):
+        if api._review_gone() and params.get("pageids") == 10 and params.get("prop") == "info":
+            return {"query": None}
+        return original_get(**params)
+
+    api.get = get
+    result = call()
+    assert result["status"] == "delete_outcome_unknown" and result["log_id"] == 9

@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import re
 
+import mwparserfromhell
+
 from app.products.infobox import template_params
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text
@@ -197,6 +199,30 @@ def rewrite_normalizable(node, category: str) -> list[dict]:
         node.get(param).value = shown
         changes.append({"param": param, "before": raw, "after": shown, "status": "format_only"})
     return changes
+
+
+# MediaWiki starts a list, indent or table only at the beginning of a line.
+_BLOCK_START = ("*", "#", ":", ";", "{|")
+
+
+def lay_out(node, category: str) -> None:
+    """Write the infobox in the category's parameter order, one `|name=value` per line.
+
+    Parameters outside that order follow in their written order; empty ones are dropped.
+    Values keep their markup. Callers reject duplicate parameters first.
+    """
+    values = {str(p.name).strip(): str(p.value).strip() for p in node.params}
+    order = template_params(category)
+    names = [name for name in order if values.get(name)]
+    names += [name for name, value in values.items() if name not in order and value]
+    body = "".join(
+        f"\n|{name}=" + ("\n" if values[name].startswith(_BLOCK_START) else "") + values[name]
+        for name in names
+    )
+    fresh = mwparserfromhell.parse("{{" + CATEGORIES[category]["template"] + body + "\n}}")
+    template = fresh.filter_templates(recursive=False)[0]
+    node.name = template.name
+    node.params[:] = template.params
 
 
 def templatedata_type(spec: dict) -> str:

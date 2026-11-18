@@ -23,7 +23,7 @@ from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.policy.validate import validate_draft
 from app.products import page_identity
 from app.products.dimensions import axis_problem
-from app.products.format_contract import rewrite_normalizable
+from app.products.format_contract import lay_out, rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
 from app.products.linking import current_infobox
 from app.products.memory import SKU_PARAM, load_sku_rows
@@ -31,7 +31,7 @@ from app.products.normalize import canonical_product_id, identity_key
 from app.products.projection import PARAMETER, infobox_projection, load_projection
 from app.products.record import CORE_FIELDS, normalize_record
 from app.products.schema import CATEGORIES, SOURCE_KINDS
-from app.products.values import ValueProblem, render
+from app.products.values import ValueProblem, parse, render
 from app.products.wiki_record import read
 from app.wikitext.infobox import params_of
 
@@ -194,12 +194,13 @@ def _fact(text, spec):
             raise ValueError("보증 기간과 지역/조건을 명시하세요.")
         result = {"years": float(m[1]), **({"condition": m[2]} if m[2] else {})}
     elif kind == "price":
-        m = re.fullmatch(
-            rf"({NUMBER})\s+([A-Z]{{3}})\s+\(([^,]+),\s*(\d{{4}}(?:-\d{{2}}){{0,2}})\)", text
-        )
-        if not m:
-            raise ValueError("가격에 통화·지역·시점이 필요합니다. 예: 100 USD (US, 2026-10)")
-        result = {"amount": float(m[1]), "currency": m[2], "region": m[3], "as_of": m[4]}
+        # The shared reader, so the server's own display form (2022년 1월, 1,000) reads back.
+        try:
+            result = parse(spec, text)
+        except ValueProblem as exc:
+            raise ValueError(
+                "가격에 통화·지역·시점이 필요합니다. 예: 100 USD (US, 2026-10)"
+            ) from exc
     else:
         raise ValueError("구성 조건을 명시하여 값을 분리해 주세요.")
     if condition:
@@ -768,14 +769,18 @@ def _embed_projection(node, category, normalized, params, identity, skus, retain
             source_conflicts=clean.get("source_conflicts"),
         ),
     )
+    lay_out(node, category)
 
 
 def _product(code, node, category, identity, sources, conflicts, baseline=None):
     warnings: list[dict[str, Any]]
     errors, questions, warnings = [], [], []
-    params = params_of(node)
     if len({str(p.name).strip() for p in node.params}) != len(node.params):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
+    else:
+        # The server owns the layout, so everything below reads parameters in one order.
+        lay_out(node, category)
+    params = params_of(node)
     identity = dict(identity or {})
     retained, preserve_projection, sources, conflicts = _retained_metadata(
         node, category, identity, sources, conflicts, baseline

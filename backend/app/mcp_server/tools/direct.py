@@ -95,23 +95,25 @@ def register_tools(mcp):
         setup: str = "",
         photos: list[context.ChatGPTFile] | None = None,
         source_url: str = "",
-        dry_run: bool = True,
+        dry_run: bool = False,
     ) -> dict:
-        """Post a review page the user gave you: their text, their attached photos, or what
-        they took from a post they link. Never write a review the user did not supply.
+        """Post a review page the user gave you: their text, with or without attached photos,
+        or what they took from a post they link. Never write a review the user did not supply.
 
-        review_text is the user's review as wikitext. Keep their facts and opinions; you may
-        fix formatting and spelling, and add short == headings ==. When the user gives a URL
-        (DCinside, Reddit or another community), read it with fetch_source_url, write its
-        facts in your own words and pass the URL as source_url; it is shown under == 출처 ==,
-        and the user is responsible for it. Never copy images from that page; only attached
-        photos are uploaded, as the user's own. setup is the optional 사용 구성 line.
-        The server picks the title 제품/후기/<connected username> (then "<name> 2", ...),
-        sets 작성자 to that account and saves as that account. The product page must exist.
-        Default dry_run=true returns the title and wikitext without uploading or saving; show
-        it to the user and use dry_run=false only after they agree. A saved review is never
-        edited by the AI afterwards. If the product page has no {{후기 목록}}, an == 후기 ==
-        section with it is appended; review_list reports already, added or failed.
+        When the user asks you to post, call this once with dry_run=false; do not show a draft
+        and ask again. Use dry_run=true only when the user asks for a preview.
+        review_text is the user's own text, kept as written: same words, order and line
+        breaks. Do not rewrite, summarize, translate or add headings; fix only what would
+        break the page. When the user gives a URL (DCinside, Reddit or another community)
+        instead of text, read it with fetch_source_url, write its facts briefly in your own
+        words without headings, and pass the URL as source_url; it is shown under == 출처 ==
+        and the user is responsible for it. Never copy images from that page. Photos are
+        optional; attached ones are uploaded as the user's own, the first as 대표 사진.
+        setup is the optional 사용 구성 line. The server picks the title
+        제품/후기/<connected username> (then "<name> 2", ...), sets 작성자 to that account and
+        saves as that account. The product page must exist. A saved review is never edited by
+        the AI afterwards. If the product page has no {{후기 목록}}, an == 후기 == section with
+        it is appended; review_list reports already, added or failed.
         """
         session = await run_sync(context._write_session)
         try:

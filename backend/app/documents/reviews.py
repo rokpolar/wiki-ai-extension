@@ -198,8 +198,9 @@ def review_wikitext(
     if body:
         parts.append(body)
     headings = []
-    if photos:
-        lines = "\n".join(f"파일:{name}" for name in photos)
+    if photos[1:]:
+        # The first photo is already in the box; only further photos need a gallery.
+        lines = "\n".join(f"파일:{name}" for name in photos[1:])
         parts.append(f'== 사진 ==\n<gallery mode="packed" heights="200">\n{lines}\n</gallery>')
         headings.append("사진")
     if source_url:

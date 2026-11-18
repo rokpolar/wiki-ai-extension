@@ -2,6 +2,11 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — review photos go with their review on request
+
+- Deleting a review page (`제품/후기/<작성자>`) lists its photos in the dry run (`files`). A photo can go with the page only when it is a local, non-redirect file whose every version the connected account uploaded, that no other page embeds or links to, read in full while no wiki jobs are pending. The AI asks the user and passes the approved `file_page_id`s as `delete_file_ids`; those, and only while still eligible, are deleted after the page, each rechecked first and reported in `file_deletions` (`deleted` true, false or null when unknown). A page-only delete skips the photo scan. Before, a deleted review left its photos behind. SERVER_VERSION 0.25.0.
+- Known limits: MediaWiki has no conditional delete, so a reupload in the moment between the final recheck and the delete request cannot be excluded, and links to a photo through `Special:Redirect/file` or `Special:FilePath` (like links from other sites) are not recorded by MediaWiki and cannot be seen. MediaWiki also caches the job count for about a minute.
+
 ## Unreleased — readable refusals and deleting your own review
 
 - `delete_wiki_page`, `move_wiki_page` and `set_representative_image` return refusals as `ok=false` with `error_code` and `message`. Before, any refusal reached ChatGPT as a bare "Error executing tool …" with no reason. SERVER_VERSION 0.24.2.

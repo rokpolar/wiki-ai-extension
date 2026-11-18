@@ -2,6 +2,11 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — the server lays out the product infobox
+
+- `validate_document` now writes the product infobox in the category's parameter order, one `|name=value` per line, with parameters outside that order after it in their written order and empty parameters dropped. Before, the model's order, spacing and empty parameters went to the wiki as written. Values and references are unchanged. SERVER_VERSION 0.26.0.
+- Validating the text that `validate_document` returned failed for any infobox with a price, because the server's own display form (`192 USD (US, 2022년 1월)`) did not parse back. Prices now read with the shared parser. On the 301 live product pages that validate as ready, 63 failed this way; none do now.
+
 ## Unreleased — infobox order follows the wiki templates
 
 - Each category's infobox parameter order now comes from one tuple in `schema.py` that matches the wiki TemplateData (pinned in `backend/tests/fixtures/sffwiki_param_order.json`; `scripts/check-infobox-order.py --site-root <sffwiki>` compares it with the site repository). Case, CPU, GPU, SSD, HDD and accessory had drifted. `get_product_schema` lists `infobox_research.targets`, and validation lists `missing_fields`, in that order; TemplateData proposals use it as `paramOrder`. Some `unresolved_fields` from `get_wiki_page(include_product=true)` come back in a different order as a result. SERVER_VERSION 0.25.1.

@@ -6,7 +6,7 @@ import pytest
 from app.products.infobox import template_params
 from app.products.wiki_record import read
 from app.wikitext.infobox import find_template
-from tests.support.web_documents import CPU, prepare, setup_document_wiki, submit, validate
+from tests.support.web_documents import prepare, setup_document_wiki, submit, validate
 
 BODY = "\n== 개요 ==\n사용자가 제공한 CPU 설명이다.\n== 각주 ==\n<references />"
 PARAMS = [

@@ -347,6 +347,8 @@ Use the schema in `backend/app/products/schema.py` and the shared projection con
 
 CPU core/thread display is `6 코어 / 12 스레드`. Compatible unspaced input is normalized to this form. CPU TDP, PBP and MTP are distinct; do not infer one from another or merge multiple watt values. Preserve conditions such as the meaning stated in parentheses. Display normalization does not convert MHz to MT/s, decimal storage units to binary units, or mAh to Wh.
 
+`validate_document` lays out the product infobox itself: parameters in the category's `infobox` order from `schema.py`, one `|name=value` per line, then any parameter outside that order in its written order. Empty parameters are dropped; values, references and markup are kept as written apart from the display normalization above. A value that starts with list, indent or table markup starts on its own line. Duplicate parameters are reported and the infobox is left as written.
+
 A photo parameter takes a verified Wiki filename only. Do not insert a URL or embedded file markup. Missing photos are not filled from another model. See [images](images.md).
 
 ## Read-only inventory

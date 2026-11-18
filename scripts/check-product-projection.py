@@ -8,8 +8,29 @@ from copy import deepcopy
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-source = (root / "shared/product_projection.json").read_bytes()
-for relative in ("backend/app/products/product_projection.json",):
+COPIES = ("shared/product_projection.json", "backend/app/products/product_projection.json")
+# schema.py is the single definition; the bundled JSON must say exactly what it derives.
+# `--write` rewrites both copies only when the derived content changed, so a no-op keeps the
+# bytes the consumer pins by sha256. After a real change, regenerate
+# filter-contract-examples.json and update the consumer's copy too.
+sys.path.insert(0, str(root / "backend"))
+from app.products.schema import contract_categories  # noqa: E402
+
+if "--write" in sys.argv[1:]:
+    current = json.loads((root / COPIES[0]).read_text())
+    if current["categories"] == contract_categories():
+        text = (root / COPIES[0]).read_text()
+        print("Projection categories already match schema.py")
+    else:
+        derived = {**current, "categories": contract_categories()}
+        text = json.dumps(derived, ensure_ascii=False, indent=2) + "\n"
+        print("Projection changed: regenerate filter-contract-examples.json and the consumer copy")
+    for relative in COPIES:
+        (root / relative).write_text(text)
+    sys.exit(0)
+
+source = (root / COPIES[0]).read_bytes()
+for relative in COPIES[1:]:
     assert (root / relative).read_bytes() == source, f"Projection contract differs: {relative}"
 
 
@@ -26,23 +47,7 @@ def policy_ast(relative):
 policy = policy_ast("shared/product_policy.py")
 for relative in ("backend/app/products/projection.py",):
     assert policy_ast(relative) == policy, f"Public document policy differs: {relative}"
-# schema.py is the single definition; the bundled JSON must say exactly what it derives.
-# `--write` regenerates both copies. That is a contract change: the consumer pins the
-# file's sha256, so regenerate filter-contract-examples.json and update the consumer too.
-sys.path.insert(0, str(root / "backend"))
-from app.products.projection import contract_categories  # noqa: E402
-
 contract = json.loads(source)
-if "--write" in sys.argv[1:]:
-    text = json.dumps(
-        {**contract, "categories": contract_categories()}, ensure_ascii=False, indent=2
-    )
-    for relative in (
-        "shared/product_projection.json",
-        "backend/app/products/product_projection.json",
-    ):
-        (root / relative).write_text(text + "\n")
-    sys.exit("Wrote both projection copies; regenerate the contract examples next.")
 assert (
     contract["categories"] == contract_categories()
 ), "product_projection.json differs from schema.py; run with --write after an intended change"

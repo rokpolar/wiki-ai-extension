@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from app.integrations.mediawiki.revisions import PageSnapshot
@@ -100,6 +103,38 @@ def test_research_targets_include_composite_configuration_and_sku_inputs():
     plan = schema_document("ram")["categories"]["ram"]["infobox_research"]
     plan["targets"][0]["record_paths"].clear()
     assert research_targets("ram")[0]["record_paths"]
+
+
+WIKI_ORDER = json.loads(
+    (Path(__file__).parents[1] / "fixtures/sffwiki_param_order.json").read_text()
+)["categories"]
+# Known differences from the wiki templates, removed as each follow-up lands.
+WIKI_ONLY = {"accessory": {"구매처", "설명3"}}
+PLUGIN_ONLY = {
+    category: {"정규화 사양", "문서 상태"}
+    for category in ("laptop", "minipc", "monitor", "tablet_pc")
+}
+
+
+@pytest.mark.parametrize("category", CATEGORIES)
+def test_infobox_order_follows_wiki_templatedata(category):
+    ours, wiki = template_params(category), WIKI_ORDER[category]
+    assert set(wiki) - set(ours) == WIKI_ONLY.get(category, set())
+    assert set(ours) - set(wiki) == PLUGIN_ONLY.get(category, set())
+    assert [p for p in ours if p in wiki] == [p for p in wiki if p in ours]
+    assert templatedata_proposal(category)["paramOrder"] == ours
+
+
+@pytest.mark.parametrize("category", CATEGORIES)
+def test_every_mapped_field_has_an_infobox_slot(category):
+    schema = CATEGORIES[category]
+    params = {
+        spec["param"]
+        for section in ("fields", "configurations")
+        for spec in schema.get(section, {}).values()
+        if spec.get("param")
+    }
+    assert params <= set(template_params(category))
 
 
 def test_fan_speed_modes_keep_mode_and_tolerance():

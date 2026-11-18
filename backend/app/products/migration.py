@@ -144,7 +144,7 @@ def templatedata_proposal(category: str) -> dict:
             "description": "위키에 올린 파일명만. URL이나 [[파일:]] 문법은 넣지 않는다.",
         },
     }
-    if not schema.get("photo", True):
+    if "사진" not in schema["infobox"]:
         params.pop("사진")
     for name, spec in schema["fields"].items():
         param = spec.get("param")

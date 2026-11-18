@@ -775,6 +775,49 @@ def _embed_projection(node, category, normalized, params, identity, skus, retain
     lay_out(node, category)
 
 
+_INDEXED_CONFIGURATION = re.compile(r"(\$\.)?configurations\[(\d+)\]\.(.+)")
+
+
+def _configuration_scopes(category, params):
+    """(name, condition) of each configuration, in the order the parameters list them."""
+    schema = CATEGORIES[category]
+    shared = {s.get("param") for s in schema["fields"].values()}
+    conditional = {
+        s["param"]
+        for s in schema.get("configurations", {}).values()
+        if s.get("param") and s["param"] not in shared
+    }
+    scopes: list[tuple[str, str]] = []
+    for param, raw in params.items():
+        if param not in conditional:
+            continue
+        for chunk in raw.split(";"):
+            m = re.fullmatch(r"\s*([^:()]+)(?:\s*\(([^()]*)\))?\s*:\s*(.+)", _plain(chunk))
+            if m and (scope := (m[1].strip(), (m[2] or "").strip())) not in scopes:
+                scopes.append(scope)
+    return scopes
+
+
+def _renumber_configurations(conflicts, category, written, laid_out):
+    """Configurations are numbered in layout order, which stays the same across edits. A
+    caller numbers them in the order it wrote them, so translate by configuration name.
+    """
+    before = _configuration_scopes(category, written)
+    after = _configuration_scopes(category, laid_out)
+    if before == after:
+        return conflicts
+    renumbered = []
+    for conflict in conflicts or []:
+        m = isinstance(conflict, dict) and _INDEXED_CONFIGURATION.fullmatch(
+            str(conflict.get("field", ""))
+        )
+        if m and int(m[2]) < len(before) and before[int(m[2])] in after:
+            index = after.index(before[int(m[2])])
+            conflict = {**conflict, "field": f"{m[1] or ''}configurations[{index}].{m[3]}"}
+        renumbered.append(conflict)
+    return renumbered
+
+
 def _plain_names(node):
     return all(plain_markup(p.name) for p in node.params)
 
@@ -792,8 +835,6 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
             )
         )
         return None, errors, questions, warnings
-    # Configurations are numbered in the order the writer listed them, and indexed
-    # conflicts refer to that numbering, so facts are parsed in the written order.
     written = params_of(node)
     names = [str(p.name).strip() for p in node.params]
     if len(set(names)) != len(names):
@@ -802,6 +843,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
         # The server owns the layout; display values and evidence follow it.
         lay_out(node, category)
     params = params_of(node)
+    conflicts = _renumber_configurations(conflicts, category, written, params)
     identity = dict(identity or {})
     retained, preserve_projection, sources, conflicts = _retained_metadata(
         node, category, identity, sources, conflicts, baseline
@@ -833,7 +875,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
     fields: dict[str, Any] = {}
     configs: dict[tuple[str, str], dict[str, Any]] = {}
     schema = CATEGORIES[category]
-    values = {k: v for k, v in written.items() if k not in NON_SPEC_PARAMS and v}
+    values = {k: v for k, v in params.items() if k not in NON_SPEC_PARAMS and v}
     normalized_conflicts = _normalize_conflicts(
         conflicts, schema, category, node, params, values, errors
     )

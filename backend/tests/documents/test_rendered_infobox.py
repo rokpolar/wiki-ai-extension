@@ -4,6 +4,7 @@ import mwparserfromhell
 import pytest
 
 from app.documents import candidates
+from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.infobox import template_params
 from app.products.projection import infobox_projection, load_projection
 from app.products.values import parse
@@ -266,26 +267,52 @@ def test_identity_key_order_does_not_change_the_page(wiki):
     assert same["wikitext"] == written(wiki, page(PARAMS))["wikitext"]
 
 
-def test_indexed_configuration_conflicts_follow_the_written_order(wiki):
-    terra = dict(category="case", manufacturer="Fractal Design", model="Terra")
-    text = (
-        "{{Case\n|이름=Fractal Design Terra\n|제조사=Fractal Design"
-        "\n|GPU 크기=B: 길이 300 mm; A: 길이 320 mm"
-        "\n|CPU 높이=A: 최대 70 mm; B: 최대 80 mm\n}}" + BODY
-    )
+TERRA = dict(category="case", manufacturer="Fractal Design", model="Terra")
+TERRA_TEXT = (
+    "{{Case\n|이름=Fractal Design Terra\n|제조사=Fractal Design"
+    "\n|GPU 크기=B: 길이 300 mm; A: 길이 320 mm"
+    "\n|CPU 높이=A: 최대 70 mm; B: 최대 80 mm\n}}" + BODY
+)
+
+
+def cpu_heights(wikitext):
+    projection = load_projection(infobox_params(wikitext, "Case")["정규화 사양"])
+    return {
+        c["name"]: c["fields"].get("cpu_cooler_max_height", {}).get("value")
+        for c in projection["configurations"]
+    }
+
+
+def write_terra(wiki):
+    """First configuration as written (B) has a disputed CPU height."""
     first_listed = dict(
         field="configurations[0].cpu_cooler_max_height",
         source_ids=["u1"],
         details="선택 사양이 상충",
         severity="optional",
     )
-    checked = validate(
-        prepare(wiki, title="Fractal Design Terra", product=terra), text, conflicts=[first_listed]
-    )
+    prepared = prepare(wiki, title="Fractal Design Terra", product=TERRA)
+    checked = validate(prepared, TERRA_TEXT, conflicts=[first_listed])
     assert checked["ready"], checked["errors"] + checked["questions"]
-    projection = load_projection(infobox_params(checked["wikitext"], "Case")["정규화 사양"])
-    heights = {
-        c["name"]: c["fields"].get("cpu_cooler_max_height", {}).get("value")
-        for c in projection["configurations"]
-    }
-    assert heights == {"B": None, "A": 70}
+    return prepared, checked
+
+
+def test_indexed_configuration_conflicts_follow_the_written_order(wiki):
+    assert cpu_heights(write_terra(wiki)[1]["wikitext"]) == {"B": None, "A": 70}
+
+
+def test_a_later_edit_keeps_the_disputed_configuration(wiki):
+    prepared, checked = write_terra(wiki)
+    title = prepared["page_title"]
+    wiki.pages[title] = PageSnapshot(title, True, 101, "t", checked["wikitext"], "u", 42, 0)
+    edited = checked["wikitext"].replace("길이 300 mm", "길이 305 mm")
+    later = validate(prepare(wiki, title="Fractal Design Terra", product=TERRA, run="edit"), edited)
+    assert later["ready"], later["errors"] + later["questions"]
+    assert cpu_heights(later["wikitext"]) == {"B": None, "A": 70}
+
+
+def test_a_layout_that_would_join_comment_markers_is_not_applied(wiki):
+    params = [("비고", "end -->"), *with_param("공정", "Intel 7 <!-- draft")[:-2]]
+    checked = written(wiki, page(params))
+    names = [str(p.name).strip() for p in find_template(checked["wikitext"], "CPU").params]
+    assert names == [n for n, _ in params] + ["정규화 사양"]

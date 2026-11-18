@@ -232,6 +232,10 @@ def lay_out(node, category: str) -> None:
     )
     fresh = mwparserfromhell.parse("{{" + str(node.name).strip() + body + "\n}}")
     template = fresh.filter_templates(recursive=False)[0]
+    kept = {str(p.name).strip(): str(p.value).strip() for p in template.params}
+    if kept != {name: values[name] for name in names}:
+        # Moving a value joined markup across parameters, e.g. an unclosed comment.
+        return
     node.name = template.name
     node.params[:] = template.params
 

@@ -6,6 +6,8 @@ Runtime and contract versions are defined in [versions.py](backend/app/core/vers
 
 - `validate_document` now writes the product infobox in the category's parameter order, one `|name=value` per line, with parameters outside that order after it in their written order and empty parameters dropped. Before, the model's order, spacing and empty parameters went to the wiki as written. Values and references are unchanged. SERVER_VERSION 0.26.0.
 - Validating the text that `validate_document` returned failed for any infobox with a price, because the server's own display form (`192 USD (US, 2022년 1월)`) did not parse back. Prices now read with the shared parser. On the 301 live product pages that validate as ready, 63 failed this way; none do now.
+- Numbers with a thousands separator need 1-3 digits before the first comma, in prices as in every other quantity: `1,99 USD` and `1234,567 USD` are rejected instead of read as 199 and 1,234,567. `65.0 W` reads as 65 W instead of raising an error.
+- Comments in an infobox parameter name are removed, since MediaWiki ignores them; `TDP<!-- -->` beside `TDP` is reported as a duplicate. An infobox with a positional parameter or a template call in a parameter name is left as written. Values with markup or line breaks are no longer flattened by display normalization.
 
 ## Unreleased — infobox order follows the wiki templates
 

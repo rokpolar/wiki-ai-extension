@@ -337,3 +337,9 @@ def test_revalidating_with_the_original_conflict_keeps_the_same_configuration_di
     again = validate(prepared, checked["wikitext"], conflicts=[first_listed])
     assert again["ready"], again["errors"] + again["questions"]
     assert cpu_heights(again["wikitext"]) == {"B": None, "A": 70}
+
+
+def test_a_name_starting_with_a_hash_survives_revalidation(wiki):
+    once = written(wiki, page([*PARAMS, ("# of ports", "4")]))
+    assert "\n|# of ports=4\n" in once["wikitext"]
+    assert written(wiki, once["wikitext"])["wikitext"] == once["wikitext"]

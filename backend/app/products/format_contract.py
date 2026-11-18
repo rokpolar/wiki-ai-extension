@@ -204,8 +204,12 @@ def rewrite_normalizable(node, category: str) -> list[dict]:
 
 
 def plain_markup(text) -> bool:
-    """True when the text is only plain text: no comment, tag, link or template."""
-    return all(isinstance(node, Text) for node in mwparserfromhell.parse(str(text)).nodes)
+    """True when the text is only plain text: no comment, tag, link or template.
+
+    Pass a parsed parameter name as is: reparsed alone, a leading `#` reads as a list.
+    """
+    nodes = text.nodes if hasattr(text, "nodes") else mwparserfromhell.parse(str(text)).nodes
+    return all(isinstance(node, Text) for node in nodes)
 
 
 # MediaWiki starts a list, indent or table only at the beginning of a line.

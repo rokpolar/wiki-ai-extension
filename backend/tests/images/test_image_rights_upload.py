@@ -356,8 +356,9 @@ def test_human_photo_is_preserved(monkeypatch):
 
 
 def test_revision_conflict_prevents_representative_edit(monkeypatch):
-    with pytest.raises(ValueError, match="충돌"):
-        _edit(monkeypatch, conflict=True)
+    result, saved = _edit(monkeypatch, conflict=True)
+    assert result["ok"] is False and result["error_code"] == "invalid_request"
+    assert "충돌" in result["message"] and not saved
 
 
 def test_final_read_must_reference_verified_image(monkeypatch):
@@ -375,10 +376,11 @@ def test_update_rejects_direct_photo_url(monkeypatch):
     )
     update = MagicMock()
     patch_tool_dependency(monkeypatch, "update_page", update)
-    with pytest.raises(ValueError, match="파일명"):
-        tool_definition(mcp, "set_representative_image").fn(
-            "T1", 1, "https://maker.example/photo", "Case"
-        )
+    result = tool_definition(mcp, "set_representative_image").fn(
+        "T1", 1, "https://maker.example/photo", "Case"
+    )
+    assert result["ok"] is False and result["error_code"] == "invalid_request"
+    assert "파일명" in result["message"]
     update.assert_not_called()
 
 

@@ -6,8 +6,34 @@ from app.core.async_io import run_sync
 from app.documents import direct as direct_creation
 from app.documents import reviews
 from app.integrations.mediawiki.deletions import delete_page
+from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.moves import move_page
 from app.mcp_server import context
+
+
+def refusal(exc: Exception) -> dict:
+    """A refused or failed direct write as a result the caller can read.
+
+    The MCP library turns an uncaught exception into a bare "Error executing tool", which
+    hides why a delete or move was refused. Expected refusals come back as data instead.
+    """
+    if isinstance(exc, ReviewPageError):
+        code = exc.code
+    elif isinstance(exc, WikiPermissionError):
+        code = "permission_denied"
+    elif isinstance(exc, ValueError):
+        code = "invalid_request"
+    else:
+        code = getattr(exc, "code", "") or "wiki_unavailable"
+    return {
+        "ok": False,
+        "error_code": code,
+        "message": str(exc),
+        "transient": bool(getattr(exc, "transient", False)),
+    }
+
+
+_REFUSED = (ValueError, WikiApiError, WikiPermissionError)
 
 
 def register_tools(mcp):
@@ -27,6 +53,8 @@ def register_tools(mcp):
         dry_run=false requires an explicit user deletion request and host write
         protection, OAuth wiki:write and the connected MediaWiki user's delete right.
         A redirect is deleted by its own ID, never by following its destination.
+        A review page (제품/후기/...) can be deleted only by the account that created it.
+        Refusals return ok=false with error_code and message.
         No files, talk pages, subpages, Product IDs, local Records, Drafts, Work
         items or publication receipts are deleted. MediaWiki archives the deleted
         page history; restoration needs a separate authorized undelete operation.
@@ -36,16 +64,19 @@ def register_tools(mcp):
         page ID and deletion log; never retry blindly or report no changes.
         """
         session = await run_sync(context._write_session)
-        return await run_sync(
-            delete_page,
-            page_title,
-            expected_page_id=expected_page_id,
-            base_revision_id=base_revision_id,
-            reason=reason,
-            wiki_cookies=session.wiki_cookies,
-            wiki_username=session.username,
-            dry_run=dry_run,
-        )
+        try:
+            return await run_sync(
+                delete_page,
+                page_title,
+                expected_page_id=expected_page_id,
+                base_revision_id=base_revision_id,
+                reason=reason,
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+                dry_run=dry_run,
+            )
+        except _REFUSED as exc:
+            return refusal(exc)
 
     @mcp.tool(title="Move SFFWiki page", annotations=context.WRITE_REPLACE)
     async def move_wiki_page(
@@ -72,17 +103,20 @@ def register_tools(mcp):
         and move log; never retry blindly or claim the move failed without writes.
         """
         session = await run_sync(context._write_session)
-        return await run_sync(
-            move_page,
-            page_title,
-            new_title,
-            expected_page_id=expected_page_id,
-            base_revision_id=base_revision_id,
-            reason=reason,
-            wiki_cookies=session.wiki_cookies,
-            wiki_username=session.username,
-            dry_run=dry_run,
-        )
+        try:
+            return await run_sync(
+                move_page,
+                page_title,
+                new_title,
+                expected_page_id=expected_page_id,
+                base_revision_id=base_revision_id,
+                reason=reason,
+                wiki_cookies=session.wiki_cookies,
+                wiki_username=session.username,
+                dry_run=dry_run,
+            )
+        except _REFUSED as exc:
+            return refusal(exc)
 
     @mcp.tool(
         title="Post a user's product review",
@@ -146,12 +180,15 @@ def register_tools(mcp):
         validate_document and submit_document. This tool does not upload files.
         """
         session = context._write_session()
-        return direct_creation.update_image_only(
-            session=session,
-            page_title=page_title.strip(),
-            base_revision_id=base_revision_id,
-            edit_summary="ChatGPT 대표 이미지 추가",
-            image_filename=filename,
-            template_name=template_name,
-            snapshot_result=context._snapshot_dict,
-        )
+        try:
+            return direct_creation.update_image_only(
+                session=session,
+                page_title=page_title.strip(),
+                base_revision_id=base_revision_id,
+                edit_summary="ChatGPT 대표 이미지 추가",
+                image_filename=filename,
+                template_name=template_name,
+                snapshot_result=context._snapshot_dict,
+            )
+        except _REFUSED as exc:
+            return refusal(exc)

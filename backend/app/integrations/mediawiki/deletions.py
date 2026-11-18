@@ -44,6 +44,21 @@ def _read_title(api: WikiApi, title: str) -> dict:
     return page
 
 
+def _creator(api: WikiApi, page_id: int) -> str:
+    """The user of the page's first revision, or "" when it is hidden or unreadable."""
+    page = _single_page(
+        api.get(
+            action="query",
+            pageids=page_id,
+            prop="revisions",
+            rvprop="user",
+            rvdir="newer",
+            rvlimit=1,
+        )
+    )
+    return str(((page.get("revisions") or [{}])[0]).get("user") or "")
+
+
 def delete_page(
     page_title: str,
     *,
@@ -61,8 +76,6 @@ def delete_page(
     title = page_title.strip()
     if not title or any(ord(char) < 32 or char in "|#" for char in title):
         raise ValueError("문서 제목이 비었거나 허용되지 않은 문자가 있습니다.")
-    if is_review_title(title):
-        raise ReviewPageError()
     if expected_page_id <= 0 or base_revision_id <= 0 or not reason.strip():
         raise ValueError("양수 page ID·revision과 삭제 사유가 필요합니다.")
     api = WikiApi(cookies=wiki_cookies, timeout=20)
@@ -90,6 +103,12 @@ def delete_page(
     if before["pageid"] != expected_page_id or revision["revid"] != base_revision_id:
         raise ValueError("삭제 충돌: 원본 page ID·revision을 다시 조회하세요.")
     title = before["title"]
+    if (is_review_title(page_title) or is_review_title(title)) and _creator(
+        api, expected_page_id
+    ) != wiki_username:
+        # A review may be deleted only by the account that created it; a hidden creator
+        # counts as someone else.
+        raise ReviewPageError("review_page_not_own")
     result = {
         "dry_run": dry_run,
         "ready": True,

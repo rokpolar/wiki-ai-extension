@@ -2,6 +2,11 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — readable refusals and deleting your own review
+
+- `delete_wiki_page`, `move_wiki_page` and `set_representative_image` return refusals as `ok=false` with `error_code` and `message`. Before, any refusal reached ChatGPT as a bare "Error executing tool …" with no reason. SERVER_VERSION 0.24.2.
+- `delete_wiki_page` may delete a review page when the connected account made its first revision (`review_page_not_own` otherwise, including a hidden creator). Editing and moving reviews stay refused, and deleting still needs the wiki `delete` right.
+
 ## Unreleased — one-step review posting
 
 - `submit_review` saves in one call when the user asks to post (`dry_run` now defaults to false); a preview is only for when the user asks for one. SERVER_VERSION 0.24.1.

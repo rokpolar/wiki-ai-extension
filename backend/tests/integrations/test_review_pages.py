@@ -10,6 +10,7 @@ from app.integrations.mediawiki import deletions, moves, revisions
 from app.integrations.mediawiki.errors import ReviewPageError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server.main import mcp
+from app.mcp_server.tools import direct as direct_tools
 from app.products import search
 from app.products.projection import public_product_document
 from app.publication import engine as publication_engine
@@ -151,18 +152,98 @@ def test_move_refuses_review_source_or_target(no_wiki, source, target, dry_run):
     )
 
 
+class ReviewDeleteApi:
+    """The review page REVIEW (id 10, revision 70) created by `creator`."""
+
+    def __init__(self, creator):
+        self.creator = creator
+        self.posts = []
+
+    def userinfo(self, *props):
+        return {"id": 3, "name": "alice", "rights": ["read", "delete"]}
+
+    def token(self, kind):
+        return "csrf"
+
+    def get(self, **params):
+        if params.get("rvdir") == "newer":
+            if self.creator == "hidden-alice":
+                revision = {"user": "alice", "userhidden": True}
+            else:
+                revision = {} if self.creator is None else {"user": self.creator}
+            return {"query": {"pages": [{"pageid": 10, "revisions": [revision]}]}}
+        if self.posts:
+            return {"query": {"pages": [{"title": REVIEW, "ns": 0, "pageid": 10, "missing": True}]}}
+        page = {
+            "title": REVIEW,
+            "ns": 0,
+            "pageid": 10,
+            "revisions": [{"revid": 70, "slots": {"main": {"content": "후기"}}}],
+        }
+        return {"query": {"pages": [page]}}
+
+    def post(self, **params):
+        self.posts.append(params)
+        return {"delete": {"title": REVIEW, "logid": 9}}
+
+
+def _delete_review(monkeypatch, creator, dry_run):
+    api = ReviewDeleteApi(creator)
+    monkeypatch.setattr(deletions, "WikiApi", lambda **kwargs: api)
+    call = lambda: deletions.delete_page(  # noqa: E731
+        REVIEW.replace(" ", "_"),
+        expected_page_id=10,
+        base_revision_id=70,
+        reason="작성자 요청",
+        dry_run=dry_run,
+        **WIKI,
+    )
+    return api, call
+
+
 @pytest.mark.parametrize("dry_run", [True, False])
-def test_delete_refuses_reviews(no_wiki, dry_run):
-    _refused(
-        lambda: deletions.delete_page(
-            REVIEW,
+@pytest.mark.parametrize("creator", ["bob", None, "hidden-alice"])
+def test_delete_refuses_a_review_someone_else_created(monkeypatch, creator, dry_run):
+    # A missing or suppressed first-revision user counts as someone else, even when the
+    # suppressed name is shown to a privileged caller.
+    api, call = _delete_review(monkeypatch, creator, dry_run)
+    with pytest.raises(ReviewPageError) as caught:
+        call()
+    assert caught.value.code == "review_page_not_own" and not api.posts
+
+
+def test_delete_allows_the_creator_to_delete_their_own_review(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=True)
+    assert call()["status"] == "ready" and not api.posts
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False)
+    result = call()
+    assert result["deleted"] and result["verified"] and api.posts[0]["pageid"] == 10
+
+
+def test_delete_tool_reports_refusals_instead_of_a_bare_error(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    api, _ = _delete_review(monkeypatch, "bob", dry_run=True)
+    result = asyncio.run(
+        tool_definition(mcp, "delete_wiki_page").fn(
+            page_title=REVIEW, expected_page_id=10, base_revision_id=70, reason="r"
+        )
+    )
+    assert result["ok"] is False and result["error_code"] == "review_page_not_own"
+    assert "연결한 계정이 처음 만든" in result["message"] and not api.posts
+
+
+def test_move_tool_reports_the_review_refusal_as_data(monkeypatch, no_wiki):
+    _stub_tool_auth(monkeypatch)
+    result = asyncio.run(
+        tool_definition(mcp, "move_wiki_page").fn(
+            page_title=REVIEW,
+            new_title=f"{PRODUCT}/후기/b",
             expected_page_id=10,
             base_revision_id=70,
             reason="r",
-            dry_run=dry_run,
-            **WIKI,
         )
     )
+    assert result["ok"] is False and result["error_code"] == "review_page_human_only"
 
 
 def test_existing_preparation_is_still_refused_at_write_time(wiki, monkeypatch):
@@ -261,3 +342,17 @@ def test_edit_that_keeps_or_never_had_the_review_list_is_saved(monkeypatch):
     old = "{{Case|이름=X}}\n본문\n== 후기 ==\n{{후기 목록}}\n"
     assert _update(monkeypatch, old, "{{Case|이름=X}}\n새 본문\n== 후기 ==\n{{후기 목록}}\n").posts
     assert _update(monkeypatch, "{{Case|이름=X}}\n본문", "{{Case|이름=X}}\n새 본문").posts
+
+
+def test_an_expired_session_is_a_readable_refusal(monkeypatch):
+    def expired():
+        raise PermissionError("OAuth 세션이 만료되었습니다. SFFWiki를 다시 연결하세요.")
+
+    monkeypatch.setattr(direct_tools.context, "_write_session", expired)
+    result = asyncio.run(
+        tool_definition(mcp, "delete_wiki_page").fn(
+            page_title=REVIEW, expected_page_id=10, base_revision_id=70, reason="r"
+        )
+    )
+    assert result["ok"] is False and result["error_code"] == "permission_denied"
+    assert "다시 연결" in result["message"]

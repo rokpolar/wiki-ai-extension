@@ -356,8 +356,9 @@ def test_human_photo_is_preserved(monkeypatch):
 
 
 def test_revision_conflict_prevents_representative_edit(monkeypatch):
-    with pytest.raises(ValueError, match="충돌"):
-        _edit(monkeypatch, conflict=True)
+    result, saved = _edit(monkeypatch, conflict=True)
+    assert result["ok"] is False and result["error_code"] == "invalid_request"
+    assert "충돌" in result["message"] and not saved
 
 
 def test_final_read_must_reference_verified_image(monkeypatch):
@@ -375,10 +376,11 @@ def test_update_rejects_direct_photo_url(monkeypatch):
     )
     update = MagicMock()
     patch_tool_dependency(monkeypatch, "update_page", update)
-    with pytest.raises(ValueError, match="파일명"):
-        tool_definition(mcp, "set_representative_image").fn(
-            "T1", 1, "https://maker.example/photo", "Case"
-        )
+    result = tool_definition(mcp, "set_representative_image").fn(
+        "T1", 1, "https://maker.example/photo", "Case"
+    )
+    assert result["ok"] is False and result["error_code"] == "invalid_request"
+    assert "파일명" in result["message"]
     update.assert_not_called()
 
 
@@ -642,3 +644,38 @@ def test_identical_warning_does_not_ignore_additional_restriction(monkeypatch):
             wiki_cookies={"s": "x"},
             wiki_username="alice",
         )
+
+
+def test_a_wiki_error_after_the_photo_save_is_not_a_safe_refusal(monkeypatch):
+    from app.integrations.mediawiki.errors import WikiApiError
+    from app.mcp_server.tools import direct as direct_tools
+
+    _stub_tool_auth(monkeypatch)
+    saved = []
+
+    def save_then_fail(**kwargs):
+        saved.append(kwargs["page_title"])
+        raise WikiApiError("read timed out", transient=True)
+
+    monkeypatch.setattr(direct_tools.direct_creation, "update_image_only", save_then_fail)
+    result = tool_definition(mcp, "set_representative_image").fn("T1", 1, "Verified.png", "Case")
+    assert saved == ["T1"]
+    assert result["ok"] is False and result["error_code"] == "outcome_unknown"
+    assert "get_wiki_page" in result["message"] and result["transient"] is False
+
+
+def test_the_review_guard_on_a_photo_edit_stays_a_definite_refusal(monkeypatch):
+    from app.integrations.mediawiki.errors import ReviewPageError
+    from app.mcp_server.tools import direct as direct_tools
+
+    _stub_tool_auth(monkeypatch)
+
+    def guarded(**kwargs):
+        raise ReviewPageError()
+
+    monkeypatch.setattr(direct_tools.direct_creation, "update_image_only", guarded)
+    result = tool_definition(mcp, "set_representative_image").fn(
+        "X/후기/a", 1, "Verified.png", "Case"
+    )
+    assert result["ok"] is False and result["error_code"] == "review_page_human_only"
+    assert result["transient"] is False

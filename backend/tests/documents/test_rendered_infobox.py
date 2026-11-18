@@ -4,8 +4,9 @@ import mwparserfromhell
 import pytest
 
 from app.products.infobox import template_params
+from app.products.wiki_record import read
 from app.wikitext.infobox import find_template
-from tests.support.web_documents import prepare, setup_document_wiki, validate
+from tests.support.web_documents import CPU, prepare, setup_document_wiki, submit, validate
 
 BODY = "\n== 개요 ==\n사용자가 제공한 CPU 설명이다.\n== 각주 ==\n<references />"
 PARAMS = [
@@ -78,3 +79,30 @@ def test_values_with_references_keep_their_markup(wiki):
     box = find_template(written(wiki, page(params))["wikitext"], "CPU")
     assert str(box.get("최대클럭").value).strip() == '4.4GHz<ref name="spec">Intel ARK</ref>'
     assert mwparserfromhell.parse(str(box)).filter_tags()
+
+
+def test_the_returned_text_publishes_and_reads_back_as_a_valid_projection(wiki):
+    prepared = prepare(wiki)
+    checked = written(wiki, page(PARAMS[::-1]))
+    result = submit(prepared, checked, text=checked["wikitext"])
+    assert result["outcome"] == "published", result
+    saved = wiki.pages[prepared["page_title"]]
+    assert saved.wikitext == checked["wikitext"]
+    observed = read(saved, {"category": "cpu"})
+    assert observed["projection_valid"] and not observed["unresolved_fields"]
+    assert observed["record"]["fields"]["price"]["as_of"] == "2022-01"
+
+
+def test_duplicate_parameters_are_reported_and_left_as_written(wiki):
+    text = page([*PARAMS, ("TDP", "125 W")])
+    checked = validate(prepare(wiki), text)
+    assert "duplicate_infobox_parameter" in {e["code"] for e in checked["errors"]}
+    assert [str(p.name).strip() for p in find_template(checked["wikitext"], "CPU").params].count(
+        "TDP"
+    ) == 2
+
+
+def test_list_values_still_start_on_their_own_line(wiki):
+    params = [*PARAMS[:-2], ("비고", "* 첫째\n* 둘째")]
+    box = find_template(written(wiki, page(params))["wikitext"], "CPU")
+    assert str(box.get("비고").value) == "\n* 첫째\n* 둘째\n"

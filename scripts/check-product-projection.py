@@ -8,8 +8,30 @@ from copy import deepcopy
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-source = (root / "shared/product_projection.json").read_bytes()
-for relative in ("backend/app/products/product_projection.json",):
+COPIES = ("shared/product_projection.json", "backend/app/products/product_projection.json")
+# schema.py is the single definition; the bundled JSON must say exactly what it derives.
+# `--write` rewrites both copies only when the derived content changed, so a no-op keeps the
+# bytes the consumer pins by sha256. After a real change, regenerate
+# filter-contract-examples.json and update the consumer's copy too.
+sys.path.insert(0, str(root / "backend"))
+from app.products.schema import contract_categories  # noqa: E402
+
+if "--write" in sys.argv[1:]:
+    data = (root / COPIES[0]).read_bytes()
+    current = json.loads(data)
+    if current["categories"] == contract_categories():
+        print("Projection categories already match schema.py")
+    else:
+        derived = {**current, "categories": contract_categories()}
+        data = (json.dumps(derived, ensure_ascii=False, indent=2) + "\n").encode()
+        print("Projection changed: regenerate filter-contract-examples.json and the consumer copy")
+    for relative in COPIES:
+        if (root / relative).read_bytes() != data:
+            (root / relative).write_bytes(data)
+    sys.exit(0)
+
+source = (root / COPIES[0]).read_bytes()
+for relative in COPIES[1:]:
     assert (root / relative).read_bytes() == source, f"Projection contract differs: {relative}"
 
 
@@ -26,31 +48,10 @@ def policy_ast(relative):
 policy = policy_ast("shared/product_policy.py")
 for relative in ("backend/app/products/projection.py",):
     assert policy_ast(relative) == policy, f"Public document policy differs: {relative}"
-# The producer schema may add validation details, but comparable fact shapes
-# must remain aligned with the neutral consumer contract.
-sys.path.insert(0, str(root / "backend"))
-from app.products.schema import CATEGORIES  # noqa: E402
-
 contract = json.loads(source)
-assert set(CATEGORIES) == set(contract["categories"])
-for category, schema in CATEGORIES.items():
-    for section in ("fields", "configurations"):
-        definitions = contract["categories"][category][section]
-        assert set(schema.get(section, {})) == set(definitions), (category, section)
-        for field, spec in schema.get(section, {}).items():
-            projected = definitions[field]
-            for shape in ("kind", "unit"):
-                assert spec.get(shape) == projected.get(shape), (
-                    category,
-                    section,
-                    field,
-                    shape,
-                )
-            assert list(spec.get("axes", [])) == projected.get("axes", []), (
-                category,
-                section,
-                field,
-            )
+assert (
+    contract["categories"] == contract_categories()
+), "product_projection.json differs from schema.py; run with --write after an intended change"
 # The independent consumer pins these observed outputs. Check the producer here
 # so its CI cannot silently invalidate that compatibility evidence.
 from app.products.record import normalize_record  # noqa: E402

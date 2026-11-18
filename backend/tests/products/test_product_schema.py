@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from app.integrations.mediawiki.revisions import PageSnapshot
@@ -100,6 +103,36 @@ def test_research_targets_include_composite_configuration_and_sku_inputs():
     plan = schema_document("ram")["categories"]["ram"]["infobox_research"]
     plan["targets"][0]["record_paths"].clear()
     assert research_targets("ram")[0]["record_paths"]
+
+
+WIKI_ORDER = json.loads(
+    (Path(__file__).parents[1] / "fixtures/sffwiki_param_order.json").read_text()
+)["categories"]
+# Wiki parameters the plugin does not model yet; removed as each follow-up lands.
+WIKI_ONLY = {"accessory": {"구매처", "설명3"}}
+# Generated metadata ends every infobox, including device templates whose TemplateData lacks it.
+METADATA = ("정규화 사양", "문서 상태")
+
+
+@pytest.mark.parametrize("category", CATEGORIES)
+def test_infobox_order_follows_wiki_templatedata(category):
+    wiki = WIKI_ORDER[category]
+    expected = [p for p in wiki if p not in WIKI_ONLY.get(category, set())]
+    expected += [p for p in METADATA if p not in wiki]
+    assert template_params(category) == expected
+    assert templatedata_proposal(category)["paramOrder"] == expected
+
+
+@pytest.mark.parametrize("category", CATEGORIES)
+def test_every_mapped_field_has_an_infobox_slot(category):
+    schema = CATEGORIES[category]
+    params = {
+        spec["param"]
+        for section in ("fields", "configurations")
+        for spec in schema.get(section, {}).values()
+        if spec.get("param")
+    }
+    assert params <= set(template_params(category))
 
 
 def test_fan_speed_modes_keep_mode_and_tolerance():

@@ -1,6 +1,13 @@
 """Structured product schemas and infobox mappings by category. Keep existing Wiki parameter
 names from the October 2026 TemplateData. Return facts without fields as unmapped_facts; do
 not discard them. Add new categories to CATEGORIES.
+
+This is the one definition of every product field. Per category:
+- "infobox": the template's parameters in TemplateData order
+  (tests/fixtures/sffwiki_param_order.json, refreshed by scripts/check-infobox-order.py).
+- "infobox_paths": record paths a composite parameter reads beyond the fields naming it.
+- each field's "param" is its infobox row; a field with none but a "label" is filter-only.
+product_projection.json is derived from this module (scripts/check-product-projection.py).
 """
 
 from __future__ import annotations
@@ -42,8 +49,15 @@ def number_set(unit: str, param: str, *, integer: bool = False) -> dict:
     return {"kind": "number_set", "unit": unit, "param": param, "major": True, "integer": integer}
 
 
+def filter_only(label: str, spec: dict) -> dict:
+    """A fact with no infobox row. The product filter lists it under this label."""
+    return {**spec, "label": label}
+
+
 DATE = {"kind": "date", "param": "출시일", "major": True}
 PRICE = {"kind": "price", "param": "출시가격", "major": True}
+# Device templates were added before the filter published a price basis.
+LAUNCH_PRICE = {**PRICE, "price_kind": "launch"}
 WARRANTY = {"kind": "warranty", "param": "보증기간", "major": True}
 
 IDENTITY = (
@@ -73,6 +87,23 @@ SOURCE_KINDS = (
 CATEGORIES: dict[str, dict] = {
     "case": {
         "template": "Case",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "사이즈",
+            "부피",
+            "재질",
+            "출시일",
+            "CPU 높이",
+            "수냉",
+            "GPU 크기",
+            "PCIe 슬롯",
+            "메인보드 호환",
+            "파워서플라이 호환",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "dimensions": {
                 "kind": "dimensions",
@@ -109,17 +140,21 @@ CATEGORIES: dict[str, dict] = {
         "configurations": {
             "cpu_cooler_max_height": quantity("mm", "CPU 높이"),
             "gpu_max_length": quantity("mm", "GPU 크기"),
-            "gpu_max_thickness": quantity("mm", "GPU 크기"),
-            "gpu_max_height": quantity("mm"),
-            "psu_max_length": quantity("mm"),
+            "gpu_max_thickness": {
+                **quantity("mm", "GPU 크기"),
+                "projection_param": "GPU 최대 두께",
+            },
+            "gpu_max_height": {**quantity("mm"), "projection_param": "GPU 최대 높이"},
+            "psu_max_length": {**quantity("mm"), "projection_param": "PSU 최대 길이"},
             "dimensions": {
                 "kind": "dimensions",
                 "axes": ("W", "D", "H"),
                 "unit": "mm",
                 "param": None,
+                "label": "크기",
                 "major": True,
             },
-            "volume": quantity("L"),
+            "volume": filter_only("부피", quantity("L")),
             "radiator_mounts": list_of(
                 {"kind": "mount", "unit": "mm", "param": None, "major": True}
             ),
@@ -128,12 +163,26 @@ CATEGORIES: dict[str, dict] = {
     },
     "motherboard": {
         "template": "Motherboard",
+        "infobox": (
+            "이름",
+            "사진",
+            "소켓",
+            "칩셋",
+            "DDR 버전",
+            "사이즈",
+            "전원부",
+            "M.2",
+            "출시일",
+            "가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "socket": text("소켓", major=True),
             "chipset": text("칩셋", major=True),
             "memory_type": enumeration(("DDR4", "DDR5", "LPDDR5", "LPDDR5X"), "DDR 버전"),
-            "memory_slots": integer("슬롯", None),
-            "memory_max_capacity": quantity("GB", None),
+            "memory_slots": filter_only("메모리 슬롯", integer("슬롯", None)),
+            "memory_max_capacity": filter_only("최대 메모리 용량", quantity("GB", None)),
             "form_factor": enumeration(
                 ("mini_itx", "mini_dtx", "micro_atx", "atx", "thin_mini_itx"),
                 "사이즈",
@@ -150,16 +199,34 @@ CATEGORIES: dict[str, dict] = {
                 "axes": ("W", "D"),
                 "unit": "mm",
                 "param": None,
+                "label": "크기",
                 "major": True,
             },
             "vrm": text("전원부", major=True),
             "m2_slots": list_of(text(), "M.2"),
             "release_date": DATE,
-            "price": {**PRICE, "param": "가격"},
+            "price": {**PRICE, "param": "가격", "price_kind": "unspecified"},
         },
     },
     "cpu_cooler": {
         "template": "CPU쿨러",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "냉각 방식",
+            "CPU소켓",
+            "높이",
+            "라디에이터크기",
+            "팬 크기/개수",
+            "최대 팬속",
+            "TDP",
+            "보증기간",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "cooling_type": enumeration(
                 ("air", "aio", "custom_loop"),
@@ -168,26 +235,45 @@ CATEGORIES: dict[str, dict] = {
             ),
             "sockets": list_of(text(), "CPU소켓"),
             "total_height": quantity("mm", "높이"),
-            "heatsink_height": quantity("mm", None),
-            "fan_thickness": quantity("mm", None),
-            "fan_size": quantity("mm"),
-            "fan_count": integer(),
-            "heatpipe_count": integer(),
-            "heatpipe_diameter": quantity("mm"),
+            "heatsink_height": filter_only("방열판 높이", quantity("mm", None)),
+            "fan_thickness": filter_only("팬 두께", quantity("mm", None)),
+            "fan_size": filter_only("팬 크기", quantity("mm")),
+            "fan_count": filter_only("팬 수", integer()),
+            "heatpipe_count": filter_only("히트파이프 수", integer()),
+            "heatpipe_diameter": filter_only("히트파이프 지름", quantity("mm")),
             "radiator_size": quantity("mm", "라디에이터크기"),
             "fans": text("팬 크기/개수", major=True),
             "max_fan_speed": quantity("RPM", "최대 팬속"),
             "rated_tdp": quantity("W", "TDP"),
             "warranty": WARRANTY,
             "release_date": DATE,
-            "price": PRICE,
+            "price": LAUNCH_PRICE,
         },
     },
     "fan": {
         "template": "Fan",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "팬 크기",
+            "베어링",
+            "팬속도",
+            "최대풍량",
+            "최대풍압",
+            "최대 소음도",
+            "커넥터 핀",
+            "LED 지원",
+            "팬 연결 방식",
+            "보증기간",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "size": quantity("mm", "팬 크기"),
-            "thickness": quantity("mm", None),
+            "thickness": filter_only("두께", quantity("mm", None)),
             "bearing": text("베어링", major=True),
             "speed_modes": list_of(quantity("RPM"), "팬속도"),
             "max_airflow": list_of(quantity("CFM"), "최대풍량"),
@@ -200,11 +286,28 @@ CATEGORIES: dict[str, dict] = {
             "daisy_chain": text("팬 연결 방식"),
             "warranty": WARRANTY,
             "release_date": DATE,
-            "price": PRICE,
+            "price": LAUNCH_PRICE,
         },
     },
     "psu": {
         "template": "PSU",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "정격 출력",
+            "폼팩터",
+            "크기",
+            "80PLUS",
+            "케이블 방식",
+            "커넥터",
+            "냉각팬/베어링",
+            "보증기간",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "rated_output": quantity("W", "정격 출력"),
             "form_factor": enumeration(
@@ -241,37 +344,93 @@ CATEGORIES: dict[str, dict] = {
             "fan": text("냉각팬/베어링", major=True),
             "warranty": WARRANTY,
             "release_date": DATE,
-            "price": PRICE,
+            "price": LAUNCH_PRICE,
         },
     },
     "gpu": {
         "template": "GPU",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "칩셋제조사",
+            "칩셋명",
+            "클럭",
+            "코어 수",
+            "메모리",
+            "메모리 버스",
+            "인터페이스",
+            "크기",
+            "TDP",
+            "권장 파워",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
+        "infobox_paths": {
+            "크기": (
+                "fields.length",
+                "fields.height",
+                "fields.thickness",
+                "fields.slot_width",
+            ),
+            "메모리": (
+                "fields.memory_size",
+                "fields.memory_type",
+            ),
+            "TDP": ("fields.chip_tdp",),
+        },
         "fields": {
             "chipset_vendor": enumeration(("NVIDIA", "AMD", "Intel"), "칩셋제조사"),
             "chipset": text("칩셋명", major=True),
             "boost_clock": quantity("MHz", "클럭"),
             "cores": integer("개", "코어 수"),
             "memory_type": text(None, major=True),
-            "memory_size": quantity("GB", None),
+            "memory_size": filter_only("메모리 용량", quantity("GB", None)),
             "memory_bus": integer("bit", "메모리 버스"),
             "interface": text("인터페이스", major=True),
-            "length": quantity("mm", None),
-            "height": quantity("mm", None),
-            "thickness": quantity("mm", None),
-            "slot_width": quantity("슬롯", None),
+            "length": {**quantity("mm", None), "projection_param": "크기.length"},
+            "height": {**quantity("mm", None), "projection_param": "크기.height"},
+            "thickness": {**quantity("mm", None), "projection_param": "크기.thickness"},
+            "slot_width": filter_only("슬롯 두께", quantity("슬롯", None)),
             "board_power": quantity("W", "TDP"),
-            "chip_tdp": quantity("W", None),
+            "chip_tdp": filter_only("칩 TDP", quantity("W", None)),
             "recommended_psu": quantity("W", "권장 파워"),
             "release_date": DATE,
-            "price": PRICE,
+            "price": LAUNCH_PRICE,
         },
     },
     "cpu": {
         "template": "CPU",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "소켓 규격",
+            "코어/스레드",
+            "기본클럭",
+            "최대클럭",
+            "L3캐시",
+            "TDP",
+            "공정",
+            "내장그래픽",
+            "메모리 호환",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
+        "infobox_paths": {
+            "코어/스레드": (
+                "fields.cores",
+                "fields.threads",
+            ),
+        },
         "fields": {
             "socket": text("소켓 규격", major=True),
-            "cores": integer("코어"),
-            "threads": integer("스레드"),
+            "cores": filter_only("코어 수", integer("코어")),
+            "threads": filter_only("스레드 수", integer("스레드")),
             "base_clock": quantity("GHz", "기본클럭"),
             "boost_clock": quantity("GHz", "최대클럭"),
             "l3_cache": quantity("MB", "L3캐시"),
@@ -280,19 +439,43 @@ CATEGORIES: dict[str, dict] = {
             "integrated_graphics": text("내장그래픽", major=True),
             "memory_support": list_of(text(), "메모리 호환"),
             "release_date": DATE,
-            "price": PRICE,
+            "price": LAUNCH_PRICE,
         },
     },
     "ram": {
         "template": "DRAM",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "메모리 규격",
+            "폼팩터",
+            "용량",
+            "동작 클럭",
+            "램 타이밍",
+            "동작 전압",
+            "오버클럭 지원",
+            "방열판",
+            "출시일",
+            "출시가격",
+            "SKU 사양",
+            "정규화 사양",
+            "문서 상태",
+        ),
+        "infobox_paths": {
+            "용량": ("skus[].capacity_gb",),
+            "동작 클럭": ("skus[].speed_mts",),
+            "램 타이밍": ("skus[].timings",),
+            "동작 전압": ("skus[].voltage_v",),
+        },
         "fields": {
             "memory_type": enumeration(
                 ("DDR3", "DDR4", "DDR5", "LPDDR4X", "LPDDR5", "LPDDR5X"), "메모리 규격"
             ),
             "form_factor": text("폼팩터", major=True),
             "capacity": quantity("GB", "용량"),
-            "module_count": integer("개"),
-            "capacity_per_module": quantity("GB"),
+            "module_count": filter_only("모듈 수", integer("개")),
+            "capacity_per_module": filter_only("모듈당 용량", quantity("GB")),
             "speed": quantity("MT/s", "동작 클럭"),
             "capacity_gb": number_set("GB", "용량"),
             "speed_mts": number_set("MT/s", "동작 클럭", integer=True),
@@ -301,11 +484,36 @@ CATEGORIES: dict[str, dict] = {
             "overclock_profiles": list_of(text(), "오버클럭 지원"),
             "heatsink": {"kind": "bool", "param": "방열판", "major": True},
             "release_date": DATE,
-            "price": PRICE,
+            "price": LAUNCH_PRICE,
         },
     },
     "ssd": {
         "template": "SSD",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "용량",
+            "폼팩터",
+            "인터페이스",
+            "프로토콜",
+            "컨트롤러",
+            "DRAM 여부",
+            "읽기/쓰기 속도",
+            "방열판 여부",
+            "내구성",
+            "보증기간",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
+        "infobox_paths": {
+            "읽기/쓰기 속도": (
+                "fields.read_speed",
+                "fields.write_speed",
+            ),
+        },
         "fields": {
             "capacity": quantity("GB", "용량"),
             "form_factor": text("폼팩터", major=True),
@@ -313,18 +521,36 @@ CATEGORIES: dict[str, dict] = {
             "protocol": text("프로토콜", major=True),
             "controller": text("컨트롤러", major=True),
             "dram": {"kind": "bool", "param": "DRAM 여부", "major": True},
-            "read_speed": quantity("MB/s"),
-            "write_speed": quantity("MB/s"),
+            "read_speed": filter_only("읽기 속도", quantity("MB/s")),
+            "write_speed": filter_only("쓰기 속도", quantity("MB/s")),
             "heatsink": {"kind": "bool", "param": "방열판 여부", "major": True},
             "endurance": quantity("TBW", "내구성"),
             "nand": text(None, major=True),
             "warranty": WARRANTY,
             "release_date": DATE,
-            "price": PRICE,
+            "price": LAUNCH_PRICE,
         },
     },
     "hdd": {
         "template": "HDD",
+        "infobox": (
+            "이름",
+            "사진",
+            "용량",
+            "폼팩터",
+            "인터페이스",
+            "회전 속도",
+            "캐시",
+            "기록 방식",
+            "전송 속도",
+            "연간 작업 부하",
+            "보증기간",
+            "출시일",
+            "출시가격",
+            "제조사",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "capacity": quantity("GB", "용량"),
             "form_factor": text("폼팩터", major=True),
@@ -336,32 +562,60 @@ CATEGORIES: dict[str, dict] = {
             "workload": quantity("TB/year", "연간 작업 부하"),
             "warranty": WARRANTY,
             "release_date": DATE,
-            "price": PRICE,
+            "price": LAUNCH_PRICE,
         },
     },
     "accessory": {
         "template": "잡템",
-        "photo": False,
+        "infobox": (
+            "이름",
+            "제조사",
+            "종류",
+            "설명1",
+            "설명2",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "accessory_type": text("종류", major=True),
             "interface": text("설명1", major=True),
             "compatibility": list_of(text(), "설명2"),
-            "length": quantity("mm"),
+            "length": filter_only("길이", quantity("mm")),
             "dimensions": {
                 "kind": "dimensions",
                 "axes": ("W", "D", "H"),
                 "unit": "mm",
+                "label": "크기",
                 "major": True,
             },
             "connector_orientation": text(None, major=True),
             "contents": list_of(text()),
             "material": list_of(text()),
             "release_date": {**DATE, "param": None},
-            "price": {**PRICE, "param": None},
+            "price": {**PRICE, "param": None, "price_kind": "unspecified"},
         },
     },
     "laptop": {
         "template": "Laptop",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "프로세서",
+            "메모리 용량",
+            "그래픽",
+            "저장장치",
+            "디스플레이",
+            "밝기",
+            "배터리 용량",
+            "충전 전력",
+            "크기",
+            "무게",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "processor": text("프로세서", major=True),
             "memory": quantity("GB", "메모리 용량"),
@@ -385,6 +639,22 @@ CATEGORIES: dict[str, dict] = {
     },
     "minipc": {
         "template": "MiniPC",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "프로세서",
+            "메모리 용량",
+            "그래픽",
+            "저장장치",
+            "TDP",
+            "크기",
+            "무게",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "processor": text("프로세서", major=True),
             "memory": quantity("GB", "메모리 용량"),
@@ -405,6 +675,28 @@ CATEGORIES: dict[str, dict] = {
     },
     "monitor": {
         "template": "Monitor",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "화면 크기",
+            "화면 비율",
+            "패널 종류",
+            "해상도",
+            "최대 주사율",
+            "응답 속도",
+            "밝기",
+            "명암비",
+            "색상 영역",
+            "입력 단자",
+            "스탠드 기능",
+            "VESA 규격",
+            "소비 전력",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "screen_size": quantity("in", "화면 크기"),
             "aspect_ratio": text("화면 비율", major=True),
@@ -425,6 +717,31 @@ CATEGORIES: dict[str, dict] = {
     },
     "tablet_pc": {
         "template": "TabletPC",
+        "infobox": (
+            "이름",
+            "사진",
+            "제조사",
+            "프로세서",
+            "메모리 용량",
+            "저장장치",
+            "그래픽",
+            "운영체제",
+            "디스플레이",
+            "해상도",
+            "화면 비율",
+            "밝기",
+            "주사율",
+            "터치·펜",
+            "연결",
+            "배터리 용량",
+            "충전 전력",
+            "크기",
+            "무게",
+            "출시일",
+            "출시가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
         "fields": {
             "processor": text("프로세서", major=True),
             "memory": quantity("GB", "메모리 용량"),
@@ -454,6 +771,44 @@ CATEGORIES: dict[str, dict] = {
     },
 }
 PLANNED = ()
+
+
+def _projected_spec(key: str, spec: dict) -> dict:
+    out = {"kind": spec["kind"]}
+    if "axes" in spec:
+        out["axes"] = list(spec["axes"])
+    if "unit" in spec:
+        out["unit"] = spec["unit"]
+    if spec["kind"] == "enum":
+        out["labels"] = dict(spec["labels"])
+    param = spec.get("projection_param", spec.get("param"))
+    if param is None and "label" in spec:
+        param = "@" + key
+    out["param"] = param
+    for name in ("label", "price_kind"):
+        if name in spec:
+            out[name] = spec[name]
+    return out
+
+
+def contract_categories() -> dict:
+    """The categories section of product_projection.json, derived from schema.CATEGORIES.
+
+    The published key is the field's "projection_param", else its infobox "param", else
+    "@<field>" when it has a filter "label"; a field with none of these publishes null.
+    """
+    return {
+        category: {
+            "template": schema["template"],
+            **{
+                section: {
+                    key: _projected_spec(key, spec) for key, spec in schema.get(section, {}).items()
+                }
+                for section in ("fields", "configurations")
+            },
+        }
+        for category, schema in CATEGORIES.items()
+    }
 
 
 def schema_document(category: str | None = None) -> dict:

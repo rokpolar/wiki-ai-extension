@@ -322,7 +322,7 @@ def parse(spec: dict, text: str) -> dict:
         }
     if kind == "price":
         match = re.fullmatch(
-            r"([0-9,]+(?:\.\d+)?)\s+([A-Z]{3})\s+\(([^,]+),\s*([^,)]+)(?:,\s*([^)]+))?\)",
+            rf"({_NUMBER})\s+([A-Z]{{3}})\s+\(([^,]+),\s*([^,)]+)(?:,\s*([^)]+))?\)",
             raw,
         )
         if not match:

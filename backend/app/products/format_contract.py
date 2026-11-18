@@ -10,6 +10,7 @@ import json
 import re
 
 import mwparserfromhell
+from mwparserfromhell.nodes import Text
 
 from app.products.infobox import template_params
 from app.products.schema import CATEGORIES
@@ -181,14 +182,15 @@ def canonical_param(category: str, param: str, raw: str) -> str:
 def rewrite_normalizable(node, category: str) -> list[dict]:
     """Rewrite display text when the structured meaning round-trips.
 
-    References and values that cannot be read stay as written.
+    Values with markup or line breaks (references, links, lists, tables) and values that
+    cannot be read stay as written.
     """
     changes = []
     for param in template_params(category):
         if not node.has(param):
             continue
         raw = str(node.get(param).value).strip()
-        if not raw or "<ref" in raw.casefold():
+        if not raw or "\n" in raw or not _plain(raw):
             continue
         try:
             shown = canonical_param(category, param, raw)
@@ -201,6 +203,10 @@ def rewrite_normalizable(node, category: str) -> list[dict]:
     return changes
 
 
+def _plain(text) -> bool:
+    return all(isinstance(node, Text) for node in mwparserfromhell.parse(str(text)).nodes)
+
+
 # MediaWiki starts a list, indent or table only at the beginning of a line.
 _BLOCK_START = ("*", "#", ":", ";", "{|")
 
@@ -209,8 +215,12 @@ def lay_out(node, category: str) -> None:
     """Write the infobox in the category's parameter order, one `|name=value` per line.
 
     Parameters outside that order follow in their written order; empty ones are dropped.
-    Values keep their markup. Callers reject duplicate parameters first.
+    Values and the template name keep their text. An infobox with a positional parameter
+    or a name containing markup is left as written, because moving it can change which
+    value MediaWiki uses. Callers reject duplicate parameters first.
     """
+    if not all(p.showkey and _plain(p.name) for p in node.params):
+        return
     values = {str(p.name).strip(): str(p.value).strip() for p in node.params}
     order = template_params(category)
     names = [name for name in order if values.get(name)]
@@ -219,7 +229,7 @@ def lay_out(node, category: str) -> None:
         f"\n|{name}=" + ("\n" if values[name].startswith(_BLOCK_START) else "") + values[name]
         for name in names
     )
-    fresh = mwparserfromhell.parse("{{" + CATEGORIES[category]["template"] + body + "\n}}")
+    fresh = mwparserfromhell.parse("{{" + str(node.name).strip() + body + "\n}}")
     template = fresh.filter_templates(recursive=False)[0]
     node.name = template.name
     node.params[:] = template.params

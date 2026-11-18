@@ -198,9 +198,7 @@ def _fact(text, spec):
         try:
             result = parse(spec, text)
         except ValueProblem as exc:
-            raise ValueError(
-                "가격에 통화·지역·시점이 필요합니다. 예: 100 USD (US, 2026-10)"
-            ) from exc
+            raise ValueError(f"{exc} 예: 100 USD (US, 2026-10)") from exc
     else:
         raise ValueError("구성 조건을 명시하여 값을 분리해 주세요.")
     if condition:
@@ -747,11 +745,7 @@ def _normalized_issues(record):
 
 
 def _embed_projection(node, category, normalized, params, identity, skus, retained):
-    """Rewrite display values and add the projection parameter to the infobox."""
-    # Normalizable display strings, including supported composite fields, are
-    # rewritten by the shared renderer. Unreadable text and references stay.
-    for change in rewrite_normalizable(node, category):
-        params[change["param"]] = change["after"]
+    """Add the projection parameter to the infobox and put it in its layout slot."""
     clean = normalized["normalized_record"]
     node.add(
         PARAMETER,
@@ -775,11 +769,15 @@ def _embed_projection(node, category, normalized, params, identity, skus, retain
 def _product(code, node, category, identity, sources, conflicts, baseline=None):
     warnings: list[dict[str, Any]]
     errors, questions, warnings = [], [], []
-    if len({str(p.name).strip() for p in node.params}) != len(node.params):
+    # MediaWiki ignores comments in a parameter name, so `TDP<!-- -->` duplicates `TDP`.
+    names = [p.name.strip_code().strip() for p in node.params]
+    if len(set(names)) != len(names):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
     else:
-        # The server owns the layout, so everything below reads parameters in one order.
+        # The server owns the layout and display form, so facts below are parsed from
+        # the same text the page shows, in one order.
         lay_out(node, category)
+        rewrite_normalizable(node, category)
     params = params_of(node)
     identity = dict(identity or {})
     retained, preserve_projection, sources, conflicts = _retained_metadata(

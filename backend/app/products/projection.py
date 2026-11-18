@@ -47,11 +47,16 @@ def infobox_projection(
     close the nowiki wrapper or inject template syntax.
     """
 
-    def facts(values):
+    from app.products.schema import CATEGORIES
+
+    def facts(values, section):
+        """Schema order, then any other keys sorted, so input order never changes the bytes."""
+        known = list(CATEGORIES[category].get(section, {}))
+        keys = [k for k in known if k in values] + sorted(k for k in values if k not in known)
         return {
-            key: deepcopy(value)
-            for key, value in values.items()
-            if isinstance(value, dict) and not value.get("state")
+            key: deepcopy(values[key])
+            for key in keys
+            if isinstance(values[key], dict) and not values[key].get("state")
         }
 
     data = {
@@ -64,9 +69,13 @@ def infobox_projection(
         "sources": deepcopy(sources or []),
         "skus": deepcopy(skus or []),
         "revisions": deepcopy(revisions or []),
-        "fields": facts(fields),
+        "fields": facts(fields, "fields"),
         "configurations": [
-            {"name": c["name"], "condition": c.get("condition", ""), "fields": facts(c)}
+            {
+                "name": c["name"],
+                "condition": c.get("condition", ""),
+                "fields": facts(c, "configurations"),
+            }
             for c in configurations
         ],
     }

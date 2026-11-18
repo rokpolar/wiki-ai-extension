@@ -96,9 +96,11 @@ def _jobs_pending(api: WikiApi) -> bool:
     An unreadable count counts as pending."""
     try:
         stats = api.get(action="query", meta="siteinfo", siprop="statistics")
-        return int(stats.get("query", {}).get("statistics", {}).get("jobs") or 0) > 0
-    except (WikiApiError, TypeError, ValueError):
+    except WikiApiError:
         return True
+    jobs = ((stats.get("query") or {}).get("statistics") or {}).get("jobs")
+    # Only an explicit zero from a clean response means the link tables are current.
+    return bool(stats.get("warnings")) or not isinstance(jobs, int) or jobs != 0
 
 
 def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> dict:
@@ -131,7 +133,15 @@ def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> 
     status["file"] = page.get("title") or file_title
     if "continue" in payload:
         return {**status, "reason": "incomplete_file_data"}
-    versions = page.get("imageinfo") or []
+    lists = {
+        key: page.get(key, []) for key in ("imageinfo", "fileusage", "linkshere", "transcludedin")
+    }
+    if any(
+        not isinstance(value, list) or not all(isinstance(item, dict) for item in value)
+        for value in lists.values()
+    ):
+        return {**status, "reason": "lookup_failed"}
+    versions = lists["imageinfo"]
     if page.get("missing") is True or page.get("imagerepository") != "local" or not versions:
         return {**status, "reason": "not_a_local_file"}
     if "redirect" in page or page.get("redirects"):
@@ -140,9 +150,7 @@ def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> 
         return {**status, "reason": "uploaded_by_someone_else"}
     others = [
         use.get("title")
-        for use in page.get("fileusage", [])
-        + page.get("linkshere", [])
-        + page.get("transcludedin", [])
+        for use in lists["fileusage"] + lists["linkshere"] + lists["transcludedin"]
         if use.get("pageid") != page_id
     ]
     if others:
@@ -179,46 +187,50 @@ def _delete_files(
     """
     reports = []
     for status in approved:
-        name = status["file"]
-        if _jobs_pending(api):
-            reports.append({"file": name, "deleted": False, "reason": "links_may_be_stale"})
-            continue
-        current = _file_status(api, name, -1, username)
-        if not current["deletable"]:
-            reports.append({**current, "deleted": False})
-            continue
-        if current.get("file_page_id") != status["file_page_id"]:
-            reports.append({"file": name, "deleted": False, "reason": "file_changed"})
-            continue
         try:
-            response = api.post(
-                action="delete",
-                pageid=status["file_page_id"],
-                reason=f"{reason} (후기 문서와 함께 삭제)",
-                token=token,
-                watchlist="nochange",
-                **{"assert": "user", "assertuser": username},
+            reports.append(_delete_one(api, status, reason=reason, token=token, username=username))
+        except Exception:  # noqa: BLE001 - the page is already gone; report, never lose results
+            reports.append(
+                {"file": status["file"], "deleted": None, "reason": "delete_outcome_unknown"}
             )
-        except WikiApiError as exc:
-            if exc.code in _PERMISSION_ERRORS | _REJECTIONS:
-                reports.append({"file": name, "deleted": False, "reason": exc.code})
-            else:
-                reports.append({"file": name, "deleted": None, "reason": "delete_outcome_unknown"})
-            continue
-        deletion = response.get("delete") if isinstance(response, dict) else None
-        if not isinstance(deletion, dict):
-            deletion = {}
-        if deletion.get("scheduled"):
-            reports.append({"file": name, "deleted": None, "reason": "delete_scheduled"})
-        elif (
-            deletion.get("title") == name
-            and isinstance(deletion.get("logid"), int)
-            and deletion["logid"] > 0
-        ):
-            reports.append({"file": name, "deleted": True, "log_id": deletion["logid"]})
-        else:
-            reports.append({"file": name, "deleted": None, "reason": "delete_outcome_unknown"})
     return reports
+
+
+def _delete_one(api: WikiApi, status: dict, *, reason: str, token, username: str) -> dict:
+    """Recheck and delete one approved photo, and report it."""
+    name = status["file"]
+    if _jobs_pending(api):
+        return {"file": name, "deleted": False, "reason": "links_may_be_stale"}
+    current = _file_status(api, name, -1, username)
+    if not current["deletable"]:
+        return {**current, "deleted": False}
+    if current.get("file_page_id") != status["file_page_id"]:
+        return {"file": name, "deleted": False, "reason": "file_changed"}
+    try:
+        response = api.post(
+            action="delete",
+            pageid=status["file_page_id"],
+            reason=f"{reason} (후기 문서와 함께 삭제)",
+            token=token,
+            watchlist="nochange",
+            **{"assert": "user", "assertuser": username},
+        )
+    except WikiApiError as exc:
+        if exc.code in _PERMISSION_ERRORS | _REJECTIONS:
+            return {"file": name, "deleted": False, "reason": exc.code}
+        return {"file": name, "deleted": None, "reason": "delete_outcome_unknown"}
+    deletion = response.get("delete") if isinstance(response, dict) else None
+    if not isinstance(deletion, dict):
+        deletion = {}
+    if deletion.get("scheduled"):
+        return {"file": name, "deleted": None, "reason": "delete_scheduled"}
+    if (
+        deletion.get("title") == name
+        and isinstance(deletion.get("logid"), int)
+        and deletion["logid"] > 0
+    ):
+        return {"file": name, "deleted": True, "log_id": deletion["logid"]}
+    return {"file": name, "deleted": None, "reason": "delete_outcome_unknown"}
 
 
 def delete_page(

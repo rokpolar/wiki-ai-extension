@@ -671,3 +671,66 @@ def test_jobs_queued_after_the_preview_keep_the_photo(monkeypatch):
     api.post = post
     [report] = call()["file_deletions"]
     assert report == {"file": "파일:Mine.jpg", "deleted": False, "reason": "links_may_be_stale"}
+
+
+@pytest.mark.parametrize(
+    "stats",
+    [
+        {"query": {"statistics": {}}},
+        {"query": {"statistics": {"jobs": "0"}}},
+        {"warnings": {"siteinfo": {"warnings": "x"}}, "query": {"statistics": {"jobs": 0}}},
+    ],
+)
+def test_only_a_clean_explicit_zero_job_count_allows_photo_deletion(monkeypatch, stats):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    original_get = api.get
+    reads = []
+
+    def get(**params):
+        if params.get("meta") == "siteinfo":
+            reads.append(1)
+            if len(reads) > 1:  # the preview-time read during this call is clean
+                return stats
+        return original_get(**params)
+
+    api.get = get
+    [report] = call()["file_deletions"]
+    assert report == {"file": "파일:Mine.jpg", "deleted": False, "reason": "links_may_be_stale"}
+    assert "파일:Mine.jpg" in api.files
+
+
+def test_a_malformed_final_usage_list_keeps_the_photo_and_the_page_result(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    original_file = api._file
+
+    def file(name):
+        payload = original_file(name)
+        if api._review_gone():
+            payload["query"]["pages"][0]["fileusage"] = None
+        return payload
+
+    api._file = file
+    result = call()
+    assert result["deleted"] and result["verified"]
+    assert result["file_deletions"] == [
+        {"file": "파일:Mine.jpg", "deletable": False, "reason": "lookup_failed", "deleted": False}
+    ]
+
+
+def test_an_unexpected_error_on_one_photo_keeps_the_others_and_the_page_result(monkeypatch):
+    files = {**FILES, "파일:Second.jpg": {"id": 31, "uploaders": ["alice"]}}
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=files, ids=[21, 31])
+    original_post = api.post
+
+    def post(**params):
+        if params["pageid"] == 21:
+            raise AttributeError("'str' object has no attribute 'get'")
+        return original_post(**params)
+
+    api.post = post
+    result = call()
+    assert result["deleted"]
+    assert result["file_deletions"] == [
+        {"file": "파일:Mine.jpg", "deleted": None, "reason": "delete_outcome_unknown"},
+        {"file": "파일:Second.jpg", "deleted": True, "log_id": 131},
+    ]

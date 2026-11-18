@@ -4,6 +4,7 @@ import mwparserfromhell
 import pytest
 
 from app.products.infobox import template_params
+from app.products.projection import infobox_projection
 from app.products.wiki_record import read
 from app.wikitext.infobox import find_template
 from tests.support.web_documents import prepare, setup_document_wiki, submit, validate
@@ -122,7 +123,13 @@ def test_price_display_forms_are_accepted(wiki, price):
 
 @pytest.mark.parametrize(
     "price",
-    ["1,99 USD (US, 2022-01)", "192 USD (US)", "192 USD (US, 2022-13)", ", USD (US, 2022-01)"],
+    [
+        "1,99 USD (US, 2022-01)",
+        "1234,567 USD (US, 2022-01)",
+        "192 USD (US)",
+        "192 USD (US, 2022-13)",
+        ", USD (US, 2022-01)",
+    ],
 )
 def test_malformed_prices_are_rejected(wiki, price):
     checked = validate(prepare(wiki), page(with_param("출시가격", price)))
@@ -166,3 +173,47 @@ def test_a_list_in_a_text_field_survives_and_reads_back(wiki):
 def test_whitespace_inside_a_value_does_not_change_the_projection(wiki):
     spaced = written(wiki, page(with_param("공정", "Intel   7")))["wikitext"]
     assert spaced == written(wiki, page(PARAMS))["wikitext"]
+
+
+@pytest.mark.parametrize("tdp", ["65", "65 W 이하"])
+def test_values_the_parser_cannot_read_are_blocked_and_kept(wiki, tdp):
+    checked = validate(prepare(wiki), page(with_param("TDP", tdp)))
+    codes = {(e["code"], e.get("field")) for e in checked["errors"]}
+    assert ("unparsed_infobox_value", "TDP") in codes
+    assert str(find_template(checked["wikitext"], "CPU").get("TDP").value).strip() == tdp
+
+
+def test_a_decimal_whole_number_reads_as_that_number(wiki):
+    box = find_template(written(wiki, page(with_param("TDP", "65.0 W")))["wikitext"], "CPU")
+    assert str(box.get("TDP").value).strip() == "65 W"
+
+
+def test_blocked_text_is_stable_when_validated_again(wiki):
+    params = with_param("출시가격", "192 USD")
+    params = [(n, "3GHz" if n == "기본클럭" else v) for n, v in params]
+    first = validate(prepare(wiki), page(params))
+    second = validate(prepare(wiki), first["wikitext"])
+    assert not first["ready"]
+    assert second["wikitext"] == first["wikitext"]
+    assert second["candidate_hash"] == first["candidate_hash"]
+
+
+def test_a_commented_projection_name_is_replaced_not_duplicated(wiki):
+    params = [*PARAMS, ("정규화 사양<!-- legacy -->", "<nowiki>{}</nowiki>")]
+    once = written(wiki, page(params))
+    box = find_template(once["wikitext"], "CPU")
+    assert [str(p.name).strip() for p in box.params].count("정규화 사양") == 1
+    assert "legacy" not in str(box)
+    assert written(wiki, once["wikitext"])["wikitext"] == once["wikitext"]
+
+
+def test_projection_bytes_do_not_depend_on_fact_order():
+    fields = {
+        "socket": {"value": "LGA1700", "source_ids": ["u1"]},
+        "rated_tdp": {"value": 65, "unit": "W", "source_ids": ["u1"]},
+    }
+    reversed_fields = dict(reversed(list(fields.items())))
+    display = {"이름": "Intel Core i5-12400"}
+    assert infobox_projection("cpu", fields, [], display) == infobox_projection(
+        "cpu", reversed_fields, [], display
+    )

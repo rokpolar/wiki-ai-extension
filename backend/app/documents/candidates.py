@@ -745,14 +745,12 @@ def _normalized_issues(record):
 
 
 def _embed_projection(node, category, normalized, params, identity, skus, retained):
-    """Rewrite display values, then replace the projection parameter in its layout slot."""
+    """Rewrite display values and set the projection parameter in its layout slot."""
     # Normalizable display strings, including supported composite fields, are
     # rewritten by the shared renderer. Unreadable text and references stay.
     for change in rewrite_normalizable(node, category):
         params[change["param"]] = change["after"]
     clean = normalized["normalized_record"]
-    for stale in [p for p in node.params if bare_name(p.name) == PARAMETER]:
-        node.remove(stale)
     node.add(
         PARAMETER,
         infobox_projection(
@@ -779,7 +777,10 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
     if len(set(names)) != len(names):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
     else:
-        # The server owns the layout, so everything below reads parameters in one order.
+        # MediaWiki ignores comments in a parameter name, so drop them; the server then
+        # owns the layout, and everything below reads parameters in one order.
+        for param, name in zip(node.params, names, strict=True):
+            param.name = name
         lay_out(node, category)
     params = params_of(node)
     identity = dict(identity or {})

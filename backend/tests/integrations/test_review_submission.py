@@ -93,7 +93,7 @@ def test_dry_run_previews_without_writing(wiki):
     assert result["dry_run"] and not result["saved"]
     assert result["page_title"] == f"{PRODUCT}/후기/alice"
     assert result["review_list"] == "will_add"
-    assert "|작성자=alice" in result["wikitext"] and "파일:사진 1.jpg" in result["wikitext"]
+    assert "|작성자=alice" in result["wikitext"] and "|대표 사진=사진 1.jpg" in result["wikitext"]
     assert "== 출처 ==\n* https://x.example/1" in result["wikitext"]
     assert not (wiki.created or wiki.updated or wiki.uploads)
 
@@ -114,7 +114,7 @@ def test_saves_as_the_user_with_photos_source_and_connects_the_product(wiki):
         "|사용 구성=Ryzen 7 7700 &#124; RTX 4060 LP\n|대표 사진=Review_1.jpg\n}}\n\n"
         "== 사용기 ==\n조용합니다.\n\n"
         '== 사진 ==\n<gallery mode="packed" heights="200">\n'
-        "파일:Review_1.jpg\n파일:Review_2.jpg\n</gallery>\n\n"
+        "파일:Review_2.jpg\n</gallery>\n\n"
         "== 출처 ==\n* https://gall.dcinside.com/board/view/?id=sff&no=1\n"
     )
     assert wiki.uploads == [(title, 1), (title, 1)]
@@ -344,7 +344,8 @@ def test_a_transport_error_on_one_photo_keeps_the_uploaded_ones(wiki, monkeypatc
         {"status": "uploaded", "error_code": None, "filename": "Review_1.jpg"},
         {"status": "failed", "error_code": "upload_error", "filename": None},
     ]
-    assert "파일:Review_1.jpg" in wiki.created[0][1]
+    assert "|대표 사진=Review_1.jpg" in wiki.created[0][1]
+    assert "== 사진 ==" not in wiki.created[0][1]
 
 
 def _timeout_after(wiki, first):
@@ -404,3 +405,25 @@ def test_an_infobox_inside_a_template_argument_is_not_a_product(wiki):
     with pytest.raises(reviews.ReviewInputError) as caught:
         submit(product_title="CPU 구매 가이드", review_text="x")
     assert caught.value.error_code == "not_a_product"
+
+
+def test_the_tool_posts_in_one_call_by_default(wiki, monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    tool = tool_definition(mcp, "submit_review")
+    assert tool.parameters["properties"]["dry_run"]["default"] is False
+    result = asyncio.run(tool.fn(product_title=PRODUCT, review_text="바로 올려 주세요."))
+    assert result["saved"] is True and wiki.created[0][0] == f"{PRODUCT}/후기/alice"
+
+
+def test_a_text_only_review_keeps_the_users_text_exactly(wiki):
+    text = "3개월째 쓰고 있습니다.\n거실 TV 옆에 두기 좋아요.\n\n아쉬운 점: 전원 버튼이 옆면에 있음 ㅠㅠ"
+    submit(review_text=f"  {text}\n", dry_run=False)
+    saved = wiki.created[0][1]
+    assert saved == ("{{후기\n|작성자=alice\n|작성일=2026-11-18\n}}\n\n" + text + "\n")
+    assert "==" not in saved and not wiki.uploads
+
+
+def test_one_photo_goes_only_into_the_box(wiki):
+    submit(review_text="사진 한 장", photos=[PHOTO], dry_run=False)
+    saved = wiki.created[0][1]
+    assert "|대표 사진=Review_1.jpg\n" in saved and "<gallery" not in saved

@@ -12,7 +12,7 @@ import re
 import mwparserfromhell
 from mwparserfromhell.nodes import Text
 
-from app.products.infobox import template_params
+from app.products.infobox import configuration_params, template_params
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text
 
@@ -216,7 +216,9 @@ def lay_out(node, category: str) -> None:
     """Write the infobox in the category's parameter order, one `|name=value` per line.
 
     Parameters outside that order follow in their written order; empty ones are dropped.
-    Values and the template name keep their text. An infobox with a positional parameter
+    Configuration parameters keep their written order among their own slots, because
+    configurations are numbered by it. Values and the template name keep their text.
+    An infobox with a positional parameter
     or a name containing markup is left as written, because moving it can change which
     value MediaWiki uses. Callers reject duplicate parameters first.
     """
@@ -224,7 +226,9 @@ def lay_out(node, category: str) -> None:
         return
     values = {str(p.name).strip(): str(p.value).strip() for p in node.params}
     order = template_params(category)
-    names = [name for name in order if values.get(name)]
+    numbered = configuration_params(category)
+    written = iter([name for name, value in values.items() if name in numbered and value])
+    names = [next(written) if name in numbered else name for name in order if values.get(name)]
     names += [name for name, value in values.items() if name not in order and value]
     body = "".join(
         f"\n|{name}=" + ("\n" if values[name].startswith(_BLOCK_START) else "") + values[name]

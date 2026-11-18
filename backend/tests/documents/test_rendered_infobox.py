@@ -316,3 +316,24 @@ def test_a_layout_that_would_join_comment_markers_is_not_applied(wiki):
     checked = written(wiki, page(params))
     names = [str(p.name).strip() for p in find_template(checked["wikitext"], "CPU").params]
     assert names == [n for n, _ in params] + ["정규화 사양"]
+
+
+def test_configuration_parameters_keep_their_written_order(wiki):
+    names = [
+        str(p.name).strip() for p in find_template(write_terra(wiki)[1]["wikitext"], "Case").params
+    ]
+    assert names.index("GPU 크기") < names.index("CPU 높이")
+    assert names[:2] == ["이름", "제조사"] and names[-1] == "정규화 사양"
+
+
+def test_revalidating_with_the_original_conflict_keeps_the_same_configuration_disputed(wiki):
+    prepared, checked = write_terra(wiki)
+    first_listed = dict(
+        field="configurations[0].cpu_cooler_max_height",
+        source_ids=["u1"],
+        details="선택 사양이 상충",
+        severity="optional",
+    )
+    again = validate(prepared, checked["wikitext"], conflicts=[first_listed])
+    assert again["ready"], again["errors"] + again["questions"]
+    assert cpu_heights(again["wikitext"]) == {"B": None, "A": 70}

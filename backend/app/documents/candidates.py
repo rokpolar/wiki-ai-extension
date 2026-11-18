@@ -772,19 +772,25 @@ def _embed_projection(node, category, normalized, params, identity, skus, retain
     lay_out(node, category)
 
 
+def _plain_names(node):
+    return all(plain_markup(p.name) for p in node.params)
+
+
 def _product(code, node, category, identity, sources, conflicts, baseline=None):
-    warnings: list[dict[str, Any]]
-    errors, questions, warnings = [], [], []
-    names = [str(p.name).strip() for p in node.params]
-    if not all(plain_markup(name) for name in names):
-        # A comment or template call hides which name MediaWiki matches.
+    errors: list[dict[str, Any]] = []
+    questions: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+    if not _plain_names(node):
+        # A comment or template call hides which name MediaWiki matches. Change nothing.
         errors.append(
             issue(
                 "infobox_parameter_name_markup",
                 "인포박스 칸 이름에서 주석이나 틀을 지워 주세요.",
             )
         )
-    elif len(set(names)) != len(names):
+        return None, errors, questions, warnings
+    names = [str(p.name).strip() for p in node.params]
+    if len(set(names)) != len(names):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
     else:
         # The server owns the layout, so everything below reads parameters in one order.
@@ -1199,7 +1205,9 @@ def validate(
     edit_policy="preserve",
 ):
     mainspace(snapshot, title)
-    text = reflect_empty_photo(text or "", image_selection)
+    text = text or ""
+    if all(_plain_names(node) for node, _ in product_boxes(mwparserfromhell.parse(text))):
+        text = reflect_empty_photo(text, image_selection)
     code = mwparserfromhell.parse(text)
     before = mwparserfromhell.parse(snapshot.wikitext or "")
     boxes, old_boxes = product_boxes(code), product_boxes(before)

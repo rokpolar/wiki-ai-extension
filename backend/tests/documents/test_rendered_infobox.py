@@ -3,12 +3,20 @@
 import mwparserfromhell
 import pytest
 
+from app.documents import candidates
 from app.products.infobox import template_params
 from app.products.projection import infobox_projection
 from app.products.values import parse
 from app.products.wiki_record import read
 from app.wikitext.infobox import find_template
-from tests.support.web_documents import prepare, setup_document_wiki, submit, validate
+from tests.support.web_documents import (
+    CPU,
+    USER_DATA,
+    prepare,
+    setup_document_wiki,
+    submit,
+    validate,
+)
 
 BODY = "\n== 개요 ==\n사용자가 제공한 CPU 설명이다.\n== 각주 ==\n<references />"
 PARAMS = [
@@ -222,3 +230,18 @@ def test_spacing_inside_a_condition_does_not_change_the_page(wiki):
 
 def test_large_integers_keep_every_digit():
     assert parse({"kind": "integer"}, "9007199254740993") == {"value": 9007199254740993}
+
+
+def test_a_refused_infobox_gets_no_photo_and_loses_no_value(wiki):
+    text = page([*PARAMS, ("사진<!-- old -->", "Old.jpg")])
+    title = prepare(wiki)["page_title"]
+    checked = candidates.validate(
+        title,
+        text,
+        wiki.snapshot(title),
+        product=CPU,
+        sources=USER_DATA,
+        image_selection={"filename": "New.jpg"},
+    )
+    assert "infobox_parameter_name_markup" in {e["code"] for e in checked["errors"]}
+    assert checked["wikitext"] == text.strip()

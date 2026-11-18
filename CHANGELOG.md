@@ -7,7 +7,9 @@ Runtime and contract versions are defined in [versions.py](backend/app/core/vers
 - `validate_document` now writes the product infobox in the category's parameter order, one `|name=value` per line, with parameters outside that order after it in their written order and empty parameters dropped. Before, the model's order, spacing and empty parameters went to the wiki as written. Values and references are unchanged. SERVER_VERSION 0.26.0.
 - Validating the text that `validate_document` returned failed for any infobox with a price, because the server's own display form (`192 USD (US, 2022년 1월)`) did not parse back. Prices now read with the shared parser. On the 301 live product pages that validate as ready, 63 failed this way; none do now.
 - Numbers with a thousands separator need 1-3 digits before the first comma, in prices as in every other quantity: `1,99 USD` and `1234,567 USD` are rejected instead of read as 199 and 1,234,567. `65.0 W` reads as 65 W instead of raising an error. Runs of spaces in a text value or a condition no longer change the stored facts.
-- An infobox parameter name with a comment or template call is refused (`infobox_parameter_name_markup`), because it hides which name MediaWiki matches. No live product page has one. An infobox with a positional parameter is left as written. Values with markup or line breaks are no longer flattened by display normalization.
+- An infobox parameter name with a comment or template call is refused (`infobox_parameter_name_markup`), because it hides which name MediaWiki matches. No live product page has one. An infobox with a positional parameter is left as written. A refused infobox is returned exactly as written, with no photo added. Values with markup or line breaks are no longer flattened by display normalization.
+
+- Known limits: a value's internal spacing is normalized even on an unchanged edit; facts retained from an existing projection keep the key order they were stored with; RAM `용량=65.0 GB` is still reported as unparsed, as before.
 
 ## Unreleased — infobox order follows the wiki templates
 

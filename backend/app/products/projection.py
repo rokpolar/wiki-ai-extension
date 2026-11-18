@@ -24,6 +24,45 @@ def load_projection(raw, default=None):
         return default
 
 
+def _projected_spec(key: str, spec: dict) -> dict:
+    out = {"kind": spec["kind"]}
+    if "axes" in spec:
+        out["axes"] = list(spec["axes"])
+    if "unit" in spec:
+        out["unit"] = spec["unit"]
+    if spec["kind"] == "enum":
+        out["labels"] = dict(spec["labels"])
+    param = spec.get("projection_param", spec.get("param"))
+    if param is None and "label" in spec:
+        param = "@" + key
+    out["param"] = param
+    for name in ("label", "price_kind"):
+        if name in spec:
+            out[name] = spec[name]
+    return out
+
+
+def contract_categories() -> dict:
+    """The categories section of product_projection.json, derived from schema.CATEGORIES.
+
+    A fact with no infobox row is published as "@<field>" under its filter label.
+    """
+    from app.products.schema import CATEGORIES
+
+    return {
+        category: {
+            "template": schema["template"],
+            **{
+                section: {
+                    key: _projected_spec(key, spec) for key, spec in schema.get(section, {}).items()
+                }
+                for section in ("fields", "configurations")
+            },
+        }
+        for category, schema in CATEGORIES.items()
+    }
+
+
 def display_hash(display):
     """The hash written as display_hash in the projection; same bytes as spaced_digest."""
     return spaced_digest(display)

@@ -26,31 +26,26 @@ def policy_ast(relative):
 policy = policy_ast("shared/product_policy.py")
 for relative in ("backend/app/products/projection.py",):
     assert policy_ast(relative) == policy, f"Public document policy differs: {relative}"
-# The producer schema may add validation details, but comparable fact shapes
-# must remain aligned with the neutral consumer contract.
+# schema.py is the single definition; the bundled JSON must say exactly what it derives.
+# `--write` regenerates both copies. That is a contract change: the consumer pins the
+# file's sha256, so regenerate filter-contract-examples.json and update the consumer too.
 sys.path.insert(0, str(root / "backend"))
-from app.products.schema import CATEGORIES  # noqa: E402
+from app.products.projection import contract_categories  # noqa: E402
 
 contract = json.loads(source)
-assert set(CATEGORIES) == set(contract["categories"])
-for category, schema in CATEGORIES.items():
-    for section in ("fields", "configurations"):
-        definitions = contract["categories"][category][section]
-        assert set(schema.get(section, {})) == set(definitions), (category, section)
-        for field, spec in schema.get(section, {}).items():
-            projected = definitions[field]
-            for shape in ("kind", "unit"):
-                assert spec.get(shape) == projected.get(shape), (
-                    category,
-                    section,
-                    field,
-                    shape,
-                )
-            assert list(spec.get("axes", [])) == projected.get("axes", []), (
-                category,
-                section,
-                field,
-            )
+if "--write" in sys.argv[1:]:
+    text = json.dumps(
+        {**contract, "categories": contract_categories()}, ensure_ascii=False, indent=2
+    )
+    for relative in (
+        "shared/product_projection.json",
+        "backend/app/products/product_projection.json",
+    ):
+        (root / relative).write_text(text + "\n")
+    sys.exit("Wrote both projection copies; regenerate the contract examples next.")
+assert (
+    contract["categories"] == contract_categories()
+), "product_projection.json differs from schema.py; run with --write after an intended change"
 # The independent consumer pins these observed outputs. Check the producer here
 # so its CI cannot silently invalidate that compatibility evidence.
 from app.products.record import normalize_record  # noqa: E402

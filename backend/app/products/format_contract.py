@@ -203,6 +203,14 @@ def rewrite_normalizable(node, category: str) -> list[dict]:
     return changes
 
 
+def bare_name(name) -> str:
+    """A parameter name as MediaWiki matches it: comments removed, whitespace trimmed."""
+    code = mwparserfromhell.parse(str(name))
+    for comment in code.filter_comments():
+        code.remove(comment)
+    return str(code).strip()
+
+
 def _plain(text) -> bool:
     return all(isinstance(node, Text) for node in mwparserfromhell.parse(str(text)).nodes)
 

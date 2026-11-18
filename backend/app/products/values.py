@@ -154,7 +154,7 @@ def render(spec: dict, value) -> str | None:
     raise ValueProblem(f"알 수 없는 자료형: {kind}")
 
 
-_NUMBER = r"[+-]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
+_NUMBER = r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
 _UNIT_ALIAS = {"nit": "cd/m²", "nits": "cd/m²"}
 
 
@@ -266,7 +266,7 @@ def parse(spec: dict, text: str) -> dict:
         if kind == "integer" and "." in number:
             raise ValueProblem("정수가 필요합니다.")
         result = {
-            "value": int(number)
+            "value": int(float(number))
             if kind == "integer" or float(number).is_integer()
             else float(number)
         }

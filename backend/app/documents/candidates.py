@@ -23,7 +23,7 @@ from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.policy.validate import validate_draft
 from app.products import page_identity
 from app.products.dimensions import axis_problem
-from app.products.format_contract import lay_out, rewrite_normalizable
+from app.products.format_contract import bare_name, lay_out, rewrite_normalizable
 from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
 from app.products.linking import current_infobox
 from app.products.memory import SKU_PARAM, load_sku_rows
@@ -127,7 +127,7 @@ def _fact(text, spec):
         return {"state": "not_applicable"}
     kind = spec["kind"]
     if kind == "text":
-        return {"value": text}
+        return {"value": " ".join(text.split())}
     condition = ""
     context = re.fullmatch(r"(.*?)\s+\(([^()]*)\)", text)
     if context and kind not in {"dimensions", "price", "warranty", "list"}:
@@ -745,8 +745,14 @@ def _normalized_issues(record):
 
 
 def _embed_projection(node, category, normalized, params, identity, skus, retained):
-    """Add the projection parameter to the infobox and put it in its layout slot."""
+    """Rewrite display values, then replace the projection parameter in its layout slot."""
+    # Normalizable display strings, including supported composite fields, are
+    # rewritten by the shared renderer. Unreadable text and references stay.
+    for change in rewrite_normalizable(node, category):
+        params[change["param"]] = change["after"]
     clean = normalized["normalized_record"]
+    for stale in [p for p in node.params if bare_name(p.name) == PARAMETER]:
+        node.remove(stale)
     node.add(
         PARAMETER,
         infobox_projection(
@@ -769,15 +775,12 @@ def _embed_projection(node, category, normalized, params, identity, skus, retain
 def _product(code, node, category, identity, sources, conflicts, baseline=None):
     warnings: list[dict[str, Any]]
     errors, questions, warnings = [], [], []
-    # MediaWiki ignores comments in a parameter name, so `TDP<!-- -->` duplicates `TDP`.
-    names = [p.name.strip_code().strip() for p in node.params]
+    names = [bare_name(p.name) for p in node.params]
     if len(set(names)) != len(names):
         errors.append(issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."))
     else:
-        # The server owns the layout and display form, so facts below are parsed from
-        # the same text the page shows, in one order.
+        # The server owns the layout, so everything below reads parameters in one order.
         lay_out(node, category)
-        rewrite_normalizable(node, category)
     params = params_of(node)
     identity = dict(identity or {})
     retained, preserve_projection, sources, conflicts = _retained_metadata(

@@ -4,7 +4,7 @@ Runtime and contract versions are defined in [versions.py](backend/app/core/vers
 
 ## Unreleased — infobox order follows the wiki templates
 
-- Each category's infobox parameter order now comes from one tuple in `schema.py` that matches the wiki TemplateData (pinned in `backend/tests/fixtures/sffwiki_param_order.json`; `scripts/check-infobox-order.py --site-root <sffwiki>` compares it with the site repository). Case, CPU, GPU, SSD, HDD and accessory had drifted. `get_product_schema` lists `infobox_research.targets`, and validation lists `missing_fields`, in that order; TemplateData proposals use it as `paramOrder`, and `get_wiki_page(include_product=true)` lists `unresolved_fields` in it. SERVER_VERSION 0.25.1.
+- Each category's infobox parameter order now comes from one tuple in `schema.py` that matches the wiki TemplateData (pinned in `backend/tests/fixtures/sffwiki_param_order.json`; `scripts/check-infobox-order.py --site-root <sffwiki>` compares it with the site repository). Case, CPU, GPU, SSD, HDD and accessory had drifted. `get_product_schema` lists `infobox_research.targets`, and validation lists `missing_fields`, in that order; TemplateData proposals use it as `paramOrder`. Some `unresolved_fields` from `get_wiki_page(include_product=true)` come back in a different order as a result. SERVER_VERSION 0.25.1.
 - `schema.py` is now the one definition of every field, including the filter-only labels, projection keys and price basis that `product_projection.json` used to hold separately. `get_product_schema` shows them as `label`, `projection_param` and `price_kind`. The JSON is checked against the schema and its bytes are unchanged.
 
 ## Unreleased — review photos go with their review on request

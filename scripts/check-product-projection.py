@@ -17,16 +17,17 @@ sys.path.insert(0, str(root / "backend"))
 from app.products.schema import contract_categories  # noqa: E402
 
 if "--write" in sys.argv[1:]:
-    current = json.loads((root / COPIES[0]).read_text())
+    data = (root / COPIES[0]).read_bytes()
+    current = json.loads(data)
     if current["categories"] == contract_categories():
-        text = (root / COPIES[0]).read_text()
         print("Projection categories already match schema.py")
     else:
         derived = {**current, "categories": contract_categories()}
-        text = json.dumps(derived, ensure_ascii=False, indent=2) + "\n"
+        data = (json.dumps(derived, ensure_ascii=False, indent=2) + "\n").encode()
         print("Projection changed: regenerate filter-contract-examples.json and the consumer copy")
     for relative in COPIES:
-        (root / relative).write_text(text)
+        if (root / relative).read_bytes() != data:
+            (root / relative).write_bytes(data)
     sys.exit(0)
 
 source = (root / COPIES[0]).read_bytes()

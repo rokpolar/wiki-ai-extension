@@ -794,7 +794,8 @@ def _projected_spec(key: str, spec: dict) -> dict:
 def contract_categories() -> dict:
     """The categories section of product_projection.json, derived from schema.CATEGORIES.
 
-    A fact with no infobox row is published as "@<field>" under its filter label.
+    The published key is the field's "projection_param", else its infobox "param", else
+    "@<field>" when it has a filter "label"; a field with none of these publishes null.
     """
     return {
         category: {

@@ -44,9 +44,12 @@ class WikiApi:
         except ValueError as exc:
             raise WikiUnavailableError(f"위키 API 응답이 JSON이 아닙니다: {exc}") from exc
 
+        if not isinstance(payload, dict):
+            raise WikiUnavailableError("위키 API 응답이 JSON 객체가 아닙니다.")
         if error := payload.get("error"):
-            code = error.get("code", "unknown")
-            raise WikiApiError(f"위키 API 오류 {code}: {error.get('info', '')}", code=code)
+            code = error.get("code", "unknown") if isinstance(error, dict) else "unknown"
+            info = error.get("info", "") if isinstance(error, dict) else str(error)
+            raise WikiApiError(f"위키 API 오류 {code}: {info}", code=code)
         return payload
 
     def get(self, **params) -> dict:

@@ -802,3 +802,19 @@ def test_a_malformed_verification_read_keeps_the_page_log_id(monkeypatch):
     api.get = get
     result = call()
     assert result["status"] == "delete_outcome_unknown" and result["log_id"] == 9
+
+
+def test_a_non_object_verification_response_keeps_the_page_log_id(monkeypatch):
+    from app.integrations.mediawiki.errors import WikiUnavailableError
+
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES)
+    original_get = api.get
+
+    def get(**params):
+        if api._review_gone() and params.get("pageids") == 10 and params.get("prop") == "info":
+            raise WikiUnavailableError("위키 API 응답이 JSON 객체가 아닙니다.")
+        return original_get(**params)
+
+    api.get = get
+    result = call()
+    assert result["status"] == "delete_outcome_unknown" and result["log_id"] == 9

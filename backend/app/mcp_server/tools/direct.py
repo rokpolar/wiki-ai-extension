@@ -49,6 +49,7 @@ def register_tools(mcp):
         base_revision_id: int,
         reason: str,
         dry_run: bool = True,
+        delete_files: bool = False,
     ) -> dict:
         """Delete one explicitly user-selected main-namespace page, not its links.
 
@@ -59,8 +60,13 @@ def register_tools(mcp):
         protection, OAuth wiki:write and the connected MediaWiki user's delete right.
         A redirect is deleted by its own ID, never by following its destination.
         A review page (제품/후기/...) can be deleted only by the account that created it.
+        For a review, the dry run lists its photos in files. If any is deletable, ask the
+        user whether to delete those photos together with the page, and pass
+        delete_files=true only if they say yes. Photos uploaded by someone else or used on
+        another page are never deleted. file_deletions reports each photo after the page.
         Refusals return ok=false with error_code and message.
-        No files, talk pages, subpages, Product IDs, local Records, Drafts, Work
+        Apart from those review photos, no files, talk pages, subpages, Product IDs, local
+        Records, Drafts, Work
         items or publication receipts are deleted. MediaWiki archives the deleted
         page history; restoration needs a separate authorized undelete operation.
         Revision checks are preflight only: action=delete has no atomic baserevid.
@@ -79,6 +85,7 @@ def register_tools(mcp):
                 wiki_cookies=session.wiki_cookies,
                 wiki_username=session.username,
                 dry_run=dry_run,
+                delete_files=delete_files,
             )
         except _REFUSED as exc:
             return refusal(exc)

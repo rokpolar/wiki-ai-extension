@@ -2,6 +2,10 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — review photos go with their review on request
+
+- Deleting a review page lists its photos in the dry run (`files`). A photo can go with the page only when the connected account uploaded every version of it and no other page uses it. The AI asks the user, and `delete_files=true` then deletes those photos after the page, rechecking each one first; `file_deletions` reports each. Before, a deleted review left its photos behind. SERVER_VERSION 0.25.0.
+
 ## Unreleased — readable refusals and deleting your own review
 
 - `delete_wiki_page`, `move_wiki_page` and `set_representative_image` return refusals as `ok=false` with `error_code` and `message`. Before, any refusal reached ChatGPT as a bare "Error executing tool …" with no reason. SERVER_VERSION 0.24.2.

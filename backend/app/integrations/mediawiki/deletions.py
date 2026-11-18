@@ -64,6 +64,90 @@ def _creator(api: WikiApi, page_id: int) -> str:
     return str(revision.get("user") or "")
 
 
+def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> dict:
+    """Whether a file on a review may go with it: a local file every version of which this
+    account uploaded, and that no other page uses. Anything unclear keeps the file.
+    """
+    page = _single_page(
+        api.get(
+            action="query",
+            titles=file_title,
+            prop="imageinfo|fileusage",
+            iiprop="user",
+            iilimit="max",
+            fulimit="max",
+        )
+    )
+    status = {"file": page.get("title") or file_title, "deletable": False}
+    versions = page.get("imageinfo") or []
+    if page.get("missing") is True or page.get("imagerepository") != "local" or not versions:
+        return {**status, "reason": "not_a_local_file"}
+    if any(v.get("userhidden") or v.get("user") != username for v in versions):
+        return {**status, "reason": "uploaded_by_someone_else"}
+    if "continue" in page or any(u.get("pageid") != page_id for u in page.get("fileusage", [])):
+        others = [u.get("title") for u in page.get("fileusage", []) if u.get("pageid") != page_id]
+        return {**status, "reason": "used_elsewhere", "used_by": others}
+    return {**status, "deletable": True, "file_page_id": page.get("pageid")}
+
+
+def _review_files(api: WikiApi, page_id: int, username: str) -> list[dict]:
+    """The files a review shows, read before deletion removes its file links."""
+    page = _single_page(api.get(action="query", pageids=page_id, prop="images", imlimit="max"))
+    return [
+        _file_status(api, image["title"], page_id, username)
+        for image in page.get("images", [])
+        if image.get("title")
+    ]
+
+
+def _delete_files(
+    api: WikiApi, files: list[dict], *, reason: str, token, username: str
+) -> list[dict]:
+    """Delete the review's eligible files after the page itself is gone, one at a time,
+    rechecking each first; a failure on one keeps the rest going and is reported.
+    """
+    reports = []
+    for status in files:
+        if not status["deletable"]:
+            reports.append({**status, "deleted": False})
+            continue
+        try:
+            current = _file_status(api, status["file"], -1, username)
+            if not current["deletable"] or current.get("file_page_id") != status["file_page_id"]:
+                reports.append({**current, "deleted": False})
+                continue
+            response = api.post(
+                action="delete",
+                pageid=status["file_page_id"],
+                reason=f"{reason} (후기 문서와 함께 삭제)",
+                token=token,
+                watchlist="nochange",
+                **{"assert": "user", "assertuser": username},
+            )
+            deletion = response.get("delete") or {}
+            deleted = isinstance(deletion.get("logid"), int) and deletion["logid"] > 0
+            reports.append(
+                {
+                    "file": status["file"],
+                    "deleted": deleted,
+                    **(
+                        {"log_id": deletion["logid"]}
+                        if deleted
+                        else {"reason": "delete_unconfirmed"}
+                    ),
+                }
+            )
+        except (WikiApiError, ValueError) as exc:
+            reports.append(
+                {
+                    "file": status["file"],
+                    "deleted": False,
+                    "reason": getattr(exc, "code", "") or "delete_failed",
+                }
+            )
+    return reports
+
+
 def delete_page(
     page_title: str,
     *,
@@ -73,10 +157,13 @@ def delete_page(
     wiki_cookies: dict,
     wiki_username: str,
     dry_run: bool = True,
+    delete_files: bool = False,
 ) -> dict:
     """Check first; delete once by page ID; verify both title and ID are missing.
 
     action=delete has no atomic baserevid check. Never retry uncertain outcomes.
+    For a review page the result lists its files; with delete_files the eligible ones
+    (uploaded only by this account, used nowhere else) are deleted after the page.
     """
     title = page_title.strip()
     if not title or any(ord(char) < 32 or char in "|#" for char in title):
@@ -108,12 +195,15 @@ def delete_page(
     if before["pageid"] != expected_page_id or revision["revid"] != base_revision_id:
         raise ValueError("삭제 충돌: 원본 page ID·revision을 다시 조회하세요.")
     title = before["title"]
-    if (is_review_title(page_title) or is_review_title(title)) and _creator(
-        api, expected_page_id
-    ) != wiki_username:
+    review = is_review_title(page_title) or is_review_title(title)
+    if review and _creator(api, expected_page_id) != wiki_username:
         # A review may be deleted only by the account that created it; a hidden creator
         # counts as someone else.
         raise ReviewPageError("review_page_not_own")
+    if delete_files and not review:
+        raise ValueError("delete_files는 후기 문서를 지울 때만 쓸 수 있습니다.")
+    # Read before deleting: the page's file links disappear with it.
+    files = _review_files(api, expected_page_id, wiki_username) if review else None
     result = {
         "dry_run": dry_run,
         "ready": True,
@@ -124,6 +214,7 @@ def delete_page(
         "base_revision_id": base_revision_id,
         "content_sha256": sha256_text(content),
         "is_redirect": "redirect" in before,
+        **({"files": files} if files is not None else {}),
     }
     if dry_run:
         return {**result, "status": "ready"}
@@ -172,7 +263,7 @@ def delete_page(
         return unknown
     if not verified:
         return unknown
-    return {
+    done = {
         **result,
         "ready": False,
         "deleted": True,
@@ -180,3 +271,8 @@ def delete_page(
         "status": "deleted",
         "log_id": deletion["logid"],
     }
+    if delete_files and files:
+        done["file_deletions"] = _delete_files(
+            api, files, reason=reason.strip(), token=token, username=wiki_username
+        )
+    return done

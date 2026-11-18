@@ -555,3 +555,119 @@ def test_an_uncertain_photo_delete_is_reported_as_unknown(monkeypatch, setup, re
         setattr(api, key, value)
     [report] = call()["file_deletions"]
     assert report == {"file": "파일:Mine.jpg", "deleted": None, "reason": reason}
+
+
+def test_a_review_edited_during_the_photo_scan_is_not_deleted(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    original_file = api._file
+
+    def file_and_edit(name):
+        api.revision_after_scan = True
+        return original_file(name)
+
+    api._file = file_and_edit
+    original_get = api.get
+
+    def get(**params):
+        payload = original_get(**params)
+        page = (payload.get("query", {}).get("pages") or [{}])[0]
+        if (
+            getattr(api, "revision_after_scan", False)
+            and page.get("revisions")
+            and "titles" in params
+        ):
+            page["revisions"][0]["revid"] = 71
+        return payload
+
+    api.get = get
+    with pytest.raises(ValueError, match="바뀌었습니다"):
+        call()
+    assert not api.posts
+
+
+def test_an_api_warning_or_transclusion_keeps_the_photo(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=True, files=FILES)
+    original_file = api._file
+
+    def file(name):
+        payload = original_file(name)
+        if name == "파일:Mine.jpg":
+            payload["warnings"] = {"fileusage": {"warnings": "disabled"}}
+        return payload
+
+    api._file = file
+    assert _reasons(call())["파일:Mine.jpg"] == "lookup_failed"
+
+    api, call = _delete_review(monkeypatch, "alice", dry_run=True, files=FILES)
+    original_file = api._file
+
+    def transcluded(name):
+        payload = original_file(name)
+        if name == "파일:Mine.jpg":
+            payload["query"]["pages"][0]["transcludedin"] = [{"pageid": 50, "title": "Credits"}]
+        return payload
+
+    api._file = transcluded
+    assert _reasons(call())["파일:Mine.jpg"] == "used_elsewhere"
+
+
+def test_the_preview_survives_unreadable_job_counts_and_image_lists(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=True, files=FILES)
+    original_get = api.get
+
+    def get(**params):
+        if params.get("meta") == "siteinfo":
+            raise WikiApiError("timeout", code="http_timeout", transient=True)
+        return original_get(**params)
+
+    api.get = get
+    assert set(_reasons(call()).values()) == {"links_may_be_stale"}
+
+    api, call = _delete_review(monkeypatch, "alice", dry_run=True, files=FILES)
+    original_get = api.get
+
+    def broken_images(**params):
+        if params.get("prop") == "images":
+            raise WikiApiError("timeout", code="http_timeout", transient=True)
+        return original_get(**params)
+
+    api.get = broken_images
+    assert call()["files"] == [{"file": "", "deletable": False, "reason": "incomplete_file_list"}]
+
+
+def test_a_trailing_slash_index_takes_no_photos(monkeypatch):
+    _, call = _delete_review(
+        monkeypatch, "alice", dry_run=True, files=FILES, title=f"{PRODUCT}/후기/"
+    )
+    assert "files" not in call()
+
+
+@pytest.mark.parametrize(
+    "response,reason",
+    [
+        ("unexpected", "delete_outcome_unknown"),
+        ({"delete": "unexpected"}, "delete_outcome_unknown"),
+    ],
+)
+def test_a_malformed_photo_delete_response_is_unknown(monkeypatch, response, reason):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    api.post_response = response
+    result = call()
+    assert result["deleted"] and result["file_deletions"] == [
+        {"file": "파일:Mine.jpg", "deleted": None, "reason": reason}
+    ]
+
+
+def test_jobs_queued_after_the_preview_keep_the_photo(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    original_post = api.post
+
+    def post(**params):
+        result = original_post(**params)
+        if params["pageid"] == 10:
+            api.jobs = 3
+        return result
+
+    api.post = post
+    [report] = call()["file_deletions"]
+    assert report == {"file": "파일:Mine.jpg", "deleted": False, "reason": "links_may_be_stale"}

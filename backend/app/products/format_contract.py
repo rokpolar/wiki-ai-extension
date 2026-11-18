@@ -9,7 +9,10 @@ from __future__ import annotations
 import json
 import re
 
-from app.products.infobox import template_params
+import mwparserfromhell
+from mwparserfromhell.nodes import Text
+
+from app.products.infobox import configuration_params, template_params
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text
 
@@ -179,14 +182,15 @@ def canonical_param(category: str, param: str, raw: str) -> str:
 def rewrite_normalizable(node, category: str) -> list[dict]:
     """Rewrite display text when the structured meaning round-trips.
 
-    References and values that cannot be read stay as written.
+    Values with markup or line breaks (references, links, lists, tables) and values that
+    cannot be read stay as written.
     """
     changes = []
     for param in template_params(category):
         if not node.has(param):
             continue
         raw = str(node.get(param).value).strip()
-        if not raw or "<ref" in raw.casefold():
+        if not raw or "\n" in raw or not plain_markup(raw):
             continue
         try:
             shown = canonical_param(category, param, raw)
@@ -197,6 +201,51 @@ def rewrite_normalizable(node, category: str) -> list[dict]:
         node.get(param).value = shown
         changes.append({"param": param, "before": raw, "after": shown, "status": "format_only"})
     return changes
+
+
+def plain_markup(text) -> bool:
+    """True when the text is only plain text: no comment, tag, link or template.
+
+    Pass a parsed parameter name as is: reparsed alone, a leading `#` reads as a list.
+    """
+    nodes = text.nodes if hasattr(text, "nodes") else mwparserfromhell.parse(str(text)).nodes
+    return all(isinstance(node, Text) for node in nodes)
+
+
+# MediaWiki starts a list, indent or table only at the beginning of a line.
+_BLOCK_START = ("*", "#", ":", ";", "{|")
+
+
+def lay_out(node, category: str) -> None:
+    """Write the infobox in the category's parameter order, one `|name=value` per line.
+
+    Parameters outside that order follow in their written order; empty ones are dropped.
+    Configuration parameters keep their written order among their own slots, because
+    configurations are numbered by it. Values and the template name keep their text.
+    An infobox with a positional parameter
+    or a name containing markup is left as written, because moving it can change which
+    value MediaWiki uses. Callers reject duplicate parameters first.
+    """
+    if not all(p.showkey and plain_markup(p.name) for p in node.params):
+        return
+    values = {str(p.name).strip(): str(p.value).strip() for p in node.params}
+    order = template_params(category)
+    numbered = configuration_params(category)
+    written = iter([name for name, value in values.items() if name in numbered and value])
+    names = [next(written) if name in numbered else name for name in order if values.get(name)]
+    names += [name for name, value in values.items() if name not in order and value]
+    body = "".join(
+        f"\n|{name}=" + ("\n" if values[name].startswith(_BLOCK_START) else "") + values[name]
+        for name in names
+    )
+    fresh = mwparserfromhell.parse("{{" + str(node.name).strip() + body + "\n}}")
+    template = fresh.filter_templates(recursive=False)[0]
+    kept = {str(p.name).strip(): str(p.value).strip() for p in template.params}
+    if kept != {name: values[name] for name in names}:
+        # Moving a value joined markup across parameters, e.g. an unclosed comment.
+        return
+    node.name = template.name
+    node.params[:] = template.params
 
 
 def templatedata_type(spec: dict) -> str:

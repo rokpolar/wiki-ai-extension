@@ -29,6 +29,19 @@ def template_params(category: str) -> list[str]:
     return list(CATEGORIES[category]["infobox"])
 
 
+def configuration_params(category: str) -> frozenset[str]:
+    """Parameters that list per-configuration values. Configurations are numbered by the
+    order these parameters first name them, so their relative order carries meaning.
+    """
+    schema = CATEGORIES[category]
+    shared = {spec.get("param") for spec in schema["fields"].values()}
+    return frozenset(
+        spec["param"]
+        for spec in schema.get("configurations", {}).values()
+        if spec.get("param") and spec["param"] not in shared
+    )
+
+
 def research_targets(category: str) -> list[dict]:
     """Map every displayed specification to supported Record inputs, including composites."""
     schema = CATEGORIES[category]

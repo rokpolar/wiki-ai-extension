@@ -2,6 +2,16 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — the server lays out the product infobox
+
+- `validate_document` now writes the product infobox in the category's parameter order, one `|name=value` per line, with parameters outside that order after it in their written order and empty parameters dropped. Before, the model's order, spacing and empty parameters went to the wiki as written. Values and references are unchanged. SERVER_VERSION 0.26.0.
+- Validating the text that `validate_document` returned failed for any infobox with a price, because the server's own display form (`192 USD (US, 2022년 1월)`) did not parse back. Prices now read with the shared parser. On the 301 live product pages that validate as ready, 63 failed this way; none do now.
+- Numbers with a thousands separator need 1-3 digits before the first comma, in prices as in every other quantity: `1,99 USD` and `1234,567 USD` are rejected instead of read as 199 and 1,234,567. `65.0 W` reads as 65 W instead of raising an error. Runs of spaces in a text value or a condition no longer change the stored facts.
+- An infobox parameter name with a comment or template call is refused (`infobox_parameter_name_markup`), because it hides which name MediaWiki matches. No live product page has one. An infobox with a positional parameter is left as written. A refused infobox is returned exactly as written, with no photo added. Values with markup or line breaks are no longer flattened by display normalization.
+
+- Configuration parameters (Case `CPU 높이`, `GPU 크기`) keep their written order among their own slots, because configurations are numbered by it; indexed conflicts keep meaning what they meant on main. A layout that would join markup across parameters, such as an unclosed comment, is not applied. An optional conflict no longer doubles when the returned text is validated again, and the projection writes identity in a fixed key order.
+- Known limits: a value's internal spacing is normalized even on an unchanged edit; facts retained from an existing projection keep the key order they were stored with; RAM `용량=65.0 GB` is still reported as unparsed, as before. Follow-ups, also on main: an indexed optional conflict sent again on revalidation is stored twice once it gains `alternatives`, a caller conflict's key order, or a source's `applies_to` key order, changes the projection bytes; and `DDR4; DDR5` displays differently from `DDR4, DDR5` though both read as the same facts.
+
 ## Unreleased — infobox order follows the wiki templates
 
 - Each category's infobox parameter order now comes from one tuple in `schema.py` that matches the wiki TemplateData (pinned in `backend/tests/fixtures/sffwiki_param_order.json`; `scripts/check-infobox-order.py --site-root <sffwiki>` compares it with the site repository). Case, CPU, GPU, SSD, HDD and accessory had drifted. `get_product_schema` lists `infobox_research.targets`, and validation lists `missing_fields`, in that order; TemplateData proposals use it as `paramOrder`. Some `unresolved_fields` from `get_wiki_page(include_product=true)` come back in a different order as a result. SERVER_VERSION 0.25.1.

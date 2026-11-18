@@ -154,7 +154,7 @@ def render(spec: dict, value) -> str | None:
     raise ValueProblem(f"알 수 없는 자료형: {kind}")
 
 
-_NUMBER = r"[+-]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
+_NUMBER = r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
 _UNIT_ALIAS = {"nit": "cd/m²", "nits": "cd/m²"}
 
 
@@ -265,11 +265,7 @@ def parse(spec: dict, text: str) -> dict:
             given = unit
         if kind == "integer" and "." in number:
             raise ValueProblem("정수가 필요합니다.")
-        result = {
-            "value": int(number)
-            if kind == "integer" or float(number).is_integer()
-            else float(number)
-        }
+        result = {"value": int(number)} if kind == "integer" else {}
         if kind == "quantity":
             result = {
                 "value": float(number) if "." in number else int(number),
@@ -322,7 +318,7 @@ def parse(spec: dict, text: str) -> dict:
         }
     if kind == "price":
         match = re.fullmatch(
-            r"([0-9,]+(?:\.\d+)?)\s+([A-Z]{3})\s+\(([^,]+),\s*([^,)]+)(?:,\s*([^)]+))?\)",
+            rf"({_NUMBER})\s+([A-Z]{{3}})\s+\(([^,]+),\s*([^,)]+)(?:,\s*([^)]+))?\)",
             raw,
         )
         if not match:

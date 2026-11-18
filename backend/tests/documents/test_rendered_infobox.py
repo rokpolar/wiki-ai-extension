@@ -1,0 +1,345 @@
+"""The server, not the model, decides how a product infobox is laid out."""
+
+import mwparserfromhell
+import pytest
+
+from app.documents import candidates
+from app.integrations.mediawiki.revisions import PageSnapshot
+from app.products.infobox import template_params
+from app.products.projection import infobox_projection, load_projection
+from app.products.values import parse
+from app.products.wiki_record import read
+from app.wikitext.infobox import find_template, infobox_params
+from tests.support.web_documents import (
+    CPU,
+    USER_DATA,
+    prepare,
+    setup_document_wiki,
+    submit,
+    validate,
+)
+
+BODY = "\n== 개요 ==\n사용자가 제공한 CPU 설명이다.\n== 각주 ==\n<references />"
+PARAMS = [
+    ("이름", "Intel Core i5-12400"),
+    ("제조사", "Intel"),
+    ("소켓 규격", "LGA1700"),
+    ("코어/스레드", "6코어/12스레드"),
+    ("기본클럭", "2.5GHz"),
+    ("최대클럭", "4.4 GHz"),
+    ("L3캐시", "18 MB"),
+    ("TDP", "65 W"),
+    ("공정", "Intel 7"),
+    ("내장그래픽", ""),
+    ("메모리 호환", "DDR4, DDR5"),
+    ("출시일", "2022-01"),
+    ("출시가격", "192 USD (US, 2022-01)"),
+    ("비고", "사용자가 추가한 칸"),
+    ("참고", "두 번째 사용자 칸"),
+]
+
+
+def page(params, *, inline=False):
+    sep = "" if inline else "\n"
+    body = "".join(
+        f"{sep}|{name} = {value}" if inline else f"\n| {name}={value} " for name, value in params
+    )
+    return "{{CPU" + body + sep + "}}" + BODY
+
+
+@pytest.fixture
+def wiki(monkeypatch):
+    return setup_document_wiki(monkeypatch)
+
+
+def written(wiki, text):
+    checked = validate(prepare(wiki), text)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    return checked
+
+
+def test_parameter_order_and_spacing_do_not_change_the_infobox(wiki):
+    known, extra = PARAMS[:-2], PARAMS[-2:]
+    # Unknown parameters keep their relative order; everything else is reshuffled.
+    shuffled = [*known[7:][::-1], extra[0], *known[:7][::-1], extra[1]]
+    assert (
+        written(wiki, page(PARAMS))["wikitext"]
+        == written(wiki, page(shuffled, inline=True))["wikitext"]
+    )
+
+
+def test_infobox_follows_the_layout_then_unknown_parameters(wiki):
+    box = find_template(written(wiki, page(PARAMS))["wikitext"], "CPU")
+    names = [str(p.name) for p in box.params]
+    layout = [n for n in template_params("cpu") if n in names]
+    assert names == layout + ["비고", "참고"]
+    assert "내장그래픽" not in names
+    assert str(box).startswith("{{CPU\n|이름=Intel Core i5-12400\n|제조사=Intel\n")
+
+
+def test_validating_the_returned_text_changes_nothing(wiki):
+    once = written(wiki, page(PARAMS))
+    twice = written(wiki, once["wikitext"])
+    assert twice["wikitext"] == once["wikitext"]
+    assert twice["warnings"] == once["warnings"]
+
+
+def test_values_with_references_keep_their_markup(wiki):
+    params = [*PARAMS[:6], ("최대클럭", '4.4GHz<ref name="spec">Intel ARK</ref>'), *PARAMS[6:]]
+    params = [p for p in params if p != ("최대클럭", "4.4 GHz")]
+    box = find_template(written(wiki, page(params))["wikitext"], "CPU")
+    assert str(box.get("최대클럭").value).strip() == '4.4GHz<ref name="spec">Intel ARK</ref>'
+    assert mwparserfromhell.parse(str(box)).filter_tags()
+
+
+def test_the_returned_text_publishes_and_reads_back_as_a_valid_projection(wiki):
+    prepared = prepare(wiki)
+    checked = written(wiki, page(PARAMS[::-1]))
+    result = submit(prepared, checked, text=checked["wikitext"])
+    assert result["outcome"] == "published", result
+    saved = wiki.pages[prepared["page_title"]]
+    assert saved.wikitext == checked["wikitext"]
+    observed = read(saved, {"category": "cpu"})
+    assert observed["projection_valid"] and not observed["unresolved_fields"]
+    assert observed["record"]["fields"]["price"]["as_of"] == "2022-01"
+
+
+def test_duplicate_parameters_are_reported_and_left_as_written(wiki):
+    text = page([*PARAMS, ("TDP", "125 W")])
+    checked = validate(prepare(wiki), text)
+    assert "duplicate_infobox_parameter" in {e["code"] for e in checked["errors"]}
+    assert [str(p.name).strip() for p in find_template(checked["wikitext"], "CPU").params].count(
+        "TDP"
+    ) == 2
+
+
+def test_list_values_still_start_on_their_own_line(wiki):
+    params = [*PARAMS[:-2], ("비고", "* 첫째\n* 둘째")]
+    box = find_template(written(wiki, page(params))["wikitext"], "CPU")
+    assert str(box.get("비고").value) == "\n* 첫째\n* 둘째\n"
+
+
+def with_param(name, value):
+    return [(n, value if n == name else v) for n, v in PARAMS]
+
+
+@pytest.mark.parametrize(
+    "price",
+    ["1,999 USD (US, 2022년 1월, 출시가)", ".50 USD (US, 2022-01)", "192 USD (US, 2022년 1월)"],
+)
+def test_price_display_forms_are_accepted(wiki, price):
+    written(wiki, page(with_param("출시가격", price)))
+
+
+@pytest.mark.parametrize(
+    "price",
+    [
+        "1,99 USD (US, 2022-01)",
+        "1234,567 USD (US, 2022-01)",
+        "192 USD (US)",
+        "192 USD (US, 2022-13)",
+        ", USD (US, 2022-01)",
+    ],
+)
+def test_malformed_prices_are_rejected(wiki, price):
+    checked = validate(prepare(wiki), page(with_param("출시가격", price)))
+    assert {(e["code"], e.get("field")) for e in checked["errors"]} >= {
+        ("unparsed_infobox_value", "출시가격")
+    }
+
+
+def test_positional_parameters_leave_the_infobox_as_written(wiki):
+    text = page(PARAMS[::-1]).replace("{{CPU", "{{CPU|  익명 값  ", 1)
+    box = find_template(validate(prepare(wiki), text)["wikitext"], "CPU")
+    assert str(box.get("1").value) == "  익명 값  \n"
+    names = [str(p.name).strip() for p in box.params]
+    assert names[1:] == [n for n, _ in PARAMS[::-1]] + ["정규화 사양"]
+
+
+def test_the_written_template_name_is_kept(wiki):
+    text = page(PARAMS).replace("{{CPU", "{{틀:CPU", 1)
+    assert written(wiki, text)["wikitext"].startswith("{{틀:CPU\n|이름=")
+
+
+def test_a_list_in_a_text_field_survives_and_reads_back(wiki):
+    listing = "* Intel 7\n* 10 nm ESF"
+    prepared = prepare(wiki)
+    checked = written(wiki, page(with_param("공정", listing)))
+    box = find_template(checked["wikitext"], "CPU")
+    assert str(box.get("공정").value).strip() == listing
+    assert written(wiki, checked["wikitext"])["wikitext"] == checked["wikitext"]
+    submit(prepared, checked, text=checked["wikitext"])
+    assert read(wiki.pages[prepared["page_title"]], {"category": "cpu"})["projection_valid"]
+
+
+def test_whitespace_inside_a_value_does_not_change_the_projection(wiki):
+    spaced = written(wiki, page(with_param("공정", "Intel   7")))["wikitext"]
+    assert spaced == written(wiki, page(PARAMS))["wikitext"]
+
+
+@pytest.mark.parametrize("tdp", ["65", "65 W 이하"])
+def test_values_the_parser_cannot_read_are_blocked_and_kept(wiki, tdp):
+    checked = validate(prepare(wiki), page(with_param("TDP", tdp)))
+    codes = {(e["code"], e.get("field")) for e in checked["errors"]}
+    assert ("unparsed_infobox_value", "TDP") in codes
+    assert str(find_template(checked["wikitext"], "CPU").get("TDP").value).strip() == tdp
+
+
+def test_a_decimal_whole_number_reads_as_that_number(wiki):
+    box = find_template(written(wiki, page(with_param("TDP", "65.0 W")))["wikitext"], "CPU")
+    assert str(box.get("TDP").value).strip() == "65 W"
+
+
+def test_blocked_text_is_stable_when_validated_again(wiki):
+    params = with_param("출시가격", "192 USD")
+    params = [(n, "3GHz" if n == "기본클럭" else v) for n, v in params]
+    first = validate(prepare(wiki), page(params))
+    second = validate(prepare(wiki), first["wikitext"])
+    assert not first["ready"]
+    assert second["wikitext"] == first["wikitext"]
+    assert second["candidate_hash"] == first["candidate_hash"]
+
+
+def test_projection_bytes_do_not_depend_on_fact_order():
+    fields = {
+        "socket": {"value": "LGA1700", "source_ids": ["u1"]},
+        "rated_tdp": {"value": 65, "unit": "W", "source_ids": ["u1"]},
+    }
+    reversed_fields = dict(reversed(list(fields.items())))
+    display = {"이름": "Intel Core i5-12400"}
+    assert infobox_projection("cpu", fields, [], display) == infobox_projection(
+        "cpu", reversed_fields, [], display
+    )
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [("TDP<!-- legacy -->", "125 W"), ("정규화 사양<!-- legacy -->", "<nowiki>{}</nowiki>")],
+)
+def test_a_parameter_name_with_a_comment_is_refused_and_left_as_written(wiki, extra):
+    text = page([*PARAMS, extra])
+    checked = validate(prepare(wiki), text)
+    assert "infobox_parameter_name_markup" in {e["code"] for e in checked["errors"]}
+    assert checked["wikitext"] == text.strip()
+
+
+def test_spacing_inside_a_condition_does_not_change_the_page(wiki):
+    loose = written(wiki, page(with_param("TDP", "65 W (boost   mode)")))
+    tight = written(wiki, page(with_param("TDP", "65 W (boost mode)")))
+    assert loose["wikitext"] == tight["wikitext"]
+
+
+def test_large_integers_keep_every_digit():
+    assert parse({"kind": "integer"}, "9007199254740993") == {"value": 9007199254740993}
+
+
+def test_a_refused_infobox_gets_no_photo_and_loses_no_value(wiki):
+    text = page([*PARAMS, ("사진<!-- old -->", "Old.jpg")])
+    title = prepare(wiki)["page_title"]
+    checked = candidates.validate(
+        title,
+        text,
+        wiki.snapshot(title),
+        product=CPU,
+        sources=USER_DATA,
+        image_selection={"filename": "New.jpg"},
+    )
+    assert "infobox_parameter_name_markup" in {e["code"] for e in checked["errors"]}
+    assert checked["wikitext"] == text.strip()
+
+
+OPTIONAL_TDP = dict(field="TDP", source_ids=["u1"], details="선택 사양이 상충", severity="optional")
+
+
+def test_an_optional_conflict_survives_revalidation_unchanged(wiki):
+    once = validate(prepare(wiki), page(PARAMS), conflicts=[OPTIONAL_TDP])
+    again = validate(prepare(wiki), once["wikitext"], conflicts=[OPTIONAL_TDP])
+    assert once["ready"] and again["ready"], once["errors"] + again["errors"]
+    assert (again["wikitext"], again["candidate_hash"]) == (
+        once["wikitext"],
+        once["candidate_hash"],
+    )
+
+
+def test_identity_key_order_does_not_change_the_page(wiki):
+    reversed_cpu = dict(reversed(list(CPU.items())))
+    same = validate(prepare(wiki, product=reversed_cpu, run="reversed"), page(PARAMS))
+    assert same["wikitext"] == written(wiki, page(PARAMS))["wikitext"]
+
+
+TERRA = dict(category="case", manufacturer="Fractal Design", model="Terra")
+TERRA_TEXT = (
+    "{{Case\n|이름=Fractal Design Terra\n|제조사=Fractal Design"
+    "\n|GPU 크기=B: 길이 300 mm; A: 길이 320 mm"
+    "\n|CPU 높이=A: 최대 70 mm; B: 최대 80 mm\n}}" + BODY
+)
+
+
+def cpu_heights(wikitext):
+    projection = load_projection(infobox_params(wikitext, "Case")["정규화 사양"])
+    return {
+        c["name"]: c["fields"].get("cpu_cooler_max_height", {}).get("value")
+        for c in projection["configurations"]
+    }
+
+
+def write_terra(wiki):
+    """First configuration as written (B) has a disputed CPU height."""
+    first_listed = dict(
+        field="configurations[0].cpu_cooler_max_height",
+        source_ids=["u1"],
+        details="선택 사양이 상충",
+        severity="optional",
+    )
+    prepared = prepare(wiki, title="Fractal Design Terra", product=TERRA)
+    checked = validate(prepared, TERRA_TEXT, conflicts=[first_listed])
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    return prepared, checked
+
+
+def test_indexed_configuration_conflicts_follow_the_written_order(wiki):
+    assert cpu_heights(write_terra(wiki)[1]["wikitext"]) == {"B": None, "A": 70}
+
+
+def test_a_later_edit_keeps_the_disputed_configuration(wiki):
+    prepared, checked = write_terra(wiki)
+    title = prepared["page_title"]
+    wiki.pages[title] = PageSnapshot(title, True, 101, "t", checked["wikitext"], "u", 42, 0)
+    edited = checked["wikitext"].replace("길이 300 mm", "길이 305 mm")
+    later = validate(prepare(wiki, title="Fractal Design Terra", product=TERRA, run="edit"), edited)
+    assert later["ready"], later["errors"] + later["questions"]
+    assert cpu_heights(later["wikitext"]) == {"B": None, "A": 70}
+
+
+def test_a_layout_that_would_join_comment_markers_is_not_applied(wiki):
+    params = [("비고", "end -->"), *with_param("공정", "Intel 7 <!-- draft")[:-2]]
+    checked = written(wiki, page(params))
+    names = [str(p.name).strip() for p in find_template(checked["wikitext"], "CPU").params]
+    assert names == [n for n, _ in params] + ["정규화 사양"]
+
+
+def test_configuration_parameters_keep_their_written_order(wiki):
+    names = [
+        str(p.name).strip() for p in find_template(write_terra(wiki)[1]["wikitext"], "Case").params
+    ]
+    assert names.index("GPU 크기") < names.index("CPU 높이")
+    assert names[:2] == ["이름", "제조사"] and names[-1] == "정규화 사양"
+
+
+def test_revalidating_with_the_original_conflict_keeps_the_same_configuration_disputed(wiki):
+    prepared, checked = write_terra(wiki)
+    first_listed = dict(
+        field="configurations[0].cpu_cooler_max_height",
+        source_ids=["u1"],
+        details="선택 사양이 상충",
+        severity="optional",
+    )
+    again = validate(prepared, checked["wikitext"], conflicts=[first_listed])
+    assert again["ready"], again["errors"] + again["questions"]
+    assert cpu_heights(again["wikitext"]) == {"B": None, "A": 70}
+
+
+def test_a_name_starting_with_a_hash_survives_revalidation(wiki):
+    once = written(wiki, page([*PARAMS, ("# of ports", "4")]))
+    assert "\n|# of ports=4\n" in once["wikitext"]
+    assert written(wiki, once["wikitext"])["wikitext"] == once["wikitext"]

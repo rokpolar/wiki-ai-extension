@@ -49,7 +49,7 @@ def register_tools(mcp):
         base_revision_id: int,
         reason: str,
         dry_run: bool = True,
-        delete_files: bool = False,
+        delete_file_ids: list[int] | None = None,
     ) -> dict:
         """Delete one explicitly user-selected main-namespace page, not its links.
 
@@ -60,10 +60,13 @@ def register_tools(mcp):
         protection, OAuth wiki:write and the connected MediaWiki user's delete right.
         A redirect is deleted by its own ID, never by following its destination.
         A review page (제품/후기/...) can be deleted only by the account that created it.
-        For a review, the dry run lists its photos in files. If any is deletable, ask the
-        user whether to delete those photos together with the page, and pass
-        delete_files=true only if they say yes. Photos uploaded by someone else or used on
-        another page are never deleted. file_deletions reports each photo after the page.
+        For a review (제품/후기/작성자), the dry run lists its photos in files, each with
+        deletable and, if not, a reason. If any is deletable, ask the user whether to delete
+        those photos together with the page. Only if they agree, pass the file_page_id of
+        each photo they agreed to as delete_file_ids with dry_run=false; otherwise omit it
+        and only the page is deleted. Photos uploaded by someone else, used or linked on
+        another page, or unclear are never deleted. file_deletions reports each photo after
+        the page: deleted true, false with a reason, or null when the outcome is unknown.
         Refusals return ok=false with error_code and message.
         Apart from those review photos, no files, talk pages, subpages, Product IDs, local
         Records, Drafts, Work
@@ -85,7 +88,7 @@ def register_tools(mcp):
                 wiki_cookies=session.wiki_cookies,
                 wiki_username=session.username,
                 dry_run=dry_run,
-                delete_files=delete_files,
+                delete_file_ids=delete_file_ids,
             )
         except _REFUSED as exc:
             return refusal(exc)

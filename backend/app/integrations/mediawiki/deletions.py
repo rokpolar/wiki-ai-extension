@@ -64,58 +64,105 @@ def _creator(api: WikiApi, page_id: int) -> str:
     return str(revision.get("user") or "")
 
 
+def _review_with_author(title: str) -> bool:
+    """`제품/후기/<작성자>`: a review with an author part. The bare `제품/후기` index is a
+    review title for edit protection but never takes photos with it."""
+    parts = str(title).replace("_", " ").split("/")
+    return any(
+        part == "후기" and index + 1 < len(parts) for index, part in enumerate(parts) if index
+    )
+
+
+def _query_all(api: WikiApi, limit_pages: int = 20, **params) -> list[dict] | None:
+    """Every page entry of a query, following continuation; None if it did not finish."""
+    pages: list[dict] = []
+    extra: dict = {}
+    for _ in range(limit_pages):
+        payload = api.get(action="query", **params, **extra)
+        pages += payload.get("query", {}).get("pages", [])
+        extra = payload.get("continue") or {}
+        if not extra:
+            return pages
+    return None
+
+
+def _jobs_pending(api: WikiApi) -> bool:
+    """Link tables may lag while the job queue is not empty, so usage could be missing."""
+    stats = api.get(action="query", meta="siteinfo", siprop="statistics")
+    return int(stats.get("query", {}).get("statistics", {}).get("jobs") or 0) > 0
+
+
 def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> dict:
-    """Whether a file on a review may go with it: a local file every version of which this
-    account uploaded, and that no other page uses. Anything unclear keeps the file.
+    """Whether a photo on a review may go with it. Anything unclear keeps the file:
+    it must be a local, non-redirect file whose every version this account uploaded, that
+    no other page embeds or links to, with no redirect pointing at it, read in full.
     """
-    page = _single_page(
-        api.get(
+    status = {"file": file_title, "deletable": False}
+    try:
+        payload = api.get(
             action="query",
             titles=file_title,
-            prop="imageinfo|fileusage",
+            prop="info|imageinfo|fileusage|linkshere|redirects",
             iiprop="user",
             iilimit="max",
             fulimit="max",
+            lhlimit="max",
+            rdlimit="max",
         )
-    )
-    status = {"file": page.get("title") or file_title, "deletable": False}
+    except WikiApiError:
+        return {**status, "reason": "lookup_failed"}
+    pages = payload.get("query", {}).get("pages", [])
+    page = pages[0] if len(pages) == 1 else {}
+    status["file"] = page.get("title") or file_title
+    if "continue" in payload:
+        return {**status, "reason": "incomplete_file_data"}
     versions = page.get("imageinfo") or []
     if page.get("missing") is True or page.get("imagerepository") != "local" or not versions:
         return {**status, "reason": "not_a_local_file"}
+    if "redirect" in page or page.get("redirects"):
+        return {**status, "reason": "file_redirect"}
     if any(v.get("userhidden") or v.get("user") != username for v in versions):
         return {**status, "reason": "uploaded_by_someone_else"}
-    if "continue" in page or any(u.get("pageid") != page_id for u in page.get("fileusage", [])):
-        others = [u.get("title") for u in page.get("fileusage", []) if u.get("pageid") != page_id]
-        return {**status, "reason": "used_elsewhere", "used_by": others}
+    others = [
+        use.get("title")
+        for use in page.get("fileusage", []) + page.get("linkshere", [])
+        if use.get("pageid") != page_id
+    ]
+    if others:
+        return {**status, "reason": "used_elsewhere", "used_by": sorted(set(others))}
     return {**status, "deletable": True, "file_page_id": page.get("pageid")}
 
 
 def _review_files(api: WikiApi, page_id: int, username: str) -> list[dict]:
-    """The files a review shows, read before deletion removes its file links."""
-    page = _single_page(api.get(action="query", pageids=page_id, prop="images", imlimit="max"))
-    return [
-        _file_status(api, image["title"], page_id, username)
-        for image in page.get("images", [])
-        if image.get("title")
+    """The photos a review shows, read in full before deletion removes its file links."""
+    pages = _query_all(api, pageids=page_id, prop="images", imlimit="max")
+    if pages is None:
+        return [{"file": "", "deletable": False, "reason": "incomplete_file_list"}]
+    titles = [
+        image["title"] for page in pages for image in page.get("images", []) if image.get("title")
     ]
+    if titles and _jobs_pending(api):
+        return [
+            {"file": title, "deletable": False, "reason": "links_may_be_stale"} for title in titles
+        ]
+    return [_file_status(api, title, page_id, username) for title in titles]
 
 
 def _delete_files(
-    api: WikiApi, files: list[dict], *, reason: str, token, username: str
+    api: WikiApi, approved: list[dict], *, reason: str, token, username: str
 ) -> list[dict]:
-    """Delete the review's eligible files after the page itself is gone, one at a time,
-    rechecking each first; a failure on one keeps the rest going and is reported.
+    """Delete the approved photos after the page is gone, one at a time. Each is rechecked
+    right before its delete request and may only drop out, never be added. MediaWiki has
+    no conditional delete, so a reupload in the moment between the recheck and the request
+    cannot be excluded; the recheck keeps that window as short as possible.
     """
     reports = []
-    for status in files:
-        if not status["deletable"]:
-            reports.append({**status, "deleted": False})
+    for status in approved:
+        current = _file_status(api, status["file"], -1, username)
+        if not current["deletable"] or current.get("file_page_id") != status["file_page_id"]:
+            reports.append({**current, "deleted": False})
             continue
         try:
-            current = _file_status(api, status["file"], -1, username)
-            if not current["deletable"] or current.get("file_page_id") != status["file_page_id"]:
-                reports.append({**current, "deleted": False})
-                continue
             response = api.post(
                 action="delete",
                 pageid=status["file_page_id"],
@@ -124,26 +171,26 @@ def _delete_files(
                 watchlist="nochange",
                 **{"assert": "user", "assertuser": username},
             )
-            deletion = response.get("delete") or {}
-            deleted = isinstance(deletion.get("logid"), int) and deletion["logid"] > 0
+        except WikiApiError as exc:
+            if exc.code in _PERMISSION_ERRORS | _REJECTIONS:
+                reports.append({"file": status["file"], "deleted": False, "reason": exc.code})
+            else:
+                reports.append(
+                    {"file": status["file"], "deleted": None, "reason": "delete_outcome_unknown"}
+                )
+            continue
+        deletion = response.get("delete") or {}
+        if deletion.get("scheduled"):
+            reports.append({"file": status["file"], "deleted": None, "reason": "delete_scheduled"})
+        elif (
+            deletion.get("title") == status["file"]
+            and isinstance(deletion.get("logid"), int)
+            and deletion["logid"] > 0
+        ):
+            reports.append({"file": status["file"], "deleted": True, "log_id": deletion["logid"]})
+        else:
             reports.append(
-                {
-                    "file": status["file"],
-                    "deleted": deleted,
-                    **(
-                        {"log_id": deletion["logid"]}
-                        if deleted
-                        else {"reason": "delete_unconfirmed"}
-                    ),
-                }
-            )
-        except (WikiApiError, ValueError) as exc:
-            reports.append(
-                {
-                    "file": status["file"],
-                    "deleted": False,
-                    "reason": getattr(exc, "code", "") or "delete_failed",
-                }
+                {"file": status["file"], "deleted": None, "reason": "delete_outcome_unknown"}
             )
     return reports
 
@@ -157,13 +204,14 @@ def delete_page(
     wiki_cookies: dict,
     wiki_username: str,
     dry_run: bool = True,
-    delete_files: bool = False,
+    delete_file_ids: list[int] | None = None,
 ) -> dict:
     """Check first; delete once by page ID; verify both title and ID are missing.
 
     action=delete has no atomic baserevid check. Never retry uncertain outcomes.
-    For a review page the result lists its files; with delete_files the eligible ones
-    (uploaded only by this account, used nowhere else) are deleted after the page.
+    A review's dry run lists its photos. delete_file_ids names the photos the user agreed
+    to delete with it (file page IDs from that dry run); only those, and only while still
+    eligible, are deleted after the page.
     """
     title = page_title.strip()
     if not title or any(ord(char) < 32 or char in "|#" for char in title):
@@ -200,10 +248,29 @@ def delete_page(
         # A review may be deleted only by the account that created it; a hidden creator
         # counts as someone else.
         raise ReviewPageError("review_page_not_own")
-    if delete_files and not review:
-        raise ValueError("delete_files는 후기 문서를 지울 때만 쓸 수 있습니다.")
-    # Read before deleting: the page's file links disappear with it.
-    files = _review_files(api, expected_page_id, wiki_username) if review else None
+    wanted = sorted(set(delete_file_ids or []))
+    with_photos = review and _review_with_author(title)
+    if wanted and (dry_run or not with_photos):
+        raise ValueError(
+            "delete_file_ids는 작성자가 있는 후기 문서를 실제로 지울 때, 미리 확인에서 받은 "
+            "사진 ID로만 쓸 수 있습니다."
+        )
+    # Read before deleting: the page's file links disappear with it. A page-only delete
+    # skips the scan so a slow photo lookup cannot block it.
+    files = (
+        _review_files(api, expected_page_id, wiki_username)
+        if with_photos and (dry_run or wanted)
+        else None
+    )
+    approved = []
+    if wanted:
+        eligible = {f.get("file_page_id"): f for f in files or [] if f["deletable"]}
+        missing = [file_id for file_id in wanted if file_id not in eligible]
+        if missing:
+            raise ValueError(
+                f"사진 {missing}은(는) 지금 함께 지울 수 없습니다. 미리 확인을 다시 하세요."
+            )
+        approved = [eligible[file_id] for file_id in wanted]
     result = {
         "dry_run": dry_run,
         "ready": True,
@@ -214,7 +281,7 @@ def delete_page(
         "base_revision_id": base_revision_id,
         "content_sha256": sha256_text(content),
         "is_redirect": "redirect" in before,
-        **({"files": files} if files is not None else {}),
+        **({"files": files} if files is not None and dry_run else {}),
     }
     if dry_run:
         return {**result, "status": "ready"}
@@ -271,8 +338,8 @@ def delete_page(
         "status": "deleted",
         "log_id": deletion["logid"],
     }
-    if delete_files and files:
+    if approved:
         done["file_deletions"] = _delete_files(
-            api, files, reason=reason.strip(), token=token, username=wiki_username
+            api, approved, reason=reason.strip(), token=token, username=wiki_username
         )
     return done

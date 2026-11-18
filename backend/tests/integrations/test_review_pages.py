@@ -7,7 +7,7 @@ import pytest
 from app.core.titles import has_review_list, is_review_title
 from app.documents import pipeline
 from app.integrations.mediawiki import deletions, moves, revisions
-from app.integrations.mediawiki.errors import ReviewPageError
+from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server.main import mcp
 from app.mcp_server.tools import direct as direct_tools
@@ -155,14 +155,20 @@ def test_move_refuses_review_source_or_target(no_wiki, source, target, dry_run):
 class ReviewDeleteApi:
     """The review page REVIEW (id 10, revision 70) created by `creator`, showing `files`.
 
-    files maps a file title to (page id, uploaders of every version, ids of pages using it).
-    Deleting the review removes its own file links, as MediaWiki does.
+    files maps a file title to a dict: id, uploaders (every version), used_by and linked_by
+    (page ids), redirect, more (a continued response), broken (lookup error). Deleting the
+    review removes its own file links, as MediaWiki does.
     """
 
-    def __init__(self, creator, files=None):
+    def __init__(self, creator, files=None, jobs=0, image_pages=1):
         self.creator = creator
-        self.files = dict(files or {})
+        self.files = {name: dict(spec) for name, spec in (files or {}).items()}
+        self.jobs = jobs
+        self.image_pages = image_pages
         self.posts = []
+        self.file_reads = 0
+        self.post_error = None
+        self.post_response = None
 
     def userinfo(self, *props):
         return {"id": 3, "name": "alice", "rights": ["read", "delete"]}
@@ -173,7 +179,49 @@ class ReviewDeleteApi:
     def _review_gone(self):
         return any(post["pageid"] == 10 for post in self.posts)
 
+    def _images(self, params):
+        names = [] if self._review_gone() else list(self.files)
+        page_no = int(params.get("imcontinue", 0))
+        chunk = names[page_no :: self.image_pages]
+        payload = {"query": {"pages": [{"pageid": 10, "images": [{"title": n} for n in chunk]}]}}
+        if page_no + 1 < self.image_pages:
+            payload["continue"] = {"imcontinue": str(page_no + 1), "continue": "||"}
+        return payload
+
+    def _file(self, name):
+        self.file_reads += 1
+        spec = self.files.get(name)
+        if spec is None:
+            return {"query": {"pages": [{"title": name, "ns": 6, "missing": True}]}}
+        if spec.get("broken"):
+            raise WikiApiError("timeout", code="http_timeout", transient=True)
+        gone = self._review_gone()
+
+        def uses(ids):
+            return [{"pageid": i, "title": f"page {i}"} for i in ids if not (i == 10 and gone)]
+
+        page = {
+            "title": name,
+            "ns": 6,
+            "pageid": spec["id"],
+            "imagerepository": "local",
+            "imageinfo": [
+                {"user": "alice", "userhidden": True} if u == "hidden-alice" else {"user": u}
+                for u in spec["uploaders"]
+            ],
+            "fileusage": uses(spec.get("used_by", [10])),
+            "linkshere": uses(spec.get("linked_by", [])),
+        }
+        if spec.get("redirect"):
+            page["redirect"] = True
+        payload = {"query": {"pages": [page]}}
+        if spec.get("more"):
+            payload["continue"] = {"iistart": "x", "continue": "||"}
+        return payload
+
     def get(self, **params):
+        if params.get("meta") == "siteinfo":
+            return {"query": {"statistics": {"jobs": self.jobs}}}
         if params.get("rvdir") == "newer":
             if self.creator == "hidden-alice":
                 revision = {"user": "alice", "userhidden": True}
@@ -181,31 +229,13 @@ class ReviewDeleteApi:
                 revision = {} if self.creator is None else {"user": self.creator}
             return {"query": {"pages": [{"pageid": 10, "revisions": [revision]}]}}
         if params.get("prop") == "images":
-            images = [] if self._review_gone() else [{"title": name} for name in self.files]
-            return {"query": {"pages": [{"pageid": 10, "images": images}]}}
+            return self._images(params)
         if str(params.get("titles", "")).startswith("파일:"):
-            name = params["titles"]
-            if name not in self.files:
-                return {"query": {"pages": [{"title": name, "ns": 6, "missing": True}]}}
-            page_id, uploaders, usage = self.files[name]
-            using = [u for u in usage if not (u == 10 and self._review_gone())]
-            versions = [
-                {"user": "alice", "userhidden": True} if u == "hidden-alice" else {"user": u}
-                for u in uploaders
-            ]
-            page = {
-                "title": name,
-                "ns": 6,
-                "pageid": page_id,
-                "imagerepository": "local",
-                "imageinfo": versions,
-                "fileusage": [{"pageid": u, "title": f"page {u}"} for u in using],
-            }
-            return {"query": {"pages": [page]}}
+            return self._file(params["titles"])
         if self._review_gone():
             return {"query": {"pages": [{"title": REVIEW, "ns": 0, "pageid": 10, "missing": True}]}}
         page = {
-            "title": REVIEW,
+            "title": str(params.get("titles", REVIEW)).replace("_", " "),
             "ns": 0,
             "pageid": 10,
             "revisions": [{"revid": 70, "slots": {"main": {"content": "후기"}}}],
@@ -216,23 +246,27 @@ class ReviewDeleteApi:
         self.posts.append(params)
         if params["pageid"] == 10:
             return {"delete": {"title": REVIEW, "logid": 9}}
-        for name, (page_id, _, _) in list(self.files.items()):
-            if page_id == params["pageid"]:
+        if self.post_error:
+            raise self.post_error
+        if self.post_response is not None:
+            return self.post_response
+        for name, spec in list(self.files.items()):
+            if spec["id"] == params["pageid"]:
                 del self.files[name]
-                return {"delete": {"title": name, "logid": 100 + page_id}}
+                return {"delete": {"title": name, "logid": 100 + spec["id"]}}
         raise AssertionError(params)
 
 
-def _delete_review(monkeypatch, creator, dry_run, files=None, delete_files=False):
-    api = ReviewDeleteApi(creator, files)
+def _delete_review(monkeypatch, creator, dry_run, files=None, ids=None, title=None, **fake):
+    api = ReviewDeleteApi(creator, files, **fake)
     monkeypatch.setattr(deletions, "WikiApi", lambda **kwargs: api)
     call = lambda: deletions.delete_page(  # noqa: E731
-        REVIEW.replace(" ", "_"),
+        (title or REVIEW).replace(" ", "_"),
         expected_page_id=10,
         base_revision_id=70,
         reason="작성자 요청",
         dry_run=dry_run,
-        delete_files=delete_files,
+        delete_file_ids=ids,
         **WIKI,
     )
     return api, call
@@ -396,74 +430,128 @@ def test_an_expired_session_is_a_readable_refusal(monkeypatch):
 
 
 FILES = {
-    "파일:Mine.jpg": (21, ["alice"], [10]),
-    "파일:Shared.jpg": (22, ["alice"], [10, 30]),
-    "파일:Bobs.jpg": (23, ["bob"], [10]),
-    "파일:Edited.jpg": (24, ["bob", "alice"], [10]),
-    "파일:Hidden.jpg": (25, ["hidden-alice"], [10]),
+    "파일:Mine.jpg": {"id": 21, "uploaders": ["alice"]},
+    "파일:Shared.jpg": {"id": 22, "uploaders": ["alice"], "used_by": [10, 30]},
+    "파일:Linked.jpg": {"id": 23, "uploaders": ["alice"], "linked_by": [31]},
+    "파일:Bobs.jpg": {"id": 24, "uploaders": ["bob"]},
+    "파일:Reuploaded.jpg": {"id": 25, "uploaders": ["alice", "bob"]},
+    "파일:Hidden.jpg": {"id": 26, "uploaders": ["hidden-alice"]},
+    "파일:Alias.jpg": {"id": 27, "uploaders": ["alice"], "redirect": True},
+    "파일:Long.jpg": {"id": 28, "uploaders": ["alice"], "more": True},
+    "파일:Broken.jpg": {"id": 29, "uploaders": ["alice"], "broken": True},
 }
 
 
-def test_the_dry_run_lists_review_photos_and_which_can_go(monkeypatch):
+def _reasons(result):
+    return {f["file"]: f.get("reason", "deletable") for f in result["files"]}
+
+
+def test_the_dry_run_lists_every_photo_and_keeps_anything_unclear(monkeypatch):
     api, call = _delete_review(monkeypatch, "alice", dry_run=True, files=FILES)
-    files = {f["file"]: f for f in call()["files"]}
-    assert files["파일:Mine.jpg"]["deletable"] is True
-    assert files["파일:Shared.jpg"]["reason"] == "used_elsewhere"
-    assert files["파일:Shared.jpg"]["used_by"] == ["page 30"]
-    for name in ("파일:Bobs.jpg", "파일:Edited.jpg", "파일:Hidden.jpg"):
-        assert files[name]["reason"] == "uploaded_by_someone_else"
+    assert _reasons(call()) == {
+        "파일:Mine.jpg": "deletable",
+        "파일:Shared.jpg": "used_elsewhere",
+        "파일:Linked.jpg": "used_elsewhere",
+        "파일:Bobs.jpg": "uploaded_by_someone_else",
+        "파일:Reuploaded.jpg": "uploaded_by_someone_else",
+        "파일:Hidden.jpg": "uploaded_by_someone_else",
+        "파일:Alias.jpg": "file_redirect",
+        "파일:Long.jpg": "incomplete_file_data",
+        "파일:Broken.jpg": "lookup_failed",
+    }
     assert not api.posts
 
 
-def test_photos_stay_unless_the_user_agreed(monkeypatch):
+def test_the_photo_list_follows_continuation(monkeypatch):
+    files = {f"파일:P{i}.jpg": {"id": 40 + i, "uploaders": ["alice"]} for i in range(3)}
+    _, call = _delete_review(monkeypatch, "alice", dry_run=True, files=files, image_pages=3)
+    assert sorted(_reasons(call())) == sorted(files)
+
+
+def test_pending_wiki_jobs_keep_every_photo(monkeypatch):
+    _, call = _delete_review(monkeypatch, "alice", dry_run=True, files=FILES, jobs=2)
+    assert set(_reasons(call()).values()) == {"links_may_be_stale"}
+
+
+def test_the_bare_review_index_takes_no_photos(monkeypatch):
+    _, call = _delete_review(
+        monkeypatch, "alice", dry_run=True, files=FILES, title=f"{PRODUCT}/후기"
+    )
+    assert "files" not in call()
+
+
+def test_a_page_only_delete_does_not_read_or_touch_photos(monkeypatch):
     api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES)
     result = call()
-    assert result["deleted"] and "file_deletions" not in result
+    assert result["deleted"] and "file_deletions" not in result and "files" not in result
     assert [post["pageid"] for post in api.posts] == [10]
-    assert "파일:Mine.jpg" in api.files
+    assert api.file_reads == 0 and "파일:Mine.jpg" in api.files
 
 
-def test_agreed_photos_go_after_the_page_and_others_stay(monkeypatch):
-    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, delete_files=True)
+def test_only_the_approved_photos_go_after_the_page(monkeypatch):
+    files = {**FILES, "파일:Later.jpg": {"id": 30, "uploaders": ["alice"]}}
+    # Later.jpg is eligible too, but the user approved only Mine.jpg.
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=files, ids=[21])
     result = call()
     assert [post["pageid"] for post in api.posts] == [10, 21]
     assert all(post["assertuser"] == "alice" for post in api.posts)
-    reports = {r["file"]: r for r in result["file_deletions"]}
-    assert reports["파일:Mine.jpg"] == {"file": "파일:Mine.jpg", "deleted": True, "log_id": 121}
-    assert not reports["파일:Shared.jpg"]["deleted"]
-    assert not reports["파일:Bobs.jpg"]["deleted"]
-    assert set(api.files) == set(FILES) - {"파일:Mine.jpg"}
+    assert result["file_deletions"] == [{"file": "파일:Mine.jpg", "deleted": True, "log_id": 121}]
+    assert "파일:Later.jpg" in api.files
 
 
-def test_a_photo_that_gains_another_user_before_deletion_is_kept(monkeypatch):
-    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, delete_files=True)
+def test_an_approved_photo_that_is_no_longer_eligible_stops_everything(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21, 22])
+    with pytest.raises(ValueError, match="22"):
+        call()
+    assert not api.posts
+
+
+@pytest.mark.parametrize("title,dry_run", [(None, True), (f"{PRODUCT}/후기", False)])
+def test_photo_ids_need_a_real_delete_of_a_review_with_an_author(monkeypatch, title, dry_run):
+    api, call = _delete_review(
+        monkeypatch, "alice", dry_run=dry_run, files=FILES, ids=[21], title=title
+    )
+    with pytest.raises(ValueError, match="delete_file_ids"):
+        call()
+    assert not api.posts
+
+
+def test_a_photo_used_elsewhere_by_delete_time_is_kept(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
     original_post = api.post
 
     def post(**params):
         result = original_post(**params)
         if params["pageid"] == 10:
-            api.files["파일:Mine.jpg"] = (21, ["alice"], [10, 40])  # used elsewhere meanwhile
+            api.files["파일:Mine.jpg"]["used_by"] = [10, 40]
         return result
 
     api.post = post
-    reports = {r["file"]: r for r in call()["file_deletions"]}
-    assert reports["파일:Mine.jpg"]["deleted"] is False
-    assert reports["파일:Mine.jpg"]["reason"] == "used_elsewhere"
+    [report] = call()["file_deletions"]
+    assert report["deleted"] is False and report["reason"] == "used_elsewhere"
     assert "파일:Mine.jpg" in api.files
 
 
-def test_delete_files_is_refused_for_a_page_that_is_not_a_review(monkeypatch):
-    from tests.integrations.test_page_deletions import FakeApi
-
-    fake = FakeApi()
-    monkeypatch.setattr(deletions, "WikiApi", lambda **kwargs: fake)
-    with pytest.raises(ValueError, match="후기 문서"):
-        deletions.delete_page(
-            "삭제 검토 문서",
-            expected_page_id=10,
-            base_revision_id=70,
-            reason="r",
-            delete_files=True,
-            **WIKI,
-        )
-    assert not fake.posts
+@pytest.mark.parametrize(
+    "setup,reason",
+    [
+        (
+            {"post_error": WikiApiError("timeout", code="http_timeout", transient=True)},
+            "delete_outcome_unknown",
+        ),
+        (
+            {"post_response": {"delete": {"title": "파일:Mine.jpg", "scheduled": True}}},
+            "delete_scheduled",
+        ),
+        (
+            {"post_response": {"delete": {"title": "파일:Other.jpg", "logid": 5}}},
+            "delete_outcome_unknown",
+        ),
+    ],
+)
+def test_an_uncertain_photo_delete_is_reported_as_unknown(monkeypatch, setup, reason):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    for key, value in setup.items():
+        setattr(api, key, value)
+    [report] = call()["file_deletions"]
+    assert report == {"file": "파일:Mine.jpg", "deleted": None, "reason": reason}

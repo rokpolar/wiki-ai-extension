@@ -644,3 +644,21 @@ def test_identical_warning_does_not_ignore_additional_restriction(monkeypatch):
             wiki_cookies={"s": "x"},
             wiki_username="alice",
         )
+
+
+def test_a_wiki_error_after_the_photo_save_is_not_a_safe_refusal(monkeypatch):
+    from app.integrations.mediawiki.errors import WikiApiError
+    from app.mcp_server.tools import direct as direct_tools
+
+    _stub_tool_auth(monkeypatch)
+    saved = []
+
+    def save_then_fail(**kwargs):
+        saved.append(kwargs["page_title"])
+        raise WikiApiError("read timed out", transient=True)
+
+    monkeypatch.setattr(direct_tools.direct_creation, "update_image_only", save_then_fail)
+    result = tool_definition(mcp, "set_representative_image").fn("T1", 1, "Verified.png", "Case")
+    assert saved == ["T1"]
+    assert result["ok"] is False and result["error_code"] == "outcome_unknown"
+    assert "get_wiki_page" in result["message"] and result["transient"] is True

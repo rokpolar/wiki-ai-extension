@@ -269,10 +269,12 @@ def test_registered_scope_annotation_and_existing_local_history_preserved(api, m
     assert asyncio.run(tool.fn(**kwargs, dry_run=False))["deleted"]
     assert db.read_bytes() == before
     patch_tool_dependency(monkeypatch, "get_access_token", lambda: None)
-    with pytest.raises(PermissionError, match="OAuth"):
-        asyncio.run(tool.fn(**kwargs, dry_run=False))
+    refused = asyncio.run(tool.fn(**kwargs, dry_run=False))
+    assert refused["ok"] is False and refused["error_code"] == "permission_denied"
+    assert "OAuth" in refused["message"]
     _stub_tool_auth(monkeypatch)
     tools.get_access_token().scopes[:] = ["wiki:read"]
-    with pytest.raises(PermissionError, match="wiki:write"):
-        asyncio.run(tool.fn(**kwargs, dry_run=False))
+    refused = asyncio.run(tool.fn(**kwargs, dry_run=False))
+    assert refused["ok"] is False and refused["error_code"] == "permission_denied"
+    assert "wiki:write" in refused["message"]
     assert len(api.posts) == 1 and db.read_bytes() == before

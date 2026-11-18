@@ -56,7 +56,12 @@ def _creator(api: WikiApi, page_id: int) -> str:
             rvlimit=1,
         )
     )
-    return str(((page.get("revisions") or [{}])[0]).get("user") or "")
+    revision = (page.get("revisions") or [{}])[0]
+    if revision.get("userhidden"):
+        # Suppressed attribution can still be returned to privileged callers; treat it as
+        # unknown so it never authorizes a deletion.
+        return ""
+    return str(revision.get("user") or "")
 
 
 def delete_page(

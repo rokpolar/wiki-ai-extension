@@ -10,6 +10,7 @@ from app.integrations.mediawiki import deletions, moves, revisions
 from app.integrations.mediawiki.errors import ReviewPageError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server.main import mcp
+from app.mcp_server.tools import direct as direct_tools
 from app.products import search
 from app.products.projection import public_product_document
 from app.publication import engine as publication_engine
@@ -166,7 +167,10 @@ class ReviewDeleteApi:
 
     def get(self, **params):
         if params.get("rvdir") == "newer":
-            revision = {} if self.creator is None else {"user": self.creator}
+            if self.creator == "hidden-alice":
+                revision = {"user": "alice", "userhidden": True}
+            else:
+                revision = {} if self.creator is None else {"user": self.creator}
             return {"query": {"pages": [{"pageid": 10, "revisions": [revision]}]}}
         if self.posts:
             return {"query": {"pages": [{"title": REVIEW, "ns": 0, "pageid": 10, "missing": True}]}}
@@ -198,9 +202,10 @@ def _delete_review(monkeypatch, creator, dry_run):
 
 
 @pytest.mark.parametrize("dry_run", [True, False])
-@pytest.mark.parametrize("creator", ["bob", None])
+@pytest.mark.parametrize("creator", ["bob", None, "hidden-alice"])
 def test_delete_refuses_a_review_someone_else_created(monkeypatch, creator, dry_run):
-    # None is a hidden first-revision user, which counts as someone else.
+    # A missing or suppressed first-revision user counts as someone else, even when the
+    # suppressed name is shown to a privileged caller.
     api, call = _delete_review(monkeypatch, creator, dry_run)
     with pytest.raises(ReviewPageError) as caught:
         call()
@@ -337,3 +342,17 @@ def test_edit_that_keeps_or_never_had_the_review_list_is_saved(monkeypatch):
     old = "{{Case|이름=X}}\n본문\n== 후기 ==\n{{후기 목록}}\n"
     assert _update(monkeypatch, old, "{{Case|이름=X}}\n새 본문\n== 후기 ==\n{{후기 목록}}\n").posts
     assert _update(monkeypatch, "{{Case|이름=X}}\n본문", "{{Case|이름=X}}\n새 본문").posts
+
+
+def test_an_expired_session_is_a_readable_refusal(monkeypatch):
+    def expired():
+        raise PermissionError("OAuth 세션이 만료되었습니다. SFFWiki를 다시 연결하세요.")
+
+    monkeypatch.setattr(direct_tools.context, "_write_session", expired)
+    result = asyncio.run(
+        tool_definition(mcp, "delete_wiki_page").fn(
+            page_title=REVIEW, expected_page_id=10, base_revision_id=70, reason="r"
+        )
+    )
+    assert result["ok"] is False and result["error_code"] == "permission_denied"
+    assert "다시 연결" in result["message"]

@@ -256,10 +256,12 @@ def test_registered_tool_scope_annotations_defaults_and_no_local_db_writes(api, 
     assert result["moved"] and result["verified"]
     assert not Path(settings.PLUGIN_DB_PATH).exists()
     patch_tool_dependency(monkeypatch, "get_access_token", lambda: None)
-    with pytest.raises(PermissionError, match="OAuth"):
-        asyncio.run(tool.fn(**kwargs, dry_run=False))
+    refused = asyncio.run(tool.fn(**kwargs, dry_run=False))
+    assert refused["ok"] is False and refused["error_code"] == "permission_denied"
+    assert "OAuth" in refused["message"]
     _stub_tool_auth(monkeypatch)
     tools.get_access_token().scopes[:] = ["wiki:read"]
-    with pytest.raises(PermissionError, match="wiki:write"):
-        asyncio.run(tool.fn(**kwargs, dry_run=False))
+    refused = asyncio.run(tool.fn(**kwargs, dry_run=False))
+    assert refused["ok"] is False and refused["error_code"] == "permission_denied"
+    assert "wiki:write" in refused["message"]
     assert len(api.posts) == 1

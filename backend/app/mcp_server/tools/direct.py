@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from app.core.async_io import run_sync
+from app.core.errors import ApiError
 from app.documents import direct as direct_creation
 from app.documents import reviews
 from app.integrations.mediawiki.deletions import delete_page
-from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError, WikiPermissionError
+from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError
 from app.integrations.mediawiki.moves import move_page
 from app.mcp_server import context
 
@@ -19,8 +20,11 @@ def refusal(exc: Exception) -> dict:
     """
     if isinstance(exc, ReviewPageError):
         code = exc.code
-    elif isinstance(exc, WikiPermissionError):
+    elif isinstance(exc, PermissionError):
+        # An expired wiki session, a missing write scope or a missing wiki right.
         code = "permission_denied"
+    elif isinstance(exc, ApiError):
+        code = exc.code.lower()  # wiki_unavailable, rate limits
     elif isinstance(exc, ValueError):
         code = "invalid_request"
     else:
@@ -29,11 +33,12 @@ def refusal(exc: Exception) -> dict:
         "ok": False,
         "error_code": code,
         "message": str(exc),
-        "transient": bool(getattr(exc, "transient", False)),
+        "transient": bool(getattr(exc, "transient", False))
+        or (isinstance(exc, ApiError) and exc.status_code >= 429),
     }
 
 
-_REFUSED = (ValueError, WikiApiError, WikiPermissionError)
+_REFUSED = (ValueError, WikiApiError, PermissionError, ApiError)
 
 
 def register_tools(mcp):
@@ -63,8 +68,8 @@ def register_tools(mcp):
         and missing title/page ID. delete_outcome_unknown means inspect the title,
         page ID and deletion log; never retry blindly or report no changes.
         """
-        session = await run_sync(context._write_session)
         try:
+            session = await run_sync(context._write_session)
             return await run_sync(
                 delete_page,
                 page_title,
@@ -102,8 +107,8 @@ def register_tools(mcp):
         confirms success. move_outcome_unknown means inspect both titles, page ID
         and move log; never retry blindly or claim the move failed without writes.
         """
-        session = await run_sync(context._write_session)
         try:
+            session = await run_sync(context._write_session)
             return await run_sync(
                 move_page,
                 page_title,
@@ -179,8 +184,8 @@ def register_tools(mcp):
         the final file reference. For article text use prepare_document,
         validate_document and submit_document. This tool does not upload files.
         """
-        session = context._write_session()
         try:
+            session = context._write_session()
             return direct_creation.update_image_only(
                 session=session,
                 page_title=page_title.strip(),
@@ -190,5 +195,14 @@ def register_tools(mcp):
                 template_name=template_name,
                 snapshot_result=context._snapshot_dict,
             )
-        except _REFUSED as exc:
+        except (ValueError, PermissionError, ApiError) as exc:
             return refusal(exc)
+        except WikiApiError as exc:
+            # The edit is saved before the final reads, so a wiki error here may follow a
+            # successful save; never present it as a refusal that is safe to retry.
+            return {
+                **refusal(exc),
+                "error_code": "outcome_unknown",
+                "message": "저장 결과를 확인하지 못했습니다. 저장됐을 수 있으니 get_wiki_page로 "
+                "다시 읽은 뒤에만 다시 시도하세요.",
+            }

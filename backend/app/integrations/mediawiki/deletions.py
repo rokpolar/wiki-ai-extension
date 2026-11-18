@@ -21,6 +21,11 @@ _PERMISSION_ERRORS = {
 _REJECTIONS = {"missingtitle", "nosuchpageid", "badtoken", "invalidtitle"}
 
 
+def _strict_int(value) -> bool:
+    """An integer from the API, not a bool (JSON false/true would pass isinstance int)."""
+    return type(value) is int
+
+
 def _single_page(payload: dict) -> dict:
     pages = payload.get("query", {}).get("pages", [])
     if not isinstance(pages, list) or len(pages) != 1 or not isinstance(pages[0], dict):
@@ -93,14 +98,16 @@ def _query_all(api: WikiApi, limit_pages: int = 20, **params) -> list[dict] | No
 
 def _jobs_pending(api: WikiApi) -> bool:
     """Link tables may lag while the job queue is not empty, so usage could be missing.
-    An unreadable count counts as pending."""
+    Only an explicit integer zero from a clean response means they are current."""
     try:
         stats = api.get(action="query", meta="siteinfo", siprop="statistics")
     except WikiApiError:
         return True
-    jobs = ((stats.get("query") or {}).get("statistics") or {}).get("jobs")
-    # Only an explicit zero from a clean response means the link tables are current.
-    return bool(stats.get("warnings")) or not isinstance(jobs, int) or jobs != 0
+    query = stats.get("query") if isinstance(stats, dict) else None
+    statistics = query.get("statistics") if isinstance(query, dict) else None
+    jobs = statistics.get("jobs") if isinstance(statistics, dict) else None
+    clean = isinstance(stats, dict) and not stats.get("warnings")
+    return not (clean and _strict_int(jobs) and jobs == 0)
 
 
 def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> dict:
@@ -134,7 +141,8 @@ def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> 
     if "continue" in payload:
         return {**status, "reason": "incomplete_file_data"}
     lists = {
-        key: page.get(key, []) for key in ("imageinfo", "fileusage", "linkshere", "transcludedin")
+        key: page.get(key, [])
+        for key in ("imageinfo", "fileusage", "linkshere", "transcludedin", "redirects")
     }
     if any(
         not isinstance(value, list) or not all(isinstance(item, dict) for item in value)
@@ -144,7 +152,7 @@ def _file_status(api: WikiApi, file_title: str, page_id: int, username: str) -> 
     versions = lists["imageinfo"]
     if page.get("missing") is True or page.get("imagerepository") != "local" or not versions:
         return {**status, "reason": "not_a_local_file"}
-    if "redirect" in page or page.get("redirects"):
+    if "redirect" in page or lists["redirects"]:
         return {**status, "reason": "file_redirect"}
     if any(v.get("userhidden") or v.get("user") != username for v in versions):
         return {**status, "reason": "uploaded_by_someone_else"}
@@ -226,7 +234,7 @@ def _delete_one(api: WikiApi, status: dict, *, reason: str, token, username: str
         return {"file": name, "deleted": None, "reason": "delete_scheduled"}
     if (
         deletion.get("title") == name
-        and isinstance(deletion.get("logid"), int)
+        and _strict_int(deletion.get("logid"))
         and deletion["logid"] > 0
     ):
         return {"file": name, "deleted": True, "log_id": deletion["logid"]}
@@ -362,7 +370,7 @@ def delete_page(
     if not (
         isinstance(deletion, dict)
         and deletion.get("title") == title
-        and isinstance(deletion.get("logid"), int)
+        and _strict_int(deletion.get("logid"))
         and deletion["logid"] > 0
     ):
         return unknown

@@ -678,6 +678,9 @@ def test_jobs_queued_after_the_preview_keep_the_photo(monkeypatch):
     [
         {"query": {"statistics": {}}},
         {"query": {"statistics": {"jobs": "0"}}},
+        {"query": {"statistics": {"jobs": False}}},
+        {"query": {"statistics": "invalid"}},
+        {"query": None},
         {"warnings": {"siteinfo": {"warnings": "x"}}, "query": {"statistics": {"jobs": 0}}},
     ],
 )
@@ -734,3 +737,39 @@ def test_an_unexpected_error_on_one_photo_keeps_the_others_and_the_page_result(m
         {"file": "파일:Mine.jpg", "deleted": None, "reason": "delete_outcome_unknown"},
         {"file": "파일:Second.jpg", "deleted": True, "log_id": 131},
     ]
+
+
+def test_a_malformed_redirect_list_keeps_the_photo(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    original_file = api._file
+
+    def file(name):
+        payload = original_file(name)
+        if api._review_gone():
+            payload["query"]["pages"][0]["redirects"] = None
+        return payload
+
+    api._file = file
+    [report] = call()["file_deletions"]
+    assert report["deleted"] is False and report["reason"] == "lookup_failed"
+    assert "파일:Mine.jpg" in api.files
+
+
+def test_a_boolean_log_id_is_not_a_confirmed_photo_delete(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=False, files=FILES, ids=[21])
+    api.post_response = {"delete": {"title": "파일:Mine.jpg", "logid": True}}
+    [report] = call()["file_deletions"]
+    assert report == {"file": "파일:Mine.jpg", "deleted": None, "reason": "delete_outcome_unknown"}
+
+
+def test_a_malformed_statistics_object_still_gives_a_preview(monkeypatch):
+    api, call = _delete_review(monkeypatch, "alice", dry_run=True, files=FILES)
+    original_get = api.get
+
+    def get(**params):
+        if params.get("meta") == "siteinfo":
+            return {"query": {"statistics": "invalid"}}
+        return original_get(**params)
+
+    api.get = get
+    assert set(_reasons(call()).values()) == {"links_may_be_stale"}

@@ -56,7 +56,10 @@ For a new template, add field definitions in `backend/app/products/schema.py`. T
 | 소켓 | text |  |
 | 칩셋 | text |  |
 | DDR 버전 | enum |  |
+| 메모리 슬롯 | integer | 슬롯 |
+| 최대 메모리 용량 | quantity | GB |
 | 사이즈 | enum |  |
+| 크기 | dimensions (W×D) | mm |
 | 전원부 | text |  |
 | M.2 | list |  |
 | 출시일 | date |  |

@@ -123,14 +123,12 @@
         "memory_slots": {
           "kind": "integer",
           "unit": "슬롯",
-          "param": "@memory_slots",
-          "label": "메모리 슬롯"
+          "param": "메모리 슬롯"
         },
         "memory_max_capacity": {
           "kind": "quantity",
           "unit": "GB",
-          "param": "@memory_max_capacity",
-          "label": "최대 메모리 용량"
+          "param": "최대 메모리 용량"
         },
         "form_factor": {
           "kind": "enum",
@@ -150,8 +148,7 @@
             "D"
           ],
           "unit": "mm",
-          "param": "@dimensions",
-          "label": "크기"
+          "param": "크기"
         },
         "vrm": {
           "kind": "text",

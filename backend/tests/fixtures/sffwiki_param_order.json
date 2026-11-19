@@ -1,5 +1,5 @@
 {
-  "sffwiki_commit": "cc7a8ce271fb421e27858c71cb0b38d4381dc133",
+  "sffwiki_commit": "819cba042b58aa559b85f2dbf81ea4e677b1812a",
   "categories": {
     "case": [
       "이름",
@@ -24,7 +24,10 @@
       "소켓",
       "칩셋",
       "DDR 버전",
+      "메모리 슬롯",
+      "최대 메모리 용량",
       "사이즈",
+      "크기",
       "전원부",
       "M.2",
       "출시일",

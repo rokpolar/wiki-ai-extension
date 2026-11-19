@@ -1,6 +1,6 @@
 {
-  "source_commit": "dad3eb5557dbe294c5c56f92ce236cca545ad58d",
-  "projection_contract_sha256": "d758c4724eea8ac7b6dcbb1466ce3b6f2e11c6cd0fb2cc074a868ed31972e8cc",
+  "source_commit": "443bcbbe0ba378f0ebccf045ae772f051f746720",
+  "projection_contract_sha256": "d81dd2a788ba2e0a3d62d9660eaba3f0a32abf3746176ccfc88e4bb84c2b26b7",
   "record_cases": [
     {
       "record": {

@@ -292,6 +292,9 @@ def test_gpu_board_power_is_not_labelled_chip_tdp():
     assert out["infobox_fields"]["크기"] == "길이 306.8 mm, 2.5슬롯"
 
 
+EDGE_SRC = {**SRC, "applies_to": {"model": "MPG B650I EDGE WIFI", "hardware_revision": None}}
+
+
 def test_motherboard_memory_type_is_separate_from_slots_and_capacity():
     record = {
         "product_id": "mb:msi:b650i-edge",
@@ -303,14 +306,33 @@ def test_motherboard_memory_type_is_separate_from_slots_and_capacity():
             "memory_slots": {"value": 2, "source_ids": ["s1"]},
             "memory_max_capacity": {"value": 96, "unit": "GB", "source_ids": ["s1"]},
         },
-        "sources": [SRC],
+        "sources": [EDGE_SRC],
     }
     out = normalize_record(record)
-    assert out["infobox_fields"]["DDR 버전"] == "DDR5"
-    assert {item["field"] for item in out["unmapped_facts"]} == {
-        "memory_slots",
-        "memory_max_capacity",
+    assert out["ok"], out["errors"]
+    shown = out["infobox_fields"]
+    assert (shown["DDR 버전"], shown["메모리 슬롯"], shown["최대 메모리 용량"]) == (
+        "DDR5",
+        "2 슬롯",
+        "96 GB",
+    )
+    assert not out["unmapped_facts"]
+
+
+def test_motherboard_board_size_is_its_own_row():
+    record = {
+        "product_id": "mb:msi:b650i-edge",
+        "category": "motherboard",
+        "manufacturer": "MSI",
+        "model": "MPG B650I EDGE WIFI",
+        "fields": {
+            "form_factor": {"value": "mini_itx", "source_ids": ["s1"]},
+            "dimensions": {"axes": {"W": 170, "D": 170}, "unit": "mm", "source_ids": ["s1"]},
+        },
+        "sources": [EDGE_SRC],
     }
+    shown = normalize_record(record)["infobox_fields"]
+    assert (shown["사이즈"], shown["크기"]) == ("Mini-ITX", "170 × 170 mm (W×D)")
 
 
 def test_cooler_total_height_is_not_heatsink_height():

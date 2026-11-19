@@ -297,7 +297,7 @@ def parse(spec: dict, text: str) -> dict:
         return result
     if kind == "dimensions":
         match = re.fullmatch(
-            rf"(.+?)\s*{re.escape(spec['unit'])}\s*\(([^()]+)\)",
+            rf"(.+?)\s*{re.escape(spec['unit'])}\s*\(([^()]+)\)(?:\s*\(([^()]*)\))?",
             raw,
         )
         if not match or tuple(part.strip() for part in match.group(2).split("×")) != tuple(
@@ -309,13 +309,17 @@ def parse(spec: dict, text: str) -> dict:
         numbers = [part.strip() for part in re.split(r"\s*[×xX]\s*", match.group(1))]
         if len(numbers) != len(spec["axes"]) or any(not re.fullmatch(_NUMBER, n) for n in numbers):
             raise ValueProblem("각 축의 값이 필요합니다.")
-        return {
+        result = {
             "axes": {
                 axis: float(n) if "." in n else int(n)
                 for axis, n in zip(spec["axes"], numbers, strict=True)
             },
             "unit": spec["unit"],
         }
+        if match.group(3):
+            # The renderer writes a condition after the axes; read it back.
+            result["condition"] = " ".join(match.group(3).split())
+        return result
     if kind == "price":
         match = re.fullmatch(
             rf"({_NUMBER})\s+([A-Z]{{3}})\s+\(([^,]+),\s*([^,)]+)(?:,\s*([^)]+))?\)",

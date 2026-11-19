@@ -7,6 +7,7 @@ from app.documents import candidates
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.infobox import template_params
 from app.products.projection import infobox_projection, load_projection
+from app.products.schema import CATEGORIES
 from app.products.values import parse
 from app.products.wiki_record import read
 from app.wikitext.infobox import find_template, infobox_params
@@ -343,3 +344,134 @@ def test_a_name_starting_with_a_hash_survives_revalidation(wiki):
     once = written(wiki, page([*PARAMS, ("# of ports", "4")]))
     assert "\n|# of ports=4\n" in once["wikitext"]
     assert written(wiki, once["wikitext"])["wikitext"] == once["wikitext"]
+
+
+def test_motherboard_memory_and_size_rows_are_typed_and_laid_out(wiki):
+    edge = dict(category="motherboard", manufacturer="MSI", model="MPG B650I EDGE WIFI")
+    text = (
+        "{{Motherboard\n|크기=170 × 170 mm (W×D)\n|최대 메모리 용량=96GB\n|이름=MSI MPG B650I EDGE WIFI"
+        "\n|메모리 슬롯=2 슬롯\n|DDR 버전=DDR5\n|사이즈=Mini-ITX\n}}" + BODY
+    )
+    prepared = prepare(wiki, title="MSI MPG B650I EDGE WIFI", product=edge)
+    once = validate(prepared, text)
+    assert once["ready"], once["errors"] + once["questions"]
+    box = find_template(once["wikitext"], "Motherboard")
+    names = [str(p.name).strip() for p in box.params]
+    assert names == [
+        "이름",
+        "DDR 버전",
+        "메모리 슬롯",
+        "최대 메모리 용량",
+        "사이즈",
+        "크기",
+        "정규화 사양",
+    ]
+    assert str(box.get("최대 메모리 용량").value).strip() == "96 GB"
+    fields = load_projection(str(box.get("정규화 사양").value))["fields"]
+    assert fields["memory_slots"]["value"] == 2
+    assert fields["memory_max_capacity"]["value"] == 96
+    assert fields["dimensions"]["axes"] == {"W": 170, "D": 170}
+    assert validate(prepared, once["wikitext"])["wikitext"] == once["wikitext"]
+
+
+EDGE = dict(category="motherboard", manufacturer="MSI", model="MPG B650I EDGE WIFI")
+EDGE_TITLE = "MSI MPG B650I EDGE WIFI"
+
+
+def board_page(display, fields, extra=""):
+    """A saved page whose verified projection holds `fields` and shows `display`."""
+    source = {
+        "source_id": "u1",
+        "kind": "user_provided",
+        "checked_at": "2026-11-18",
+        "applies_to": {"model": EDGE["model"]},
+        "locator": "사용자 제공 자료",
+        "evidence": "사용자가 제공한 사양",
+    }
+    projection = infobox_projection(
+        "motherboard", fields, [], display, sources=[source], identity=EDGE
+    )
+    rows = "".join(f"\n|{k}={v}" for k, v in display.items())
+    return "{{Motherboard" + rows + extra + "\n|정규화 사양=" + projection + "\n}}" + BODY
+
+
+def board_fields(wiki, saved, candidate):
+    wiki.pages[EDGE_TITLE] = PageSnapshot(EDGE_TITLE, True, 101, "t", saved, "u", 42, 0)
+    checked = validate(prepare(wiki, title=EDGE_TITLE, product=EDGE, run="board"), candidate)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    box = find_template(checked["wikitext"], "Motherboard")
+    return load_projection(str(box.get("정규화 사양").value))["fields"]
+
+
+DDR5 = {"memory_type": {"value": "DDR5", "source_ids": ["u1"]}}
+SLOTS = {"memory_slots": {"value": 2, "unit": "슬롯", "source_ids": ["u1"]}}
+
+
+def test_an_unrelated_edit_keeps_a_fact_that_had_no_row(wiki):
+    saved = board_page({"이름": EDGE_TITLE, "DDR 버전": "DDR5"}, {**DDR5, **SLOTS})
+    fields = board_fields(wiki, saved, saved.replace("|DDR 버전=DDR5", "|DDR 버전=DDR5\n|소켓=AM5"))
+    assert fields["memory_slots"]["value"] == 2
+    assert fields["socket"]["value"] == "AM5"
+
+
+def test_deleting_a_shown_row_still_removes_its_fact(wiki):
+    shown = {"이름": EDGE_TITLE, "DDR 버전": "DDR5", "메모리 슬롯": "2 슬롯"}
+    saved = board_page(shown, {**DDR5, **SLOTS})
+    fields = board_fields(wiki, saved, saved.replace("\n|메모리 슬롯=2 슬롯", ""))
+    assert "memory_slots" not in fields
+
+
+def test_a_board_size_with_a_condition_reads_back(wiki):
+    text = (
+        "{{Motherboard\n|이름=" + EDGE_TITLE + "\n|DDR 버전=DDR5"
+        "\n|크기=170 × 170 mm (W×D) (PCB only)\n}}" + BODY
+    )
+    prepared = prepare(wiki, title=EDGE_TITLE, product=EDGE, run="size")
+    once = validate(prepared, text)
+    assert once["ready"], once["errors"] + once["questions"]
+    box = find_template(once["wikitext"], "Motherboard")
+    size = load_projection(str(box.get("정규화 사양").value))["fields"]["dimensions"]
+    assert (size["axes"], size["condition"]) == ({"W": 170, "D": 170}, "PCB only")
+    assert validate(prepared, once["wikitext"])["wikitext"] == once["wikitext"]
+
+
+def test_clearing_a_shown_row_removes_its_fact_even_when_layout_is_skipped(wiki):
+    saved = written(wiki, page(PARAMS))["wikitext"]
+    title = prepare(wiki)["page_title"]
+    wiki.pages[title] = PageSnapshot(title, True, 101, "t", saved, "u", 42, 0)
+    candidate = saved.replace("|소켓 규격=LGA1700", "|소켓 규격=").replace("{{CPU", "{{CPU|익명", 1)
+    checked = validate(prepare(wiki, run="clear"), candidate)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    box = find_template(checked["wikitext"], "CPU")
+    assert "socket" not in load_projection(str(box.get("정규화 사양").value))["fields"]
+
+
+def test_a_note_after_the_axes_does_not_skip_the_sfx_axis_check(wiki):
+    psu = dict(category="psu", manufacturer="Maker", model="SFX 600")
+    for size in ("100 × 63 × 125 mm (W×D×H)", "100 × 63 × 125 mm (W×D×H) (enclosure)"):
+        text = (
+            "{{PSU\n|이름=Maker SFX 600\n|제조사=Maker\n|폼팩터=SFX\n|크기=" + size + "\n}}" + BODY
+        )
+        checked = validate(prepare(wiki, title="Maker SFX 600", product=psu, run=size), text)
+        assert "dimension_axis_invalid" in {e["code"] for e in checked["errors"]}, size
+
+
+def test_a_reference_after_the_size_does_not_skip_the_sfx_axis_check(wiki):
+    psu = dict(category="psu", manufacturer="Maker", model="SFX 650")
+    size = "100 × 63 × 125 mm (W×D×H) (enclosure)<ref>Maker manual</ref>"
+    text = "{{PSU\n|이름=Maker SFX 650\n|제조사=Maker\n|폼팩터=SFX\n|크기=" + size + "\n}}" + BODY
+    checked = validate(prepare(wiki, title="Maker SFX 650", product=psu, run="ref"), text)
+    assert "dimension_axis_invalid" in {e["code"] for e in checked["errors"]}
+
+
+def test_the_wiki_reader_keeps_a_board_size_condition():
+    spec = CATEGORIES["motherboard"]["fields"]["dimensions"]
+    parsed = parse(spec, "170 × 170 mm (W×D) (PCB only)")
+    assert (parsed["axes"], parsed["condition"]) == ({"W": 170, "D": 170}, "PCB only")
+
+
+def test_a_nested_reference_in_a_size_is_read_without_error():
+    from app.products.dimensions import axis_problem
+
+    size = "100 × 63 × 125 mm (W×D×H)<ref>Manual<ref name=x/></ref>"
+    assert axis_problem("psu", {"크기": size, "폼팩터": "SFX"})["kind"] == "fixed_axis"

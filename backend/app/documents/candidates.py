@@ -112,7 +112,8 @@ def product_boxes(code):
 
 def _plain(value):
     code = mwparserfromhell.parse(value)
-    for tag in list(code.filter_tags()):
+    # Innermost first, so removing an outer reference never detaches an inner one.
+    for tag in reversed(code.filter_tags()):
         if str(tag.tag).strip().casefold() == "ref":
             code.remove(tag)
     return code.strip_code().strip()

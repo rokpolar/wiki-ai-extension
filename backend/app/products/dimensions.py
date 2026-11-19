@@ -35,7 +35,8 @@ def parse_display(text):
 def _shown(text):
     """The visible text without references, as the fact parser reads it."""
     code = mwparserfromhell.parse(text or "")
-    for tag in code.filter_tags():
+    # Innermost first, so removing an outer reference never detaches an inner one.
+    for tag in reversed(code.filter_tags()):
         if str(tag.tag).strip().casefold() == "ref":
             code.remove(tag)
     return code.strip_code().strip()

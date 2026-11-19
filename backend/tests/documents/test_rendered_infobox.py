@@ -468,3 +468,10 @@ def test_the_wiki_reader_keeps_a_board_size_condition():
     spec = CATEGORIES["motherboard"]["fields"]["dimensions"]
     parsed = parse(spec, "170 × 170 mm (W×D) (PCB only)")
     assert (parsed["axes"], parsed["condition"]) == ({"W": 170, "D": 170}, "PCB only")
+
+
+def test_a_nested_reference_in_a_size_is_read_without_error():
+    from app.products.dimensions import axis_problem
+
+    size = "100 × 63 × 125 mm (W×D×H)<ref>Manual<ref name=x/></ref>"
+    assert axis_problem("psu", {"크기": size, "폼팩터": "SFX"})["kind"] == "fixed_axis"

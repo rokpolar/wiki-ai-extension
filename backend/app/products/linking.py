@@ -72,8 +72,10 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
     issues = []
     box = current_infobox(wikitext, normalized["template"])
     from app.products.infobox import template_params
+    from app.products.projection import PARAMETER
 
-    for key in set(template_params(record["category"])) - {"이름", "제조사", "사진"}:
+    generated = {"이름", "제조사", "사진", PARAMETER, "문서 상태"}
+    for key in set(template_params(record["category"])) - generated:
         if box.get(key) and box[key] != normalized["infobox_fields"].get(key):
             issues.append(
                 {

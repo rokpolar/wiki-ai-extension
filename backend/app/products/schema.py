@@ -184,16 +184,8 @@ CATEGORIES: dict[str, dict] = {
             "socket": text("소켓", major=True),
             "chipset": text("칩셋", major=True),
             "memory_type": enumeration(("DDR4", "DDR5", "LPDDR5", "LPDDR5X"), "DDR 버전"),
-            "memory_slots": {
-                **integer("슬롯", "메모리 슬롯"),
-                "label": "메모리 슬롯",
-                "projection_param": "@memory_slots",
-            },
-            "memory_max_capacity": {
-                **quantity("GB", "최대 메모리 용량"),
-                "label": "최대 메모리 용량",
-                "projection_param": "@memory_max_capacity",
-            },
+            "memory_slots": integer("슬롯", "메모리 슬롯"),
+            "memory_max_capacity": quantity("GB", "최대 메모리 용량"),
             "form_factor": enumeration(
                 ("mini_itx", "mini_dtx", "micro_atx", "atx", "thin_mini_itx"),
                 "사이즈",
@@ -210,8 +202,6 @@ CATEGORIES: dict[str, dict] = {
                 "axes": ("W", "D"),
                 "unit": "mm",
                 "param": "크기",
-                "label": "크기",
-                "projection_param": "@dimensions",
                 "major": True,
             },
             "vrm": text("전원부", major=True),

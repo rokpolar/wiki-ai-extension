@@ -167,7 +167,9 @@ def _fact(text, spec):
             result = {"value": text.removesuffix("년")}
     elif kind == "dimensions":
         axes = spec["axes"]
-        m = re.fullmatch(rf"(.+?)\s*{re.escape(spec['unit'])}\s*\(([^()]+)\)", text)
+        m = re.fullmatch(
+            rf"(.+?)\s*{re.escape(spec['unit'])}\s*\(([^()]+)\)(?:\s*\(([^()]*)\))?", text
+        )
         if not m or tuple(re.split(r"[×xX]", m[2])) != tuple(axes):
             raise ValueError("축을 명시하세요. 예: 100 × 200 × 300 mm (W×D×H)")
         numbers = re.split(r"\s*[×xX]\s*", m[1])
@@ -177,6 +179,7 @@ def _fact(text, spec):
             "axes": {a: float(n) for a, n in zip(axes, numbers, strict=False)},
             "unit": spec["unit"],
         }
+        condition = m[3] or ""
     elif kind == "number_set":
         m = re.fullmatch(rf"(.+?)\s*{re.escape(spec['unit'])}", text)
         values = re.split(r"\s*/\s*", m[1]) if m else []
@@ -649,13 +652,21 @@ def _parse_skus(params, sources, skus, errors):
     return skus
 
 
-def _inherit_baseline(code, category, params, configs, baseline, record, errors, questions):
+def _inherit_baseline(
+    code, category, params, configs, baseline, record, errors, questions, old_params
+):
     """Only inherit typed data from the actual compared wiki revision, never from an
     arbitrary candidate's hidden JSON. Every visible parameter was reparsed before this.
+    A fact whose row neither the compared page nor the candidate shows was stored hidden,
+    so no writer removed it, and it is kept.
     """
     inherited = deepcopy(baseline)
+    shown = {name for name, value in {**old_params, **params}.items() if value}
     visible_paths = {
-        path for target in research_targets(category) for path in target["record_paths"]
+        path
+        for target in research_targets(category)
+        if target["param"] in shown
+        for path in target["record_paths"]
     }
     for key, fact in inherited["fields"].items():
         if "fields." + key not in visible_paths:
@@ -779,7 +790,7 @@ def _plain_names(node):
     return all(plain_markup(p.name) for p in node.params)
 
 
-def _product(code, node, category, identity, sources, conflicts, baseline=None):
+def _product(code, node, category, identity, sources, conflicts, baseline=None, old_params=None):
     errors: list[dict[str, Any]] = []
     questions: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []
@@ -853,7 +864,9 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None):
         record["configurations"] = deepcopy(retained["configurations"])
         record["revisions"] = deepcopy(retained["revisions"])
     if baseline:
-        _inherit_baseline(code, category, params, configs, baseline, record, errors, questions)
+        _inherit_baseline(
+            code, category, params, configs, baseline, record, errors, questions, old_params or {}
+        )
     normalized, e, q, w = _normalized_issues(record)
     errors.extend(e)
     questions.extend(q)
@@ -1239,7 +1252,14 @@ def validate(
             else None
         )
         record, e, q, w = _product(
-            code, node, category, identity, evidence, conflicts or [], baseline
+            code,
+            node,
+            category,
+            identity,
+            evidence,
+            conflicts or [],
+            baseline,
+            params_of(old_boxes[0][0]) if len(old_boxes) == 1 else {},
         )
         errors.extend(e)
         questions.extend(q)

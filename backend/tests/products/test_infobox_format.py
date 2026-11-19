@@ -190,7 +190,11 @@ def test_a_dash_in_a_name_is_not_a_measured_range():
         canonical_param("fan", "팬속도", "600-2000 RPM")
 
 
-def test_a_thousands_separator_does_not_split_a_list_item():
+def test_a_list_comma_that_could_group_thousands_is_left_as_written():
     connectors = "ATX 24핀 ×1, 12V-2x6 (1,000 W 모델) ×1"
-    assert canonical_param("psu", "커넥터", connectors) == connectors
-    assert canonical_param("fan", "팬속도", "1,200 RPM, 2,000 RPM") == "1200 RPM, 2000 RPM"
+    node = mwparserfromhell.parse("{{PSU|커넥터=" + connectors + "}}").filter_templates()[0]
+    assert rewrite_normalizable(node, "psu") == []
+    assert str(node.get("커넥터").value) == connectors
+    with pytest.raises(ValueProblem):
+        canonical_param("fan", "팬속도", "600,800 RPM")
+    assert canonical_param("fan", "팬속도", "600 RPM, 800 RPM") == "600 RPM, 800 RPM"

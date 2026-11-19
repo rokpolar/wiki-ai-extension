@@ -313,6 +313,24 @@ def test_preserve_counts_repeated_headings_and_ignores_heading_comments():
         for s in removed_sections(mwparserfromhell.parse(base), mwparserfromhell.parse(dropped))
     ] == ["호환성"]
 
+    long_v1 = "=== 호환성 ===\n" + "긴 문단이다. 두 문장이다.\n" * 4
+    base = INFOBOX + "== V1 ==\n" + long_v1 + "== V2 ==\n" + version
+    gone = removed_sections(
+        mwparserfromhell.parse(base),
+        mwparserfromhell.parse(INFOBOX + "== V1 ==\n== V2 ==\n" + version),
+    )
+    assert gone == [{"title": "호환성", "lines": 5}]
+    renamed = removed_sections(
+        mwparserfromhell.parse("== {{#if:1|호환성|기타}} ==\n본문"),
+        mwparserfromhell.parse("== {{#if:1|설치|기타}} ==\n본문"),
+    )
+    assert [s["title"] for s in renamed] == ["{{#if:1|호환성|기타}}"]
+    nested = removed_sections(
+        mwparserfromhell.parse("<div>\n== 호환성 ==\n본문\n</div>"),
+        mwparserfromhell.parse("<div>\n본문\n</div>"),
+    )
+    assert [s["title"] for s in nested] == ["호환성"]
+
     commented = INFOBOX + "== 호환성<!-- 메모 --> ==\n짧은 문단이다. 두 문장이다."
     cleaned = INFOBOX + "== 호환성 ==\n짧은 문단이다. 두 문장이다."
     assert validate_draft(cleaned, template_name="Case", mode="edit", base_wikitext=commented)["ok"]

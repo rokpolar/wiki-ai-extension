@@ -155,8 +155,6 @@ def render(spec: dict, value) -> str | None:
 
 
 _NUMBER = r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
-# A comma separates list items unless it groups thousands, as in 1,000 W.
-_LIST_SEPARATOR = re.compile(r"(?<!\d),|,(?!\d{3}(?!\d))")
 _UNIT_ALIAS = {"nit": "cd/m²", "nits": "cd/m²"}
 
 
@@ -350,8 +348,7 @@ def parse(spec: dict, text: str) -> dict:
         render(spec, result)
         return result
     if kind == "list":
-        parts = _LIST_SEPARATOR.split(raw)
-        items = [parse(spec["item"], part.strip()) for part in parts if part.strip()]
+        items = [parse(spec["item"], part.strip()) for part in raw.split(",") if part.strip()]
         return {"items": items}
     raise ValueProblem(f"이 자료형은 표시 문자열에서 자동 정규화하지 않습니다: {kind}")
 

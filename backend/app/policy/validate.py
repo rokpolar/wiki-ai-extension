@@ -8,6 +8,7 @@ import re
 from collections import Counter
 
 import mwparserfromhell
+from mwparserfromhell.nodes import Comment
 
 from app.core.errors import issue as _issue
 from app.core.hashing import spaced_digest
@@ -84,20 +85,41 @@ def removed_sections(before, after) -> list[dict]:
     """
 
     def sections(parsed):
+        bodies = {}
+        for section in parsed.get_sections(include_lead=False, flat=True):
+            headings = section.filter_headings(recursive=False)
+            if headings:
+                bodies[id(headings[0])] = str(section).strip()
+        # Every heading node, including one nested in a tag, titled as written minus comments.
         return [
-            (headings[0].title.strip_code().strip(), len(str(section).strip().splitlines()))
-            for section in parsed.get_sections(include_lead=False, flat=True)
-            if (headings := section.filter_headings())
+            (
+                " ".join(
+                    "".join(
+                        str(n) for n in heading.title.nodes if not isinstance(n, Comment)
+                    ).split()
+                ),
+                bodies.get(id(heading), str(heading).strip()),
+            )
+            for heading in parsed.filter_headings()
         ]
 
-    # Count occurrences: a page may repeat a heading, such as one per version.
-    kept = Counter(title for title, _ in sections(after))
-    removed = []
-    for title, lines in sections(before):
-        if kept[title]:
-            kept[title] -= 1
+    # A page may repeat a heading, such as one per version: match unchanged sections
+    # first, then the rest by title, so a removal reports the section that went.
+    old, new = sections(before), sections(after)
+    unchanged, titles = Counter(new), Counter(title for title, _ in new)
+    unmatched = []
+    for item in old:
+        if unchanged[item]:
+            unchanged[item] -= 1
+            titles[item[0]] -= 1
         else:
-            removed.append({"title": title, "lines": lines})
+            unmatched.append(item)
+    removed = []
+    for title, body in unmatched:
+        if titles[title] > 0:
+            titles[title] -= 1
+        else:
+            removed.append({"title": title, "lines": len(body.splitlines())})
     return removed
 
 

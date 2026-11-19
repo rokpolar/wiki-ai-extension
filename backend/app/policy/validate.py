@@ -79,6 +79,9 @@ def _key(issue: dict) -> tuple:
     return (issue["code"], issue.get("heading"), issue.get("field"), issue.get("line"))
 
 
+_NOT_ARTICLE_TAGS = {"ref", "references", "includeonly"}
+
+
 def removed_sections(before, after) -> list[dict]:
     """Headings present in the current article but missing from the candidate, with their
     line counts, so a replacement can say exactly what it deletes.
@@ -92,13 +95,17 @@ def removed_sections(before, after) -> list[dict]:
 
     def sections(code):
         # Article content only: top-level sections and those inside a wrapping tag such as
-        # <div>. Template arguments and references are not article sections.
+        # <div>. Template arguments, references and transclusion-only text are not.
         found = [
             (title(section.filter_headings(recursive=False)[0]), str(section).strip())
             for section in code.get_sections(include_lead=False, flat=True)
         ]
         for node in code.nodes:
-            if isinstance(node, Tag) and node.contents and str(node.tag).lower() != "ref":
+            if (
+                isinstance(node, Tag)
+                and node.contents
+                and str(node.tag).strip().lower() not in _NOT_ARTICLE_TAGS
+            ):
                 found += sections(node.contents)
         return found
 

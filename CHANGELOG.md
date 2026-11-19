@@ -5,7 +5,8 @@ Runtime and contract versions are defined in [versions.py](backend/app/core/vers
 ## Unreleased — motherboard memory and board size rows
 
 - Motherboard infoboxes show `메모리 슬롯` (`2 슬롯`), `최대 메모리 용량` (`96 GB`) and `크기` (`170 × 170 mm (W×D)`), after `DDR 버전` and `사이즈`. These facts were stored before but had no row. `product_projection.json` now names these visible parameters instead of the hidden `@memory_slots`, `@memory_max_capacity` and `@dimensions`, so the filter checks them against the page; the filter's bundled copy and pinned examples change with it. Needs the matching Template:Motherboard, form and filter contract change from the sffwiki repository.
-- A stored fact whose infobox row neither the saved page nor the edit shows is kept on an infobox edit, since no writer removed it. A dimension written with a condition after its axes reads back. The mixed-revision check no longer compares the generated `정규화 사양` or `문서 상태`. SERVER_VERSION 0.27.0; PRODUCT_SCHEMA_VERSION is unchanged because record shapes did not change, so saved drafts stay current.
+- A stored fact whose infobox row neither the saved page nor the edit shows is kept on an infobox edit, since no writer removed it. A dimension written with a condition after its axes reads back. The mixed-revision check no longer compares the generated `정규화 사양` or `문서 상태`. A note after a size's axes no longer exempts it from the SFX axis check.
+- Follow-ups, also on main: a size with a tolerance (`±1 mm`) or a note with parentheses does not read back, as for PSU and Case sizes; the filter's text fallback compares `슬롯` and `개` inconsistently and does not convert TB to GB. SERVER_VERSION 0.27.0; PRODUCT_SCHEMA_VERSION is unchanged because record shapes did not change, so saved drafts stay current.
 
 ## Unreleased — the server lays out the product infobox
 

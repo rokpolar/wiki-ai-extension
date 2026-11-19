@@ -432,3 +432,24 @@ def test_a_board_size_with_a_condition_reads_back(wiki):
     size = load_projection(str(box.get("정규화 사양").value))["fields"]["dimensions"]
     assert (size["axes"], size["condition"]) == ({"W": 170, "D": 170}, "PCB only")
     assert validate(prepared, once["wikitext"])["wikitext"] == once["wikitext"]
+
+
+def test_clearing_a_shown_row_removes_its_fact_even_when_layout_is_skipped(wiki):
+    saved = written(wiki, page(PARAMS))["wikitext"]
+    title = prepare(wiki)["page_title"]
+    wiki.pages[title] = PageSnapshot(title, True, 101, "t", saved, "u", 42, 0)
+    candidate = saved.replace("|소켓 규격=LGA1700", "|소켓 규격=").replace("{{CPU", "{{CPU|익명", 1)
+    checked = validate(prepare(wiki, run="clear"), candidate)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    box = find_template(checked["wikitext"], "CPU")
+    assert "socket" not in load_projection(str(box.get("정규화 사양").value))["fields"]
+
+
+def test_a_note_after_the_axes_does_not_skip_the_sfx_axis_check(wiki):
+    psu = dict(category="psu", manufacturer="Maker", model="SFX 600")
+    for size in ("100 × 63 × 125 mm (W×D×H)", "100 × 63 × 125 mm (W×D×H) (enclosure)"):
+        text = (
+            "{{PSU\n|이름=Maker SFX 600\n|제조사=Maker\n|폼팩터=SFX\n|크기=" + size + "\n}}" + BODY
+        )
+        checked = validate(prepare(wiki, title="Maker SFX 600", product=psu, run=size), text)
+        assert "dimension_axis_invalid" in {e["code"] for e in checked["errors"]}, size

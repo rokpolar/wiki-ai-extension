@@ -661,7 +661,9 @@ def _inherit_baseline(
     so no writer removed it, and it is kept.
     """
     inherited = deepcopy(baseline)
-    shown = {name for name, value in {**old_params, **params}.items() if value}
+    # Filled on either page; an emptied row in the edit does not hide the old value.
+    shown = {name for name, value in old_params.items() if value}
+    shown |= {name for name, value in params.items() if value}
     visible_paths = {
         path
         for target in research_targets(category)

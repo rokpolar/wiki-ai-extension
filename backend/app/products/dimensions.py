@@ -33,7 +33,8 @@ def parse_display(text):
 def axis_problem(category, params):
     """Return a problem for a displayed size, or None. Unreadable text is not a problem here."""
     text = params.get("크기") or ""
-    parsed = parse_display(text)
+    # A note after the axes, e.g. "(W×D×H) (enclosure)", does not exempt the value.
+    parsed = parse_display(text) or parse_display(re.sub(r"\s*\([^()]*\)\s*$", "", text))
     if not parsed:
         return None
     if category == "psu":

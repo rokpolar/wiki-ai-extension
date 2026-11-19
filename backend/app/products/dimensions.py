@@ -2,6 +2,8 @@
 
 import re
 
+import mwparserfromhell
+
 AXIS_ORDER = ("W", "D", "H")
 _NUMBER = r"(\d+(?:\.\d+)?)"
 _SEPARATOR = r"\s*(?:mm)?\s*(?:\(?([WDH])\)?)?\s*[×xX*]\s*"
@@ -30,11 +32,21 @@ def parse_display(text):
     return {"axes": dict(zip(order, values, strict=True)), "order": order, "labelled": bool(labels)}
 
 
+def _shown(text):
+    """The visible text without references, as the fact parser reads it."""
+    code = mwparserfromhell.parse(text or "")
+    for tag in code.filter_tags():
+        if str(tag.tag).strip().casefold() == "ref":
+            code.remove(tag)
+    return code.strip_code().strip()
+
+
 def axis_problem(category, params):
     """Return a problem for a displayed size, or None. Unreadable text is not a problem here."""
     text = params.get("크기") or ""
-    # A note after the axes, e.g. "(W×D×H) (enclosure)", does not exempt the value.
-    parsed = parse_display(text) or parse_display(re.sub(r"\s*\([^()]*\)\s*$", "", text))
+    # References and a note after the axes, e.g. "(W×D×H) (enclosure)", do not exempt it.
+    shown = _shown(text)
+    parsed = parse_display(shown) or parse_display(re.sub(r"\s*\([^()]*\)\s*$", "", shown))
     if not parsed:
         return None
     if category == "psu":

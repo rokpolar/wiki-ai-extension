@@ -7,6 +7,7 @@ from app.documents import candidates
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.infobox import template_params
 from app.products.projection import infobox_projection, load_projection
+from app.products.schema import CATEGORIES
 from app.products.values import parse
 from app.products.wiki_record import read
 from app.wikitext.infobox import find_template, infobox_params
@@ -453,3 +454,17 @@ def test_a_note_after_the_axes_does_not_skip_the_sfx_axis_check(wiki):
         )
         checked = validate(prepare(wiki, title="Maker SFX 600", product=psu, run=size), text)
         assert "dimension_axis_invalid" in {e["code"] for e in checked["errors"]}, size
+
+
+def test_a_reference_after_the_size_does_not_skip_the_sfx_axis_check(wiki):
+    psu = dict(category="psu", manufacturer="Maker", model="SFX 650")
+    size = "100 × 63 × 125 mm (W×D×H) (enclosure)<ref>Maker manual</ref>"
+    text = "{{PSU\n|이름=Maker SFX 650\n|제조사=Maker\n|폼팩터=SFX\n|크기=" + size + "\n}}" + BODY
+    checked = validate(prepare(wiki, title="Maker SFX 650", product=psu, run="ref"), text)
+    assert "dimension_axis_invalid" in {e["code"] for e in checked["errors"]}
+
+
+def test_the_wiki_reader_keeps_a_board_size_condition():
+    spec = CATEGORIES["motherboard"]["fields"]["dimensions"]
+    parsed = parse(spec, "170 × 170 mm (W×D) (PCB only)")
+    assert (parsed["axes"], parsed["condition"]) == ({"W": 170, "D": 170}, "PCB only")

@@ -77,10 +77,42 @@ def _key(issue: dict) -> tuple:
     return (issue["code"], issue.get("heading"), issue.get("field"), issue.get("line"))
 
 
+def removed_sections(before, after) -> list[dict]:
+    """Headings present in the current article but missing from the candidate, with their
+    line counts, so a replacement can say exactly what it deletes.
+    """
+
+    def sections(parsed):
+        found: dict[str, int] = {}
+        for section in parsed.get_sections(include_lead=False, flat=True):
+            headings = section.filter_headings()
+            if headings:
+                title = str(headings[0].title).strip()
+                found.setdefault(title, len(str(section).strip().splitlines()))
+        return found
+
+    kept = sections(after)
+    return [
+        {"title": title, "lines": lines}
+        for title, lines in sections(before).items()
+        if title not in kept
+    ]
+
+
 def _preservation(base: str, new: str) -> list[dict]:
-    """Check only actual removal of human-written references, categories and files."""
+    """Check only actual removal of sections, references, categories and files."""
     errors = []
     base_code, new_code = mwparserfromhell.parse(base), mwparserfromhell.parse(new)
+    sections = [section["title"] for section in removed_sections(base_code, new_code)]
+    if sections:
+        errors.append(
+            _issue(
+                "removed_existing_content",
+                "기존 문단이 사라짐. 문단을 지우거나 제목을 바꾸려면 edit_policy=replace로 준비하세요.",
+                kind="section",
+                items=sections[:10],
+            )
+        )
 
     def refs(code):
         return {str(tag).strip() for tag in code.filter_tags(matches=lambda n: n.tag == "ref")}

@@ -281,3 +281,18 @@ def test_edit_validation_omits_author_note_warning():
         base_wikitext=base,
     )
     assert "author_note" not in _codes(result, "warnings")
+
+
+def test_preserve_refuses_an_edit_that_drops_or_renames_a_section():
+    base = INFOBOX + "== 개요 ==\n본문이다. 두 문장이다.\n== 호환성 ==\n짧은 문단이다. 두 문장이다."
+    for new in (
+        INFOBOX + "== 개요 ==\n본문이다. 두 문장이다.",
+        INFOBOX + "== 개요 ==\n본문이다. 두 문장이다.\n== 호환 ==\n짧은 문단이다. 두 문장이다.",
+    ):
+        kept = validate_draft(new, template_name="Case", mode="edit", base_wikitext=base)
+        removed = [e for e in kept["errors"] if e["code"] == "removed_existing_content"]
+        assert [(e["kind"], e["items"]) for e in removed] == [("section", ["호환성"])]
+        replaced = validate_draft(
+            new, template_name="Case", mode="edit", base_wikitext=base, edit_policy="replace"
+        )
+        assert replaced["ok"], replaced["errors"]

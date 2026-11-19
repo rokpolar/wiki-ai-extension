@@ -164,7 +164,13 @@ def canonical_param(category: str, param: str, raw: str) -> str:
     if parser:
         return parser(text)
     specs = specs_for_param(category, param)
-    if any(spec["kind"] == "list" and re.search(r"[–—-]", text) for spec in specs):
+    # A dash between numbers is a measured range; in names (DDR5-5200, Mini-ITX) it is text.
+    if any(
+        spec["kind"] == "list"
+        and spec["item"]["kind"] in {"quantity", "integer"}
+        and re.search(r"[–—-]", text)
+        for spec in specs
+    ):
         raise ValueProblem("범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.")
     sets = [spec for spec in specs if spec["kind"] == "number_set"]
     singles = [spec for spec in specs if spec["kind"] == "quantity"]

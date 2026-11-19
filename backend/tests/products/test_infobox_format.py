@@ -179,3 +179,12 @@ def test_approved_migration_stops_when_the_revision_changes_and_does_not_repeat(
     assert conflict[0]["status"] == "revision_conflict" and conflict[0]["new_wikitext"] is None
     with pytest.raises(RevisionConflict):
         apply_approved(conflict, {"Example": 99}, {"Example"}, writer)
+
+
+def test_a_dash_in_a_name_is_not_a_measured_range():
+    assert canonical_param("cpu", "메모리 호환", "DDR5-5200") == "DDR5-5200"
+    assert canonical_param("case", "메인보드 호환", "Mini-ITX, Mini-DTX") == "Mini-ITX, Mini-DTX"
+    connectors = "ATX 24핀 ×1, 12V-2x6(12+4핀) ×1"
+    assert canonical_param("psu", "커넥터", connectors) == connectors
+    with pytest.raises(ValueProblem):
+        canonical_param("fan", "팬속도", "600-2000 RPM")

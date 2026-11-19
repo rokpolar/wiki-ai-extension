@@ -20,7 +20,7 @@ from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.images.photo_field import reflect_empty_photo
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
-from app.policy.validate import validate_draft
+from app.policy.validate import removed_sections, validate_draft
 from app.products import page_identity
 from app.products.dimensions import axis_problem
 from app.products.format_contract import lay_out, plain_markup, rewrite_normalizable
@@ -932,28 +932,6 @@ def _title_question(title, record, snapshot, resolution):
         if snapshot.exists and resolution["status"] == "unproven"
         else [rename, other],
     )
-
-
-def removed_sections(before, after):
-    """Headings present in the current article but missing from the candidate, with their
-    line counts, so a replacement can say exactly what it deletes.
-    """
-
-    def sections(parsed):
-        found: dict[str, int] = {}
-        for section in parsed.get_sections(include_lead=False, flat=True):
-            headings = section.filter_headings()
-            if headings:
-                title = str(headings[0].title).strip()
-                found.setdefault(title, len(str(section).strip().splitlines()))
-        return found
-
-    kept = sections(after)
-    return [
-        {"title": title, "lines": lines}
-        for title, lines in sections(before).items()
-        if title not in kept
-    ]
 
 
 def _section_text(parsed, title):

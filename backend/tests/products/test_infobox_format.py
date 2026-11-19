@@ -188,3 +188,9 @@ def test_a_dash_in_a_name_is_not_a_measured_range():
     assert canonical_param("psu", "커넥터", connectors) == connectors
     with pytest.raises(ValueProblem):
         canonical_param("fan", "팬속도", "600-2000 RPM")
+
+
+def test_a_thousands_separator_does_not_split_a_list_item():
+    connectors = "ATX 24핀 ×1, 12V-2x6 (1,000 W 모델) ×1"
+    assert canonical_param("psu", "커넥터", connectors) == connectors
+    assert canonical_param("fan", "팬속도", "1,200 RPM, 2,000 RPM") == "1200 RPM, 2000 RPM"

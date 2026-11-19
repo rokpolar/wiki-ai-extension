@@ -94,7 +94,7 @@ def register_tools(mcp):
         capability_probe checks actual callability with empty title/run_key and performs no storage.
         edit_policy=preserve (default) keeps existing sections, references, categories and files.
         Use edit_policy=replace ONLY when the user asked to delete parts of the article or rewrite it;
-        validate/submit then list the removed sections so you can tell the user what goes away.
+        validate_document then lists the removed sections so you can tell the user what goes away.
         """
         try:
             session = context._session(WRITE_SCOPE)

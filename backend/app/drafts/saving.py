@@ -76,7 +76,10 @@ def save_draft(
     templatedata = None
     image_param = None
     template = None
-    edit_policy = "preserve"
+    # A replacement the user asked for stays a replacement through later web edits.
+    edit_policy = (
+        "replace" if parent and parent["refs"].get("edit_policy") == "replace" else "preserve"
+    )
     if patches is not None and (mode != "edit" or full_wikitext.strip()):
         raise ValueError("patches requires mode=edit and cannot be combined with full_wikitext")
     if mode == "new":

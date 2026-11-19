@@ -5,6 +5,7 @@ produce errors. Style advice is omitted; format checks do not verify factual cla
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 import mwparserfromhell
 
@@ -83,20 +84,21 @@ def removed_sections(before, after) -> list[dict]:
     """
 
     def sections(parsed):
-        found: dict[str, int] = {}
-        for section in parsed.get_sections(include_lead=False, flat=True):
-            headings = section.filter_headings()
-            if headings:
-                title = str(headings[0].title).strip()
-                found.setdefault(title, len(str(section).strip().splitlines()))
-        return found
+        return [
+            (headings[0].title.strip_code().strip(), len(str(section).strip().splitlines()))
+            for section in parsed.get_sections(include_lead=False, flat=True)
+            if (headings := section.filter_headings())
+        ]
 
-    kept = sections(after)
-    return [
-        {"title": title, "lines": lines}
-        for title, lines in sections(before).items()
-        if title not in kept
-    ]
+    # Count occurrences: a page may repeat a heading, such as one per version.
+    kept = Counter(title for title, _ in sections(after))
+    removed = []
+    for title, lines in sections(before):
+        if kept[title]:
+            kept[title] -= 1
+        else:
+            removed.append({"title": title, "lines": lines})
+    return removed
 
 
 def _preservation(base: str, new: str) -> list[dict]:

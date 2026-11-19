@@ -67,7 +67,7 @@ def _find_one(item, principal):
     if exact and _auto_edit_allowed(found, exact, principal):
         exact["auto_edit_allowed"] = True
         exact["edit_action"] = (
-            "replace existing content with officially sourced facts, then publish after validation"
+            "update the existing article with officially sourced facts, then publish after validation"
         )
     return dict(
         query,

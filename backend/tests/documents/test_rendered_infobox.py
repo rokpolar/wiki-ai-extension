@@ -371,3 +371,64 @@ def test_motherboard_memory_and_size_rows_are_typed_and_laid_out(wiki):
     assert fields["memory_max_capacity"]["value"] == 96
     assert fields["dimensions"]["axes"] == {"W": 170, "D": 170}
     assert validate(prepared, once["wikitext"])["wikitext"] == once["wikitext"]
+
+
+EDGE = dict(category="motherboard", manufacturer="MSI", model="MPG B650I EDGE WIFI")
+EDGE_TITLE = "MSI MPG B650I EDGE WIFI"
+
+
+def board_page(display, fields, extra=""):
+    """A saved page whose verified projection holds `fields` and shows `display`."""
+    source = {
+        "source_id": "u1",
+        "kind": "user_provided",
+        "checked_at": "2026-11-18",
+        "applies_to": {"model": EDGE["model"]},
+        "locator": "사용자 제공 자료",
+        "evidence": "사용자가 제공한 사양",
+    }
+    projection = infobox_projection(
+        "motherboard", fields, [], display, sources=[source], identity=EDGE
+    )
+    rows = "".join(f"\n|{k}={v}" for k, v in display.items())
+    return "{{Motherboard" + rows + extra + "\n|정규화 사양=" + projection + "\n}}" + BODY
+
+
+def board_fields(wiki, saved, candidate):
+    wiki.pages[EDGE_TITLE] = PageSnapshot(EDGE_TITLE, True, 101, "t", saved, "u", 42, 0)
+    checked = validate(prepare(wiki, title=EDGE_TITLE, product=EDGE, run="board"), candidate)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    box = find_template(checked["wikitext"], "Motherboard")
+    return load_projection(str(box.get("정규화 사양").value))["fields"]
+
+
+DDR5 = {"memory_type": {"value": "DDR5", "source_ids": ["u1"]}}
+SLOTS = {"memory_slots": {"value": 2, "unit": "슬롯", "source_ids": ["u1"]}}
+
+
+def test_an_unrelated_edit_keeps_a_fact_that_had_no_row(wiki):
+    saved = board_page({"이름": EDGE_TITLE, "DDR 버전": "DDR5"}, {**DDR5, **SLOTS})
+    fields = board_fields(wiki, saved, saved.replace("|DDR 버전=DDR5", "|DDR 버전=DDR5\n|소켓=AM5"))
+    assert fields["memory_slots"]["value"] == 2
+    assert fields["socket"]["value"] == "AM5"
+
+
+def test_deleting_a_shown_row_still_removes_its_fact(wiki):
+    shown = {"이름": EDGE_TITLE, "DDR 버전": "DDR5", "메모리 슬롯": "2 슬롯"}
+    saved = board_page(shown, {**DDR5, **SLOTS})
+    fields = board_fields(wiki, saved, saved.replace("\n|메모리 슬롯=2 슬롯", ""))
+    assert "memory_slots" not in fields
+
+
+def test_a_board_size_with_a_condition_reads_back(wiki):
+    text = (
+        "{{Motherboard\n|이름=" + EDGE_TITLE + "\n|DDR 버전=DDR5"
+        "\n|크기=170 × 170 mm (W×D) (PCB only)\n}}" + BODY
+    )
+    prepared = prepare(wiki, title=EDGE_TITLE, product=EDGE, run="size")
+    once = validate(prepared, text)
+    assert once["ready"], once["errors"] + once["questions"]
+    box = find_template(once["wikitext"], "Motherboard")
+    size = load_projection(str(box.get("정규화 사양").value))["fields"]["dimensions"]
+    assert (size["axes"], size["condition"]) == ({"W": 170, "D": 170}, "PCB only")
+    assert validate(prepared, once["wikitext"])["wikitext"] == once["wikitext"]

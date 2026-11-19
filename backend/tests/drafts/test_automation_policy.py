@@ -75,6 +75,9 @@ def test_multiple_versions_share_title_without_mixing_their_facts():
             text.replace("Model}}", "Model|부피=9.9 L}}"), record, result
         )
     )
+    # The generated projection is not a specification value, even when an older one stays.
+    stale = text.replace("Model}}", "Model|정규화 사양=<nowiki>{}</nowiki>|문서 상태=test}}")
+    assert not revision_document_errors(stale, record, result)
 
 
 def test_revision_specific_sources_cannot_leak_into_other_versions_or_common_fields():

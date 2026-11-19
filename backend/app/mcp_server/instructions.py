@@ -47,7 +47,7 @@ Direct page operations:
 - set_representative_image inserts a verified photo into an empty infobox photo field (image-only workflow below). That edit changes the wiki revision and makes any pending Draft based on the old revision stale; do not report that Draft as published.
 
 When editing, place new information where it belongs in the current article:
-- automation_policy replace_and_publish only lets the authorized account publish an existing-page edit without a separate consent step. It does not change what an edit may remove: the preservation instructions below and edit_policy still apply. Always read the latest revision first.
+- automation_policy replace_and_publish does not change what an edit may remove: the preservation instructions below and edit_policy still apply. Always read the latest revision first.
 - Read get_wiki_page sections. Use include_product=true for current structured facts, optionally specifying category. Put each new fact in the section whose heading matches the topic.
 - Insert it beside related sentences. Keep the rest of that section and every section you were not asked to change.
 - Do not paste the source as a new block at the bottom, and do not replace the page with only the new text.

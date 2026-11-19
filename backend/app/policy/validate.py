@@ -8,7 +8,7 @@ import re
 from collections import Counter
 
 import mwparserfromhell
-from mwparserfromhell.nodes import Comment
+from mwparserfromhell.nodes import Tag
 
 from app.core.errors import issue as _issue
 from app.core.hashing import spaced_digest
@@ -84,24 +84,23 @@ def removed_sections(before, after) -> list[dict]:
     line counts, so a replacement can say exactly what it deletes.
     """
 
-    def sections(parsed):
-        bodies = {}
-        for section in parsed.get_sections(include_lead=False, flat=True):
-            headings = section.filter_headings(recursive=False)
-            if headings:
-                bodies[id(headings[0])] = str(section).strip()
-        # Every heading node, including one nested in a tag, titled as written minus comments.
-        return [
-            (
-                " ".join(
-                    "".join(
-                        str(n) for n in heading.title.nodes if not isinstance(n, Comment)
-                    ).split()
-                ),
-                bodies.get(id(heading), str(heading).strip()),
-            )
-            for heading in parsed.filter_headings()
+    def title(heading):
+        text = mwparserfromhell.parse(str(heading.title))
+        for comment in text.filter_comments():
+            text.remove(comment)
+        return str(text).strip()
+
+    def sections(code):
+        # Article content only: top-level sections and those inside a wrapping tag such as
+        # <div>. Template arguments and references are not article sections.
+        found = [
+            (title(section.filter_headings(recursive=False)[0]), str(section).strip())
+            for section in code.get_sections(include_lead=False, flat=True)
         ]
+        for node in code.nodes:
+            if isinstance(node, Tag) and node.contents and str(node.tag).lower() != "ref":
+                found += sections(node.contents)
+        return found
 
     # A page may repeat a heading, such as one per version: match unchanged sections
     # first, then the rest by title, so a removal reports the section that went.

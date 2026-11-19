@@ -330,6 +330,15 @@ def test_preserve_counts_repeated_headings_and_ignores_heading_comments():
         mwparserfromhell.parse("<div>\n본문\n</div>"),
     )
     assert [s["title"] for s in nested] == ["호환성"]
+    hidden = removed_sections(
+        mwparserfromhell.parse("== 포트 ==\n본문\n"),
+        mwparserfromhell.parse("{{#if:|\n== 포트 ==\n본문\n|}}"),
+    )
+    assert [s["title"] for s in hidden] == ["포트"]
+    assert not removed_sections(
+        mwparserfromhell.parse("== 개요 ==\n본문<ref>\n== 출처 ==\n</ref>"),
+        mwparserfromhell.parse("== 개요 ==\n본문<ref>출처</ref>"),
+    )
 
     commented = INFOBOX + "== 호환성<!-- 메모 --> ==\n짧은 문단이다. 두 문장이다."
     cleaned = INFOBOX + "== 호환성 ==\n짧은 문단이다. 두 문장이다."

@@ -640,3 +640,21 @@ def test_web_edits_keep_one_readable_infobox_and_drop_a_stale_projection(wiki, m
     )
     stored = draft_rows.get_draft(child["draft_id"], "alice")["wikitext"]
     assert "|TDP=95 W" in stored and "정규화 사양" not in stored
+
+
+def test_a_stored_fact_for_a_shown_row_must_come_from_that_row(wiki):
+    product = dict(category="ram", manufacturer="G.Skill", model="Flare X5 32GB")
+    text = "{{DRAM\n|이름=G.Skill Flare X5 32GB\n|제조사=G.Skill\n|용량=32 GB\n}}" + BODY
+    prepared = prepare(wiki, title="G.Skill Flare X5 32GB", product=product, run="ram")
+    checked = validate(prepared, text)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    projection = infobox_params(checked["wikitext"], "DRAM")["정규화 사양"]
+    data = load_projection(projection)
+    data["fields"]["capacity"] = {"value": 64, "unit": "GB", "source_ids": ["u1"]}
+    forged = checked["wikitext"].replace(
+        projection, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    )
+    again = validate(prepared, forged)
+    assert again["ready"], again["errors"] + again["questions"]
+    fields = load_projection(infobox_params(again["wikitext"], "DRAM")["정규화 사양"])["fields"]
+    assert "capacity" not in fields or fields["capacity"].get("value") == 32

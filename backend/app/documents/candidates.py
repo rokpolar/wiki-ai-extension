@@ -987,7 +987,21 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
         # state is read from that row: the display hash binds the text, not its items.
         # The matching hash means the row text is the one the stored sources backed, so a
         # corrected reading keeps those sources.
-        kept = deepcopy(retained["fields"])
+        shown = {name for name, value in params.items() if value and name != PARAMETER}
+        row_fields = {
+            path.removeprefix("fields.")
+            for target in research_targets(category)
+            if target["param"] in shown
+            for path in target["record_paths"]
+            if path.startswith("fields.")
+        }
+        # A stored fact for a shown row that the row's reading did not produce is dropped,
+        # e.g. a scalar capacity next to the capacity set a DRAM row states.
+        kept = {
+            key: deepcopy(fact)
+            for key, fact in retained["fields"].items()
+            if key in fields or key not in row_fields
+        }
         for key, fact in fields.items():
             if key not in kept:
                 kept[key] = fact

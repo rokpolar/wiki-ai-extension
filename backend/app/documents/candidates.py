@@ -8,6 +8,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import mwparserfromhell
+from mwparserfromhell.nodes import Text
 
 import app.core.hashing as hashing
 import app.products.records as record_store
@@ -125,12 +126,56 @@ def _plain(value):
     return code.strip_code().strip()
 
 
+_TEMPLATE_IN_VALUE = "틀이 들어간 값은 구조화 사양으로 읽지 않습니다. 값을 직접 적으세요."
+
+
+def _without_refs(value):
+    code = mwparserfromhell.parse(value)
+    for tag in reversed(code.filter_tags()):
+        if str(tag.tag).strip().casefold() == "ref":
+            code.remove(tag)
+    for template in code.filter_templates(recursive=False):
+        if str(template.name).strip() == "!":
+            code.replace(template, "|")
+    return code
+
+
+def _readable(value):
+    """Plain text of a typed value, or None when stripping markup would lose part of it:
+    a template or parameter keeps its text in arguments that strip_code drops.
+    """
+    code = _without_refs(value)
+    if code.filter_templates() or code.filter_arguments():
+        return None
+    return code.strip_code().strip()
+
+
+def _list_items(value):
+    """Split a list at commas and semicolons outside parentheses, links and other markup."""
+    items, current, depth = [], "", 0
+    for node in _without_refs(value).nodes:
+        if not isinstance(node, Text):
+            current += str(node)
+            continue
+        for char in str(node):
+            if char in "([":
+                depth += 1
+            elif char in ")]" and depth:
+                depth -= 1
+            if char in ",;" and depth == 0:
+                items.append(current)
+                current = ""
+            else:
+                current += char
+    return [item.strip() for item in [*items, current] if item.strip()]
+
+
 def _fact(text, spec):
     """Only lossless, explicit forms. Never guess axes, modes or SKU combinations."""
-    if mwparserfromhell.parse(text).filter_templates():
-        # Stripping a template drops its arguments, so the stored value would lose text.
-        raise ValueError("틀이 들어간 값은 구조화 사양으로 읽지 않습니다. 값을 직접 적으세요.")
-    text = _plain(text)
+    raw = text
+    text = _readable(text)
+    if text is None:
+        raise ValueError(_TEMPLATE_IN_VALUE)
     if text in {"", "미상", "알 수 없음", "unknown"}:
         return {"state": "unknown"}
     if text == "해당 없음":
@@ -202,7 +247,7 @@ def _fact(text, spec):
     elif kind == "list":
         if AMBIGUOUS_LIST_COMMA.search(text):
             raise ValueError(AMBIGUOUS_LIST_COMMA_MESSAGE)
-        result = {"items": [_fact(item, spec["item"]) for item in re.split(r"\s*[,;]\s*", text)]}
+        result = {"items": [_fact(item, spec["item"]) for item in _list_items(raw)]}
     elif kind == "warranty":
         m = re.fullmatch(rf"({NUMBER})년(?:\s*\(([^()]*)\))?", text)
         if not m:
@@ -463,7 +508,7 @@ def _parse_composites(category, values, schema, sources, fields, errors):
     """Composite display parameters are parsed explicitly rather than taking a maximum."""
     if category == "gpu":
         if "메모리" in values:
-            m = re.fullmatch(rf"({NUMBER})\s*GB\s+(.+)", _plain(values["메모리"]))
+            m = re.fullmatch(rf"({NUMBER})\s*GB\s+(.+)", _readable(values["메모리"]) or "")
             if m:
                 ids = _linked(sources, "infobox:메모리", values["메모리"])
                 fields.update(
@@ -472,7 +517,7 @@ def _parse_composites(category, values, schema, sources, fields, errors):
                 )
                 values.pop("메모리")
         if "크기" in values:
-            chunks = [c.strip() for c in _plain(values["크기"]).split(",")]
+            chunks = [c.strip() for c in (_readable(values["크기"]) or "").split(",")]
             parsed = {}
             for chunk in chunks:
                 for key, label, unit in (
@@ -507,7 +552,7 @@ def _parse_composites(category, values, schema, sources, fields, errors):
     if category == "ssd" and "읽기/쓰기 속도" in values:
         m = re.fullmatch(
             rf"읽기\s+({NUMBER})\s*MB/s\s*/\s*쓰기\s+({NUMBER})\s*MB/s",
-            _plain(values["읽기/쓰기 속도"]),
+            _readable(values["읽기/쓰기 속도"]) or "",
         )
         if m:
             for key, value in zip(("read_speed", "write_speed"), m.groups(), strict=False):
@@ -521,7 +566,7 @@ def _parse_composites(category, values, schema, sources, fields, errors):
             values.pop("읽기/쓰기 속도")
     if category == "cpu" and "코어/스레드" in values:
         m = re.fullmatch(
-            r"(\d+)\s*(?:코어)?\s*/\s*(\d+)\s*(?:스레드)?", _plain(values["코어/스레드"])
+            r"(\d+)\s*(?:코어)?\s*/\s*(\d+)\s*(?:스레드)?", _readable(values["코어/스레드"]) or ""
         )
         if m:
             for key, value in zip(("cores", "threads"), m.groups(), strict=False):
@@ -535,7 +580,11 @@ def _parse_composites(category, values, schema, sources, fields, errors):
 def _parse_configurations(param, raw, conditional, sources, configs, errors, questions):
     """Values written per configuration, e.g. '기본 (측판 장착): 최대 70 mm; ...'."""
     for text in raw.split(";"):
-        m = re.fullmatch(r"\s*([^:()]+)(?:\s*\(([^()]*)\))?\s*:\s*(.+)", _plain(text))
+        readable = _readable(text)
+        if readable is None:
+            errors.append(issue("unparsed_infobox_value", _TEMPLATE_IN_VALUE, field=param))
+            continue
+        m = re.fullmatch(r"\s*([^:()]+)(?:\s*\(([^()]*)\))?\s*:\s*(.+)", readable)
         if not m:
             errors.append(
                 issue(

@@ -92,8 +92,8 @@ def removed_sections(before, after) -> list[dict]:
         for comment in text.filter_comments():
             text.remove(comment)
         # Plain text and links compare by the words a reader sees: [[Ports]] and Ports match.
-        # Templates and tags (<math>, <sup>) render from their exact text, so keep it.
-        if text.filter_templates() or text.filter_tags():
+        # Templates, parameters and tags (<math>, <sup>) render from their exact text.
+        if text.filter_templates() or text.filter_tags() or text.filter_arguments():
             return str(text).strip()
         return " ".join(text.strip_code().split())
 

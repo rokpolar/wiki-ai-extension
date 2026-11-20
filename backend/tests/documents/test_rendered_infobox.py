@@ -13,6 +13,7 @@ from app.products.wiki_record import read
 from app.wikitext.infobox import find_template, infobox_params
 from tests.support.web_documents import (
     CPU,
+    PRINCIPAL,
     USER_DATA,
     prepare,
     setup_document_wiki,
@@ -500,3 +501,54 @@ def test_a_template_inside_a_typed_list_value_is_refused(wiki):
     assert ("unparsed_infobox_value", "메모리 호환") in {
         (e["code"], e.get("field")) for e in refused["errors"]
     }
+
+
+def _items(wiki, name, value, field):
+    checked = written(wiki, page(_with(name, value)))
+    box = infobox_params(checked["wikitext"], "CPU")
+    return [item["value"] for item in load_projection(box["정규화 사양"])["fields"][field]["items"]]
+
+
+def test_list_items_split_only_outside_parentheses_and_links(wiki):
+    assert _items(wiki, "메모리 호환", "DDR5 (UDIMM, ECC), DDR4", "memory_support") == [
+        "DDR5 (UDIMM, ECC)",
+        "DDR4",
+    ]
+    assert _items(wiki, "메모리 호환", "[[DDR5|DDR5, ECC]], DDR4", "memory_support") == [
+        "DDR5, ECC",
+        "DDR4",
+    ]
+    assert _items(wiki, "메모리 호환", "DDR4{{!}}DDR5", "memory_support") == ["DDR4|DDR5"]
+    cited = "DDR5<ref>{{cite web|url=https://example.com|title=사양}}</ref>, DDR4"
+    assert _items(wiki, "메모리 호환", cited, "memory_support") == ["DDR5", "DDR4"]
+
+
+def test_a_template_inside_a_composite_value_is_refused(wiki):
+    refused = validate(prepare(wiki), page(_with("코어/스레드", "6코어/{{nowrap|12스레드}}")))
+    assert not refused["ready"]
+    assert "코어/스레드" in {e.get("field") for e in refused["errors"]}
+
+
+def test_a_web_edit_cannot_change_the_generated_projection(wiki, monkeypatch):
+    from app.drafts import review as draft_review
+    from app.drafts import saving
+    from app.drafts import service as draft_service
+
+    for module in (draft_service, saving):
+        monkeypatch.setattr(module, "get_page_snapshot", lambda title, **kw: wiki.snapshot(title))
+    prepared = prepare(wiki, mode="draft", run="draft")
+    checked = validate(prepared, page(PARAMS))
+    assert checked["ready"], checked["errors"]
+    saved = submit(prepared, checked, checked["wikitext"])
+    projection = infobox_params(checked["wikitext"], "CPU")["정규화 사양"]
+    edited = checked["wikitext"].replace(projection, projection.replace("DDR4", "DDR3"))
+    assert edited != checked["wikitext"]
+    hidden = checked["wikitext"].replace(
+        "|메모리 호환=", "|메모리 호환<!-- -->=DDR3\n|메모리 호환="
+    )
+    cases = ((edited, "generated_parameter_edited"), (hidden, "infobox_parameter_name_markup"))
+    for text, code in cases:
+        with pytest.raises(ValueError, match=code):
+            draft_review.save_edit(
+                PRINCIPAL, saved["draft_id"], saved["content_hash"], text, {}, code
+            )

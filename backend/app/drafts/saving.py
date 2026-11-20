@@ -5,6 +5,8 @@ from __future__ import annotations
 import sqlite3
 from typing import Literal, cast
 
+import mwparserfromhell
+
 import app.products.records as record_store
 import app.storage.draft_rows as draft_rows
 from app.core.errors import error_result
@@ -12,7 +14,10 @@ from app.drafts import management as draft_management
 from app.drafts import service as draft_service
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.revisions import get_page_snapshot
+from app.products.format_contract import plain_markup
+from app.products.infobox import category_for_template
 from app.products.linking import current_infobox, linked_record_problem
+from app.products.projection import PARAMETER
 from app.products.record import normalize_record
 from app.products.wiki_inputs import allowed_template as _allowed_template
 from app.products.wiki_inputs import required_title as _required_title
@@ -113,6 +118,8 @@ def save_draft(
         )
         base_text = current.wikitext
         base_revision = base_revision_id
+    if parent and (problem_code := _generated_infobox_change(parent["wikitext"], wikitext)):
+        return {"saved": False, "error_code": problem_code, "outcome": "review"}
     if product_id:
         linked = record_store.get_product_record(product_id, owner)
         if not linked or linked["record_hash"] != record_hash:
@@ -200,3 +207,33 @@ def save_draft(
         "record_hash": record_hash or None,
         "source_draft_id": source_draft_id or None,
     }
+
+
+def _product_box(text: str):
+    for node in mwparserfromhell.parse(text).filter_templates(recursive=False):
+        if category_for_template(str(node.name)):
+            return node
+    return None
+
+
+def _generated_infobox_change(before: str, after: str) -> str | None:
+    """A web edit may change what readers see, not the generated 정규화 사양 or a parameter
+    whose marked-up name MediaWiki reads differently from the server.
+    """
+    new = _product_box(after)
+    if new is None:
+        return None
+    if not all(plain_markup(param.name) for param in new.params):
+        return "infobox_parameter_name_markup"
+    old = _product_box(before)
+
+    def generated(node) -> str:
+        return (
+            str(node.get(PARAMETER).value).strip()
+            if node is not None and node.has(PARAMETER)
+            else ""
+        )
+
+    if generated(new) and generated(new) != generated(old):
+        return "generated_parameter_edited"
+    return None

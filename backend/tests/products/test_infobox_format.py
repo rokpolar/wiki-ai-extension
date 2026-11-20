@@ -198,3 +198,7 @@ def test_a_list_comma_that_could_group_thousands_is_left_as_written():
     with pytest.raises(ValueProblem):
         canonical_param("fan", "팬속도", "600,800 RPM")
     assert canonical_param("fan", "팬속도", "600 RPM, 800 RPM") == "600 RPM, 800 RPM"
+
+
+def test_a_dash_in_a_note_is_not_a_range():
+    assert canonical_param("fan", "팬속도", "1000 RPM (low-noise)") == "1000 RPM (low-noise)"

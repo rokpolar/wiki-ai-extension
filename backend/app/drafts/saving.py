@@ -8,7 +8,6 @@ from typing import Literal, cast
 import app.products.records as record_store
 import app.storage.draft_rows as draft_rows
 from app.core.errors import error_result
-from app.drafts import automation
 from app.drafts import management as draft_management
 from app.drafts import service as draft_service
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
@@ -153,8 +152,6 @@ def save_draft(
                 "errors": problem[1],
                 "next_actions": ["keep only common facts in the infobox"],
             }
-        if mode == "edit" and automation.can_replace(principal, title, linked["record"]):
-            edit_policy = "replace_product"
     try:
         draft = draft_service.build_and_validate(
             owner=owner,

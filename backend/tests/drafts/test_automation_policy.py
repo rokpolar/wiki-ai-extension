@@ -6,6 +6,7 @@ from copy import deepcopy
 import pytest
 
 import app.storage.db as db
+import app.storage.draft_rows as draft_rows
 from app.core.config import settings
 from app.drafts import automation
 from app.drafts import completion as draft_completion
@@ -171,11 +172,11 @@ def test_workflow_and_matching_advertise_the_account_edit_policy(monkeypatch):
 
 
 @pytest.mark.parametrize("category", ["case", "cpu", "ram", "ssd", "accessory"])
-def test_authorized_existing_document_is_replaced_and_published_without_a_dialog(
+def test_authorized_edit_publishes_without_a_dialog_and_keeps_existing_content(
     monkeypatch, category
 ):
     wiki, record, saved, draft = edit_env(monkeypatch, category=category)
-    assert draft["refs"]["edit_policy"] == "replace_product"
+    assert draft["refs"]["edit_policy"] == "preserve"
     assert draft["validation"]["ok"] and not draft["validation"]["review_items"]
     assert complete(record, saved, draft)["outcome"] == "draft_reported"
     result = asyncio.run(
@@ -183,10 +184,31 @@ def test_authorized_existing_document_is_replaced_and_published_without_a_dialog
     )
     assert result["published"] and result["revision_id"] == 11
     assert result["approval_channel"] == "automation_policy"
+    assert "<ref>기존 출처</ref>" in wiki.page.wikitext and "[[분류:기존]]" in wiki.page.wikitext
     again = asyncio.run(
         publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
     )
     assert again["already"] and len(wiki.saved) == 1
+
+
+def test_authorized_edit_that_drops_existing_content_is_refused_through_web_edits(monkeypatch):
+    from app.drafts import review as draft_review
+
+    wiki, record, saved, draft = edit_env(monkeypatch, replace=True)
+    removed = {
+        e["kind"] for e in draft["validation"]["errors"] if e["code"] == "removed_existing_content"
+    }
+    assert draft["refs"]["edit_policy"] == "preserve" and {"ref", "category"} <= removed
+    result = asyncio.run(
+        publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {})
+    )
+    assert not result.get("published") and not wiki.saved
+    child = draft_review.save_edit(
+        PRINCIPAL, draft["draft_id"], draft["content_hash"], draft["wikitext"] + " 문장.", {}, "e"
+    )
+    assert not child["validation"]["ok"], child
+    stored = draft_rows.get_draft(child["draft_id"], "alice")
+    assert stored["refs"]["edit_policy"] == "preserve"
 
 
 def test_family_versions_complete_and_publish_on_the_general_model_page(monkeypatch):
@@ -201,7 +223,7 @@ def test_family_versions_complete_and_publish_on_the_general_model_page(monkeypa
             "scope": "claims",
         }
     ]
-    text = "{{Case|이름=Example Example Model|제조사=Example}}\n== 개요 ==\n여러 하드웨어 버전을 제공하는 제품이다.\n== 버전별 사양 ==\n=== V1 ===\n제조사 표기 부피는 9.9 L이다.\n=== V2 ===\n제조사 표기 부피는 10.5 L이다."
+    text = "{{Case|이름=Example Example Model|제조사=Example}}\n== 개요 ==\n여러 하드웨어 버전을 제공하는 제품이다.\n== 버전별 사양 ==\n=== V1 ===\n제조사 표기 부피는 9.9 L이다.\n=== V2 ===\n제조사 표기 부피는 10.5 L이다.<ref>기존 출처</ref>\n[[분류:기존]]"
     created = save_private_draft(
         page_title=wiki.page.page_title,
         mode="edit",
@@ -318,7 +340,6 @@ def test_auto_publish_revalidates_a_conflicting_stored_record(monkeypatch):
         image_refs=[],
         product_id=record["product_id"],
         record_hash=raw["record_hash"],
-        edit_policy="replace_product",
     )
     result = asyncio.run(publication.publish(PRINCIPAL, bad["draft_id"], bad["content_hash"], {}))
     assert result["error_code"] == "record_needs_review" and not wiki.saved

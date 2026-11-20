@@ -91,7 +91,11 @@ def removed_sections(before, after) -> list[dict]:
         text = mwparserfromhell.parse(str(heading.title))
         for comment in text.filter_comments():
             text.remove(comment)
-        return str(text).strip()
+        # Without templates, compare the words a reader sees: [[Ports]] and Ports match.
+        # A template's output depends on its exact arguments, so keep those as written.
+        if text.filter_templates():
+            return str(text).strip()
+        return " ".join(text.strip_code().split())
 
     def sections(code):
         # Article content only: top-level sections and those inside a wrapping tag such as
@@ -212,7 +216,7 @@ def validate_draft(
             warnings.append(issue)
     if mode == "edit" and base_wikitext:
         removed = _preservation(base_wikitext, wikitext)
-        if edit_policy in {"replace", "replace_product"}:
+        if edit_policy == "replace":
             info.extend(removed)
         else:
             errors.extend(removed)

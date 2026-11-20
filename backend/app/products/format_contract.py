@@ -14,7 +14,12 @@ from mwparserfromhell.nodes import Text
 
 from app.products.infobox import configuration_params, template_params
 from app.products.schema import CATEGORIES
-from app.products.values import ValueProblem, canonical_text
+from app.products.values import (
+    AMBIGUOUS_LIST_COMMA,
+    AMBIGUOUS_LIST_COMMA_MESSAGE,
+    ValueProblem,
+    canonical_text,
+)
 
 _NUMBER = r"\d+(?:\.\d+)?"
 
@@ -168,13 +173,12 @@ def canonical_param(category: str, param: str, raw: str) -> str:
     if any(
         spec["kind"] == "list"
         and spec["item"]["kind"] in {"quantity", "integer"}
-        and re.search(r"[–—-]", text)
+        and re.search(r"\d\s*[–—-]\s*\d", text)
         for spec in specs
     ):
         raise ValueProblem("범위로 적힌 측정값을 여러 개의 독립 수치로 나누지 않습니다.")
-    # 1,000 W and 600,800 RPM read the same; leave the value as written instead of guessing.
-    if any(spec["kind"] == "list" for spec in specs) and re.search(r"\d,\d{3}(?!\d)", text):
-        raise ValueProblem("쉼표가 천 단위 구분인지 목록 구분인지 알 수 없습니다. 예: 1000 W")
+    if any(spec["kind"] == "list" for spec in specs) and AMBIGUOUS_LIST_COMMA.search(text):
+        raise ValueProblem(AMBIGUOUS_LIST_COMMA_MESSAGE)
     sets = [spec for spec in specs if spec["kind"] == "number_set"]
     singles = [spec for spec in specs if spec["kind"] == "quantity"]
     if len(specs) > 1:

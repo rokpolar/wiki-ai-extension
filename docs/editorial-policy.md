@@ -1,6 +1,6 @@
 # SFFWiki 공개 문서 작성 정책
 
-버전: `2026-11-20.1`
+버전: `2026-11-20.2`
 
 이 문서는 `backend/app/policy/editorial.py`에서 생성한다. 직접 고치지 말고 모듈을 고친 뒤
 `python -m app.policy.export`로 다시 만든다.

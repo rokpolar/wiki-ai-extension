@@ -31,7 +31,13 @@ from app.products.normalize import canonical_product_id, identity_key
 from app.products.projection import PARAMETER, infobox_projection, load_projection
 from app.products.record import CORE_FIELDS, normalize_record
 from app.products.schema import CATEGORIES, SOURCE_KINDS
-from app.products.values import ValueProblem, parse, render
+from app.products.values import (
+    AMBIGUOUS_LIST_COMMA,
+    AMBIGUOUS_LIST_COMMA_MESSAGE,
+    ValueProblem,
+    parse,
+    render,
+)
 from app.products.wiki_record import read
 from app.wikitext.infobox import params_of
 
@@ -191,6 +197,8 @@ def _fact(text, spec):
             "unit": spec["unit"],
         }
     elif kind == "list":
+        if AMBIGUOUS_LIST_COMMA.search(text):
+            raise ValueError(AMBIGUOUS_LIST_COMMA_MESSAGE)
         result = {"items": [_fact(item, spec["item"]) for item in re.split(r"\s*[,;]\s*", text)]}
     elif kind == "warranty":
         m = re.fullmatch(rf"({NUMBER})년(?:\s*\(([^()]*)\))?", text)

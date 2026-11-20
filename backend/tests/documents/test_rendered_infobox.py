@@ -475,3 +475,20 @@ def test_a_nested_reference_in_a_size_is_read_without_error():
 
     size = "100 × 63 × 125 mm (W×D×H)<ref>Manual<ref name=x/></ref>"
     assert axis_problem("psu", {"크기": size, "폼팩터": "SFX"})["kind"] == "fixed_axis"
+
+
+def _with(name, value):
+    return [(n, value if n == name else v) for n, v in PARAMS]
+
+
+def test_list_items_are_stored_whole_and_an_ambiguous_comma_is_refused(wiki):
+    checked = written(wiki, page(_with("메모리 호환", "DDR5-5200, DDR4-3200")))
+    box = infobox_params(checked["wikitext"], "CPU")
+    items = load_projection(box["정규화 사양"])["fields"]["memory_support"]["items"]
+    assert [item["value"] for item in items] == ["DDR5-5200", "DDR4-3200"]
+
+    refused = validate(prepare(wiki), page(_with("메모리 호환", "DDR5 최대 5,200 MT/s")))
+    assert not refused["ready"]
+    assert ("unparsed_infobox_value", "메모리 호환") in {
+        (e["code"], e.get("field")) for e in refused["errors"]
+    }

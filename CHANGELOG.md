@@ -2,10 +2,17 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — automation publishes without asking, and list items stay whole
+
+- The automation account's `replace_and_publish` now only skips the consent step on every path. The legacy Product Record draft path no longer promotes its edits to `replace_product`, so a draft rebuilt from a Record that drops existing sections, references, categories or files is refused under `preserve`, on save, on revalidation and through web edits. `replace_product` is gone; a stored draft that carried it validates as `preserve`.
+- A typed list value whose comma could group thousands (`12V-2x6 (1,000 W 모델)`, `600,800 RPM`) is refused with `unparsed_infobox_value` instead of being stored as split items in the 정규화 사양. Before, the visible value survived but the embedded items became `12V-2x6 (1` and `000 W 모델) ×1`.
+- A dash counts as a range only between digits, so `1000 RPM (low-noise)` is no longer a nonstandard value. A heading without templates is compared by the words a reader sees, so linking it (`== [[포트 구성]] ==`) or changing its spacing is not a removal.
+- Editorial policy `2026-11-20.2`, so saved drafts revalidate. SERVER_VERSION 0.29.0. No MCP tool shape or description changed.
+
 ## Unreleased — edits keep existing sections
 
 - Under the default `edit_policy="preserve"`, validation now refuses an edit that removes or renames a section heading (`removed_existing_content`, `kind: "section"`), as it already did for references, categories and files. Before, a dropped section was only listed in `removed_sections`. Repeated headings, such as one `호환성` per version, are counted, headings inside a wrapping tag such as `<div>` are included (not those in template arguments or references), and titles are compared as written apart from comments. Removing or renaming a section needs `edit_policy="replace"`, and a web edit of a draft saved with `replace` keeps that policy.
-- The automation account's `replace_and_publish` policy does not change what a `prepare_document` edit may remove; `edit_policy` decides that. The server instructions and the `edit_action` of `find_matching_product_pages` no longer tell that account to replace existing content. The legacy Product Record draft path still regenerates a linked page from its Record (`replace_product`), unchanged.
+- The automation account's `replace_and_publish` policy does not change what a `prepare_document` edit may remove; `edit_policy` decides that. The server instructions and the `edit_action` of `find_matching_product_pages` no longer tell that account to replace existing content. (At the time the legacy Product Record draft path still used `replace_product`; see the entry above.)
 - The format check no longer reads a dash inside a name as a measured range. `DDR5-5200`, `Mini-ITX`, `12V-2x6` and similar values in text and choice lists are standard, so the audit stops reporting them as `INFOBOX_VALUE_NONSTANDARD` (244 to 17 on the live product pages). Numeric lists such as `팬속도` still refuse `600-2000 RPM`. A list value with a comma that could group thousands (`1,000 W`, `600,800 RPM`) is left as written instead of being rewritten by a guess.
 - Known limits of the section check, none used on the live product pages: an HTML heading (`<h2>`) is not read as a section, and a heading line followed by text on the same line still reads as a heading.
 - Editorial policy `2026-11-20.1`: saved drafts revalidate under the section check before publication. SERVER_VERSION 0.28.0. The `prepare_document` description changed, so its contract hash changed; tool shapes did not.

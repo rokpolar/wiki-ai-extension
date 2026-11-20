@@ -295,10 +295,6 @@ def revalidate(
         problem = linked_record_problem(text, record["record"], normalized)
         if problem:
             raise AppError(problem[0] if not problem[1] else "revision_sections_required")
-        if parent["mode"] == "edit" and automation.can_replace(
-            principal, parent["page_title"], record["record"]
-        ):
-            edit_policy = "replace_product"
     if (
         parent["policy_version"] == EDITORIAL_POLICY_VERSION
         and drafts.content_hash(text) == parent["content_hash"]

@@ -368,3 +368,9 @@ def test_a_stored_replace_product_policy_validates_as_preserve(monkeypatch):
         edit_policy="replace_product",
     )
     assert "removed_existing_content" in {e["code"] for e in checked["validation"]["errors"]}
+    from app.drafts import management as draft_management
+
+    child = draft_management.revalidate(PRINCIPAL, checked["draft_id"], checked["content_hash"], {})
+    stored = draft_rows.get_draft(child["draft_id"], "alice")
+    assert stored["refs"]["edit_policy"] == "preserve"
+    assert not child["validation"]["ok"]

@@ -365,3 +365,9 @@ def test_a_heading_with_rendered_markup_is_compared_as_written():
     base = INFOBOX + "== 공식 <math>x^2</math> ==\n짧은 문단이다. 두 문장이다."
     text = INFOBOX + "== 공식 <math>y^3</math> ==\n짧은 문단이다. 두 문장이다."
     assert not validate_draft(text, template_name="Case", mode="edit", base_wikitext=base)["ok"]
+
+
+def test_a_heading_made_of_a_parameter_is_compared_as_written():
+    base = INFOBOX + "== {{{CPU}}} ==\n짧은 문단이다. 두 문장이다."
+    text = INFOBOX + "== {{{GPU}}} ==\n짧은 문단이다. 두 문장이다."
+    assert not validate_draft(text, template_name="Case", mode="edit", base_wikitext=base)["ok"]

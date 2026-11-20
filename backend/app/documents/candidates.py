@@ -36,8 +36,10 @@ from app.products.values import (
     AMBIGUOUS_LIST_COMMA,
     AMBIGUOUS_LIST_COMMA_MESSAGE,
     ValueProblem,
+    facts_equal,
     parse,
     render,
+    split_list,
 )
 from app.products.wiki_record import read
 from app.wikitext.infobox import params_of
@@ -126,7 +128,10 @@ def _plain(value):
     return code.strip_code().strip()
 
 
-_TEMPLATE_IN_VALUE = "틀이 들어간 값은 구조화 사양으로 읽지 않습니다. 값을 직접 적으세요."
+_TEMPLATE_IN_VALUE = (
+    "틀·태그·여러 줄이 들어간 값은 구조화 사양으로 읽지 않습니다. 한 줄의 텍스트로 적으세요."
+)
+_KEPT_MARKUP = {"''", "'''"}
 
 
 def _without_refs(value):
@@ -140,40 +145,45 @@ def _without_refs(value):
     return code
 
 
-def _readable(value):
+_LINE_TAGS = {"br", "li", "dt", "dd"}
+
+
+def _readable(value, *, lines=False):
     """Plain text of a typed value, or None when stripping markup would lose part of it:
-    a template or parameter keeps its text in arguments that strip_code drops.
+    a template or parameter keeps text in arguments, and a tag such as <math> renders
+    from text strip_code drops. Bold and italic stay. A line break, <br> or list bullet
+    is a boundary: free text (lines=True) keeps it as "; ", other kinds refuse it.
     """
     code = _without_refs(value)
-    if code.filter_templates() or code.filter_arguments():
+    tags = code.filter_tags()
+    allowed = _KEPT_MARKUP | (_LINE_TAGS if lines else set())
+    if (
+        code.filter_templates()
+        or code.filter_arguments()
+        or (not lines and "\n" in str(code).strip())
+        or any(
+            tag.wiki_markup not in _KEPT_MARKUP and str(tag.tag).strip().lower() not in allowed
+            for tag in tags
+        )
+    ):
         return None
-    return code.strip_code().strip()
+    for tag in tags:
+        if str(tag.tag).strip().lower() == "br":
+            code.replace(tag, "\n")
+    rows = [" ".join(row.split()) for row in code.strip_code().splitlines()]
+    return "; ".join(row for row in rows if row)
 
 
 def _list_items(value):
-    """Split a list at commas and semicolons outside parentheses, links and other markup."""
-    items, current, depth = [], "", 0
-    for node in _without_refs(value).nodes:
-        if not isinstance(node, Text):
-            current += str(node)
-            continue
-        for char in str(node):
-            if char in "([":
-                depth += 1
-            elif char in ")]" and depth:
-                depth -= 1
-            if char in ",;" and depth == 0:
-                items.append(current)
-                current = ""
-            else:
-                current += char
-    return [item.strip() for item in [*items, current] if item.strip()]
+    """List items split outside brackets; links and other markup stay inside one item."""
+    nodes = _without_refs(value).nodes
+    return split_list([(str(node), isinstance(node, Text)) for node in nodes], ",;")
 
 
 def _fact(text, spec):
     """Only lossless, explicit forms. Never guess axes, modes or SKU combinations."""
     raw = text
-    text = _readable(text)
+    text = _readable(text, lines=spec["kind"] == "text")
     if text is None:
         raise ValueError(_TEMPLATE_IN_VALUE)
     if text in {"", "미상", "알 수 없음", "unknown"}:
@@ -577,9 +587,57 @@ def _parse_composites(category, values, schema, sources, fields, errors):
             values.pop("코어/스레드")
 
 
+_STATED = {"value", "items", "amount", "axes", "years", "state"}
+
+
+def _stated(stored, parsed):
+    """The part of a stored fact its row speaks to: what the row states, every keys's
+    value and items, and nothing the row leaves out (a hidden condition, a unit the
+    normalizer adds later, sources). Items are trimmed the same way, pair by pair.
+    """
+    if not isinstance(stored, dict) or not isinstance(parsed, dict):
+        return stored
+    out = {
+        key: value
+        for key, value in stored.items()
+        if key != "condition" and (key in parsed or key in _STATED)
+    }
+    if isinstance(out.get("items"), list) and isinstance(parsed.get("items"), list):
+        pairs = zip(out["items"], parsed["items"], strict=False)
+        out["items"] = [_stated(a, b) for a, b in pairs] + out["items"][len(parsed["items"]) :]
+    return out
+
+
+def _states_same(stored, parsed):
+    """Whether a stored fact says what its visible row says. What the row does not show
+    stays hidden metadata, as sources do.
+    """
+    if parsed.get("condition") and parsed.get("condition") != stored.get("condition"):
+        return False
+    parsed = {k: v for k, v in parsed.items() if k != "condition"}
+    return facts_equal(_stated(stored, parsed), parsed)
+
+
+def _same_configurations(stored, parsed):
+    """Whether the stored configurations say what the visible rows say."""
+    stored = {(c.get("name"), c.get("condition", "")): c for c in stored}
+    if set(stored) != set(parsed):
+        return False
+    return all(
+        set(stored[scope]) == set(config)
+        and all(
+            _states_same(stored[scope][key], value)
+            for key, value in config.items()
+            if key not in {"name", "condition"}
+        )
+        for scope, config in parsed.items()
+    )
+
+
 def _parse_configurations(param, raw, conditional, sources, configs, errors, questions):
     """Values written per configuration, e.g. '기본 (측판 장착): 최대 70 mm; ...'."""
-    for text in raw.split(";"):
+    # References go first: a citation's own semicolons must not start a configuration.
+    for text in str(_without_refs(raw)).split(";"):
         readable = _readable(text)
         if readable is None:
             errors.append(issue("unparsed_infobox_value", _TEMPLATE_IN_VALUE, field=param))
@@ -613,7 +671,9 @@ def _parse_configurations(param, raw, conditional, sources, configs, errors, que
                     "source_ids": _linked(sources, "infobox:" + param, raw),
                 }
                 remainder = remainder.replace(part.group(0), " ", 1)
-        if re.search(NUMBER, remainder):
+        if remainder.strip(" ,"):
+            # Anything left unread, a number or a qualifier such as (측판 제거 시), would be
+            # dropped from the stored configuration.
             errors.append(
                 issue(
                     "composite_value_unresolved",
@@ -923,8 +983,23 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
         "source_conflicts": normalized_conflicts,
     }
     if preserve_projection:
-        record["fields"] = deepcopy(retained["fields"])
-        record["configurations"] = deepcopy(retained["configurations"])
+        # The embedded projection keeps facts no visible row states. A fact a row does
+        # state is read from that row: the display hash binds the text, not its items.
+        # The matching hash means the row text is the one the stored sources backed, so a
+        # corrected reading keeps those sources.
+        kept = deepcopy(retained["fields"])
+        for key, fact in fields.items():
+            if key not in kept:
+                kept[key] = fact
+            elif not _states_same(kept[key], fact):
+                kept[key] = (
+                    {**fact, "source_ids": kept[key].get("source_ids", [])}
+                    if kept[key].get("source_ids")
+                    else fact
+                )
+        record["fields"] = kept
+        if not configs or _same_configurations(retained["configurations"], configs):
+            record["configurations"] = deepcopy(retained["configurations"])
         record["revisions"] = deepcopy(retained["revisions"])
     if baseline:
         _inherit_baseline(

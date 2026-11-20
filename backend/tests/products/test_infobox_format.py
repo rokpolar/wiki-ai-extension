@@ -203,3 +203,7 @@ def test_a_list_comma_that_could_group_thousands_is_left_as_written():
 
 def test_a_dash_in_a_note_is_not_a_range():
     assert canonical_param("fan", "팬속도", "1000 RPM (low-noise)") == "1000 RPM (low-noise)"
+
+
+def test_a_range_inside_a_condition_is_not_a_measured_range():
+    assert canonical_param("fan", "팬속도", "1000 RPM (20-40%)") == "1000 RPM (20-40%)"

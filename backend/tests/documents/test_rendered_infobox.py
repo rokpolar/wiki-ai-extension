@@ -1,5 +1,7 @@
 """The server, not the model, decides how a product infobox is laid out."""
 
+import json
+
 import mwparserfromhell
 import pytest
 
@@ -552,3 +554,89 @@ def test_a_web_edit_cannot_change_the_generated_projection(wiki, monkeypatch):
             draft_review.save_edit(
                 PRINCIPAL, saved["draft_id"], saved["content_hash"], text, {}, code
             )
+
+
+def _codes_for(result, field):
+    return {e["code"] for e in result["errors"] if e.get("field") == field}
+
+
+def test_stated_items_are_read_from_the_row_not_the_embedded_projection(wiki):
+    checked = written(wiki, page(PARAMS))
+    projection = infobox_params(checked["wikitext"], "CPU")["정규화 사양"]
+    data = load_projection(projection)
+    data["fields"]["memory_support"]["items"] = [{"value": "DDR4, DDR5"}]
+    forged = checked["wikitext"].replace(
+        projection, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    )
+    again = written(wiki, forged)
+    box = infobox_params(again["wikitext"], "CPU")
+    items = load_projection(box["정규화 사양"])["fields"]["memory_support"]["items"]
+    assert [item["value"] for item in items] == ["DDR4", "DDR5"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "DDR5 (UDIMM, DDR4",
+        "DDR5 UDIMM), DDR4",
+        "DDR5 (UDIMM], DDR4",
+        "DDR5<br>DDR4",
+        "* DDR5\n* DDR4",
+    ],
+)
+def test_list_values_whose_boundaries_are_unclear_are_refused(wiki, value):
+    refused = validate(prepare(wiki), page(_with("메모리 호환", value)))
+    assert "unparsed_infobox_value" in _codes_for(refused, "메모리 호환")
+
+
+def test_full_width_parentheses_protect_their_commas(wiki):
+    assert _items(wiki, "메모리 호환", "DDR5 （UDIMM, ECC）, DDR4", "memory_support") == [
+        "DDR5 （UDIMM, ECC）",
+        "DDR4",
+    ]
+
+
+def test_a_template_after_a_complete_composite_value_is_refused(wiki):
+    refused = validate(prepare(wiki), page(_with("코어/스레드", "6코어/12스레드{{참고}}")))
+    assert not refused["ready"] and _codes_for(refused, "코어/스레드")
+
+
+def test_a_citation_cannot_add_a_configuration_or_drop_a_qualifier(wiki):
+    prepared = prepare(wiki, title="Fractal Design Terra", product=TERRA)
+    cited = TERRA_TEXT.replace("B: 최대 80 mm", "B: 최대 80 mm<ref>Manual; C: 최대 90 mm</ref>")
+    checked = validate(prepared, cited)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    assert set(cpu_heights(checked["wikitext"])) == {"A", "B"}
+    qualified = TERRA_TEXT.replace("A: 최대 70 mm", "A: 최대 70 mm (측판 제거 시)")
+    refused = validate(prepared, qualified)
+    assert "composite_value_unresolved" in _codes_for(refused, "CPU 높이")
+
+
+def test_web_edits_keep_one_readable_infobox_and_drop_a_stale_projection(wiki, monkeypatch):
+    from app.drafts import review as draft_review
+    from app.drafts import saving
+    from app.drafts import service as draft_service
+    from app.storage import draft_rows
+
+    for module in (draft_service, saving):
+        monkeypatch.setattr(module, "get_page_snapshot", lambda title, **kw: wiki.snapshot(title))
+    prepared = prepare(wiki, mode="draft", run="stale")
+    checked = validate(prepared, page(PARAMS))
+    saved = submit(prepared, checked, checked["wikitext"])
+    text = checked["wikitext"]
+    box = find_template(text, "CPU")
+    for edited, code in (
+        (text.replace("|TDP=", "|TDP=95 W\n|TDP="), "duplicate_infobox_parameter"),
+        (text + "\n" + str(box), "multiple_product_infoboxes"),
+    ):
+        with pytest.raises(ValueError, match=code):
+            draft_review.save_edit(
+                PRINCIPAL, saved["draft_id"], saved["content_hash"], edited, {}, code
+            )
+    changed = text.replace("|TDP=65 W", "|TDP=95 W")
+    assert changed != text
+    child = draft_review.save_edit(
+        PRINCIPAL, saved["draft_id"], saved["content_hash"], changed, {}, "tdp"
+    )
+    stored = draft_rows.get_draft(child["draft_id"], "alice")["wikitext"]
+    assert "|TDP=95 W" in stored and "정규화 사양" not in stored

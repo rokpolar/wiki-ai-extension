@@ -120,6 +120,8 @@ def save_draft(
         base_revision = base_revision_id
     if parent and (problem_code := _generated_infobox_change(parent["wikitext"], wikitext)):
         return {"saved": False, "error_code": problem_code, "outcome": "review"}
+    if parent:
+        wikitext = _without_stale_projection(parent["wikitext"], wikitext)
     if product_id:
         linked = record_store.get_product_record(product_id, owner)
         if not linked or linked["record_hash"] != record_hash:
@@ -209,31 +211,61 @@ def save_draft(
     }
 
 
-def _product_box(text: str):
-    for node in mwparserfromhell.parse(text).filter_templates(recursive=False):
-        if category_for_template(str(node.name)):
-            return node
-    return None
+def _product_boxes(code) -> list:
+    return [
+        node
+        for node in code.filter_templates(recursive=False)
+        if category_for_template(str(node.name))
+    ]
+
+
+def _generated(node) -> str:
+    return (
+        str(node.get(PARAMETER).value).strip() if node is not None and node.has(PARAMETER) else ""
+    )
+
+
+def _visible(node) -> dict:
+    if node is None:
+        return {}
+    return {
+        str(p.name).strip(): str(p.value).strip()
+        for p in node.params
+        if str(p.name).strip() != PARAMETER
+    }
 
 
 def _generated_infobox_change(before: str, after: str) -> str | None:
-    """A web edit may change what readers see, not the generated 정규화 사양 or a parameter
-    whose marked-up name MediaWiki reads differently from the server.
+    """A web edit may change what readers see, not the generated 정규화 사양, and not in a
+    way that makes MediaWiki and the server read different values.
     """
-    new = _product_box(after)
-    if new is None:
+    boxes = _product_boxes(mwparserfromhell.parse(after))
+    if not boxes:
         return None
+    if len(boxes) > 1:
+        return "multiple_product_infoboxes"
+    new = boxes[0]
     if not all(plain_markup(param.name) for param in new.params):
         return "infobox_parameter_name_markup"
-    old = _product_box(before)
-
-    def generated(node) -> str:
-        return (
-            str(node.get(PARAMETER).value).strip()
-            if node is not None and node.has(PARAMETER)
-            else ""
-        )
-
-    if generated(new) and generated(new) != generated(old):
+    names = [str(param.name).strip() for param in new.params]
+    if len(names) != len(set(names)):
+        return "duplicate_infobox_parameter"
+    old = next(iter(_product_boxes(mwparserfromhell.parse(before))), None)
+    if _generated(new) and _generated(new) != _generated(old):
         return "generated_parameter_edited"
     return None
+
+
+def _without_stale_projection(before: str, after: str) -> str:
+    """Drop the generated 정규화 사양 when an edit changed the visible rows it was built
+    from: an absent projection is honest, a stale one keeps the old facts.
+    """
+    code = mwparserfromhell.parse(after)
+    new = next(iter(_product_boxes(code)), None)
+    if new is None or not new.has(PARAMETER):
+        return after
+    old = next(iter(_product_boxes(mwparserfromhell.parse(before))), None)
+    if _visible(new) == _visible(old):
+        return after
+    new.remove(PARAMETER)
+    return str(code)

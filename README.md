@@ -14,7 +14,7 @@ The 312-product structure/name review and document-data preservation fix are com
 4. Call `submit_document` with the same intent. `mode="draft"` stores a private SQLite draft; `mode="publish"` attempts a main-namespace Wiki write.
 5. Read `get_document_submission` to confirm the result. A publication requires the actual title, URL and positive revision. For a private draft, call `get_wiki_draft` and open its `management_url` to review or edit it.
 
-All article text goes through these steps. `set_representative_image` only fills an empty infobox photo field. The public MCP exposes 30 tools; see [tool inventory and migration](docs/mcp-tools.md). Pass `edit_policy="replace"` to `prepare_document` only when the user asked to delete parts of an article or rewrite it; validation lists the removed sections.
+All article text goes through these steps. `set_representative_image` only fills an empty infobox photo field. The public MCP exposes 30 tools; see [tool inventory and migration](docs/mcp-tools.md). Under the default `edit_policy="preserve"`, validation refuses an edit that removes a section heading, reference, category or file. Pass `edit_policy="replace"` to `prepare_document` only when the user asked to delete parts of an article or rewrite it; validation lists the removed sections.
 
 Ordinary requests to create or edit an article use publication intent; an explicit request to save only a draft uses draft intent. Review and summary requests do not authorize storage. A failed publication must not silently become a draft. The client host's write confirmation does not replace Wiki permissions, source checks or image reuse evidence.
 

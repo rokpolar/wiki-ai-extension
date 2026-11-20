@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import mwparserfromhell
 import pytest
 
 import app.storage.draft_rows as draft_rows
@@ -281,3 +282,73 @@ def test_edit_validation_omits_author_note_warning():
         base_wikitext=base,
     )
     assert "author_note" not in _codes(result, "warnings")
+
+
+def test_preserve_refuses_an_edit_that_drops_or_renames_a_section():
+    base = INFOBOX + "== 개요 ==\n본문이다. 두 문장이다.\n== 호환성 ==\n짧은 문단이다. 두 문장이다."
+    for new in (
+        INFOBOX + "== 개요 ==\n본문이다. 두 문장이다.",
+        INFOBOX + "== 개요 ==\n본문이다. 두 문장이다.\n== 호환 ==\n짧은 문단이다. 두 문장이다.",
+    ):
+        kept = validate_draft(new, template_name="Case", mode="edit", base_wikitext=base)
+        removed = [e for e in kept["errors"] if e["code"] == "removed_existing_content"]
+        assert [(e["kind"], e["items"]) for e in removed] == [("section", ["호환성"])]
+        replaced = validate_draft(
+            new, template_name="Case", mode="edit", base_wikitext=base, edit_policy="replace"
+        )
+        assert replaced["ok"], replaced["errors"]
+
+
+def test_preserve_counts_repeated_headings_and_ignores_heading_comments():
+    from app.policy.validate import removed_sections
+
+    version = "=== 호환성 ===\n짧은 문단이다. 두 문장이다.\n"
+    base = INFOBOX + "== V1 ==\n" + version + "== V2 ==\n" + version
+    dropped = INFOBOX + "== V1 ==\n" + version + "== V2 ==\n새 문장이다. 두 문장이다.\n"
+    kept = validate_draft(dropped, template_name="Case", mode="edit", base_wikitext=base)
+    removed = [e for e in kept["errors"] if e["code"] == "removed_existing_content"]
+    assert [(e["kind"], e["items"]) for e in removed] == [("section", ["호환성"])]
+    assert [
+        s["title"]
+        for s in removed_sections(mwparserfromhell.parse(base), mwparserfromhell.parse(dropped))
+    ] == ["호환성"]
+
+    long_v1 = "=== 호환성 ===\n" + "긴 문단이다. 두 문장이다.\n" * 4
+    base = INFOBOX + "== V1 ==\n" + long_v1 + "== V2 ==\n" + version
+    gone = removed_sections(
+        mwparserfromhell.parse(base),
+        mwparserfromhell.parse(INFOBOX + "== V1 ==\n== V2 ==\n" + version),
+    )
+    assert gone == [{"title": "호환성", "lines": 5}]
+    renamed = removed_sections(
+        mwparserfromhell.parse("== {{#if:1|호환성|기타}} ==\n본문"),
+        mwparserfromhell.parse("== {{#if:1|설치|기타}} ==\n본문"),
+    )
+    assert [s["title"] for s in renamed] == ["{{#if:1|호환성|기타}}"]
+    nested = removed_sections(
+        mwparserfromhell.parse("<div>\n== 호환성 ==\n본문\n</div>"),
+        mwparserfromhell.parse("<div>\n본문\n</div>"),
+    )
+    assert [s["title"] for s in nested] == ["호환성"]
+    hidden = removed_sections(
+        mwparserfromhell.parse("== 포트 ==\n본문\n"),
+        mwparserfromhell.parse("{{#if:|\n== 포트 ==\n본문\n|}}"),
+    )
+    assert [s["title"] for s in hidden] == ["포트"]
+    assert not removed_sections(
+        mwparserfromhell.parse("== 개요 ==\n본문<ref>\n== 출처 ==\n</ref>"),
+        mwparserfromhell.parse("== 개요 ==\n본문<ref>출처</ref>"),
+    )
+    assert not removed_sections(
+        mwparserfromhell.parse("== 각주 ==\n<references>\n== 설명서 ==\n</references>"),
+        mwparserfromhell.parse("== 각주 ==\n<references>\n</references>"),
+    )
+    moved = removed_sections(
+        mwparserfromhell.parse("== 포트 ==\n본문"),
+        mwparserfromhell.parse("<includeonly>\n== 포트 ==\n본문\n</includeonly>"),
+    )
+    assert [s["title"] for s in moved] == ["포트"]
+
+    commented = INFOBOX + "== 호환성<!-- 메모 --> ==\n짧은 문단이다. 두 문장이다."
+    cleaned = INFOBOX + "== 호환성 ==\n짧은 문단이다. 두 문장이다."
+    assert validate_draft(cleaned, template_name="Case", mode="edit", base_wikitext=commented)["ok"]

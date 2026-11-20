@@ -598,3 +598,12 @@ def test_issue_fingerprint_ignores_revision():
     from app.audit.run import fingerprint
 
     assert fingerprint(1, "A", "b") == hashlib.sha256(b"1|A|b").hexdigest()[:16]
+
+
+def test_hyphenated_names_are_not_reported_as_nonstandard_values():
+    from app.audit.checks import check_infobox, inspect
+
+    wikitext = "{{CPU\n|이름=AMD Ryzen 5 8600G\n|제조사=AMD\n|메모리 호환=DDR5-5200\n}}"
+    page = inspect({"page_title": "AMD Ryzen 5 8600G", "wikitext": wikitext, "page_id": 1})
+    found = {(i["issue_code"], i["field"]) for i in check_infobox(page)}
+    assert ("INFOBOX_VALUE_NONSTANDARD", "메모리 호환") not in found

@@ -2,6 +2,14 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — edits keep existing sections
+
+- Under the default `edit_policy="preserve"`, validation now refuses an edit that removes or renames a section heading (`removed_existing_content`, `kind: "section"`), as it already did for references, categories and files. Before, a dropped section was only listed in `removed_sections`. Repeated headings, such as one `호환성` per version, are counted, headings inside a wrapping tag such as `<div>` are included (not those in template arguments or references), and titles are compared as written apart from comments. Removing or renaming a section needs `edit_policy="replace"`, and a web edit of a draft saved with `replace` keeps that policy.
+- The automation account's `replace_and_publish` policy does not change what a `prepare_document` edit may remove; `edit_policy` decides that. The server instructions and the `edit_action` of `find_matching_product_pages` no longer tell that account to replace existing content. The legacy Product Record draft path still regenerates a linked page from its Record (`replace_product`), unchanged.
+- The format check no longer reads a dash inside a name as a measured range. `DDR5-5200`, `Mini-ITX`, `12V-2x6` and similar values in text and choice lists are standard, so the audit stops reporting them as `INFOBOX_VALUE_NONSTANDARD` (244 to 17 on the live product pages). Numeric lists such as `팬속도` still refuse `600-2000 RPM`. A list value with a comma that could group thousands (`1,000 W`, `600,800 RPM`) is left as written instead of being rewritten by a guess.
+- Known limits of the section check, none used on the live product pages: an HTML heading (`<h2>`) is not read as a section, and a heading line followed by text on the same line still reads as a heading.
+- Editorial policy `2026-11-20.1`: saved drafts revalidate under the section check before publication. SERVER_VERSION 0.28.0. The `prepare_document` description changed, so its contract hash changed; tool shapes did not.
+
 ## Unreleased — motherboard memory and board size rows
 
 - Motherboard infoboxes show `메모리 슬롯` (`2 슬롯`), `최대 메모리 용량` (`96 GB`) and `크기` (`170 × 170 mm (W×D)`), after `DDR 버전` and `사이즈`. These facts were stored before but had no row. `product_projection.json` now names these visible parameters instead of the hidden `@memory_slots`, `@memory_max_capacity` and `@dimensions`, so the filter checks them against the page; the filter's bundled copy and pinned examples change with it. Needs the matching Template:Motherboard, form and filter contract change from the sffwiki repository.

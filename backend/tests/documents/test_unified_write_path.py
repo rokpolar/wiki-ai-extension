@@ -244,3 +244,31 @@ def test_replacement_is_part_of_the_candidate_and_fixed_for_the_run(wiki):
 def test_preparations_saved_before_edit_policy_preserve():
     assert pipeline.edit_policy_of({"page_title": "x"}) == "preserve"
     assert pipeline.edit_policy_of(None) == "preserve"
+
+
+def test_a_web_edit_keeps_the_replacement_the_user_asked_for(wiki, monkeypatch):
+    from app.drafts import review as draft_review
+    from app.drafts import saving
+    from app.drafts import service as draft_service
+
+    for module in (draft_service, saving):
+        monkeypatch.setattr(module, "get_page_snapshot", lambda title, **kw: wiki.pages[title])
+    _seed(wiki)
+    prepared = pipeline.prepare(PRINCIPAL, {}, TITLE, "d", "draft", edit_policy="replace")
+    checked = _validate(prepared)
+    saved = asyncio.run(
+        pipeline.submit(
+            PRINCIPAL,
+            {},
+            prepared["preparation_id"],
+            "draft",
+            "k",
+            REWRITE,
+            checked["candidate_hash"],
+            sources=USER_DATA,
+        )
+    )
+    child = draft_review.save_edit(
+        PRINCIPAL, saved["draft_id"], saved["content_hash"], REWRITE + " 오타를 고쳤다.", {}, "e"
+    )
+    assert child["saved"] and child["validation"]["ok"], child

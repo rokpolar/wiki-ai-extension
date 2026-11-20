@@ -5,8 +5,10 @@ produce errors. Style advice is omitted; format checks do not verify factual cla
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 import mwparserfromhell
+from mwparserfromhell.nodes import Tag
 
 from app.core.errors import issue as _issue
 from app.core.hashing import spaced_digest
@@ -77,10 +79,70 @@ def _key(issue: dict) -> tuple:
     return (issue["code"], issue.get("heading"), issue.get("field"), issue.get("line"))
 
 
+_NOT_ARTICLE_TAGS = {"ref", "references", "includeonly"}
+
+
+def removed_sections(before, after) -> list[dict]:
+    """Headings present in the current article but missing from the candidate, with their
+    line counts, so a replacement can say exactly what it deletes.
+    """
+
+    def title(heading):
+        text = mwparserfromhell.parse(str(heading.title))
+        for comment in text.filter_comments():
+            text.remove(comment)
+        return str(text).strip()
+
+    def sections(code):
+        # Article content only: top-level sections and those inside a wrapping tag such as
+        # <div>. Template arguments, references and transclusion-only text are not.
+        found = [
+            (title(section.filter_headings(recursive=False)[0]), str(section).strip())
+            for section in code.get_sections(include_lead=False, flat=True)
+        ]
+        for node in code.nodes:
+            if (
+                isinstance(node, Tag)
+                and node.contents
+                and str(node.tag).strip().lower() not in _NOT_ARTICLE_TAGS
+            ):
+                found += sections(node.contents)
+        return found
+
+    # A page may repeat a heading, such as one per version: match unchanged sections
+    # first, then the rest by title, so a removal reports the section that went.
+    old, new = sections(before), sections(after)
+    unchanged, titles = Counter(new), Counter(title for title, _ in new)
+    unmatched = []
+    for item in old:
+        if unchanged[item]:
+            unchanged[item] -= 1
+            titles[item[0]] -= 1
+        else:
+            unmatched.append(item)
+    removed = []
+    for title, body in unmatched:
+        if titles[title] > 0:
+            titles[title] -= 1
+        else:
+            removed.append({"title": title, "lines": len(body.splitlines())})
+    return removed
+
+
 def _preservation(base: str, new: str) -> list[dict]:
-    """Check only actual removal of human-written references, categories and files."""
+    """Check only actual removal of sections, references, categories and files."""
     errors = []
     base_code, new_code = mwparserfromhell.parse(base), mwparserfromhell.parse(new)
+    sections = [section["title"] for section in removed_sections(base_code, new_code)]
+    if sections:
+        errors.append(
+            _issue(
+                "removed_existing_content",
+                "기존 문단이 사라짐. 문단을 지우거나 제목을 바꾸려면 edit_policy=replace로 준비하세요.",
+                kind="section",
+                items=sections[:10],
+            )
+        )
 
     def refs(code):
         return {str(tag).strip() for tag in code.filter_tags(matches=lambda n: n.tag == "ref")}

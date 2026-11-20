@@ -92,9 +92,9 @@ def register_tools(mcp):
         Draft requests store private versions in SQLite and return their web management URL.
         Publish requests use an internal submission ledger and do not create a review draft.
         capability_probe checks actual callability with empty title/run_key and performs no storage.
-        edit_policy=preserve (default) keeps existing references, categories and files.
+        edit_policy=preserve (default) keeps existing section headings, references, categories and files.
         Use edit_policy=replace ONLY when the user asked to delete parts of the article or rewrite it;
-        validate/submit then list the removed sections so you can tell the user what goes away.
+        validate_document then lists the removed sections so you can tell the user what goes away.
         """
         try:
             session = context._session(WRITE_SCOPE)

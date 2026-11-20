@@ -91,9 +91,9 @@ def removed_sections(before, after) -> list[dict]:
         text = mwparserfromhell.parse(str(heading.title))
         for comment in text.filter_comments():
             text.remove(comment)
-        # Without templates, compare the words a reader sees: [[Ports]] and Ports match.
-        # A template's output depends on its exact arguments, so keep those as written.
-        if text.filter_templates():
+        # Plain text and links compare by the words a reader sees: [[Ports]] and Ports match.
+        # Templates and tags (<math>, <sup>) render from their exact text, so keep it.
+        if text.filter_templates() or text.filter_tags():
             return str(text).strip()
         return " ".join(text.strip_code().split())
 

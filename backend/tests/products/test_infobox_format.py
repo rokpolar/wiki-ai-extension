@@ -195,8 +195,9 @@ def test_a_list_comma_that_could_group_thousands_is_left_as_written():
     node = mwparserfromhell.parse("{{PSU|커넥터=" + connectors + "}}").filter_templates()[0]
     assert rewrite_normalizable(node, "psu") == []
     assert str(node.get("커넥터").value) == connectors
-    with pytest.raises(ValueProblem):
-        canonical_param("fan", "팬속도", "600,800 RPM")
+    for ambiguous in ("600,800 RPM", "120,140 RPM", "2,5 RPM"):
+        with pytest.raises(ValueProblem):
+            canonical_param("fan", "팬속도", ambiguous)
     assert canonical_param("fan", "팬속도", "600 RPM, 800 RPM") == "600 RPM, 800 RPM"
 
 

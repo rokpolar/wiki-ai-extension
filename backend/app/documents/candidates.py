@@ -127,6 +127,9 @@ def _plain(value):
 
 def _fact(text, spec):
     """Only lossless, explicit forms. Never guess axes, modes or SKU combinations."""
+    if mwparserfromhell.parse(text).filter_templates():
+        # Stripping a template drops its arguments, so the stored value would lose text.
+        raise ValueError("틀이 들어간 값은 구조화 사양으로 읽지 않습니다. 값을 직접 적으세요.")
     text = _plain(text)
     if text in {"", "미상", "알 수 없음", "unknown"}:
         return {"state": "unknown"}

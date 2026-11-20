@@ -345,3 +345,26 @@ def test_auto_publish_revalidates_a_conflicting_stored_record(monkeypatch):
     assert result["error_code"] == "record_needs_review" and not wiki.saved
     with db.connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM draft_approvals").fetchone()[0] == 0
+
+
+def test_a_stored_replace_product_policy_validates_as_preserve(monkeypatch):
+    wiki, record, saved, draft = edit_env(monkeypatch, replace=True)
+    checked = drafts.build_and_validate(
+        owner="alice",
+        page_title=wiki.page.page_title,
+        mode="edit",
+        wikitext=draft["wikitext"],
+        template_name="Case",
+        image_param=None,
+        base_revision_id=10,
+        base_wikitext=wiki.page.wikitext,
+        templatedata=None,
+        fields=None,
+        related=[],
+        sources=[],
+        image_refs=[],
+        product_id=record["product_id"],
+        record_hash=saved["record_hash"],
+        edit_policy="replace_product",
+    )
+    assert "removed_existing_content" in {e["code"] for e in checked["validation"]["errors"]}

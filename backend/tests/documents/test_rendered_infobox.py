@@ -492,3 +492,11 @@ def test_list_items_are_stored_whole_and_an_ambiguous_comma_is_refused(wiki):
     assert ("unparsed_infobox_value", "메모리 호환") in {
         (e["code"], e.get("field")) for e in refused["errors"]
     }
+
+
+def test_a_template_inside_a_typed_list_value_is_refused(wiki):
+    value = "DDR5 최대 {{nowrap|5200 MT/s}}"
+    refused = validate(prepare(wiki), page(_with("메모리 호환", value)))
+    assert ("unparsed_infobox_value", "메모리 호환") in {
+        (e["code"], e.get("field")) for e in refused["errors"]
+    }

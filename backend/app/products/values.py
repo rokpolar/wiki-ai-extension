@@ -155,9 +155,13 @@ def render(spec: dict, value) -> str | None:
 
 
 _NUMBER = r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
-# In a list, 1,000 W and 600,800 RPM read the same. Such a value is refused, not guessed.
-AMBIGUOUS_LIST_COMMA = re.compile(r"\d,\d{3}(?!\d)")
-AMBIGUOUS_LIST_COMMA_MESSAGE = "쉼표가 천 단위 구분인지 목록 구분인지 알 수 없습니다. 예: 1000 W"
+# In a list, a comma between digits may group thousands (1,000 W), mark a decimal (2,5")
+# or separate items (600,800 RPM). Such a value is refused, not guessed.
+AMBIGUOUS_LIST_COMMA = re.compile(r"\d,\d")
+AMBIGUOUS_LIST_COMMA_MESSAGE = (
+    "숫자 사이 쉼표가 천 단위·소수점·목록 구분 중 무엇인지 알 수 없습니다. "
+    '예: 1000 W, 2.5", 600 RPM, 800 RPM'
+)
 _UNIT_ALIAS = {"nit": "cd/m²", "nits": "cd/m²"}
 
 

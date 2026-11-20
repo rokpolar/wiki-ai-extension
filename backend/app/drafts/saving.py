@@ -5,15 +5,19 @@ from __future__ import annotations
 import sqlite3
 from typing import Literal, cast
 
+import mwparserfromhell
+
 import app.products.records as record_store
 import app.storage.draft_rows as draft_rows
 from app.core.errors import error_result
-from app.drafts import automation
 from app.drafts import management as draft_management
 from app.drafts import service as draft_service
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.revisions import get_page_snapshot
+from app.products.format_contract import plain_markup
+from app.products.infobox import category_for_template
 from app.products.linking import current_infobox, linked_record_problem
+from app.products.projection import PARAMETER
 from app.products.record import normalize_record
 from app.products.wiki_inputs import allowed_template as _allowed_template
 from app.products.wiki_inputs import required_title as _required_title
@@ -114,6 +118,10 @@ def save_draft(
         )
         base_text = current.wikitext
         base_revision = base_revision_id
+    if parent and (problem_code := _generated_infobox_change(parent["wikitext"], wikitext)):
+        return {"saved": False, "error_code": problem_code, "outcome": "review"}
+    if parent:
+        wikitext = _without_stale_projection(parent["wikitext"], wikitext)
     if product_id:
         linked = record_store.get_product_record(product_id, owner)
         if not linked or linked["record_hash"] != record_hash:
@@ -153,8 +161,6 @@ def save_draft(
                 "errors": problem[1],
                 "next_actions": ["keep only common facts in the infobox"],
             }
-        if mode == "edit" and automation.can_replace(principal, title, linked["record"]):
-            edit_policy = "replace_product"
     try:
         draft = draft_service.build_and_validate(
             owner=owner,
@@ -203,3 +209,63 @@ def save_draft(
         "record_hash": record_hash or None,
         "source_draft_id": source_draft_id or None,
     }
+
+
+def _product_boxes(code) -> list:
+    return [
+        node
+        for node in code.filter_templates(recursive=False)
+        if category_for_template(str(node.name))
+    ]
+
+
+def _generated(node) -> str:
+    return (
+        str(node.get(PARAMETER).value).strip() if node is not None and node.has(PARAMETER) else ""
+    )
+
+
+def _visible(node) -> dict:
+    if node is None:
+        return {}
+    return {
+        str(p.name).strip(): str(p.value).strip()
+        for p in node.params
+        if str(p.name).strip() != PARAMETER
+    }
+
+
+def _generated_infobox_change(before: str, after: str) -> str | None:
+    """A web edit may change what readers see, not the generated 정규화 사양, and not in a
+    way that makes MediaWiki and the server read different values.
+    """
+    boxes = _product_boxes(mwparserfromhell.parse(after))
+    if not boxes:
+        return None
+    if len(boxes) > 1:
+        return "multiple_product_infoboxes"
+    new = boxes[0]
+    if not all(plain_markup(param.name) for param in new.params):
+        return "infobox_parameter_name_markup"
+    names = [str(param.name).strip() for param in new.params]
+    if len(names) != len(set(names)):
+        return "duplicate_infobox_parameter"
+    old = next(iter(_product_boxes(mwparserfromhell.parse(before))), None)
+    if _generated(new) and _generated(new) != _generated(old):
+        return "generated_parameter_edited"
+    return None
+
+
+def _without_stale_projection(before: str, after: str) -> str:
+    """Drop the generated 정규화 사양 when an edit changed the visible rows it was built
+    from: an absent projection is honest, a stale one keeps the old facts.
+    """
+    code = mwparserfromhell.parse(after)
+    new = next(iter(_product_boxes(code)), None)
+    if new is None or not new.has(PARAMETER):
+        return after
+    old = next(iter(_product_boxes(mwparserfromhell.parse(before))), None)
+    if _visible(new) == _visible(old):
+        return after
+    new.remove(PARAMETER)
+    return str(code)

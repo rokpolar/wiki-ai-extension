@@ -37,18 +37,12 @@ def family_record():
     return record
 
 
-def edit_env(monkeypatch, *, enabled=True, replace=True, category="case"):
+def edit_env(monkeypatch, *, enabled=True, replace=False, category="case"):
+    """An authorized edit of an existing page. By default the draft keeps the page's
+    sections, reference and category and adds a sentence; replace=True drops them.
+    """
     title = "Example Example Model"
-    old = (
-        (
-            "{{Case|이름=Wrong Product}}\n== 개요 ==\n"
-            + "오래된 다른 제품 설명이다. " * 30
-            + "<ref>wrong source</ref>\n[[분류:Wrong]]"
-        )
-        if replace
-        else "{{Case|이름=Example Example Model}}\n== 개요 ==\n제품이다. 기존 내용이다."
-    )
-    wiki = _Wiki(PageSnapshot(title, True, 10, "t", old, "u"))
+    wiki = _Wiki(PageSnapshot(title, True, 10, "t", "", "u"))
     _draft_env(monkeypatch, wiki)
     monkeypatch.setattr(drafts, "update_page", wiki.create)
     monkeypatch.setattr(
@@ -65,11 +59,17 @@ def edit_env(monkeypatch, *, enabled=True, replace=True, category="case"):
         + "\n".join(f"|{key}={value}" for key, value in normalized["infobox_fields"].items())
         + "\n}}\n"
     )
-    text = (
-        box + "== 개요 ==\n공식 자료에 근거한 제품 설명이다. 구조와 호환성을 설명한다."
-        if replace
-        else old + "\n공식 자료로 확인한 새로운 설명이다."
-    )
+    if replace:
+        old = (
+            "{{Case|이름=Wrong Product}}\n== 개요 ==\n"
+            + "오래된 다른 제품 설명이다. " * 30
+            + "<ref>wrong source</ref>\n[[분류:Wrong]]"
+        )
+        text = box + "== 개요 ==\n공식 자료에 근거한 제품 설명이다. 구조와 호환성을 설명한다."
+    else:
+        old = box + "== 개요 ==\n제품이다. 기존 내용이다.<ref>기존 출처</ref>\n[[분류:기존]]"
+        text = old + "\n공식 자료로 확인한 새로운 설명이다."
+    wiki.page = PageSnapshot(title, True, 10, "t", old, "u")
     created = save_private_draft(
         page_title=title,
         mode="edit",

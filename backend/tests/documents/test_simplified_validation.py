@@ -106,7 +106,7 @@ def test_rewrite_ratio_is_not_checked_but_actual_reference_loss_is():
         template_name="Case",
         mode="edit",
         base_wikitext=old,
-        edit_policy="replace_product",
+        edit_policy="replace",
     )["ok"]
 
 

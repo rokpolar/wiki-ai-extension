@@ -21,6 +21,37 @@ class ValueProblem(ValueError):
     pass
 
 
+_OPEN = {"(": ")", "[": "]", "（": "）"}
+_CLOSE = set(_OPEN.values())
+
+
+def split_list(parts, separators: str = ",") -> list[str]:
+    """Split a list at separators outside brackets. `parts` is a string or a sequence of
+    (text, splittable) pieces; a piece that is not splittable, such as a link, stays whole.
+    An unmatched bracket is refused, since the item boundaries would be a guess.
+    """
+    pieces = [(parts, True)] if isinstance(parts, str) else parts
+    items, current, stack = [], "", []
+    for text, splittable in pieces:
+        if not splittable:
+            current += text
+            continue
+        for char in text:
+            if char in _OPEN:
+                stack.append(_OPEN[char])
+            elif char in _CLOSE:
+                if not stack or stack.pop() != char:
+                    raise ValueProblem("괄호 짝이 맞지 않아 목록 항목을 나눌 수 없습니다.")
+            if char in separators and not stack:
+                items.append(current)
+                current = ""
+            else:
+                current += char
+    if stack:
+        raise ValueProblem("괄호 짝이 맞지 않아 목록 항목을 나눌 수 없습니다.")
+    return [item.strip() for item in [*items, current] if item.strip()]
+
+
 def number_text(value) -> str:
     """Format numbers consistently without trailing fractional zeros."""
     try:
@@ -155,6 +186,13 @@ def render(spec: dict, value) -> str | None:
 
 
 _NUMBER = r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
+# In a list, a comma between digits may group thousands (1,000 W), mark a decimal (2,5")
+# or separate items (600,800 RPM). Such a value is refused, not guessed.
+AMBIGUOUS_LIST_COMMA = re.compile(r"\d,\d")
+AMBIGUOUS_LIST_COMMA_MESSAGE = (
+    "숫자 사이 쉼표가 천 단위·소수점·목록 구분 중 무엇인지 알 수 없습니다. "
+    '예: 1000 W, 2.5", 600 RPM, 800 RPM'
+)
 _UNIT_ALIAS = {"nit": "cd/m²", "nits": "cd/m²"}
 
 
@@ -348,12 +386,12 @@ def parse(spec: dict, text: str) -> dict:
         render(spec, result)
         return result
     if kind == "list":
-        items = [parse(spec["item"], part.strip()) for part in raw.split(",") if part.strip()]
+        items = [parse(spec["item"], part) for part in split_list(raw)]
         return {"items": items}
     raise ValueProblem(f"이 자료형은 표시 문자열에서 자동 정규화하지 않습니다: {kind}")
 
 
-def _facts_equal(left: dict, right: dict) -> bool:
+def facts_equal(left: dict, right: dict) -> bool:
     left, right = _core(left), _core(right)
     for key in set(left) | set(right):
         a, b = left.get(key), right.get(key)
@@ -373,7 +411,7 @@ def _facts_equal(left: dict, right: dict) -> bool:
                 if isinstance(item_a, dict) or isinstance(item_b, dict):
                     item_a = item_a if isinstance(item_a, dict) else {}
                     item_b = item_b if isinstance(item_b, dict) else {}
-                    if not _facts_equal(item_a, item_b):
+                    if not facts_equal(item_a, item_b):
                         return False
                 elif Decimal(str(item_a)) != Decimal(str(item_b)):
                     return False
@@ -390,6 +428,6 @@ def canonical_text(spec: dict, text: str) -> str:
     shown = render(spec, parsed)
     if not shown:
         raise ValueProblem("표시값을 만들지 못했습니다.")
-    if not _facts_equal(parse(spec, shown), parsed):
+    if not facts_equal(parse(spec, shown), parsed):
         raise ValueProblem("정규화 결과가 원래 의미와 다릅니다.")
     return shown

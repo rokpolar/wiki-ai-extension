@@ -352,3 +352,22 @@ def test_preserve_counts_repeated_headings_and_ignores_heading_comments():
     commented = INFOBOX + "== 호환성<!-- 메모 --> ==\n짧은 문단이다. 두 문장이다."
     cleaned = INFOBOX + "== 호환성 ==\n짧은 문단이다. 두 문장이다."
     assert validate_draft(cleaned, template_name="Case", mode="edit", base_wikitext=commented)["ok"]
+
+
+def test_linking_a_heading_or_respacing_it_is_not_a_removal():
+    base = INFOBOX + "== 포트  구성 ==\n짧은 문단이다. 두 문장이다."
+    for new in ("== [[포트 구성]] ==", "== [[포트|포트]] 구성 =="):
+        text = INFOBOX + new + "\n짧은 문단이다. 두 문장이다."
+        assert validate_draft(text, template_name="Case", mode="edit", base_wikitext=base)["ok"]
+
+
+def test_a_heading_with_rendered_markup_is_compared_as_written():
+    base = INFOBOX + "== 공식 <math>x^2</math> ==\n짧은 문단이다. 두 문장이다."
+    text = INFOBOX + "== 공식 <math>y^3</math> ==\n짧은 문단이다. 두 문장이다."
+    assert not validate_draft(text, template_name="Case", mode="edit", base_wikitext=base)["ok"]
+
+
+def test_a_heading_made_of_a_parameter_is_compared_as_written():
+    base = INFOBOX + "== {{{CPU}}} ==\n짧은 문단이다. 두 문장이다."
+    text = INFOBOX + "== {{{GPU}}} ==\n짧은 문단이다. 두 문장이다."
+    assert not validate_draft(text, template_name="Case", mode="edit", base_wikitext=base)["ok"]

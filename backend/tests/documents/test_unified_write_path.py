@@ -272,3 +272,11 @@ def test_a_web_edit_keeps_the_replacement_the_user_asked_for(wiki, monkeypatch):
         PRINCIPAL, saved["draft_id"], saved["content_hash"], REWRITE + " 오타를 고쳤다.", {}, "e"
     )
     assert child["saved"] and child["validation"]["ok"], child
+
+
+def test_preserve_refuses_dropping_only_a_section(wiki):
+    _seed(wiki)
+    kept_category = REWRITE + "\n[[분류:가이드]]"
+    checked = _validate(_prepare("preserve", "only-section"), kept_category)
+    removed = [e for e in checked["errors"] if e["code"] == "removed_existing_content"]
+    assert [(e["kind"], e["items"]) for e in removed] == [("section", ["옛 문단"])]

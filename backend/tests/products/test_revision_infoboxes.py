@@ -1784,3 +1784,12 @@ def test_a_label_in_any_script_names_its_own_revision(wiki):
     assert checked["ready"], checked["errors"] + checked["questions"]
     ids = [i["revision_id"] for i in observe(checked["wikitext"])["infoboxes"]]
     assert len(set(ids)) == 2 and not any(i.endswith("@") for i in ids)
+
+
+def test_a_revision_is_matched_only_under_the_model_its_infoboxes_name(wiki):
+    other = revision_text().replace(f"|이름={TITLE}", "|이름=Example Other Case")
+    page = {"page_title": TITLE, "wikitext": other}
+    named = score_candidate(page, product_name="Example Example Case Rev. B", manufacturer="Example")
+    assert named is None or (not named["exact"] and named.get("matched_revision") is None)
+    model = score_candidate(page, product_name="Example Other Case Rev. B", manufacturer="Example")
+    assert model["matched_revision"]["revision_id"] == "case:example:othercase@b"

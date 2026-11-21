@@ -18,8 +18,6 @@ from app.products.projection import PARAMETER, load_projection
 from app.products.revision_boxes import (
     page_boxes,
     revision_id,
-    revision_key,
-    stored_hardware_revision,
 )
 from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
@@ -73,20 +71,22 @@ def _infobox(wikitext: str) -> tuple[str, dict[str, str]]:
 
 def _revisions(wikitext: str, template: str) -> list[dict]:
     """The hardware revisions a page lists, one per infobox, in page order, each with the
-    hardware revision its projection stores for it (else the label). Only a valid page of
-    one product's revisions lists any.
+    hardware revision the page is read as binding it to. Only a valid page of one product's
+    revisions lists any.
     """
+    from types import SimpleNamespace
+
+    from app.products.wiki_record import read
+
     page = page_boxes(wikitext)
-    if not page.has_revisions or page.category != category_for_template(template):
+    category = category_for_template(template)
+    if not page.has_revisions or page.category != category:
         return []
-    stored = load_projection(page.boxes[0].params.get(PARAMETER), {})
-    stored = stored if isinstance(stored, dict) else {}
-    known = {
-        revision_key(r["name"]): stored_hardware_revision(r)
-        for r in stored.get("revisions") or []
-        if isinstance(r, dict) and isinstance(r.get("name"), str)
-    }
-    return [{"label": box.label, "hardware_revision": known.get(box.key)} for box in page.boxes]
+    observed = read(SimpleNamespace(wikitext=wikitext, revision_id=None), {"category": category})
+    return [
+        {"label": box["name"], "hardware_revision": box["hardware_revision"]}
+        for box in observed["infoboxes"]
+    ]
 
 
 def _product_id(template: str, fields: dict[str, str], page_name: str, page_maker: str) -> str:
@@ -146,13 +146,15 @@ def score_candidate(
     )
     title_equal = bool(product_name) and model_key(product_name) == model_key(title)
     # A query that names a hardware revision of this page's model is about this page.
+    # The title stands for the model only when it names the model the infoboxes name.
+    revision_names = [page_name] + ([title] if model_key(title) == model_key(page_name) else [])
     named = next(
         (
             r
             for r in revisions
             if product_name
             and model_key(product_name)
-            in {model_key(f"{title} {r['label']}"), model_key(f"{page_name} {r['label']}")}
+            in {model_key(f"{name} {r['label']}") for name in revision_names}
         ),
         None,
     )

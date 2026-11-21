@@ -947,10 +947,10 @@ def _inherit_baseline(
     _merge_baseline_sources(record, inherited, errors)
 
 
-def _normalized_issues(record):
+def _normalized_issues(record, *, revision_infoboxes=False):
     """Normalize the Record; conflicts become questions, other problems errors."""
     errors, questions, warnings = [], [], []
-    normalized = normalize_record(record)
+    normalized = normalize_record(record, revision_infoboxes=revision_infoboxes)
     for error in normalized["errors"]:
         if error["code"] in {"official_spec_conflict", "model_conflict", "revision_conflict"}:
             questions.append(
@@ -1479,7 +1479,7 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
     }
     if baseline:
         _merge_baseline_sources(record, deepcopy(baseline), errors)
-    normalized, e, q, w = _normalized_issues(record)
+    normalized, e, q, w = _normalized_issues(record, revision_infoboxes=True)
     errors.extend(e)
     questions.extend(q)
     warnings.extend(w)

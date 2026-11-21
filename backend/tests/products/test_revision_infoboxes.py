@@ -297,10 +297,10 @@ def test_color_skus_stay_skus_and_never_become_revisions():
     revised = two_revisions()
     revised["skus"] = [{"sku": "EX-C", "hardware_revision": "Rev. C", "source_ids": ["s0"]}]
     assert ("unknown_sku_revision", "$.skus[0].hardware_revision") in codes(
-        normalize_record(revised)
+        normalize_record(revised, revision_infoboxes=True)
     )
     revised["skus"][0]["hardware_revision"] = "rev.a"
-    assert normalize_record(revised)["ok"]
+    assert normalize_record(revised, revision_infoboxes=True)["ok"]
 
 
 def test_a_source_for_one_revision_backs_only_that_revisions_own_facts():
@@ -322,7 +322,7 @@ def mutated(mutate):
 
 def test_ambiguous_revisions_are_refused():
     def problems(mutate):
-        return codes(normalize_record(mutated(mutate)))
+        return codes(normalize_record(mutated(mutate), revision_infoboxes=True))
 
     def same_name(record):
         record["revisions"][1]["name"] = "rev. a"
@@ -346,7 +346,13 @@ def test_ambiguous_revisions_are_refused():
     assert ("revision_field_in_common", "$.revisions[0].fields.pcie_slots") in problems(in_common)
     assert ("bad_value", "$.revisions[1].hardware_revision") in problems(blank)
     # A revision is a hardware revision and has no variant of its own.
-    assert not normalize_record(mutated(lambda r: r["revisions"][0].update(variant="Black")))["ok"]
+    black = mutated(lambda r: r["revisions"][0].update(variant="Black"))
+    assert ("bad_value", "$.revisions[0].variant") in codes(
+        normalize_record(black, revision_infoboxes=True)
+    )
+    # An older page with one infobox is held only to the rules it was written under.
+    for older in (black, mutated(in_common)):
+        assert normalize_record(older)["ok"], normalize_record(older)["errors"]
 
 
 def test_a_revision_written_without_a_hardware_revision_is_named_by_its_name():
@@ -1359,3 +1365,63 @@ def test_normalize_write_validate_read_and_audit_agree_on_one_record(wiki):
     ] == [
         (r["name"], r["hardware_revision"], strip_sources(r["fields"])) for r in record["revisions"]
     ]
+
+
+# ─── a page without 버전 reads and validates as it always did ───────────────
+
+
+def legacy_with(wiki, change):
+    """The older one-infobox page with its stored revisions changed by `change`."""
+    return with_projection(legacy_page(wiki), change)
+
+
+def test_an_older_revision_with_a_variant_still_takes_a_prose_edit(wiki):
+    def variant(data):
+        data["revisions"][0]["variant"] = "Black"
+
+    legacy = legacy_with(wiki, variant)
+    wiki.pages[TITLE] = snapshot_of(legacy)
+    revised = legacy_candidate(wiki, legacy)
+    assert revised["ready"], revised["errors"] + revised["questions"]
+    assert projection_of(revised)["revisions"][0]["variant"] == "Black"
+
+
+def test_an_older_revision_may_restate_a_common_fact(wiki):
+    def restate(data):
+        data["revisions"][0]["fields"]["volume"] = deepcopy(data["fields"]["volume"])
+
+    legacy = legacy_with(wiki, restate)
+    wiki.pages[TITLE] = snapshot_of(legacy)
+    revised = legacy_candidate(wiki, legacy)
+    assert revised["ready"], revised["errors"] + revised["questions"]
+    assert "volume" in projection_of(revised)["revisions"][0]["fields"]
+
+
+def test_a_template_alias_box_reads_as_main_reads_it():
+    observed = read(snapshot_of("{{RAM|이름=Foo|용량=16 GB}}"), {"category": "ram"})
+    assert observed["record"]["fields"] == {} and observed["infobox_fields"] == {}
+
+
+def test_a_linked_ram_page_compares_each_infobox_with_its_own_revision():
+    record = ram_revisions()
+    boxes = [
+        {k: v for k, v in box.items() if k != PARAMETER}
+        for box in normalize_record(record)["infoboxes"]
+    ]
+    reordered = generate_wikitext("DRAM", list(reversed(boxes)), BODY)
+    assert linking_codes(reordered, record) == []
+
+
+def test_one_ram_infobox_for_a_record_with_revisions_lists_every_sku():
+    record = ram_revisions()
+    common = normalize_record({**record, "revisions": []})["infobox_fields"]
+    assert [row["sku"] for row in json.loads(common["SKU 사양"])] == ["EX-16", "EX-32A", "EX-48B"]
+    assert linking_codes(generate_wikitext("DRAM", [common], BODY), record) == []
+
+
+def test_a_linked_revision_page_holds_the_record_to_the_revision_rules():
+    record = two_revisions()
+    del record["fields"]["volume_method"]
+    text = generate_wikitext("Case", normalize_record(record)["infoboxes"], BODY)
+    record["revisions"][0]["variant"] = "Black"
+    assert ("bad_value", "$.revisions[0].variant") in linking_codes(text, record)

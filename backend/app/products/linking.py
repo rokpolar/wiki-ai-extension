@@ -174,11 +174,18 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
     """Every infobox must say what the record says about its revision, and no revision's
     specs may sit in another's infobox or in the common one.
     """
-    if record.get("category") == "ram":
-        expected = load_sku_rows(normalized["infobox_fields"].get(SKU_PARAM))
+    page = page_boxes(wikitext)
+    if page.kind is BoxKind.INVALID:
+        return _page_issues(page)
+    if page.category != record["category"]:
+        page = PageBoxes(BoxKind.NONE)
+    revisions = record.get("revisions")
+    if page.kind is not BoxKind.REVISIONS and record.get("category") == "ram":
+        # One infobox lists every SKU, as the infobox of a record without revisions does.
+        common = normalize_record({**record, "revisions": []}) if revisions else normalized
+        expected = load_sku_rows(common["infobox_fields"].get(SKU_PARAM))
         actual = load_sku_rows(current_infobox(wikitext, normalized["template"]).get(SKU_PARAM))
-        matches = expected == actual and expected is not None
-        if not matches:
+        if expected != actual or expected is None:
             return [
                 {
                     "code": "memory_sku_mismatch",
@@ -186,12 +193,6 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
                     "field": SKU_PARAM,
                 }
             ]
-    page = page_boxes(wikitext)
-    if page.kind is BoxKind.INVALID:
-        return _page_issues(page)
-    if page.category != record["category"]:
-        page = PageBoxes(BoxKind.NONE)
-    revisions = record.get("revisions")
     if page.kind is BoxKind.REVISIONS and not revisions:
         return [
             {
@@ -203,7 +204,13 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
     if not revisions or page.kind is BoxKind.NONE:
         return []
     keys = [p for p in template_params(record["category"]) if p not in _GENERATED]
-    expected = normalized["infoboxes"]
     if page.kind is BoxKind.SINGLE:
         return _legacy_errors(page, record, keys)
-    return _revision_infobox_errors(page, expected, keys)
+    # A page with one infobox per revision holds the record to that layout's rules.
+    strict = normalize_record(record, revision_infoboxes=True)
+    if strict["errors"]:
+        return [
+            {"code": e["code"], "message": e["message"], "field": e.get("path", "")}
+            for e in strict["errors"]
+        ]
+    return _revision_infobox_errors(page, strict["infoboxes"], keys)

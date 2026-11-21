@@ -188,10 +188,24 @@ def _render_scope(
     return valid_fields, valid_configs, rendered_fields
 
 
-def _revision_errors(record: dict) -> list[dict]:
-    """What makes a set of revisions ambiguous: a repeated revision, a fact stated both for
-    every revision and for one, or a SKU naming a revision that does not exist.
+def _revision_scope(revision: dict) -> dict:
+    """The model scope a revision's own facts are checked in. An older revision may be
+    scoped by a variant instead of a hardware revision.
     """
+    variant = revision.get("variant")
+    return {
+        "hardware_revision": revision.get("hardware_revision")
+        or (None if variant else revision["name"]),
+        "variant": variant,
+    }
+
+
+def _revision_errors(record: dict) -> list[dict]:
+    """What makes a set of revisions ambiguous whatever page holds them: a revision container
+    with an identity of its own, or two revisions with one name or one scope.
+    """
+    from app.products.normalize import identity_key
+
     errors = []
     if record["revisions"] and (record["hardware_revision"] or record["variant"]):
         errors.append(
@@ -201,6 +215,32 @@ def _revision_errors(record: dict) -> list[dict]:
                 path="$.hardware_revision",
             )
         )
+    names, scopes = set(), set()
+    for index, revision in enumerate(record["revisions"]):
+        scope = _revision_scope(revision)
+        name = identity_key(revision["name"].strip())
+        key = (identity_key(scope["hardware_revision"] or ""), identity_key(scope["variant"] or ""))
+        if name in names or key in scopes:
+            errors.append(
+                _issue(
+                    "duplicate_revision",
+                    "버전 이름과 적용 범위는 각각 고유해야 합니다.",
+                    path=f"$.revisions[{index}]",
+                )
+            )
+        names.add(name)
+        scopes.add(key)
+    return errors
+
+
+def revision_infobox_errors(record: dict) -> list[dict]:
+    """What a record must also satisfy to be written as one infobox per hardware revision:
+    each revision names its own hardware revision and no variant, its `버전` label and its
+    hardware revision differ from every other's, a fact is stated either for every revision
+    or for one, and a SKU names a revision the record has. An older page with one infobox
+    keeps its revisions beside it and is not held to these.
+    """
+    errors = []
     names, keys = set(), set()
     common_configs = {(c["name"], c.get("condition", "")) for c in record["configurations"]}
     for index, revision in enumerate(record["revisions"]):
@@ -209,12 +249,20 @@ def _revision_errors(record: dict) -> list[dict]:
             revision_key(revision["name"]),
             revision_key(stored_hardware_revision(revision)),
         )
-        if not key:
+        if revision.get("variant"):
             errors.append(
                 _issue(
                     "bad_value",
-                    "하드웨어 버전은 비어 있지 않은 이름이어야 합니다.",
-                    path=path + ".hardware_revision",
+                    "버전별 인포박스의 버전에는 variant를 두지 않습니다. 색상·옵션은 SKU로 기록하세요.",
+                    path=path + ".variant",
+                )
+            )
+        if not key or not name_key:
+            errors.append(
+                _issue(
+                    "bad_value",
+                    "버전 이름과 하드웨어 버전은 비어 있지 않은 이름이어야 합니다.",
+                    path=path + (".hardware_revision" if not key else ".name"),
                 )
             )
         elif name_key in names or key in keys:
@@ -261,8 +309,12 @@ def _revision_errors(record: dict) -> list[dict]:
     return errors
 
 
-def normalize_record(record: dict) -> dict:
-    """Shape errors are data, never unhandled exceptions. Unknown facts are retained."""
+def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
+    """Shape errors are data, never unhandled exceptions. Unknown facts are retained.
+
+    With `revision_infoboxes` the record is held to the rules of a page with one infobox per
+    hardware revision as well (`revision_infobox_errors`).
+    """
     original = deepcopy(record)
     category = record.get("category") if isinstance(record, dict) else None
     result = {
@@ -462,12 +514,13 @@ def normalize_record(record: dict) -> dict:
                     except ValueProblem as exc:
                         errors.append(_issue("bad_value", str(exc), path=f"$.skus[{index}].{key}"))
     errors.extend(_revision_errors(record))
+    if revision_infoboxes:
+        errors.extend(revision_infobox_errors(record))
     revision_scopes = []
     for index, revision in enumerate(record["revisions"]):
         scope = {
             **record,
-            "hardware_revision": stored_hardware_revision(revision),
-            "variant": None,
+            **_revision_scope(revision),
             "fields": revision.get("fields", {}),
             "configurations": revision.get("configurations", []),
             "revisions": [],

@@ -32,6 +32,7 @@ from app.products.revision_boxes import (
 )
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text, facts_equal, parse, render
+from app.wikitext.infobox import infobox_params
 
 
 def _value(text, spec):
@@ -531,6 +532,8 @@ def read(snapshot, identity):
             for item in r.unresolved
         ]
     else:
+        # One infobox is found as it always was: by the category's own template name.
+        params = infobox_params(snapshot.wikitext, CATEGORIES[category]["template"])
         parsed = load_projection(params.get(PARAMETER), {})
         data = parsed if isinstance(parsed, dict) else {}
         head = _read_box(category, params, data)

@@ -13,9 +13,10 @@ from app.dataset import dataset
 from app.documents import pipeline
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.contract import example_record
+from app.products.linking import page_infobox_hash
 from app.products.match import score_candidate
 from app.products.projection import PARAMETER, load_projection
-from app.products.record import normalize_record
+from app.products.record import infobox_hash, normalize_record
 from app.products.revision_boxes import (
     BoxKind,
     BoxProblem,
@@ -28,6 +29,7 @@ from app.products.revision_boxes import (
     split_common,
 )
 from app.products.wiki_record import embedded_product_id, read
+from app.wikitext import render_check
 from app.wikitext.wikitext import generate_wikitext
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.web_documents import _projection, submit, validate
@@ -457,8 +459,63 @@ def test_a_page_of_several_infoboxes_must_follow_the_revision_rules(wiki):
         "revision_label_required"
     ]
     assert errors(infobox("Rev. A") + infobox("rev.a") + BODY) == ["duplicate_revision"]
+    # A Rev. prefix does not make a different revision.
+    assert errors(infobox("Rev. A") + infobox("A") + BODY) == ["duplicate_revision"]
     projected = infobox("Rev. B", **{"정규화 사양": "<nowiki>{}</nowiki>"})
     assert errors(infobox("Rev. A") + projected + BODY) == ["projection_outside_first_infobox"]
+
+
+def test_a_problem_in_one_infobox_is_reported_for_that_revision(wiki):
+    text = (
+        infobox("Rev. A", 부피="9.95 L", **{"PCIe 슬롯": "2 슬롯"})
+        + infobox("Rev. B", 부피="9.95 L", **{"PCIe 슬롯": "많음"})
+        + BODY
+    )
+    checked = check(wiki, text)
+    assert not checked["ready"]
+    assert [(e["code"], e["field"]) for e in checked["errors"]] == [
+        ("unparsed_infobox_value", "PCIe 슬롯@Rev. B")
+    ]
+    marked = infobox("Rev. B", **{"<!-- 메모 -->부피": "9.95 L"})
+    refused = check(wiki, infobox("Rev. A") + marked + BODY)
+    assert "infobox_parameter_name_markup" in codes_of(refused)
+    # Without a product identity the page still asks for one.
+    asked = check(wiki, revision_text(), product=None)
+    assert "product_identity_required" in codes_of(asked, "questions")
+
+
+def test_sku_rows_that_only_some_infobox_shows_belong_to_its_revision(wiki):
+    ram = {"category": "ram", "manufacturer": "Example", "model": "Example RAM"}
+
+    def box(label, rows):
+        sku = json.dumps(rows, separators=(",", ":"))
+        return (
+            f"{{{{DRAM\n|이름=Example Example RAM\n|버전={label}\n|제조사=Example\n"
+            f"|SKU 사양={sku}\n}}}}\n"
+        )
+
+    kit16 = [{"sku": "EX-16", "capacity_gb": 16}]
+    kit32 = [{"sku": "EX-32", "capacity_gb": 32}]
+    same = check(
+        wiki,
+        box("Rev. A", kit16) + box("Rev. B", kit16) + BODY,
+        title="Example Example RAM",
+        product=ram,
+    )
+    assert same["ready"], same["errors"] + same["questions"]
+    assert [s["sku"] for s in projection_of(same)["skus"]] == ["EX-16"]
+    assert "hardware_revision" not in projection_of(same)["skus"][0]
+    split = check(
+        wiki,
+        box("Rev. A", kit16) + box("Rev. B", kit32) + BODY,
+        title="Example Example RAM",
+        product=ram,
+    )
+    assert split["ready"], split["errors"] + split["questions"]
+    assert [(s["sku"], s["hardware_revision"]) for s in projection_of(split)["skus"]] == [
+        ("EX-16", "A"),
+        ("EX-32", "B"),
+    ]
 
 
 def snapshot_of(text, revision=42):
@@ -735,6 +792,37 @@ def legacy_page(wiki):
 
 def legacy_candidate(wiki, text):
     return check(wiki, text.replace("소형 케이스이다.", "작은 케이스이다."))
+
+
+def test_the_audit_checks_each_revisions_own_sources(wiki):
+    data = _projection(published(wiki))
+    data["revisions"][0]["fields"]["pcie_slots"]["source_ids"] = ["missing"]
+    code = mwparserfromhell.parse(published(wiki))
+    code.filter_templates(recursive=False)[0].add(
+        PARAMETER, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    )
+    dangling = [i for i in audited(str(code)) if i["issue_code"] == "FIELD_SOURCE_DANGLING"]
+    assert [i["field"] for i in dangling] == ["pcie_slots@Rev. A"]
+
+
+def test_an_edit_to_any_infobox_changes_the_pages_infobox_hash(wiki):
+    existing = published(wiki)
+    edited = existing.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯")
+    assert page_infobox_hash(edited, "Case") != page_infobox_hash(existing, "Case")
+    single = infobox("", 부피="9.95 L") + BODY
+    box = page_boxes(single).first.filled()
+    assert page_infobox_hash(single, "Case") == infobox_hash(box)
+
+
+def test_the_render_check_names_the_revision_whose_value_is_missing():
+    preview = {"rendered_html": "<p>Rev. A 9.95 L 2 슬롯 Rev. B 9.95 L</p>"}
+    boxes = [
+        ("Rev. A", {"부피": "9.95 L", "PCIe 슬롯": "2 슬롯"}),
+        ("Rev. B", {"부피": "9.95 L", "PCIe 슬롯": "3 슬롯"}),
+    ]
+    checked = render_check.check_boxes(preview, boxes)
+    assert checked["status"] == "warnings"
+    assert checked["missing_values"] == ["PCIe 슬롯@Rev. B"]
 
 
 def test_a_query_naming_a_hardware_revision_matches_the_model_page_and_reports_its_id(wiki):

@@ -15,8 +15,11 @@ from tests.support.policy_drafts import _draft_env, _Wiki
 
 
 def family_record():
+    """A case sold as hardware revisions V1 and V2: the volume method is common, the volume and
+    its source are each revision's own.
+    """
     record = example_record("case")
-    record["fields"] = {}
+    record["fields"] = {"volume_method": {"value": "manufacturer_stated"}}
     record["sources"] = []
     record["revisions"] = []
     for name, volume in [("V1", 9.9), ("V2", 10.5)]:
@@ -28,10 +31,8 @@ def family_record():
             {
                 "name": name,
                 "hardware_revision": name,
-                "fields": {
-                    "volume": {"value": volume, "unit": "L", "source_ids": [name]},
-                    "volume_method": {"value": "manufacturer_stated"},
-                },
+                "fields": {"volume": {"value": volume, "unit": "L", "source_ids": [name]}},
+                "configurations": [],
             }
         )
     return record

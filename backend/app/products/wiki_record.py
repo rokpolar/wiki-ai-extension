@@ -383,7 +383,7 @@ def _read_revisions(page, identity):
     first = page.boxes[0].filled()
     parsed = load_projection(first.get(PARAMETER), {})
     data = parsed if isinstance(parsed, dict) else {}
-    views = _bound_views(page, data) or [{}] * len(page.boxes)
+    views = _bound_views(page, data) or [{} for _ in page.boxes]
     reads = [
         _read_box(category, box.filled(), view) for box, view in zip(page.boxes, views, strict=True)
     ]

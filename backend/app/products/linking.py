@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.products.infobox import category_for_template, template_params
 from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.projection import PARAMETER
+from app.products.reconcile import bind, differing_rows, read_box, reconcile
 from app.products.record import infobox_hash, normalize_record
 from app.products.revision_boxes import (
     REVISION_PARAM,
@@ -129,48 +130,43 @@ def _legacy_errors(page, record: dict, keys) -> list[dict]:
     ]
 
 
-def _differs(param: str, shown: str, expected: str) -> bool:
-    if param == SKU_PARAM:
-        rows = load_sku_rows(expected)
-        return rows is None or load_sku_rows(shown) != rows
-    return shown != expected
-
-
-def _revision_infobox_errors(page, expected: list[dict], keys) -> list[dict]:
-    """Each infobox of the page must be exactly the one the record generates for its revision:
-    a row missing from it is as wrong as a row that differs.
+def _revision_infobox_errors(page, record: dict) -> list[dict]:
+    """Each infobox of the page must state what the record states for its revision, read and
+    reconciled as reading the page back would: a row missing from it is as wrong as a row that
+    differs, and a row the record would not show (용량 the SKUs imply) is not missing.
     """
-    wanted = {revision_key(box[REVISION_PARAM]): box for box in expected}
-    found = page.by_key()
-    issues = []
-    for key, box in wanted.items():
-        if key not in found:
-            issues.append(
-                {
-                    "code": "revision_infobox_missing",
-                    "message": "Record의 버전에 해당하는 인포박스가 문서에 없습니다.",
-                    "field": box[REVISION_PARAM],
-                }
-            )
-    for key, shown in found.items():
-        box = wanted.get(key)
-        if box is None:
+    category = record["category"]
+    hardware = bind(page.boxes, record)
+    wanted = {revision_key(stored_hardware_revision(r)): r["name"] for r in record["revisions"]}
+    found = [revision_key(h) for h in hardware]
+    issues = [
+        {
+            "code": "revision_infobox_missing",
+            "message": "Record의 버전에 해당하는 인포박스가 문서에 없습니다.",
+            "field": name,
+        }
+        for key, name in wanted.items()
+        if key not in found
+    ]
+    reads = [read_box(category, box, h) for box, h in zip(page.boxes, hardware, strict=True)]
+    built = reconcile(category, reads, record)
+    for box, hardware_revision, key in zip(page.boxes, hardware, found, strict=True):
+        if key not in wanted:
             issues.append(
                 {
                     "code": "revision_infobox_unknown",
                     "message": "Record에 없는 버전의 인포박스입니다.",
-                    "field": shown.label,
+                    "field": box.label,
                 }
             )
             continue
         issues.extend(
             {
                 "code": "revision_infobox_mismatch",
-                "message": f"{shown.label} 인포박스의 값이 그 버전의 Record 사양과 다릅니다.",
+                "message": f"{box.label} 인포박스의 값이 그 버전의 Record 사양과 다릅니다.",
                 "field": param,
             }
-            for param in keys
-            if _differs(param, shown.params.get(param, ""), box.get(param, ""))
+            for param in differing_rows(category, built, record, hardware_revision)
         )
     return issues
 
@@ -208,8 +204,8 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
         ]
     if not revisions or page.kind is BoxKind.NONE:
         return []
-    keys = [p for p in template_params(record["category"]) if p not in _GENERATED]
     if page.kind is BoxKind.SINGLE:
+        keys = [p for p in template_params(record["category"]) if p not in _GENERATED]
         return _legacy_errors(page, record, keys)
     # A page with one infobox per revision holds the record to that layout's rules.
     strict = normalize_record(record, revision_infoboxes=True)
@@ -218,7 +214,7 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
             {"code": e["code"], "message": e["message"], "field": e.get("path", "")}
             for e in strict["errors"]
         ]
-    return _revision_infobox_errors(page, strict["infoboxes"], keys) + _binding_errors(
+    return _revision_infobox_errors(page, strict["normalized_record"]) + _binding_errors(
         wikitext, record
     )
 

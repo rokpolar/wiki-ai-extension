@@ -2195,7 +2195,6 @@ def round_trip_codes(text, record):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_cited_row_reads_back_with_its_source_and_links_to_its_own_record(wiki):
     for volume in ('9.95L<ref name="u0">자료</ref>', '9.95 L<ref name="u0">자료</ref>'):
         text = (
@@ -2212,7 +2211,6 @@ def test_a_cited_row_reads_back_with_its_source_and_links_to_its_own_record(wiki
         assert round_trip_codes(checked["wikitext"], observed_record(checked["wikitext"])) == []
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_ram_page_of_sku_rows_alone_links_to_its_own_record(wiki):
     kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
     text, _ = ram_page(wiki, [kit16], [kit32])

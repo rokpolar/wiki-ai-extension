@@ -13,6 +13,7 @@ from app.products.revision_boxes import (
     PageBoxes,
     page_boxes,
     revision_key,
+    stored_hardware_revision,
 )
 from app.wikitext.infobox import infobox_params as current_infobox
 
@@ -216,4 +217,33 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
             {"code": e["code"], "message": e["message"], "field": e.get("path", "")}
             for e in strict["errors"]
         ]
-    return _revision_infobox_errors(page, strict["infoboxes"], keys)
+    return _revision_infobox_errors(page, strict["infoboxes"], keys) + _binding_errors(
+        wikitext, record
+    )
+
+
+def _binding_errors(wikitext: str, record: dict) -> list[dict]:
+    """Each infobox must be bound to the hardware revision the record gives its `버전`, as
+    the page is read: a swapped binding would move every fact to the other revision.
+    """
+    from types import SimpleNamespace
+
+    from app.products.wiki_record import read
+
+    wanted = {
+        revision_key(r["name"]): revision_key(stored_hardware_revision(r))
+        for r in record["revisions"]
+    }
+    observed = read(
+        SimpleNamespace(wikitext=wikitext, revision_id=None), {"category": record["category"]}
+    )
+    return [
+        {
+            "code": "revision_hardware_mismatch",
+            "message": f"{box['name']} 인포박스가 Record와 다른 하드웨어 버전에 묶여 있습니다.",
+            "field": box["name"],
+        }
+        for box in observed.get("infoboxes", [])
+        if wanted.get(revision_key(box["name"]))
+        not in {None, revision_key(box["hardware_revision"])}
+    ]

@@ -1740,3 +1740,24 @@ def test_a_conflict_stays_with_its_revision_when_the_candidate_reorders_its_own_
     assert [c["field"] for c in projection_of(checked)["source_conflicts"]] == [
         "revisions[0].fields.release_date"
     ]
+
+
+def test_a_linked_page_must_bind_each_infobox_to_the_records_hardware_revision():
+    record = two_revisions()
+    del record["fields"]["volume_method"]
+    # Sources for every revision, so a swapped binding breaks no source scope.
+    for revision in record["revisions"]:
+        revision["fields"]["pcie_slots"]["source_ids"] = ["s0"]
+    text = generate_wikitext("Case", normalize_record(record)["infoboxes"], BODY)
+
+    def swap(data):
+        for item in (*data["revisions"], *data["infoboxes"]):
+            item["hardware_revision"] = {"Rev. A": "Rev. B", "Rev. B": "Rev. A"}[
+                item["hardware_revision"]
+            ]
+
+    swapped = with_projection(text, swap)
+    assert linking_codes(swapped, record) == [
+        ("revision_hardware_mismatch", "Rev. A"),
+        ("revision_hardware_mismatch", "Rev. B"),
+    ]

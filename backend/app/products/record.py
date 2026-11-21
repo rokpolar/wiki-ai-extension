@@ -501,6 +501,15 @@ def normalize_record(record: dict) -> dict:
             merged = {
                 **record,
                 "fields": {**record["fields"], **(revision or {}).get("fields", {})},
+                # A revision's box lists the SKUs of every revision and its own.
+                "skus": [
+                    sku
+                    for sku in record["skus"]
+                    if revision is None
+                    or not revision_key(sku.get("hardware_revision") or "")
+                    or revision_key(sku["hardware_revision"])
+                    == revision_key(stored_hardware_revision(revision))
+                ],
             }
             infobox.update({key: wiki_safe(value) for key, value in infobox_fields(merged).items()})
         for param, text in conditional_infobox_fields(

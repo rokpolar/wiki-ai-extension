@@ -348,6 +348,32 @@ def test_a_revision_written_without_a_hardware_revision_is_named_by_its_name():
     )
 
 
+def ram_revisions():
+    """A RAM kit with one SKU for every revision and one SKU each revision alone has."""
+    record = example_record("ram")
+    record["fields"] = {}
+    record["revisions"] = [
+        {"name": "Rev. A", "hardware_revision": "A", "fields": {}, "configurations": []},
+        {"name": "Rev. B", "hardware_revision": "B", "fields": {}, "configurations": []},
+    ]
+
+    def sku(name, capacity, revision=None):
+        row = {"sku": name, "capacity_gb": capacity, "source_ids": ["s1"]}
+        return {**row, "hardware_revision": revision} if revision else row
+
+    record["skus"] = [sku("EX-16", 16), sku("EX-32A", 32, "A"), sku("EX-48B", 48, "rev. b")]
+    return record
+
+
+def test_a_revision_box_lists_only_its_own_and_every_revisions_skus():
+    result = normalize_record(ram_revisions())
+    assert result["ok"], result["errors"]
+    first, second = result["infoboxes"]
+    assert [row["sku"] for row in json.loads(first["SKU 사양"])] == ["EX-16", "EX-32A"]
+    assert [row["sku"] for row in json.loads(second["SKU 사양"])] == ["EX-16", "EX-48B"]
+    assert first["용량"] == "16 / 32 GB" and second["용량"] == "16 / 48 GB"
+
+
 def test_generation_is_deterministic_whatever_order_the_input_is_in():
     record = two_revisions()
     shuffled = deepcopy(record)
@@ -356,6 +382,20 @@ def test_generation_is_deterministic_whatever_order_the_input_is_in():
     once, again = normalize_record(record), normalize_record(deepcopy(record))
     assert json.dumps(once["infoboxes"]) == json.dumps(again["infoboxes"])
     assert once["infoboxes"] == normalize_record(shuffled)["infoboxes"]
+    # Neither does the order of a revision's keys or of its facts.
+    reordered = deepcopy(record)
+    for revision in reordered["revisions"]:
+        revision["fields"]["volume_method"] = {"value": "manufacturer_stated"}
+        revision["fields"] = dict(reversed(list(revision["fields"].items())))
+        items = list(revision.items())
+        revision.clear()
+        revision.update(reversed(items))
+    for revision in record["revisions"]:
+        revision["fields"]["volume_method"] = {"value": "manufacturer_stated"}
+    del record["fields"]["volume_method"], reordered["fields"]["volume_method"]
+    assert json.dumps(normalize_record(reordered)["infoboxes"]) == json.dumps(
+        normalize_record(record)["infoboxes"]
+    )
 
 
 # ─── a page: write, validate, read ─────────────────────────────────────────

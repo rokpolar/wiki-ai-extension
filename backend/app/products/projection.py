@@ -37,6 +37,9 @@ def _identity(identity: dict) -> dict:
     return {key: deepcopy(identity[key]) for key in keys}
 
 
+_REVISION_KEYS = ("name", "hardware_revision", "fields", "configurations")
+
+
 def infobox_projection(
     category: str,
     fields: dict,
@@ -73,6 +76,43 @@ def infobox_projection(
             if isinstance(values[key], dict) and not values[key].get("state")
         }
 
+    def ordered(values, section):
+        known = list(CATEGORIES[category].get(section, {}))
+        keys = [k for k in known if k in values] + sorted(k for k in values if k not in known)
+        return {key: deepcopy(values[key]) for key in keys}
+
+    def revision(value):
+        """One revision in a fixed key order, its facts in schema order."""
+        if not isinstance(value, dict):
+            return deepcopy(value)
+        out = {}
+        for key in [k for k in _REVISION_KEYS if k in value] + sorted(
+            k for k in value if k not in _REVISION_KEYS
+        ):
+            item = value[key]
+            if key == "fields" and isinstance(item, dict):
+                item = ordered(item, "fields")
+            elif key == "configurations" and isinstance(item, list):
+                item = [
+                    {
+                        **{k: c[k] for k in ("name", "condition") if k in c},
+                        **ordered(
+                            {k: v for k, v in c.items() if k not in {"name", "condition"}},
+                            "configurations",
+                        ),
+                    }
+                    if isinstance(c, dict)
+                    else deepcopy(c)
+                    for c in item
+                ]
+            else:
+                item = deepcopy(item)
+            out[key] = item
+        return out
+
+    # A page with one infobox per revision writes each revision canonically; older revision
+    # records stay as written, so an unrelated edit does not rewrite them.
+    revisions = [revision(r) for r in revisions or []] if displays else revisions
     data = {
         "version": CONTRACT["version"],
         "document_status": document_status,

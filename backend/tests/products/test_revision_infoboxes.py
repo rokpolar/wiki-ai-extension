@@ -6,6 +6,7 @@ from copy import deepcopy
 from itertools import count
 
 import mwparserfromhell
+import pytest
 
 from app.audit.checks import CHECKS, NotApplicable, NotChecked, inspect
 from app.core.hashing import spaced_digest
@@ -257,7 +258,8 @@ def test_two_revisions_share_specs_stored_once_and_each_box_is_complete():
     assert set(data["fields"]) == {"volume", "volume_method"}
 
 
-def test_very_different_revisions_share_nothing():
+def different_revisions():
+    """Rev. A and Rev. B with nothing in common: each its own volume, only Rev. B slots."""
     record = example_record("case")
     record["fields"] = {}
     record["sources"] = [source("a", "Rev. A"), source("b", "Rev. B")]
@@ -276,6 +278,50 @@ def test_very_different_revisions_share_nothing():
             },
         },
     ]
+    return record
+
+
+def configured_revisions():
+    """Each revision's own GPU clearance in the base build, beside a power supply length no
+    row shows that every revision shares, and a 해당 없음 every infobox shows.
+    """
+    record = two_revisions()
+    record["fields"]["radiator_support"] = {"state": "not_applicable", "source_ids": ["s0"]}
+    length = {"value": 160, "unit": "mm", "source_ids": ["s0"]}
+    record["configurations"] = [{"name": "전체", "condition": "", "psu_max_length": length}]
+    for revision, gpu, source_id in zip(record["revisions"], (330, 300), ("a", "b"), strict=True):
+        revision["configurations"] = [
+            {
+                "name": "기본",
+                "condition": "측판 장착",
+                "gpu_max_length": {"value": gpu, "unit": "mm", "source_ids": [source_id]},
+            }
+        ]
+    return record
+
+
+def cpu_revisions():
+    """A CPU sold as Rev. A and Rev. B on one socket, each with its own cores and threads."""
+    record = example_record("cpu")
+    record["fields"] = {"socket": {"value": "LGA1700", "source_ids": ["s0"]}}
+    record["sources"] = [source("s0"), source("a", "Rev. A"), source("b", "Rev. B")]
+    record["revisions"] = [
+        {
+            "name": label,
+            "hardware_revision": label,
+            "fields": {
+                "cores": {"value": cores, "source_ids": [source_id]},
+                "threads": {"value": threads, "source_ids": [source_id]},
+            },
+            "configurations": [],
+        }
+        for label, cores, threads, source_id in (("Rev. A", 6, 12, "a"), ("Rev. B", 8, 16, "b"))
+    ]
+    return record
+
+
+def test_very_different_revisions_share_nothing():
+    record = different_revisions()
     result = normalize_record(record)
     assert result["ok"], result["errors"]
     first, second = result["infoboxes"]
@@ -1334,52 +1380,6 @@ def test_the_dataset_names_the_revision_of_each_revision_fact():
     assert facts["revisions.1.fields.pcie_slots"]["revision_id"] == "case:example:model@b"
 
 
-# ─── every stage agrees ────────────────────────────────────────────────────
-
-
-def strip_sources(value):
-    """Facts without their provenance, for comparing what two stages say."""
-    if isinstance(value, dict):
-        return {k: strip_sources(v) for k, v in value.items() if k != "source_ids"}
-    if isinstance(value, list):
-        return [strip_sources(v) for v in value]
-    return value
-
-
-def test_normalize_write_validate_read_and_audit_agree_on_one_record(wiki):
-    record = two_revisions()
-    # A volume method would be shown beside the volume and read back as its condition.
-    del record["fields"]["volume_method"]
-    normalized = normalize_record(record)
-    assert normalized["ok"], normalized["errors"]
-    text = generate_wikitext("Case", normalized["infoboxes"], BODY)
-    title = "Example Example Model"
-    product = {"category": "case", "manufacturer": "Example", "model": "Example Model"}
-    checked = check(wiki, text, title=title, product=product)
-    assert checked["ready"], checked["errors"] + checked["questions"]
-    expected = normalized["normalized_record"]
-    stored = projection_of(checked)
-    assert stored["fields"] == expected["fields"] and stored["revisions"] == expected["revisions"]
-    # Each infobox of the generated page is the one the record generated, the first adding
-    # nothing but its own projection.
-    assert [
-        {k: v for k, v in box.params.items() if k != PARAMETER}
-        for box in page_boxes(checked["wikitext"]).boxes
-    ] == [{k: v for k, v in box.items() if k != PARAMETER} for box in normalized["infoboxes"]]
-    observed = read(snapshot_of(checked["wikitext"]), {"category": "case"})
-    assert observed["projection_valid"]
-    assert observed["record"]["fields"] == expected["fields"]
-    assert observed["record"]["revisions"] == expected["revisions"]
-    assert not {i["issue_code"] for i in audited(checked["wikitext"], title)} & REVISION_CODES
-    # The record the infoboxes were generated from is what the page says, source aside.
-    assert [
-        (r["name"], r["hardware_revision"], strip_sources(r["fields"]))
-        for r in observed["record"]["revisions"]
-    ] == [
-        (r["name"], r["hardware_revision"], strip_sources(r["fields"])) for r in record["revisions"]
-    ]
-
-
 # ─── a page without 버전 reads and validates as it always did ───────────────
 
 
@@ -2389,3 +2389,67 @@ def test_an_older_single_infobox_keeps_its_revision_facts_as_written(wiki):
         "value": 2,
         "source_ids": ["u1"],
     }
+
+
+# ─── every revision record survives every stage ────────────────────────────
+
+
+def stated(record):
+    """What a record states for each hardware revision, its order and its sources included:
+    the facts of every revision and its own, its configurations by scope, its SKUs as a set.
+    """
+    out = []
+    for revision in record["revisions"]:
+        key = revision_key(revision.get("hardware_revision") or revision["name"])
+        configs = {
+            (c["name"], c.get("condition", "")): c
+            for c in [*record["configurations"], *revision.get("configurations", [])]
+        }
+        skus = sorted(
+            json.dumps({k: v for k, v in s.items() if k != "hardware_revision"}, sort_keys=True)
+            for s in record["skus"]
+            if revision_key(s.get("hardware_revision") or key) == key
+        )
+        out.append(
+            (revision["name"], key, {**record["fields"], **revision["fields"]}, configs, skus)
+        )
+    return out
+
+
+REVISION_RECORDS = (
+    two_revisions,
+    ram_revisions,
+    different_revisions,
+    configured_revisions,
+    cpu_revisions,
+)
+
+
+@pytest.mark.parametrize("make", REVISION_RECORDS, ids=lambda make: make.__name__)
+def test_every_revision_record_reads_links_and_audits_as_it_was_written(wiki, make):
+    record = make()
+    normalized = normalize_record(record, revision_infoboxes=True)
+    assert normalized["ok"], (make.__name__, normalized["errors"])
+    template = normalized["template"]
+    product = {key: record[key] for key in ("category", "manufacturer", "model")}
+    title = "Example Example Model"
+    text = generate_wikitext(template, normalized["infoboxes"], BODY)
+    checked = check(wiki, text, title=title, product=product)
+    assert checked["ready"], (make.__name__, checked["errors"] + checked["questions"])
+    # Each infobox is the one the record generated, the first adding only its projection.
+    assert [
+        {k: v for k, v in box.params.items() if k != PARAMETER}
+        for box in page_boxes(checked["wikitext"]).boxes
+    ] == [{k: v for k, v in box.items() if k != PARAMETER} for box in normalized["infoboxes"]]
+    observed = read(
+        snapshot_of(checked["wikitext"], title=title), {"category": product["category"]}
+    )
+    assert observed["projection_valid"], (make.__name__, observed["changed_infobox_fields"])
+    assert all(box["display_valid"] for box in observed["infoboxes"]), make.__name__
+    assert stated(observed["record"]) == stated(normalized["normalized_record"]), make.__name__
+    linked = {**observed["record"], "product_id": record["product_id"]}
+    assert (
+        revision_document_errors(checked["wikitext"], linked, normalize_record(linked)) == []
+    ), make.__name__
+    issues = {i["issue_code"] for i in audited(checked["wikitext"], title)}
+    assert not issues & REVISION_CODES, (make.__name__, issues & REVISION_CODES)

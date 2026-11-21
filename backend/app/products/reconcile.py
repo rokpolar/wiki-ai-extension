@@ -426,8 +426,17 @@ def reconcile(
 
 
 def _skus(skus) -> list[str]:
-    """SKUs as a set: their order is not meaning."""
-    return sorted(json.dumps(s, sort_keys=True, ensure_ascii=False) for s in skus or [])
+    """SKUs as a set: their order is not meaning, nor how a row spells its revision."""
+    return sorted(
+        json.dumps(
+            {**s, "hardware_revision": revision_key(s["hardware_revision"])}
+            if s.get("hardware_revision")
+            else s,
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        for s in skus or []
+    )
 
 
 def revision_view(record: Mapping[str, Any], hardware_revision: str) -> tuple[dict, dict, list]:

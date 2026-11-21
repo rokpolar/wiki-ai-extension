@@ -16,7 +16,7 @@ from app.integrations.mediawiki import find_representative_image_param, get_temp
 from app.integrations.mediawiki.revisions import get_page_snapshot
 from app.products.format_contract import plain_markup
 from app.products.infobox import category_for_template
-from app.products.linking import current_infobox, linked_record_problem
+from app.products.linking import infobox_fields, linked_record_problem
 from app.products.projection import PARAMETER
 from app.products.record import normalize_record
 from app.products.revision_boxes import BoxKind, BoxProblem, classify_boxes
@@ -106,7 +106,7 @@ def save_draft(
             else generate_wikitext(cast(str, template), clean_fields, body_wikitext.strip())
         )
         if parent and full_wikitext.strip():
-            fields = current_infobox(wikitext, template) if template else None
+            fields = infobox_fields(wikitext, template) if template else None
         base_text = ""
         base_revision = None
     else:

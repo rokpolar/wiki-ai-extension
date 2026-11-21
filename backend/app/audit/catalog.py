@@ -45,7 +45,15 @@ ISSUES = {
     "SKU_IDENTITY_MISMATCH": ("medium", "모델 번호와 SKU가 같은 제품인지 출처로 확인한다."),
     "VERSION_SCOPE_UNCLEAR": (
         "medium",
-        "버전별 사실을 공통 사양에서 분리해 정규화 사양 revisions와 본문에 나눠 적는다.",
+        "버전별 사실을 공통 사양에서 분리해 `버전`을 붙인 인포박스를 버전마다 하나씩 쓴다.",
+    ),
+    "REVISION_INFOBOX_INVALID": (
+        "high",
+        "같은 이름·제조사에 서로 다른 `버전`을 붙인 인포박스를 버전마다 하나씩만 두고, 정규화 사양은 첫 인포박스에만 둔다.",
+    ),
+    "REVISION_INFOBOXES_MISSING": (
+        "low",
+        "정규화 사양 revisions에 있는 버전을 `버전`이 붙은 인포박스로 나눠 다시 쓴다.",
     ),
     "MISSING_CORE_SPEC": ("high", "해당 모델의 출처를 찾아 핵심 사양을 채운다."),
     "MISSING_RECOMMENDED_SPEC": ("low", "모델별 출처가 있으면 채우고, 없으면 비워 둔다."),

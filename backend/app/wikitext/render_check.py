@@ -38,3 +38,21 @@ def check(preview, params):
         "parse_warnings": parse_warnings,
         "missing_values": missing,
     }
+
+
+def check_boxes(preview, boxes):
+    """check() for a page with one infobox per hardware revision. `boxes` is each infobox's
+    (revision label, parameters); a missing value names the revision it is missing from.
+    """
+    results = [(label, check(preview, params)) for label, params in boxes]
+    first = results[0][1]
+    missing = sorted(
+        f"{name}@{label}" for label, result in results for name in result["missing_values"]
+    )
+    if first["status"] == "not_checked":
+        return first
+    return {
+        "status": "warnings" if missing or first["parse_warnings"] else "ok",
+        "parse_warnings": first["parse_warnings"],
+        "missing_values": missing,
+    }

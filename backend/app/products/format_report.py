@@ -26,11 +26,17 @@ def report_wikitext(title: str, wikitext: str, revision_id: int | None = None) -
             "apply": "not_a_product_infobox",
         }
     changes = []
-    for param in chosen.params:
-        key = str(param.name).strip()
-        if key in {"정규화 사양", "문서 상태"}:
-            continue
-        changes.append(classify_display(category, key, str(param.value).strip()))
+    # A page with one infobox per hardware revision has every infobox checked; rows of an
+    # infobox with a `버전` name it.
+    boxes = [t for t in templates if category_for_template(str(t.name)) == category]
+    for template in boxes:
+        label = str(template.get("버전").value).strip() if template.has("버전") else ""
+        for param in template.params:
+            key = str(param.name).strip()
+            if key in {"정규화 사양", "문서 상태"}:
+                continue
+            row = classify_display(category, key, str(param.value).strip())
+            changes.append({**row, "param": f"{key}@{label}"} if label and len(boxes) > 1 else row)
     counts: dict[str, int] = {}
     for row in changes:
         counts[row["status"]] = counts.get(row["status"], 0) + 1

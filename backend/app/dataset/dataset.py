@@ -18,6 +18,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from app.core.errors import AppError
 from app.core.hashing import canonical_json as _json
 from app.core.hashing import digest
+from app.products.revision_boxes import revision_id
 from app.storage.db import connect, query_only_connection, transaction
 from app.storage.schema import initialize_group
 
@@ -385,6 +386,16 @@ def _facts(record):
         yield f"notes.{index}", note, {}
 
 
+def _revision_scope(product_id, path, scope):
+    """The revision a fact is stated for, when it is stated for one. A fact of the whole model
+    carries none.
+    """
+    hardware_revision = (
+        scope.get("hardware_revision") if path.startswith(("revisions.", "skus.")) else None
+    )
+    return {"revision_id": revision_id(product_id, hardware_revision)} if hardware_revision else {}
+
+
 def _conflict_path(path):
     path = re.sub(r"\[(\d+)\]", r".\1", str(path).removeprefix("$."))
     if not path.startswith(("fields.", "revisions.", "configurations.", "skus.")):
@@ -577,6 +588,7 @@ def _entity_rows(snapshots, outcomes):
                     "fact_id": _id("fact", pid, path, scope),
                     "path": path,
                     "condition": scope,
+                    **_revision_scope(pid, path, scope),
                     **exported,
                 }
             )

@@ -23,6 +23,7 @@ from app.products.linking import current_infobox
 from app.products.normalize import identity_key
 from app.products.projection import PARAMETER, load_projection, public_product_document
 from app.products.record import CORE_FIELDS
+from app.products.revision_boxes import BoxKind, PageBoxes, page_boxes
 from app.products.schema import CATEGORIES
 from app.products.wiki_record import read
 
@@ -55,6 +56,12 @@ class Page:
     body: str = ""
     files: dict = field(default_factory=dict)
     links: dict = field(default_factory=dict)
+    boxes: PageBoxes = field(default_factory=lambda: PageBoxes(BoxKind.NONE))
+
+    @property
+    def shown(self) -> list[dict]:
+        """What each product infobox of the page shows: one per hardware revision."""
+        return [box.filled() for box in self.boxes.boxes] or [self.params]
 
     @property
     def title(self):
@@ -88,6 +95,7 @@ def inspect(data):
         page.template = _name(box)
         page.category = category_for_template(page.template)
         page.params = current_infobox(data["wikitext"], page.template)
+        page.boxes = page_boxes(data["wikitext"])
         parsed = load_projection(page.params.get(PARAMETER))
         page.spec = parsed if isinstance(parsed, dict) else None
         page.kind = "product"
@@ -126,10 +134,23 @@ def _param_for(category, key):
 
 
 def _filled(page, key):
-    if key in ((page.spec or {}).get("fields") or {}):
+    """A spec is filled when it is common, or stated for every revision of a page with one
+    infobox per revision.
+    """
+    spec = page.spec or {}
+    if key in (spec.get("fields") or {}):
+        return True
+    revisions = [r for r in spec.get("revisions") or [] if isinstance(r, dict)]
+    if (
+        page.boxes.has_revisions
+        and revisions
+        and all(key in (r.get("fields") or {}) for r in revisions)
+    ):
         return True
     param = _param_for(page.category, key)
-    return param is None or bool(page.params.get(param))
+    if param is None:
+        return True
+    return all(shown.get(param) for shown in page.shown)
 
 
 def check_identity(page):
@@ -159,6 +180,7 @@ def check_identity(page):
         found.append(
             issue("SKU_IDENTITY_MISMATCH", field="skus", evidence=f"모델 번호 {number}, SKU {skus}")
         )
+    found.extend(_revision_layout(page))
     if not (page.spec or {}).get("revisions"):
         words = sorted({m.group(0) for m in _VERSION.finditer(page.body)} - set(page.title.split()))
         if words:
@@ -170,6 +192,29 @@ def check_identity(page):
                 )
             )
     return found
+
+
+def _revision_layout(page):
+    """One infobox per hardware revision, or revisions kept inside a single infobox."""
+    if page.boxes.kind is BoxKind.INVALID:
+        return [
+            issue(
+                "REVISION_INFOBOX_INVALID",
+                field=problem.value,
+                evidence=f"인포박스 {len(page.boxes.boxes)}개: {problem.value}",
+            )
+            for problem in page.boxes.problems
+        ]
+    names = [r.get("name") for r in (page.spec or {}).get("revisions") or [] if isinstance(r, dict)]
+    if page.boxes.kind is BoxKind.SINGLE and names:
+        return [
+            issue(
+                "REVISION_INFOBOXES_MISSING",
+                field="revisions",
+                evidence=f"버전 {names}이(가) 한 인포박스와 정규화 사양에만 있음",
+            )
+        ]
+    return []
 
 
 def _name_issue(name, title):
@@ -224,10 +269,20 @@ def check_infobox(page):
             issue("INFOBOX_FORMAT_NORMALIZABLE", field="format", evidence=f"대상 칸 {normalizable}")
         )
     found.extend(_projection(page))
-    size = axis_problem(page.category, page.params)
-    if size:
-        code = "DIMENSION_AXIS_INVALID" if size["kind"] == "fixed_axis" else "DIMENSION_AXIS_ORDER"
-        found.append(issue(code, field="크기", evidence=f"{size['value']!r}: {size['message']}"))
+    for position, shown in enumerate(page.shown):
+        size = axis_problem(page.category, shown)
+        if size:
+            code = (
+                "DIMENSION_AXIS_INVALID" if size["kind"] == "fixed_axis" else "DIMENSION_AXIS_ORDER"
+            )
+            label = page.boxes.boxes[position].label if page.boxes.has_revisions else ""
+            found.append(
+                issue(
+                    code,
+                    field="크기" + (f"@{label}" if label else ""),
+                    evidence=f"{size['value']!r}: {size['message']}",
+                )
+            )
     found.extend(_editorial(page))
     return found
 
@@ -289,16 +344,31 @@ def check_sources(page):
     found = []
     known = {s.get("source_id") for s in sources}
     if page.spec:
-        for key, value in (page.spec.get("fields") or {}).items():
-            ids = value.get("source_ids") if isinstance(value, dict) else None
-            spec = CATEGORIES[page.category]["fields"].get(key, {})
-            dangling = [i for i in ids or [] if i not in known]
-            if dangling:
-                found.append(
-                    issue("FIELD_SOURCE_DANGLING", field=key, evidence=f"없는 출처 ID {dangling}")
-                )
-            elif not ids and spec.get("major"):
-                found.append(issue("FIELD_SOURCE_MISSING", field=key, evidence="source_ids 없음"))
+        scopes = [("", page.spec.get("fields") or {})]
+        scopes += [
+            (f"@{r.get('name')}", r.get("fields") or {})
+            for r in page.spec.get("revisions") or []
+            if isinstance(r, dict)
+        ]
+        for suffix, facts in scopes:
+            for key, value in facts.items():
+                ids = value.get("source_ids") if isinstance(value, dict) else None
+                spec = CATEGORIES[page.category]["fields"].get(key, {})
+                dangling = [i for i in ids or [] if i not in known]
+                if dangling:
+                    found.append(
+                        issue(
+                            "FIELD_SOURCE_DANGLING",
+                            field=key + suffix,
+                            evidence=f"없는 출처 ID {dangling}",
+                        )
+                    )
+                elif not ids and spec.get("major"):
+                    found.append(
+                        issue(
+                            "FIELD_SOURCE_MISSING", field=key + suffix, evidence="source_ids 없음"
+                        )
+                    )
     model = ((page.spec or {}).get("identity") or {}).get("model")
     for source in sources:
         applies = (source.get("applies_to") or {}).get("model")
@@ -362,7 +432,9 @@ def check_body(page):
     found = []
     if len(page.body.strip()) < _THIN_BODY_CHARS:
         found.append(issue("BODY_THIN", field="body", evidence=f"본문 {len(page.body.strip())}자"))
-    visible = " ".join([plain, *(v for k, v in page.params.items() if k != PARAMETER)])
+    visible = " ".join(
+        [plain, *(v for shown in page.shown for k, v in shown.items() if k != PARAMETER)]
+    )
     mixed = _HAN.findall(visible) + _FUSED_LATIN.findall(visible)
     if mixed:
         found.append(
@@ -374,7 +446,7 @@ def check_body(page):
 def skeleton(page):
     """First body paragraph with the page's own values removed, to spot repeated wording."""
     text = plain_body(page).split("\n\n")[0]
-    values = [page.title, *(v for k, v in page.params.items() if k != PARAMETER)]
+    values = [page.title, *(v for shown in page.shown for k, v in shown.items() if k != PARAMETER)]
     for value in sorted({v for v in values if len(v) > 1}, key=len, reverse=True):
         text = text.replace(value, "#")
     return re.sub(r"\d+(?:\.\d+)?", "#", text).strip()[:120]

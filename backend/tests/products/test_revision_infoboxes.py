@@ -1,15 +1,19 @@
 """One model page, several hardware revisions, one complete infobox per revision."""
 
 import json
+from contextlib import suppress
 from copy import deepcopy
 from itertools import count
 
 import mwparserfromhell
 
+from app.audit.checks import CHECKS, NotApplicable, NotChecked, inspect
 from app.core.hashing import spaced_digest
+from app.dataset import dataset
 from app.documents import pipeline
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.contract import example_record
+from app.products.match import score_candidate
 from app.products.projection import PARAMETER, load_projection
 from app.products.record import normalize_record
 from app.products.revision_boxes import (
@@ -24,6 +28,7 @@ from app.products.revision_boxes import (
     split_common,
 )
 from app.products.wiki_record import embedded_product_id, read
+from app.wikitext.wikitext import generate_wikitext
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.web_documents import _projection, validate
 
@@ -602,3 +607,178 @@ def test_a_page_with_a_broken_revision_layout_reports_why(wiki):
     observed = read(snapshot_of(infobox("Rev. A") + infobox("") + BODY), {"category": "case"})
     assert observed["infobox_problems"] == ["revision_label_required"]
     assert observed["record"]["fields"] == {} and "infoboxes" not in observed
+
+
+# ─── the audit, product matching and the dataset ───────────────────────────
+
+
+def audited(text, title=TITLE):
+    """Every finding of the page checks, as the audit reports them."""
+    page = inspect(
+        {
+            "page_title": title,
+            "page_id": 1,
+            "revision_id": 7,
+            "revision_timestamp": None,
+            "wikitext": text,
+            "categories": ["분류:Case"],
+            "images": [],
+            "extlinks": ["https://example.com/source"],
+            "incomplete": [],
+        }
+    )
+    found = []
+    for run in CHECKS.values():
+        with suppress(NotApplicable, NotChecked):
+            found += run(page)
+    return found
+
+
+REVISION_CODES = {
+    "REVISION_INFOBOX_INVALID",
+    "REVISION_INFOBOXES_MISSING",
+    "VERSION_SCOPE_UNCLEAR",
+    "PROJECTION_INVALID",
+    "PROJECTION_MISSING",
+    "NAME_MISMATCH",
+    "FIELD_SOURCE_DANGLING",
+    "SOURCE_MODEL_MISMATCH",
+    "INFOBOX_VALUE_NONSTANDARD",
+    "INFOBOX_FORMAT_NORMALIZABLE",
+}
+
+
+def test_the_audit_passes_a_valid_revision_page_and_flags_a_broken_one(wiki):
+    existing = published(wiki)
+    assert not {i["issue_code"] for i in audited(existing)} & REVISION_CODES
+    broken = existing.replace("|버전=Rev. B", "|버전=rev.a")
+    assert {i["issue_code"] for i in audited(broken)} >= {"REVISION_INFOBOX_INVALID"}
+
+
+def test_a_spec_counts_as_filled_when_it_is_common_or_stated_for_every_revision(wiki):
+    def core_gaps(text):
+        return {i["field"] for i in audited(text) if i["issue_code"] == "MISSING_CORE_SPEC"}
+
+    sizes = {"A": "140 × 300 × 200 mm (W×D×H)", "B": "150 × 300 × 200 mm (W×D×H)"}
+    both = infobox("Rev. A", 사이즈=sizes["A"]) + infobox("Rev. B", 사이즈=sizes["B"]) + BODY
+    only_a = infobox("Rev. A", 사이즈=sizes["A"]) + infobox("Rev. B") + BODY
+    assert "사이즈" not in core_gaps(published(wiki, both))
+    assert "사이즈" in core_gaps(published(wiki, only_a))
+
+
+def test_one_infobox_with_revisions_in_its_projection_is_flagged_as_the_older_form(wiki):
+    legacy = legacy_page(wiki)
+    assert {i["issue_code"]: i["severity"] for i in audited(legacy)}[
+        "REVISION_INFOBOXES_MISSING"
+    ] == "low"
+    assert "VERSION_SCOPE_UNCLEAR" not in {i["issue_code"] for i in audited(legacy)}
+    revised = legacy_candidate(wiki, legacy)
+    assert revised["ready"], revised["errors"] + revised["questions"]
+    assert "revision_infoboxes_missing" in codes_of(revised, "warnings")
+    assert [r["name"] for r in projection_of(revised)["revisions"]] == ["V1", "V2"]
+
+
+def legacy_page(wiki):
+    """One common infobox, with the revisions kept in its projection beside version sections."""
+    checked = check(
+        wiki,
+        infobox("", 부피="9.95 L") + BODY + "\n== V1 ==\n첫 버전이다.\n== V2 ==\n둘째 버전이다.",
+    )
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    data = projection_of(checked)
+    data["revisions"] = [
+        {
+            "name": name,
+            "hardware_revision": name,
+            "fields": {"pcie_slots": {"value": slots, "unit": "슬롯", "source_ids": ["u1"]}},
+            "configurations": [],
+        }
+        for name, slots in (("V1", 2), ("V2", 3))
+    ]
+    code = mwparserfromhell.parse(checked["wikitext"])
+    code.filter_templates(recursive=False)[0].add(
+        PARAMETER, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    )
+    wiki.pages[TITLE] = snapshot_of(str(code))
+    return str(code)
+
+
+def legacy_candidate(wiki, text):
+    return check(wiki, text.replace("소형 케이스이다.", "작은 케이스이다."))
+
+
+def test_a_query_naming_a_hardware_revision_matches_the_model_page_and_reports_its_id(wiki):
+    page = {"page_title": TITLE, "wikitext": published(wiki)}
+    named = score_candidate(
+        page, product_name="Example Example Case Rev. B", manufacturer="Example"
+    )
+    assert named["exact"] and named["title_identity_match"]
+    assert not named["body_identity_conflict"]
+    assert named["matched_revision"] == {
+        "label": "Rev. B",
+        "revision_id": "case:example:examplecase@b",
+    }
+    assert [r["label"] for r in named["revisions"]] == ["Rev. A", "Rev. B"]
+    model = score_candidate(page, product_name="Example Example Case", manufacturer="Example")
+    assert model["exact"] and model["matched_revision"] is None
+    assert len(model["revisions"]) == 2
+    missing = score_candidate(
+        page, product_name="Example Example Case Rev. C", manufacturer="Example"
+    )
+    assert missing is None or not missing["exact"]
+
+
+def test_the_dataset_names_the_revision_of_each_revision_fact():
+    record = two_revisions()
+    record["product_id"] = "case:example:model"
+    dataset.capture("alice", record["product_id"], record, "== 개요 ==\n설명.")
+    facts = {f["path"]: f for f in dataset.export_rows("alice")["facts"]}
+    assert "revision_id" not in facts["fields.volume"]
+    assert facts["revisions.0.fields.pcie_slots"]["revision_id"] == "case:example:model@a"
+    assert facts["revisions.1.fields.pcie_slots"]["revision_id"] == "case:example:model@b"
+
+
+# ─── every stage agrees ────────────────────────────────────────────────────
+
+
+def strip_sources(value):
+    """Facts without their provenance, for comparing what two stages say."""
+    if isinstance(value, dict):
+        return {k: strip_sources(v) for k, v in value.items() if k != "source_ids"}
+    if isinstance(value, list):
+        return [strip_sources(v) for v in value]
+    return value
+
+
+def test_normalize_write_validate_read_and_audit_agree_on_one_record(wiki):
+    record = two_revisions()
+    # A volume method would be shown beside the volume and read back as its condition.
+    del record["fields"]["volume_method"]
+    normalized = normalize_record(record)
+    assert normalized["ok"], normalized["errors"]
+    text = generate_wikitext("Case", normalized["infoboxes"], BODY)
+    title = "Example Example Model"
+    product = {"category": "case", "manufacturer": "Example", "model": "Example Model"}
+    checked = check(wiki, text, title=title, product=product)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    expected = normalized["normalized_record"]
+    stored = projection_of(checked)
+    assert stored["fields"] == expected["fields"] and stored["revisions"] == expected["revisions"]
+    # Each infobox of the generated page is the one the record generated, the first adding
+    # nothing but its own projection.
+    assert [
+        {k: v for k, v in box.params.items() if k != PARAMETER}
+        for box in page_boxes(checked["wikitext"]).boxes
+    ] == [{k: v for k, v in box.items() if k != PARAMETER} for box in normalized["infoboxes"]]
+    observed = read(snapshot_of(checked["wikitext"]), {"category": "case"})
+    assert observed["projection_valid"]
+    assert observed["record"]["fields"] == expected["fields"]
+    assert observed["record"]["revisions"] == expected["revisions"]
+    assert not {i["issue_code"] for i in audited(checked["wikitext"], title)} & REVISION_CODES
+    # The record the infoboxes were generated from is what the page says, source aside.
+    assert [
+        (r["name"], r["hardware_revision"], strip_sources(r["fields"]))
+        for r in observed["record"]["revisions"]
+    ] == [
+        (r["name"], r["hardware_revision"], strip_sources(r["fields"])) for r in record["revisions"]
+    ]

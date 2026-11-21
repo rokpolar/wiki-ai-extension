@@ -16,6 +16,16 @@ from app.wikitext.infobox import infobox_params as current_infobox
 from app.wikitext.infobox import params_of
 
 
+def infobox_fields(wikitext: str, template: str) -> dict | list[dict]:
+    """The infobox's parameters as a draft check wants them: one dict, or one per infobox on a
+    page with one infobox per hardware revision.
+    """
+    page = page_boxes(wikitext, category_for_template(template))
+    if page.kind is BoxKind.REVISIONS:
+        return [box.filled() for box in page.boxes]
+    return current_infobox(wikitext, template)
+
+
 def page_infobox_hash(wikitext: str, template: str) -> str:
     """Hash of what a page's product infoboxes show. One infobox hashes as it always has; a
     page with one infobox per revision hashes every infobox, so an edit to any of them counts.

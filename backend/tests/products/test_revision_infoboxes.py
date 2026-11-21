@@ -1624,3 +1624,22 @@ def test_an_unprojected_revision_page_still_names_its_revisions():
         "case:example:examplecase@a",
         "case:example:examplecase@b",
     ]
+
+
+def test_another_products_infobox_added_on_the_wiki_makes_a_linked_record_stale():
+    from app.products.linking import stale_status
+
+    record = example_record("case")
+    single = generate_wikitext("Case", [normalize_record(record)["infobox_fields"]], BODY)
+    stored = {
+        "wiki_title": TITLE,
+        "wiki_revision_id": 1,
+        "record": record,
+        "infobox_hash": page_infobox_hash(single, "Case"),
+    }
+    psu = "{{PSU\n|이름=Example PSU\n|제조사=Example\n}}\n"
+    assert stale_status(stored, snapshot_of(single + "\n", revision=2))["stale"] is False
+    assert stale_status(stored, snapshot_of(psu + single, revision=2)) == {
+        "stale": True,
+        "reason": "infobox_edited_on_wiki",
+    }

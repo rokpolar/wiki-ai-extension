@@ -37,10 +37,13 @@ def infobox_fields(wikitext: str, template: str) -> dict | list[dict]:
 
 def page_infobox_hash(wikitext: str, template: str) -> str:
     """Hash of what a page's product infoboxes show. One infobox hashes as it always has; a
-    page with one infobox per revision hashes every infobox, so an edit to any of them counts.
+    page with one infobox per revision hashes every infobox, so an edit to any of them counts,
+    and so does a page that now holds another product's infobox too.
     """
-    page = _revision_page(wikitext, category_for_template(template))
-    if page is None:
+    page = page_boxes(wikitext)
+    if page.kind is BoxKind.INVALID:
+        return infobox_hash({str(i): box.filled() for i, box in enumerate(page.boxes)})
+    if not (page.has_revisions and page.category == category_for_template(template)):
         return infobox_hash(current_infobox(wikitext, template))
     return infobox_hash({box.label: box.filled() for box in page.boxes})
 

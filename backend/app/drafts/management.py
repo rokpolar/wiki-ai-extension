@@ -294,7 +294,7 @@ def revalidate(
             raise AppError("record_needs_review")
         problem = linked_record_problem(text, record["record"], normalized)
         if problem:
-            raise AppError(problem[0] if not problem[1] else "revision_sections_required")
+            raise AppError(problem[0] if not problem[1] else "revision_infoboxes_required")
     if (
         parent["policy_version"] == EDITORIAL_POLICY_VERSION
         and drafts.content_hash(text) == parent["content_hash"]

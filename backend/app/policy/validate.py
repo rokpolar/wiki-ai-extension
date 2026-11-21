@@ -28,11 +28,14 @@ _IMAGE_URL = re.compile(
 )
 
 
-def _first_template(code, template_name: str | None):
-    for template in code.filter_templates(recursive=False):
-        if not template_name or template_key(template.name) == template_key(template_name):
-            return template
-    return None
+def _infoboxes(code, template_name: str | None) -> list:
+    """The page's infobox calls: every top-level call of the named template (one per hardware
+    revision on such a page), or the first template when none is named.
+    """
+    templates = code.filter_templates(recursive=False)
+    if not template_name:
+        return templates[:1]
+    return [t for t in templates if template_key(t.name) == template_key(template_name)]
 
 
 def _violations(wikitext: str, *, template_name: str | None, image_param: str | None) -> list[dict]:
@@ -58,8 +61,7 @@ def _violations(wikitext: str, *, template_name: str | None, image_param: str | 
                     "external_image_link", "외부 이미지 링크가 본문에 있음", line=line.strip()[:160]
                 )
             )
-    infobox = _first_template(code, template_name)
-    if infobox is not None:
+    for infobox in _infoboxes(code, template_name):
         for param in infobox.params:
             name = str(param.name).strip()
             value = str(param.value).strip()
@@ -188,7 +190,7 @@ def validate_draft(
     mode: str = "new",
     base_wikitext: str = "",
     templatedata: dict | None = None,
-    fields: dict | None = None,
+    fields: dict | list[dict] | None = None,
     image_status: dict | None = None,
     edit_policy: str = "preserve",
 ) -> dict:
@@ -225,14 +227,16 @@ def validate_draft(
     unsupported_fields: list[str] = []
     params = (templatedata or {}).get("params") or {}
     if params and fields is not None:
+        # A page with one infobox per hardware revision passes each infobox's fields.
+        boxes = [fields] if isinstance(fields, dict) else fields or [{}]
         known = set(params)
         for spec in params.values():
             known.update(spec.get("aliases") or [])
-        unsupported_fields = sorted(key for key in fields if key not in known)
+        unsupported_fields = sorted({key for box in boxes for key in box if key not in known})
         missing_fields = [
             name
             for name, spec in params.items()
-            if spec.get("required") and not str(fields.get(name, "")).strip()
+            if spec.get("required") and any(not str(box.get(name, "")).strip() for box in boxes)
         ]
         for name in missing_fields:
             errors.append(

@@ -110,7 +110,7 @@ def test_rewrite_ratio_is_not_checked_but_actual_reference_loss_is():
     )["ok"]
 
 
-def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypatch):
+def test_each_version_infobox_matches_its_record_while_mixed_facts_block(monkeypatch):
     configure(monkeypatch)
     monkeypatch.setattr(
         saving, "get_template_data", lambda name: {"params": {"이름": {}, "제조사": {}, "부피": {}}}
@@ -121,17 +121,13 @@ def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypat
         page_title="Example Example Model",
         mode="new",
         template_name="Case",
-        fields=saved["infobox_fields"],
+        fields=saved["infoboxes"],
         body_wikitext=BODY,
         product_id=record["product_id"],
         record_hash=saved["record_hash"],
     )
     draft = save_private_draft(**args)
     assert draft["saved"] and draft["validation"]["ok"], draft
-    assert not any(
-        w["code"] == "revision_sections_missing" and w["severity"] == "warning"
-        for w in draft["validation"]["warnings"]
-    )
     assert (
         draft_completion.complete(
             "alice",
@@ -142,8 +138,14 @@ def test_missing_version_heading_warns_while_mixed_infobox_facts_block(monkeypat
         )["outcome"]
         == "draft_reported"
     )
-    bad = save_private_draft(**{**args, "fields": {**args["fields"], "부피": "9.9 L"}})
-    assert not bad["saved"] and bad["error_code"] == "mixed_revision_infobox"
+    first, second = saved["infoboxes"]
+    bad = save_private_draft(**{**args, "fields": [first, {**second, "부피": "9.9 L"}]})
+    assert not bad["saved"] and bad["error_code"] == "revision_infobox_mismatch"
+    # One infobox of a model with revisions may still show only what every version shares.
+    legacy = save_private_draft(**{**args, "fields": {"이름": first["이름"], "제조사": "Example"}})
+    assert legacy["saved"], legacy
+    shown = save_private_draft(**{**args, "fields": {**first, "부피": "9.9 L"}})
+    assert not shown["saved"] and shown["error_code"] == "revision_infobox_missing"
 
 
 def linked_style_draft(monkeypatch):

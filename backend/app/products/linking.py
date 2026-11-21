@@ -2,8 +2,28 @@
 
 from __future__ import annotations
 
+from app.products.infobox import category_for_template, template_params
+from app.products.projection import PARAMETER
 from app.products.record import infobox_hash, normalize_record
+from app.products.revision_boxes import (
+    REVISION_PARAM,
+    BoxKind,
+    BoxProblem,
+    page_boxes,
+    revision_key,
+)
 from app.wikitext.infobox import infobox_params as current_infobox
+from app.wikitext.infobox import params_of
+
+
+def page_infobox_hash(wikitext: str, template: str) -> str:
+    """Hash of what a page's product infoboxes show. One infobox hashes as it always has; a
+    page with one infobox per revision hashes every infobox, so an edit to any of them counts.
+    """
+    page = page_boxes(wikitext, category_for_template(template))
+    if page.kind is not BoxKind.REVISIONS:
+        return infobox_hash(current_infobox(wikitext, template))
+    return infobox_hash({box.label: params_of(box.node, keep_empty=False) for box in page.boxes})
 
 
 def stale_status(stored: dict, snapshot) -> dict:
@@ -22,7 +42,7 @@ def stale_status(stored: dict, snapshot) -> dict:
     if snapshot.revision_id == stored.get("wiki_revision_id"):
         return {"stale": False, "reason": None}
     normalized = normalize_record(stored["record"])
-    live = infobox_hash(current_infobox(snapshot.wikitext, normalized["template"]))
+    live = page_infobox_hash(snapshot.wikitext, normalized["template"])
     if live != stored.get("infobox_hash"):
         return {"stale": True, "reason": "infobox_edited_on_wiki"}
     return {"stale": False, "reason": "revision_changed_infobox_same"}
@@ -51,8 +71,83 @@ def linked_record_problem(wikitext: str, record: dict, normalized: dict):
     return (errors[0]["code"], errors) if errors else None
 
 
+_PAGE_PROBLEMS = {
+    BoxProblem.UNRELATED: "한 문서에 서로 다른 제품의 인포박스가 있습니다.",
+    BoxProblem.LABEL_REQUIRED: "인포박스가 둘 이상이면 모두 `버전`이 있어야 합니다.",
+    BoxProblem.DUPLICATE: "같은 `버전`의 인포박스가 둘 이상입니다.",
+    BoxProblem.PROJECTION_OUTSIDE_FIRST: "정규화 사양은 첫 인포박스에만 둡니다.",
+}
+# Parameters the server generates or the image workflow owns; they never carry a spec.
+_GENERATED = {"이름", REVISION_PARAM, "제조사", "사진", PARAMETER, "문서 상태"}
+
+
+def _page_issues(page) -> list[dict]:
+    return [
+        {"code": problem.value, "message": _PAGE_PROBLEMS[problem], "field": REVISION_PARAM}
+        for problem in page.problems
+    ]
+
+
+def _legacy_errors(page, expected: list[dict], keys) -> list[dict]:
+    """One infobox without `버전` for a record that has revisions: it may show only what every
+    revision shares.
+    """
+    box = page.first.params
+    issues = []
+    for key in keys:
+        specific = any(other.get(key) != expected[0].get(key) for other in expected[1:])
+        if box.get(key) and (specific or box[key] != expected[0].get(key)):
+            issues.append(
+                {
+                    "code": "mixed_revision_infobox",
+                    "message": "버전마다 `버전`이 있는 인포박스를 쓰거나, 이 인포박스에는 공통 사양만 쓰세요.",
+                    "field": key,
+                }
+            )
+    return issues
+
+
+def _revision_infobox_errors(page, expected: list[dict], keys) -> list[dict]:
+    """Each infobox of the page must be the one the record generates for its revision."""
+    wanted = {revision_key(box[REVISION_PARAM]): box for box in expected}
+    found = page.by_key()
+    issues = []
+    for key, box in wanted.items():
+        if key not in found:
+            issues.append(
+                {
+                    "code": "revision_infobox_missing",
+                    "message": "Record의 버전에 해당하는 인포박스가 문서에 없습니다.",
+                    "field": box[REVISION_PARAM],
+                }
+            )
+    for key, shown in found.items():
+        box = wanted.get(key)
+        if box is None:
+            issues.append(
+                {
+                    "code": "revision_infobox_unknown",
+                    "message": "Record에 없는 버전의 인포박스입니다.",
+                    "field": shown.label,
+                }
+            )
+            continue
+        issues.extend(
+            {
+                "code": "revision_infobox_mismatch",
+                "message": f"{shown.label} 인포박스의 값이 그 버전의 Record 사양과 다릅니다.",
+                "field": param,
+            }
+            for param in keys
+            if shown.params.get(param) and shown.params[param] != box.get(param)
+        )
+    return issues
+
+
 def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> list[dict]:
-    """Version-specific facts must not masquerade as common infobox facts."""
+    """Every infobox must say what the record says about its revision, and no revision's
+    specs may sit in another's infobox or in the common one.
+    """
     if record.get("category") == "ram":
         from app.products.memory import SKU_PARAM, load_sku_rows
 
@@ -67,21 +162,22 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
                     "field": SKU_PARAM,
                 }
             ]
-    if not record.get("revisions"):
+    page = page_boxes(wikitext, record["category"])
+    if page.kind is BoxKind.INVALID:
+        return _page_issues(page)
+    revisions = record.get("revisions")
+    if page.kind is BoxKind.REVISIONS and not revisions:
+        return [
+            {
+                "code": "revision_infobox_unknown",
+                "message": "Record에 버전이 없는데 인포박스에 `버전`이 있습니다.",
+                "field": REVISION_PARAM,
+            }
+        ]
+    if not revisions or page.kind is BoxKind.NONE:
         return []
-    issues = []
-    box = current_infobox(wikitext, normalized["template"])
-    from app.products.infobox import template_params
-    from app.products.projection import PARAMETER
-
-    generated = {"이름", "제조사", "사진", PARAMETER, "문서 상태"}
-    for key in set(template_params(record["category"])) - generated:
-        if box.get(key) and box[key] != normalized["infobox_fields"].get(key):
-            issues.append(
-                {
-                    "code": "mixed_revision_infobox",
-                    "message": "인포박스에는 공통 사양만 쓰고 차이는 버전별 문단에 기록하세요.",
-                    "field": key,
-                }
-            )
-    return issues
+    keys = [p for p in template_params(record["category"]) if p not in _GENERATED]
+    expected = normalized["infoboxes"]
+    if page.kind is BoxKind.SINGLE:
+        return _legacy_errors(page, expected, keys)
+    return _revision_infobox_errors(page, expected, keys)

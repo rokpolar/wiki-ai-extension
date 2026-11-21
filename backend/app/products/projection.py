@@ -48,11 +48,17 @@ def infobox_projection(
     revisions=None,
     identity=None,
     source_conflicts=None,
+    displays=None,
 ) -> str:
     """Keep unit, axes, currency, conditions and each configuration together.
 
     Call only with validated facts. JSON escapes `<` so a source string cannot
     close the nowiki wrapper or inject template syntax.
+
+    The top-level display fields and hash always describe the first infobox, which carries
+    this parameter, and `fields` the facts common to every revision. A page with one
+    infobox per hardware revision also passes `displays`, (hardware revision, displayed
+    values) in page order, first infobox included, and each is bound as `infoboxes`.
     """
 
     from app.products.schema import CATEGORIES
@@ -87,6 +93,15 @@ def infobox_projection(
             for c in configurations
         ],
     }
+    if displays:
+        data["infoboxes"] = [
+            {
+                "hardware_revision": hardware_revision,
+                "display_fields": sorted(shown),
+                "display_hash": display_hash(shown),
+            }
+            for hardware_revision, shown in displays
+        ]
     if source_conflicts:
         data["source_conflicts"] = deepcopy(source_conflicts)
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)

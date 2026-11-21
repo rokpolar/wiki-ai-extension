@@ -191,6 +191,12 @@ def templatedata_proposal(category: str) -> dict:
             "description": "선택 항목. SKU별 capacity_gb(키트 전체 GB), speed_mts(MT/s 숫자 배열), timings, voltage_v를 함께 저장하는 JSON 배열. 독립된 목록의 순서로 조합을 추측하지 않습니다.",
             "example": '[{"sku":"MODEL-16-6000","capacity_gb":16,"speed_mts":[6000],"timings":"CL30"},{"sku":"MODEL-32-5600","capacity_gb":32,"speed_mts":[5600],"timings":"CL36"}]',
         }
+    params["버전"] = {
+        "label": "버전",
+        "type": "line",
+        "description": "같은 모델의 하드웨어 버전이 둘 이상일 때 그 버전 이름. 버전마다 이 틀을 하나씩 쓰고 이름·제조사는 같게 둡니다. 정규화 사양은 첫 인포박스에만 둡니다.",
+        "example": "Rev. B",
+    }
     params["정규화 사양"] = {
         "label": "정규화 사양",
         "type": "string",

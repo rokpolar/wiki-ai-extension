@@ -19,6 +19,7 @@ from app.products.infobox import category_for_template
 from app.products.linking import current_infobox, linked_record_problem
 from app.products.projection import PARAMETER
 from app.products.record import normalize_record
+from app.products.revision_boxes import BoxKind, BoxProblem, classify_boxes
 from app.products.wiki_inputs import allowed_template as _allowed_template
 from app.products.wiki_inputs import required_title as _required_title
 from app.publication import approvals as publication_store
@@ -33,7 +34,7 @@ def save_draft(
     page_title: str,
     mode: Literal["new", "edit"],
     template_name: str = "",
-    fields: dict[str, str] | None = None,
+    fields: dict[str, str] | list[dict[str, str]] | None = None,
     body_wikitext: str = "",
     full_wikitext: str = "",
     base_revision_id: int | None = None,
@@ -49,7 +50,8 @@ def save_draft(
 ) -> dict:
     """Store a draft on the server and validate it. Nothing is written to the wiki.
 
-    mode=new builds the page from template_name, fields, and body_wikitext.
+    mode=new builds the page from template_name, fields, and body_wikitext. A list of fields
+    writes one infobox per item, for a model page with one infobox per hardware revision.
     mode=edit takes full_wikitext and base_revision_id from the latest get_wiki_page.
     related lists {title, relation_type, evidence}; links without both are rejected.
     Deterministic checks do not verify that claims match their sources; review_items
@@ -93,7 +95,11 @@ def save_draft(
             template = _allowed_template(selected_template)
             templatedata = get_template_data(template)
             image_param = find_representative_image_param(templatedata)
-        clean_fields = filter_ai_fields(fields or {}, templatedata)
+        clean_fields = (
+            [filter_ai_fields(box, templatedata) for box in fields]
+            if isinstance(fields, list)
+            else filter_ai_fields(fields or {}, templatedata)
+        )
         wikitext = (
             full_wikitext
             if parent and full_wikitext.strip()
@@ -159,7 +165,7 @@ def save_draft(
                 "outcome": "review",
                 "error_code": problem[0],
                 "errors": problem[1],
-                "next_actions": ["keep only common facts in the infobox"],
+                "next_actions": ["write one infobox per revision, each matching the Record"],
             }
     try:
         draft = draft_service.build_and_validate(
@@ -213,9 +219,9 @@ def save_draft(
 
 def _product_boxes(code) -> list:
     return [
-        node
+        (node, category)
         for node in code.filter_templates(recursive=False)
-        if category_for_template(str(node.name))
+        if (category := category_for_template(str(node.name)))
     ]
 
 
@@ -237,20 +243,26 @@ def _visible(node) -> dict:
 
 def _generated_infobox_change(before: str, after: str) -> str | None:
     """A web edit may change what readers see, not the generated 정규화 사양, and not in a
-    way that makes MediaWiki and the server read different values.
+    way that makes MediaWiki and the server read different values. A page may hold one
+    infobox per hardware revision, each with its own `버전`.
     """
-    boxes = _product_boxes(mwparserfromhell.parse(after))
-    if not boxes:
+    page = classify_boxes(_product_boxes(mwparserfromhell.parse(after)))
+    if page.kind is BoxKind.NONE:
         return None
-    if len(boxes) > 1:
-        return "multiple_product_infoboxes"
-    new = boxes[0]
-    if not all(plain_markup(param.name) for param in new.params):
-        return "infobox_parameter_name_markup"
-    names = [str(param.name).strip() for param in new.params]
-    if len(names) != len(set(names)):
-        return "duplicate_infobox_parameter"
-    old = next(iter(_product_boxes(mwparserfromhell.parse(before))), None)
+    if page.kind is BoxKind.INVALID:
+        # More infoboxes than one product page has stay `multiple_product_infoboxes`; the
+        # rules of a page with one infobox per revision name themselves.
+        if {BoxProblem.UNRELATED, BoxProblem.LABEL_REQUIRED} & set(page.problems):
+            return "multiple_product_infoboxes"
+        return page.problems[0].value
+    for box in page.boxes:
+        if not all(plain_markup(param.name) for param in box.node.params):
+            return "infobox_parameter_name_markup"
+        names = [str(param.name).strip() for param in box.node.params]
+        if len(names) != len(set(names)):
+            return "duplicate_infobox_parameter"
+    new = page.boxes[0].node
+    old = next((node for node, _ in _product_boxes(mwparserfromhell.parse(before))), None)
     if _generated(new) and _generated(new) != _generated(old):
         return "generated_parameter_edited"
     return None
@@ -261,11 +273,11 @@ def _without_stale_projection(before: str, after: str) -> str:
     from: an absent projection is honest, a stale one keeps the old facts.
     """
     code = mwparserfromhell.parse(after)
-    new = next(iter(_product_boxes(code)), None)
-    if new is None or not new.has(PARAMETER):
+    boxes = [node for node, _ in _product_boxes(code)]
+    if not boxes or not boxes[0].has(PARAMETER):
         return after
-    old = next(iter(_product_boxes(mwparserfromhell.parse(before))), None)
-    if _visible(new) == _visible(old):
+    old = [node for node, _ in _product_boxes(mwparserfromhell.parse(before))]
+    if [_visible(node) for node in boxes] == [_visible(node) for node in old]:
         return after
-    new.remove(PARAMETER)
+    boxes[0].remove(PARAMETER)
     return str(code)

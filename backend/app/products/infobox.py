@@ -9,7 +9,9 @@ from app.products.values import render
 
 # These parameters are identities, an image action, or generated filter metadata.
 # They are not specifications to search for on a manufacturer's product page.
-NON_SPEC_PARAMS = frozenset({"이름", "제조사", "사진", "SKU 사양", "정규화 사양", "문서 상태"})
+NON_SPEC_PARAMS = frozenset(
+    {"이름", "버전", "제조사", "사진", "SKU 사양", "정규화 사양", "문서 상태"}
+)
 
 
 def category_for_template(template_name: str) -> str | None:

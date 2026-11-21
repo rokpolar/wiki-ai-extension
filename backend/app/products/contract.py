@@ -244,11 +244,10 @@ def record_schema(category):
                 "type": "array",
                 "items": {
                     "type": "object",
-                    "required": ["name"],
+                    "required": ["name", "hardware_revision"],
                     "properties": {
                         "name": TEXT,
-                        "hardware_revision": {"type": ["string", "null"]},
-                        "variant": {"type": ["string", "null"]},
+                        "hardware_revision": TEXT,
                         "fields": fields,
                         "configurations": {
                             "type": "array",

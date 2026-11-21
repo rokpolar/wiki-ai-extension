@@ -89,6 +89,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "Case",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "사이즈",
@@ -165,6 +166,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "Motherboard",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "소켓",
             "칩셋",
@@ -214,6 +216,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "CPU쿨러",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "냉각 방식",
@@ -256,6 +259,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "Fan",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "팬 크기",
@@ -295,6 +299,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "PSU",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "정격 출력",
@@ -353,6 +358,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "GPU",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "칩셋제조사",
@@ -407,6 +413,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "CPU",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "소켓 규격",
@@ -448,6 +455,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "DRAM",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "메모리 규격",
@@ -493,6 +501,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "SSD",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "용량",
@@ -537,6 +546,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "HDD",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "용량",
             "폼팩터",
@@ -571,6 +581,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "잡템",
         "infobox": (
             "이름",
+            "버전",
             "제조사",
             "종류",
             "설명1",
@@ -601,6 +612,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "Laptop",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "프로세서",
@@ -643,6 +655,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "MiniPC",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "프로세서",
@@ -679,6 +692,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "Monitor",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "화면 크기",
@@ -721,6 +735,7 @@ CATEGORIES: dict[str, dict] = {
         "template": "TabletPC",
         "infobox": (
             "이름",
+            "버전",
             "사진",
             "제조사",
             "프로세서",

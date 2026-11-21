@@ -47,7 +47,12 @@ def structured_page(document_wiki):
     data["fields"]["socket"]["condition"] = "retained condition"
     data["skus"] = [{"sku": f"EXAMPLE-{i}", "source_ids": ["u1"]} for i in range(6)]
     data["revisions"] = [
-        {"name": f"V{i}", "fields": {"socket": {"value": "LGA1700", "source_ids": ["u1"]}}}
+        {
+            "name": f"V{i}",
+            "hardware_revision": f"V{i}",
+            "fields": {"l3_cache": {"value": 18 + i, "unit": "MB", "source_ids": ["u1"]}},
+            "configurations": [],
+        }
         for i in range(3)
     ]
     for i in range(2):

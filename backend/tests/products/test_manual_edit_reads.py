@@ -1,15 +1,33 @@
 """Manual display edits must not discard unrelated structured data."""
 
+import json
 from copy import deepcopy
 
 import pytest
 
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.contract import example_record
-from app.products.projection import PARAMETER
+from app.products.projection import PARAMETER, load_projection
 from app.products.record import normalize_record
 from app.products.schema import CATEGORIES
 from app.products.wiki_record import read
+
+
+def with_revisions_in_projection(params, revisions):
+    """An existing page keeps its revisions in the hidden projection beside one common
+    infobox, as pages written before one infobox per revision do.
+    """
+    data = load_projection(params[PARAMETER])
+    data["revisions"] = revisions
+    params[PARAMETER] = "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+
+
+V1 = {
+    "name": "V1",
+    "hardware_revision": "V1",
+    "fields": {"pcie_slots": {"value": 2, "unit": "슬롯", "source_ids": ["s1"]}},
+    "configurations": [],
+}
 
 
 @pytest.fixture
@@ -26,9 +44,10 @@ def case_page():
             "gpu_max_length": {"value": 300, "unit": "mm", "source_ids": ["s1"]},
         }
     ]
-    record["revisions"] = [{"name": "V1", "fields": deepcopy(record["fields"])}]
     result = normalize_record(record)
     assert result["ok"], result["errors"]
+    with_revisions_in_projection(result["infobox_fields"], [deepcopy(V1)])
+    record["revisions"] = [deepcopy(V1)]
     return record, result["infobox_fields"]
 
 
@@ -146,15 +165,15 @@ def test_volume_edit_drops_the_old_measurement_method(case_page):
 def test_ram_edits_preserve_unrelated_sku_values_and_revisions(param):
     record = example_record("ram")
     record["skus"] = [{"sku": "OLD", "capacity_gb": 16, "speed_mts": [6000], "source_ids": ["s1"]}]
-    record["revisions"] = [{"name": "V1", "fields": deepcopy(record["fields"])}]
     normalized = normalize_record(record)
     assert normalized["ok"], normalized["errors"]
     params = normalized["infobox_fields"]
+    with_revisions_in_projection(params, [deepcopy(V1)])
     params[param] = "32 GB" if param == "용량" else '[{"sku":"NEW","capacity_gb":32}]'
     text = "{{DRAM\n" + "\n".join(f"|{k}={v}" for k, v in params.items()) + "\n}}"
     result = read(PageSnapshot("Example", True, 21, "t", text, "u"), {"category": "ram"})
     assert result["projection_reconciled"]
-    assert result["record"]["revisions"] == normalized["normalized_record"]["revisions"]
+    assert result["record"]["revisions"] == [V1]
     sku = result["record"]["skus"][0]
     if param == "용량":
         assert "capacity_gb" not in sku

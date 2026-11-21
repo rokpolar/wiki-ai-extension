@@ -921,6 +921,97 @@ def test_get_wiki_page_reads_every_revision_infobox(wiki, monkeypatch):
     assert [r["name"] for r in product["record"]["revisions"]] == ["Rev. A", "Rev. B"]
 
 
+def test_a_visible_row_is_read_from_its_text_even_when_the_hash_matches(wiki):
+    def contradict(data):
+        data["revisions"][1]["fields"]["pcie_slots"]["value"] = 9
+
+    observed = read(snapshot_of(with_projection(published(wiki), contradict)), {"category": "case"})
+    assert not observed["projection_valid"]
+    assert [r["fields"]["pcie_slots"]["value"] for r in observed["record"]["revisions"]] == [2, 3]
+    assert observed["changed_infobox_fields"] == ["PCIe 슬롯"]
+
+
+def test_the_top_level_display_hash_must_describe_the_first_infobox(wiki):
+    def stale(data):
+        data["display_hash"] = "0" * 64
+
+    observed = read(snapshot_of(with_projection(published(wiki), stale)), {"category": "case"})
+    assert not observed["projection_valid"]
+
+
+def unverifiable(text, label):
+    """The page with one infobox's `버전` respelled: still the same revision, but a display
+    its projection cannot vouch for.
+    """
+    return text.replace(f"|버전={label}\n", f"|버전={label.upper()}\n", 1)
+
+
+def test_a_revision_keeps_its_stored_hardware_revision_when_its_infobox_cannot_be_verified(wiki):
+    def rename(data):
+        data["revisions"][1]["hardware_revision"] = "B2"
+        data["infoboxes"][1]["hardware_revision"] = "B2"
+
+    existing = with_projection(published(wiki), rename)
+    assert read(snapshot_of(existing), {"category": "case"})["projection_valid"]
+    observed = read(snapshot_of(unverifiable(existing, "Rev. B")), {"category": "case"})
+    assert [i["display_valid"] for i in observed["infoboxes"]] == [True, False]
+    assert observed["infoboxes"][1]["hardware_revision"] == "B2"
+    assert observed["record"]["revisions"][1]["hardware_revision"] == "B2"
+
+
+def test_a_hidden_common_fact_never_becomes_one_revisions_fact(wiki):
+    date = {"value": "2026-01-01", "source_ids": ["u1"]}
+    existing = with_projection(
+        published(wiki), lambda data: data["fields"].update(release_date=date)
+    )
+    observed = read(snapshot_of(unverifiable(existing, "Rev. B")), {"category": "case"})
+    assert all("release_date" not in r["fields"] for r in observed["record"]["revisions"])
+
+
+def test_configuration_rows_of_an_unprojected_page_are_reported_not_dropped(wiki):
+    text = revision_text().replace(
+        "|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=3 슬롯\n|GPU 크기=기본: 길이 330 mm"
+    )
+    observed = read(snapshot_of(text), {"category": "case"})
+    assert {(item["field"], item["revision"]) for item in observed["unresolved_fields"]} >= {
+        ("configurations[].gpu_max_length", "Rev. B")
+    }
+
+
+def dram_box(label, rows):
+    sku = json.dumps(rows, separators=(",", ":"))
+    return (
+        f"{{{{DRAM\n|이름=Example Example RAM\n|버전={label}\n|제조사=Example\n"
+        f"|SKU 사양={sku}\n}}}}\n"
+    )
+
+
+def test_every_infoboxs_sku_rows_are_read(wiki):
+    kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
+    text = dram_box("Rev. A", [kit16]) + dram_box("Rev. B", [kit16, kit32]) + BODY
+    observed = read(snapshot_of(text), {"category": "ram"})
+    assert observed["record"]["skus"] == [kit16, {"hardware_revision": "B", **kit32}]
+
+
+def test_a_ram_revision_page_reads_back_the_skus_it_was_generated_from(wiki):
+    record = ram_revisions()
+    normalized = normalize_record(record)
+    assert normalized["ok"], normalized["errors"]
+    text = generate_wikitext("DRAM", normalized["infoboxes"], BODY)
+    product = {"category": "ram", "manufacturer": "Example", "model": "Example Model"}
+    checked = check(wiki, text, title="Example Example Model", product=product)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    skus = projection_of(checked)["skus"]
+    assert [(s["sku"], s.get("hardware_revision")) for s in skus] == [
+        ("EX-16", None),
+        ("EX-32A", "A"),
+        ("EX-48B", "B"),
+    ]
+    observed = read(snapshot_of(checked["wikitext"]), {"category": "ram"})
+    assert observed["projection_valid"]
+    assert observed["record"]["skus"] == skus
+
+
 def test_a_page_with_a_broken_revision_layout_reports_why(wiki):
     observed = read(snapshot_of(infobox("Rev. A") + infobox("") + BODY), {"category": "case"})
     assert observed["infobox_problems"] == ["revision_label_required"]

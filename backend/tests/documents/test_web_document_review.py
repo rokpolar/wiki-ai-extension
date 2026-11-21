@@ -6,6 +6,7 @@ import pytest
 
 import app.storage.db as db
 from app.documents import candidates
+from app.products import rows
 from app.documents import store as ledger
 from app.products.projection import PARAMETER
 from tests.support.draft_publication import PRINCIPAL
@@ -42,14 +43,14 @@ def test_general_article_source_conflict_requires_question_before_write(wiki):
 
 
 def test_pressure_unit_digit_is_not_an_extra_value():
-    assert candidates._fact("7.37 mmH2O", {"kind": "quantity", "unit": "mmH2O"}) == {
+    assert rows.parse_fact("7.37 mmH2O", {"kind": "quantity", "unit": "mmH2O"}) == {
         "value": 7.37,
         "unit": "mmH2O",
     }
 
 
 def test_each_fan_mode_keeps_its_own_condition():
-    result = candidates._fact(
+    result = rows.parse_fact(
         "3000 RPM (Advanced), 2000 RPM (Performance), 1200 RPM (Hybrid)",
         {"kind": "list", "item": {"kind": "quantity", "unit": "RPM"}},
     )
@@ -107,7 +108,7 @@ def test_ref_source_ids_require_exact_names():
     import mwparserfromhell
 
     fragment = mwparserfromhell.parse('<ref name="u10">Unrelated quotation</ref>')
-    assert candidates._cited(fragment, [{"source_id": "u1", "evidence": "Not quoted"}]) == []
+    assert rows.cited(fragment, [{"source_id": "u1", "evidence": "Not quoted"}]) == []
 
 
 def test_resume_after_midnight_keeps_the_validated_candidate_hash(wiki, monkeypatch):

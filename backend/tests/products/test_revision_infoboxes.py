@@ -1711,3 +1711,32 @@ def test_renaming_a_revisions_label_in_its_own_projection_is_not_a_removal(wiki)
     a, b = projection_of(checked)["revisions"]
     assert (a["name"], a["hardware_revision"]) == ("Original", "A")
     assert a["fields"]["pcie_slots"]["value"] == 2
+
+
+def test_a_conflict_stays_with_its_revision_when_the_candidate_reorders_its_own_projection(wiki):
+    conflict = {
+        "field": "revisions[1].fields.release_date",
+        "source_ids": ["u1"],
+        "details": "출시일이 자료마다 다름",
+        "severity": "optional",
+    }
+    existing = with_projection(
+        published(wiki), lambda data: data.setdefault("source_conflicts", []).append(conflict)
+    )
+    wiki.pages[TITLE] = snapshot_of(existing)
+    data = _projection(existing)
+    data["revisions"].reverse()
+    data["infoboxes"].reverse()
+    data["display_fields"] = data["infoboxes"][0]["display_fields"]
+    data["display_hash"] = data["infoboxes"][0]["display_hash"]
+    first, second = (b.node for b in page_boxes(existing).boxes)
+    first.remove(PARAMETER)
+    second.add(PARAMETER, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>")
+    reordered = f"{second}\n{first}\n{BODY}"
+    assert observe(reordered)["projection_valid"]
+    checked = check(wiki, reordered)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    assert [r["name"] for r in projection_of(checked)["revisions"]] == ["Rev. B", "Rev. A"]
+    assert [c["field"] for c in projection_of(checked)["source_conflicts"]] == [
+        "revisions[0].fields.release_date"
+    ]

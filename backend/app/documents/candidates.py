@@ -1225,9 +1225,20 @@ def _hardware_revision(box, *records):
 
 
 _REVISION_PATH = re.compile(r"(\$\.)?revisions\[(\d+)\]")
+_REVISION_POINTER = re.compile(r"/revisions/(\d+)(?=/|$)")
 
 
-def _readdress(conflicts, stored_revisions, keys):
+def _moves(stored_revisions, keys):
+    """Where each stored revision is on the edited page: its place there by hardware revision."""
+    return {
+        index: keys.index(key)
+        for index, revision in enumerate(stored_revisions)
+        if isinstance(revision, dict)
+        and (key := revision_key(stored_hardware_revision(revision))) in keys
+    }
+
+
+def _readdress(conflicts, moves):
     """Retained conflicts name a revision by its place in the stored record. Each now names the
     place its hardware revision has on the edited page; one whose revision is gone is dropped.
     """
@@ -1237,14 +1248,38 @@ def _readdress(conflicts, stored_revisions, keys):
         match = _REVISION_PATH.match(field) if isinstance(field, str) else None
         if field is None or match is None:
             found.append(conflict)
-            continue
-        index = int(match[2])
-        stored = stored_revisions[index] if index < len(stored_revisions) else None
-        key = revision_key(stored_hardware_revision(stored)) if isinstance(stored, dict) else ""
-        if key in keys:
-            place = f"{match[1] or ''}revisions[{keys.index(key)}]"
+        elif int(match[2]) in moves:
+            place = f"{match[1] or ''}revisions[{moves[int(match[2])]}]"
             found.append({**conflict, "field": place + field[match.end() :]})
     return found
+
+
+def _repoint(value, moves, seen=None):
+    """A kept fact computed from a revision's fact points at that revision's new place. A
+    fact two scopes share is moved once.
+    """
+    seen = set() if seen is None else seen
+    if isinstance(value, list):
+        for item in value:
+            _repoint(item, moves, seen)
+    elif isinstance(value, dict):
+        derivation = value.get("derivation")
+        if (
+            isinstance(derivation, dict)
+            and isinstance(derivation.get("inputs"), list)
+            and id(derivation) not in seen
+        ):
+            seen.add(id(derivation))
+            derivation["inputs"] = [
+                _REVISION_POINTER.sub(
+                    lambda m: f"/revisions/{moves.get(int(m[1]), int(m[1]))}", pointer, count=1
+                )
+                if isinstance(pointer, str)
+                else pointer
+                for pointer in derivation["inputs"]
+            ]
+        for child in value.values():
+            _repoint(child, moves, seen)
 
 
 def _row_paths(category, names):
@@ -1384,8 +1419,12 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
     compared = bool(baseline and old_page.has_revisions)
     hardware = [_hardware_revision(box, baseline, retained) for box in page.boxes]
     keys = [revision_key(h) for h in hardware]
+    known = baseline if compared else retained
+    moves = _moves(known.get("revisions") or [], keys)
+    if compared:
+        kept_conflicts = deepcopy(baseline.get("source_conflicts") or [])
     conflicts = deepcopy(conflicts)
-    for conflict in _readdress(kept_conflicts, retained.get("revisions") or [], keys):
+    for conflict in _readdress(kept_conflicts, moves):
         if conflict not in conflicts:
             conflicts.append(conflict)
     old_boxes = (
@@ -1471,6 +1510,7 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
         )
     ]
     skus = merge_skus(skus_per_box, hardware)
+    _repoint([common_fields, common_configs, revisions], moves)
     record = {
         **identity,
         "category": category,
@@ -1830,14 +1870,25 @@ def _candidate_hash(
     )
 
 
-def _removed_revisions(old_page, page, edit_policy, errors):
+def _removed_revisions(old_page, page, edit_policy, errors, baseline=None, record=None):
     """A revision's infobox holds its specs: dropping one drops them, which only a replacement
-    the user asked for may do.
+    the user asked for may do. Revisions compare by hardware revision, so a renamed `버전` that
+    keeps its hardware revision removes nothing.
     """
     if not old_page.has_revisions or edit_policy == "replace":
         return
-    kept = page.by_key() if page.has_revisions else {}
-    removed = [box.label for key, box in old_page.by_key().items() if key not in kept]
+    kept = (
+        {revision_key(r["hardware_revision"]) for r in record["revisions"]}
+        if record and page.has_revisions
+        else set(page.by_key())
+        if page.has_revisions
+        else set()
+    )
+    removed = [
+        box.label
+        for box in old_page.boxes
+        if revision_key(_hardware_revision(box, baseline)) not in kept
+    ]
     if removed:
         errors.append(
             issue(
@@ -1874,7 +1925,6 @@ def validate(
     questions: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []
     _scope_questions(code, page, old_boxes, product, errors, questions)
-    _removed_revisions(old_page, page, edit_policy, errors)
     is_product = bool(boxes or old_boxes or product)
     identity = product or {}
     evidence, source_errors = _sources(
@@ -1883,7 +1933,7 @@ def validate(
     errors.extend(source_errors)
     if not is_product:
         _general_conflicts(conflicts, evidence, errors, questions)
-    record = identity_resolution = None
+    record = identity_resolution = baseline = None
     template = image_param = templatedata = None
     if page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS}:
         node, category = boxes[0]
@@ -1929,9 +1979,12 @@ def validate(
                 target = errors if size["kind"] == "fixed_axis" and not kept else warnings
                 found = issue("dimension_axis_invalid", size["message"], field="크기")
                 target.append(_in_box(found, box.label) if page.has_revisions else found)
+        _removed_revisions(old_page, page, edit_policy, errors, baseline, record)
         identity_resolution = _title_resolution(
             title, record, snapshot, before, category, owner, title_decision, warnings, questions
         )
+    if page.kind not in {BoxKind.SINGLE, BoxKind.REVISIONS}:
+        _removed_revisions(old_page, page, edit_policy, errors)
     _prose_evidence(text, snapshot, evidence, errors)
     if not text.strip():
         errors.append(issue("empty_document", "빈 문서는 게시할 수 없습니다."))

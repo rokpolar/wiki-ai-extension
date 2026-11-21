@@ -1643,3 +1643,71 @@ def test_another_products_infobox_added_on_the_wiki_makes_a_linked_record_stale(
         "stale": True,
         "reason": "infobox_edited_on_wiki",
     }
+
+
+# ─── validation: an edit that only moves or renames a revision ─────────────
+
+
+def derived_page(wiki):
+    """Rev. A and Rev. B, each with its own size and the volume computed from it."""
+    text = (
+        infobox("Rev. A", 사이즈="100 × 200 × 300 mm (W×D×H)", 부피="6 L")
+        + infobox("Rev. B", 사이즈="100 × 200 × 330 mm (W×D×H)", 부피="6.6 L")
+        + BODY
+    )
+    existing = published(wiki, text)
+
+    def derive(data):
+        for index, revision in enumerate(data["revisions"]):
+            revision["fields"]["volume"]["value_origin"] = "calculated"
+            revision["fields"]["volume"]["derivation"] = {
+                "operation": "box_volume",
+                "inputs": [f"/revisions/{index}/fields/dimensions"],
+            }
+
+    existing = with_projection(existing, derive)
+    wiki.pages[TITLE] = snapshot_of(existing)
+    assert observe(existing)["projection_valid"], observe(existing)
+    return existing
+
+
+def test_reordering_the_infoboxes_keeps_each_derivation_pointing_at_its_revision(wiki):
+    first, second = (str(b.node) for b in page_boxes(derived_page(wiki)).boxes)
+    reordered = infobox_without_projection(second) + infobox_without_projection(first) + BODY
+    checked = check(wiki, reordered)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    revisions = projection_of(checked)["revisions"]
+    assert [r["name"] for r in revisions] == ["Rev. B", "Rev. A"]
+    assert [r["fields"]["volume"]["derivation"]["inputs"] for r in revisions] == [
+        ["/revisions/0/fields/dimensions"],
+        ["/revisions/1/fields/dimensions"],
+    ]
+
+
+def infobox_without_projection(text):
+    code = mwparserfromhell.parse(text)
+    node = code.filter_templates(recursive=False)[0]
+    if node.has(PARAMETER):
+        node.remove(PARAMETER)
+    return str(code) + "\n"
+
+
+def test_renaming_a_revisions_label_in_its_own_projection_is_not_a_removal(wiki):
+    existing = published(wiki)
+
+    relabeled = existing.replace("|버전=Rev. A\n", "|버전=Original\n", 1)
+    shown = page_boxes(relabeled).first.params
+
+    def rename(data):
+        # The candidate renames the label and rebinds the display; hardware A stays.
+        data["revisions"][0]["name"] = "Original"
+        display = {key: shown.get(key, "") for key in data["display_fields"]}
+        data["display_hash"] = data["infoboxes"][0]["display_hash"] = spaced_digest(display)
+
+    renamed = with_projection(relabeled, rename)
+    assert observe(renamed)["projection_valid"]
+    checked = check(wiki, renamed)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    a, b = projection_of(checked)["revisions"]
+    assert (a["name"], a["hardware_revision"]) == ("Original", "A")
+    assert a["fields"]["pcie_slots"]["value"] == 2

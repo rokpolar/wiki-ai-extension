@@ -298,7 +298,7 @@ def _box_facts(category, read: BoxRead, view: _View | None):
     the compared record stores for its revision.
     """
     if view is None:
-        return dict(read.fields), dict(read.configs), list(read.skus or []), set()
+        return dict(read.fields), dict(read.configs), list(read.skus or [])
     statuses = _statuses(category, read, view.reference)
     owners = _owners(category)
 
@@ -344,8 +344,7 @@ def _box_facts(category, read: BoxRead, view: _View | None):
             skus.append(kept(match, SKU_PARAM) if match is not None else row)
     else:
         skus = [] if status == CLEARED else deepcopy(view.skus)
-    changed = {param for param, status in statuses.items() if status in {CHANGED, CLEARED}}
-    return fields, configs, skus, changed
+    return fields, configs, skus
 
 
 def _configs(configs) -> dict:
@@ -384,16 +383,6 @@ def _views(compared: Mapping[str, Any] | None) -> dict:
     return views
 
 
-@dataclass
-class Reconciled:
-    """The record a page's infoboxes state, and for each box the rows that differ from what the
-    compared record's infobox for its revision shows.
-    """
-
-    record: dict
-    changed: list[set]
-
-
 def reconcile(
     category: str,
     reads: Sequence[BoxRead],
@@ -401,7 +390,7 @@ def reconcile(
     *,
     scoped: Iterable[str] = (),
     conflicts: Iterable[Any] | None = None,
-) -> Reconciled:
+) -> dict:
     """The fields, configurations, revisions, SKUs and conflicts a page's revision infoboxes state,
     read against `compared`. `scoped` are the sources of one revision; `conflicts`, keyed, replace
     the compared record's.
@@ -433,7 +422,7 @@ def reconcile(
             else []
         ),
     }
-    return Reconciled(indexed(record), [b[3] for b in per_box])
+    return indexed(record)
 
 
 def _skus(skus) -> list[str]:

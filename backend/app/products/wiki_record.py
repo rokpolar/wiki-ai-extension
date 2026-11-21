@@ -19,6 +19,7 @@ from app.products.projection import CONTRACT, PARAMETER, display_hash, load_proj
 from app.products.reconcile import (
     RIDES_ON,
     bind,
+    differing_rows,
     read_box,
     reconcile,
     revision_view,
@@ -401,8 +402,10 @@ def _read_revisions(page, identity):
     compared = stored if stored and _trusted(stored, category) else None
     hardware = bind(page.boxes, compared)
     reads = [read_box(category, box, h) for box, h in zip(page.boxes, hardware, strict=True)]
-    found = reconcile(category, reads, compared, scoped=scoped_source_ids(data.get("sources")))
-    built = found.record
+    built = reconcile(category, reads, compared, scoped=scoped_source_ids(data.get("sources")))
+    stored_keys = {
+        revision_key(stored_hardware_revision(r)) for r in (compared or {}).get("revisions") or []
+    }
     bound = _bound(page, data, compared) if compared else [False] * len(reads)
     display_valid = [
         b
@@ -419,7 +422,12 @@ def _read_revisions(page, identity):
         valid,
         compared is not None,
         display_valid,
-        set().union(*found.changed),
+        {
+            row
+            for r in reads
+            if r.key in stored_keys
+            for row in differing_rows(category, built, compared, r.hardware_revision)
+        },
         [item for r in reads for item in _unresolved(category, r)],
     )
 

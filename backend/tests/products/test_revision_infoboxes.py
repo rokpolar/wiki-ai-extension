@@ -2033,7 +2033,6 @@ def test_appending_an_infobox_on_the_wiki_keeps_every_other_infoboxs_binding(wik
     assert c["fields"]["volume"]["value"] == 9.95 and c["fields"]["volume"]["source_ids"] == []
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_prose_edit_never_widens_a_sources_published_evidence(wiki):
     ab = user_source("ab", "infobox:PCIe 슬롯@Rev. A", "infobox:PCIe 슬롯@Rev. B")
     text = revision_text().replace(BODY, infobox("Rev. C", **{"PCIe 슬롯": "4 슬롯"}) + BODY)
@@ -2044,6 +2043,7 @@ def test_a_prose_edit_never_widens_a_sources_published_evidence(wiki):
     assert "PCIe 슬롯@Rev. A" in evidence["ab"] and "PCIe 슬롯@Rev. B" in evidence["ab"]
     assert "@Rev. C" not in evidence["ab"]
     # A source for the only revision a page had does not reach one added later.
+    del wiki.pages[TITLE]
     alone = infobox("Rev. A", **{"PCIe 슬롯": "2 슬롯"}) + BODY
     a1 = user_source("a1", "infobox:PCIe 슬롯@Rev. A", revision="Rev. A")
     existing = published(wiki, alone, [DOCUMENT, a1])
@@ -2158,10 +2158,10 @@ def three_revisions(wiki):
 
     existing = with_projection(existing, mark)
     assert observe(existing)["projection_valid"], observe(existing)
+    wiki.pages[TITLE] = snapshot_of(existing)
     return existing
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_reordering_infoboxes_on_the_wiki_keeps_what_each_revision_stores_with_it(wiki):
     existing = three_revisions(wiki)
     a, b, c = (str(box.node) for box in page_boxes(existing).boxes)

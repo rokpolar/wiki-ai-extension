@@ -727,7 +727,7 @@ def _revision_product(code, page, identity, sources, conflicts, baseline):
         warnings.extend(_in_box(item, box.label) for item in read_.warnings)
         reads.append(read_)
     scoped = scoped_source_ids([*sources, *((baseline or {}).get("sources") or [])])
-    built = reconcile(category, reads, compared, scoped=scoped, conflicts=page_conflicts).record
+    built = reconcile(category, reads, compared, scoped=scoped, conflicts=page_conflicts)
     record = {
         **identity,
         "category": category,

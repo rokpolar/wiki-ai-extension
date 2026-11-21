@@ -40,6 +40,15 @@ def _identity(identity: dict) -> dict:
 _REVISION_KEYS = ("name", "hardware_revision", "fields", "configurations")
 
 
+def _canonical(value):
+    """A copy with every object's keys sorted; list order is meaning and stays."""
+    if isinstance(value, dict):
+        return {key: _canonical(value[key]) for key in sorted(value)}
+    if isinstance(value, list):
+        return [_canonical(item) for item in value]
+    return deepcopy(value)
+
+
 def infobox_projection(
     category: str,
     fields: dict,
@@ -66,12 +75,16 @@ def infobox_projection(
 
     from app.products.schema import CATEGORIES
 
+    # A page with one infobox per revision writes every fact with its keys sorted, so the
+    # order a record was written in never changes the bytes; one infobox stays as it was.
+    fact = _canonical if displays else deepcopy
+
     def facts(values, section):
         """Schema order, then any other keys sorted, so input order never changes the bytes."""
         known = list(CATEGORIES[category].get(section, {}))
         keys = [k for k in known if k in values] + sorted(k for k in values if k not in known)
         return {
-            key: deepcopy(values[key])
+            key: fact(values[key])
             for key in keys
             if isinstance(values[key], dict) and not values[key].get("state")
         }
@@ -79,7 +92,7 @@ def infobox_projection(
     def ordered(values, section):
         known = list(CATEGORIES[category].get(section, {}))
         keys = [k for k in known if k in values] + sorted(k for k in values if k not in known)
-        return {key: deepcopy(values[key]) for key in keys}
+        return {key: _canonical(values[key]) for key in keys}
 
     def revision(value):
         """One revision in a fixed key order, its facts in schema order."""

@@ -423,6 +423,15 @@ def test_generation_is_deterministic_whatever_order_the_input_is_in():
     assert json.dumps(normalize_record(reordered)["infoboxes"]) == json.dumps(
         normalize_record(record)["infoboxes"]
     )
+    # Nor the order of the keys inside one fact, of a revision or of the whole model.
+    inner = deepcopy(record)
+    for fact in (inner["revisions"][0]["fields"]["pcie_slots"], inner["fields"]["volume"]):
+        items = list(fact.items())
+        fact.clear()
+        fact.update(reversed(items))
+    assert json.dumps(normalize_record(inner)["infoboxes"]) == json.dumps(
+        normalize_record(record)["infoboxes"]
+    )
 
 
 # ─── a page: write, validate, read ─────────────────────────────────────────

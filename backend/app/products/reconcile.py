@@ -95,64 +95,63 @@ def bind(boxes: Sequence[Box], *records: Mapping[str, Any] | None) -> list[str]:
 
 # ─── revision paths by key while a page is reconciled ──────────────────────
 
-_PATH = re.compile(r"^(\$\.)?revisions\[(\d+)\]")
-_KEYED_PATH = re.compile(r"^(\$\.)?revisions\[@([^\]]*)\]")
-_POINTER = re.compile(r"/revisions/(\d+)(?=/|$)")
-_KEYED_POINTER = re.compile(r"/revisions/@([^/]*)")
+_PATH = re.compile(r"^(\$\.)?revisions\[([^\]]*)\]")
+_POINTER = re.compile(r"/revisions/([^/]+)")
 
 
-def _pointers(value, change, seen=None):
-    """Apply `change` to every derivation input pointer in `value`, once per derivation."""
-    seen = set() if seen is None else seen
-    if isinstance(value, list):
-        for item in value:
-            _pointers(item, change, seen)
-    elif isinstance(value, dict):
-        derivation = value.get("derivation")
-        if (
-            isinstance(derivation, dict)
-            and isinstance(derivation.get("inputs"), list)
-            and id(derivation) not in seen
-        ):
-            seen.add(id(derivation))
-            derivation["inputs"] = [
-                change(pointer) if isinstance(pointer, str) else pointer
-                for pointer in derivation["inputs"]
-            ]
-        for child in value.values():
-            _pointers(child, change, seen)
+def _readdress(record: dict, place) -> dict:
+    """`record` with the revision every conflict and derivation input names renamed by
+    `place`: a conflict whose revision `place` gives None is dropped with it.
+    """
+    conflicts = []
+    for conflict in record.get("source_conflicts") or []:
+        found = _PATH.match(conflict.get("field") or "") if isinstance(conflict, dict) else None
+        new = place(found[2]) if found else ""
+        if found is None:
+            conflicts.append(conflict)
+        elif new is not None:
+            rest = conflict["field"][found.end() :]
+            conflicts.append({**conflict, "field": f"{found[1] or ''}revisions[{new}]{rest}"})
+    record["source_conflicts"] = conflicts
+
+    def change(pointer):
+        return _POINTER.sub(lambda m: f"/revisions/{place(m[1]) or m[1]}", pointer, count=1)
+
+    seen: set[int] = set()
+
+    def walk(value):
+        if isinstance(value, list):
+            for item in value:
+                walk(item)
+        elif isinstance(value, dict):
+            derivation = value.get("derivation")
+            if isinstance(derivation, dict) and isinstance(derivation.get("inputs"), list):
+                if id(derivation) not in seen:
+                    seen.add(id(derivation))
+                    derivation["inputs"] = [
+                        change(p) if isinstance(p, str) else p for p in derivation["inputs"]
+                    ]
+            for child in value.values():
+                walk(child)
+
+    walk({k: v for k, v in record.items() if k != "source_conflicts"})
+    return record
+
+
+def _by_key(keys: Sequence[str]):
+    return lambda name: f"@{keys[int(name)]}" if name.isdigit() and int(name) < len(keys) else name
 
 
 def keyed_conflicts(conflicts: Iterable[Any], keys: Sequence[str]) -> list:
-    """Conflicts that name a revision by its place, `keys` being each place's revision key, each
-    naming it by key instead.
-    """
-
-    def by_key(conflict):
-        found = _PATH.match(conflict.get("field") or "") if isinstance(conflict, dict) else None
-        if found is None or int(found[2]) >= len(keys):
-            return conflict
-        rest = conflict["field"][found.end() :]
-        return {**conflict, "field": f"{found[1] or ''}revisions[@{keys[int(found[2])]}]{rest}"}
-
-    return [by_key(conflict) for conflict in conflicts]
+    """Conflicts naming a revision by its place, `keys` each place's revision key, by key."""
+    return _readdress({"source_conflicts": list(conflicts)}, _by_key(keys))["source_conflicts"]
 
 
 def keyed(record: Mapping[str, Any]) -> dict:
     """A copy of `record` whose conflicts and derivations name each revision by its key."""
     out = deepcopy(dict(record))
     keys = [revision_key(stored_hardware_revision(r)) for r in out.get("revisions") or []]
-    out["source_conflicts"] = keyed_conflicts(out.get("source_conflicts") or [], keys)
-
-    def change(pointer):
-        def place(m):
-            index = int(m[1])
-            return f"/revisions/@{keys[index]}" if index < len(keys) else m[0]
-
-        return _POINTER.sub(place, pointer, count=1)
-
-    _pointers(out, change)
-    return out
+    return _readdress(out, _by_key(keys))
 
 
 def indexed(record: dict) -> dict:
@@ -160,30 +159,10 @@ def indexed(record: dict) -> dict:
     a revision the record no longer has is dropped with it.
     """
     places = {
-        revision_key(stored_hardware_revision(r)): index
+        f"@{revision_key(stored_hardware_revision(r))}": str(index)
         for index, r in enumerate(record.get("revisions") or [])
     }
-    conflicts = []
-    for conflict in record.get("source_conflicts") or []:
-        found = (
-            _KEYED_PATH.match(conflict.get("field") or "") if isinstance(conflict, dict) else None
-        )
-        if found is None:
-            conflicts.append(conflict)
-        elif found[2] in places:
-            rest = conflict["field"][found.end() :]
-            conflicts.append(
-                {**conflict, "field": f"{found[1] or ''}revisions[{places[found[2]]}]{rest}"}
-            )
-    record["source_conflicts"] = conflicts
-
-    def change(pointer):
-        return _KEYED_POINTER.sub(
-            lambda m: f"/revisions/{places[m[1]]}" if m[1] in places else m[0], pointer, count=1
-        )
-
-    _pointers(record, change)
-    return record
+    return _readdress(record, lambda name: places.get(name, None if name[:1] == "@" else name))
 
 
 # ─── one box ───────────────────────────────────────────────────────────────
@@ -351,9 +330,24 @@ def _configs(configs) -> dict:
     return {(c["name"], c.get("condition", "")): c for c in configs or []}
 
 
+def _view(record: Mapping[str, Any], hardware_revision: str | None) -> tuple[dict, dict, list]:
+    """What a record states for one hardware revision (None: the record without revisions):
+    the facts every revision shares and its own, its configurations by scope, and its SKUs.
+    """
+    key = revision_key(hardware_revision or "")
+    own = next((r for r in _named(record) if revision_key(stored_hardware_revision(r)) == key), {})
+    common, mine = _configs(record.get("configurations")), _configs(own.get("configurations"))
+    skus = record.get("skus") or []
+    return (
+        {**(record.get("fields") or {}), **(own.get("fields") or {})},
+        {s: {**common.get(s, {}), **mine.get(s, {})} for s in dict.fromkeys([*common, *mine])},
+        revision_skus(skus, hardware_revision) if hardware_revision is not None else skus,
+    )
+
+
 def _views(compared: Mapping[str, Any] | None) -> dict:
-    """What the compared record states for each revision key. A record without revisions states
-    the same for every infobox (key None).
+    """What the compared record states for each revision key, and the infobox it generates for
+    it. A record without revisions states the same for every infobox (key None).
     """
     if not compared:
         return {}
@@ -362,25 +356,13 @@ def _views(compared: Mapping[str, Any] | None) -> dict:
     boxes = normalize_record({**compared, "product_id": compared.get("product_id") or "-"})[
         "infoboxes"
     ]
-    common = (keyed_record.get("fields") or {}, _configs(keyed_record.get("configurations")))
-    revisions = keyed_record.get("revisions") or []
-    if not revisions:
-        reference = boxes[0] if boxes else {}
-        return {None: _View(common[0], common[1], keyed_record.get("skus") or [], reference)}
-    views = {}
-    for index, revision in enumerate(revisions):
-        hardware = stored_hardware_revision(revision)
-        own = _configs(revision.get("configurations"))
-        views[revision_key(hardware)] = _View(
-            {**common[0], **(revision.get("fields") or {})},
-            {
-                scope: {**common[1].get(scope, {}), **own.get(scope, {})}
-                for scope in dict.fromkeys([*common[1], *own])
-            },
-            revision_skus(keyed_record.get("skus") or [], hardware),
-            boxes[index] if index < len(boxes) else {},
+    hardware = [stored_hardware_revision(r) for r in _named(keyed_record)] or [None]
+    return {
+        revision_key(h) if h is not None else None: _View(
+            *_view(keyed_record, h), boxes[index] if index < len(boxes) else {}
         )
-    return views
+        for index, h in enumerate(hardware)
+    }
 
 
 def reconcile(
@@ -440,19 +422,12 @@ def _skus(skus) -> list[str]:
 
 
 def revision_view(record: Mapping[str, Any], hardware_revision: str) -> tuple[dict, dict, list]:
-    """What a record states for one hardware revision: its facts, its configurations by scope
-    and its SKUs, each without the revision it names.
-    """
-    key = revision_key(hardware_revision)
-    own = next((r for r in _named(record) if revision_key(stored_hardware_revision(r)) == key), {})
-    common, mine = _configs(record.get("configurations")), _configs(own.get("configurations"))
+    """What a record states for one hardware revision, its SKUs without the revision they name."""
+    fields, configs, skus = _view(record, hardware_revision)
     return (
-        {**(record.get("fields") or {}), **(own.get("fields") or {})},
-        {scope: {**common.get(scope, {}), **mine.get(scope, {})} for scope in [*common, *mine]},
-        _skus(
-            {k: v for k, v in s.items() if k != "hardware_revision"}
-            for s in revision_skus(record.get("skus") or [], hardware_revision)
-        ),
+        fields,
+        configs,
+        _skus({k: v for k, v in s.items() if k != "hardware_revision"} for s in skus),
     )
 
 
@@ -473,7 +448,7 @@ def differing_rows(category: str, a: Mapping, b: Mapping, hardware_revision: str
 def row_sources(record: Mapping[str, Any], hardware_revision: str) -> dict[str, set[str]]:
     """The sources each row of one revision's infobox cites through the facts it shows."""
     owners = _owners(record["category"])
-    fields, configs, _ = revision_view(record, hardware_revision)
+    fields, configs, skus = _view(record, hardware_revision)
     facts = [("fields." + key, fact) for key, fact in fields.items()]
     facts += [
         ("configurations[]." + key, fact)
@@ -485,7 +460,7 @@ def row_sources(record: Mapping[str, Any], hardware_revision: str) -> dict[str, 
     for path, fact in facts:
         if owners.get(path) and isinstance(fact, dict):
             found.setdefault(owners[path], set()).update(fact.get("source_ids") or [])
-    for sku in revision_skus(record.get("skus") or [], hardware_revision):
+    for sku in skus:
         found.setdefault(SKU_PARAM, set()).update(sku.get("source_ids") or [])
     return found
 

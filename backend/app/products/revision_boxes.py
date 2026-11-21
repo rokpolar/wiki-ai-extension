@@ -14,6 +14,7 @@ matching and draft linking all classify a page with `classify_boxes` and split f
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -100,8 +101,17 @@ def label_hardware_revision(label: str) -> str:
 
 
 def revision_key(hardware_revision: str) -> str:
-    """How two spellings of one hardware revision compare: Rev. A, rev A and A are one."""
-    return identity_key(label_hardware_revision(hardware_revision))
+    """How two spellings of one hardware revision compare: Rev. A, rev A and A are one. A
+    label in a script identity keys drop (初期) compares by its letters and digits.
+    """
+    return text_key(label_hardware_revision(hardware_revision))
+
+
+def text_key(text: str) -> str:
+    """`identity_key`, or for text in a script it drops (初期) its letters and digits."""
+    return identity_key(text) or re.sub(
+        r"[\W_]+", "", unicodedata.normalize("NFKC", text or "").casefold()
+    )
 
 
 def stored_hardware_revision(revision: Mapping[str, Any]) -> str:
@@ -140,14 +150,16 @@ def classify_boxes(boxes: Iterable[tuple[Any, str]]) -> PageBoxes:
     if len(items) == 1 and not items[0].label:
         return PageBoxes(BoxKind.SINGLE, items)
     problems: list[BoxProblem] = []
+    if len(items) == 1 and not items[0].key:
+        problems.append(BoxProblem.LABEL_REQUIRED)
     if len(items) > 1:
         names = {identity_key(box.params.get(_NAME_PARAM, "")) for box in items}
         makers = {identity_key(box.params.get(_MAKER_PARAM, "")) for box in items}
         if len({box.category for box in items}) > 1 or len(names) > 1 or len(makers) > 1:
             problems.append(BoxProblem.UNRELATED)
-        if any(not box.label for box in items):
+        if any(not box.key for box in items):
             problems.append(BoxProblem.LABEL_REQUIRED)
-        keys = [box.key for box in items if box.key]
+        keys = [box.key for box in items if box.key]  # an empty one is LABEL_REQUIRED
         if len(set(keys)) != len(keys):
             problems.append(BoxProblem.DUPLICATE)
         if any(box.params.get(PARAMETER) for box in items[1:]):

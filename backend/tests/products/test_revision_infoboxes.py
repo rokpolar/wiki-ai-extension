@@ -1770,3 +1770,17 @@ def test_a_linked_page_must_bind_each_infobox_to_the_records_hardware_revision()
         ("revision_hardware_mismatch", "Rev. A"),
         ("revision_hardware_mismatch", "Rev. B"),
     ]
+
+
+def test_a_label_in_any_script_names_its_own_revision(wiki):
+    page = page_boxes(box(label="初期") + box(label="改良"))
+    assert page.kind is BoxKind.REVISIONS
+    assert len({b.key for b in page.boxes}) == 2 and all(b.key for b in page.boxes)
+    assert revision_id("case:example:model", "初期") != revision_id("case:example:model", "改良")
+    # A label with nothing to compare by is no label.
+    assert BoxProblem.LABEL_REQUIRED in page_boxes(box(label="Rev. A") + box(label="-")).problems
+    text = infobox("初期", **{"PCIe 슬롯": "2 슬롯"}) + infobox("改良", **{"PCIe 슬롯": "3 슬롯"}) + BODY
+    checked = check(wiki, text)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    ids = [i["revision_id"] for i in observe(checked["wikitext"])["infoboxes"]]
+    assert len(set(ids)) == 2 and not any(i.endswith("@") for i in ids)

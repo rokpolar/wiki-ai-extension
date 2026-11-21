@@ -27,6 +27,7 @@ from app.products.revision_boxes import (
     revision_key,
     revision_skus,
     stored_hardware_revision,
+    text_key,
 )
 from app.products.schema import CATEGORIES, IDENTITY
 from app.products.values import ValueProblem, number_text, render, wiki_safe
@@ -204,8 +205,6 @@ def _revision_errors(record: dict) -> list[dict]:
     """What makes a set of revisions ambiguous whatever page holds them: a revision container
     with an identity of its own, or two revisions with one name or one scope.
     """
-    from app.products.normalize import identity_key
-
     errors = []
     if record["revisions"] and (record["hardware_revision"] or record["variant"]):
         errors.append(
@@ -218,8 +217,8 @@ def _revision_errors(record: dict) -> list[dict]:
     names, scopes = set(), set()
     for index, revision in enumerate(record["revisions"]):
         scope = _revision_scope(revision)
-        name = identity_key(revision["name"].strip())
-        key = (identity_key(scope["hardware_revision"] or ""), identity_key(scope["variant"] or ""))
+        name = text_key(revision["name"].strip())
+        key = (text_key(scope["hardware_revision"] or ""), text_key(scope["variant"] or ""))
         if name in names or key in scopes:
             errors.append(
                 _issue(

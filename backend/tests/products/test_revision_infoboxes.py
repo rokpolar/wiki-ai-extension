@@ -1006,14 +1006,14 @@ def test_a_hidden_common_fact_never_becomes_one_revisions_fact(wiki):
     assert all("release_date" not in r["fields"] for r in observed["record"]["revisions"])
 
 
-def test_configuration_rows_of_an_unprojected_page_are_reported_not_dropped(wiki):
+def test_configuration_rows_of_an_unprojected_page_are_read_as_validation_reads_them(wiki):
     text = revision_text().replace(
         "|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=3 슬롯\n|GPU 크기=기본: 길이 330 mm"
     )
     observed = read(snapshot_of(text), {"category": "case"})
-    assert {(item["field"], item["revision"]) for item in observed["unresolved_fields"]} >= {
-        ("configurations[].gpu_max_length", "Rev. B")
-    }
+    a, b = observed["record"]["revisions"]
+    assert a["configurations"] == [] and observed["record"]["configurations"] == []
+    assert [c["gpu_max_length"]["value"] for c in b["configurations"]] == [330]
 
 
 def dram_box(label, rows):
@@ -1028,7 +1028,10 @@ def test_every_infoboxs_sku_rows_are_read(wiki):
     kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
     text = dram_box("Rev. A", [kit16]) + dram_box("Rev. B", [kit16, kit32]) + BODY
     observed = read(snapshot_of(text), {"category": "ram"})
-    assert observed["record"]["skus"] == [kit16, {"hardware_revision": "B", **kit32}]
+    assert observed["record"]["skus"] == [
+        {**kit16, "source_ids": []},
+        {**kit32, "source_ids": [], "hardware_revision": "B"},
+    ]
 
 
 def test_a_ram_revision_page_reads_back_the_skus_it_was_generated_from(wiki):
@@ -1530,14 +1533,12 @@ def test_a_projected_fact_that_differs_from_its_row_is_read_from_the_row(wiki):
 
     observed = observe(with_projection(checked["wikitext"], lengthen))
     assert not observed["projection_valid"]
-    assert all(
-        c.get("gpu_max_length", {}).get("value") != 500
+    assert [
+        c["gpu_max_length"]["value"]
         for r in observed["record"]["revisions"]
         for c in r["configurations"]
-    )
-    assert ("configurations[].gpu_max_length", "Rev. B") in {
-        (u["field"], u["revision"]) for u in observed["unresolved_fields"]
-    }
+        if "gpu_max_length" in c
+    ] == [300]
 
 
 def test_a_projected_sku_that_differs_from_its_row_is_read_from_the_row(wiki):
@@ -1612,7 +1613,7 @@ def test_an_sku_row_naming_another_revision_is_not_read_into_it():
     }
 
 
-def test_a_composite_row_of_an_unprojected_page_is_reported_not_dropped():
+def test_a_composite_row_of_an_unprojected_page_is_read_as_validation_reads_it():
     def cpu(label, cores):
         return f"{{{{CPU\n|이름=Example Example CPU\n|버전={label}\n|제조사=Example\n|코어/스레드={cores}\n}}}}\n"
 
@@ -1620,11 +1621,19 @@ def test_a_composite_row_of_an_unprojected_page_is_reported_not_dropped():
         snapshot_of(cpu("Rev. A", "6 코어 / 12 스레드") + cpu("Rev. B", "8 코어 / 16 스레드")),
         {"category": "cpu"},
     )
-    assert {(u["field"], u["revision"]) for u in observed["unresolved_fields"]} == {
+    assert observed["unresolved_fields"] == []
+    assert [
+        (r["fields"]["cores"]["value"], r["fields"]["threads"]["value"])
+        for r in observed["record"]["revisions"]
+    ] == [(6, 12), (8, 16)]
+    # A row it cannot read is reported for the revision whose infobox shows it.
+    odd = read(
+        snapshot_of(cpu("Rev. A", "6 코어") + cpu("Rev. B", "8 코어 / 16 스레드")),
+        {"category": "cpu"},
+    )
+    assert {(u["field"], u["revision"]) for u in odd["unresolved_fields"]} == {
         ("cores", "Rev. A"),
         ("threads", "Rev. A"),
-        ("cores", "Rev. B"),
-        ("threads", "Rev. B"),
     }
 
 
@@ -1921,7 +1930,6 @@ def test_a_source_that_reached_one_revision_keeps_reaching_only_it(wiki):
 # ─── one reconciliation: adding, removing or moving an infobox ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_revision_added_later_states_only_what_its_infobox_shows(wiki):
     existing = published(wiki)
     grown = existing.replace(BODY, infobox("Rev. C", **{"PCIe 슬롯": "4 슬롯"}) + BODY)
@@ -2008,7 +2016,6 @@ def relabeled_page(wiki):
     return existing
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_appending_an_infobox_on_the_wiki_keeps_every_other_infoboxs_binding(wiki):
     existing = relabeled_page(wiki)
     grown = existing.replace(BODY, infobox("Rev. C", 부피="9.95 L") + BODY)
@@ -2062,7 +2069,6 @@ def disputed(wiki, water_b):
     return validate(prepared, text, sources=[DOCUMENT], conflicts=[conflict])
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_disputed_revision_fact_is_never_common(wiki):
     for water_b in ("240 mm", "120 mm"):
         checked = disputed(wiki, water_b)
@@ -2095,7 +2101,6 @@ def ram_page(wiki, rows_a, rows_b, sources=None):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_cleared_sku_row_takes_its_skus_with_it(wiki):
     kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
     text, again = ram_page(wiki, [kit16], [kit32])
@@ -2108,7 +2113,6 @@ def test_a_cleared_sku_row_takes_its_skus_with_it(wiki):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_new_source_reaches_an_unchanged_sku_row(wiki):
     kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
     text, again = ram_page(wiki, [kit16], [kit32])
@@ -2232,7 +2236,6 @@ def test_every_validated_row_form_reads_back_certified(wiki):
     assert observed["projection_valid"], observed["changed_infobox_fields"]
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_changed_volume_takes_the_volume_method_it_rode_on_with_it(wiki):
     record = two_revisions()
     normalized = normalize_record(record)
@@ -2253,7 +2256,6 @@ def test_a_changed_volume_takes_the_volume_method_it_rode_on_with_it(wiki):
     assert observe(checked["wikitext"])["projection_valid"]
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_editing_one_value_of_a_configuration_row_keeps_the_others_sources(wiki):
     row = "기본: 길이 330 mm, 두께 50 mm"
     sources = [DOCUMENT, user_source("g1", "infobox:GPU 크기@Rev. A", revision="Rev. A")]

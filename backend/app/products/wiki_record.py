@@ -6,8 +6,6 @@ from dataclasses import dataclass
 from functools import cache
 from types import SimpleNamespace
 
-import mwparserfromhell
-
 from app.products.infobox import (
     conditional_infobox_fields,
     rendered_infobox,
@@ -18,21 +16,25 @@ from app.products.memory import infobox_fields as memory_infobox_fields
 from app.products.normalize import canonical_product_id, identity_key
 from app.products.page_identity import strip_maker
 from app.products.projection import CONTRACT, PARAMETER, display_hash, load_projection
+from app.products.reconcile import (
+    RIDES_ON,
+    bind,
+    read_box,
+    reconcile,
+    revision_view,
+    row_paths,
+    same_record,
+)
 from app.products.record import normalize_record
 from app.products.revision_boxes import (
-    Box,
     BoxKind,
     PageBoxes,
     common_view,
-    label_hardware_revision,
-    merge_skus,
     page_boxes,
     revision_id,
     revision_key,
-    revision_skus,
     revision_views,
     scoped_source_ids,
-    split_common,
     stored_hardware_revision,
 )
 from app.products.schema import CATEGORIES
@@ -168,14 +170,11 @@ def _shaped(data, category, display):
 
 
 # A changed case volume also invalidates how the volume was measured.
-_EXTRA_AFFECTED = {("case", "부피"): ("fields.volume_method",)}
-
-
 def _affected_paths(category, targets, changed):
     affected = {
         path for target in targets if target["param"] in changed for path in target["record_paths"]
     }
-    for (owner, param), paths in _EXTRA_AFFECTED.items():
+    for (owner, param), paths in RIDES_ON.items():
         if category == owner and param in changed:
             affected.update(paths)
     return affected
@@ -261,25 +260,6 @@ def _read_skus(params, data, reusable, affected, changed, changed_targets, unres
     return skus
 
 
-def _readable(text):
-    """What a reader of a row sees: its text without references, markup or line breaks, or
-    None when stripping markup would lose part of it (a template or a parameter).
-    """
-    code = mwparserfromhell.parse(text or "")
-    for tag in reversed(code.filter_tags()):
-        name = str(tag.tag).strip().casefold()
-        if name == "ref":
-            code.remove(tag)
-        elif name == "br":
-            code.replace(tag, "; ")
-    for template in code.filter_templates(recursive=False):
-        if str(template.name).strip() == "!":
-            code.replace(template, "|")
-    if code.filter_templates() or code.filter_arguments():
-        return None
-    return " ".join(code.strip_code().split())
-
-
 def _stored_record(data, category, identity):
     """The record a revision page's projection stores, in record form, or None when the
     projection is not shaped like one.
@@ -294,7 +274,7 @@ def _stored_record(data, category, identity):
             and (isinstance(c.get("fields"), dict) if nested else True)
         )
 
-    revisions, entries = data.get("revisions"), data.get("infoboxes")
+    revisions = data.get("revisions", [])
     if not (
         data.get("version") == CONTRACT["version"]
         and data.get("category") == category
@@ -302,24 +282,16 @@ def _stored_record(data, category, identity):
         and isinstance(data.get("fields"), dict)
         and isinstance(data.get("configurations", []), list)
         and all(config(c, True) for c in data.get("configurations", []))
+        and isinstance(data.get("skus", []), list)
+        and all(isinstance(s, dict) for s in data.get("skus", []))
         and isinstance(revisions, list)
-        and isinstance(entries, list)
-        and revisions
-        and len(revisions) == len(entries)
-        and all(isinstance(e, dict) for e in entries)
         and all(
             isinstance(r, dict)
             and isinstance(r.get("name"), str)
+            and isinstance(r.get("fields", {}), dict)
             and isinstance(r.get("configurations", []), list)
             and all(config(c, False) for c in r.get("configurations", []))
             for r in revisions
-        )
-        # The top level, which a reader of the first infobox alone trusts, is the first's.
-        and data.get("display_hash") == entries[0].get("display_hash")
-        and data.get("display_fields") == entries[0].get("display_fields")
-        and all(
-            e.get("hardware_revision") == stored_hardware_revision(r)
-            for r, e in zip(revisions, entries, strict=True)
         )
     ):
         return None
@@ -339,208 +311,117 @@ def _stored_record(data, category, identity):
     }
 
 
-@dataclass
-class _RevisionRead:
-    """What one infobox of a revision page states, read against the infobox its revision of
-    the stored record generates. `generated` is None when nothing stored describes it.
+def _trusted(stored, category):
+    """Whether a stored record passes the rules of a page with one infobox per revision. A page
+    need not store its Product ID; the record is checked under the one it derives.
     """
+    named = {
+        **stored,
+        "product_id": stored.get("product_id")
+        or canonical_product_id(
+            category, stored.get("manufacturer") or "", stored.get("model") or ""
+        ),
+    }
+    normalized = normalize_record(named, revision_infoboxes=True)
+    return normalized["ok"] and not normalized["unsupported_fields"]
 
-    box: Box
-    hardware_revision: str
+
+def _bound(page, data, stored):
+    """For each infobox, whether the projection binds it: the infobox of its revision, in its
+    place, showing exactly the display the projection hashed. The top level is the first's.
+    """
+    entries, revisions = data.get("infoboxes"), stored["revisions"]
+    if not (
+        isinstance(entries, list)
+        and len(entries) == len(revisions) == len(page.boxes)
+        and all(isinstance(e, dict) for e in entries)
+        and data.get("display_hash") == entries[0].get("display_hash")
+        and data.get("display_fields") == entries[0].get("display_fields")
+    ):
+        return [False] * len(page.boxes)
+    displayed = _displayed_params(stored["category"])
+    found = []
+    for box, revision, entry in zip(page.boxes, revisions, entries, strict=True):
+        keys, display = _display(box.params, entry)
+        found.append(
+            bool(
+                display
+                and revision_key(revision["name"]) == box.key
+                and entry.get("hardware_revision") == stored_hardware_revision(revision)
+                and entry.get("display_hash") == display_hash(display)
+                and not any(box.params.get(k, "").strip() and k not in keys for k in displayed)
+            )
+        )
+    return found
+
+
+def _unresolved(category, read_):
+    """The rows of one infobox the shared reader could not read into facts."""
+    paths = row_paths(category)
+    found = []
+    for item in [*read_.errors, *read_.questions]:
+        param = item.get("field", "")
+        names = (
+            ["skus"]
+            if param == SKU_PARAM
+            else [path.removeprefix("fields.") for path in paths.get(param, ())] or [param]
+        )
+        for name in names:
+            entry = {
+                "field": name,
+                "raw_value": read_.params.get(param, ""),
+                "revision": read_.box.label,
+            }
+            if entry not in found:
+                found.append(entry)
+    return found
+
+
+@dataclass
+class _RevisionPage:
+    reads: list
+    record: dict
+    data: dict
     valid: bool
+    reusable: bool
+    display_valid: list
     changed: set
-    fields: dict
-    configs: list
-    skus: list
     unresolved: list
 
 
-def _read_revision_box(category, box, hardware_revision, stored, generated, entry):
-    """One infobox's facts. A row that says what the stored revision's infobox would say keeps
-    the stored facts behind it; any other row is read from its text, and a fact whose row is
-    gone is gone. A stored fact no row can show keeps its place.
-    """
-    schema = CATEGORIES[category]
-    targets = research_targets(category)
-    params = box.params
-    displayed = _displayed_params(category) - {SKU_PARAM}
-    unresolved: list[dict] = []
-    if generated is None:
-        changed = set()
-        read_params = set(params)
-        fields, configs, skus = {}, [], []
-    else:
-        own = next(
-            r
-            for r in stored["revisions"]
-            if revision_key(stored_hardware_revision(r)) == revision_key(hardware_revision)
-        )
-        view = {"fields." + key for key in {**stored["fields"], **own.get("fields", {})}} | {
-            "configurations[]." + key
-            for config in [*stored["configurations"], *own.get("configurations", [])]
-            for key in config
-        }
-
-        def differs(param):
-            # A row the stored facts would show and the infobox leaves out was cleared; one
-            # the infobox leaves out that no stored fact backs (용량 the SKUs imply) was not.
-            if _readable(params.get(param)) == _readable(generated.get(param)):
-                return False
-            return bool(params.get(param)) or bool(
-                _affected_paths(category, targets, {param}) & view
-            )
-
-        changed = {p for p in displayed if differs(p)}
-        if load_sku_rows(params.get(SKU_PARAM)) != load_sku_rows(generated.get(SKU_PARAM)):
-            changed.add(SKU_PARAM)
-        read_params = changed
-        affected = _affected_paths(category, targets, changed)
-        fields = {
-            key: deepcopy(fact)
-            for key, fact in {**stored["fields"], **own.get("fields", {})}.items()
-            if "fields." + key not in affected
-        }
-        configs = []
-        for config in [*stored["configurations"], *own.get("configurations", [])]:
-            kept = {
-                key: deepcopy(value)
-                for key, value in config.items()
-                if key in {"name", "condition"} or "configurations[]." + key not in affected
-            }
-            if set(kept) - {"name", "condition"}:
-                configs.append(kept)
-        skus = deepcopy(revision_skus(stored["skus"], hardware_revision))
-    for key, spec in schema["fields"].items():
-        param = spec.get("param")
-        if param not in read_params or not params.get(param):
-            continue
-        plain = _readable(params[param])
-        value = _value(plain, spec) if plain is not None else None
-        if value is not None:
-            fields[key] = value
-        else:
-            unresolved.append({"field": key, "raw_value": params[param]})
-    for target in targets:
-        param = target["param"]
-        if param in read_params and params.get(param):
-            # A row of several facts, or of configurations, is not read from its text.
-            unresolved.extend(
-                {"field": path.removeprefix("fields."), "raw_value": params[param]}
-                for path in target["record_paths"]
-                if not path.startswith("fields.")
-                or schema["fields"][path.removeprefix("fields.")].get("param") != param
-            )
-    if SKU_PARAM in read_params and params.get(SKU_PARAM):
-        rows = load_sku_rows(params[SKU_PARAM])
-        if rows is None:
-            unresolved.append({"field": "skus", "raw_value": params[SKU_PARAM]})
-            rows = []
-        key = revision_key(hardware_revision)
-        # A row naming another revision is not this infobox's to state.
-        if any(revision_key(row.get("hardware_revision") or "") not in {"", key} for row in rows):
-            unresolved.append({"field": "skus", "raw_value": params[SKU_PARAM]})
-        skus = [r for r in rows if revision_key(r.get("hardware_revision") or "") in {"", key}]
-    elif SKU_PARAM in read_params:
-        skus = []
-    keys, display = _display(params, entry or {})
-    valid = bool(
-        generated is not None
-        and not changed
-        and display
-        and entry.get("display_hash") == display_hash(display)
-        and not any(params.get(k, "").strip() and k not in keys for k in displayed)
-    )
-    return _RevisionRead(box, hardware_revision, valid, changed, fields, configs, skus, unresolved)
-
-
 def _read_revisions(page, identity):
-    """A page with one infobox per hardware revision. Every row is read against what the
-    stored record's infobox for its revision would show: a row that matches keeps the stored
-    facts, any other row is read from its text. What every infobox then states identically is
-    common and the rest belongs to the revision that states it, the rule validation uses. The
-    stored record is used at all only when it passes the record's own rules and names every
-    infobox; it is certified only when, in addition, every infobox is exactly the one it
-    generates, in its order, under its display hash.
+    """A page with one infobox per hardware revision, reconciled with the record its projection
+    stores: certified only when that record passes the revision rules, binds every infobox in
+    order, and is exactly what the infoboxes state.
     """
     category = identity["category"]
     parsed = load_projection(page.boxes[0].params.get(PARAMETER), {})
     data = parsed if isinstance(parsed, dict) else {}
     stored = _stored_record(data, category, identity) if data else None
-    # A page need not store its Product ID; the record is checked under the one it derives.
-    normalized = (
-        normalize_record(
-            {
-                **stored,
-                "product_id": stored.get("product_id")
-                or canonical_product_id(
-                    category, stored.get("manufacturer") or "", stored.get("model") or ""
-                ),
-            },
-            revision_infoboxes=True,
-        )
-        if stored
-        else None
-    )
-    by_key = {}
-    if normalized and normalized["ok"] and not normalized["unsupported_fields"]:
-        by_key = {
-            revision_key(r["name"]): (r, entry, box)
-            for r, entry, box in zip(
-                stored["revisions"], data["infoboxes"], normalized["infoboxes"], strict=True
-            )
-        }
-    reusable = bool(by_key) and all(
-        box.key in by_key and _unique_names(box.node) for box in page.boxes
-    )
-    reads = []
-    for box in page.boxes:
-        bound = by_key.get(box.key) if reusable else None
-        hardware_revision = (
-            stored_hardware_revision(bound[0]) if bound else label_hardware_revision(box.label)
-        )
-        reads.append(
-            _read_revision_box(
-                category,
-                box,
-                hardware_revision,
-                stored,
-                bound[2] if bound else None,
-                bound[1] if bound else None,
-            )
-        )
-    valid = (
-        reusable and [box.key for box in page.boxes] == list(by_key) and all(r.valid for r in reads)
-    )
-    if valid:
-        return reads, stored, data, True, True
-    scoped = scoped_source_ids(data.get("sources"))
-    common_fields, own_fields = split_common([r.fields for r in reads], scoped)
-    common_configs, own_configs = split_common(
-        [{(c["name"], c.get("condition", "")): c for c in r.configs} for r in reads], scoped
-    )
-    revisions = [
-        {
-            "name": r.box.label,
-            "hardware_revision": r.hardware_revision,
-            "fields": fields,
-            "configurations": list(configs.values()),
-        }
-        for r, fields, configs in zip(reads, own_fields, own_configs, strict=True)
+    compared = stored if stored and _trusted(stored, category) else None
+    hardware = bind(page.boxes, compared)
+    reads = [read_box(category, box, h) for box, h in zip(page.boxes, hardware, strict=True)]
+    found = reconcile(category, reads, compared, scoped=scoped_source_ids(data.get("sources")))
+    built = found.record
+    bound = _bound(page, data, compared) if compared else [False] * len(reads)
+    display_valid = [
+        b
+        and revision_view(built, r.hardware_revision)
+        == revision_view(compared, r.hardware_revision)
+        for b, r in zip(bound, reads, strict=True)
     ]
-    record = {
-        **(stored or {}),
-        **identity,
-        "fields": common_fields,
-        "configurations": list(common_configs.values()),
-        "skus": merge_skus([r.skus for r in reads], [r.hardware_revision for r in reads]),
-        "revisions": revisions,
-    }
-    return reads, record, data, False, reusable
-
-
-def _unique_names(node):
-    names = [str(p.name).strip() for p in node.params]
-    return len(names) == len(set(names))
+    valid = bool(compared) and all(bound) and same_record(built, compared)
+    record = compared if valid else {**(stored or {}), **identity, **built}
+    return _RevisionPage(
+        reads,
+        record,
+        data,
+        valid,
+        compared is not None,
+        display_valid,
+        set().union(*found.changed),
+        [item for r in reads for item in _unresolved(category, r)],
+    )
 
 
 def _product_id(record, page):
@@ -569,16 +450,17 @@ def read(snapshot, identity):
         # No infobox speaks for the product, so nothing the page stores is reused.
         parsed = load_projection(params.get(PARAMETER), {})
         data = parsed if isinstance(parsed, dict) else {}
-        fields, configs, skus, revisions, unresolved = {}, [], [], [], []
+        fields, configs, skus, revisions, unresolved, conflicts = {}, [], [], [], [], []
         valid = reusable = reconciled = False
         changed = set()
     elif page.kind is BoxKind.REVISIONS:
-        reads, built, data, valid, reusable = _read_revisions(page, identity)
-        fields, configs, skus = built["fields"], built["configurations"], built["skus"]
-        revisions = built["revisions"]
+        found = _read_revisions(page, identity)
+        data, valid, reusable = found.data, found.valid, found.reusable
+        fields, configs = found.record["fields"], found.record["configurations"]
+        skus, revisions = found.record["skus"], found.record["revisions"]
+        conflicts = deepcopy(found.record["source_conflicts"]) if reusable else []
         reconciled = reusable and not valid
-        changed = set().union(*(r.changed for r in reads))
-        unresolved = [{**item, "revision": r.box.label} for r in reads for item in r.unresolved]
+        changed, unresolved = found.changed, found.unresolved
     else:
         # One infobox is found as it always was: by the category's own template name.
         params = infobox_params(snapshot.wikitext, CATEGORIES[category]["template"])
@@ -619,6 +501,7 @@ def read(snapshot, identity):
         )
         skus = _read_skus(params, data, reusable, affected, changed, changed_targets, unresolved)
         revisions = deepcopy(data.get("revisions", [])) if reusable else []
+        conflicts = deepcopy(data.get("source_conflicts", [])) if reusable else []
     record = {
         "variant": None,
         "hardware_revision": None,
@@ -631,7 +514,7 @@ def read(snapshot, identity):
         "skus": skus,
         "sources": deepcopy(data.get("sources", [])) if page.kind is not BoxKind.INVALID else [],
         "revisions": revisions,
-        "source_conflicts": deepcopy(data.get("source_conflicts", [])) if reusable else [],
+        "source_conflicts": conflicts,
     }
     result = {
         "record": record,
@@ -653,9 +536,9 @@ def read(snapshot, identity):
                 "name": r.box.label,
                 "hardware_revision": r.hardware_revision,
                 "infobox_fields": r.box.params,
-                "display_valid": r.valid,
+                "display_valid": valid_box,
             }
-            for r in reads
+            for r, valid_box in zip(found.reads, found.display_valid, strict=True)
         ]
         result["revision_views"] = revision_views(named)
         result["common_view"] = common_view(named)
@@ -680,3 +563,31 @@ def embedded_product_id(wikitext):
         if observed["projection_valid"] and isinstance(product_id, str) and product_id.strip()
         else None
     )
+
+
+def removed_revisions(before: str, after: str) -> list[str]:
+    """The `버전` of each revision infobox of `before` whose hardware revision `after` no longer
+    has an infobox for. A relabeled infobox that keeps its hardware revision removes nothing.
+    """
+    old = page_boxes(before)
+    if not old.has_revisions:
+        return []
+    new = page_boxes(after)
+
+    def certified(text, page):
+        observed = read(
+            SimpleNamespace(wikitext=text, revision_id=None), {"category": page.category}
+        )
+        return observed["record"] if observed["projection_valid"] else None
+
+    stored = certified(before, old)
+    kept = (
+        {revision_key(h) for h in bind(new.boxes, stored, certified(after, new))}
+        if new.has_revisions and new.category == old.category
+        else set()
+    )
+    return [
+        box.label
+        for box, hardware in zip(old.boxes, bind(old.boxes, stored), strict=True)
+        if revision_key(hardware) not in kept
+    ]

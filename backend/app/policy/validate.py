@@ -16,6 +16,7 @@ from app.core.titles import template_key
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.integrations.mediawiki.uploads import REPRESENTATIVE_IMAGE_PARAM_CANDIDATES
+from app.products.wiki_record import removed_revisions
 
 # Instructions from collected source text copied into the article.
 _INJECTED_INSTRUCTION = re.compile(
@@ -139,6 +140,16 @@ def _preservation(base: str, new: str) -> list[dict]:
     """Check only actual removal of sections, references, categories and files."""
     errors = []
     base_code, new_code = mwparserfromhell.parse(base), mwparserfromhell.parse(new)
+    revisions = removed_revisions(base, new)
+    if revisions:
+        # A revision's infobox holds its specs: dropping one drops them.
+        errors.append(
+            _issue(
+                "revision_infobox_removed",
+                "기존 버전의 인포박스가 사라짐. 버전을 지우려면 edit_policy=replace로 준비하세요.",
+                field=", ".join(revisions),
+            )
+        )
     sections = [section["title"] for section in removed_sections(base_code, new_code)]
     if sections:
         errors.append(

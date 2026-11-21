@@ -24,6 +24,7 @@ import mwparserfromhell
 from app.products.infobox import category_for_template
 from app.products.normalize import identity_key
 from app.products.projection import PARAMETER
+from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
 
 REVISION_PARAM = "버전"
@@ -269,10 +270,15 @@ def _view_configurations(configurations, scope: str) -> list[dict]:
     ]
 
 
-def _tagged(facts: Mapping[str, Any] | None, scope: str) -> dict:
+def _tagged(record: Mapping[str, Any], facts: Mapping[str, Any] | None, scope: str) -> dict:
+    """The facts, each tagged with its scope. A fact the category's schema does not know is
+    kept in the record but was never checked, so it stays out of the views.
+    """
+    known = CATEGORIES.get(record.get("category") or "", {}).get("fields")
     return {
         key: {**fact, "scope": scope} if isinstance(fact, dict) else fact
         for key, fact in (facts or {}).items()
+        if known is None or key in known
     }
 
 
@@ -280,9 +286,11 @@ def common_view(record: Mapping[str, Any]) -> dict:
     """What the product states for every revision, for retrieval."""
     return {
         "product_id": record.get("product_id"),
-        "fields": _tagged(record.get("fields"), "common"),
-        "configurations": _view_configurations(record.get("configurations"), "common"),
-        "source_ids": _source_ids(record.get("fields"), record.get("configurations")),
+        "fields": (fields := _tagged(record, record.get("fields"), "common")),
+        "configurations": (
+            configurations := _view_configurations(record.get("configurations"), "common")
+        ),
+        "source_ids": _source_ids(fields, configurations),
     }
 
 
@@ -295,8 +303,8 @@ def revision_views(record: Mapping[str, Any]) -> list[dict]:
     for revision in record.get("revisions") or []:
         hardware_revision = revision.get("hardware_revision") or ""
         fields = {
-            **_tagged(record.get("fields"), "common"),
-            **_tagged(revision.get("fields"), "revision"),
+            **_tagged(record, record.get("fields"), "common"),
+            **_tagged(record, revision.get("fields"), "revision"),
         }
         configurations = [
             *_view_configurations(record.get("configurations"), "common"),

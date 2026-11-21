@@ -146,6 +146,27 @@ def test_views_tag_each_fact_with_the_scope_it_holds_for():
     assert common_view(record)["fields"]["material"]["scope"] == "common"
 
 
+def test_a_fact_the_schema_does_not_know_stays_out_of_the_views():
+    record = {
+        "product_id": "case:example:model",
+        "category": "case",
+        "fields": {"mystery": {"value": "x", "source_ids": ["b"]}},
+        "configurations": [],
+        "revisions": [
+            {
+                "name": "Rev. A",
+                "hardware_revision": "A",
+                # Unchecked: nothing proves source b, for Rev. B, applies to Rev. A.
+                "fields": {"oddity": {"value": "y", "source_ids": ["b"]}},
+            }
+        ],
+    }
+    assert "oddity" not in revision_views(record)[0]["fields"]
+    assert "mystery" not in revision_views(record)[0]["fields"]
+    assert "mystery" not in common_view(record)["fields"]
+    assert revision_views(record)[0]["source_ids"] == []
+
+
 # ─── the record: common facts once, each revision's facts on its own ───────
 
 

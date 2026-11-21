@@ -2,21 +2,29 @@
 
 import re
 from copy import deepcopy
+from dataclasses import dataclass
 from functools import cache
 from types import SimpleNamespace
 
-import mwparserfromhell
-
 from app.products.infobox import (
-    category_for_template,
     conditional_infobox_fields,
     rendered_infobox,
     research_targets,
 )
-from app.products.linking import current_infobox
 from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.memory import infobox_fields as memory_infobox_fields
+from app.products.normalize import canonical_product_id
 from app.products.projection import CONTRACT, PARAMETER, display_hash, load_projection
+from app.products.revision_boxes import (
+    BoxKind,
+    common_view,
+    label_hardware_revision,
+    page_boxes,
+    revision_id,
+    revision_key,
+    revision_views,
+    split_common,
+)
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text, parse, render
 
@@ -242,13 +250,30 @@ def _read_skus(params, data, reusable, affected, changed, changed_targets, unres
     return skus
 
 
-def read(snapshot, identity):
-    category = identity["category"]
+@dataclass
+class _BoxRead:
+    """What one infobox says, read against the projection that describes it."""
+
+    params: dict
+    data: dict
+    valid: bool
+    reconciled: bool
+    changed: set
+    fields: dict
+    configs: list
+    skus: list
+    unresolved: list
+
+    @property
+    def reusable(self) -> bool:
+        return self.valid or self.reconciled
+
+
+def _read_box(category, params, data) -> _BoxRead:
+    """Read one infobox's facts. A fact the projection still vouches for comes from the
+    projection; one whose visible row changed is read again from the row.
+    """
     schema = CATEGORIES[category]
-    params = current_infobox(snapshot.wikitext, schema["template"])
-    data = load_projection(params.get(PARAMETER), {})
-    if not isinstance(data, dict):
-        data = {}
     keys, display = _display(params, data)
     displayed = _displayed_params(category)
     targets = research_targets(category)
@@ -277,6 +302,142 @@ def read(snapshot, identity):
     )
     configs = _read_configurations(schema, params, data, reusable, affected, changed, unresolved)
     skus = _read_skus(params, data, reusable, affected, changed, changed_targets, unresolved)
+    return _BoxRead(
+        params,
+        data,
+        bool(valid),
+        original_display is not None,
+        changed,
+        fields,
+        configs,
+        skus,
+        unresolved,
+    )
+
+
+def _nested(configurations) -> list[dict]:
+    """A revision's configurations, written the way the projection writes common ones."""
+    return [
+        {
+            "name": c["name"],
+            "condition": c.get("condition", ""),
+            "fields": {k: v for k, v in c.items() if k not in {"name", "condition"}},
+        }
+        for c in configurations or []
+        if isinstance(c, dict) and c.get("name")
+    ]
+
+
+def _bound_views(page, data):
+    """For each infobox of a revision page, the projection as that infobox's own: the common
+    facts plus its revision's, with its own display hash. None unless the projection binds
+    exactly these infoboxes, in this order, to these revisions.
+    """
+    revisions, entries = data.get("revisions"), data.get("infoboxes")
+    if not (
+        isinstance(revisions, list)
+        and isinstance(entries, list)
+        and len(revisions) == len(entries) == len(page.boxes)
+        and isinstance(data.get("fields"), dict)
+        and isinstance(data.get("configurations"), list)
+    ):
+        return None
+    views = []
+    for box, revision, entry in zip(page.boxes, revisions, entries, strict=True):
+        if not (
+            isinstance(revision, dict)
+            and isinstance(entry, dict)
+            and isinstance(revision.get("name"), str)
+            and revision_key(revision["name"]) == box.key
+            and entry.get("hardware_revision") == revision.get("hardware_revision")
+            and isinstance(revision.get("fields", {}), dict)
+            and isinstance(revision.get("configurations", []), list)
+        ):
+            return None
+        views.append(
+            {
+                **data,
+                "fields": {**data["fields"], **revision.get("fields", {})},
+                "configurations": [
+                    *data["configurations"],
+                    *_nested(revision.get("configurations")),
+                ],
+                "display_fields": entry.get("display_fields"),
+                "display_hash": entry.get("display_hash"),
+                "revisions": [],
+            }
+        )
+    return views
+
+
+def _scope_key(config):
+    return (config["name"], config.get("condition", ""))
+
+
+def _read_revisions(page, identity):
+    """A page with one infobox per hardware revision: each infobox is read on its own, then
+    what every infobox states identically becomes common and the rest stays with the
+    revisions that state it, the rule validation uses.
+    """
+    category = identity["category"]
+    first = page.boxes[0].filled()
+    parsed = load_projection(first.get(PARAMETER), {})
+    data = parsed if isinstance(parsed, dict) else {}
+    views = _bound_views(page, data) or [{}] * len(page.boxes)
+    reads = [
+        _read_box(category, box.filled(), view) for box, view in zip(page.boxes, views, strict=True)
+    ]
+    common_fields, own_fields = split_common([r.fields for r in reads])
+    common_configs, own_configs = split_common(
+        [{_scope_key(c): c for c in r.configs} for r in reads]
+    )
+    stored = {
+        revision_key(r["name"]): r
+        for r in data.get("revisions") or []
+        if isinstance(r, dict) and isinstance(r.get("name"), str)
+    }
+    revisions = []
+    for box, read_, fields, configs in zip(page.boxes, reads, own_fields, own_configs, strict=True):
+        known = stored.get(box.key) if read_.reusable else None
+        revisions.append(
+            {
+                "name": box.label,
+                "hardware_revision": (known or {}).get("hardware_revision")
+                or label_hardware_revision(box.label),
+                "fields": fields,
+                "configurations": list(configs.values()),
+            }
+        )
+    return reads, common_fields, list(common_configs.values()), revisions, data
+
+
+def read(snapshot, identity):
+    category = identity["category"]
+    page = page_boxes(snapshot.wikitext, category)
+    first = page.first
+    params = first.filled() if first else {}
+    if page.kind is BoxKind.REVISIONS:
+        reads, fields, configs, revisions, data = _read_revisions(page, identity)
+        # The skus and the identity are the first infobox's, which carries the projection.
+        head = reads[0]
+        valid = all(r.valid for r in reads)
+        reusable = all(r.reusable for r in reads)
+        reconciled = reusable and not valid
+        changed = set().union(*(r.changed for r in reads))
+        skus = head.skus
+        unresolved = [
+            {**item, "revision": box.label}
+            for box, r in zip(page.boxes, reads, strict=True)
+            for item in r.unresolved
+        ]
+    else:
+        parsed = load_projection(params.get(PARAMETER), {})
+        data = parsed if isinstance(parsed, dict) else {}
+        head = _read_box(category, params, data)
+        fields, configs, skus = head.fields, head.configs, head.skus
+        revisions = deepcopy(data.get("revisions", [])) if head.reusable else []
+        valid, reusable, reconciled = head.valid, head.reusable, head.reconciled
+        changed, unresolved = head.changed, head.unresolved
     record = {
         "variant": None,
         "hardware_revision": None,
@@ -288,33 +449,55 @@ def read(snapshot, identity):
         "configurations": configs,
         "skus": skus,
         "sources": deepcopy(data.get("sources", [])),
-        "revisions": deepcopy(data.get("revisions", [])) if reusable else [],
+        "revisions": revisions,
         "source_conflicts": deepcopy(data.get("source_conflicts", [])) if reusable else [],
     }
-    return {
+    result = {
         "record": record,
         "wiki_revision_id": snapshot.revision_id,
         "infobox_fields": params,
         "unresolved_fields": unresolved,
         "projection_valid": valid,
-        "projection_reconciled": original_display is not None,
+        "projection_reconciled": reconciled,
         "changed_infobox_fields": sorted(changed),
         "unreconciled_projection": deepcopy(data) if data and not reusable else None,
         "source_of_truth": "mediawiki",
     }
+    if page.kind is BoxKind.REVISIONS:
+        # A page need not store its Product ID; the one its identity derives is what a
+        # revision is named under.
+        product_id = record.get("product_id") or canonical_product_id(
+            category, record.get("manufacturer") or "", record.get("model") or ""
+        )
+        named = {**record, "product_id": product_id}
+        result["infoboxes"] = [
+            {
+                "revision_id": revision_id(product_id, item["hardware_revision"])
+                if product_id
+                else None,
+                "name": item["name"],
+                "hardware_revision": item["hardware_revision"],
+                "infobox_fields": r.params,
+                "display_valid": r.valid,
+            }
+            for item, r in zip(revisions, reads, strict=True)
+        ]
+        result["revision_views"] = revision_views(named)
+        result["common_view"] = common_view(named)
+    elif page.kind is BoxKind.INVALID:
+        result["infobox_problems"] = [problem.value for problem in page.problems]
+    return result
 
 
 def embedded_product_id(wikitext):
-    """Read one verified product projection without binding a frozen Record."""
-    categories = [
-        category
-        for node in mwparserfromhell.parse(wikitext).filter_templates(recursive=False)
-        if (category := category_for_template(str(node.name)))
-    ]
-    if len(categories) != 1:
+    """Read one verified product projection without binding a frozen Record. A page with one
+    infobox per hardware revision has one Product ID, like a page with one infobox.
+    """
+    page = page_boxes(wikitext)
+    if page.kind not in {BoxKind.SINGLE, BoxKind.REVISIONS}:
         return None
     observed = read(
-        SimpleNamespace(wikitext=wikitext, revision_id=None), {"category": categories[0]}
+        SimpleNamespace(wikitext=wikitext, revision_id=None), {"category": page.category}
     )
     product_id = observed["record"].get("product_id")
     return (

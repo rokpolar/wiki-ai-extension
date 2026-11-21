@@ -21,9 +21,11 @@ from typing import Any, TypeVar
 
 import mwparserfromhell
 
+from app.core.titles import template_key
 from app.products.infobox import category_for_template
 from app.products.normalize import identity_key
 from app.products.projection import PARAMETER
+from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
 
 REVISION_PARAM = "버전"
@@ -58,6 +60,10 @@ class Box:
     label: str
     key: str
 
+    def filled(self) -> dict[str, str]:
+        """The parameters with a value, as a reader of the page sees them."""
+        return {name: value for name, value in self.params.items() if value}
+
 
 @dataclass(frozen=True, eq=False)
 class PageBoxes:
@@ -81,16 +87,6 @@ class PageBoxes:
         return {box.key: box for box in self.boxes if box.key}
 
 
-def revision_key(hardware_revision: str) -> str:
-    """How two spellings of one hardware revision compare."""
-    return identity_key(hardware_revision or "")
-
-
-def revision_id(product_id: str, hardware_revision: str) -> str:
-    """Stable ID of one revision of a product. Derived, never stored."""
-    return f"{product_id}@{revision_key(hardware_revision)}"
-
-
 # A prefix names the kind of label, it is not part of the revision: Rev. A, Rev B, Ver.2, V2.
 _LABEL_PREFIX = re.compile(r"^(?:revision|rev|version|ver|v)(?:\.\s*|\s+|(?=\d))", re.IGNORECASE)
 
@@ -100,6 +96,16 @@ def label_hardware_revision(label: str) -> str:
     text = " ".join(str(label or "").split())
     stripped = _LABEL_PREFIX.sub("", text, count=1).strip()
     return stripped or text
+
+
+def revision_key(hardware_revision: str) -> str:
+    """How two spellings of one hardware revision compare: Rev. A, rev A and A are one."""
+    return identity_key(label_hardware_revision(hardware_revision))
+
+
+def revision_id(product_id: str, hardware_revision: str) -> str:
+    """Stable ID of one revision of a product. Derived, never stored."""
+    return f"{product_id}@{revision_key(hardware_revision)}"
 
 
 def _box(node, category: str) -> Box:
@@ -144,19 +150,19 @@ def classify_boxes(boxes: Iterable[tuple[Any, str]]) -> PageBoxes:
 
 
 def page_boxes(wikitext: str, category: str | None = None) -> PageBoxes:
-    """Classify a page's top-level product infoboxes. With a category, only that category's
-    infoboxes count, so a page that also carries another product's infobox is read for the
-    one asked about.
+    """Classify a page's top-level product infoboxes. With a category, only calls of that
+    category's template count, so a page that also carries another product's infobox is read
+    for the one asked about.
     """
-    found = (
-        (node, category_for_template(str(node.name)))
-        for node in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False)
-    )
-    return classify_boxes(
-        (node, found_category)
-        for node, found_category in found
-        if found_category and (category is None or found_category == category)
-    )
+    template = template_key(CATEGORIES[category]["template"]) if category else None
+    found = []
+    for node in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
+        if template is not None:
+            if template_key(node.name) == template and category:
+                found.append((node, category))
+        elif found_category := category_for_template(str(node.name)):
+            found.append((node, found_category))
+    return classify_boxes(found)
 
 
 def split_common(per_box: Sequence[Mapping[K, V]]) -> tuple[dict[K, V], list[dict[K, V]]]:
@@ -245,7 +251,7 @@ def revision_views(record: Mapping[str, Any]) -> list[dict]:
         ]
         views.append(
             {
-                "revision_id": revision_id(product_id, hardware_revision),
+                "revision_id": revision_id(product_id, hardware_revision) if product_id else None,
                 "product_id": product_id,
                 "name": revision.get("name"),
                 "hardware_revision": hardware_revision,

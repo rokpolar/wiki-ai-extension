@@ -47,6 +47,7 @@ def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> lis
         ]
     problems = []
     from app.products.normalize import identity_key
+    from app.products.revision_boxes import revision_key
 
     for source_id in ids:
         source = sources.get(source_id)
@@ -73,7 +74,9 @@ def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> lis
                 )
             )
         for key in ("hardware_revision", "variant"):
-            if target.get(key) and identity_key(target[key]) != identity_key(record.get(key) or ""):
+            # Rev. A and A name one hardware revision.
+            same = revision_key if key == "hardware_revision" else identity_key
+            if target.get(key) and same(target[key]) != same(record.get(key) or ""):
                 problems.append(
                     _issue(
                         "revision_conflict",

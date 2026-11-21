@@ -31,6 +31,15 @@ from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.normalize import canonical_product_id, identity_key
 from app.products.projection import PARAMETER, infobox_projection, load_projection
 from app.products.record import CORE_FIELDS, normalize_record
+from app.products.revision_boxes import (
+    REVISION_PARAM,
+    BoxKind,
+    BoxProblem,
+    classify_boxes,
+    label_hardware_revision,
+    revision_key,
+    split_common,
+)
 from app.products.schema import CATEGORIES, SOURCE_KINDS
 from app.products.values import (
     AMBIGUOUS_LIST_COMMA,
@@ -314,7 +323,7 @@ def _sources(inputs, product, evidence_date=None):
             errors.append(
                 issue(
                     "source_targets_required",
-                    "document, section:<제목>, infobox:<칸> 또는 구성 범위를 지정하세요.",
+                    "document, section:<제목>, infobox:<칸>, infobox:<칸>@<버전> 또는 구성 범위를 지정하세요.",
                     source_ids=[sid],
                 )
             )
@@ -436,12 +445,13 @@ def _public_sources(record, params, retained_ids=()):
     return public
 
 
-def _retained_metadata(node, category, identity, sources, conflicts, baseline):
+def _retained_metadata(boxes_text, category, identity, sources, conflicts, baseline):
     """Hidden metadata (aliases, sources, conflicts) the edit must keep, and whether the
-    candidate's own projection still describes the same product.
+    candidate's own projection still describes the same product. `boxes_text` is the text of
+    the product infobox, or of every infobox of a page with one per hardware revision.
     """
 
-    proposed = read(SimpleNamespace(wikitext=str(node), revision_id=None), {"category": category})
+    proposed = read(SimpleNamespace(wikitext=boxes_text, revision_id=None), {"category": category})
     retained = baseline or {}
     preserve_projection = proposed["projection_valid"] and all(
         identity_key(str(proposed["record"].get(key) or ""))
@@ -773,15 +783,12 @@ def _parse_skus(params, sources, skus, errors):
     return skus
 
 
-def _inherit_baseline(
-    code, category, params, configs, baseline, record, errors, questions, old_params
+def _inherit_hidden(
+    category, params, old_params, baseline_fields, baseline_configs, fields, configs
 ):
-    """Only inherit typed data from the actual compared wiki revision, never from an
-    arbitrary candidate's hidden JSON. Every visible parameter was reparsed before this.
-    A fact whose row neither the compared page nor the candidate shows was stored hidden,
-    so no writer removed it, and it is kept.
+    """A fact whose row neither the compared page nor the candidate shows was stored hidden,
+    so no writer removed it: the candidate keeps it unless it states the fact itself.
     """
-    inherited = deepcopy(baseline)
     # Filled on either page; an emptied row in the edit does not hide the old value.
     shown = {name for name, value in old_params.items() if value}
     shown |= {name for name, value in params.items() if value}
@@ -791,10 +798,10 @@ def _inherit_baseline(
         if target["param"] in shown
         for path in target["record_paths"]
     }
-    for key, fact in inherited["fields"].items():
+    for key, fact in baseline_fields.items():
         if "fields." + key not in visible_paths:
-            record["fields"].setdefault(key, fact)
-    for old in inherited["configurations"]:
+            fields.setdefault(key, fact)
+    for old in baseline_configs:
         scope = (old["name"], old.get("condition", ""))
         current = configs.get(scope)
         if current:
@@ -804,6 +811,43 @@ def _inherit_baseline(
                     and "configurations[]." + key not in visible_paths
                 ):
                     current.setdefault(key, fact)
+
+
+def _merge_baseline_sources(record, inherited, errors):
+    """Sources the compared page cites stay; an ID never names a different source."""
+    existing = {s["source_id"]: s for s in record["sources"]}
+    for source in inherited["sources"]:
+        current = existing.get(source["source_id"])
+        if current is None:
+            record["sources"].append(source)
+        elif any(current.get(key) != source.get(key) for key in ("kind", "url", "applies_to")):
+            errors.append(
+                issue(
+                    "source_id_rebound",
+                    "기존 출처 ID를 다른 근거에 재사용하지 마세요.",
+                    source_ids=[source["source_id"]],
+                )
+            )
+
+
+def _inherit_baseline(
+    code, category, params, configs, baseline, record, errors, questions, old_params
+):
+    """Only inherit typed data from the actual compared wiki revision, never from an
+    arbitrary candidate's hidden JSON. Every visible parameter was reparsed before this.
+    A fact whose row neither the compared page nor the candidate shows was stored hidden,
+    so no writer removed it, and it is kept.
+    """
+    inherited = deepcopy(baseline)
+    _inherit_hidden(
+        category,
+        params,
+        old_params,
+        inherited["fields"],
+        inherited["configurations"],
+        record["fields"],
+        configs,
+    )
     proposed = load_projection(params.get(PARAMETER), {})
     record["revisions"] = (
         proposed.get("revisions", inherited.get("revisions", []))
@@ -840,25 +884,13 @@ def _inherit_baseline(
             questions.append(
                 ask(
                     "mixed_revision_infobox",
-                    "서로 다른 버전 사양을 공통 값으로 넣을 수 없습니다.",
-                    "공통 사양과 버전별 사양을 어떻게 구분할까요?",
+                    "서로 다른 버전 사양을 한 인포박스의 공통 값으로 넣을 수 없습니다.",
+                    "버전마다 `버전`을 붙인 인포박스를 하나씩 써서 각 버전의 사양을 그 인포박스에만 적을까요?",
                     field=key,
                     choices=CORE_CONFLICT_CHOICES,
                 )
             )
-    existing = {s["source_id"]: s for s in record["sources"]}
-    for source in inherited["sources"]:
-        current = existing.get(source["source_id"])
-        if current is None:
-            record["sources"].append(source)
-        elif any(current.get(key) != source.get(key) for key in ("kind", "url", "applies_to")):
-            errors.append(
-                issue(
-                    "source_id_rebound",
-                    "기존 출처 ID를 다른 근거에 재사용하지 마세요.",
-                    source_ids=[source["source_id"]],
-                )
-            )
+    _merge_baseline_sources(record, inherited, errors)
 
 
 def _normalized_issues(record):
@@ -883,34 +915,105 @@ def _normalized_issues(record):
     return normalized, errors, questions, warnings
 
 
-def _embed_projection(node, category, normalized, params, identity, skus, retained):
-    """Rewrite display values and set the projection parameter in its layout slot."""
+def _embed_projection(
+    nodes, category, normalized, params_list, identity, skus, retained, labels=None
+):
+    """Rewrite display values and set the projection parameter in its layout slot. `nodes` is
+    the product infobox, or with `labels` (their `버전`) every infobox of a page with one per
+    hardware revision: the projection goes in the first and binds each.
+    """
     # Normalizable display strings, including supported composite fields, are
     # rewritten by the shared renderer. Unreadable text and references stay.
-    for change in rewrite_normalizable(node, category):
-        params[change["param"]] = change["after"]
+    for node, params in zip(nodes, params_list, strict=True):
+        for change in rewrite_normalizable(node, category):
+            params[change["param"]] = change["after"]
     clean = normalized["normalized_record"]
-    node.add(
+    shown = [{k: v for k, v in params.items() if k != PARAMETER} for params in params_list]
+    revisions = clean.get("revisions", [])
+    visible = params_list[0]
+    displays = None
+    if labels:
+        displays = [
+            (revision["hardware_revision"], display)
+            for revision, display in zip(revisions, shown, strict=True)
+        ]
+        visible = {
+            f"{key}@{label}": value
+            for label, display in zip(labels, shown, strict=True)
+            for key, value in display.items()
+        }
+    nodes[0].add(
         PARAMETER,
         infobox_projection(
             category,
             clean["fields"],
             clean["configurations"],
-            {k: v for k, v in params.items() if k != PARAMETER},
+            shown[0],
             sources=_public_sources(
-                clean, params, [s["source_id"] for s in retained.get("sources", [])]
+                clean, visible, [s["source_id"] for s in retained.get("sources", [])]
             ),
             skus=skus,
-            revisions=clean.get("revisions", []),
+            revisions=revisions,
             identity=identity,
             source_conflicts=clean.get("source_conflicts"),
+            displays=displays,
         ),
     )
-    lay_out(node, category)
+    for node in nodes:
+        lay_out(node, category)
 
 
 def _plain_names(node):
     return all(plain_markup(p.name) for p in node.params)
+
+
+def _read_rows(node, category, params, sources, conflicts, errors, questions, warnings):
+    """Typed facts and configurations stated by the visible rows of one infobox, and the
+    conflicts as the schema keys name them. An optional conflicting value leaves the row.
+    """
+    fields: dict[str, Any] = {}
+    configs: dict[tuple[str, str], dict[str, Any]] = {}
+    schema = CATEGORIES[category]
+    values = {k: v for k, v in params.items() if k not in NON_SPEC_PARAMS and v}
+    normalized_conflicts = _normalize_conflicts(
+        conflicts, schema, category, node, params, values, errors
+    )
+    _parse_composites(category, values, schema, sources, fields, errors)
+    _parse_params(category, values, schema, sources, fields, configs, errors, questions, warnings)
+    return fields, configs, normalized_conflicts
+
+
+def _keep_retained(category, params, fields, retained_fields):
+    """The embedded projection keeps facts no visible row states. A fact a row does state is
+    read from that row: the display hash binds the text, not its items. The matching hash
+    means the row text is the one the stored sources backed, so a corrected reading keeps
+    those sources.
+    """
+    shown = {name for name, value in params.items() if value and name != PARAMETER}
+    row_fields = {
+        path.removeprefix("fields.")
+        for target in research_targets(category)
+        if target["param"] in shown
+        for path in target["record_paths"]
+        if path.startswith("fields.")
+    }
+    # A stored fact for a shown row that the row's reading did not produce is dropped,
+    # e.g. a scalar capacity next to the capacity set a DRAM row states.
+    kept = {
+        key: deepcopy(fact)
+        for key, fact in retained_fields.items()
+        if key in fields or key not in row_fields
+    }
+    for key, fact in fields.items():
+        if key not in kept:
+            kept[key] = fact
+        elif not _states_same(kept[key], fact):
+            kept[key] = (
+                {**fact, "source_ids": kept[key].get("source_ids", [])}
+                if kept[key].get("source_ids")
+                else fact
+            )
+    return kept
 
 
 def _product(code, node, category, identity, sources, conflicts, baseline=None, old_params=None):
@@ -935,7 +1038,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
     params = params_of(node)
     identity = dict(identity or {})
     retained, preserve_projection, sources, conflicts = _retained_metadata(
-        node, category, identity, sources, conflicts, baseline
+        str(node), category, identity, sources, conflicts, baseline
     )
     if (
         identity.get("category") not in {None, "", category}
@@ -961,15 +1064,9 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
                 field="이름",
             )
         )
-    fields: dict[str, Any] = {}
-    configs: dict[tuple[str, str], dict[str, Any]] = {}
-    schema = CATEGORIES[category]
-    values = {k: v for k, v in params.items() if k not in NON_SPEC_PARAMS and v}
-    normalized_conflicts = _normalize_conflicts(
-        conflicts, schema, category, node, params, values, errors
+    fields, configs, normalized_conflicts = _read_rows(
+        node, category, params, sources, conflicts, errors, questions, warnings
     )
-    _parse_composites(category, values, schema, sources, fields, errors)
-    _parse_params(category, values, schema, sources, fields, configs, errors, questions, warnings)
     skus = _parse_skus(params, sources, deepcopy(retained.get("skus", [])), errors)
     record = {
         **identity,
@@ -983,35 +1080,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
         "source_conflicts": normalized_conflicts,
     }
     if preserve_projection:
-        # The embedded projection keeps facts no visible row states. A fact a row does
-        # state is read from that row: the display hash binds the text, not its items.
-        # The matching hash means the row text is the one the stored sources backed, so a
-        # corrected reading keeps those sources.
-        shown = {name for name, value in params.items() if value and name != PARAMETER}
-        row_fields = {
-            path.removeprefix("fields.")
-            for target in research_targets(category)
-            if target["param"] in shown
-            for path in target["record_paths"]
-            if path.startswith("fields.")
-        }
-        # A stored fact for a shown row that the row's reading did not produce is dropped,
-        # e.g. a scalar capacity next to the capacity set a DRAM row states.
-        kept = {
-            key: deepcopy(fact)
-            for key, fact in retained["fields"].items()
-            if key in fields or key not in row_fields
-        }
-        for key, fact in fields.items():
-            if key not in kept:
-                kept[key] = fact
-            elif not _states_same(kept[key], fact):
-                kept[key] = (
-                    {**fact, "source_ids": kept[key].get("source_ids", [])}
-                    if kept[key].get("source_ids")
-                    else fact
-                )
-        record["fields"] = kept
+        record["fields"] = _keep_retained(category, params, fields, retained["fields"])
         if not configs or _same_configurations(retained["configurations"], configs):
             record["configurations"] = deepcopy(retained["configurations"])
         record["revisions"] = deepcopy(retained["revisions"])
@@ -1023,8 +1092,234 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
     errors.extend(e)
     questions.extend(q)
     warnings.extend(w)
+    if record.get("revisions"):
+        warnings.append(
+            issue(
+                "revision_infoboxes_missing",
+                "한 인포박스와 본문 문단으로 여러 하드웨어 버전을 나눠 적은 문서입니다. 버전마다 `버전`을 붙인 인포박스를 하나씩 쓰면 각 버전의 사양을 따로 구조화합니다.",
+                field=REVISION_PARAM,
+            )
+        )
     if not errors and not questions:
-        _embed_projection(node, category, normalized, params, identity, skus, retained)
+        _embed_projection([node], category, normalized, [params], identity, skus, retained)
+    return record, errors, questions, warnings
+
+
+def _box_sources(sources, label):
+    """The sources as one infobox of a revision page sees them. A target `infobox:<칸>@<버전>`
+    reaches only the infobox of that 버전, where it counts as `infobox:<칸>`.
+    """
+    key = revision_key(label)
+
+    def targets(source):
+        found = []
+        for target in source.get("targets", []):
+            base, at, scope = target.rpartition("@")
+            if not (at and base.startswith("infobox:")):
+                found.append(target)
+            elif revision_key(scope) == key:
+                found.append(base)
+        return found
+
+    return [{**source, "targets": targets(source)} for source in sources]
+
+
+def _in_box(item, label):
+    """An issue found in one infobox of a revision page names that infobox in its field."""
+    value = {**item, "field": f"{item.get('field', '')}@{label}"}
+    value["issue_id"] = hashing.digest(
+        {key: value.get(key) for key in ("code", "message", "field", "source_ids")}
+    )[:24]
+    return value
+
+
+def _revisions_by_key(record):
+    return {
+        revision_key(revision["name"]): revision
+        for revision in (record or {}).get("revisions") or []
+        if isinstance(revision, dict) and isinstance(revision.get("name"), str)
+    }
+
+
+def _box_view(record, key):
+    """What a record states for the revision named `key`: the facts every revision shares and
+    that revision's own.
+    """
+    revision = _revisions_by_key(record).get(key) or {}
+    fields = {**record.get("fields", {}), **revision.get("fields", {})}
+    configurations = [*record.get("configurations", []), *revision.get("configurations", [])]
+    return fields, configurations
+
+
+def _merge_skus(per_box, revisions):
+    """SKU rows every infobox shows are the product's; a row only some infobox shows belongs
+    to that infobox's revision.
+    """
+    if all(rows == per_box[0] for rows in per_box[1:]):
+        return per_box[0]
+    merged = []
+    for rows, revision in zip(per_box, revisions, strict=True):
+        for row in rows:
+            tagged = {"hardware_revision": revision["hardware_revision"], **row}
+            if tagged not in merged:
+                merged.append(tagged)
+    return merged
+
+
+def _revision_product(code, page, identity, sources, conflicts, baseline, old_page):
+    """A page with one complete infobox per hardware revision. Each infobox is read as a
+    single-infobox page would be, with its own sources and against its own revision's retained
+    facts. What every infobox states identically becomes a common fact and the rest stays with
+    the revision that states it, so no spec is attributed to another revision.
+    """
+    errors: list[dict[str, Any]] = []
+    questions: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+    category = page.category
+    if not all(_plain_names(box.node) for box in page.boxes):
+        errors.append(
+            issue(
+                "infobox_parameter_name_markup",
+                "인포박스 칸 이름에서 주석이나 틀을 지워 주세요.",
+            )
+        )
+        return None, errors, questions, warnings
+    for box in page.boxes:
+        names = [str(p.name).strip() for p in box.node.params]
+        if len(set(names)) != len(names):
+            errors.append(
+                _in_box(
+                    issue("duplicate_infobox_parameter", "중복 인포박스 칸을 정리하세요."),
+                    box.label,
+                )
+            )
+        else:
+            lay_out(box.node, category)
+    identity = dict(identity or {})
+    retained, preserve_projection, sources, conflicts = _retained_metadata(
+        "\n".join(str(box.node) for box in page.boxes),
+        category,
+        identity,
+        sources,
+        conflicts,
+        baseline,
+    )
+    if (
+        identity.get("category") not in {None, "", category}
+        or not identity.get("manufacturer")
+        or not identity.get("model")
+    ):
+        questions.append(
+            ask(
+                "product_identity_required",
+                "정확한 제조사와 전체 모델명이 필요합니다.",
+                "어느 제조사·모델·버전을 작성할까요?",
+            )
+        )
+        return None, errors, questions, warnings
+    preserved_id = _preserved_product_id(baseline, identity, errors)
+    if identity_key(_plain(params_of(page.boxes[0].node).get("이름", ""))) != identity_key(
+        page_identity.full_name(identity)
+    ):
+        questions.append(
+            ask(
+                "product_identity_conflict",
+                "인포박스 이름과 대상 모델이 다릅니다.",
+                "어느 모델이 실제 작성 대상인지 확인해 주세요.",
+                field="이름",
+            )
+        )
+    kept, earlier = _revisions_by_key(retained), _revisions_by_key(baseline)
+    per_box, skus_per_box, normalized_conflicts = [], [], []
+    for position, box in enumerate(page.boxes):
+        params = params_of(box.node)
+        box_errors: list[dict[str, Any]] = []
+        box_questions: list[dict[str, Any]] = []
+        box_warnings: list[dict[str, Any]] = []
+        own_sources = _box_sources(sources, box.label)
+        fields, configs, box_conflicts = _read_rows(
+            box.node,
+            category,
+            params,
+            own_sources,
+            conflicts,
+            box_errors,
+            box_questions,
+            box_warnings,
+        )
+        if position == 0:
+            normalized_conflicts = box_conflicts
+        else:
+            # The conflicts belong to the page: a malformed one is reported once.
+            box_errors = [e for e in box_errors if e["code"] != "invalid_conflict"]
+        skus_per_box.append(
+            _parse_skus(params, own_sources, deepcopy(retained.get("skus", [])), box_errors)
+        )
+        if preserve_projection:
+            known_fields, known_configs = _box_view(retained, box.key)
+            fields = _keep_retained(category, params, fields, known_fields)
+            if not configs or _same_configurations(known_configs, configs):
+                configs = {(c["name"], c.get("condition", "")): deepcopy(c) for c in known_configs}
+        if baseline:
+            old = old_page.by_key().get(box.key) if old_page.has_revisions else old_page.first
+            known_fields, known_configs = _box_view(deepcopy(baseline), box.key)
+            _inherit_hidden(
+                category,
+                params,
+                old.params if old else {},
+                known_fields,
+                known_configs,
+                fields,
+                configs,
+            )
+        per_box.append((fields, configs))
+        errors.extend(_in_box(item, box.label) for item in box_errors)
+        questions.extend(_in_box(item, box.label) for item in box_questions)
+        warnings.extend(_in_box(item, box.label) for item in box_warnings)
+    common_fields, own_fields = split_common([fields for fields, _ in per_box])
+    common_configs, own_configs = split_common([configs for _, configs in per_box])
+    revisions = [
+        {
+            "name": box.label,
+            "hardware_revision": (kept.get(box.key) or earlier.get(box.key) or {}).get(
+                "hardware_revision"
+            )
+            or label_hardware_revision(box.label),
+            "fields": fields,
+            "configurations": list(configs.values()),
+        }
+        for box, fields, configs in zip(page.boxes, own_fields, own_configs, strict=True)
+    ]
+    skus = _merge_skus(skus_per_box, revisions)
+    record = {
+        **identity,
+        "category": category,
+        "product_id": preserved_id
+        or canonical_product_id(category, identity["manufacturer"], identity["model"]),
+        "fields": common_fields,
+        "configurations": list(common_configs.values()),
+        "revisions": revisions,
+        "skus": skus,
+        "sources": sources,
+        "source_conflicts": normalized_conflicts,
+    }
+    if baseline:
+        _merge_baseline_sources(record, deepcopy(baseline), errors)
+    normalized, e, q, w = _normalized_issues(record)
+    errors.extend(e)
+    questions.extend(q)
+    warnings.extend(w)
+    if not errors and not questions:
+        _embed_projection(
+            [box.node for box in page.boxes],
+            category,
+            normalized,
+            [params_of(box.node) for box in page.boxes],
+            identity,
+            skus,
+            retained,
+            labels=[box.label for box in page.boxes],
+        )
     return record, errors, questions, warnings
 
 
@@ -1091,15 +1386,29 @@ def _section_text(parsed, title):
     ]
 
 
-def _scope_questions(code, boxes, old_boxes, product, errors, questions):
-    """The candidate must have exactly one recognizable product infobox, or none at all."""
-    if len(boxes) > 1:
+_PAGE_PROBLEMS = {
+    BoxProblem.LABEL_REQUIRED: "인포박스가 둘 이상이면 모두 `버전`이 있어야 합니다.",
+    BoxProblem.DUPLICATE: "같은 `버전`의 인포박스가 둘 이상입니다. 버전마다 하나씩만 두세요.",
+    BoxProblem.PROJECTION_OUTSIDE_FIRST: "정규화 사양은 첫 인포박스에만 둡니다. 다른 인포박스에서 지워 주세요.",
+}
+
+
+def _scope_questions(code, page, old_boxes, product, errors, questions):
+    """A product page has one recognizable product infobox, one per hardware revision of the
+    same model, or none at all.
+    """
+    if BoxProblem.UNRELATED in page.problems:
         questions.append(
             ask(
                 "ambiguous_product_infobox",
-                "제품 인포박스가 여러 개입니다.",
-                "한 제품 문서인지 비교 문서인지 범위를 확인해 주세요.",
+                "제품 인포박스가 서로 다른 제품이거나 모델 이름이 다릅니다.",
+                "한 모델의 하드웨어 버전별 문서인지, 비교 문서인지 범위를 확인해 주세요.",
                 choices=[
+                    choice(
+                        "한 모델의 버전별 인포박스",
+                        "같은 이름·제조사에 서로 다른 `버전`을 붙인 인포박스로 다시 검증합니다.",
+                        "revision_infoboxes",
+                    ),
                     choice(
                         "한 제품 문서",
                         "인포박스 하나만 남긴 후보를 다시 검증합니다.",
@@ -1113,11 +1422,16 @@ def _scope_questions(code, boxes, old_boxes, product, errors, questions):
                 ],
             )
         )
-    if (product or old_boxes) and not boxes:
+    else:
+        errors.extend(
+            issue(problem.value, _PAGE_PROBLEMS[problem], field=REVISION_PARAM)
+            for problem in page.problems
+        )
+    if (product or old_boxes) and page.kind is BoxKind.NONE:
         errors.append(
             issue("product_infobox_required", "제품 문서에는 해당 제품 인포박스가 필요합니다.")
         )
-    if not boxes and any(
+    if page.kind is BoxKind.NONE and any(
         node.has("제조사") and node.has("이름") for node in code.filter_templates()
     ):
         questions.append(
@@ -1171,7 +1485,7 @@ def _general_conflicts(conflicts, evidence, errors, questions):
         )
 
 
-def _baseline_for(snapshot, code, before, node, category, old_box, errors):
+def _baseline_for(snapshot, code, before, node, category, old_box, errors, candidate_page):
     """The current wiki Record to compare against, or None when it cannot be trusted."""
 
     old_node, old_category = old_box
@@ -1201,13 +1515,14 @@ def _baseline_for(snapshot, code, before, node, category, old_box, errors):
     if not (prior["projection_valid"] and old_category == category):
         return None
     baseline = prior["record"]
-    # Reconcile changed version sections instead of retaining stale hidden facts.
+    # Reconcile changed version sections instead of retaining stale hidden facts. A page with
+    # one infobox per revision keeps no version facts outside its infoboxes.
     proposed = load_projection(str(node.get(PARAMETER).value) if node.has(PARAMETER) else "", {})
     unchanged_facts = (
         not isinstance(proposed, dict)
         or proposed.get("revisions", baseline["revisions"]) == baseline["revisions"]
     )
-    for version in baseline.get("revisions", []):
+    for version in baseline.get("revisions", []) if candidate_page.kind is BoxKind.SINGLE else []:
         if (
             _section_text(code, version["name"]) != _section_text(before, version["name"])
             and unchanged_facts
@@ -1286,9 +1601,8 @@ def _file_checks(code, boxes, image_param, errors):
         if str(link.title).split(":", 1)[0].casefold() in {"file", "image", "파일", "그림"}
         and ":" in str(link.title)
     }
-    if boxes and image_param and boxes[0][0].has(image_param):
-        name = str(boxes[0][0].get(image_param).value).strip()
-        if name:
+    for node, _ in boxes if image_param else []:
+        if node.has(image_param) and (name := str(node.get(image_param).value).strip()):
             files.add(name)
     if not files:
         return
@@ -1336,6 +1650,24 @@ def _candidate_hash(
     )
 
 
+def _removed_revisions(old_page, page, edit_policy, errors):
+    """A revision's infobox holds its specs: dropping one drops them, which only a replacement
+    the user asked for may do.
+    """
+    if not old_page.has_revisions or edit_policy == "replace":
+        return
+    kept = page.by_key() if page.has_revisions else {}
+    removed = [box.label for key, box in old_page.by_key().items() if key not in kept]
+    if removed:
+        errors.append(
+            issue(
+                "revision_infobox_removed",
+                "기존 버전의 인포박스가 사라짐. 버전을 지우려면 edit_policy=replace로 준비하세요.",
+                field=", ".join(removed),
+            )
+        )
+
+
 def validate(
     title,
     text,
@@ -1357,10 +1689,12 @@ def validate(
     code = mwparserfromhell.parse(text)
     before = mwparserfromhell.parse(snapshot.wikitext or "")
     boxes, old_boxes = product_boxes(code), product_boxes(before)
+    page, old_page = classify_boxes(boxes), classify_boxes(old_boxes)
     errors: list[dict[str, Any]] = []
     questions: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []
-    _scope_questions(code, boxes, old_boxes, product, errors, questions)
+    _scope_questions(code, page, old_boxes, product, errors, questions)
+    _removed_revisions(old_page, page, edit_policy, errors)
     is_product = bool(boxes or old_boxes or product)
     identity = product or {}
     evidence, source_errors = _sources(
@@ -1371,39 +1705,50 @@ def validate(
         _general_conflicts(conflicts, evidence, errors, questions)
     record = identity_resolution = None
     template = image_param = templatedata = None
-    if len(boxes) == 1:
+    if page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS}:
         node, category = boxes[0]
         template = CATEGORIES[category]["template"]
         templatedata = get_template_data(template)
         image_param = find_representative_image_param(templatedata)
+        old_usable = old_page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS}
         baseline = (
-            _baseline_for(snapshot, code, before, node, category, old_boxes[0], errors)
-            if len(old_boxes) == 1 and identity
+            _baseline_for(snapshot, code, before, node, category, old_boxes[0], errors, page)
+            if old_usable and identity
             else None
         )
-        record, e, q, w = _product(
-            code,
-            node,
-            category,
-            identity,
-            evidence,
-            conflicts or [],
-            baseline,
-            params_of(old_boxes[0][0]) if len(old_boxes) == 1 else {},
-        )
+        if page.kind is BoxKind.REVISIONS:
+            record, e, q, w = _revision_product(
+                code, page, identity, evidence, conflicts or [], baseline, old_page
+            )
+        else:
+            record, e, q, w = _product(
+                code,
+                node,
+                category,
+                identity,
+                evidence,
+                conflicts or [],
+                baseline,
+                params_of(old_boxes[0][0]) if old_page.kind is BoxKind.SINGLE else {},
+            )
         errors.extend(e)
         questions.extend(q)
         warnings.extend(w)
-        size = axis_problem(category, params_of(node))
-        if size:
-            old_box = old_boxes[0][0] if len(old_boxes) == 1 else None
-            kept = (
-                old_box is not None
-                and old_box.has("크기")
-                and (str(old_box.get("크기").value).strip() == size["value"])
-            )
-            target = errors if size["kind"] == "fixed_axis" and not kept else warnings
-            target.append(issue("dimension_axis_invalid", size["message"], field="크기"))
+        for box in page.boxes:
+            size = axis_problem(category, params_of(box.node))
+            if size:
+                old = (
+                    old_page.by_key().get(box.key)
+                    if old_page.has_revisions
+                    else old_page.first
+                    if old_page.kind is BoxKind.SINGLE
+                    else None
+                )
+                old_size = old.params.get("크기", "") if old and old.params.get("크기") else None
+                kept = old_size is not None and old_size == size["value"]
+                target = errors if size["kind"] == "fixed_axis" and not kept else warnings
+                found = issue("dimension_axis_invalid", size["message"], field="크기")
+                target.append(_in_box(found, box.label) if page.has_revisions else found)
         identity_resolution = _title_resolution(
             title, record, snapshot, before, category, owner, title_decision, warnings, questions
         )
@@ -1418,7 +1763,11 @@ def validate(
         base_wikitext=snapshot.wikitext,
         edit_policy=edit_policy,
         templatedata=templatedata,
-        fields=params_of(boxes[0][0]) if boxes else None,
+        fields=[params_of(node) for node, _ in boxes]
+        if page.has_revisions
+        else params_of(boxes[0][0])
+        if boxes
+        else None,
     )
     errors.extend(structural["errors"])
     warnings.extend(structural["warnings"])

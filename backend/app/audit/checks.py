@@ -138,19 +138,19 @@ def _filled(page, key):
     infobox per revision.
     """
     spec = page.spec or {}
+    param = _param_for(page.category, key)
+    if page.boxes.has_revisions:
+        # Each infobox is complete: a spec with a row is filled when every infobox shows it,
+        # whatever a stale projection still stores.
+        if param is not None:
+            return all(shown.get(param) for shown in page.shown)
+        revisions = [r for r in spec.get("revisions") or [] if isinstance(r, dict)]
+        return key in (spec.get("fields") or {}) or bool(
+            revisions and all(key in (r.get("fields") or {}) for r in revisions)
+        )
     if key in (spec.get("fields") or {}):
         return True
-    revisions = [r for r in spec.get("revisions") or [] if isinstance(r, dict)]
-    if (
-        page.boxes.has_revisions
-        and revisions
-        and all(key in (r.get("fields") or {}) for r in revisions)
-    ):
-        return True
-    param = _param_for(page.category, key)
-    if param is None:
-        return True
-    return all(shown.get(param) for shown in page.shown)
+    return param is None or bool(page.params.get(param))
 
 
 def check_identity(page):
@@ -453,12 +453,26 @@ def skeleton(page):
 
 
 def check_images(page):
+    """Every product infobox's photo: one per hardware revision on a revision page."""
     _product_only(page)
     if not CATEGORIES[page.category].get("photo", True):
         raise NotApplicable
-    raw = page.params.get("사진", "")
+    if not page.boxes.has_revisions:
+        return _image_issues(page, page.params.get("사진", ""), "사진")
+    found, unchecked = [], None
+    for box in page.boxes.boxes:
+        try:
+            found += _image_issues(page, box.params.get("사진", ""), f"사진@{box.label}")
+        except NotChecked as exc:
+            unchecked = unchecked or exc
+    if unchecked is not None and not found:
+        raise unchecked
+    return found
+
+
+def _image_issues(page, raw, field):
     if not raw:
-        return [issue("IMAGE_MISSING", field="사진", evidence="사진 칸이 비어 있음")]
+        return [issue("IMAGE_MISSING", field=field, evidence="사진 칸이 비어 있음")]
     name = normalize_file_name(raw)
     if not name:
         raise NotChecked("image_value_not_a_filename")

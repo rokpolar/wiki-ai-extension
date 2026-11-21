@@ -1094,6 +1094,53 @@ def test_a_spec_counts_as_filled_when_it_is_common_or_stated_for_every_revision(
     assert "사이즈" in core_gaps(published(wiki, only_a))
 
 
+def test_a_spec_one_infobox_no_longer_shows_is_missing_whatever_the_projection_says(wiki):
+    size = "140 × 300 × 200 mm (W×D×H)"
+    existing = published(
+        wiki, infobox("Rev. A", 사이즈=size) + infobox("Rev. B", 사이즈=size) + BODY
+    )
+    assert "dimensions" in _projection(existing)["fields"]
+    gaps = [
+        i["field"]
+        for i in audited(existing.replace(f"|사이즈={size}\n}}}}", "}}"))
+        if i["issue_code"] == "MISSING_CORE_SPEC"
+    ]
+    assert "사이즈" in gaps
+
+
+def test_every_infoboxs_photo_is_checked(wiki, monkeypatch):
+    from app.audit import run
+
+    text = infobox("Rev. A", 사진="Good.jpg") + infobox("Rev. B", 사진="Missing.jpg") + BODY
+    page = inspect(
+        {
+            "page_title": TITLE,
+            "page_id": 1,
+            "revision_id": 7,
+            "revision_timestamp": None,
+            "wikitext": text,
+            "categories": [],
+            "images": [],
+            "extlinks": [],
+            "incomplete": [],
+        }
+    )
+    files = {
+        "Good.jpg": {"exists": True, "rights_evidence": {"status": "documented"}},
+        "Missing.jpg": {"exists": False, "rights_evidence": {"status": "not_checked"}},
+    }
+    asked = []
+    monkeypatch.setattr(
+        run, "read_file_pages", lambda names: asked.extend(names) or {n: files[n] for n in names}
+    )
+    run._attach_files([page])
+    assert sorted(asked) == ["Good.jpg", "Missing.jpg"]
+    found = CHECKS["images"](page)
+    assert [(i["issue_code"], i["field"]) for i in found] == [
+        ("IMAGE_FILE_NOT_FOUND", "Missing.jpg")
+    ]
+
+
 def test_one_infobox_with_revisions_in_its_projection_is_flagged_as_the_older_form(wiki):
     legacy = legacy_page(wiki)
     assert {i["issue_code"]: i["severity"] for i in audited(legacy)}[

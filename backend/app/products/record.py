@@ -22,7 +22,12 @@ from app.products.derivation import check_derivation
 from app.products.facts import check_fact, check_sources
 from app.products.infobox import conditional_infobox_fields, rendered_infobox
 from app.products.infobox import template_params as _template_params
-from app.products.revision_boxes import REVISION_PARAM, revision_key, stored_hardware_revision
+from app.products.revision_boxes import (
+    REVISION_PARAM,
+    revision_key,
+    revision_skus,
+    stored_hardware_revision,
+)
 from app.products.schema import CATEGORIES, IDENTITY
 from app.products.values import ValueProblem, number_text, render, wiki_safe
 
@@ -501,15 +506,9 @@ def normalize_record(record: dict) -> dict:
             merged = {
                 **record,
                 "fields": {**record["fields"], **(revision or {}).get("fields", {})},
-                # A revision's box lists the SKUs of every revision and its own.
-                "skus": [
-                    sku
-                    for sku in record["skus"]
-                    if revision is None
-                    or not revision_key(sku.get("hardware_revision") or "")
-                    or revision_key(sku["hardware_revision"])
-                    == revision_key(stored_hardware_revision(revision))
-                ],
+                "skus": record["skus"]
+                if revision is None
+                else revision_skus(record["skus"], stored_hardware_revision(revision)),
             }
             infobox.update({key: wiki_safe(value) for key, value in infobox_fields(merged).items()})
         for param, text in conditional_infobox_fields(

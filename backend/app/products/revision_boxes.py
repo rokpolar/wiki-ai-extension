@@ -167,22 +167,73 @@ def page_boxes(wikitext: str) -> PageBoxes:
     return classify_boxes(found)
 
 
-def split_common(per_box: Sequence[Mapping[K, V]]) -> tuple[dict[K, V], list[dict[K, V]]]:
+def scoped_source_ids(sources: Iterable[Any]) -> set[str]:
+    """The sources that apply to one hardware revision only."""
+    return {
+        source["source_id"]
+        for source in sources or []
+        if isinstance(source, dict)
+        and isinstance(source.get("applies_to"), dict)
+        and source["applies_to"].get("hardware_revision")
+        and isinstance(source.get("source_id"), str)
+    }
+
+
+def split_common(
+    per_box: Sequence[Mapping[K, V]], scoped: Iterable[str] = ()
+) -> tuple[dict[K, V], list[dict[K, V]]]:
     """Split what each box states into what every box states identically and the rest.
 
-    A key is common only when every box has it with an identical value; otherwise it stays
-    on each box that states it. Facts are keyed by field name, configurations by
-    (name, condition). Order follows the first box.
+    A key is common only when every box has it with an identical value and the value cites
+    no source in `scoped`, the sources of one revision; otherwise it stays on each box that
+    states it. With one box nothing is common: what a lone revision states is that
+    revision's. Facts are keyed by field name, configurations by (name, condition). Order
+    follows the first box.
     """
-    if not per_box:
-        return {}, []
+    if len(per_box) < 2:
+        return {}, [dict(box) for box in per_box]
+    scoped = set(scoped)
     first, rest = per_box[0], per_box[1:]
     common = {
         key: value
         for key, value in first.items()
-        if all(key in other and other[key] == value for other in rest)
+        if not scoped.intersection(_source_ids(value))
+        and all(key in other and other[key] == value for other in rest)
     }
     return common, [{k: v for k, v in box.items() if k not in common} for box in per_box]
+
+
+def revision_skus(skus: Iterable[Any], hardware_revision: str) -> list[dict]:
+    """The SKUs a revision's infobox lists: those of every revision and its own."""
+    key = revision_key(hardware_revision)
+    return [
+        sku
+        for sku in skus or []
+        if isinstance(sku, dict)
+        and (
+            not revision_key(sku.get("hardware_revision") or "")
+            or revision_key(sku["hardware_revision"]) == key
+        )
+    ]
+
+
+def merge_skus(per_box: Sequence[Sequence[dict]], hardware_revisions: Sequence[str]) -> list[dict]:
+    """The product's SKUs from what each revision's infobox lists. A row every infobox lists
+    identically is the product's; a row only some list is the revision's of each that lists
+    it. With one infobox every row is that revision's, as every fact is.
+    """
+    common = (
+        [row for row in per_box[0] if all(row in rows for rows in per_box[1:])]
+        if len(per_box) > 1
+        else []
+    )
+    merged = list(common)
+    for rows, hardware_revision in zip(per_box, hardware_revisions, strict=True):
+        for row in rows:
+            tagged = {"hardware_revision": hardware_revision, **row}
+            if row not in common and tagged not in merged:
+                merged.append(tagged)
+    return merged
 
 
 def _source_ids(*scopes: Any) -> list[str]:

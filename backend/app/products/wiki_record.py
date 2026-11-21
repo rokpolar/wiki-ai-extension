@@ -24,6 +24,7 @@ from app.products.revision_boxes import (
     revision_id,
     revision_key,
     revision_views,
+    scoped_source_ids,
     split_common,
     stored_hardware_revision,
 )
@@ -389,9 +390,10 @@ def _read_revisions(page, identity):
     reads = [
         _read_box(category, box.filled(), view) for box, view in zip(page.boxes, views, strict=True)
     ]
-    common_fields, own_fields = split_common([r.fields for r in reads])
+    scoped = scoped_source_ids(data.get("sources"))
+    common_fields, own_fields = split_common([r.fields for r in reads], scoped)
     common_configs, own_configs = split_common(
-        [{_scope_key(c): c for c in r.configs} for r in reads]
+        [{_scope_key(c): c for c in r.configs} for r in reads], scoped
     )
     stored = {
         revision_key(r["name"]): r

@@ -32,7 +32,7 @@ from app.products.wiki_record import embedded_product_id, read
 from app.wikitext import render_check
 from app.wikitext.wikitext import generate_wikitext
 from tests.support.draft_publication import PRINCIPAL
-from tests.support.web_documents import _projection, submit, validate
+from tests.support.web_documents import USER_DATA, _projection, submit, validate
 
 
 def box(name="Example Case", label="", maker="Example", extra=""):
@@ -509,6 +509,31 @@ def test_a_source_for_one_revision_cannot_back_another_revision_or_a_common_fact
     assert not checked["ready"] and "revision_conflict" in codes_of(checked, "questions")
 
 
+def test_one_revision_alone_keeps_every_fact_on_that_revision(wiki):
+    alone = infobox("Rev. A", 부피="9.95 L", **{"PCIe 슬롯": "2 슬롯"}) + BODY
+    sources = [DOCUMENT, user_source("a1", "infobox:PCIe 슬롯@Rev. A", revision="Rev. A")]
+    checked = check(wiki, alone, sources)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    data = projection_of(checked)
+    assert data["fields"] == {}
+    assert set(data["revisions"][0]["fields"]) == {"volume", "pcie_slots"}
+    wiki.pages[TITLE] = snapshot_of(checked["wikitext"])
+    observed = read(snapshot_of(checked["wikitext"]), {"category": "case"})
+    assert observed["projection_valid"] and observed["record"]["fields"] == {}
+    # A second revision added later inherits none of the first one's facts.
+    grown = check(wiki, checked["wikitext"].replace(BODY, infobox("Rev. B") + BODY))
+    assert grown["ready"], grown["errors"] + grown["questions"]
+    a, b = projection_of(grown)["revisions"]
+    assert projection_of(grown)["fields"] == {} and b["fields"] == {}
+    assert a["fields"]["pcie_slots"]["source_ids"] == ["u0", "a1"]
+
+
+def test_a_fact_citing_one_revisions_source_is_never_common():
+    scoped = {"value": 9.95, "source_ids": ["a1"]}
+    common, per_box = split_common([{"volume": scoped}, {"volume": scoped}], {"a1"})
+    assert common == {} and per_box == [{"volume": scoped}, {"volume": scoped}]
+
+
 def test_unrelated_products_on_one_page_are_still_a_question(wiki):
     psu = "{{PSU\n|이름=Example PSU\n|버전=Rev. B\n|제조사=Example\n}}\n"
     checked = check(wiki, infobox("Rev. A", 부피="9.95 L") + psu + BODY)
@@ -661,6 +686,142 @@ def test_an_edit_keeps_references_categories_and_a_changed_row_only_changes_that
     assert projection_of(checked)["fields"]["volume"]["value"] == 9.95
     dropped = check(wiki, edited.replace("<ref>제조사 안내</ref>", ""))
     assert any(e.get("kind") == "ref" for e in dropped["errors"])
+
+
+def with_projection(text, change):
+    """The page with its embedded projection changed by `change`; the display hashes stay."""
+    data = _projection(text)
+    change(data)
+    code = mwparserfromhell.parse(text)
+    code.filter_templates(recursive=False)[0].add(
+        PARAMETER, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    )
+    return str(code)
+
+
+def scoped_sources():
+    """A source for each revision's PCIe row and for each revision's volume."""
+    return [
+        DOCUMENT,
+        user_source("a1", "infobox:PCIe 슬롯@Rev. A", revision="Rev. A"),
+        user_source("b1", "infobox:PCIe 슬롯@Rev. B", revision="Rev. B"),
+        user_source("va", "infobox:부피@Rev. A", revision="Rev. A"),
+        user_source("vb", "infobox:부피@Rev. B", revision="Rev. B"),
+    ]
+
+
+def test_editing_one_infobox_keeps_the_evidence_of_every_unchanged_row(wiki):
+    existing = published(wiki, sources=scoped_sources())
+    data = _projection(existing)
+    assert "volume" not in data["fields"]
+    edited = check(wiki, existing.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯"))
+    assert edited["ready"], edited["errors"] + edited["questions"]
+    a, b = projection_of(edited)["revisions"]
+    assert a["fields"]["volume"]["source_ids"] == ["u0", "va"]
+    assert b["fields"]["volume"]["source_ids"] == ["u0", "vb"]
+    assert a["fields"]["pcie_slots"]["source_ids"] == ["u0", "a1"]
+    assert b["fields"]["pcie_slots"]["value"] == 4
+    assert "volume" not in projection_of(edited)["fields"]
+
+
+def test_a_new_source_for_one_revisions_row_is_kept_on_an_unchanged_page(wiki):
+    existing = published(wiki)
+    sources = [*USER_DATA, user_source("n1", "infobox:부피@Rev. A", revision="Rev. A")]
+    checked = check(wiki, existing, sources)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    a, b = projection_of(checked)["revisions"]
+    assert "n1" in a["fields"]["volume"]["source_ids"]
+    assert "n1" not in b["fields"]["volume"]["source_ids"]
+    assert "volume" not in projection_of(checked)["fields"]
+
+
+def test_hidden_facts_follow_the_hardware_revision_not_the_label(wiki):
+    existing = with_projection(
+        published(wiki),
+        lambda data: data["revisions"][0]["fields"].update(volume_method={"value": "internal"}),
+    )
+    wiki.pages[TITLE] = snapshot_of(existing)
+
+    def swap(data):
+        # The candidate's own projection binds Rev. A to hardware revision B and Rev. B to A.
+        for item in (*data["revisions"], *data["infoboxes"]):
+            item["hardware_revision"] = {"A": "B", "B": "A"}[item["hardware_revision"]]
+        del data["revisions"][0]["fields"]["volume_method"]
+
+    checked = check(wiki, with_projection(existing, swap))
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    revisions = {r["hardware_revision"]: r for r in projection_of(checked)["revisions"]}
+    assert revisions["A"]["name"] == "Rev. B"
+    assert revisions["A"]["fields"]["volume_method"] == {"value": "internal"}
+    assert "volume_method" not in revisions["B"]["fields"]
+
+
+def test_a_retained_conflict_stays_with_its_revision_when_the_infoboxes_are_reordered(wiki):
+    conflict = {
+        "field": "revisions[1].fields.release_date",
+        "source_ids": ["u1"],
+        "details": "출시일이 자료마다 다름",
+        "severity": "optional",
+    }
+    existing = with_projection(
+        published(wiki), lambda data: data.setdefault("source_conflicts", []).append(conflict)
+    )
+    wiki.pages[TITLE] = snapshot_of(existing)
+    reordered = (
+        infobox("Rev. B", 부피="9.95 L", **{"PCIe 슬롯": "3 슬롯"})
+        + infobox("Rev. A", 부피="9.95 L", **{"PCIe 슬롯": "2 슬롯"})
+        + BODY
+    )
+    checked = check(wiki, reordered)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    data = projection_of(checked)
+    assert [r["name"] for r in data["revisions"]] == ["Rev. B", "Rev. A"]
+    assert [c["field"] for c in data["source_conflicts"]] == ["revisions[0].fields.release_date"]
+
+
+def test_an_sku_row_must_belong_to_the_revision_of_its_infobox(wiki):
+    ram = {"category": "ram", "manufacturer": "Example", "model": "Example RAM"}
+
+    def box(label, rows):
+        sku = json.dumps(rows, separators=(",", ":"))
+        return (
+            f"{{{{DRAM\n|이름=Example Example RAM\n|버전={label}\n|제조사=Example\n"
+            f"|SKU 사양={sku}\n}}}}\n"
+        )
+
+    stray = [{"sku": "EX-32", "capacity_gb": 32, "hardware_revision": "B"}]
+    checked = check(
+        wiki,
+        box("Rev. A", stray) + box("Rev. B", [{"sku": "EX-16", "capacity_gb": 16}]) + BODY,
+        title="Example Example RAM",
+        product=ram,
+    )
+    assert not checked["ready"]
+    assert [(e["code"], e["field"]) for e in checked["errors"]] == [
+        ("sku_revision_mismatch", "SKU 사양@Rev. A")
+    ]
+
+
+def test_a_hidden_revision_configuration_survives_an_edit_to_another_infobox(wiki):
+    length = {"value": 160, "unit": "mm", "source_ids": ["u1"]}
+    hidden = {"name": "기본", "condition": "", "psu_max_length": length}
+    existing = with_projection(
+        published(wiki), lambda data: data["revisions"][0]["configurations"].append(hidden)
+    )
+    wiki.pages[TITLE] = snapshot_of(existing)
+    edited = check(wiki, existing.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯"))
+    assert edited["ready"], edited["errors"] + edited["questions"]
+    a, b = projection_of(edited)["revisions"]
+    assert a["configurations"] == [hidden] and b["configurations"] == []
+
+
+def test_a_sources_published_evidence_shows_only_the_infoboxes_it_reaches(wiki):
+    only_a = user_source("a1", "infobox:PCIe 슬롯@Rev. A", revision="Rev. A")
+    checked = check(wiki, revision_text(), [DOCUMENT, only_a])
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    evidence = {s["source_id"]: s["evidence"] for s in projection_of(checked)["sources"]}
+    assert "PCIe 슬롯@Rev. A: 2 슬롯" in evidence["a1"] and "@Rev. B" not in evidence["a1"]
+    assert "@Rev. A" in evidence["u0"] and "@Rev. B" in evidence["u0"]
 
 
 # ─── reading a page that already exists ────────────────────────────────────

@@ -37,7 +37,10 @@ from app.products.revision_boxes import (
     BoxProblem,
     classify_boxes,
     label_hardware_revision,
+    merge_skus,
     revision_key,
+    revision_skus,
+    scoped_source_ids,
     split_common,
     stored_hardware_revision,
 )
@@ -407,8 +410,30 @@ def _linked(sources, target, raw=""):
     return list(dict.fromkeys(ids))
 
 
-def _public_sources(record, params, retained_ids=()):
-    """Publish citation identity, not raw user material or private research notes."""
+def _reach(source, boxes):
+    """The infoboxes a source speaks for: those its `infobox:<칸>@<버전>` targets name when it
+    names only such targets, those of the revision it applies to when it has no targets (a
+    source kept from the page), else every infobox.
+    """
+    targets = source.get("targets") or []
+    scoped = {
+        revision_key(target.rpartition("@")[2])
+        for target in targets
+        if target.startswith("infobox:") and "@" in target
+    }
+    if targets and len(scoped) == len(targets):
+        return [box for box in boxes if revision_key(box[0]) in scoped]
+    applies = (source.get("applies_to") or {}).get("hardware_revision")
+    if not targets and applies:
+        return [box for box in boxes if revision_key(box[1]) == revision_key(applies)]
+    return boxes
+
+
+def _public_sources(record, params, retained_ids=(), boxes=None):
+    """Publish citation identity, not raw user material or private research notes. `boxes`,
+    (버전, hardware revision, displayed values) for each infobox of a revision page, limit a
+    user's material to the infoboxes it speaks for.
+    """
     used = set(retained_ids)
 
     def collect(value):
@@ -441,7 +466,16 @@ def _public_sources(record, params, retained_ids=()):
             "사용자 제공 자료" if source["kind"] == "user_provided" else source["locator"]
         )
         if source["kind"] == "user_provided":
-            entry["evidence"] = visible
+            entry["evidence"] = (
+                visible
+                if boxes is None
+                else "; ".join(
+                    f"{key}@{label}: {_plain(value)}"
+                    for label, _, display in _reach(source, boxes)
+                    for key, value in display.items()
+                    if key != PARAMETER
+                )
+            )
         public.append(entry)
     return public
 
@@ -785,10 +819,19 @@ def _parse_skus(params, sources, skus, errors):
 
 
 def _inherit_hidden(
-    category, params, old_params, baseline_fields, baseline_configs, fields, configs
+    category,
+    params,
+    old_params,
+    baseline_fields,
+    baseline_configs,
+    fields,
+    configs,
+    *,
+    whole_configs=False,
 ):
     """A fact whose row neither the compared page nor the candidate shows was stored hidden,
-    so no writer removed it: the candidate keeps it unless it states the fact itself.
+    so no writer removed it: the candidate keeps it unless it states the fact itself. With
+    `whole_configs`, a configuration none of whose rows either page shows is kept whole.
     """
     # Filled on either page; an emptied row in the edit does not hide the old value.
     shown = {name for name, value in old_params.items() if value}
@@ -805,7 +848,17 @@ def _inherit_hidden(
     for old in baseline_configs:
         scope = (old["name"], old.get("condition", ""))
         current = configs.get(scope)
-        if current:
+        if (
+            whole_configs
+            and current is None
+            and not any(
+                "configurations[]." + key in visible_paths
+                for key in old
+                if key not in {"name", "condition"}
+            )
+        ):
+            configs[scope] = deepcopy(old)
+        elif current:
             for key, fact in old.items():
                 if (
                     key not in {"name", "condition"}
@@ -931,18 +984,16 @@ def _embed_projection(
     clean = normalized["normalized_record"]
     shown = [{k: v for k, v in params.items() if k != PARAMETER} for params in params_list]
     revisions = clean.get("revisions", [])
-    visible = params_list[0]
-    displays = None
+    displays = boxes = None
     if labels:
         displays = [
             (stored_hardware_revision(revision), display)
             for revision, display in zip(revisions, shown, strict=True)
         ]
-        visible = {
-            f"{key}@{label}": value
-            for label, display in zip(labels, shown, strict=True)
-            for key, value in display.items()
-        }
+        boxes = [
+            (label, hardware, display)
+            for label, (hardware, display) in zip(labels, displays, strict=True)
+        ]
     nodes[0].add(
         PARAMETER,
         infobox_projection(
@@ -951,7 +1002,10 @@ def _embed_projection(
             clean["configurations"],
             shown[0],
             sources=_public_sources(
-                clean, visible, [s["source_id"] for s in retained.get("sources", [])]
+                clean,
+                params_list[0],
+                [s["source_id"] for s in retained.get("sources", [])],
+                boxes,
             ),
             skus=skus,
             revisions=revisions,
@@ -1135,6 +1189,7 @@ def _in_box(item, label):
 
 
 def _revisions_by_key(record):
+    """A record's revisions by the key of their name, the `버전` of their infobox."""
     return {
         revision_key(revision["name"]): revision
         for revision in (record or {}).get("revisions") or []
@@ -1143,28 +1198,121 @@ def _revisions_by_key(record):
 
 
 def _box_view(record, key):
-    """What a record states for the revision named `key`: the facts every revision shares and
-    that revision's own.
+    """What a record states for the hardware revision whose key is `key`: the facts every
+    revision shares and that revision's own.
     """
-    revision = _revisions_by_key(record).get(key) or {}
+    revision = next(
+        (
+            r
+            for r in record.get("revisions") or []
+            if isinstance(r, dict) and revision_key(stored_hardware_revision(r)) == key
+        ),
+        {},
+    )
     fields = {**record.get("fields", {}), **revision.get("fields", {})}
     configurations = [*record.get("configurations", []), *revision.get("configurations", [])]
     return fields, configurations
 
 
-def _merge_skus(per_box, revisions):
-    """SKU rows every infobox shows are the product's; a row only some infobox shows belongs
-    to that infobox's revision.
+def _hardware_revision(box, *records):
+    """The hardware revision an infobox is for: the one the first of `records` that names its
+    `버전` stores, else what the label names.
     """
-    if all(rows == per_box[0] for rows in per_box[1:]):
-        return per_box[0]
-    merged = []
-    for rows, revision in zip(per_box, revisions, strict=True):
-        for row in rows:
-            tagged = {"hardware_revision": revision["hardware_revision"], **row}
-            if tagged not in merged:
-                merged.append(tagged)
-    return merged
+    for record in records:
+        if stored := _revisions_by_key(record).get(box.key):
+            return stored_hardware_revision(stored)
+    return label_hardware_revision(box.label)
+
+
+_REVISION_PATH = re.compile(r"(\$\.)?revisions\[(\d+)\]")
+
+
+def _readdress(conflicts, stored_revisions, keys):
+    """Retained conflicts name a revision by its place in the stored record. Each now names the
+    place its hardware revision has on the edited page; one whose revision is gone is dropped.
+    """
+    found = []
+    for conflict in conflicts:
+        field = conflict.get("field") if isinstance(conflict, dict) else None
+        match = _REVISION_PATH.match(field) if isinstance(field, str) else None
+        if field is None or match is None:
+            found.append(conflict)
+            continue
+        index = int(match[2])
+        stored = stored_revisions[index] if index < len(stored_revisions) else None
+        key = revision_key(stored_hardware_revision(stored)) if isinstance(stored, dict) else ""
+        if key in keys:
+            place = f"{match[1] or ''}revisions[{keys.index(key)}]"
+            found.append({**conflict, "field": place + field[match.end() :]})
+    return found
+
+
+def _row_paths(category, names):
+    return {
+        path
+        for target in research_targets(category)
+        if target["param"] in names
+        for path in target["record_paths"]
+    }
+
+
+def _keep_unchanged(category, params, old_params, fields, configs, known_fields, known_configs):
+    """Rows an edit left as the compared page shows them keep the facts and sources that page
+    stores for them. A changed row is read afresh.
+    """
+    unchanged = {name for name, value in params.items() if value and old_params.get(name) == value}
+    paths = _row_paths(category, unchanged)
+    fields = _keep_retained(
+        category,
+        params,
+        fields,
+        {key: fact for key, fact in known_fields.items() if "fields." + key in paths},
+    )
+    stored = {(c["name"], c.get("condition", "")): c for c in known_configs}
+    for scope, config in configs.items():
+        old = stored.get(scope)
+        facts = [key for key in config if key not in {"name", "condition"}]
+        if (
+            old
+            and set(old) == set(config)
+            and all(
+                "configurations[]." + key in paths and _states_same(old[key], config[key])
+                for key in facts
+            )
+        ):
+            configs[scope] = deepcopy(old)
+    return fields
+
+
+def _with_new_sources(fields, parsed, sources):
+    """A fact kept from the page still gains a source the edit newly points at its row."""
+    explicit = {
+        source["source_id"]
+        for source in sources
+        if any(target.startswith("infobox:") for target in source.get("targets", []))
+    }
+    for key, fact in parsed.items():
+        current = fields.get(key)
+        if not isinstance(current, dict) or current is fact:
+            continue
+        ids = current.get("source_ids", [])
+        added = [i for i in fact.get("source_ids", []) if i in explicit and i not in ids]
+        if added:
+            fields[key] = {**current, "source_ids": [*ids, *added]}
+    return fields
+
+
+def _sku_revision_errors(skus, key):
+    """A SKU row may name only the revision of the infobox it is in."""
+    if any(revision_key(row.get("hardware_revision") or "") not in {"", key} for row in skus):
+        return [
+            issue(
+                "sku_revision_mismatch",
+                "SKU 행의 hardware_revision이 그 인포박스의 `버전`과 다릅니다. 그 버전의 인포박스에 적으세요.",
+                field=SKU_PARAM,
+            )
+        ]
+    return []
 
 
 def _revision_product(code, page, identity, sources, conflicts, baseline, old_page):
@@ -1197,12 +1345,12 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
         else:
             lay_out(box.node, category)
     identity = dict(identity or {})
-    retained, preserve_projection, sources, conflicts = _retained_metadata(
+    retained, preserve_projection, sources, kept_conflicts = _retained_metadata(
         "\n".join(str(box.node) for box in page.boxes),
         category,
         identity,
         sources,
-        conflicts,
+        [],
         baseline,
     )
     if (
@@ -1230,9 +1378,21 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
                 field="이름",
             )
         )
-    kept, earlier = _revisions_by_key(retained), _revisions_by_key(baseline)
+    # A hardware revision is named by the candidate's own projection when it is kept, else by
+    # the compared page; hidden facts, SKUs and conflicts follow the hardware revision.
+    hardware = [_hardware_revision(box, retained, baseline) for box in page.boxes]
+    keys = [revision_key(h) for h in hardware]
+    conflicts = deepcopy(conflicts)
+    for conflict in _readdress(kept_conflicts, retained.get("revisions") or [], keys):
+        if conflict not in conflicts:
+            conflicts.append(conflict)
+    old_boxes = (
+        {revision_key(_hardware_revision(box, baseline)): box for box in old_page.boxes}
+        if old_page.has_revisions
+        else {}
+    )
     per_box, skus_per_box, normalized_conflicts = [], [], []
-    for position, box in enumerate(page.boxes):
+    for position, (box, key) in enumerate(zip(page.boxes, keys, strict=True)):
         params = params_of(box.node)
         box_errors: list[dict[str, Any]] = []
         box_questions: list[dict[str, Any]] = []
@@ -1248,22 +1408,34 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
             box_questions,
             box_warnings,
         )
+        parsed = dict(fields)
         if position == 0:
             normalized_conflicts = box_conflicts
         else:
             # The conflicts belong to the page: a malformed one is reported once.
             box_errors = [e for e in box_errors if e["code"] != "invalid_conflict"]
-        skus_per_box.append(
-            _parse_skus(params, own_sources, deepcopy(retained.get("skus", [])), box_errors)
+        skus = _parse_skus(
+            params,
+            own_sources,
+            deepcopy(revision_skus(retained.get("skus", []), hardware[position])),
+            box_errors,
         )
+        box_errors.extend(_sku_revision_errors(skus, key))
+        skus_per_box.append(skus)
+        old = old_boxes.get(key) if old_page.has_revisions else old_page.first
         if preserve_projection:
-            known_fields, known_configs = _box_view(retained, box.key)
+            known_fields, known_configs = _box_view(retained, key)
             fields = _keep_retained(category, params, fields, known_fields)
             if not configs or _same_configurations(known_configs, configs):
                 configs = {(c["name"], c.get("condition", "")): deepcopy(c) for c in known_configs}
+        elif baseline and old_page.has_revisions and old is not None:
+            known_fields, known_configs = _box_view(deepcopy(baseline), key)
+            fields = _keep_unchanged(
+                category, params, old.params, fields, configs, known_fields, known_configs
+            )
+        fields = _with_new_sources(fields, parsed, own_sources)
         if baseline:
-            old = old_page.by_key().get(box.key) if old_page.has_revisions else old_page.first
-            known_fields, known_configs = _box_view(deepcopy(baseline), box.key)
+            known_fields, known_configs = _box_view(deepcopy(baseline), key)
             _inherit_hidden(
                 category,
                 params,
@@ -1272,26 +1444,27 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
                 known_configs,
                 fields,
                 configs,
+                whole_configs=True,
             )
         per_box.append((fields, configs))
         errors.extend(_in_box(item, box.label) for item in box_errors)
         questions.extend(_in_box(item, box.label) for item in box_questions)
         warnings.extend(_in_box(item, box.label) for item in box_warnings)
-    common_fields, own_fields = split_common([fields for fields, _ in per_box])
-    common_configs, own_configs = split_common([configs for _, configs in per_box])
+    scoped = scoped_source_ids(sources)
+    common_fields, own_fields = split_common([fields for fields, _ in per_box], scoped)
+    common_configs, own_configs = split_common([configs for _, configs in per_box], scoped)
     revisions = [
         {
             "name": box.label,
-            "hardware_revision": (kept.get(box.key) or earlier.get(box.key) or {}).get(
-                "hardware_revision"
-            )
-            or label_hardware_revision(box.label),
+            "hardware_revision": hardware_revision,
             "fields": fields,
             "configurations": list(configs.values()),
         }
-        for box, fields, configs in zip(page.boxes, own_fields, own_configs, strict=True)
+        for box, hardware_revision, fields, configs in zip(
+            page.boxes, hardware, own_fields, own_configs, strict=True
+        )
     ]
-    skus = _merge_skus(skus_per_box, revisions)
+    skus = merge_skus(skus_per_box, hardware)
     record = {
         **identity,
         "category": category,

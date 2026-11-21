@@ -1378,9 +1378,11 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
                 field="이름",
             )
         )
-    # A hardware revision is named by the candidate's own projection when it is kept, else by
-    # the compared page; hidden facts, SKUs and conflicts follow the hardware revision.
-    hardware = [_hardware_revision(box, retained, baseline) for box in page.boxes]
+    # A hardware revision is named by the compared wiki revision, else by the candidate's own
+    # projection when it is kept; hidden facts, SKUs and conflicts follow the hardware revision.
+    # The candidate's JSON never overrides what the compared revision stores.
+    compared = bool(baseline and old_page.has_revisions)
+    hardware = [_hardware_revision(box, baseline, retained) for box in page.boxes]
     keys = [revision_key(h) for h in hardware]
     conflicts = deepcopy(conflicts)
     for conflict in _readdress(kept_conflicts, retained.get("revisions") or [], keys):
@@ -1417,18 +1419,22 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
         skus = _parse_skus(
             params,
             own_sources,
-            deepcopy(revision_skus(retained.get("skus", []), hardware[position])),
+            deepcopy(
+                revision_skus(
+                    (baseline if compared else retained).get("skus", []), hardware[position]
+                )
+            ),
             box_errors,
         )
         box_errors.extend(_sku_revision_errors(skus, key))
         skus_per_box.append(skus)
         old = old_boxes.get(key) if old_page.has_revisions else old_page.first
-        if preserve_projection:
+        if preserve_projection and not compared:
             known_fields, known_configs = _box_view(retained, key)
             fields = _keep_retained(category, params, fields, known_fields)
             if not configs or _same_configurations(known_configs, configs):
                 configs = {(c["name"], c.get("condition", "")): deepcopy(c) for c in known_configs}
-        elif baseline and old_page.has_revisions and old is not None:
+        elif compared and old is not None:
             known_fields, known_configs = _box_view(deepcopy(baseline), key)
             fields = _keep_unchanged(
                 category, params, old.params, fields, configs, known_fields, known_configs

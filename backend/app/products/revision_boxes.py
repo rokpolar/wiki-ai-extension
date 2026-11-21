@@ -231,7 +231,7 @@ def merge_skus(per_box: Sequence[Sequence[dict]], hardware_revisions: Sequence[s
     merged = list(common)
     for rows, hardware_revision in zip(per_box, hardware_revisions, strict=True):
         for row in rows:
-            tagged = {"hardware_revision": hardware_revision, **row}
+            tagged = {**row, "hardware_revision": row.get("hardware_revision") or hardware_revision}
             if row not in common and tagged not in merged:
                 merged.append(tagged)
     return merged

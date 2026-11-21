@@ -663,32 +663,32 @@ def test_validating_the_same_page_twice_gives_the_same_bytes(wiki):
     assert check(wiki, shuffled)["wikitext"] == first
 
 
+def hidden_config():
+    """A configuration no infobox row shows: the longest power supply, for the base build."""
+    length = {"value": 160, "unit": "mm", "source_ids": ["u1"]}
+    return {"name": "기본", "condition": "", "psu_max_length": length}
+
+
 def test_an_edit_keeps_the_body_and_each_revisions_hidden_facts(wiki):
-    existing = published(wiki)
-    data = _projection(existing)
-    hidden = {"value": "internal"}
-    data["revisions"][0]["fields"]["volume_method"] = hidden
-    code = mwparserfromhell.parse(existing)
-    code.filter_templates(recursive=False)[0].add(
-        PARAMETER, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    hidden = hidden_config()
+    existing = with_projection(
+        published(wiki), lambda data: data["revisions"][0]["configurations"].append(hidden)
     )
-    wiki.pages[TITLE] = snapshot_of(str(code))
+    wiki.pages[TITLE] = snapshot_of(existing)
     # The edit keeps the embedded projection: the hidden fact survives for its revision only.
-    edited = str(code).replace("소형 케이스이다.", "작은 케이스이다.")
+    edited = existing.replace("소형 케이스이다.", "작은 케이스이다.")
     kept = check(wiki, edited)
     assert kept["ready"], kept["errors"] + kept["questions"]
     revisions = projection_of(kept)["revisions"]
-    assert revisions[0]["fields"]["volume_method"] == hidden
-    assert "volume_method" not in revisions[1]["fields"]
+    assert revisions[0]["configurations"] == [hidden] and revisions[1]["configurations"] == []
     assert "작은 케이스이다." in kept["wikitext"] and "<references />" in kept["wikitext"]
     # An edit that rewrites the infoboxes without the projection still keeps what no row shows.
     rewritten = revision_text().replace("소형 케이스이다.", "작은 케이스이다.")
     again = check(wiki, rewritten)
     assert again["ready"], again["errors"] + again["questions"]
     revisions = projection_of(again)["revisions"]
-    assert revisions[0]["fields"]["volume_method"] == hidden
-    assert "volume_method" not in revisions[1]["fields"]
-    assert "volume_method" not in projection_of(again)["fields"]
+    assert revisions[0]["configurations"] == [hidden] and revisions[1]["configurations"] == []
+    assert projection_of(again)["configurations"] == []
 
 
 def test_an_edit_may_not_drop_a_revision_unless_it_replaces_the_page(wiki):
@@ -762,10 +762,10 @@ def test_a_new_source_for_one_revisions_row_is_kept_on_an_unchanged_page(wiki):
     assert "volume" not in projection_of(checked)["fields"]
 
 
-def test_hidden_facts_follow_the_hardware_revision_not_the_label(wiki):
+def test_hidden_facts_follow_the_hardware_revision_the_wiki_stores(wiki):
+    hidden = hidden_config()
     existing = with_projection(
-        published(wiki),
-        lambda data: data["revisions"][0]["fields"].update(volume_method={"value": "internal"}),
+        published(wiki), lambda data: data["revisions"][0]["configurations"].append(hidden)
     )
     wiki.pages[TITLE] = snapshot_of(existing)
 
@@ -773,14 +773,15 @@ def test_hidden_facts_follow_the_hardware_revision_not_the_label(wiki):
         # The candidate's own projection binds Rev. A to hardware revision B and Rev. B to A.
         for item in (*data["revisions"], *data["infoboxes"]):
             item["hardware_revision"] = {"A": "B", "B": "A"}[item["hardware_revision"]]
-        del data["revisions"][0]["fields"]["volume_method"]
+        data["revisions"][0]["configurations"] = []
 
+    # The compared wiki revision, not the candidate's own JSON, says which box is which.
     checked = check(wiki, with_projection(existing, swap))
     assert checked["ready"], checked["errors"] + checked["questions"]
     revisions = {r["hardware_revision"]: r for r in projection_of(checked)["revisions"]}
-    assert revisions["A"]["name"] == "Rev. B"
-    assert revisions["A"]["fields"]["volume_method"] == {"value": "internal"}
-    assert "volume_method" not in revisions["B"]["fields"]
+    assert revisions["A"]["name"] == "Rev. A" and revisions["B"]["name"] == "Rev. B"
+    assert revisions["A"]["configurations"] == [hidden]
+    assert revisions["B"]["configurations"] == []
 
 
 def test_a_retained_conflict_stays_with_its_revision_when_the_infoboxes_are_reordered(wiki):
@@ -1425,3 +1426,201 @@ def test_a_linked_revision_page_holds_the_record_to_the_revision_rules():
     text = generate_wikitext("Case", normalize_record(record)["infoboxes"], BODY)
     record["revisions"][0]["variant"] = "Black"
     assert ("bad_value", "$.revisions[0].variant") in linking_codes(text, record)
+
+
+# ─── reading: every row any infobox shows is read from its text ─────────────
+
+
+def observe(text):
+    return read(snapshot_of(text), {"category": "case"})
+
+
+def test_a_cleared_row_takes_its_fact_with_it(wiki):
+    existing = published(wiki)
+    cleared = existing.replace("|PCIe 슬롯=3 슬롯\n", "")
+    observed = observe(cleared)
+    assert not observed["projection_valid"]
+    assert "pcie_slots" not in observed["record"]["revisions"][1]["fields"]
+    assert observed["record"]["revisions"][0]["fields"]["pcie_slots"]["value"] == 2
+    gone = existing.replace("|부피=9.95 L\n", "")
+    observed = observe(gone)
+    assert "volume" not in observed["record"]["fields"]
+    assert all("volume" not in r["fields"] for r in observed["record"]["revisions"])
+
+
+def test_a_row_with_a_reference_or_a_link_reads_back_as_validated(wiki):
+    def page(water):
+        return (
+            infobox("Rev. A", 부피="9.95 L", 수냉=water)
+            + infobox("Rev. B", 부피="9.95 L", 수냉="120 mm")
+            + BODY
+        )
+
+    for water in ('240 mm<ref name="u1">제조사 문서</ref>', "[[240mm 라디에이터|240 mm]]"):
+        checked = check(wiki, page(water), [DOCUMENT])
+        assert checked["ready"], checked["errors"] + checked["questions"]
+        observed = observe(checked["wikitext"])
+        assert observed["projection_valid"], observed["unresolved_fields"]
+        fact = observed["record"]["revisions"][0]["fields"]["radiator_support"]
+        assert fact == {"value": "240 mm", "source_ids": ["u0"]}
+
+
+def test_a_stored_record_that_breaks_the_revision_rules_is_not_certified(wiki):
+    existing = published(wiki, sources=scoped_sources())
+
+    def cite_other(data):
+        data["revisions"][0]["fields"]["pcie_slots"]["source_ids"] = ["u0", "b1"]
+
+    def same_hardware(data):
+        for item in (data["revisions"][1], data["infoboxes"][1]):
+            item["hardware_revision"] = "A"
+
+    for change in (cite_other, same_hardware):
+        observed = observe(with_projection(existing, change))
+        assert not observed["projection_valid"] and not observed["projection_reconciled"]
+        assert len({i["revision_id"] for i in observed["infoboxes"]}) == 2
+
+
+def test_a_common_fact_citing_one_revisions_source_is_not_read_as_common(wiki):
+    alone = infobox("Rev. A", **{"PCIe 슬롯": "2 슬롯"}) + BODY
+    sources = [DOCUMENT, user_source("a1", "infobox:PCIe 슬롯@Rev. A", revision="Rev. A")]
+    existing = published(wiki, alone, sources)
+
+    def hoist(data):
+        data["configurations"].append(
+            {
+                "name": "기본",
+                "condition": "",
+                "fields": {
+                    "psu_max_length": hidden_config()["psu_max_length"] | {"source_ids": ["a1"]}
+                },
+            }
+        )
+
+    observed = observe(with_projection(existing, hoist))
+    assert not observed["projection_valid"]
+    assert observed["common_view"]["configurations"] == []
+
+
+def test_a_projected_fact_that_differs_from_its_row_is_read_from_the_row(wiki):
+    existing = published(wiki)
+
+    def drop(data):
+        del data["revisions"][1]["fields"]["pcie_slots"]
+
+    observed = observe(with_projection(existing, drop))
+    assert not observed["projection_valid"]
+    assert observed["record"]["revisions"][1]["fields"]["pcie_slots"]["value"] == 3
+    gpu = existing.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=3 슬롯\n|GPU 크기=기본: 길이 300 mm")
+    checked = check(wiki, gpu)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+
+    def lengthen(data):
+        data["revisions"][1]["configurations"][0]["gpu_max_length"]["value"] = 500
+
+    observed = observe(with_projection(checked["wikitext"], lengthen))
+    assert not observed["projection_valid"]
+    assert all(
+        c.get("gpu_max_length", {}).get("value") != 500
+        for r in observed["record"]["revisions"]
+        for c in r["configurations"]
+    )
+    assert ("configurations[].gpu_max_length", "Rev. B") in {
+        (u["field"], u["revision"]) for u in observed["unresolved_fields"]
+    }
+
+
+def test_a_projected_sku_that_differs_from_its_row_is_read_from_the_row(wiki):
+    ram = {"category": "ram", "manufacturer": "Example", "model": "Example RAM"}
+
+    def ram_box(label, rows):
+        sku = json.dumps(rows, separators=(",", ":"))
+        return (
+            f"{{{{DRAM\n|이름=Example Example RAM\n|버전={label}\n|제조사=Example\n"
+            f"|SKU 사양={sku}\n}}}}\n"
+        )
+
+    text = ram_box("Rev. A", [{"sku": "EX-16", "capacity_gb": 16}]) + ram_box(
+        "Rev. B", [{"sku": "EX-32", "capacity_gb": 32}]
+    )
+    checked = check(wiki, text + BODY, title="Example Example RAM", product=ram)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+
+    def grow(data):
+        data["skus"][1]["capacity_gb"] = 96
+
+    observed = read(snapshot_of(with_projection(checked["wikitext"], grow)), {"category": "ram"})
+    assert not observed["projection_valid"]
+    assert [s["capacity_gb"] for s in observed["record"]["skus"]] == [16, 32]
+
+
+def test_an_infobox_with_a_repeated_parameter_is_not_certified(wiki):
+    existing = published(wiki)
+    repeated = existing.replace("|버전=Rev. B\n", "|버전=Rev. B\n|버전=\n", 1)
+    assert not observe(repeated)["projection_valid"]
+
+
+def test_a_stored_fact_the_schema_does_not_know_is_not_certified(wiki):
+    def mystery(data):
+        data["revisions"][0]["configurations"].append(
+            {"name": "기본", "condition": "", "mystery": {"value": 1, "source_ids": ["u0"]}}
+        )
+
+    observed = observe(with_projection(published(wiki), mystery))
+    assert not observed["projection_valid"]
+    assert all(
+        "mystery" not in c["fields"]
+        for v in observed["revision_views"]
+        for c in v["configurations"]
+    )
+
+
+def test_a_malformed_stored_configuration_is_reported_not_raised(wiki):
+    def nameless(data):
+        data["revisions"][0]["configurations"].append({"psu_max_length": {"value": 1}})
+
+    observed = observe(with_projection(published(wiki), nameless))
+    assert not observed["projection_valid"] and observed["unreconciled_projection"]
+
+
+def test_an_sku_row_naming_another_revision_is_not_read_into_it():
+    def ram_box(label, rows):
+        sku = json.dumps(rows, separators=(",", ":"))
+        return (
+            f"{{{{DRAM\n|이름=Example Example RAM\n|버전={label}\n|제조사=Example\n"
+            f"|SKU 사양={sku}\n}}}}\n"
+        )
+
+    text = ram_box("Rev. A", [{"sku": "EX-32", "capacity_gb": 32, "hardware_revision": "B"}])
+    text += ram_box("Rev. B", [{"sku": "EX-16", "capacity_gb": 16, "hardware_revision": None}])
+    observed = read(snapshot_of(text), {"category": "ram"})
+    assert [(s["sku"], s["hardware_revision"]) for s in observed["record"]["skus"]] == [
+        ("EX-16", "B")
+    ]
+    assert ("skus", "Rev. A") in {
+        (u["field"], u["revision"]) for u in observed["unresolved_fields"]
+    }
+
+
+def test_a_composite_row_of_an_unprojected_page_is_reported_not_dropped():
+    def cpu(label, cores):
+        return f"{{{{CPU\n|이름=Example Example CPU\n|버전={label}\n|제조사=Example\n|코어/스레드={cores}\n}}}}\n"
+
+    observed = read(
+        snapshot_of(cpu("Rev. A", "6 코어 / 12 스레드") + cpu("Rev. B", "8 코어 / 16 스레드")),
+        {"category": "cpu"},
+    )
+    assert {(u["field"], u["revision"]) for u in observed["unresolved_fields"]} == {
+        ("cores", "Rev. A"),
+        ("threads", "Rev. A"),
+        ("cores", "Rev. B"),
+        ("threads", "Rev. B"),
+    }
+
+
+def test_an_unprojected_revision_page_still_names_its_revisions():
+    observed = observe(revision_text())
+    assert [i["revision_id"] for i in observed["infoboxes"]] == [
+        "case:example:examplecase@a",
+        "case:example:examplecase@b",
+    ]

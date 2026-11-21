@@ -2285,6 +2285,7 @@ def test_an_infobox_with_a_repeated_parameter_is_refused_by_every_consumer(wiki)
     existing = published(wiki)
     repeated = existing.replace("|버전=Rev. B\n", "|버전=Rev. B\n|버전=\n", 1)
     assert page_boxes(repeated).kind is BoxKind.INVALID
+    assert "duplicate_infobox_parameter" in codes_of(check(wiki, repeated))
     record = observed_record(existing)
     assert "duplicate_infobox_parameter" in round_trip_codes(repeated, record)
     named = score_candidate(
@@ -2374,6 +2375,22 @@ def test_projection_bytes_never_depend_on_the_key_order_of_a_source_or_sku():
         item.update(reversed(items))
     assert json.dumps(normalize_record(reordered)["infoboxes"]) == json.dumps(
         normalize_record(record)["infoboxes"]
+    )
+    disputed = two_revisions()
+    disputed["source_conflicts"] = [
+        {
+            "field": "revisions[1].fields.release_date",
+            "source_ids": ["s0"],
+            "details": "출시일이 자료마다 다름",
+            "severity": "optional",
+        }
+    ]
+    flipped = deepcopy(disputed)
+    flipped["source_conflicts"] = [
+        dict(reversed(list(c.items()))) for c in flipped["source_conflicts"]
+    ]
+    assert json.dumps(normalize_record(flipped)["infoboxes"]) == json.dumps(
+        normalize_record(disputed)["infoboxes"]
     )
 
 

@@ -1197,6 +1197,36 @@ def test_a_query_naming_a_hardware_revision_matches_the_model_page_and_reports_i
     assert missing is None or not missing["exact"]
 
 
+def linking_codes(text, record):
+    normalized = normalize_record(record)
+    assert normalized["ok"], normalized["errors"]
+    return [
+        (p["code"], p["field"])
+        for p in revision_document_errors(text, normalized["normalized_record"], normalized)
+    ]
+
+
+def test_a_linked_page_must_show_every_row_of_each_revisions_infobox():
+    record = two_revisions()
+    del record["fields"]["volume_method"]
+    boxes = normalize_record(record)["infoboxes"]
+    text = generate_wikitext("Case", boxes, BODY)
+    assert linking_codes(text, record) == []
+    missing = text.replace("|PCIe 슬롯=3 슬롯\n", "", 1)
+    assert linking_codes(missing, record) == [("revision_infobox_mismatch", "PCIe 슬롯")]
+
+
+def test_one_infobox_for_a_record_with_revisions_may_show_only_common_rows():
+    record = two_revisions()
+    del record["fields"]["volume_method"]
+    for revision in record["revisions"]:
+        revision["fields"]["pcie_slots"] = slots(2, "s0")
+    common = normalize_record({**record, "revisions": []})["infobox_fields"]
+    text = generate_wikitext("Case", [{**common, "PCIe 슬롯": "2 슬롯"}], BODY)
+    assert linking_codes(text, record) == [("mixed_revision_infobox", "PCIe 슬롯")]
+    assert linking_codes(generate_wikitext("Case", [common], BODY), record) == []
+
+
 def test_matching_takes_revisions_only_from_a_valid_revision_page(wiki):
     other = infobox("Rev. B").replace(f"|이름={TITLE}", "|이름=Example Other Case")
     page = {"page_title": TITLE, "wikitext": infobox("Rev. A") + other + BODY}

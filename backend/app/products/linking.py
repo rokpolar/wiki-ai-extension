@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.products.infobox import category_for_template, template_params
+from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.projection import PARAMETER
 from app.products.record import infobox_hash, normalize_record
 from app.products.revision_boxes import (
@@ -106,27 +107,34 @@ def _page_issues(page) -> list[dict]:
     ]
 
 
-def _legacy_errors(page, expected: list[dict], keys) -> list[dict]:
-    """One infobox without `버전` for a record that has revisions: it may show only what every
-    revision shares.
+def _legacy_errors(page, record: dict, keys) -> list[dict]:
+    """One infobox without `버전` for a record that has revisions: it may show only the
+    infobox the record's common facts make, as on a page that has no revisions.
     """
+    common = normalize_record({**record, "revisions": []})["infobox_fields"]
     box = page.first.params
-    issues = []
-    for key in keys:
-        specific = any(other.get(key) != expected[0].get(key) for other in expected[1:])
-        if box.get(key) and (specific or box[key] != expected[0].get(key)):
-            issues.append(
-                {
-                    "code": "mixed_revision_infobox",
-                    "message": "버전마다 `버전`이 있는 인포박스를 쓰거나, 이 인포박스에는 공통 사양만 쓰세요.",
-                    "field": key,
-                }
-            )
-    return issues
+    return [
+        {
+            "code": "mixed_revision_infobox",
+            "message": "버전마다 `버전`이 있는 인포박스를 쓰거나, 이 인포박스에는 공통 사양만 쓰세요.",
+            "field": key,
+        }
+        for key in keys
+        if box.get(key) and box[key] != common.get(key)
+    ]
+
+
+def _differs(param: str, shown: str, expected: str) -> bool:
+    if param == SKU_PARAM:
+        rows = load_sku_rows(expected)
+        return rows is None or load_sku_rows(shown) != rows
+    return shown != expected
 
 
 def _revision_infobox_errors(page, expected: list[dict], keys) -> list[dict]:
-    """Each infobox of the page must be the one the record generates for its revision."""
+    """Each infobox of the page must be exactly the one the record generates for its revision:
+    a row missing from it is as wrong as a row that differs.
+    """
     wanted = {revision_key(box[REVISION_PARAM]): box for box in expected}
     found = page.by_key()
     issues = []
@@ -157,7 +165,7 @@ def _revision_infobox_errors(page, expected: list[dict], keys) -> list[dict]:
                 "field": param,
             }
             for param in keys
-            if shown.params.get(param) and shown.params[param] != box.get(param)
+            if _differs(param, shown.params.get(param, ""), box.get(param, ""))
         )
     return issues
 
@@ -167,8 +175,6 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
     specs may sit in another's infobox or in the common one.
     """
     if record.get("category") == "ram":
-        from app.products.memory import SKU_PARAM, load_sku_rows
-
         expected = load_sku_rows(normalized["infobox_fields"].get(SKU_PARAM))
         actual = load_sku_rows(current_infobox(wikitext, normalized["template"]).get(SKU_PARAM))
         matches = expected == actual and expected is not None
@@ -199,5 +205,5 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
     keys = [p for p in template_params(record["category"]) if p not in _GENERATED]
     expected = normalized["infoboxes"]
     if page.kind is BoxKind.SINGLE:
-        return _legacy_errors(page, expected, keys)
+        return _legacy_errors(page, record, keys)
     return _revision_infobox_errors(page, expected, keys)

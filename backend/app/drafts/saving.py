@@ -19,7 +19,7 @@ from app.products.infobox import category_for_template
 from app.products.linking import infobox_fields, linked_record_problem
 from app.products.projection import PARAMETER
 from app.products.record import normalize_record
-from app.products.revision_boxes import BoxKind, BoxProblem, classify_boxes
+from app.products.revision_boxes import BoxKind, BoxProblem, classify_boxes, page_boxes
 from app.products.wiki_inputs import allowed_template as _allowed_template
 from app.products.wiki_inputs import required_title as _required_title
 from app.publication import approvals as publication_store
@@ -270,11 +270,14 @@ def _generated_infobox_change(before: str, after: str) -> str | None:
 
 def _without_stale_projection(before: str, after: str) -> str:
     """Drop the generated 정규화 사양 when an edit changed the visible rows it was built
-    from: an absent projection is honest, a stale one keeps the old facts.
+    from: an absent projection is honest, a stale one keeps the old facts. A page with one
+    infobox per hardware revision keeps it: reading the page reconciles every row with it,
+    value by value, so a changed row is read from its text while every other row keeps its
+    evidence, and nothing it stores is certified again.
     """
     code = mwparserfromhell.parse(after)
     boxes = [node for node, _ in _product_boxes(code)]
-    if not boxes or not boxes[0].has(PARAMETER):
+    if not boxes or not boxes[0].has(PARAMETER) or page_boxes(after).has_revisions:
         return after
     old = [node for node, _ in _product_boxes(mwparserfromhell.parse(before))]
     if [_visible(node) for node in boxes] == [_visible(node) for node in old]:

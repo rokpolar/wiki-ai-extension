@@ -1956,7 +1956,6 @@ def draft_of(wiki, monkeypatch, text, sources):
     return checked["wikitext"], submit(prepared, checked, text, sources=sources)
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_web_edit_to_one_revision_keeps_the_evidence_of_every_other_row(wiki, monkeypatch):
     from app.drafts import review as draft_review
     from app.storage import draft_rows
@@ -1974,12 +1973,11 @@ def test_a_web_edit_to_one_revision_keeps_the_evidence_of_every_other_row(wiki, 
     assert b["fields"]["pcie_slots"]["value"] == 4
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_web_edit_may_not_drop_a_revision_unless_it_replaces_the_page(wiki, monkeypatch):
     from app.drafts import review as draft_review
 
-    text, saved = draft_of(wiki, monkeypatch, revision_text(), scoped_sources())
-    wiki.pages[TITLE] = snapshot_of(text)
+    existing = published(wiki, sources=scoped_sources())
+    text, saved = draft_of(wiki, monkeypatch, existing, scoped_sources())
     second = page_boxes(text).boxes[1].node
     child = draft_review.save_edit(
         PRINCIPAL, saved["draft_id"], saved["content_hash"], text.replace(str(second), ""), {}, "d"

@@ -136,7 +136,7 @@ def templatedata_proposal(category: str) -> dict:
         "이름": {
             "label": "이름",
             "type": "line",
-            "description": "제조사와 전체 모델명. 하드웨어 버전은 같은 문서의 버전별 문단에 기록한다.",
+            "description": "제조사와 전체 모델명. 하드웨어 버전은 이름에 붙이지 않고 버전 칸에 쓴다.",
         },
         "사진": {
             "label": "사진",

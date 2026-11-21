@@ -844,7 +844,7 @@ def schema_document(category: str | None = None) -> dict:
                 "instructions": (
                     "모든 적용 가능한 칸을 조사한다. 제조사 자료, 쇼핑몰·유통사, 가격비교, 전문 리뷰, 제품 데이터베이스·커뮤니티를 처음부터 조사 대상으로 삼고, "
                     "항목은 모델명+항목명으로 검색한다. 공식 자료나 일률적인 복수 출처는 필수가 아니며 모델 일치와 주장별 근거를 확인한다. "
-                    "record_paths는 같은 칸의 입력 경로이며 전부 필수라는 뜻이 아니다. 버전별 값은 revisions[].fields/configurations에, "
+                    "record_paths는 같은 칸의 입력 경로이며 전부 필수라는 뜻이 아니다. 리비전별 값은 revisions[].fields/configurations에(리비전마다 인포박스 하나), "
                     "메모리 조합은 출처가 있는 skus에 구분한다. 제출 전 빈 항목을 점검하되 확인할 수 없는 값은 비워 두고, "
                     "누락만으로 제출을 중단하지 않는다. 대표사진 한 장을 기본으로 조사하고 검증된 파일을 포함한다. 사진 미확보는 게시 차단 사유가 아니며 보완 작업을 남긴다. SKU 사양은 자동 생성 데이터이다."
                 ),
@@ -866,9 +866,9 @@ def schema_document(category: str | None = None) -> dict:
         "record_shape": {
             "identity_location": "top_level",
             "hardware_revision": "선택 값. 공식 자료에 별도 revision 표기가 없으면 null로 두며, 미기재만으로 보류하지 않음",
-            "revisions": "같은 모델의 버전은 하나의 Record/문서에서 관리. 루트 fields는 공통 사양만, revisions에는 name, hardware_revision/variant, 버전별 fields/configurations를 기록하고 본문에 버전별 문단을 작성",
+            "revisions": "출처가 하드웨어 리비전을 명시한 모델은 하나의 Record/문서에서 관리하고 리비전마다 `버전`을 붙인 인포박스를 하나씩 둔다. 루트 fields/configurations는 모든 리비전에 같은 사양만, revisions[]에는 name(`버전`), hardware_revision(필수), 그 리비전에만 있는 fields/configurations를 기록한다. 같은 사양을 공통과 리비전에 함께 쓰지 않는다. 리비전은 하드웨어 리비전이다: 색상·옵션은 skus에, 따로 판매되는 모델은 별도 문서에 둔다. 리비전 ID는 <product_id>@<리비전>으로 파생되며 저장하지 않는다",
             "source_conflicts": "같은 버전·조건의 사양 충돌은 field, source_ids, details, severity(core|optional), alternatives로 보존. 핵심 사양 충돌은 게시 차단, 선택 사양 충돌은 해당 확정값을 제외하고 게시",
-            "source_applies_to": "model은 Record의 전체 모델명으로 유지하고, hardware_revision/variant는 해당 버전·SKU의 적용 범위로 기록. SKU의 variant 또는 color/option과 해당 출처의 범위를 맞춘다.",
+            "source_applies_to": "model은 Record의 전체 모델명으로 유지하고, hardware_revision/variant는 해당 리비전·SKU의 적용 범위로 기록. 한 리비전의 출처는 그 리비전의 사양에만 연결할 수 있다. SKU의 variant 또는 color/option과 해당 출처의 범위를 맞춘다.",
             "ram_skus": "메모리 제품군의 서로 다른 조합은 skus에 sku, capacity_gb(숫자), speed_mts(정수 배열), timings(문자열), voltage_v(숫자), source_ids로 함께 기록. 독립 배열의 순서로 조합을 추측하지 않는다. fields.speed_mts/capacity_gb는 {items:[숫자,...],source_ids:[...]}로 저장하고 infobox는 /로 구분해 표시한다.",
             "fields": "각 필드 값은 객체. 수치/문자열/enum은 value, 목록은 items 키 사용",
             "sources": "sources의 source_id를 주요 필드 객체의 source_ids 배열에서 참조",

@@ -27,6 +27,20 @@ Do not combine SKU capacity and speed values by their positions in separate arra
 
 For a new template, add field definitions in `backend/app/products/schema.py`. TemplateData proposals, Page Forms input types, parsing, rendering and this document's parameter-coverage check use the same definitions.
 
+## Hardware revisions
+
+A model whose sources name several hardware revisions is one page with one complete infobox per revision. Each infobox has the same `이름` and `제조사`, its own `버전` (shown right after `이름`) and every spec that revision has. Colors and other minor options stay SKUs and never get an infobox; separately marketed models get their own page; a revision the sources do not name is never created.
+
+The page is one Product Record. A spec every infobox states identically is stored once in `fields` (and `configurations`, by name and condition); a spec that differs, or that only some infobox states, is stored in `revisions[].fields` for each infobox that states it. A spec therefore never belongs to another revision. A revision item is `{name, hardware_revision, fields, configurations}` with a required `hardware_revision`; its ID is `<product_id>@<revision key>`, derived from the revision with a leading `Rev.`/`Ver.`/`V` dropped, and never stored. `normalize_record` returns every infobox as `infoboxes` (`infobox_fields` is the first), and `revision_views` and `common_view` give each revision's facts tagged `common` or `revision` for retrieval.
+
+Only the first infobox carries `정규화 사양`. Its top-level `display_fields` and `display_hash` bind that infobox, as before, and `infoboxes` binds every infobox (`hardware_revision`, `display_fields`, `display_hash`) in page order. Reading a page verifies each infobox against its own hash and returns `infoboxes` and `revision_views`.
+
+In `validate_document`, a source target `infobox:<칸>` reaches every infobox and `infobox:<칸>@<버전>` only that revision's. A source whose `applies_to.hardware_revision` names one revision cannot back another revision's spec or a common spec (`revision_conflict`). Several infoboxes must share one category, name and manufacturer (otherwise `ambiguous_product_infobox`), each needs a distinct `버전` (`revision_label_required`, `duplicate_revision`), and `정규화 사양` stays in the first (`projection_outside_first_infobox`). Dropping a revision's infobox needs `edit_policy="replace"` (`revision_infobox_removed`).
+
+A page written before this, with one infobox and its revisions kept in `정규화 사양` beside version sections, keeps validating and gets the warning `revision_infoboxes_missing`; the audit reports it as `REVISION_INFOBOXES_MISSING` (low). Nothing converts such a page automatically.
+
+The wiki templates need a `버전` parameter (TemplateData and header) before a page that uses it is published.
+
 ## Templates and parameters
 
 ### Case

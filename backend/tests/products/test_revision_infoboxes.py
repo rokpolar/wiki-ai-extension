@@ -6,7 +6,6 @@ from copy import deepcopy
 from itertools import count
 
 import mwparserfromhell
-import pytest
 
 from app.audit.checks import CHECKS, NotApplicable, NotChecked, inspect
 from app.core.hashing import spaced_digest
@@ -2296,7 +2295,6 @@ def test_an_infobox_with_a_repeated_parameter_is_refused_by_every_consumer(wiki)
     assert named is None or named.get("matched_revision") is None
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_a_published_revision_page_exports_its_facts_and_sources(wiki):
     prepared = pipeline.prepare(PRINCIPAL, {}, TITLE, "export-run", "publish", product=CASE)
     checked = validate(prepared, revision_text())
@@ -2308,7 +2306,6 @@ def test_a_published_revision_page_exports_its_facts_and_sources(wiki):
     assert facts["revisions.1.fields.pcie_slots"]["revision_id"] == "case:example:examplecase@b"
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_the_dataset_names_the_revision_of_a_configuration_fact():
     record = two_revisions()
     record["product_id"] = "case:example:named"

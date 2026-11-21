@@ -386,16 +386,19 @@ def _facts(record):
         yield f"notes.{index}", note, {}
 
 
-def _revision_scope(product_id, path, scope):
-    """The revision a fact is stated for, when it is stated for one. A fact of the whole model
-    carries none. A revision written with only its name is named by it, unless a variant
-    scopes it instead.
+def _revision_scope(product_id, path, scope, record):
+    """The revision a fact is stated for, when it is stated for one, named by the revision that
+    states it, never by a configuration's name. A fact of the whole model carries none. A
+    revision written with only its name is named by it, unless a variant scopes it instead.
     """
-    hardware_revision = (
-        scope.get("hardware_revision") if path.startswith(("revisions.", "skus.")) else None
-    )
-    if path.startswith("revisions.") and not hardware_revision and not scope.get("variant"):
-        hardware_revision = scope.get("name")
+    hardware_revision = scope.get("hardware_revision") if path.startswith("skus.") else None
+    if path.startswith("revisions."):
+        revisions = _array(record.get("revisions"))
+        index = int(path.split(".")[1])
+        revision = _mapping(revisions[index]) if index < len(revisions) else {}
+        hardware_revision = revision.get("hardware_revision") or (
+            None if revision.get("variant") else revision.get("name")
+        )
     return {"revision_id": revision_id(product_id, hardware_revision)} if hardware_revision else {}
 
 
@@ -591,7 +594,7 @@ def _entity_rows(snapshots, outcomes):
                     "fact_id": _id("fact", pid, path, scope),
                     "path": path,
                     "condition": scope,
-                    **_revision_scope(pid, path, scope),
+                    **_revision_scope(pid, path, scope, record),
                     **exported,
                 }
             )

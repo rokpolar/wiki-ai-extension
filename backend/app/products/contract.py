@@ -244,10 +244,11 @@ def record_schema(category):
                 "type": "array",
                 "items": {
                     "type": "object",
-                    "required": ["name", "hardware_revision"],
+                    "required": ["name"],
                     "properties": {
                         "name": TEXT,
-                        "hardware_revision": TEXT,
+                        # A revision without one is named by its name, as older records were.
+                        "hardware_revision": {"type": ["string", "null"]},
                         "fields": fields,
                         "configurations": {
                             "type": "array",

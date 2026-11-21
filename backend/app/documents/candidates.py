@@ -39,6 +39,7 @@ from app.products.revision_boxes import (
     label_hardware_revision,
     revision_key,
     split_common,
+    stored_hardware_revision,
 )
 from app.products.schema import CATEGORIES, SOURCE_KINDS
 from app.products.values import (
@@ -934,7 +935,7 @@ def _embed_projection(
     displays = None
     if labels:
         displays = [
-            (revision["hardware_revision"], display)
+            (stored_hardware_revision(revision), display)
             for revision, display in zip(revisions, shown, strict=True)
         ]
         visible = {

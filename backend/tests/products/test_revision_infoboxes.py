@@ -324,13 +324,28 @@ def test_ambiguous_revisions_are_refused():
     assert ("duplicate_revision", "$.revisions[1]") in problems(same_label)
     assert ("revision_field_in_common", "$.revisions[0].fields.pcie_slots") in problems(in_common)
     assert ("bad_value", "$.revisions[1].hardware_revision") in problems(blank)
-    # A revision is a hardware revision: it needs one, and has no variant of its own.
-    for mutate in (
-        lambda r: r["revisions"][0].pop("hardware_revision"),
-        lambda r: r["revisions"][0].update(hardware_revision=""),
-        lambda r: r["revisions"][0].update(variant="Black"),
-    ):
-        assert not normalize_record(mutated(mutate))["ok"]
+    # A revision is a hardware revision and has no variant of its own.
+    assert not normalize_record(mutated(lambda r: r["revisions"][0].update(variant="Black")))["ok"]
+
+
+def test_a_revision_written_without_a_hardware_revision_is_named_by_its_name():
+    def nameless(record):
+        record["revisions"][0].pop("hardware_revision")
+        record["revisions"][1]["hardware_revision"] = None
+
+    result = normalize_record(mutated(nameless))
+    assert result["ok"], result["errors"]
+    # What the record says is kept as written.
+    assert "hardware_revision" not in result["normalized_record"]["revisions"][0]
+    assert [box["버전"] for box in result["infoboxes"]] == ["Rev. A", "Rev. B"]
+    data = load_projection(result["infobox_fields"][PARAMETER])
+    assert [entry["hardware_revision"] for entry in data["infoboxes"]] == ["Rev. A", "Rev. B"]
+    # The source for Rev. A still backs only the revision its name names.
+    wrong = mutated(nameless)
+    wrong["revisions"][1]["fields"]["pcie_slots"]["source_ids"] = ["a"]
+    assert ("revision_conflict", "$.revisions[1].fields.pcie_slots") in codes(
+        normalize_record(wrong)
+    )
 
 
 def test_generation_is_deterministic_whatever_order_the_input_is_in():
@@ -799,8 +814,18 @@ def test_one_infobox_with_revisions_in_its_projection_is_flagged_as_the_older_fo
     assert [r["name"] for r in projection_of(revised)["revisions"]] == ["V1", "V2"]
 
 
-def legacy_page(wiki):
-    """One common infobox, with the revisions kept in its projection beside version sections."""
+def test_an_older_page_whose_revisions_have_only_names_still_takes_a_prose_edit(wiki):
+    legacy = legacy_page(wiki, hardware=False)
+    revised = legacy_candidate(wiki, legacy)
+    assert revised["ready"], revised["errors"] + revised["questions"]
+    assert projection_of(revised)["revisions"] == _projection(legacy)["revisions"]
+    assert "hardware_revision" not in projection_of(revised)["revisions"][0]
+
+
+def legacy_page(wiki, *, hardware=True):
+    """One common infobox, with the revisions kept in its projection beside version sections.
+    Without `hardware`, the revisions name no hardware revision, as older records did.
+    """
     checked = check(
         wiki,
         infobox("", 부피="9.95 L") + BODY + "\n== V1 ==\n첫 버전이다.\n== V2 ==\n둘째 버전이다.",
@@ -810,7 +835,7 @@ def legacy_page(wiki):
     data["revisions"] = [
         {
             "name": name,
-            "hardware_revision": name,
+            **({"hardware_revision": name} if hardware else {}),
             "fields": {"pcie_slots": {"value": slots, "unit": "슬롯", "source_ids": ["u1"]}},
             "configurations": [],
         }

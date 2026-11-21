@@ -22,7 +22,7 @@ from app.products.derivation import check_derivation
 from app.products.facts import check_fact, check_sources
 from app.products.infobox import conditional_infobox_fields, rendered_infobox
 from app.products.infobox import template_params as _template_params
-from app.products.revision_boxes import REVISION_PARAM, revision_key
+from app.products.revision_boxes import REVISION_PARAM, revision_key, stored_hardware_revision
 from app.products.schema import CATEGORIES, IDENTITY
 from app.products.values import ValueProblem, number_text, render, wiki_safe
 
@@ -200,7 +200,10 @@ def _revision_errors(record: dict) -> list[dict]:
     common_configs = {(c["name"], c.get("condition", "")) for c in record["configurations"]}
     for index, revision in enumerate(record["revisions"]):
         path = f"$.revisions[{index}]"
-        name_key, key = revision_key(revision["name"]), revision_key(revision["hardware_revision"])
+        name_key, key = (
+            revision_key(revision["name"]),
+            revision_key(stored_hardware_revision(revision)),
+        )
         if not key:
             errors.append(
                 _issue(
@@ -458,7 +461,7 @@ def normalize_record(record: dict) -> dict:
     for index, revision in enumerate(record["revisions"]):
         scope = {
             **record,
-            "hardware_revision": revision["hardware_revision"],
+            "hardware_revision": stored_hardware_revision(revision),
             "variant": None,
             "fields": revision.get("fields", {}),
             "configurations": revision.get("configurations", []),
@@ -534,7 +537,7 @@ def normalize_record(record: dict) -> dict:
             identity={key: record.get(key) for key in IDENTITY},
             displays=(
                 [
-                    (r["hardware_revision"], d)
+                    (stored_hardware_revision(r), d)
                     for r, d in zip(record["revisions"], displays, strict=True)
                 ]
                 if record["revisions"]

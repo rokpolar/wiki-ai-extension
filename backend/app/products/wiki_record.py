@@ -25,6 +25,7 @@ from app.products.revision_boxes import (
     revision_key,
     revision_views,
     split_common,
+    stored_hardware_revision,
 )
 from app.products.schema import CATEGORIES
 from app.products.values import ValueProblem, canonical_text, parse, render
@@ -350,7 +351,7 @@ def _bound_views(page, data):
             and isinstance(entry, dict)
             and isinstance(revision.get("name"), str)
             and revision_key(revision["name"]) == box.key
-            and entry.get("hardware_revision") == revision.get("hardware_revision")
+            and entry.get("hardware_revision") == stored_hardware_revision(revision)
             and isinstance(revision.get("fields", {}), dict)
             and isinstance(revision.get("configurations", []), list)
         ):

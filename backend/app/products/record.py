@@ -22,7 +22,6 @@ from app.products.derivation import check_derivation
 from app.products.facts import check_fact, check_sources
 from app.products.infobox import conditional_infobox_fields, rendered_infobox
 from app.products.infobox import template_params as _template_params
-from app.products.normalize import identity_key
 from app.products.revision_boxes import REVISION_PARAM, revision_key
 from app.products.schema import CATEGORIES, IDENTITY
 from app.products.values import ValueProblem, number_text, render, wiki_safe
@@ -201,7 +200,7 @@ def _revision_errors(record: dict) -> list[dict]:
     common_configs = {(c["name"], c.get("condition", "")) for c in record["configurations"]}
     for index, revision in enumerate(record["revisions"]):
         path = f"$.revisions[{index}]"
-        name_key, key = identity_key(revision["name"]), revision_key(revision["hardware_revision"])
+        name_key, key = revision_key(revision["name"]), revision_key(revision["hardware_revision"])
         if not key:
             errors.append(
                 _issue(

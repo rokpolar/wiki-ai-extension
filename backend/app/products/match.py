@@ -15,7 +15,12 @@ from app.products.infobox import category_for_template
 from app.products.normalize import canonical_product_id, identity_key, normalize_sku, query_recall
 from app.products.page_identity import strip_maker
 from app.products.projection import PARAMETER, load_projection
-from app.products.revision_boxes import REVISION_PARAM, revision_id, revision_key
+from app.products.revision_boxes import (
+    page_boxes,
+    revision_id,
+    revision_key,
+    stored_hardware_revision,
+)
 from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
 
@@ -67,29 +72,21 @@ def _infobox(wikitext: str) -> tuple[str, dict[str, str]]:
 
 
 def _revisions(wikitext: str, template: str) -> list[dict]:
-    """The hardware revisions a page lists, one per infobox with a `버전`, in page order, each
-    with the hardware revision its projection stores for it (else the label).
+    """The hardware revisions a page lists, one per infobox, in page order, each with the
+    hardware revision its projection stores for it (else the label). Only a valid page of
+    one product's revisions lists any.
     """
-    boxes = [
-        params_of(node)
-        for node in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False)
-        if template_key(node.name) == template
-    ]
-    stored = load_projection((boxes[0] if boxes else {}).get(PARAMETER), {})
+    page = page_boxes(wikitext)
+    if not page.has_revisions or page.category != category_for_template(template):
+        return []
+    stored = load_projection(page.boxes[0].params.get(PARAMETER), {})
     stored = stored if isinstance(stored, dict) else {}
     known = {
-        revision_key(r["name"]): r.get("hardware_revision")
+        revision_key(r["name"]): stored_hardware_revision(r)
         for r in stored.get("revisions") or []
         if isinstance(r, dict) and isinstance(r.get("name"), str)
     }
-    return [
-        {
-            "label": box[REVISION_PARAM],
-            "hardware_revision": known.get(revision_key(box[REVISION_PARAM])),
-        }
-        for box in boxes
-        if box.get(REVISION_PARAM)
-    ]
+    return [{"label": box.label, "hardware_revision": known.get(box.key)} for box in page.boxes]
 
 
 def _product_id(template: str, fields: dict[str, str], page_name: str, page_maker: str) -> str:

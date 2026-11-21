@@ -13,7 +13,7 @@ from app.dataset import dataset
 from app.documents import pipeline
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.products.contract import example_record
-from app.products.linking import page_infobox_hash
+from app.products.linking import page_infobox_hash, revision_document_errors
 from app.products.match import score_candidate
 from app.products.projection import PARAMETER, load_projection
 from app.products.record import infobox_hash, normalize_record
@@ -72,10 +72,20 @@ def test_page_problems_name_every_rule_that_fails():
     assert problems(box(label="Rev. A") + other) == {BoxProblem.UNRELATED}
 
 
-def test_only_boxes_of_the_asked_category_count():
+def test_every_product_box_on_the_page_counts_whatever_category_is_asked_about():
     text = box(label="Rev. A") + box(label="Rev. B") + "{{PSU|이름=Unrelated PSU}}"
-    assert page_boxes(text, "case").kind is BoxKind.REVISIONS
     assert page_boxes(text).kind is BoxKind.INVALID
+    assert BoxProblem.UNRELATED in page_boxes(text).problems
+
+
+def test_an_empty_duplicate_parameter_never_hides_an_earlier_value():
+    text = box(extra="|부피=9.95 L\n|부피=\n")
+    assert page_boxes(text).first.filled()["부피"] == "9.95 L"
+    observed = read(snapshot_of(text), {"category": "case"})
+    assert observed["infobox_fields"]["부피"] == "9.95 L"
+    assert observed["record"]["fields"]["volume"]["value"] == 9.95
+    labeled = box(label="Rev. A", extra="|버전=\n")
+    assert page_boxes(labeled).first.label == "Rev. A"
 
 
 def test_a_key_is_common_only_when_every_box_states_it_identically():
@@ -305,8 +315,13 @@ def test_ambiguous_revisions_are_refused():
     def blank(record):
         record["revisions"][1]["hardware_revision"] = "-"
 
+    def same_label(record):
+        # The page could not tell these infoboxes apart: Rev. A and A are one 버전.
+        record["revisions"][1]["name"] = "A"
+
     assert ("duplicate_revision", "$.revisions[1]") in problems(same_name)
     assert ("duplicate_revision", "$.revisions[1]") in problems(same_hardware)
+    assert ("duplicate_revision", "$.revisions[1]") in problems(same_label)
     assert ("revision_field_in_common", "$.revisions[0].fields.pcie_slots") in problems(in_common)
     assert ("bad_value", "$.revisions[1].hardware_revision") in problems(blank)
     # A revision is a hardware revision: it needs one, and has no variant of its own.
@@ -696,6 +711,25 @@ def test_a_page_with_a_broken_revision_layout_reports_why(wiki):
     assert observed["record"]["fields"] == {} and "infoboxes" not in observed
 
 
+def test_another_products_infobox_on_a_revision_page_is_reported_not_ignored(wiki):
+    existing = published(wiki)
+    psu = "{{PSU\n|이름=Example PSU\n|제조사=Example\n|정격 출력=750 W\n}}\n"
+    text = existing.replace(BODY, psu + BODY)
+    observed = read(snapshot_of(text), {"category": "case"})
+    assert not observed["projection_valid"]
+    assert "unrelated_product_infoboxes" in observed["infobox_problems"]
+    normalized = normalize_record(observed_record(existing))
+    problems = revision_document_errors(text, normalized["normalized_record"], normalized)
+    assert "unrelated_product_infoboxes" in [p["code"] for p in problems]
+
+
+def observed_record(text):
+    """The Record a valid page holds, as read back."""
+    observed = read(snapshot_of(text), {"category": "case"})
+    assert observed["projection_valid"], observed
+    return {**observed["record"], "product_id": "case:example:examplecase"}
+
+
 # ─── the audit, product matching and the dataset ───────────────────────────
 
 
@@ -844,6 +878,16 @@ def test_a_query_naming_a_hardware_revision_matches_the_model_page_and_reports_i
         page, product_name="Example Example Case Rev. C", manufacturer="Example"
     )
     assert missing is None or not missing["exact"]
+
+
+def test_matching_takes_revisions_only_from_a_valid_revision_page(wiki):
+    other = infobox("Rev. B").replace(f"|이름={TITLE}", "|이름=Example Other Case")
+    page = {"page_title": TITLE, "wikitext": infobox("Rev. A") + other + BODY}
+    named = score_candidate(
+        page, product_name="Example Example Case Rev. B", manufacturer="Example"
+    )
+    # Rev. B is another model's revision: it is not this page's.
+    assert named is None or (not named["exact"] and "revisions" not in named)
 
 
 def test_the_dataset_names_the_revision_of_each_revision_fact():

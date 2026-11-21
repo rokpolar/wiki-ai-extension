@@ -21,11 +21,9 @@ from typing import Any, TypeVar
 
 import mwparserfromhell
 
-from app.core.titles import template_key
 from app.products.infobox import category_for_template
 from app.products.normalize import identity_key
 from app.products.projection import PARAMETER
-from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
 
 REVISION_PARAM = "버전"
@@ -52,7 +50,10 @@ class BoxProblem(StrEnum):
 
 @dataclass(frozen=True, eq=False)
 class Box:
-    """One product infobox on a page. `label` is its `버전` as written, `key` its identity key."""
+    """One product infobox on a page. `label` is its `버전` as written, `key` its identity key.
+    `params` are the parameters with a value, as a reader of the page sees them: an empty
+    duplicate never hides an earlier value.
+    """
 
     node: Any
     category: str
@@ -61,8 +62,7 @@ class Box:
     key: str
 
     def filled(self) -> dict[str, str]:
-        """The parameters with a value, as a reader of the page sees them."""
-        return {name: value for name, value in self.params.items() if value}
+        return dict(self.params)
 
 
 @dataclass(frozen=True, eq=False)
@@ -103,13 +103,20 @@ def revision_key(hardware_revision: str) -> str:
     return identity_key(label_hardware_revision(hardware_revision))
 
 
+def stored_hardware_revision(revision: Mapping[str, Any]) -> str:
+    """The hardware revision a stored revision is for. A revision written before every
+    revision had to name one is named by its `name`, as it always was.
+    """
+    return str(revision.get("hardware_revision") or revision.get("name") or "")
+
+
 def revision_id(product_id: str, hardware_revision: str) -> str:
     """Stable ID of one revision of a product. Derived, never stored."""
     return f"{product_id}@{revision_key(hardware_revision)}"
 
 
 def _box(node, category: str) -> Box:
-    params = params_of(node)
+    params = params_of(node, keep_empty=False)
     label = params.get(REVISION_PARAM, "").strip()
     return Box(node, category, params, label, revision_key(label))
 
@@ -149,19 +156,14 @@ def classify_boxes(boxes: Iterable[tuple[Any, str]]) -> PageBoxes:
     return PageBoxes(BoxKind.REVISIONS, items)
 
 
-def page_boxes(wikitext: str, category: str | None = None) -> PageBoxes:
-    """Classify a page's top-level product infoboxes. With a category, only calls of that
-    category's template count, so a page that also carries another product's infobox is read
-    for the one asked about.
+def page_boxes(wikitext: str) -> PageBoxes:
+    """Classify every top-level product infobox of a page. Another product's infobox counts
+    too: it makes the page one that names more than one product.
     """
-    template = template_key(CATEGORIES[category]["template"]) if category else None
     found = []
     for node in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
-        if template is not None:
-            if template_key(node.name) == template and category:
-                found.append((node, category))
-        elif found_category := category_for_template(str(node.name)):
-            found.append((node, found_category))
+        if category := category_for_template(str(node.name)):
+            found.append((node, category))
     return classify_boxes(found)
 
 

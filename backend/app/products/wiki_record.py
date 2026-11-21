@@ -17,6 +17,7 @@ from app.products.normalize import canonical_product_id
 from app.products.projection import CONTRACT, PARAMETER, display_hash, load_projection
 from app.products.revision_boxes import (
     BoxKind,
+    PageBoxes,
     common_view,
     label_hardware_revision,
     page_boxes,
@@ -413,10 +414,19 @@ def _read_revisions(page, identity):
 
 def read(snapshot, identity):
     category = identity["category"]
-    page = page_boxes(snapshot.wikitext, category)
+    page = page_boxes(snapshot.wikitext)
+    if page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS} and page.category != category:
+        page = PageBoxes(BoxKind.NONE)
     first = page.first
     params = first.filled() if first else {}
-    if page.kind is BoxKind.REVISIONS:
+    if page.kind is BoxKind.INVALID:
+        # No infobox speaks for the product, so nothing the page stores is reused.
+        parsed = load_projection(params.get(PARAMETER), {})
+        data = parsed if isinstance(parsed, dict) else {}
+        fields, configs, skus, revisions, unresolved = {}, [], [], [], []
+        valid = reusable = reconciled = False
+        changed = set()
+    elif page.kind is BoxKind.REVISIONS:
         reads, fields, configs, revisions, data = _read_revisions(page, identity)
         # The skus and the identity are the first infobox's, which carries the projection.
         head = reads[0]
@@ -448,7 +458,7 @@ def read(snapshot, identity):
         "fields": fields,
         "configurations": configs,
         "skus": skus,
-        "sources": deepcopy(data.get("sources", [])),
+        "sources": deepcopy(data.get("sources", [])) if page.kind is not BoxKind.INVALID else [],
         "revisions": revisions,
         "source_conflicts": deepcopy(data.get("source_conflicts", [])) if reusable else [],
     }

@@ -9,19 +9,27 @@ from app.products.revision_boxes import (
     REVISION_PARAM,
     BoxKind,
     BoxProblem,
+    PageBoxes,
     page_boxes,
     revision_key,
 )
 from app.wikitext.infobox import infobox_params as current_infobox
-from app.wikitext.infobox import params_of
+
+
+def _revision_page(wikitext: str, category: str | None):
+    """The page's infoboxes when they are one per hardware revision of a product of this
+    category, else None.
+    """
+    page = page_boxes(wikitext)
+    return page if page.has_revisions and page.category == category else None
 
 
 def infobox_fields(wikitext: str, template: str) -> dict | list[dict]:
     """The infobox's parameters as a draft check wants them: one dict, or one per infobox on a
     page with one infobox per hardware revision.
     """
-    page = page_boxes(wikitext, category_for_template(template))
-    if page.kind is BoxKind.REVISIONS:
+    page = _revision_page(wikitext, category_for_template(template))
+    if page is not None:
         return [box.filled() for box in page.boxes]
     return current_infobox(wikitext, template)
 
@@ -30,10 +38,10 @@ def page_infobox_hash(wikitext: str, template: str) -> str:
     """Hash of what a page's product infoboxes show. One infobox hashes as it always has; a
     page with one infobox per revision hashes every infobox, so an edit to any of them counts.
     """
-    page = page_boxes(wikitext, category_for_template(template))
-    if page.kind is not BoxKind.REVISIONS:
+    page = _revision_page(wikitext, category_for_template(template))
+    if page is None:
         return infobox_hash(current_infobox(wikitext, template))
-    return infobox_hash({box.label: params_of(box.node, keep_empty=False) for box in page.boxes})
+    return infobox_hash({box.label: box.filled() for box in page.boxes})
 
 
 def stale_status(stored: dict, snapshot) -> dict:
@@ -172,9 +180,11 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
                     "field": SKU_PARAM,
                 }
             ]
-    page = page_boxes(wikitext, record["category"])
+    page = page_boxes(wikitext)
     if page.kind is BoxKind.INVALID:
         return _page_issues(page)
+    if page.category != record["category"]:
+        page = PageBoxes(BoxKind.NONE)
     revisions = record.get("revisions")
     if page.kind is BoxKind.REVISIONS and not revisions:
         return [

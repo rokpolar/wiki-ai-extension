@@ -1803,3 +1803,19 @@ def test_the_dataset_names_a_revision_written_with_only_its_name():
     dataset.capture("alice", record["product_id"], record, "== 개요 ==\n설명.")
     facts = {f["path"]: f for f in dataset.export_rows("alice")["facts"]}
     assert facts["revisions.1.fields.pcie_slots"]["revision_id"] == "case:example:named@b"
+
+
+def test_a_row_of_several_specs_counts_only_for_those_it_states():
+    def cpu(label, cores):
+        return (
+            f"{{{{CPU\n|이름=Example Example CPU\n|버전={label}\n|제조사=Example\n"
+            f"|코어/스레드={cores}\n}}}}\n"
+        )
+
+    def gaps(b):
+        text = cpu("Rev. A", "6 코어 / 12 스레드") + cpu("Rev. B", b) + BODY
+        found = audited(text, "Example Example CPU")
+        return {i["field"] for i in found if i["issue_code"] == "MISSING_CORE_SPEC"}
+
+    assert "코어/스레드" not in gaps("8 코어 / 16 스레드")
+    assert "코어/스레드" in gaps("8 코어")

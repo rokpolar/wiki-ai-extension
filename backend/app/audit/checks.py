@@ -17,6 +17,7 @@ from app.core.titles import template_name
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.policy.validate import validate_draft
 from app.products.dimensions import axis_problem
+from app.products.format_contract import canonical_param
 from app.products.format_report import report_wikitext
 from app.products.infobox import category_for_template, research_targets
 from app.products.linking import current_infobox
@@ -133,6 +134,22 @@ def _param_for(category, key):
     return None
 
 
+def _states(category, param, text):
+    """Whether a row states what it maps: a row of several specs (6 코어 / 12 스레드) states
+    them only when it reads as all of them.
+    """
+    if not text:
+        return False
+    paths = next(t["record_paths"] for t in research_targets(category) if t["param"] == param)
+    if len(paths) < 2:
+        return True
+    try:
+        canonical_param(category, param, text)
+    except (ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
 def _filled(page, key):
     """A spec is filled when it is common, or stated for every revision of a page with one
     infobox per revision.
@@ -143,7 +160,7 @@ def _filled(page, key):
         # Each infobox is complete: a spec with a row is filled when every infobox shows it,
         # whatever a stale projection still stores.
         if param is not None:
-            return all(shown.get(param) for shown in page.shown)
+            return all(_states(page.category, param, shown.get(param)) for shown in page.shown)
         revisions = [r for r in spec.get("revisions") or [] if isinstance(r, dict)]
         return key in (spec.get("fields") or {}) or bool(
             revisions and all(key in (r.get("fields") or {}) for r in revisions)

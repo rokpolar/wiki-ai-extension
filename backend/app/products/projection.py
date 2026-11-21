@@ -75,8 +75,9 @@ def infobox_projection(
 
     from app.products.schema import CATEGORIES
 
-    # A page with one infobox per revision writes every fact with its keys sorted, so the
-    # order a record was written in never changes the bytes; one infobox stays as it was.
+    # A page with one infobox per revision writes every object with its keys sorted, so the
+    # order a record was written in never changes the bytes, and keeps a stated 해당 없음 its
+    # infoboxes show; one infobox stays as it was.
     fact = _canonical if displays else deepcopy
 
     def facts(values, section):
@@ -86,7 +87,7 @@ def infobox_projection(
         return {
             key: fact(values[key])
             for key in keys
-            if isinstance(values[key], dict) and not values[key].get("state")
+            if isinstance(values[key], dict) and (displays or not values[key].get("state"))
         }
 
     def ordered(values, section):
@@ -133,8 +134,8 @@ def infobox_projection(
         "display_hash": display_hash(display),
         "category": category,
         "identity": _identity(identity or {}),
-        "sources": deepcopy(sources or []),
-        "skus": deepcopy(skus or []),
+        "sources": fact(sources or []),
+        "skus": fact(skus or []),
         "revisions": deepcopy(revisions or []),
         "fields": facts(fields, "fields"),
         "configurations": [
@@ -156,7 +157,7 @@ def infobox_projection(
             for hardware_revision, shown in displays
         ]
     if source_conflicts:
-        data["source_conflicts"] = deepcopy(source_conflicts)
+        data["source_conflicts"] = fact(source_conflicts)
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     text = text.replace("<", "\\u003c").replace(">", "\\u003e").replace("|", "\\u007c")
     return "<nowiki>" + text + "</nowiki>"

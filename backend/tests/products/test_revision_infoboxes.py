@@ -2220,7 +2220,6 @@ def test_a_ram_page_of_sku_rows_alone_links_to_its_own_record(wiki):
     assert round_trip_codes(text, record) == []
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_every_validated_row_form_reads_back_certified(wiki):
     states = infobox("Rev. A", **{"PCIe 슬롯": "해당 없음"}) + infobox(
         "Rev. B", **{"PCIe 슬롯": "해당 없음"}
@@ -2374,7 +2373,6 @@ def test_a_record_whose_labels_one_page_cannot_tell_apart_is_refused(capsys, tmp
     assert json.loads(capsys.readouterr().out)["ok"] is False
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_projection_bytes_never_depend_on_the_key_order_of_a_source_or_sku():
     record = ram_revisions()
     reordered = deepcopy(record)
@@ -2387,7 +2385,6 @@ def test_projection_bytes_never_depend_on_the_key_order_of_a_source_or_sku():
     )
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_an_older_single_infobox_keeps_its_revision_facts_as_written(wiki):
     def bare(data):
         data["revisions"][0]["fields"]["pcie_slots"] = {"value": 2, "source_ids": ["u1"]}

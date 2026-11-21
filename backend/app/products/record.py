@@ -376,6 +376,8 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
     }.items():
         record.setdefault(key, default)
     record.setdefault("schema_version", PRODUCT_SCHEMA_VERSION)
+    # An older page with one infobox checks its revisions on a copy and keeps them as written.
+    written = None if revision_infoboxes else deepcopy(record["revisions"])
     # Compact text lists share the enclosing fact's explicit source_ids. Do not
     # infer provenance from unrelated sources or weaken major-fact validation.
     for values, specs in [
@@ -412,6 +414,10 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
                 if previous not in alternatives:
                     alternatives.append(deepcopy(previous))
             optional_conflicts.add(index)
+            if written is not None and (
+                kept := _optional_conflict_target({**record, "revisions": written}, conflict)
+            ):
+                kept[0].pop(kept[1], None)
     configs = record["configurations"]
 
     # Canonicalize default units for all supported inputs before checking derivations.
@@ -578,6 +584,8 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
                 record["revisions"], revision_scopes, strict=True
             )
         ]
+    if written is not None:
+        record["revisions"] = written
     if not errors:
         from app.products.projection import PARAMETER, infobox_projection
 

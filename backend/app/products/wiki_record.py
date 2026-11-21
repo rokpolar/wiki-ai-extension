@@ -370,16 +370,31 @@ def _read_revision_box(category, box, hardware_revision, stored, generated, entr
         read_params = set(params)
         fields, configs, skus = {}, [], []
     else:
-        changed = {p for p in displayed if _readable(params.get(p)) != _readable(generated.get(p))}
-        if load_sku_rows(params.get(SKU_PARAM)) != load_sku_rows(generated.get(SKU_PARAM)):
-            changed.add(SKU_PARAM)
-        read_params = changed
-        affected = _affected_paths(category, targets, changed)
         own = next(
             r
             for r in stored["revisions"]
             if revision_key(stored_hardware_revision(r)) == revision_key(hardware_revision)
         )
+        view = {"fields." + key for key in {**stored["fields"], **own.get("fields", {})}} | {
+            "configurations[]." + key
+            for config in [*stored["configurations"], *own.get("configurations", [])]
+            for key in config
+        }
+
+        def differs(param):
+            # A row the stored facts would show and the infobox leaves out was cleared; one
+            # the infobox leaves out that no stored fact backs (용량 the SKUs imply) was not.
+            if _readable(params.get(param)) == _readable(generated.get(param)):
+                return False
+            return bool(params.get(param)) or bool(
+                _affected_paths(category, targets, {param}) & view
+            )
+
+        changed = {p for p in displayed if differs(p)}
+        if load_sku_rows(params.get(SKU_PARAM)) != load_sku_rows(generated.get(SKU_PARAM)):
+            changed.add(SKU_PARAM)
+        read_params = changed
+        affected = _affected_paths(category, targets, changed)
         fields = {
             key: deepcopy(fact)
             for key, fact in {**stored["fields"], **own.get("fields", {})}.items()

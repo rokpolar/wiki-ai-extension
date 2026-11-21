@@ -25,7 +25,12 @@ from app.policy.validate import removed_sections, validate_draft
 from app.products import page_identity
 from app.products.dimensions import axis_problem
 from app.products.format_contract import lay_out, plain_markup, rewrite_normalizable
-from app.products.infobox import NON_SPEC_PARAMS, category_for_template, research_targets
+from app.products.infobox import (
+    NON_SPEC_PARAMS,
+    category_for_template,
+    research_targets,
+    template_params,
+)
 from app.products.linking import current_infobox
 from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.normalize import canonical_product_id, identity_key
@@ -421,7 +426,7 @@ def _reach(source, boxes):
         for target in targets
         if target.startswith("infobox:") and "@" in target
     }
-    if targets and len(scoped) == len(targets):
+    if targets and all(t.startswith("infobox:") and "@" in t for t in targets):
         return [box for box in boxes if revision_key(box[0]) in scoped]
     applies = (source.get("applies_to") or {}).get("hardware_revision")
     if not targets and applies:
@@ -462,6 +467,14 @@ def _public_sources(record, params, retained_ids=(), boxes=None):
             for key, value in source["applies_to"].items()
             if key in {"model", "hardware_revision", "variant"}
         }
+        reach = _reach(source, boxes) if boxes is not None else None
+        if reach is not None and len(reach) == 1 < len(boxes):
+            # Targets that reach one revision's infobox only make it that revision's source,
+            # which is how the page keeps it once the targets are no longer published.
+            entry["applies_to"].setdefault("hardware_revision", None)
+            entry["applies_to"]["hardware_revision"] = (
+                entry["applies_to"]["hardware_revision"] or reach[0][1]
+            )
         entry["locator"] = (
             "사용자 제공 자료" if source["kind"] == "user_provided" else source["locator"]
         )
@@ -1304,18 +1317,18 @@ def _keep_unchanged(category, params, old_params, fields, configs, known_fields,
         {key: fact for key, fact in known_fields.items() if "fields." + key in paths},
     )
     stored = {(c["name"], c.get("condition", "")): c for c in known_configs}
+    shown = _row_paths(category, set(template_params(category)))
     for scope, config in configs.items():
-        old = stored.get(scope)
-        facts = [key for key in config if key not in {"name", "condition"}]
-        if (
-            old
-            and set(old) == set(config)
-            and all(
-                "configurations[]." + key in paths and _states_same(old[key], config[key])
-                for key in facts
-            )
-        ):
-            configs[scope] = deepcopy(old)
+        old = stored.get(scope) or {}
+        for key in [k for k in config if k not in {"name", "condition"}]:
+            # Each value of a configuration stands alone: an unchanged one keeps its sources.
+            if key in old and "configurations[]." + key in paths:
+                if _states_same(old[key], config[key]):
+                    config[key] = deepcopy(old[key])
+        for key, fact in old.items():
+            # What no row can show stays with the configuration it belongs to.
+            if key not in {"name", "condition"} and "configurations[]." + key not in shown:
+                config.setdefault(key, deepcopy(fact))
     return fields
 
 
@@ -1327,6 +1340,8 @@ def _with_new_sources(fields, parsed, sources):
         if any(target.startswith("infobox:") for target in source.get("targets", []))
     }
     for key, fact in parsed.items():
+        if key in {"name", "condition"} or not isinstance(fact, dict):
+            continue
         current = fields.get(key)
         if not isinstance(current, dict) or current is fact:
             continue
@@ -1335,6 +1350,19 @@ def _with_new_sources(fields, parsed, sources):
         if added:
             fields[key] = {**current, "source_ids": [*ids, *added]}
     return fields
+
+
+def _keep_skus(parsed, stored):
+    """SKU rows an edit left as they were keep the sources and revision the page stores."""
+
+    def bare(row):
+        return {k: v for k, v in row.items() if k not in {"source_ids", "hardware_revision"}}
+
+    kept = []
+    for row in parsed:
+        match = next((s for s in stored if bare(s) == bare(row)), None)
+        kept.append(deepcopy(match) if match is not None else row)
+    return kept
 
 
 def _sku_revision_errors(skus, key):
@@ -1450,6 +1478,7 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
             box_warnings,
         )
         parsed = dict(fields)
+        parsed_configs = {scope: dict(config) for scope, config in configs.items()}
         if position == 0:
             normalized_conflicts = box_conflicts
         else:
@@ -1479,6 +1508,12 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, old_pa
                 category, params, old.params, fields, configs, known_fields, known_configs
             )
         fields = _with_new_sources(fields, parsed, own_sources)
+        for scope, config in configs.items():
+            if scope in parsed_configs:
+                configs[scope] = _with_new_sources(config, parsed_configs[scope], own_sources)
+        if compared and old is not None and old.params.get(SKU_PARAM) == params.get(SKU_PARAM):
+            skus = _keep_skus(skus, revision_skus(baseline.get("skus", []), hardware[position]))
+            skus_per_box[-1] = skus
         if baseline:
             known_fields, known_configs = _box_view(deepcopy(baseline), key)
             _inherit_hidden(

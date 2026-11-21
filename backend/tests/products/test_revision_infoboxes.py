@@ -447,7 +447,7 @@ DOCUMENT = {
 }
 
 
-def user_source(source_id, *targets, revision=None):
+def user_source(source_id, *targets, revision=None, model=CASE["model"]):
     found = {
         "source_id": source_id,
         "kind": "user_provided",
@@ -455,7 +455,7 @@ def user_source(source_id, *targets, revision=None):
         "targets": list(targets),
     }
     if revision:
-        found["applies_to"] = {"model": CASE["model"], "hardware_revision": revision}
+        found["applies_to"] = {"model": model, "hardware_revision": revision}
     return found
 
 
@@ -649,8 +649,8 @@ def test_sku_rows_that_only_some_infobox_shows_belong_to_its_revision(wiki):
     ]
 
 
-def snapshot_of(text, revision=42):
-    return PageSnapshot(TITLE, True, revision, "t", text, "https://wiki.test/page")
+def snapshot_of(text, revision=42, title=TITLE):
+    return PageSnapshot(title, True, revision, "t", text, "https://wiki.test/page")
 
 
 def published(wiki, text=None, sources=None):
@@ -1779,7 +1779,11 @@ def test_a_label_in_any_script_names_its_own_revision(wiki):
     assert revision_id("case:example:model", "初期") != revision_id("case:example:model", "改良")
     # A label with nothing to compare by is no label.
     assert BoxProblem.LABEL_REQUIRED in page_boxes(box(label="Rev. A") + box(label="-")).problems
-    text = infobox("初期", **{"PCIe 슬롯": "2 슬롯"}) + infobox("改良", **{"PCIe 슬롯": "3 슬롯"}) + BODY
+    text = (
+        infobox("初期", **{"PCIe 슬롯": "2 슬롯"})
+        + infobox("改良", **{"PCIe 슬롯": "3 슬롯"})
+        + BODY
+    )
     checked = check(wiki, text)
     assert checked["ready"], checked["errors"] + checked["questions"]
     ids = [i["revision_id"] for i in observe(checked["wikitext"])["infoboxes"]]
@@ -1789,7 +1793,9 @@ def test_a_label_in_any_script_names_its_own_revision(wiki):
 def test_a_revision_is_matched_only_under_the_model_its_infoboxes_name(wiki):
     other = revision_text().replace(f"|이름={TITLE}", "|이름=Example Other Case")
     page = {"page_title": TITLE, "wikitext": other}
-    named = score_candidate(page, product_name="Example Example Case Rev. B", manufacturer="Example")
+    named = score_candidate(
+        page, product_name="Example Example Case Rev. B", manufacturer="Example"
+    )
     assert named is None or (not named["exact"] and named.get("matched_revision") is None)
     model = score_candidate(page, product_name="Example Other Case Rev. B", manufacturer="Example")
     assert model["matched_revision"]["revision_id"] == "case:example:othercase@b"
@@ -1819,3 +1825,93 @@ def test_a_row_of_several_specs_counts_only_for_those_it_states():
 
     assert "코어/스레드" not in gaps("8 코어 / 16 스레드")
     assert "코어/스레드" in gaps("8 코어")
+
+
+# ─── validation: what an edit keeps of each unchanged row ─────────────────
+
+
+def gpu_page(a="기본: 길이 330 mm", b="기본: 길이 300 mm", cpu="기본: 최대 70 mm"):
+    return (
+        infobox("Rev. A", **{"CPU 높이": cpu, "GPU 크기": a})
+        + infobox("Rev. B", **{"CPU 높이": "기본: 최대 70 mm", "GPU 크기": b})
+        + BODY
+    )
+
+
+def configuration(checked, index, key):
+    revision = projection_of(checked)["revisions"][index]
+    return next(c[key] for c in revision["configurations"] if key in c)
+
+
+def test_an_unchanged_configuration_value_keeps_its_source_when_another_value_changes(wiki):
+    sources = [DOCUMENT, user_source("g1", "infobox:GPU 크기@Rev. A", revision="Rev. A")]
+    existing = published(wiki, gpu_page(), sources)
+    edited = check(wiki, existing.replace("최대 70 mm", "최대 75 mm", 1))
+    assert edited["ready"], edited["errors"] + edited["questions"]
+    assert "g1" in configuration(edited, 0, "gpu_max_length")["source_ids"]
+    assert configuration(edited, 0, "cpu_cooler_max_height")["value"] == 75
+
+
+def test_a_new_source_for_one_revisions_configuration_row_is_kept(wiki):
+    existing = published(wiki, gpu_page(b="기본: 길이 330 mm"))
+    assert any("gpu_max_length" in c["fields"] for c in _projection(existing)["configurations"])
+    sources = [*USER_DATA, user_source("n1", "infobox:GPU 크기@Rev. A", revision="Rev. A")]
+    checked = check(wiki, existing, sources)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    assert "n1" in configuration(checked, 0, "gpu_max_length")["source_ids"]
+    assert all(
+        "gpu_max_length" not in c["fields"] for c in projection_of(checked)["configurations"]
+    )
+
+
+def test_an_sku_row_sourced_for_each_revision_stays_with_each_revision(wiki):
+    ram = {"category": "ram", "manufacturer": "Example", "model": "Example RAM"}
+    kit = json.dumps([{"sku": "EX-16", "capacity_gb": 16}], separators=(",", ":"))
+
+    def ram_box(label):
+        return (
+            f"{{{{DRAM\n|이름=Example Example RAM\n|버전={label}\n|제조사=Example\n"
+            f"|SKU 사양={kit}\n}}}}\n"
+        )
+
+    sources = [
+        DOCUMENT,
+        user_source("ka", "infobox:SKU 사양@Rev. A", revision="Rev. A", model=ram["model"]),
+        user_source("kb", "infobox:SKU 사양@Rev. B", revision="Rev. B", model=ram["model"]),
+    ]
+    title = "Example Example RAM"
+    first = check(
+        wiki, ram_box("Rev. A") + ram_box("Rev. B") + BODY, sources, title=title, product=ram
+    )
+    assert first["ready"], first["errors"] + first["questions"]
+    wiki.pages[title] = snapshot_of(first["wikitext"], title=title)
+    assert read(snapshot_of(first["wikitext"], title=title), {"category": "ram"})[
+        "projection_valid"
+    ]
+    edited = check(wiki, first["wikitext"].replace("소형", "작은"), title=title, product=ram)
+    assert edited["ready"], edited["errors"] + edited["questions"]
+    assert sorted(
+        (s["hardware_revision"], s["source_ids"][-1]) for s in projection_of(edited)["skus"]
+    ) == [
+        ("A", "ka"),
+        ("B", "kb"),
+    ]
+
+
+def test_a_source_for_several_rows_of_one_revision_shows_only_that_revisions_rows(wiki):
+    two = user_source("a2", "infobox:부피@Rev. A", "infobox:PCIe 슬롯@Rev. A", revision="Rev. A")
+    checked = check(wiki, revision_text(), [DOCUMENT, two])
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    evidence = {s["source_id"]: s["evidence"] for s in projection_of(checked)["sources"]}
+    assert "@Rev. A" in evidence["a2"] and "@Rev. B" not in evidence["a2"]
+
+
+def test_a_source_that_reached_one_revision_keeps_reaching_only_it(wiki):
+    only_a = user_source("a1", "infobox:PCIe 슬롯@Rev. A")
+    existing = published(wiki, sources=[DOCUMENT, only_a])
+    published_a1 = next(s for s in _projection(existing)["sources"] if s["source_id"] == "a1")
+    assert published_a1["applies_to"]["hardware_revision"] == "A"
+    edited = check(wiki, existing.replace("소형 케이스이다.", "작은 케이스이다."))
+    assert edited["ready"], edited["errors"] + edited["questions"]
+    evidence = {s["source_id"]: s["evidence"] for s in projection_of(edited)["sources"]}
+    assert "@Rev. B" not in evidence["a1"]

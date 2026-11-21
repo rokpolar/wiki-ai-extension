@@ -22,16 +22,24 @@ class RevisionConflict(RuntimeError):
 
 def _with_format(wikitext: str, changes: list[dict]) -> str:
     code = mwparserfromhell.parse(wikitext or "")
-    chosen = None
-    for template in code.filter_templates(recursive=False):
-        if category_for_template(str(template.name)):
-            chosen = template
-            break
-    if chosen is None:
+    boxes = [
+        t for t in code.filter_templates(recursive=False) if category_for_template(str(t.name))
+    ]
+    if not boxes:
         return wikitext
     for change in changes:
-        if change["status"] == "format_only" and chosen.has(change["param"]):
-            chosen.get(change["param"]).value = change["after"]
+        if change["status"] != "format_only":
+            continue
+        # Rows of a page with one infobox per hardware revision are named <칸>@<버전>.
+        param, at, label = change["param"].partition("@")
+        target = boxes[0]
+        if at:
+            target = next(
+                (b for b in boxes if b.has("버전") and str(b.get("버전").value).strip() == label),
+                None,
+            )
+        if target is not None and target.has(param):
+            target.get(param).value = change["after"]
     return str(code)
 
 

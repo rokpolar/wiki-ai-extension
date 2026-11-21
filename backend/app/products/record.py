@@ -96,7 +96,7 @@ def _scopes(record: dict) -> list[tuple[dict, list]]:
     """
     return [
         (record["fields"], record["configurations"]),
-        *[(r["fields"], r["configurations"]) for r in record["revisions"]],
+        *[(r.get("fields", {}), r.get("configurations", [])) for r in record["revisions"]],
     ]
 
 
@@ -227,7 +227,7 @@ def _revision_errors(record: dict) -> list[dict]:
                 field=name,
                 path=f"{path}.fields.{name}",
             )
-            for name in revision["fields"]
+            for name in revision.get("fields", {})
             if name in record["fields"]
         )
         errors.extend(
@@ -237,7 +237,7 @@ def _revision_errors(record: dict) -> list[dict]:
                 field=config["name"],
                 path=f"{path}.configurations[{position}]",
             )
-            for position, config in enumerate(revision["configurations"])
+            for position, config in enumerate(revision.get("configurations", []))
             if (config["name"], config.get("condition", "")) in common_configs
         )
     errors.extend(
@@ -316,9 +316,6 @@ def normalize_record(record: dict) -> dict:
         "source_conflicts": [],
     }.items():
         record.setdefault(key, default)
-    for revision in record["revisions"]:
-        revision.setdefault("fields", {})
-        revision.setdefault("configurations", [])
     record.setdefault("schema_version", PRODUCT_SCHEMA_VERSION)
     # Compact text lists share the enclosing fact's explicit source_ids. Do not
     # infer provenance from unrelated sources or weaken major-fact validation.
@@ -389,10 +386,10 @@ def normalize_record(record: dict) -> dict:
     for index, revision in enumerate(record["revisions"]):
         unsupported += sorted(
             f"revisions[{index}].fields.{key}"
-            for key in revision["fields"]
+            for key in revision.get("fields", {})
             if key not in schema["fields"]
         )
-        for position, config in enumerate(revision["configurations"]):
+        for position, config in enumerate(revision.get("configurations", [])):
             unsupported += [
                 f"revisions[{index}].configurations[{position}].{key}"
                 for key in config
@@ -464,8 +461,8 @@ def normalize_record(record: dict) -> dict:
             **record,
             "hardware_revision": revision["hardware_revision"],
             "variant": None,
-            "fields": revision["fields"],
-            "configurations": revision["configurations"],
+            "fields": revision.get("fields", {}),
+            "configurations": revision.get("configurations", []),
             "revisions": [],
             "source_conflicts": [],
             "skus": [],

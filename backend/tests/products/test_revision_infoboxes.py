@@ -30,7 +30,7 @@ from app.products.revision_boxes import (
 from app.products.wiki_record import embedded_product_id, read
 from app.wikitext.wikitext import generate_wikitext
 from tests.support.draft_publication import PRINCIPAL
-from tests.support.web_documents import _projection, validate
+from tests.support.web_documents import _projection, submit, validate
 
 
 def box(name="Example Case", label="", maker="Example", extra=""):
@@ -161,8 +161,13 @@ def two_revisions():
     }
     record["sources"] = [source("s0"), source("a", "Rev. A"), source("b", "Rev. B")]
     record["revisions"] = [
-        {"name": "Rev. A", "hardware_revision": "Rev. A", "fields": {"pcie_slots": slots(2, "a")}},
-        {"name": "Rev. B", "hardware_revision": "Rev. B", "fields": {"pcie_slots": slots(3, "b")}},
+        {
+            "name": label,
+            "hardware_revision": label,
+            "fields": {"pcie_slots": slots(count, source_id)},
+            "configurations": [],
+        }
+        for label, count, source_id in (("Rev. A", 2, "a"), ("Rev. B", 3, "b"))
     ]
     return record
 
@@ -583,6 +588,31 @@ def test_a_page_without_a_projection_is_read_from_its_rows_per_revision(wiki):
     assert [r["hardware_revision"] for r in record["revisions"]] == ["A", "B"]
     assert [r["fields"]["pcie_slots"]["value"] for r in record["revisions"]] == [2, 3]
     assert embedded_product_id(revision_text()) is None
+
+
+def test_a_revision_page_publishes_and_reads_back_whole(wiki):
+    prepared = pipeline.prepare(PRINCIPAL, {}, TITLE, "publish-run", "publish", product=CASE)
+    checked = validate(prepared, revision_text())
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    posted = submit(prepared, checked, revision_text())
+    assert posted["published"], posted
+    stored = wiki.snapshot(TITLE)
+    assert stored.wikitext == checked["wikitext"]
+    observed = read(stored, {"category": "case"})
+    assert observed["projection_valid"] and len(observed["infoboxes"]) == 2
+
+
+def test_the_format_migration_fixes_the_infobox_it_names(wiki):
+    from app.cli.infobox_format import migration_plan
+
+    text = revision_text().replace(
+        "|부피=9.95 L\n|PCIe 슬롯=3 슬롯", "|부피=9.95L\n|PCIe 슬롯=3 슬롯"
+    )
+    assert text != revision_text()
+    (plan,) = migration_plan([{"title": TITLE, "wikitext": text, "revision_id": 1}], {TITLE: 1})
+    assert [c["param"] for c in plan["changes"] if c["status"] == "format_only"] == ["부피@Rev. B"]
+    boxes = page_boxes(plan["new_wikitext"]).boxes
+    assert [b.params["부피"] for b in boxes] == ["9.95 L", "9.95 L"]
 
 
 def test_get_wiki_page_reads_every_revision_infobox(wiki, monkeypatch):

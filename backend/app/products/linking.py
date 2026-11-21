@@ -99,6 +99,7 @@ _PAGE_PROBLEMS = {
     BoxProblem.LABEL_REQUIRED: "인포박스가 둘 이상이면 모두 `버전`이 있어야 합니다.",
     BoxProblem.DUPLICATE: "같은 `버전`의 인포박스가 둘 이상입니다.",
     BoxProblem.PROJECTION_OUTSIDE_FIRST: "정규화 사양은 첫 인포박스에만 둡니다.",
+    BoxProblem.REPEATED_PARAMETER: "한 인포박스에 같은 칸이 둘 이상입니다. 하나만 두세요.",
 }
 # Parameters the server generates or the image workflow owns; they never carry a spec.
 _GENERATED = {"이름", REVISION_PARAM, "제조사", "사진", PARAMETER, "문서 상태"}

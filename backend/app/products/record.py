@@ -24,10 +24,10 @@ from app.products.infobox import conditional_infobox_fields, rendered_infobox
 from app.products.infobox import template_params as _template_params
 from app.products.revision_boxes import (
     REVISION_PARAM,
+    name_key,
     revision_key,
     revision_skus,
     stored_hardware_revision,
-    text_key,
 )
 from app.products.schema import CATEGORIES, IDENTITY
 from app.products.values import ValueProblem, number_text, render, wiki_safe
@@ -217,8 +217,9 @@ def _revision_errors(record: dict) -> list[dict]:
     names, scopes = set(), set()
     for index, revision in enumerate(record["revisions"]):
         scope = _revision_scope(revision)
-        name = text_key(revision["name"].strip())
-        key = (text_key(scope["hardware_revision"] or ""), text_key(scope["variant"] or ""))
+        # One key for names everywhere: a page could not tell Rev. A and A apart either.
+        name = revision_key(revision["name"])
+        key = (revision_key(scope["hardware_revision"] or ""), name_key(scope["variant"] or ""))
         if name in names or key in scopes:
             errors.append(
                 _issue(

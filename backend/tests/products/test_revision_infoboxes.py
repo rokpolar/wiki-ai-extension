@@ -6,6 +6,7 @@ from copy import deepcopy
 from itertools import count
 
 import mwparserfromhell
+import pytest
 
 from app.audit.checks import CHECKS, NotApplicable, NotChecked, inspect
 from app.core.hashing import spaced_digest
@@ -1915,3 +1916,487 @@ def test_a_source_that_reached_one_revision_keeps_reaching_only_it(wiki):
     assert edited["ready"], edited["errors"] + edited["questions"]
     evidence = {s["source_id"]: s["evidence"] for s in projection_of(edited)["sources"]}
     assert "@Rev. B" not in evidence["a1"]
+
+
+# ─── one reconciliation: adding, removing or moving an infobox ─────────────
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_revision_added_later_states_only_what_its_infobox_shows(wiki):
+    existing = published(wiki)
+    grown = existing.replace(BODY, infobox("Rev. C", **{"PCIe 슬롯": "4 슬롯"}) + BODY)
+    checked = check(wiki, grown)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    data = projection_of(checked)
+    assert "volume" not in data["fields"]
+    a, b, c = data["revisions"]
+    assert a["fields"]["volume"]["value"] == b["fields"]["volume"]["value"] == 9.95
+    assert "volume" not in c["fields"] and c["fields"]["pcie_slots"]["value"] == 4
+    assert observe(checked["wikitext"])["projection_valid"]
+
+
+def draft_of(wiki, monkeypatch, text, sources):
+    """A private draft of a validated revision page, as the web editor saves it."""
+    from app.drafts import saving
+    from app.drafts import service as draft_service
+
+    for module in (draft_service, saving):
+        monkeypatch.setattr(module, "get_page_snapshot", lambda title, **kw: wiki.snapshot(title))
+    prepared = pipeline.prepare(PRINCIPAL, {}, TITLE, "web-draft", "draft", product=CASE)
+    checked = validate(prepared, text, sources=sources)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    return checked["wikitext"], submit(prepared, checked, text, sources=sources)
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_web_edit_to_one_revision_keeps_the_evidence_of_every_other_row(wiki, monkeypatch):
+    from app.drafts import review as draft_review
+    from app.storage import draft_rows
+
+    text, saved = draft_of(wiki, monkeypatch, revision_text(), scoped_sources())
+    edited = text.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯")
+    child = draft_review.save_edit(
+        PRINCIPAL, saved["draft_id"], saved["content_hash"], edited, {}, "pcie"
+    )
+    observed = observe(draft_rows.get_draft(child["draft_id"], "alice")["wikitext"])
+    a, b = observed["record"]["revisions"]
+    assert "volume" not in observed["record"]["fields"]
+    assert a["fields"]["volume"]["source_ids"] == ["u0", "va"]
+    assert b["fields"]["volume"]["source_ids"] == ["u0", "vb"]
+    assert b["fields"]["pcie_slots"]["value"] == 4
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_web_edit_may_not_drop_a_revision_unless_it_replaces_the_page(wiki, monkeypatch):
+    from app.drafts import review as draft_review
+
+    text, saved = draft_of(wiki, monkeypatch, revision_text(), scoped_sources())
+    wiki.pages[TITLE] = snapshot_of(text)
+    second = page_boxes(text).boxes[1].node
+    child = draft_review.save_edit(
+        PRINCIPAL, saved["draft_id"], saved["content_hash"], text.replace(str(second), ""), {}, "d"
+    )
+    assert not child["validation"]["ok"]
+    assert "revision_infobox_removed" in [e["code"] for e in child["validation"]["errors"]]
+
+
+def relabeled_page(wiki):
+    """Rev. A and a box labeled Refresh that the wiki binds to hardware revision B, each
+    volume with its own source.
+    """
+    text = (
+        infobox("Rev. A", 부피="9.95 L", **{"PCIe 슬롯": "2 슬롯"})
+        + infobox("Refresh", 부피="9.95 L", **{"PCIe 슬롯": "3 슬롯"})
+        + BODY
+    )
+    sources = [
+        DOCUMENT,
+        user_source("va", "infobox:부피@Rev. A", revision="Rev. A"),
+        user_source("vb", "infobox:부피@Refresh", revision="Refresh"),
+    ]
+    existing = published(wiki, text, sources)
+
+    def bind_b(data):
+        for item in (data["revisions"][1], data["infoboxes"][1]):
+            item["hardware_revision"] = "B"
+        for source in data["sources"]:
+            if source["applies_to"].get("hardware_revision") == "Refresh":
+                source["applies_to"]["hardware_revision"] = "B"
+
+    existing = with_projection(existing, bind_b)
+    assert observe(existing)["projection_valid"]
+    return existing
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_appending_an_infobox_on_the_wiki_keeps_every_other_infoboxs_binding(wiki):
+    existing = relabeled_page(wiki)
+    grown = existing.replace(BODY, infobox("Rev. C", 부피="9.95 L") + BODY)
+    observed = observe(grown)
+    assert [i["revision_id"] for i in observed["infoboxes"]] == [
+        "case:example:examplecase@a",
+        "case:example:examplecase@b",
+        "case:example:examplecase@c",
+    ]
+    # Volumes each sourced for their own revision stay apart from the new one's.
+    assert "volume" not in observed["record"]["fields"]
+    a, b, c = observed["record"]["revisions"]
+    assert a["fields"]["volume"]["source_ids"] == ["u0", "va"]
+    assert b["fields"]["volume"]["source_ids"] == ["u0", "vb"]
+    assert c["fields"]["volume"]["value"] == 9.95 and c["fields"]["volume"]["source_ids"] == []
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_prose_edit_never_widens_a_sources_published_evidence(wiki):
+    ab = user_source("ab", "infobox:PCIe 슬롯@Rev. A", "infobox:PCIe 슬롯@Rev. B")
+    text = revision_text().replace(BODY, infobox("Rev. C", **{"PCIe 슬롯": "4 슬롯"}) + BODY)
+    existing = published(wiki, text, [DOCUMENT, ab])
+    edited = check(wiki, existing.replace("소형 케이스이다.", "작은 케이스이다."))
+    assert edited["ready"], edited["errors"] + edited["questions"]
+    evidence = {s["source_id"]: s["evidence"] for s in projection_of(edited)["sources"]}
+    assert "PCIe 슬롯@Rev. A" in evidence["ab"] and "PCIe 슬롯@Rev. B" in evidence["ab"]
+    assert "@Rev. C" not in evidence["ab"]
+    # A source for the only revision a page had does not reach one added later.
+    alone = infobox("Rev. A", **{"PCIe 슬롯": "2 슬롯"}) + BODY
+    a1 = user_source("a1", "infobox:PCIe 슬롯@Rev. A", revision="Rev. A")
+    existing = published(wiki, alone, [DOCUMENT, a1])
+    grown = check(wiki, existing.replace(BODY, infobox("Rev. B", **{"PCIe 슬롯": "2 슬롯"}) + BODY))
+    assert grown["ready"], grown["errors"] + grown["questions"]
+    evidence = {s["source_id"]: s["evidence"] for s in projection_of(grown)["sources"]}
+    assert "@Rev. B" not in evidence["a1"]
+
+
+def disputed(wiki, water_b):
+    text = (
+        infobox("Rev. A", 부피="9.95 L", 수냉="240 mm")
+        + infobox("Rev. B", 부피="9.95 L", 수냉=water_b)
+        + BODY
+    )
+    prepared = pipeline.prepare(PRINCIPAL, {}, TITLE, f"dispute-{water_b}", "publish", product=CASE)
+    conflict = {
+        "field": "revisions[1].fields.radiator_support",
+        "source_ids": ["u0"],
+        "details": "수냉 지원이 자료마다 다름",
+        "severity": "optional",
+    }
+    return validate(prepared, text, sources=[DOCUMENT], conflicts=[conflict])
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_disputed_revision_fact_is_never_common(wiki):
+    for water_b in ("240 mm", "120 mm"):
+        checked = disputed(wiki, water_b)
+        assert checked["ready"], checked["errors"] + checked["questions"]
+        data = projection_of(checked)
+        assert "radiator_support" not in data["fields"]
+        a, b = data["revisions"]
+        assert a["fields"]["radiator_support"]["value"] == "240 mm"
+        assert "radiator_support" not in b["fields"]
+        assert "수냉" not in page_boxes(checked["wikitext"]).boxes[1].params
+        observed = observe(checked["wikitext"])
+        assert observed["projection_valid"], observed["changed_infobox_fields"]
+        assert "radiator_support" not in observed["common_view"]["fields"]
+
+
+def ram_page(wiki, rows_a, rows_b, sources=None):
+    ram = {"category": "ram", "manufacturer": "Example", "model": "Example RAM"}
+    title = "Example Example RAM"
+    checked = check(
+        wiki,
+        dram_box("Rev. A", rows_a) + dram_box("Rev. B", rows_b) + BODY,
+        sources,
+        title=title,
+        product=ram,
+    )
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    wiki.pages[title] = snapshot_of(checked["wikitext"], title=title)
+    return checked["wikitext"], lambda text, sources=None: check(
+        wiki, text, sources, title=title, product=ram
+    )
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_cleared_sku_row_takes_its_skus_with_it(wiki):
+    kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
+    text, again = ram_page(wiki, [kit16], [kit32])
+    cleared = mwparserfromhell.parse(text)
+    cleared.filter_templates(recursive=False)[1].remove("SKU 사양")
+    checked = again(str(cleared))
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    assert [(s["sku"], s.get("hardware_revision")) for s in projection_of(checked)["skus"]] == [
+        ("EX-16", "A")
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_new_source_reaches_an_unchanged_sku_row(wiki):
+    kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
+    text, again = ram_page(wiki, [kit16], [kit32])
+    new = user_source("kb", "infobox:SKU 사양@Rev. B", revision="Rev. B", model="Example RAM")
+    checked = again(text, [*USER_DATA, new])
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    skus = {s["sku"]: s for s in projection_of(checked)["skus"]}
+    assert "kb" in skus["EX-32"]["source_ids"] and "kb" not in skus["EX-16"]["source_ids"]
+    assert "kb" in {s["source_id"] for s in projection_of(checked)["sources"]}
+
+
+def three_revisions(wiki):
+    """Rev. A, B and C, each with its own size and volume; Rev. B's release date is
+    disputed and Rev. C's volume is computed from its own size.
+    """
+    sizes = (
+        "100 × 200 × 300 mm (W×D×H)",
+        "100 × 200 × 330 mm (W×D×H)",
+        "100 × 200 × 360 mm (W×D×H)",
+    )
+    text = "".join(
+        infobox(label, 사이즈=size, 부피=volume)
+        for label, size, volume in zip(
+            ("Rev. A", "Rev. B", "Rev. C"), sizes, ("6 L", "6.6 L", "7.2 L"), strict=True
+        )
+    )
+    existing = published(wiki, text + BODY)
+
+    def mark(data):
+        data["revisions"][2]["fields"]["volume"]["value_origin"] = "calculated"
+        data["revisions"][2]["fields"]["volume"]["derivation"] = {
+            "operation": "box_volume",
+            "inputs": ["/revisions/2/fields/dimensions"],
+        }
+        data.setdefault("source_conflicts", []).append(
+            {
+                "field": "revisions[1].fields.release_date",
+                "source_ids": ["u1"],
+                "details": "출시일이 자료마다 다름",
+                "severity": "optional",
+            }
+        )
+
+    existing = with_projection(existing, mark)
+    assert observe(existing)["projection_valid"], observe(existing)
+    return existing
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_reordering_infoboxes_on_the_wiki_keeps_what_each_revision_stores_with_it(wiki):
+    existing = three_revisions(wiki)
+    a, b, c = (str(box.node) for box in page_boxes(existing).boxes)
+    reordered = existing.replace(b, "\x00").replace(c, b).replace("\x00", c)
+    observed = observe(reordered)
+    record = observed["record"]
+    assert [r["name"] for r in record["revisions"]] == ["Rev. A", "Rev. C", "Rev. B"]
+    assert [x["field"] for x in record["source_conflicts"]] == ["revisions[2].fields.release_date"]
+    assert record["revisions"][1]["fields"]["volume"]["derivation"]["inputs"] == [
+        "/revisions/1/fields/dimensions"
+    ]
+    # Validation keeps them with their revisions too.
+    checked = check(wiki, reordered)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    data = projection_of(checked)
+    assert [x["field"] for x in data["source_conflicts"]] == ["revisions[2].fields.release_date"]
+    assert data["revisions"][1]["fields"]["volume"]["derivation"]["inputs"] == [
+        "/revisions/1/fields/dimensions"
+    ]
+
+
+# ─── what validation writes, reading certifies and linking accepts ──────────
+
+
+def round_trip_codes(text, record):
+    normalized = normalize_record(record, revision_infoboxes=True)
+    assert normalized["ok"], normalized["errors"]
+    return [
+        p["code"]
+        for p in revision_document_errors(text, normalized["normalized_record"], normalized)
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_cited_row_reads_back_with_its_source_and_links_to_its_own_record(wiki):
+    for volume in ('9.95L<ref name="u0">자료</ref>', '9.95 L<ref name="u0">자료</ref>'):
+        text = (
+            infobox("Rev. A", 부피=volume, 수냉='240 mm<ref name="u0">자료</ref>')
+            + infobox("Rev. B", 부피="9 L", 수냉="120 mm")
+            + BODY
+        )
+        checked = check(wiki, text, [DOCUMENT])
+        assert checked["ready"], checked["errors"] + checked["questions"]
+        observed = observe(checked["wikitext"])
+        assert observed["projection_valid"], observed["changed_infobox_fields"]
+        a = observed["record"]["revisions"][0]["fields"]
+        assert a["volume"]["source_ids"] == ["u0"] and a["radiator_support"]["source_ids"] == ["u0"]
+        assert round_trip_codes(checked["wikitext"], observed_record(checked["wikitext"])) == []
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_ram_page_of_sku_rows_alone_links_to_its_own_record(wiki):
+    kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
+    text, _ = ram_page(wiki, [kit16], [kit32])
+    observed = read(snapshot_of(text, title="Example Example RAM"), {"category": "ram"})
+    assert observed["projection_valid"]
+    record = {**observed["record"], "product_id": "ram:example:exampleram"}
+    assert round_trip_codes(text, record) == []
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_every_validated_row_form_reads_back_certified(wiki):
+    states = infobox("Rev. A", **{"PCIe 슬롯": "해당 없음"}) + infobox(
+        "Rev. B", **{"PCIe 슬롯": "해당 없음"}
+    )
+    checked = check(wiki, states + BODY)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    assert observe(checked["wikitext"])["projection_valid"]
+    tagged = [{"sku": "EX-32", "capacity_gb": 32, "hardware_revision": "B"}]
+    text, _ = ram_page(wiki, [{"sku": "EX-16", "capacity_gb": 16}], tagged)
+    observed = read(snapshot_of(text, title="Example Example RAM"), {"category": "ram"})
+    assert observed["projection_valid"], observed["changed_infobox_fields"]
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_changed_volume_takes_the_volume_method_it_rode_on_with_it(wiki):
+    record = two_revisions()
+    normalized = normalize_record(record)
+    text = generate_wikitext("Case", normalized["infoboxes"], BODY)
+    product = {"category": "case", "manufacturer": "Example", "model": "Example Model"}
+    title = "Example Example Model"
+    first = check(wiki, text, title=title, product=product)
+    assert first["ready"], first["errors"] + first["questions"]
+    wiki.pages[title] = snapshot_of(first["wikitext"], title=title)
+    edited = first["wikitext"].replace("|부피=9.95 L (제조사 표기)", "|부피=10 L", 1)
+    checked = check(wiki, edited, title=title, product=product)
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    data = projection_of(checked)
+    a, b = data["revisions"]
+    assert a["fields"]["volume"]["value"] == 10 and "volume_method" not in a["fields"]
+    assert b["fields"]["volume_method"] == {"value": "manufacturer_stated"}
+    assert "volume_method" not in data["fields"]
+    assert observe(checked["wikitext"])["projection_valid"]
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_editing_one_value_of_a_configuration_row_keeps_the_others_sources(wiki):
+    row = "기본: 길이 330 mm, 두께 50 mm"
+    sources = [DOCUMENT, user_source("g1", "infobox:GPU 크기@Rev. A", revision="Rev. A")]
+    existing = published(wiki, gpu_page(a=row), sources)
+    edited = check(wiki, existing.replace("두께 50 mm", "두께 52 mm", 1))
+    assert edited["ready"], edited["errors"] + edited["questions"]
+    assert "g1" in configuration(edited, 0, "gpu_max_length")["source_ids"]
+    assert configuration(edited, 0, "gpu_max_thickness")["value"] == 52
+    assert "g1" not in configuration(edited, 0, "gpu_max_thickness")["source_ids"]
+
+
+# ─── every consumer reads the same page ────────────────────────────────────
+
+
+def test_names_and_labels_compare_in_every_script(wiki):
+    by_name = infobox("Rev. A").replace(f"|이름={TITLE}", "|이름=Example X 初期") + infobox(
+        "Rev. B"
+    ).replace(f"|이름={TITLE}", "|이름=Example X 改良")
+    assert BoxProblem.UNRELATED in page_boxes(by_name).problems
+    labels = page_boxes(box(label="1初期") + box(label="1改良"))
+    assert labels.kind is BoxKind.REVISIONS
+    page = {
+        "page_title": TITLE,
+        "wikitext": published(
+            wiki, infobox("初期", **{"PCIe 슬롯": "2 슬롯"}) + infobox("改良") + BODY
+        ),
+    }
+    named = score_candidate(page, product_name=f"{TITLE} 改良", manufacturer="Example")
+    assert named["matched_revision"]["label"] == "改良"
+
+
+def test_an_infobox_with_a_repeated_parameter_is_refused_by_every_consumer(wiki):
+    existing = published(wiki)
+    repeated = existing.replace("|버전=Rev. B\n", "|버전=Rev. B\n|버전=\n", 1)
+    assert page_boxes(repeated).kind is BoxKind.INVALID
+    record = observed_record(existing)
+    assert "duplicate_infobox_parameter" in round_trip_codes(repeated, record)
+    named = score_candidate(
+        {"page_title": TITLE, "wikitext": repeated},
+        product_name=f"{TITLE} Rev. B",
+        manufacturer="Example",
+    )
+    assert named is None or named.get("matched_revision") is None
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_a_published_revision_page_exports_its_facts_and_sources(wiki):
+    prepared = pipeline.prepare(PRINCIPAL, {}, TITLE, "export-run", "publish", product=CASE)
+    checked = validate(prepared, revision_text())
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    assert submit(prepared, checked, revision_text())["published"]
+    rows = dataset.export_rows("alice")
+    assert len(rows["products"]) == 1 and rows["sources"]
+    facts = {f["path"]: f for f in rows["facts"]}
+    assert facts["revisions.1.fields.pcie_slots"]["revision_id"] == "case:example:examplecase@b"
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_the_dataset_names_the_revision_of_a_configuration_fact():
+    record = two_revisions()
+    record["product_id"] = "case:example:named"
+    for revision in record["revisions"]:
+        del revision["hardware_revision"]
+        revision["configurations"] = [
+            {"name": "기본", "condition": "", "gpu_max_length": {"value": 300, "unit": "mm"}}
+        ]
+    dataset.capture("alice", record["product_id"], record, "== 개요 ==\n설명.")
+    facts = {f["path"]: f for f in dataset.export_rows("alice")["facts"]}
+    path = "revisions.1.configurations.0.gpu_max_length"
+    assert facts[path]["revision_id"] == "case:example:named@b"
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_the_audit_reads_a_cited_row_as_its_reader_does():
+    def cpu(label, cores):
+        return (
+            f"{{{{CPU\n|이름=Example Example CPU\n|버전={label}\n|제조사=Example\n"
+            f"|코어/스레드={cores}\n}}}}\n"
+        )
+
+    cited = '6 코어 / 12 스레드<ref name="u0">자료</ref>'
+    found = audited(cpu("Rev. A", cited) + cpu("Rev. B", "8 코어 / 16 스레드") + BODY)
+    assert "코어/스레드" not in {
+        i["field"] for i in found if i["issue_code"] == "MISSING_CORE_SPEC"
+    }
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_the_render_check_looks_for_each_value_in_its_own_infobox():
+    preview = {
+        "rendered_html": "<table><tr><th>Example Case · Rev. A</th></tr><tr><td>2 슬롯 3 슬롯</td></tr></table>"
+        "<table><tr><th>Example Case · Rev. B</th></tr><tr><td>9.95 L</td></tr></table>"
+    }
+    boxes = [
+        ("Rev. A", {"이름": "Example Case", "PCIe 슬롯": "2 슬롯"}),
+        ("Rev. B", {"이름": "Example Case", "PCIe 슬롯": "3 슬롯"}),
+    ]
+    assert render_check.check_boxes(preview, boxes)["missing_values"] == ["PCIe 슬롯@Rev. B"]
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_the_format_migration_fixes_each_infobox_on_its_own():
+    from app.cli.infobox_format import migration_plan
+
+    text = infobox("", 부피="5L") + infobox("", 부피="10L") + BODY
+    (plan,) = migration_plan([{"title": TITLE, "wikitext": text, "revision_id": 1}], {TITLE: 1})
+    assert [b.params["부피"] for b in page_boxes(plan["new_wikitext"]).boxes] == ["5 L", "10 L"]
+
+
+def test_a_record_whose_labels_one_page_cannot_tell_apart_is_refused(capsys, tmp_path):
+    from app.cli.product_operations import main
+
+    record = two_revisions()
+    record["revisions"][1]["name"] = "A"
+    path = tmp_path / "record.json"
+    path.write_text(json.dumps(record))
+    main(["normalize-record", str(path)])
+    assert json.loads(capsys.readouterr().out)["ok"] is False
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_projection_bytes_never_depend_on_the_key_order_of_a_source_or_sku():
+    record = ram_revisions()
+    reordered = deepcopy(record)
+    for item in (*reordered["sources"], *reordered["skus"]):
+        items = list(item.items())
+        item.clear()
+        item.update(reversed(items))
+    assert json.dumps(normalize_record(reordered)["infoboxes"]) == json.dumps(
+        normalize_record(record)["infoboxes"]
+    )
+
+
+@pytest.mark.xfail(strict=True, reason="open")
+def test_an_older_single_infobox_keeps_its_revision_facts_as_written(wiki):
+    def bare(data):
+        data["revisions"][0]["fields"]["pcie_slots"] = {"value": 2, "source_ids": ["u1"]}
+
+    legacy = with_projection(legacy_page(wiki, hardware=False), bare)
+    wiki.pages[TITLE] = snapshot_of(legacy)
+    revised = legacy_candidate(wiki, legacy)
+    assert revised["ready"], revised["errors"] + revised["questions"]
+    assert projection_of(revised)["revisions"][0]["fields"]["pcie_slots"] == {
+        "value": 2,
+        "source_ids": ["u1"],
+    }

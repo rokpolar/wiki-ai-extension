@@ -23,7 +23,6 @@ from typing import Any, TypeVar
 import mwparserfromhell
 
 from app.products.infobox import category_for_template
-from app.products.normalize import identity_key
 from app.products.projection import PARAMETER
 from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
@@ -48,6 +47,8 @@ class BoxProblem(StrEnum):
     LABEL_REQUIRED = "revision_label_required"
     DUPLICATE = "duplicate_revision"
     PROJECTION_OUTSIDE_FIRST = "projection_outside_first_infobox"
+    # MediaWiki shows the last of a repeated parameter, a reader of the text the first.
+    REPEATED_PARAMETER = "duplicate_infobox_parameter"
 
 
 @dataclass(frozen=True, eq=False)
@@ -101,17 +102,17 @@ def label_hardware_revision(label: str) -> str:
 
 
 def revision_key(hardware_revision: str) -> str:
-    """How two spellings of one hardware revision compare: Rev. A, rev A and A are one. A
-    label in a script identity keys drop (初期) compares by its letters and digits.
+    """How two spellings of one hardware revision compare: Rev. A, rev A and A are one."""
+    return name_key(label_hardware_revision(hardware_revision))
+
+
+def name_key(text: str) -> str:
+    """How two names, labels or hardware revisions compare on a revision page: `identity_key`,
+    keeping the letters of every script, so 初期 and 改良 never compare equal.
     """
-    return text_key(label_hardware_revision(hardware_revision))
-
-
-def text_key(text: str) -> str:
-    """`identity_key`, or for text in a script it drops (初期) its letters and digits."""
-    return identity_key(text) or re.sub(
-        r"[\W_]+", "", unicodedata.normalize("NFKC", text or "").casefold()
-    )
+    folded = unicodedata.normalize("NFKC", text or "").casefold().replace("_", " ")
+    folded = re.sub(r"(?<!\d)\.|\.(?!\d)", "", folded)
+    return re.sub(r"[^\w.+]|_", "", folded)
 
 
 def stored_hardware_revision(revision: Mapping[str, Any]) -> str:
@@ -152,9 +153,11 @@ def classify_boxes(boxes: Iterable[tuple[Any, str]]) -> PageBoxes:
     problems: list[BoxProblem] = []
     if len(items) == 1 and not items[0].key:
         problems.append(BoxProblem.LABEL_REQUIRED)
+    if any(_repeated(box.node) for box in items):
+        problems.append(BoxProblem.REPEATED_PARAMETER)
     if len(items) > 1:
-        names = {identity_key(box.params.get(_NAME_PARAM, "")) for box in items}
-        makers = {identity_key(box.params.get(_MAKER_PARAM, "")) for box in items}
+        names = {name_key(box.params.get(_NAME_PARAM, "")) for box in items}
+        makers = {name_key(box.params.get(_MAKER_PARAM, "")) for box in items}
         if len({box.category for box in items}) > 1 or len(names) > 1 or len(makers) > 1:
             problems.append(BoxProblem.UNRELATED)
         if any(not box.key for box in items):
@@ -167,6 +170,11 @@ def classify_boxes(boxes: Iterable[tuple[Any, str]]) -> PageBoxes:
     if problems:
         return PageBoxes(BoxKind.INVALID, items, tuple(problems))
     return PageBoxes(BoxKind.REVISIONS, items)
+
+
+def _repeated(node) -> bool:
+    names = [str(param.name).strip() for param in node.params]
+    return len(names) != len(set(names))
 
 
 def page_boxes(wikitext: str) -> PageBoxes:

@@ -15,10 +15,7 @@ from app.products.infobox import category_for_template
 from app.products.normalize import canonical_product_id, identity_key, normalize_sku, query_recall
 from app.products.page_identity import strip_maker
 from app.products.projection import PARAMETER, load_projection
-from app.products.revision_boxes import (
-    page_boxes,
-    revision_id,
-)
+from app.products.revision_boxes import name_key, page_boxes, revision_id
 from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
 
@@ -147,14 +144,19 @@ def score_candidate(
     title_equal = bool(product_name) and model_key(product_name) == model_key(title)
     # A query that names a hardware revision of this page's model is about this page.
     # The title stands for the model only when it names the model the infoboxes name.
+    # Labels compare as the page compares them, in any script (初期, 改良).
     revision_names = [page_name] + ([title] if model_key(title) == model_key(page_name) else [])
+
+    def revision_key(name):
+        return strip_maker(name_key(name), manufacturer)
+
     named = next(
         (
             r
             for r in revisions
             if product_name
-            and model_key(product_name)
-            in {model_key(f"{name} {r['label']}") for name in revision_names}
+            and revision_key(product_name)
+            in {revision_key(f"{name} {r['label']}") for name in revision_names}
         ),
         None,
     )

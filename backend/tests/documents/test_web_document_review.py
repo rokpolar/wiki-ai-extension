@@ -6,8 +6,8 @@ import pytest
 
 import app.storage.db as db
 from app.documents import candidates
-from app.products import rows
 from app.documents import store as ledger
+from app.products import rows
 from app.products.projection import PARAMETER
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.web_documents import BODY, USER_DATA, prepare, submit, validate

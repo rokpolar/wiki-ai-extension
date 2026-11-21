@@ -1793,3 +1793,13 @@ def test_a_revision_is_matched_only_under_the_model_its_infoboxes_name(wiki):
     assert named is None or (not named["exact"] and named.get("matched_revision") is None)
     model = score_candidate(page, product_name="Example Other Case Rev. B", manufacturer="Example")
     assert model["matched_revision"]["revision_id"] == "case:example:othercase@b"
+
+
+def test_the_dataset_names_a_revision_written_with_only_its_name():
+    record = two_revisions()
+    record["product_id"] = "case:example:named"
+    for revision in record["revisions"]:
+        del revision["hardware_revision"]
+    dataset.capture("alice", record["product_id"], record, "== 개요 ==\n설명.")
+    facts = {f["path"]: f for f in dataset.export_rows("alice")["facts"]}
+    assert facts["revisions.1.fields.pcie_slots"]["revision_id"] == "case:example:named@b"

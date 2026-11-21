@@ -2323,7 +2323,6 @@ def test_the_dataset_names_the_revision_of_a_configuration_fact():
     assert facts[path]["revision_id"] == "case:example:named@b"
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_the_audit_reads_a_cited_row_as_its_reader_does():
     def cpu(label, cores):
         return (
@@ -2338,7 +2337,6 @@ def test_the_audit_reads_a_cited_row_as_its_reader_does():
     }
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_the_render_check_looks_for_each_value_in_its_own_infobox():
     preview = {
         "rendered_html": "<table><tr><th>Example Case · Rev. A</th></tr><tr><td>2 슬롯 3 슬롯</td></tr></table>"
@@ -2351,7 +2349,6 @@ def test_the_render_check_looks_for_each_value_in_its_own_infobox():
     assert render_check.check_boxes(preview, boxes)["missing_values"] == ["PCIe 슬롯@Rev. B"]
 
 
-@pytest.mark.xfail(strict=True, reason="open")
 def test_the_format_migration_fixes_each_infobox_on_its_own():
     from app.cli.infobox_format import migration_plan
 

@@ -16,6 +16,7 @@ from app.audit.catalog import (
 from app.core.titles import template_name
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.policy.validate import validate_draft
+from app.products import reconcile
 from app.products.dimensions import axis_problem
 from app.products.format_contract import canonical_param
 from app.products.format_report import report_wikitext
@@ -136,8 +137,9 @@ def _param_for(category, key):
 
 def _states(category, param, text):
     """Whether a row states what it maps: a row of several specs (6 코어 / 12 스레드) states
-    them only when it reads as all of them.
+    them only when it reads as all of them. A reference or a link is read as its reader sees it.
     """
+    text = reconcile.shown(text)
     if not text:
         return False
     paths = next(t["record_paths"] for t in research_targets(category) if t["param"] == param)

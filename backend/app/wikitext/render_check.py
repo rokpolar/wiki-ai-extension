@@ -4,6 +4,7 @@ import html
 import re
 
 from app.products.projection import PARAMETER
+from app.products.reconcile import shown
 
 _HIDDEN = {PARAMETER, "사진", "문서 상태", "SKU 사양"}
 _TAG = re.compile(r"<[^>]+>")
@@ -40,17 +41,42 @@ def check(preview, params):
     }
 
 
+def _segments(page, boxes):
+    """Each infobox's part of the flattened page: from its header (이름 · 버전) to the next
+    infobox's. An infobox whose header is not found has no part.
+    """
+    starts, position = [], 0
+    for label, params in boxes:
+        found = -1
+        for header in (f"{params.get('이름', '')} · {label}", label):
+            found = page.find(_flat(header), position)
+            if found >= 0:
+                position = found + 1
+                break
+        starts.append(found)
+    return [
+        page[start : next((s for s in starts[i + 1 :] if s > start), len(page))]
+        if start >= 0
+        else ""
+        for i, start in enumerate(starts)
+    ]
+
+
 def check_boxes(preview, boxes):
     """check() for a page with one infobox per hardware revision. `boxes` is each infobox's
-    (revision label, parameters); a missing value names the revision it is missing from.
+    (revision label, parameters). Each value is looked for in its own infobox, read as its
+    reader sees it, and a missing value names the revision it is missing from.
     """
-    results = [(label, check(preview, params)) for label, params in boxes]
-    first = results[0][1]
-    missing = sorted(
-        f"{name}@{label}" for label, result in results for name in result["missing_values"]
-    )
+    first = check(preview, {})
     if first["status"] == "not_checked":
         return first
+    page = _flat(_TAG.sub(" ", preview["rendered_html"]))
+    missing = sorted(
+        f"{name}@{label}"
+        for (label, params), part in zip(boxes, _segments(page, boxes), strict=True)
+        for name, value in _plain_values({k: shown(v) for k, v in params.items()}).items()
+        if _flat(value) not in part
+    )
     return {
         "status": "warnings" if missing or first["parse_warnings"] else "ok",
         "parse_warnings": first["parse_warnings"],

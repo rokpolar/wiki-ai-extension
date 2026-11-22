@@ -19,6 +19,7 @@ from tests.products.test_revision_infoboxes import (
     codes_of,
     derived_page,
     draft_of,
+    dram_box,
     infobox,
     infobox_without_projection,
     legacy_with,
@@ -441,3 +442,113 @@ def observe_titled(text, title):
     from app.products.wiki_record import read
 
     return read(snapshot_of(text, title=title), {"category": "case"})
+
+
+# ─── round 6 ───────────────────────────────────────────────────────────────
+
+SIZE = "100 × 200 × 300 mm (W×D×H)"
+
+
+def common_derived_page(wiki):
+    """Rev. A and Rev. B sharing one size and the volume calculated from it."""
+    text = infobox("Rev. A", 사이즈=SIZE, 부피="6 L", **{"PCIe 슬롯": "2 슬롯"}) + infobox(
+        "Rev. B", 사이즈=SIZE, 부피="6 L", **{"PCIe 슬롯": "3 슬롯"}
+    )
+    existing = published(wiki, text + BODY, [DOCUMENT])
+
+    def derive(data):
+        data["fields"]["volume"]["value_origin"] = "calculated"
+        data["fields"]["volume"]["derivation"] = {
+            "operation": "box_volume",
+            "inputs": ["/fields/dimensions"],
+        }
+
+    existing = with_projection(existing, derive)
+    wiki.pages[TITLE] = snapshot_of(existing)
+    return existing
+
+
+def test_citing_an_input_row_backs_each_volume_calculated_from_it(wiki):
+    # R6-1: a calculated fact cites its inputs' sources once a citation reaches an input.
+    existing = derived_page(wiki)
+    for source, cited in (
+        (user_source("n2", "infobox:사이즈@Rev. A", revision="Rev. A"), [True, False]),
+        (user_source("n3", "infobox:사이즈"), [True, True]),
+    ):
+        checked = check(wiki, existing, [source])
+        assert checked["ready"], checked["errors"] + checked["questions"]
+        for revision, expected in zip(projection_of(checked)["revisions"], cited, strict=True):
+            volume = revision["fields"]["volume"]
+            assert volume["value_origin"] == "calculated"
+            assert (source["source_id"] in volume["source_ids"]) is expected
+
+
+def test_citing_the_input_of_a_common_calculated_volume_keeps_it_calculated(wiki):
+    # R6-1: unscoped, the common volume cites the source; for one revision, the volume
+    # becomes each revision's own, calculated from that revision's size.
+    existing = common_derived_page(wiki)
+    every = check(wiki, existing, [user_source("n3", "infobox:사이즈")])
+    assert every["ready"], every["errors"] + every["questions"]
+    volume = projection_of(every)["fields"]["volume"]
+    assert volume["value_origin"] == "calculated" and "n3" in volume["source_ids"]
+    one = check(wiki, existing, [user_source("n2", "infobox:사이즈@Rev. A", revision="Rev. A")])
+    assert one["ready"], one["errors"] + one["questions"]
+    data = projection_of(one)
+    assert "volume" not in data["fields"]
+    for index, revision in enumerate(data["revisions"]):
+        assert revision["fields"]["volume"]["derivation"] == {
+            "operation": "box_volume",
+            "inputs": [f"/revisions/{index}/fields/dimensions"],
+        }
+    assert ["n2" in r["fields"]["volume"]["source_ids"] for r in data["revisions"]] == [
+        True,
+        False,
+    ]
+
+
+def test_a_web_edit_growing_a_new_draft_into_a_revision_page_is_refused(wiki, monkeypatch):
+    # R6-2: one infobox gains a `버전` and a second infobox; no projection backs the rows.
+    from app.drafts import review as draft_review
+
+    single = infobox("", 부피="9.95 L", **{"PCIe 슬롯": "2 슬롯"}) + BODY
+    text, saved = draft_of(wiki, monkeypatch, single, [DOCUMENT])
+    grown = text.replace("|PCIe 슬롯=2 슬롯", "|버전=Rev. A\n|PCIe 슬롯=2 슬롯", 1).replace(
+        BODY, infobox("Rev. B", 부피="9.95 L", **{"PCIe 슬롯": "3 슬롯"}) + BODY
+    )
+    with pytest.raises(ValueError, match="revision_projection_required"):
+        draft_review.save_edit(
+            PRINCIPAL, saved["draft_id"], saved["content_hash"], grown, {}, "grow"
+        )
+
+
+def unmatched(checked):
+    return [e["field"] for e in checked["errors"] if e["code"] == "source_target_unmatched"]
+
+
+def test_a_citation_of_a_revision_no_infobox_shows_is_reported(wiki):
+    # R6-3: on an unchanged and on a changed page alike.
+    existing = published(wiki, sources=scoped_sources())
+    stray = user_source("n1", "infobox:부피@Rev. C", revision="Rev. C")
+    assert unmatched(check(wiki, existing, [stray])) == ["infobox:부피@Rev. C"]
+    changed = check(wiki, wiki_edit(existing), [*scoped_sources(), stray])
+    assert unmatched(changed) == ["infobox:부피@Rev. C"]
+
+
+def test_a_citation_of_an_sku_row_showing_only_shared_skus_is_reported(wiki):
+    # R6-3: Rev. B's row shows only a SKU both revisions share, which no one revision owns.
+    kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
+    text, again = ram_page(wiki, [kit16, kit32], [kit16], [DOCUMENT])
+    stray = user_source("n1", "infobox:SKU 사양@Rev. B", revision="Rev. B", model="Example RAM")
+    assert unmatched(again(text, [stray])) == ["infobox:SKU 사양@Rev. B"]
+    kit64 = {"sku": "EX-64", "capacity_gb": 64}
+    changed = text.replace(dram_box("Rev. A", [kit16, kit32]), dram_box("Rev. A", [kit16, kit64]))
+    assert changed != text
+    assert unmatched(again(changed, [DOCUMENT, stray])) == ["infobox:SKU 사양@Rev. B"]
+
+
+def test_a_citation_of_a_row_one_infobox_does_not_show_stays_silent(wiki):
+    # R6-3: as on main, a page with one infobox ignores a target no row matches.
+    text = infobox("", 부피="9.95 L") + BODY
+    for target in ("infobox:PCIe 슬롯", "infobox:부피@Rev. C"):
+        checked = check(wiki, text, [DOCUMENT, user_source("n1", target)])
+        assert checked["ready"], checked["errors"] + checked["questions"]

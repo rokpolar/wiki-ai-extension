@@ -20,9 +20,9 @@ from app.products.linking import infobox_fields, linked_record_problem
 from app.products.projection import PARAMETER
 from app.products.record import normalize_record
 from app.products.revision_boxes import BoxKind, BoxProblem, classify_boxes, page_boxes
-from app.products.wiki_record import projection_dropped
 from app.products.wiki_inputs import allowed_template as _allowed_template
 from app.products.wiki_inputs import required_title as _required_title
+from app.products.wiki_record import projection_dropped
 from app.publication import approvals as publication_store
 from app.wikitext.patches import apply_section_patches
 from app.wikitext.template_fields import filter_ai_fields

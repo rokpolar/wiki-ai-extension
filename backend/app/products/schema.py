@@ -866,7 +866,7 @@ def schema_document(category: str | None = None) -> dict:
         "record_shape": {
             "identity_location": "top_level",
             "hardware_revision": "선택 값. 공식 자료에 별도 revision 표기가 없으면 null로 두며, 미기재만으로 보류하지 않음",
-            "revisions": "출처가 하드웨어 리비전을 명시한 모델은 하나의 Record/문서에서 관리하고 리비전마다 `버전`을 붙인 인포박스를 하나씩 둔다. 루트 fields/configurations는 모든 리비전에 같은 사양만, revisions[]에는 name(`버전`), hardware_revision(필수), 그 리비전에만 있는 fields/configurations를 기록한다. 같은 사양을 공통과 리비전에 함께 쓰지 않는다. 리비전은 하드웨어 리비전이다: 색상·옵션은 skus에, 따로 판매되는 모델은 별도 문서에 둔다. 리비전 ID는 <product_id>@<리비전>으로 파생되며 저장하지 않는다",
+            "revisions": "출처가 하드웨어 리비전을 명시한 모델은 하나의 Record/문서에서 관리하고 리비전마다 `버전`을 붙인 인포박스를 하나씩 둔다. 루트 fields/configurations는 모든 리비전에 같은 사양만, revisions[]에는 name(`버전`), hardware_revision(필수), 그 리비전에만 있는 fields/configurations를 기록한다. 같은 사양을 공통과 리비전에 함께 쓰지 않는다. 리비전은 하드웨어 리비전이다: 색상·옵션은 skus에, 따로 판매되는 모델은 별도 문서에 둔다. 리비전 ID는 <product_id>@<리비전>으로 파생되며 저장하지 않는다. 인포박스를 하나라도 고친 편집은 모든 칸을 다시 읽으므로 칸마다 근거(infobox:<칸>@<버전>)를 다시 붙인다",
             "source_conflicts": "같은 버전·조건의 사양 충돌은 field, source_ids, details, severity(core|optional), alternatives로 보존. 핵심 사양 충돌은 게시 차단, 선택 사양 충돌은 해당 확정값을 제외하고 게시",
             "source_applies_to": "model은 Record의 전체 모델명으로 유지하고, hardware_revision/variant는 해당 리비전·SKU의 적용 범위로 기록. 한 리비전의 출처는 그 리비전의 사양에만 연결할 수 있다. SKU의 variant 또는 color/option과 해당 출처의 범위를 맞춘다.",
             "ram_skus": "메모리 제품군의 서로 다른 조합은 skus에 sku, capacity_gb(숫자), speed_mts(정수 배열), timings(문자열), voltage_v(숫자), source_ids로 함께 기록. 독립 배열의 순서로 조합을 추측하지 않는다. fields.speed_mts/capacity_gb는 {items:[숫자,...],source_ids:[...]}로 저장하고 infobox는 /로 구분해 표시한다.",

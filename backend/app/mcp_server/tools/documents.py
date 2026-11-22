@@ -185,7 +185,10 @@ def register_tools(mcp):
         document (whole supplied material), body, section:<heading>, infobox:<parameter> (every
         infobox), infobox:<parameter>@<버전> (only that revision's infobox; set applies_to.hardware_revision).
         A page with several infoboxes of one model, each with its own 버전, is one record: specs every
-        infobox states identically are common, the rest belong to that revision only.
+        infobox states identically are common, the rest belong to that revision only. A prose-only
+        edit of such a page keeps its record; an edit that changes any infobox, or adds a row
+        source or conflict, reads every row again: cite each row (infobox:<parameter>@<버전> for one
+        revision), since no row keeps the sources it had.
         Trusted USER-SUPPLIED DATA uses kind=user_provided, actual supplied evidence, no invented URL.
         A user's narrative choice uses user_decision and never proves a product specification or rights.
         Researched sources use their actual kind/URL, observed or client_reported read_status and excerpt.

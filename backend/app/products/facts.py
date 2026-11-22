@@ -30,7 +30,13 @@ def check_sources(record: dict) -> tuple[dict, list[dict]]:
     return sources, errors
 
 
-def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> list[dict]:
+def check_fact(
+    name: str, spec: dict, value, sources: dict, record: dict, *, revision_names: bool = False
+) -> list[dict]:
+    """Problems with one fact's sources. With `revision_names` (a page with one infobox per
+    hardware revision), Rev. A and A name one hardware revision; otherwise names compare as
+    identities do.
+    """
     if _is_unknown(value):
         return []
     path = "$" + (name if name.startswith("[") else "." + name)
@@ -74,8 +80,7 @@ def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> lis
                 )
             )
         for key in ("hardware_revision", "variant"):
-            # Rev. A and A name one hardware revision.
-            same = revision_key if key == "hardware_revision" else identity_key
+            same = revision_key if revision_names and key == "hardware_revision" else identity_key
             if target.get(key) and same(target[key]) != same(record.get(key) or ""):
                 problems.append(
                     _issue(
@@ -106,6 +111,7 @@ def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> lis
                         {"source_ids": ids, **item},
                         sources,
                         record,
+                        revision_names=revision_names,
                     )
                 )
     return problems

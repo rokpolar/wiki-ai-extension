@@ -22,9 +22,9 @@ from app.products.derivation import check_derivation
 from app.products.facts import check_fact, check_sources
 from app.products.infobox import conditional_infobox_fields, rendered_infobox
 from app.products.infobox import template_params as _template_params
+from app.products.normalize import identity_key
 from app.products.revision_boxes import (
     REVISION_PARAM,
-    name_key,
     revision_key,
     revision_skus,
     stored_hardware_revision,
@@ -106,7 +106,7 @@ def _scopes(record: dict) -> list[tuple[dict, list]]:
 
 
 def _render_scope(
-    scope, *, schema, sources, errors, unmapped, changes, root, prefix, label, pointer
+    scope, *, schema, sources, errors, unmapped, changes, root, prefix, label, pointer, strict
 ):
     """Check and render one scope's facts: the record's common facts, or one revision's.
 
@@ -128,7 +128,9 @@ def _render_scope(
             for item in value.get("items", []):
                 if isinstance(item, dict) and spec["item"].get("unit") and "state" not in item:
                     item.setdefault("unit", spec["item"]["unit"])
-        errors.extend(at(i) for i in check_fact(name, spec, value, sources, scope))
+        errors.extend(
+            at(i) for i in check_fact(name, spec, value, sources, scope, revision_names=strict)
+        )
         try:
             text = render(spec, value)
             for number_key in ("size", "max_thickness") if spec["kind"] == "mount" else ():
@@ -201,9 +203,10 @@ def _revision_scope(revision: dict) -> dict:
     }
 
 
-def _revision_errors(record: dict) -> list[dict]:
+def _revision_errors(record: dict, key=identity_key) -> list[dict]:
     """What makes a set of revisions ambiguous whatever page holds them: a revision container
-    with an identity of its own, or two revisions with one name or one scope.
+    with an identity of its own, or two revisions with one name or one scope, names compared
+    by `key`.
     """
     errors = []
     if record["revisions"] and (record["hardware_revision"] or record["variant"]):
@@ -217,10 +220,9 @@ def _revision_errors(record: dict) -> list[dict]:
     names, scopes = set(), set()
     for index, revision in enumerate(record["revisions"]):
         scope = _revision_scope(revision)
-        # One key for names everywhere: a page could not tell Rev. A and A apart either.
-        name = revision_key(revision["name"])
-        key = (revision_key(scope["hardware_revision"] or ""), name_key(scope["variant"] or ""))
-        if name in names or key in scopes:
+        name = key(revision["name"].strip())
+        found = (key(scope["hardware_revision"] or ""), key(scope["variant"] or ""))
+        if name in names or found in scopes:
             errors.append(
                 _issue(
                     "duplicate_revision",
@@ -229,7 +231,7 @@ def _revision_errors(record: dict) -> list[dict]:
                 )
             )
         names.add(name)
-        scopes.add(key)
+        scopes.add(found)
     return errors
 
 
@@ -499,6 +501,7 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
         prefix="",
         label="",
         pointer="",
+        strict=revision_infoboxes,
     )
     for index, sku in enumerate(record["skus"]):
         sku_scope = {
@@ -510,7 +513,14 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
             or record["variant"],
         }
         errors.extend(
-            check_fact(f"skus[{index}]", {"major": True, "kind": "text"}, sku, sources, sku_scope)
+            check_fact(
+                f"skus[{index}]",
+                {"major": True, "kind": "text"},
+                sku,
+                sources,
+                sku_scope,
+                revision_names=revision_infoboxes,
+            )
         )
         if category == "ram":
             for key in ("capacity_gb", "voltage_v"):
@@ -519,7 +529,8 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
                         number_text(sku[key])
                     except ValueProblem as exc:
                         errors.append(_issue("bad_value", str(exc), path=f"$.skus[{index}].{key}"))
-    errors.extend(_revision_errors(record))
+    # A page with one infobox per revision cannot tell Rev. A and A apart; an older page can.
+    errors.extend(_revision_errors(record, revision_key if revision_infoboxes else identity_key))
     if revision_infoboxes:
         errors.extend(revision_infobox_errors(record))
     revision_scopes = []
@@ -545,6 +556,7 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
                 prefix=f"$.revisions[{index}]",
                 label=f"revisions[{index}].",
                 pointer=f"/revisions/{index}",
+                strict=revision_infoboxes,
             )
         )
 

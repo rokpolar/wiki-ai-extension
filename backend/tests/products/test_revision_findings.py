@@ -557,3 +557,141 @@ def test_a_citation_of_a_row_one_infobox_does_not_show_stays_silent(wiki):
     for target in ("infobox:PCIe 슬롯", "infobox:부피@Rev. C"):
         checked = check(wiki, text, [DOCUMENT, user_source("n1", target)])
         assert checked["ready"], checked["errors"] + checked["questions"]
+
+
+# ─── PR review ─────────────────────────────────────────────────────────────
+
+
+def test_a_source_of_another_revision_or_model_never_backs_a_row_on_read(wiki):
+    # P1: Rev. B's row cites a Rev. A source, or one of another model, by its name.
+    other = {**user_source("m1", "section:개요"), "applies_to": {"model": "Other Case"}}
+    existing = with_projection(
+        published(wiki, sources=scoped_sources()), lambda data: data["sources"].append(other)
+    )
+    for name, reason in (("a1", "revision_conflict"), ("m1", "model_conflict")):
+        row = f'4 슬롯<ref name="{name}"/>'
+        observed = observe(existing.replace("|PCIe 슬롯=3 슬롯", f"|PCIe 슬롯={row}"))
+        slots = observed["revision_views"][1]["fields"]["pcie_slots"]
+        assert slots["value"] == 4 and name not in slots.get("source_ids", [])
+        assert {
+            "field": "pcie_slots",
+            "raw_value": row,
+            "revision": "Rev. B",
+            "reason": reason,
+        } in observed["unresolved_fields"]
+
+
+def official(source_id, url, target):
+    return {
+        "source_id": source_id,
+        "kind": "official",
+        "url": url,
+        "read_status": "observed",
+        "evidence": f"{source_id} 사양표",
+        "targets": [target],
+    }
+
+
+def test_references_of_different_groups_cite_their_own_definitions(wiki):
+    # P2: two groups each define a reference named `spec`; each infobox cites its own group's.
+    sources = [*scoped_sources(), official("sa", "https://a.test/spec", "infobox:부피@Rev. A")]
+    sources.append(official("sb", "https://b.test/spec", "infobox:부피@Rev. B"))
+    existing = published(wiki, sources=sources)
+    grouped = (
+        existing.replace("|부피=9.95 L", '|부피=11 L<ref group="A" name="spec"/>', 1).replace(
+            "|부피=9.95 L", '|부피=11 L<ref group="B" name="spec"/>', 1
+        )
+        + '\n<ref group="A" name="spec">[https://a.test/spec A]</ref>'
+        + '<ref group="B" name="spec">[https://b.test/spec B]</ref>'
+    )
+    record = observe(grouped)["record"]
+    assert [r["fields"]["volume"]["source_ids"] for r in record["revisions"]] == [["sa"], ["sb"]]
+    # A grouped reference is not the source its name names.
+    named = existing.replace("|PCIe 슬롯=2 슬롯", '|PCIe 슬롯=5 슬롯<ref group="A" name="a1"/>')
+    slots = observe(named)["record"]["revisions"][0]["fields"]["pcie_slots"]
+    assert "a1" not in slots.get("source_ids", [])
+
+
+def test_search_names_each_revision_as_the_reader_does():
+    # P3: the projection is not one the reader trusts, so its old Product ID names nothing.
+    from app.products.match import score_candidate
+
+    stale = '<nowiki>{"identity": {"product_id": "case:acme:oldmodel"}}</nowiki>'
+    text = "".join(
+        f"{{{{Case\n|이름=Acme Model\n|버전={label}\n|제조사=Acme\n|부피=9 L\n{extra}}}}}\n"
+        for label, extra in (("Rev. A", f"|{PARAMETER}={stale}\n"), ("Rev. B", ""))
+    )
+    read_ids = [box["revision_id"] for box in observe(text)["infoboxes"]]
+    assert read_ids == ["case:acme:model@a", "case:acme:model@b"]
+    scored = score_candidate(
+        {"page_title": "Acme Model", "wikitext": text},
+        product_name="Acme Model Rev. A",
+        manufacturer="Acme",
+    )
+    assert [r["revision_id"] for r in scored["revisions"]] == read_ids
+    assert scored["matched_revision"]["revision_id"] == "case:acme:model@a"
+
+
+# The header each sffwiki template renders above its `버전`: the category's name, or for HDD
+# the product's name.
+HEADERS = {
+    "case": "케이스",
+    "motherboard": "메인보드",
+    "cpu_cooler": "CPU쿨러",
+    "fan": "팬",
+    "psu": "PSU",
+    "gpu": "GPU",
+    "cpu": "CPU",
+    "ram": "DRAM",
+    "ssd": "SSD",
+    "hdd": None,
+    "accessory": "잡템",
+    "laptop": "노트북",
+    "minipc": "미니PC",
+    "monitor": "모니터",
+    "tablet_pc": "태블릿PC",
+}
+
+
+def rendered_box(header, label, rows):
+    span = f'<br /><span style="font-size: 0.8em;">{label}</span>' if label else ""
+    cells = "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in rows.items())
+    return f'<table class="sffwiki-infobox"><tr><th colspan="2">{header}{span}</th></tr>{cells}</table>'
+
+
+@pytest.mark.parametrize("category", sorted(HEADERS))
+def test_the_render_check_reads_each_templates_revision_header(category):
+    # P4: every template shows `버전` after a line break; HDD shows it after the name alone.
+    from app.products.schema import CATEGORIES
+
+    assert set(HEADERS) == set(CATEGORIES)
+    name = "Demo Product"
+    html = ""
+    for label, slots in (("Rev. A", "2 슬롯"), ("Rev. B", "3 슬롯")):
+        header = HEADERS[category] or name
+        rows = (
+            {"PCIe 슬롯": slots}
+            if HEADERS[category] is None
+            else {"이름": name, "PCIe 슬롯": slots}
+        )
+        html += rendered_box(header, label, rows)
+    boxes = [
+        ("Rev. A", {"이름": name, "PCIe 슬롯": "2 슬롯"}),
+        ("Rev. B", {"이름": name, "PCIe 슬롯": "4 슬롯"}),
+    ]
+    checked = render_check.check_boxes({"rendered_html": html}, boxes)
+    assert checked["missing_values"] == ["PCIe 슬롯@Rev. B"]
+
+
+def test_the_render_check_reads_a_header_of_the_name_and_revision():
+    # P4: the middle-dot form, its name and revision in one header cell.
+    html = "".join(
+        rendered_box(f"Demo HDD · {label}", "", {"용량": size})
+        for label, size in (("Rev. A", "1 TB"), ("Rev. B", "2 TB"))
+    )
+    boxes = [
+        ("Rev. A", {"이름": "Demo HDD", "용량": "1 TB"}),
+        ("Rev. B", {"이름": "Demo HDD", "용량": "4 TB"}),
+    ]
+    checked = render_check.check_boxes({"rendered_html": html}, boxes)
+    assert checked["missing_values"] == ["용량@Rev. B"]

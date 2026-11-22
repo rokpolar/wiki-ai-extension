@@ -2,6 +2,16 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — research order and searched-vs-unsearched reporting
+
+- The server instructions and the `get_product_schema` research guide (`infobox_research.instructions`) now give product research an order. They change only wording; tool shapes, contracts and the record model are unchanged.
+  - Read the category's targets. A target whose `record_paths` point to a schema item with `major=true` is researched first; an empty field is never a conflict and never blocks submission.
+  - Fill everything the model's official specification page states, then search other sources for the targets it does not state. The official page is the first source, not the only one: values it gives only for a series, a range or another variant are cross-checked.
+  - Search press releases and launch news for release dates and launch prices.
+  - Leave unsourced values empty, but keep a research log and report per document which empty targets were searched without result (with the sources actually opened) and which were not searched. A batch report includes the same split.
+  - Compare the candidate with the targets before submission. After publication `audit_wiki_pages` may be run on the page; empty fields are classified from the research log, not from the audit.
+- SERVER_VERSION 0.31.2.
+
 ## Unreleased — PSU forms show their names
 
 - A case's `파워서플라이 호환` now shows the PSU forms by name (`SFX, SFX-L`, `ATX`, `Flex ATX`, `외장 전원 어댑터`) instead of the stored keys (`sfx, sfx_l`). The keys are unchanged; one label table (`PSU_FORM_LABELS` in `schema.py`) now serves both this list and a PSU's own `폼팩터`. Any spelling still reads (`sfx_l`, `SFX-L`, `sfx-l`), and recovering an edited page whose hash covers the old keys treats a choice cell that names the same choices as unchanged (this generalizes the 80PLUS case rule). Existing pages keep showing the keys until they are re-saved: the live wiki has neither string functions nor Scribunto, so `Template:Case` cannot relabel a list. The projection contract does not carry list item labels, so it is unchanged. SERVER_VERSION 0.31.1.

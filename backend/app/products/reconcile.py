@@ -442,8 +442,8 @@ def cite_rows(category: str, record: dict, sources: Iterable[Any], labels: Seque
     """`record`, which an unchanged page keeps whole, with each source that targets an infobox
     row added to the facts that row shows: `infobox:<칸>` in every infobox, `infobox:<칸>@<버전>`
     in that 버전's alone, whose common fact becomes each revision's own. `labels` are the
-    infoboxes' `버전`, in the order of the record's revisions. A source for the whole document
-    backs no row of an unchanged page.
+    infoboxes' `버전`, in the order of the record's revisions. A calculated fact cites its inputs'
+    sources. A source for the whole document backs no row of an unchanged page.
     """
     paths = row_paths(category)
     keys = [revision_key(label) for label in labels]
@@ -473,8 +473,53 @@ def cite_rows(category: str, record: dict, sources: Iterable[Any], labels: Seque
                     _split(record, path)
                 for fact in _facts(record, path, places):
                     _cite(fact, source["source_id"])
+    _split_derived(record)
     repoint(record)
+    _cite_inputs(record)
     return record
+
+
+def _split_derived(record: dict) -> None:
+    """Make each common calculated fact whose input a citation split each revision's own, so
+    that each revision's is calculated from that revision's input.
+    """
+    while True:
+        moved = next(
+            (
+                path
+                for prefix, path, fact in _derived_facts(record)
+                if not prefix
+                and isinstance(fact, dict)
+                and isinstance(fact.get("derivation"), dict)
+                and not all(
+                    isinstance(p, str) and _resolves(record, p)
+                    for p in fact["derivation"].get("inputs") or []
+                )
+            ),
+            None,
+        )
+        if moved is None:
+            return
+        container, *_, key = moved.strip("/").split("/")
+        _split(record, f"{container}.{key}")
+
+
+def _cite_inputs(record: dict) -> None:
+    """Give each calculated fact its inputs' sources, through every step of a chain."""
+    added = True
+    while added:
+        added = False
+        for _, _, fact in _derived_facts(record):
+            derivation = fact.get("derivation") if isinstance(fact, dict) else None
+            if not isinstance(derivation, dict):
+                continue
+            for path in derivation.get("inputs") or []:
+                if not (isinstance(path, str) and _resolves(record, path)):
+                    continue
+                for source_id in derivation_pointer(record, path).get("source_ids") or []:
+                    if source_id not in fact.setdefault("source_ids", []):
+                        fact["source_ids"].append(source_id)
+                        added = True
 
 
 # ─── derivations ───────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 {
-  "sffwiki_commit": "819cba042b58aa559b85f2dbf81ea4e677b1812a",
+  "sffwiki_commit": "180e0ef75f64089c05dd98566d9a8166ee9cf0c8",
   "categories": {
     "case": [
       "이름",
@@ -30,6 +30,7 @@
       "크기",
       "전원부",
       "M.2",
+      "무선",
       "출시일",
       "가격",
       "정규화 사양",

@@ -2,6 +2,10 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — motherboard wireless row
+
+- Motherboards get a `무선` row after `M.2` (`fields.wireless`, text, cited like 칩셋 and 전원부): the Wi-Fi/Bluetooth module as the maker names it, such as `Wi-Fi 7 (Realtek RTL8922AE), Bluetooth 5.4`, or `해당 없음`. Boards whose PCB revisions differ only in the wireless module (GIGABYTE B860I/B760I AORUS) can now take one infobox per revision, with the module stored per revision and everything else once. Needs sffwiki's matching `Template:Motherboard` row (shown only when filled, so existing pages render unchanged). The projection contract gains the field (pinned sha256 updated; the filter's copy changes with it). The audit lists 무선 among the motherboard's recommended specs. SERVER_VERSION 0.31.0.
+
 ## Unreleased — 80PLUS shows its certification name
 
 - The PSU `80PLUS` row now shows the certification as it is written (`Bronze`, `Platinum`), not the stored key (`bronze`, `platinum`). Any spelling still reads as before, so existing pages keep validating unchanged; a page the server lays out again, such as a revision page or a re-saved one, shows the name. The projection contract gains the labels (`shared/product_projection.json`, pinned sha256 updated; the filter's copy changes with it). SERVER_VERSION 0.30.1.

@@ -88,6 +88,7 @@ The wiki templates need a `버전` parameter (TemplateData and header) before a 
 | 크기 | dimensions (W×D) | mm |
 | 전원부 | text |  |
 | M.2 | list |  |
+| 무선 | text |  |
 | 출시일 | date |  |
 | 가격 | price |  |
 | 이름 | identity/file/compound/generated |  |

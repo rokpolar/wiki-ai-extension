@@ -447,3 +447,46 @@ def test_templatedata_examples_match_the_field_unit():
     params = templatedata_proposal("case")["params"]
     assert params["부피"]["example"] == "<숫자> L"
     assert params["PCIe 슬롯"]["example"] == "<숫자> 슬롯"
+
+
+def test_motherboard_wireless_row_follows_m2_and_splits_revisions():
+    from app.products.contract import example_record
+
+    record = example_record("motherboard")
+    record["fields"]["m2_slots"] = {"items": [{"value": "PCIe 5.0 x4"}], "source_ids": ["s1"]}
+    record["fields"]["wireless"] = {
+        "value": "Wi-Fi 7 (Realtek RTL8922AE), Bluetooth 5.4",
+        "source_ids": ["s1"],
+    }
+    single = normalize_record(record)
+    assert single["ok"], single["errors"]
+    params = list(single["infobox_fields"])
+    assert params.index("무선") == params.index("M.2") + 1
+    assert single["infobox_fields"]["무선"] == "Wi-Fi 7 (Realtek RTL8922AE), Bluetooth 5.4"
+
+    # Two PCB revisions that differ only in the wireless module: one box each, the module
+    # stored per revision and everything else once.
+    del record["fields"]["wireless"]
+    record["revisions"] = [
+        {
+            "name": label,
+            "hardware_revision": label,
+            "fields": {"wireless": {"value": module, "source_ids": ["s1"]}},
+            "configurations": [],
+        }
+        for label, module in (
+            ("Rev. 1.0", "Wi-Fi 7 (Realtek RTL8922AE), Bluetooth 5.4"),
+            ("Rev. 1.1", "Wi-Fi 7 (MediaTek MT7925), Bluetooth 5.4"),
+        )
+    ]
+    split = normalize_record(record, revision_infoboxes=True)
+    assert split["ok"], split["errors"]
+    first, second = split["infoboxes"]
+    assert (first["버전"], second["버전"]) == ("Rev. 1.0", "Rev. 1.1")
+    assert first["무선"].startswith("Wi-Fi 7 (Realtek") and second["무선"].startswith(
+        "Wi-Fi 7 (MediaTek"
+    )
+    assert first["M.2"] == second["M.2"] == "PCIe 5.0 x4"
+    stored = split["normalized_record"]
+    assert "wireless" not in stored["fields"]
+    assert [set(r["fields"]) for r in stored["revisions"]] == [{"wireless"}, {"wireless"}]

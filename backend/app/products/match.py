@@ -12,10 +12,9 @@ import mwparserfromhell
 
 from app.core.titles import template_key
 from app.products.infobox import category_for_template
-from app.products.normalize import canonical_product_id, identity_key, normalize_sku, query_recall
+from app.products.normalize import identity_key, normalize_sku, query_recall
 from app.products.page_identity import strip_maker
-from app.products.projection import PARAMETER, load_projection
-from app.products.revision_boxes import name_key, page_boxes, revision_id
+from app.products.revision_boxes import name_key, page_boxes
 from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
 
@@ -68,7 +67,7 @@ def _infobox(wikitext: str) -> tuple[str, dict[str, str]]:
 
 def _revisions(wikitext: str, template: str) -> list[dict]:
     """The hardware revisions a page lists, one per infobox, in page order, each with the
-    hardware revision the page is read as binding it to. Only a valid page of one product's
+    revision ID the page is read as naming it by. Only a valid page of one product's
     revisions lists any.
     """
     from types import SimpleNamespace
@@ -81,20 +80,8 @@ def _revisions(wikitext: str, template: str) -> list[dict]:
         return []
     observed = read(SimpleNamespace(wikitext=wikitext, revision_id=None), {"category": category})
     return [
-        {"label": box["name"], "hardware_revision": box["hardware_revision"]}
-        for box in observed["infoboxes"]
+        {"label": box["name"], "revision_id": box["revision_id"]} for box in observed["infoboxes"]
     ]
-
-
-def _product_id(template: str, fields: dict[str, str], page_name: str, page_maker: str) -> str:
-    """The Product ID a page stores, else the one its identity derives."""
-    stored = load_projection(fields.get(PARAMETER), {})
-    identity = stored.get("identity") if isinstance(stored, dict) else None
-    if isinstance(identity, dict) and identity.get("product_id"):
-        return str(identity["product_id"])
-    category = category_for_template(template)
-    model = strip_maker(identity_key(page_name), page_maker)
-    return canonical_product_id(category or "", page_maker, model) or ""
 
 
 def _field(fields: dict[str, str], names: tuple[str, ...]) -> str:
@@ -215,18 +202,9 @@ def score_candidate(
         and _distinct_cpu_model(product_name, manufacturer, title, _field(fields, _NAME_FIELDS)),
     }
     if revisions:
-        # Each revision of a model page has its own ID under the one Product.
-        product_id = _product_id(template_name, fields, page_name, page_maker)
-
-        def listed(revision):
-            label, hardware = revision["label"], revision["hardware_revision"] or revision["label"]
-            return {
-                "label": label,
-                "revision_id": revision_id(product_id, hardware) if product_id else None,
-            }
-
-        result["revisions"] = [listed(r) for r in revisions]
-        result["matched_revision"] = listed(named) if named is not None else None
+        # Each revision of a model page has its own ID under the one Product, as read names it.
+        result["revisions"] = revisions
+        result["matched_revision"] = dict(named) if named is not None else None
     return result
 
 

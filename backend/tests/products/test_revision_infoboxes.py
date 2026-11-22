@@ -1710,8 +1710,12 @@ def test_reordering_the_infoboxes_reads_each_row_again(wiki):
     assert checked["ready"], checked["errors"] + checked["questions"]
     revisions = projection_of(checked)["revisions"]
     assert [r["name"] for r in revisions] == ["Rev. B", "Rev. A"]
-    # A row read again states what it shows: how a value was computed is not shown.
-    assert all("derivation" not in r["fields"]["volume"] for r in revisions)
+    # A row read again that states what its revision stored keeps how it was computed, from
+    # that revision's own size wherever its infobox now stands.
+    assert [r["fields"]["volume"]["derivation"]["inputs"] for r in revisions] == [
+        ["/revisions/0/fields/dimensions"],
+        ["/revisions/1/fields/dimensions"],
+    ]
     # The page as it stands keeps each derivation pointing at its own revision.
     kept = check(wiki, existing.replace("소형 케이스이다.", "작은 케이스이다."))
     assert kept["ready"], kept["errors"] + kept["questions"]

@@ -800,7 +800,15 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
             warnings.extend(_in_box(item, box.label) for item in read_.warnings)
             reads.append(read_)
         scoped = scoped_source_ids([*sources, *((baseline or {}).get("sources") or [])])
-        built = reconcile(category, reads, compared, scoped=scoped, conflicts=page_conflicts)
+        documents = {
+            s["source_id"]
+            for s in sources
+            if "document" in s.get("targets", [])
+            and not any(str(t).startswith("infobox:") for t in s.get("targets", []))
+        }
+        built = reconcile(
+            category, reads, compared, scoped=scoped, conflicts=page_conflicts, documents=documents
+        )
         params = [read_.params for read_ in reads]
     errors.extend(
         issue(

@@ -7,7 +7,8 @@ reader and call `reconcile`, so they cannot disagree about what a page states:
   per revision is addressed by that revision's key while the page is reconciled (`keyed`,
   `indexed`), so adding, removing or reordering an infobox moves nothing to another revision.
 - Every visible row is read from its text, its sources from its own references and from the
-  sources that target it. No row inherits a fact, condition or source from a stored record.
+  sources that target it. No row inherits a fact, condition or source from a stored record;
+  a row stating what the stored record states in the same scope keeps how it was derived.
 - What no row can show is kept from the stored record: at the root, or with the revision
   that stores it while that revision has an infobox.
 - A fact is common when every infobox states it identically and it cites no source of one
@@ -29,6 +30,7 @@ from typing import Any
 
 import mwparserfromhell
 
+from app.products.derivation import check_derivation
 from app.products.derivation import pointer as derivation_pointer
 from app.products.infobox import VOLUME_METHOD_LABELS, research_targets, template_params
 from app.products.memory import SKU_PARAM, sku_rows
@@ -342,10 +344,13 @@ def reconcile(
     *,
     scoped: Iterable[str] = (),
     conflicts: Iterable[Any] | None = None,
+    documents: Iterable[str] = (),
 ) -> dict:
     """The fields, configurations, revisions, SKUs and conflicts a page's revision infoboxes
     state, every row read from its text. `kept` is the stored record whose facts no row shows
-    stay; `scoped` are the sources of one revision; `conflicts`, keyed, replace `kept`'s.
+    stay, and whose facts a row still states in the same scope keep how they were derived;
+    `scoped` are the sources of one revision; `conflicts`, keyed, replace `kept`'s;
+    `documents` are the sources for the whole document, which back no calculated fact.
     """
     kept = keyed(kept) if kept else None
     common_fields, own_fields = split_common([dict(r.fields) for r in reads], scoped)
@@ -377,9 +382,13 @@ def reconcile(
             conflicts if conflicts is not None else (kept or {}).get("source_conflicts", [])
         ),
     }
-    if kept:
-        _keep_hidden(category, record, kept)
-    return indexed(record)
+    if not kept:
+        return indexed(record)
+    _keep_hidden(category, record, kept)
+    derived = _keep_derived(record, kept)
+    record = indexed(record)
+    _settle_derived(record, derived, set(documents))
+    return record
 
 
 # ─── citing a row of an unchanged page ─────────────────────────────────────
@@ -469,6 +478,68 @@ def cite_rows(category: str, record: dict, sources: Iterable[Any], labels: Seque
 
 
 # ─── derivations ───────────────────────────────────────────────────────────
+
+# What a fact carries beside what its row states and its sources.
+_DERIVED = ("value_origin", "derivation", "tolerance")
+
+
+def _keep_derived(record: dict, kept: Mapping[str, Any]) -> dict[int, list]:
+    """Give each fact a row states as `kept` (keyed) states it, in the same scope (common, or
+    the revision of the same key), how `kept` derived it. Returns those facts, by id, with the
+    sources they were read with.
+    """
+    stored = {revision_key(stored_hardware_revision(r)): r for r in _named(kept)}
+    holders = [(record, kept)] + [
+        (r, stored[revision_key(r["hardware_revision"])])
+        for r in record["revisions"]
+        if revision_key(r["hardware_revision"]) in stored
+    ]
+    derived: dict[int, list] = {}
+
+    def keep(fact, old):
+        if (
+            isinstance(fact, dict)
+            and isinstance(old, dict)
+            and any(key in old for key in _DERIVED)
+            and _stated(fact) == _stated(old)
+        ):
+            fact.update({key: deepcopy(old[key]) for key in _DERIVED if key in old})
+            derived[id(fact)] = list(fact.get("source_ids") or [])
+
+    for holder, old in holders:
+        old_fields = old.get("fields") or {}
+        for key, fact in holder["fields"].items():
+            keep(fact, old_fields.get(key))
+        old_configs = _configs(old.get("configurations"))
+        for scope, config in _configs(holder["configurations"]).items():
+            for key, fact in config.items():
+                if key not in {"name", "condition"}:
+                    keep(fact, old_configs.get(scope, {}).get(key))
+    return derived
+
+
+def _settle_derived(record: dict, derived: Mapping[int, list], documents: set[str]) -> None:
+    """Check each kept derivation where its fact now stands. A calculated fact cites its inputs'
+    sources and none for the whole document; one whose derivation no longer holds is a stated
+    fact again, with the sources it was read with.
+    """
+    repoint(record)
+    for _, path, fact in _derived_facts(record):
+        if id(fact) not in derived or not fact.get("derivation"):
+            continue
+        read_with = derived[id(fact)]
+        inputs = [
+            s
+            for p in fact["derivation"].get("inputs") or []
+            if isinstance(p, str) and _resolves(record, p)
+            for s in derivation_pointer(record, p).get("source_ids") or []
+        ]
+        own = [s for s in read_with if s not in documents]
+        fact["source_ids"] = list(dict.fromkeys([*own, *inputs]))
+        if check_derivation(record, fact, path):
+            fact.pop("value_origin", None)
+            fact.pop("derivation", None)
+            fact["source_ids"] = read_with
 
 
 def _resolves(record: Mapping[str, Any], path: str) -> bool:

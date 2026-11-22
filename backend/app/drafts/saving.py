@@ -128,6 +128,9 @@ def save_draft(
         return {"saved": False, "error_code": problem_code, "outcome": "review"}
     if parent:
         wikitext = _without_stale_projection(parent["wikitext"], wikitext)
+    elif base_text and page_boxes(wikitext).has_revisions:
+        # A revision page's projection is never saved stale, whichever path saves it.
+        wikitext = _without_stale_projection(base_text, wikitext)
     if product_id:
         linked = record_store.get_product_record(product_id, owner)
         if not linked or linked["record_hash"] != record_hash:
@@ -271,13 +274,11 @@ def _generated_infobox_change(before: str, after: str) -> str | None:
 def _without_stale_projection(before: str, after: str) -> str:
     """Drop the generated 정규화 사양 when an edit changed the visible rows it was built
     from: an absent projection is honest, a stale one keeps the old facts. A page with one
-    infobox per hardware revision keeps it: reading the page reconciles every row with it,
-    value by value, so a changed row is read from its text while every other row keeps its
-    evidence, and nothing it stores is certified again.
+    infobox per hardware revision is rebuilt by validation with a source for every row.
     """
     code = mwparserfromhell.parse(after)
     boxes = [node for node, _ in _product_boxes(code)]
-    if not boxes or not boxes[0].has(PARAMETER) or page_boxes(after).has_revisions:
+    if not boxes or not boxes[0].has(PARAMETER):
         return after
     old = [node for node, _ in _product_boxes(mwparserfromhell.parse(before))]
     if [_visible(node) for node in boxes] == [_visible(node) for node in old]:

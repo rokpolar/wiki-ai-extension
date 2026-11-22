@@ -1,19 +1,20 @@
-"""The one place a page's revision infoboxes and the record compared with them become a record.
+"""The one place a page's revision infoboxes become a record.
 
-Validation compares a candidate with the wiki revision it edits, reading a page compares it with
-the projection it stores, and draft linking compares it with the linked Product Record. All three
-read every infobox with the shared row reader and call `reconcile`, so they cannot disagree about
-what an edit keeps:
+Validation, reading a page back and draft linking read every infobox with the shared row
+reader and call `reconcile`, so they cannot disagree about what a page states:
 
-- Each box is bound to its hardware revision on its own (`bind`), and everything a stored record
-  keeps per revision is addressed by that revision's key while the page is reconciled (`keyed`,
+- Each box is bound to its hardware revision on its own (`bind`). What a stored record keeps
+  per revision is addressed by that revision's key while the page is reconciled (`keyed`,
   `indexed`), so adding, removing or reordering an infobox moves nothing to another revision.
-- Rows win, value by value. A row its reader sees as the compared record's infobox shows it keeps
-  the stored facts behind it; a changed row is read from its text, and each value it still states
-  as stored keeps its stored sources; a cleared row clears its facts. What no row can show stays
-  with the revision that stores it, and never reaches an infobox the compared record did not have.
+- Every visible row is read from its text, its sources from its own references and from the
+  sources that target it. No row inherits a fact, condition or source from a stored record.
+- What no row can show is kept from the stored record: at the root, or with the revision
+  that stores it while that revision has an infobox.
 - A fact is common when every infobox states it identically and it cites no source of one
   revision (`split_common`).
+
+Whether a stored record still describes a page is `differing_rows`: a page whose every row
+shows what the record generates for its revision may keep that record whole.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from typing import Any
 
 import mwparserfromhell
 
-from app.products.infobox import research_targets
+from app.products.infobox import VOLUME_METHOD_LABELS, research_targets, template_params
 from app.products.memory import SKU_PARAM, sku_rows
 from app.products.record import normalize_record
 from app.products.revision_boxes import (
@@ -40,11 +41,14 @@ from app.products.revision_boxes import (
     split_common,
     stored_hardware_revision,
 )
-from app.products.rows import cited, issue, linked, parse_skus, plain, read_rows, states_same
+from app.products.rows import issue, parse_skus, plain, read_rows
 from app.wikitext.infobox import params_of
 
 # A row can state a fact beside the one it names: a case's volume shows how it was measured.
 RIDES_ON = {("case", "부피"): ("fields.volume_method",)}
+_METHODS = {label: method for method, label in VOLUME_METHOD_LABELS.items()}
+# What a fact carries that no row shows.
+_UNSHOWN = frozenset({"source_ids", "tolerance", "value_origin", "derivation"})
 
 
 @cache
@@ -99,6 +103,25 @@ _PATH = re.compile(r"^(\$\.)?revisions\[([^\]]*)\]")
 _POINTER = re.compile(r"/revisions/([^/]+)")
 
 
+def _derivations(scope: Any) -> list[dict]:
+    """Every derivation the facts under `scope` carry, each once."""
+    found: dict[int, dict] = {}
+
+    def walk(value):
+        if isinstance(value, list):
+            for item in value:
+                walk(item)
+        elif isinstance(value, dict):
+            derivation = value.get("derivation")
+            if isinstance(derivation, dict) and isinstance(derivation.get("inputs"), list):
+                found.setdefault(id(derivation), derivation)
+            for child in value.values():
+                walk(child)
+
+    walk(scope)
+    return list(found.values())
+
+
 def _readdress(record: dict, place) -> dict:
     """`record` with the revision every conflict and derivation input names renamed by
     `place`: a conflict whose revision `place` gives None is dropped with it.
@@ -117,24 +140,10 @@ def _readdress(record: dict, place) -> dict:
     def change(pointer):
         return _POINTER.sub(lambda m: f"/revisions/{place(m[1]) or m[1]}", pointer, count=1)
 
-    seen: set[int] = set()
-
-    def walk(value):
-        if isinstance(value, list):
-            for item in value:
-                walk(item)
-        elif isinstance(value, dict):
-            derivation = value.get("derivation")
-            if isinstance(derivation, dict) and isinstance(derivation.get("inputs"), list):
-                if id(derivation) not in seen:
-                    seen.add(id(derivation))
-                    derivation["inputs"] = [
-                        change(p) if isinstance(p, str) else p for p in derivation["inputs"]
-                    ]
-            for child in value.values():
-                walk(child)
-
-    walk({k: v for k, v in record.items() if k != "source_conflicts"})
+    for derivation in _derivations({k: v for k, v in record.items() if k != "source_conflicts"}):
+        derivation["inputs"] = [
+            change(p) if isinstance(p, str) else p for p in derivation["inputs"]
+        ]
     return record
 
 
@@ -171,7 +180,7 @@ def indexed(record: dict) -> dict:
 @dataclass
 class BoxRead:
     """What one infobox states, read with the shared row reader. `skus` is None when the box
-    shows no SKU row; `new_ids` are the sources each row newly points at.
+    shows no SKU row.
     """
 
     box: Box
@@ -183,23 +192,63 @@ class BoxRead:
     errors: list = field(default_factory=list)
     questions: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
-    new_ids: dict = field(default_factory=dict)
 
     @property
     def key(self) -> str:
         return revision_key(self.hardware_revision)
 
 
-def read_box(category: str, box: Box, hardware_revision: str, sources=()) -> BoxRead:
-    """Read one infobox's rows as they now stand. A SKU row names only its own revision."""
+def _ref_name(tag) -> str:
+    return next(
+        (str(a.value).strip() for a in tag.attributes if str(a.name).strip().casefold() == "name"),
+        "",
+    )
+
+
+def _refs(code) -> list:
+    return code.filter_tags(matches=lambda node: str(node.tag).strip().casefold() == "ref")
+
+
+def ref_definitions(wikitext: str) -> dict[str, str]:
+    """The contents of every named reference a page defines, by name."""
+    found: dict[str, str] = {}
+    for tag in _refs(mwparserfromhell.parse(wikitext or "")):
+        if (name := _ref_name(tag)) and str(tag.contents or "").strip():
+            found.setdefault(name, str(tag.contents))
+    return found
+
+
+def _defined(node, definitions: Mapping[str, str]):
+    """A copy of an infobox whose references used by name carry what the page defines for
+    them, so each cites what its definition cites.
+    """
+    code = mwparserfromhell.parse(str(node))
+    for tag in _refs(code):
+        name = _ref_name(tag)
+        if name in definitions and not str(tag.contents or "").strip():
+            tag.self_closing = False
+            tag.contents = definitions[name]
+    return code.filter_templates(recursive=False)[0]
+
+
+def read_box(
+    category: str, box: Box, hardware_revision: str, sources=(), definitions=None
+) -> BoxRead:
+    """Read one infobox's rows as they now stand. A SKU row names only its own revision;
+    `definitions` are the page's named references (`ref_definitions`).
+    """
     sources = list(sources)
-    params = params_of(box.node)
+    node = _defined(box.node, definitions) if definitions else box.node
+    params = params_of(node)
     errors: list[dict] = []
     questions: list[dict] = []
     warnings: list[dict] = []
-    fields, configs, _ = read_rows(
-        box.node, category, params, sources, [], errors, questions, warnings
-    )
+    fields, configs, _ = read_rows(node, category, params, sources, [], errors, questions, warnings)
+    volume = fields.get("volume")
+    if category == "case" and isinstance(volume, dict) and volume.get("condition") in _METHODS:
+        # The row shows how the volume was measured where the generator writes it.
+        method = _METHODS[volume.pop("condition")]
+        fields["volume_method"] = {"value": method}
     skus = None
     if params.get(SKU_PARAM):
         own = revision_key(hardware_revision)
@@ -217,117 +266,154 @@ def read_box(category: str, box: Box, hardware_revision: str, sources=()) -> Box
             for row in rows
             if revision_key(row.get("hardware_revision") or "") in {"", own}
         ]
-    explicit = {
-        s["source_id"]
-        for s in sources
-        if any(str(t).startswith("infobox:") for t in s.get("targets", []))
-    }
-    new_ids = {}
-    for param, raw in params.items():
-        ids = linked(sources, "infobox:" + param, raw) if raw else []
-        refs = set(cited(mwparserfromhell.parse(raw), sources)) if "<ref" in raw.casefold() else ()
-        new_ids[param] = [i for i in ids if i in explicit or i in refs]
     return BoxRead(
-        box, hardware_revision, params, fields, configs, skus, errors, questions, warnings, new_ids
+        box,
+        hardware_revision,
+        params_of(box.node),
+        fields,
+        configs,
+        skus,
+        errors,
+        questions,
+        warnings,
     )
 
 
-UNCHANGED, CHANGED, CLEARED, HIDDEN = "unchanged", "changed", "cleared", "hidden"
-
-
-def _sku_display(rows) -> list:
-    return sku_rows(
-        {"skus": [{k: v for k, v in r.items() if k != "hardware_revision"} for r in rows]}
-    )
-
-
-def _bare(row) -> dict:
-    return {k: v for k, v in row.items() if k not in {"source_ids", "hardware_revision"}}
-
-
-@dataclass
-class _View:
-    """What the compared record states for one revision, and the infobox it generates for it."""
-
-    fields: dict
-    configs: dict
-    skus: list
-    reference: dict
-
-
-def _statuses(category, read: BoxRead, reference: Mapping[str, str]) -> dict[str, str]:
-    """How each row of the box stands against the compared record's infobox for its revision."""
-    statuses = {}
-    for param in [*row_paths(category), SKU_PARAM]:
-        mine, theirs = read.params.get(param), reference.get(param)
-        if not mine:
-            statuses[param] = CLEARED if theirs else HIDDEN
-        elif param == SKU_PARAM:
-            same = read.skus is not None and _sku_display(read.skus) == _sku_display(
-                parse_skus({SKU_PARAM: theirs}, [], [], []) if theirs else []
-            )
-            statuses[param] = UNCHANGED if same else CHANGED
-        else:
-            statuses[param] = UNCHANGED if shown(mine) == shown(theirs) else CHANGED
-    return statuses
-
-
-def _box_facts(category, read: BoxRead, view: _View | None):
-    """The facts, configurations and SKUs of one box: its rows win, value by value, over what
-    the compared record stores for its revision.
-    """
-    if view is None:
-        return dict(read.fields), dict(read.configs), list(read.skus or [])
-    statuses = _statuses(category, read, view.reference)
-    owners = _owners(category)
-
-    def kept(old, param):
-        old = deepcopy(old)
-        ids = old.get("source_ids", [])
-        added = [i for i in read.new_ids.get(param, []) if i not in ids]
-        return {**old, "source_ids": [*ids, *added]} if added else old
-
-    def choose(path, old, new):
-        param = owners.get(path)
-        status = statuses.get(param, HIDDEN) if param else HIDDEN
-        if status == UNCHANGED:
-            return None if old is None else kept(old, param)
-        if status == CHANGED:
-            if new is None:
-                return None
-            return kept(old, param) if old is not None and states_same(old, new) else new
-        return None if status == CLEARED or old is None else deepcopy(old)
-
-    fields = {}
-    for key in dict.fromkeys([*view.fields, *read.fields]):
-        value = choose("fields." + key, view.fields.get(key), read.fields.get(key))
-        if value is not None:
-            fields[key] = value
-    configs = {}
-    for scope in dict.fromkeys([*view.configs, *read.configs]):
-        old, new = view.configs.get(scope, {}), read.configs.get(scope, {})
-        config: dict[str, Any] = {"name": scope[0], "condition": scope[1]}
-        for key in dict.fromkeys(k for k in [*old, *new] if k not in {"name", "condition"}):
-            value = choose("configurations[]." + key, old.get(key), new.get(key))
-            if value is not None:
-                config[key] = value
-        if len(config) > 2:
-            configs[scope] = config
-    status = statuses[SKU_PARAM]
-    if status == UNCHANGED:
-        skus = [kept(s, SKU_PARAM) for s in view.skus]
-    elif status == CHANGED:
-        skus = []
-        for row in read.skus or []:
-            match = next((s for s in view.skus if _bare(s) == _bare(row)), None)
-            skus.append(kept(match, SKU_PARAM) if match is not None else row)
-    else:
-        skus = [] if status == CLEARED else deepcopy(view.skus)
-    return fields, configs, skus
+# ─── a page ────────────────────────────────────────────────────────────────
 
 
 def _configs(configs) -> dict:
     return {(c["name"], c.get("condition", "")): c for c in configs or []}
+
+
+def _hidden(category: str, facts: Mapping[str, Any], prefix: str) -> dict:
+    """The facts no infobox row shows."""
+    owners = _owners(category)
+    return {
+        key: deepcopy(fact)
+        for key, fact in facts.items()
+        if key not in {"name", "condition"} and prefix + key not in owners
+    }
+
+
+def _add_config(configs: list, scope: tuple[str, str], facts: Mapping[str, Any]) -> None:
+    found = _configs(configs).get(scope)
+    if found is None:
+        configs.append({"name": scope[0], "condition": scope[1], **facts})
+    else:
+        for key, fact in facts.items():
+            found.setdefault(key, fact)
+
+
+def _keep_hidden(category: str, record: dict, kept: Mapping[str, Any]) -> None:
+    """Add what `kept` (keyed) stores and no row shows: root facts at the root, a revision's
+    with the revision of the same key while it has an infobox.
+    """
+    revisions = {revision_key(r["hardware_revision"]): r for r in record["revisions"]}
+    scopes = [(record, kept)]
+    for stored in _named(kept):
+        target = revisions.get(revision_key(stored_hardware_revision(stored)))
+        if target is not None:
+            scopes.append((target, stored))
+    for target, stored in scopes:
+        for key, fact in _hidden(category, stored.get("fields") or {}, "fields.").items():
+            if key not in record["fields"]:
+                target["fields"].setdefault(key, fact)
+        for config in stored.get("configurations") or []:
+            if facts := _hidden(category, config, "configurations[]."):
+                _add_config(
+                    target["configurations"], (config["name"], config.get("condition", "")), facts
+                )
+    # A configuration both the root and a revision state holds for every revision.
+    own = {scope for r in record["revisions"] for scope in _configs(r["configurations"])}
+    for scope, config in list(_configs(record["configurations"]).items()):
+        if scope in own:
+            record["configurations"].remove(config)
+            facts = {k: v for k, v in config.items() if k not in {"name", "condition"}}
+            for revision in record["revisions"]:
+                _add_config(revision["configurations"], scope, deepcopy(facts))
+
+
+def reconcile(
+    category: str,
+    reads: Sequence[BoxRead],
+    kept: Mapping[str, Any] | None = None,
+    *,
+    scoped: Iterable[str] = (),
+    conflicts: Iterable[Any] | None = None,
+) -> dict:
+    """The fields, configurations, revisions, SKUs and conflicts a page's revision infoboxes
+    state, every row read from its text. `kept` is the stored record whose facts no row shows
+    stay; `scoped` are the sources of one revision; `conflicts`, keyed, replace `kept`'s.
+    """
+    kept = keyed(kept) if kept else None
+    common_fields, own_fields = split_common([dict(r.fields) for r in reads], scoped)
+    common_configs, own_configs = split_common([dict(r.configs) for r in reads], scoped)
+    if SKU_PARAM in template_params(category):
+        skus = merge_skus([r.skus or [] for r in reads], [r.hardware_revision for r in reads])
+    else:
+        # A category whose infobox shows no SKUs keeps the stored ones of its revisions.
+        present = {r.key for r in reads}
+        skus = [
+            deepcopy(s)
+            for s in (kept or {}).get("skus") or []
+            if revision_key(s.get("hardware_revision") or "") in {"", *present}
+        ]
+    record = {
+        "fields": common_fields,
+        "configurations": [deepcopy(c) for c in common_configs.values()],
+        "revisions": [
+            {
+                "name": r.box.label,
+                "hardware_revision": r.hardware_revision,
+                "fields": fields,
+                "configurations": [deepcopy(c) for c in configs.values()],
+            }
+            for r, fields, configs in zip(reads, own_fields, own_configs, strict=True)
+        ],
+        "skus": skus,
+        "source_conflicts": list(
+            conflicts if conflicts is not None else (kept or {}).get("source_conflicts", [])
+        ),
+    }
+    if kept:
+        _keep_hidden(category, record, kept)
+    return indexed(record)
+
+
+_CONFLICT = re.compile(r"(?:\$\.)?(?:revisions\[(\d+)\]\.)?(?:fields\.)?([a-z_]+)")
+
+
+def unsettled_conflicts(category: str, record: Mapping[str, Any], reads: Sequence[BoxRead]):
+    """The optional conflicts of a reconciled record that no longer name what they dispute: a
+    revision's fact that is now common, a common fact that is now one revision's, or a value
+    sharing its row with facts the conflict does not dispute.
+    """
+    found = []
+    paths = row_paths(category)
+    for conflict in record.get("source_conflicts") or []:
+        named = _CONFLICT.fullmatch(conflict.get("field") or "")
+        if conflict.get("severity") != "optional" or named is None:
+            continue
+        index, key = named.groups()
+        row = _owners(category).get("fields." + key)
+        own = [r for i, r in enumerate(reads) if index is None or int(index) == i]
+        moved = (
+            key in record["fields"]
+            if index is not None
+            else any(key in r.get("fields", {}) for r in record["revisions"])
+        )
+        shared = (
+            row is not None
+            and len(set(paths[row]) - set(RIDES_ON.get((category, row), ()))) > 1
+            and any(r.params.get(row) for r in own)
+        )
+        if moved or shared:
+            found.append(conflict)
+    return found
+
+
+# ─── what a record states for one revision ─────────────────────────────────
 
 
 def _view(record: Mapping[str, Any], hardware_revision: str | None) -> tuple[dict, dict, list]:
@@ -345,104 +431,68 @@ def _view(record: Mapping[str, Any], hardware_revision: str | None) -> tuple[dic
     )
 
 
-def _views(compared: Mapping[str, Any] | None) -> dict:
-    """What the compared record states for each revision key, and the infobox it generates for
-    it. A record without revisions states the same for every infobox (key None).
-    """
-    if not compared:
-        return {}
-    keyed_record = keyed(compared)
-    # The infoboxes it generates are what an unchanged page shows; a page need not store its ID.
-    boxes = normalize_record({**compared, "product_id": compared.get("product_id") or "-"})[
-        "infoboxes"
-    ]
-    hardware = [stored_hardware_revision(r) for r in _named(keyed_record)] or [None]
+def generated(record: Mapping[str, Any]) -> dict[str, dict]:
+    """The infobox a record generates for each of its revisions, by revision key."""
+    # A page need not store its Product ID.
+    boxes = normalize_record(
+        {**record, "product_id": record.get("product_id") or "-"}, revision_infoboxes=True
+    )["infoboxes"]
     return {
-        revision_key(h) if h is not None else None: _View(
-            *_view(keyed_record, h), boxes[index] if index < len(boxes) else {}
-        )
-        for index, h in enumerate(hardware)
+        revision_key(stored_hardware_revision(r)): boxes[index]
+        for index, r in enumerate(_named(record))
+        if index < len(boxes)
     }
 
 
-def reconcile(
-    category: str,
-    reads: Sequence[BoxRead],
-    compared: Mapping[str, Any] | None = None,
-    *,
-    scoped: Iterable[str] = (),
-    conflicts: Iterable[Any] | None = None,
-) -> dict:
-    """The fields, configurations, revisions, SKUs and conflicts a page's revision infoboxes state,
-    read against `compared`. `scoped` are the sources of one revision; `conflicts`, keyed, replace
-    the compared record's.
-    """
-    views = _views(compared)
-    whole = None in views
-    per_box = [_box_facts(category, r, views.get(None if whole else r.key)) for r in reads]
-    scoped = set(scoped)
-    common_fields, own_fields = split_common([b[0] for b in per_box], scoped)
-    common_configs, own_configs = split_common([b[1] for b in per_box], scoped)
-    record = {
-        "fields": common_fields,
-        "configurations": list(common_configs.values()),
-        "revisions": [
-            {
-                "name": r.box.label,
-                "hardware_revision": r.hardware_revision,
-                "fields": fields,
-                "configurations": list(configs.values()),
-            }
-            for r, fields, configs in zip(reads, own_fields, own_configs, strict=True)
-        ],
-        "skus": merge_skus([b[2] for b in per_box], [r.hardware_revision for r in reads]),
-        "source_conflicts": list(
-            conflicts
-            if conflicts is not None
-            else keyed(compared).get("source_conflicts", [])
-            if compared
-            else []
-        ),
-    }
-    return indexed(record)
+def _stated(value):
+    """What a row can show of a fact: everything but its sources and how it was derived."""
+    if isinstance(value, dict):
+        return {k: _stated(v) for k, v in value.items() if k not in _UNSHOWN}
+    if isinstance(value, list):
+        return [_stated(v) for v in value]
+    return value
 
 
-def _skus(skus) -> list[str]:
-    """SKUs as a set: their order is not meaning, nor how a row spells its revision."""
+def _sku_set(rows) -> list[str]:
     return sorted(
-        json.dumps(
-            {**s, "hardware_revision": revision_key(s["hardware_revision"])}
-            if s.get("hardware_revision")
-            else s,
-            sort_keys=True,
-            ensure_ascii=False,
+        json.dumps(row, sort_keys=True, ensure_ascii=False)
+        for row in sku_rows(
+            {"skus": [{k: v for k, v in r.items() if k != "hardware_revision"} for r in rows]}
         )
-        for s in skus or []
     )
 
 
-def revision_view(record: Mapping[str, Any], hardware_revision: str) -> tuple[dict, dict, list]:
-    """What a record states for one hardware revision, its SKUs without the revision they name."""
-    fields, configs, skus = _view(record, hardware_revision)
-    return (
-        fields,
-        configs,
-        _skus({k: v for k, v in s.items() if k != "hardware_revision"} for s in skus),
-    )
+def differing_rows(
+    category: str, read: BoxRead, record: Mapping[str, Any], reference: Mapping[str, str]
+) -> list[str]:
+    """The rows of one infobox that do not show what `record` states for its revision, given
+    `reference`, the infobox the record generates for it. A row written another way that
+    states the same facts shows them too.
+    """
+    fields, configs, skus = _view(record, read.hardware_revision)
 
+    def facts(found_fields, found_configs, path):
+        container, _, key = path.partition(".")
+        if container == "fields":
+            return _stated(found_fields.get(key))
+        return {scope: _stated(c.get(key)) for scope, c in found_configs.items() if key in c}
 
-def differing_rows(category: str, a: Mapping, b: Mapping, hardware_revision: str) -> list[str]:
-    """The rows whose facts two records state differently for one hardware revision."""
-    owners = _owners(category)
-    (fa, ca, sa), (fb, cb, sb) = (revision_view(r, hardware_revision) for r in (a, b))
-    rows = {owners.get("fields." + k, k) for k in {*fa, *fb} if fa.get(k) != fb.get(k)}
-    for scope in {*ca, *cb}:
-        x, y = ca.get(scope, {}), cb.get(scope, {})
-        rows |= {owners.get("configurations[]." + k, k) for k in {*x, *y} if x.get(k) != y.get(k)}
-    if sa != sb:
-        rows.add(SKU_PARAM)
-    order = list(row_paths(category))
-    return sorted(rows, key=lambda row: (order.index(row) if row in order else len(order), row))
+    rows = []
+    for param, paths in row_paths(category).items():
+        mine, theirs = read.params.get(param, ""), reference.get(param, "")
+        if shown(mine) == shown(theirs):
+            continue
+        stored = [facts(fields, configs, p) for p in paths]
+        if not mine and not any(stored):
+            continue  # a row the SKUs imply, which a page need not show
+        if mine and theirs and [facts(read.fields, read.configs, p) for p in paths] == stored:
+            continue
+        rows.append(param)
+    if _sku_set(read.skus or []) != _sku_set(skus) and (
+        read.params.get(SKU_PARAM) or reference.get(SKU_PARAM)
+    ):
+        rows.append(SKU_PARAM)
+    return rows
 
 
 def row_sources(record: Mapping[str, Any], hardware_revision: str) -> dict[str, set[str]]:
@@ -465,24 +515,7 @@ def row_sources(record: Mapping[str, Any], hardware_revision: str) -> dict[str, 
     return found
 
 
-def same_record(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
-    """Whether two records state the same, revision by revision and in the same order. The order
-    of configurations and SKUs is not meaning; a conflict's is kept.
-    """
-
-    def scopes(record):
-        return [
-            (
-                scope.get("name"),
-                stored_hardware_revision(scope) if scope is not record else "",
-                scope.get("fields") or {},
-                _configs(scope.get("configurations")),
-            )
-            for scope in [record, *_named(record)]
-        ]
-
-    return (
-        scopes(a) == scopes(b)
-        and _skus(a.get("skus")) == _skus(b.get("skus"))
-        and (a.get("source_conflicts") or []) == (b.get("source_conflicts") or [])
-    )
+def row_owner(category: str, key: str) -> str | None:
+    """The infobox row that shows a field or configuration value, if any."""
+    owners = _owners(category)
+    return owners.get("fields." + key) or owners.get("configurations[]." + key)

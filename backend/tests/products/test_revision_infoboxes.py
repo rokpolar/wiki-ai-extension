@@ -602,8 +602,10 @@ def test_one_revision_alone_keeps_every_fact_on_that_revision(wiki):
     wiki.pages[TITLE] = snapshot_of(checked["wikitext"])
     observed = read(snapshot_of(checked["wikitext"]), {"category": "case"})
     assert observed["projection_valid"] and observed["record"]["fields"] == {}
-    # A second revision added later inherits none of the first one's facts.
-    grown = check(wiki, checked["wikitext"].replace(BODY, infobox("Rev. B") + BODY))
+    # A second revision added later inherits none of the first one's facts; the edit changes
+    # the infoboxes, so it cites every row again.
+    grown_text = checked["wikitext"].replace(BODY, infobox("Rev. B") + BODY)
+    grown = check(wiki, grown_text, sources)
     assert grown["ready"], grown["errors"] + grown["questions"]
     a, b = projection_of(grown)["revisions"]
     assert projection_of(grown)["fields"] == {} and b["fields"] == {}
@@ -792,11 +794,19 @@ def scoped_sources():
     ]
 
 
-def test_editing_one_infobox_keeps_the_evidence_of_every_unchanged_row(wiki):
+def test_editing_one_infobox_cites_every_row_again(wiki):
     existing = published(wiki, sources=scoped_sources())
     data = _projection(existing)
     assert "volume" not in data["fields"]
-    edited = check(wiki, existing.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯"))
+    changed = existing.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯")
+    # No row keeps the sources it had: a source for one row names that row.
+    unsourced = check(wiki, changed, [user_source("s1", "section:개요")])
+    assert sorted(e["field"] for e in unsourced["errors"]) == [
+        "infobox:PCIe 슬롯@Rev. A",
+        "infobox:PCIe 슬롯@Rev. B",
+        "infobox:부피",
+    ]
+    edited = check(wiki, changed, scoped_sources())
     assert edited["ready"], edited["errors"] + edited["questions"]
     a, b = projection_of(edited)["revisions"]
     assert a["fields"]["volume"]["source_ids"] == ["u0", "va"]
@@ -1088,10 +1098,10 @@ def test_a_ram_revision_page_reads_back_the_skus_it_was_generated_from(wiki):
     checked = check(wiki, text, title="Example Example Model", product=product)
     assert checked["ready"], checked["errors"] + checked["questions"]
     skus = projection_of(checked)["skus"]
-    assert [(s["sku"], s.get("hardware_revision")) for s in skus] == [
-        ("EX-16", None),
-        ("EX-32A", "A"),
-        ("EX-48B", "B"),
+    assert [(s["sku"], revision_key(s.get("hardware_revision") or "")) for s in skus] == [
+        ("EX-16", ""),
+        ("EX-32A", "a"),
+        ("EX-48B", "b"),
     ]
     observed = read(snapshot_of(checked["wikitext"]), {"category": "ram"})
     assert observed["projection_valid"]
@@ -1689,13 +1699,20 @@ def derived_page(wiki):
     return existing
 
 
-def test_reordering_the_infoboxes_keeps_each_derivation_pointing_at_its_revision(wiki):
-    first, second = (str(b.node) for b in page_boxes(derived_page(wiki)).boxes)
+def test_reordering_the_infoboxes_reads_each_row_again(wiki):
+    existing = derived_page(wiki)
+    first, second = (str(b.node) for b in page_boxes(existing).boxes)
     reordered = infobox_without_projection(second) + infobox_without_projection(first) + BODY
     checked = check(wiki, reordered)
     assert checked["ready"], checked["errors"] + checked["questions"]
     revisions = projection_of(checked)["revisions"]
     assert [r["name"] for r in revisions] == ["Rev. B", "Rev. A"]
+    # A row read again states what it shows: how a value was computed is not shown.
+    assert all("derivation" not in r["fields"]["volume"] for r in revisions)
+    # The page as it stands keeps each derivation pointing at its own revision.
+    kept = check(wiki, existing.replace("소형 케이스이다.", "작은 케이스이다."))
+    assert kept["ready"], kept["errors"] + kept["questions"]
+    revisions = projection_of(kept)["revisions"]
     assert [r["fields"]["volume"]["derivation"]["inputs"] for r in revisions] == [
         ["/revisions/0/fields/dimensions"],
         ["/revisions/1/fields/dimensions"],
@@ -1852,10 +1869,12 @@ def configuration(checked, index, key):
     return next(c[key] for c in revision["configurations"] if key in c)
 
 
-def test_an_unchanged_configuration_value_keeps_its_source_when_another_value_changes(wiki):
+def test_an_edit_to_one_configuration_row_cites_the_others_again(wiki):
     sources = [DOCUMENT, user_source("g1", "infobox:GPU 크기@Rev. A", revision="Rev. A")]
     existing = published(wiki, gpu_page(), sources)
-    edited = check(wiki, existing.replace("최대 70 mm", "최대 75 mm", 1))
+    changed = existing.replace("최대 70 mm", "최대 75 mm", 1)
+    assert "g1" not in configuration(check(wiki, changed), 0, "gpu_max_length")["source_ids"]
+    edited = check(wiki, changed, sources)
     assert edited["ready"], edited["errors"] + edited["questions"]
     assert "g1" in configuration(edited, 0, "gpu_max_length")["source_ids"]
     assert configuration(edited, 0, "cpu_cooler_max_height")["value"] == 75
@@ -1919,7 +1938,8 @@ def test_a_source_that_reached_one_revision_keeps_reaching_only_it(wiki):
     only_a = user_source("a1", "infobox:PCIe 슬롯@Rev. A")
     existing = published(wiki, sources=[DOCUMENT, only_a])
     published_a1 = next(s for s in _projection(existing)["sources"] if s["source_id"] == "a1")
-    assert published_a1["applies_to"]["hardware_revision"] == "A"
+    # Publication never rescopes a source: it applies to what its author said it does.
+    assert "hardware_revision" not in published_a1["applies_to"]
     edited = check(wiki, existing.replace("소형 케이스이다.", "작은 케이스이다."))
     assert edited["ready"], edited["errors"] + edited["questions"]
     evidence = {s["source_id"]: s["evidence"] for s in projection_of(edited)["sources"]}
@@ -1955,7 +1975,8 @@ def draft_of(wiki, monkeypatch, text, sources):
     return checked["wikitext"], submit(prepared, checked, text, sources=sources)
 
 
-def test_a_web_edit_to_one_revision_keeps_the_evidence_of_every_other_row(wiki, monkeypatch):
+def test_a_web_edit_to_one_revision_never_saves_a_stale_projection(wiki, monkeypatch):
+    # R4-8: the saved draft carries no projection its rows no longer match.
     from app.drafts import review as draft_review
     from app.storage import draft_rows
 
@@ -1964,12 +1985,26 @@ def test_a_web_edit_to_one_revision_keeps_the_evidence_of_every_other_row(wiki, 
     child = draft_review.save_edit(
         PRINCIPAL, saved["draft_id"], saved["content_hash"], edited, {}, "pcie"
     )
-    observed = observe(draft_rows.get_draft(child["draft_id"], "alice")["wikitext"])
-    a, b = observed["record"]["revisions"]
-    assert "volume" not in observed["record"]["fields"]
-    assert a["fields"]["volume"]["source_ids"] == ["u0", "va"]
-    assert b["fields"]["volume"]["source_ids"] == ["u0", "vb"]
-    assert b["fields"]["pcie_slots"]["value"] == 4
+    stored = draft_rows.get_draft(child["draft_id"], "alice")["wikitext"]
+    assert PARAMETER not in page_boxes(stored).first.params
+    observed = observe(stored)
+    assert not observed["projection_valid"] and not observed["projection_reconciled"]
+    assert observed["record"]["revisions"][1]["fields"]["pcie_slots"]["value"] == 4
+    # Body-only edits keep the projection the rows still match.
+    prose = draft_review.save_edit(
+        PRINCIPAL, saved["draft_id"], saved["content_hash"], text.replace("소형", "작은"), {}, "b"
+    )
+    kept = draft_rows.get_draft(prose["draft_id"], "alice")["wikitext"]
+    assert observe(kept)["projection_valid"]
+
+
+def test_a_web_edit_of_a_published_revision_page_needs_validation_again(wiki):
+    from app.policy.validate import validate_draft
+
+    existing = published(wiki, sources=scoped_sources())
+    edited = infobox_without_projection(existing.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯"))
+    checked = validate_draft(edited, template_name="Case", mode="edit", base_wikitext=existing)
+    assert "revision_projection_required" in [e["code"] for e in checked["errors"]]
 
 
 def test_a_web_edit_may_not_drop_a_revision_unless_it_replaces_the_page(wiki, monkeypatch):
@@ -2022,12 +2057,10 @@ def test_appending_an_infobox_on_the_wiki_keeps_every_other_infoboxs_binding(wik
         "case:example:examplecase@b",
         "case:example:examplecase@c",
     ]
-    # Volumes each sourced for their own revision stay apart from the new one's.
-    assert "volume" not in observed["record"]["fields"]
-    a, b, c = observed["record"]["revisions"]
-    assert a["fields"]["volume"]["source_ids"] == ["u0", "va"]
-    assert b["fields"]["volume"]["source_ids"] == ["u0", "vb"]
-    assert c["fields"]["volume"]["value"] == 9.95 and c["fields"]["volume"]["source_ids"] == []
+    # Every row is read from its text: the same volume in every infobox, citing nothing a row
+    # does not cite, is common.
+    assert not observed["projection_valid"] and observed["projection_reconciled"]
+    assert observed["record"]["fields"]["volume"] == {"value": 9.95, "unit": "L", "source_ids": []}
 
 
 def test_a_prose_edit_never_widens_a_sources_published_evidence(wiki):
@@ -2159,7 +2192,7 @@ def three_revisions(wiki):
     return existing
 
 
-def test_reordering_infoboxes_on_the_wiki_keeps_what_each_revision_stores_with_it(wiki):
+def test_reordering_infoboxes_on_the_wiki_keeps_each_conflict_with_its_revision(wiki):
     existing = three_revisions(wiki)
     a, b, c = (str(box.node) for box in page_boxes(existing).boxes)
     reordered = existing.replace(b, "\x00").replace(c, b).replace("\x00", c)
@@ -2167,17 +2200,13 @@ def test_reordering_infoboxes_on_the_wiki_keeps_what_each_revision_stores_with_i
     record = observed["record"]
     assert [r["name"] for r in record["revisions"]] == ["Rev. A", "Rev. C", "Rev. B"]
     assert [x["field"] for x in record["source_conflicts"]] == ["revisions[2].fields.release_date"]
-    assert record["revisions"][1]["fields"]["volume"]["derivation"]["inputs"] == [
-        "/revisions/1/fields/dimensions"
-    ]
-    # Validation keeps them with their revisions too.
+    # A moved infobox is read from its rows, which do not show how a value was computed.
+    assert "derivation" not in record["revisions"][1]["fields"]["volume"]
+    # Validation keeps the conflict with its revision too.
     checked = check(wiki, reordered)
     assert checked["ready"], checked["errors"] + checked["questions"]
     data = projection_of(checked)
     assert [x["field"] for x in data["source_conflicts"]] == ["revisions[2].fields.release_date"]
-    assert data["revisions"][1]["fields"]["volume"]["derivation"]["inputs"] == [
-        "/revisions/1/fields/dimensions"
-    ]
 
 
 # ─── what validation writes, reading certifies and linking accepts ──────────
@@ -2250,15 +2279,16 @@ def test_a_changed_volume_takes_the_volume_method_it_rode_on_with_it(wiki):
     assert observe(checked["wikitext"])["projection_valid"]
 
 
-def test_editing_one_value_of_a_configuration_row_keeps_the_others_sources(wiki):
+def test_editing_one_value_of_a_configuration_row_cites_the_row_again(wiki):
     row = "기본: 길이 330 mm, 두께 50 mm"
     sources = [DOCUMENT, user_source("g1", "infobox:GPU 크기@Rev. A", revision="Rev. A")]
     existing = published(wiki, gpu_page(a=row), sources)
-    edited = check(wiki, existing.replace("두께 50 mm", "두께 52 mm", 1))
+    changed = existing.replace("두께 50 mm", "두께 52 mm", 1)
+    assert "g1" not in configuration(check(wiki, changed), 0, "gpu_max_length")["source_ids"]
+    edited = check(wiki, changed, sources)
     assert edited["ready"], edited["errors"] + edited["questions"]
     assert "g1" in configuration(edited, 0, "gpu_max_length")["source_ids"]
     assert configuration(edited, 0, "gpu_max_thickness")["value"] == 52
-    assert "g1" not in configuration(edited, 0, "gpu_max_thickness")["source_ids"]
 
 
 # ─── every consumer reads the same page ────────────────────────────────────

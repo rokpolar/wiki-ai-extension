@@ -37,7 +37,10 @@ from app.products.reconcile import (
     keyed_conflicts,
     read_box,
     reconcile,
+    ref_definitions,
+    row_owner,
     row_sources,
+    unsettled_conflicts,
 )
 from app.products.record import CORE_FIELDS, normalize_record
 from app.products.revision_boxes import (
@@ -45,6 +48,7 @@ from app.products.revision_boxes import (
     BoxKind,
     BoxProblem,
     classify_boxes,
+    name_key,
     revision_key,
     scoped_source_ids,
     stored_hardware_revision,
@@ -159,21 +163,13 @@ def _sources(inputs, product, evidence_date=None):
 
 
 def _reach(source, boxes):
-    """The infoboxes a source speaks for: those its `infobox:<칸>@<버전>` targets name when it
-    names only such targets, those of the revision it applies to when it has no targets (a
-    source kept from the page), else every infobox.
+    """The infoboxes a source's targets speak for: those its `infobox:<칸>@<버전>` targets name
+    when it names only such targets, else every infobox.
     """
     targets = source.get("targets") or []
-    scoped = {
-        revision_key(target.rpartition("@")[2])
-        for target in targets
-        if target.startswith("infobox:") and "@" in target
-    }
     if targets and all(t.startswith("infobox:") and "@" in t for t in targets):
+        scoped = {revision_key(target.rpartition("@")[2]) for target in targets}
         return [box for box in boxes if revision_key(box[0]) in scoped]
-    applies = (source.get("applies_to") or {}).get("hardware_revision")
-    if not targets and applies:
-        return [box for box in boxes if revision_key(box[1]) == revision_key(applies)]
     return boxes
 
 
@@ -211,14 +207,6 @@ def _public_sources(record, params, retained_ids=(), boxes=None):
             for key, value in source["applies_to"].items()
             if key in {"model", "hardware_revision", "variant"}
         }
-        reach = _reach(source, boxes) if boxes is not None else None
-        if reach is not None and len(reach) == 1 < len(boxes):
-            # Targets that reach one revision's infobox only make it that revision's source,
-            # which is how the page keeps it once the targets are no longer published.
-            entry["applies_to"].setdefault("hardware_revision", None)
-            entry["applies_to"]["hardware_revision"] = (
-                entry["applies_to"]["hardware_revision"] or reach[0][1]
-            )
         entry["locator"] = (
             "사용자 제공 자료" if source["kind"] == "user_provided" else source["locator"]
         )
@@ -231,13 +219,20 @@ def _public_sources(record, params, retained_ids=(), boxes=None):
                 for (label, _, display), cited_by in zip(boxes, cites, strict=True)
                 for key, value in display.items()
                 if source["source_id"] in cited_by.get(key, ())
-            ] or [
-                f"{key}@{label}: {plain(value)}"
-                for label, _, display in _reach(source, boxes)
-                for key, value in display.items()
-                if key != PARAMETER
             ]
-            entry["evidence"] = "; ".join(rows)
+            if not rows and not source.get("targets") and source.get("evidence"):
+                # A source the page keeps and no row cites now keeps what it was published with.
+                entry["evidence"] = source["evidence"]
+            else:
+                entry["evidence"] = "; ".join(
+                    rows
+                    or [
+                        f"{key}@{label}: {plain(value)}"
+                        for label, _, display in _reach(source, boxes)
+                        for key, value in display.items()
+                        if key != PARAMETER
+                    ]
+                )
         public.append(entry)
     return public
 
@@ -656,10 +651,50 @@ def _drop_disputed(category, boxes, keys, conflicts):
                 box.node.remove(param)
 
 
-def _revision_product(code, page, identity, sources, conflicts, baseline):
-    """A page with one complete infobox per hardware revision. Every infobox is read with the
-    shared row reader and reconciled with the compared wiki revision, else with the candidate's
-    own verified projection: `reconcile` decides what each revision keeps and what is common.
+def _unchanged(page, category, stored, candidate):
+    """The record `stored` (the projection text of the compared wiki revision) certifies when
+    the candidate's infoboxes are exactly the ones it binds, in order, and the candidate's own
+    projection, if any, is that one. None otherwise.
+    """
+    if not stored or candidate not in (None, load_projection(stored, {})):
+        return None
+    nodes = [mwparserfromhell.parse(str(box.node)).nodes[0] for box in page.boxes]
+    nodes[0].add(PARAMETER, stored)
+    observed = read(
+        SimpleNamespace(wikitext="\n".join(map(str, nodes)), revision_id=None),
+        {"category": category},
+    )
+    return observed["record"] if observed["projection_valid"] else None
+
+
+def _unsourced(error, record, labels):
+    """A fact without a source, named by the source target that would back it."""
+    path = error.get("path", "")
+    found = re.fullmatch(
+        r"\$\.(?:revisions\[(\d+)\]\.)?(?:fields|configurations\[\d+\])\.(\w+)\.source_ids",
+        path,
+    )
+    empty = error["code"] == "missing_source" or (
+        error["code"] == "bad_value" and error.get("actual") == []
+    )
+    if not empty or found is None:
+        return error
+    index, key = found.groups()
+    param = row_owner(record["category"], key)
+    if param is None:
+        return error
+    target = f"infobox:{param}" + (f"@{labels[int(index)]}" if index is not None else "")
+    return issue(
+        "missing_source",
+        f"'{target}' 칸의 근거가 없습니다. 이 칸을 대상으로 하는 출처를 다시 연결하세요.",
+        field=target,
+    )
+
+
+def _revision_product(code, page, identity, sources, conflicts, baseline, stored=None):
+    """A page with one complete infobox per hardware revision. A page whose infoboxes the
+    compared wiki revision certifies unchanged keeps its record whole; otherwise every infobox
+    is read from its rows (`reconcile`), and only what no row shows is kept.
     """
     errors: list[dict[str, Any]] = []
     questions: list[dict[str, Any]] = []
@@ -676,6 +711,10 @@ def _revision_product(code, page, identity, sources, conflicts, baseline):
     for box in page.boxes:
         lay_out(box.node, category)
     identity = dict(identity or {})
+    # A source that targets a row, or a conflict, changes the structured part of the page.
+    structured = bool(conflicts) or any(
+        str(t).startswith("infobox:") for s in sources for t in s.get("targets") or []
+    )
     retained, preserve_projection, sources, _ = _retained_metadata(
         "\n".join(str(box.node) for box in page.boxes),
         category,
@@ -698,7 +737,7 @@ def _revision_product(code, page, identity, sources, conflicts, baseline):
         )
         return None, errors, questions, warnings
     preserved_id = _preserved_product_id(baseline, identity, errors)
-    if identity_key(plain(page.boxes[0].params.get("이름", ""))) != identity_key(
+    if name_key(plain(page.boxes[0].params.get("이름", ""))) != name_key(
         page_identity.full_name(identity)
     ):
         questions.append(
@@ -709,25 +748,62 @@ def _revision_product(code, page, identity, sources, conflicts, baseline):
                 field="이름",
             )
         )
-    # The compared wiki revision names each box's hardware revision; the candidate's own
-    # verified projection only names a box the wiki revision does not.
     own = retained if preserve_projection else None
     compared = baseline or own
-    hardware = bind(page.boxes, baseline, own)
-    keys = [revision_key(h) for h in hardware]
-    kept = keyed(compared)["source_conflicts"] if compared else []
-    added = keyed_conflicts(_page_conflicts(conflicts, category, errors), keys)
-    page_conflicts = kept + [c for c in added if c not in kept]
-    _drop_disputed(category, page.boxes, keys, page_conflicts)
-    reads = []
-    for box, hardware_revision in zip(page.boxes, hardware, strict=True):
-        read_ = read_box(category, box, hardware_revision, _box_sources(sources, box.label))
-        errors.extend(_in_box(item, box.label) for item in read_.errors)
-        questions.extend(_in_box(item, box.label) for item in read_.questions)
-        warnings.extend(_in_box(item, box.label) for item in read_.warnings)
-        reads.append(read_)
-    scoped = scoped_source_ids([*sources, *((baseline or {}).get("sources") or [])])
-    built = reconcile(category, reads, compared, scoped=scoped, conflicts=page_conflicts)
+    candidate = load_projection(page.boxes[0].params.get(PARAMETER), None)
+    whole = None
+    if not structured:
+        whole = _unchanged(page, category, stored, candidate) if baseline else own
+    if whole is not None:
+        built: dict[str, Any] = {
+            key: deepcopy(whole.get(key) or default)
+            for key, default in (
+                ("fields", {}),
+                ("configurations", []),
+                ("revisions", []),
+                ("skus", []),
+                ("source_conflicts", []),
+            )
+        }
+    else:
+        # The compared wiki revision names each box's hardware revision; the candidate's own
+        # verified projection only names a box the wiki revision does not.
+        hardware = bind(page.boxes, baseline, own)
+        keys = [revision_key(h) for h in hardware]
+        if len(set(keys)) != len(keys):
+            errors.append(
+                issue(
+                    "duplicate_revision",
+                    "두 인포박스가 같은 하드웨어 버전에 묶입니다. 버전마다 인포박스를 하나씩 두세요.",
+                    field=REVISION_PARAM,
+                )
+            )
+            return None, errors, questions, warnings
+        kept = keyed(compared)["source_conflicts"] if compared else []
+        added = keyed_conflicts(_page_conflicts(conflicts, category, errors), keys)
+        page_conflicts = kept + [c for c in added if c not in kept]
+        _drop_disputed(category, page.boxes, keys, page_conflicts)
+        definitions = ref_definitions(str(code))
+        reads = []
+        for box, hardware_revision in zip(page.boxes, hardware, strict=True):
+            read_ = read_box(
+                category, box, hardware_revision, _box_sources(sources, box.label), definitions
+            )
+            errors.extend(_in_box(item, box.label) for item in read_.errors)
+            questions.extend(_in_box(item, box.label) for item in read_.questions)
+            warnings.extend(_in_box(item, box.label) for item in read_.warnings)
+            reads.append(read_)
+        scoped = scoped_source_ids([*sources, *((baseline or {}).get("sources") or [])])
+        built = reconcile(category, reads, compared, scoped=scoped, conflicts=page_conflicts)
+        errors.extend(
+            issue(
+                "source_conflict_unsettled",
+                "충돌 항목이 가리키는 사양이 이제 공통이거나 한 버전의 것이거나, 다른 사양과 한 칸에 있습니다. 충돌을 다시 지정하세요.",
+                field=conflict["field"],
+                source_ids=conflict.get("source_ids"),
+            )
+            for conflict in unsettled_conflicts(category, built, reads)
+        )
     record = {
         **identity,
         "category": category,
@@ -739,7 +815,8 @@ def _revision_product(code, page, identity, sources, conflicts, baseline):
     if baseline:
         _merge_baseline_sources(record, deepcopy(baseline), errors)
     normalized, e, q, w = _normalized_issues(record, revision_infoboxes=True)
-    errors.extend(e)
+    labels = [box.label for box in page.boxes]
+    errors.extend(_unsourced(error, record, labels) for error in e)
     questions.extend(q)
     warnings.extend(w)
     if not errors and not questions:
@@ -751,7 +828,7 @@ def _revision_product(code, page, identity, sources, conflicts, baseline):
             identity,
             record["skus"],
             retained,
-            labels=[box.label for box in page.boxes],
+            labels=labels,
         )
     return record, errors, questions, warnings
 
@@ -919,8 +996,13 @@ def _general_conflicts(conflicts, evidence, errors, questions):
         )
 
 
-def _baseline_for(snapshot, code, before, node, category, old_box, errors, candidate_page):
-    """The current wiki Record to compare against, or None when it cannot be trusted."""
+def _baseline_for(
+    snapshot, code, before, node, category, old_box, errors, candidate_page, old_page
+):
+    """The current wiki Record to compare against, or None when it cannot be trusted. A revision
+    page edited on the wiki since its projection was written is read from its rows, and what
+    no row shows is kept from that projection.
+    """
 
     old_node, old_category = old_box
     # Caller identity must not overwrite the evidence used to detect an ID conflict.
@@ -946,7 +1028,9 @@ def _baseline_for(snapshot, code, before, node, category, old_box, errors, candi
                 field="category",
             )
         )
-    if not (prior["projection_valid"] and old_category == category):
+    revision_pages = candidate_page.has_revisions and old_page.has_revisions
+    trusted = prior["projection_valid"] or (revision_pages and prior["projection_reconciled"])
+    if not (trusted and old_category == category):
         return None
     baseline = prior["record"]
     # Reconcile changed version sections instead of retaining stale hidden facts. A page with
@@ -1127,13 +1211,21 @@ def validate(
         image_param = find_representative_image_param(templatedata)
         old_usable = old_page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS}
         baseline = (
-            _baseline_for(snapshot, code, before, node, category, old_boxes[0], errors, page)
+            _baseline_for(
+                snapshot, code, before, node, category, old_boxes[0], errors, page, old_page
+            )
             if old_usable and identity
             else None
         )
         if page.kind is BoxKind.REVISIONS:
+            old_node = old_boxes[0][0] if baseline and old_page.has_revisions else None
+            stored = (
+                str(old_node.get(PARAMETER).value)
+                if old_node is not None and old_node.has(PARAMETER)
+                else None
+            )
             record, e, q, w = _revision_product(
-                code, page, identity, evidence, conflicts or [], baseline
+                code, page, identity, evidence, conflicts or [], baseline, stored
             )
         else:
             record, e, q, w = _product(

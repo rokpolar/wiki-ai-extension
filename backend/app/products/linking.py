@@ -5,7 +5,7 @@ from __future__ import annotations
 from app.products.infobox import category_for_template, template_params
 from app.products.memory import SKU_PARAM, load_sku_rows
 from app.products.projection import PARAMETER
-from app.products.reconcile import bind, differing_rows, read_box, reconcile
+from app.products.reconcile import bind, differing_rows, generated, read_box
 from app.products.record import infobox_hash, normalize_record
 from app.products.revision_boxes import (
     REVISION_PARAM,
@@ -148,8 +148,7 @@ def _revision_infobox_errors(page, record: dict) -> list[dict]:
         for key, name in wanted.items()
         if key not in found
     ]
-    reads = [read_box(category, box, h) for box, h in zip(page.boxes, hardware, strict=True)]
-    built = reconcile(category, reads, record)
+    references = generated(record)
     for box, hardware_revision, key in zip(page.boxes, hardware, found, strict=True):
         if key not in wanted:
             issues.append(
@@ -166,7 +165,9 @@ def _revision_infobox_errors(page, record: dict) -> list[dict]:
                 "message": f"{box.label} 인포박스의 값이 그 버전의 Record 사양과 다릅니다.",
                 "field": param,
             }
-            for param in differing_rows(category, built, record, hardware_revision)
+            for param in differing_rows(
+                category, read_box(category, box, hardware_revision), record, references[key]
+            )
         )
     return issues
 

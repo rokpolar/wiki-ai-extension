@@ -20,11 +20,11 @@ from app.products.reconcile import (
     RIDES_ON,
     bind,
     differing_rows,
+    generated,
     read_box,
     reconcile,
-    revision_view,
+    ref_definitions,
     row_paths,
-    same_record,
 )
 from app.products.record import normalize_record
 from app.products.revision_boxes import (
@@ -390,10 +390,11 @@ class _RevisionPage:
     unresolved: list
 
 
-def _read_revisions(page, identity):
-    """A page with one infobox per hardware revision, reconciled with the record its projection
-    stores: certified only when that record passes the revision rules, binds every infobox in
-    order, and is exactly what the infoboxes state.
+def _read_revisions(page, identity, wikitext):
+    """A page with one infobox per hardware revision, read against the record its projection
+    stores. That record is certified only when it passes the revision rules, binds every
+    infobox in order, and generates what each infobox shows; otherwise every row is read from
+    its text, and what no row shows is kept from it.
     """
     category = identity["category"]
     parsed = load_projection(page.boxes[0].params.get(PARAMETER), {})
@@ -401,20 +402,35 @@ def _read_revisions(page, identity):
     stored = _stored_record(data, category, identity) if data else None
     compared = stored if stored and _trusted(stored, category) else None
     hardware = bind(page.boxes, compared)
-    reads = [read_box(category, box, h) for box, h in zip(page.boxes, hardware, strict=True)]
-    built = reconcile(category, reads, compared, scoped=scoped_source_ids(data.get("sources")))
-    stored_keys = {
-        revision_key(stored_hardware_revision(r)) for r in (compared or {}).get("revisions") or []
-    }
-    bound = _bound(page, data, compared) if compared else [False] * len(reads)
-    display_valid = [
-        b
-        and revision_view(built, r.hardware_revision)
-        == revision_view(compared, r.hardware_revision)
-        for b, r in zip(bound, reads, strict=True)
+    if len({revision_key(h) for h in hardware}) != len(hardware):
+        # Two infoboxes bound to one revision: the stored record cannot speak for the page.
+        compared, hardware = None, bind(page.boxes)
+    # A row cites a stored source only by its own reference.
+    cite = [
+        {**s, "targets": []} for s in (stored or {}).get("sources") or [] if isinstance(s, dict)
     ]
-    valid = bool(compared) and all(bound) and same_record(built, compared)
-    record = compared if valid else {**(stored or {}), **identity, **built}
+    definitions = ref_definitions(wikitext)
+    reads = [
+        read_box(category, box, h, cite, definitions)
+        for box, h in zip(page.boxes, hardware, strict=True)
+    ]
+    bound = _bound(page, data, compared) if compared else [False] * len(reads)
+    references = generated(compared) if compared else {}
+    differing = [
+        differing_rows(category, r, compared, references.get(r.key, {})) if compared else []
+        for r in reads
+    ]
+    display_valid = [b and not d for b, d in zip(bound, differing, strict=True)]
+    valid = bool(compared) and all(display_valid)
+    record = (
+        compared
+        if valid
+        else {
+            **(stored or {}),
+            **identity,
+            **reconcile(category, reads, compared, scoped=scoped_source_ids(data.get("sources"))),
+        }
+    )
     return _RevisionPage(
         reads,
         record,
@@ -422,12 +438,7 @@ def _read_revisions(page, identity):
         valid,
         compared is not None,
         display_valid,
-        {
-            row
-            for r in reads
-            if r.key in stored_keys
-            for row in differing_rows(category, built, compared, r.hardware_revision)
-        },
+        {row for rows in differing for row in rows},
         [item for r in reads for item in _unresolved(category, r)],
     )
 
@@ -462,7 +473,7 @@ def read(snapshot, identity):
         valid = reusable = reconciled = False
         changed = set()
     elif page.kind is BoxKind.REVISIONS:
-        found = _read_revisions(page, identity)
+        found = _read_revisions(page, identity, snapshot.wikitext)
         data, valid, reusable = found.data, found.valid, found.reusable
         fields, configs = found.record["fields"], found.record["configurations"]
         skus, revisions = found.record["skus"], found.record["revisions"]
@@ -599,3 +610,14 @@ def removed_revisions(before: str, after: str) -> list[str]:
         for box, hardware in zip(old.boxes, bind(old.boxes, stored), strict=True)
         if revision_key(hardware) not in kept
     ]
+
+
+def projection_dropped(before: str, after: str) -> bool:
+    """Whether a revision page that stored a projection is now one without it."""
+    old, new = page_boxes(before), page_boxes(after)
+    return bool(
+        old.has_revisions
+        and old.first.params.get(PARAMETER)
+        and new.has_revisions
+        and not new.first.params.get(PARAMETER)
+    )

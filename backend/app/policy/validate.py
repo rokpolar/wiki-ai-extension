@@ -16,7 +16,7 @@ from app.core.titles import template_key
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.integrations.mediawiki.uploads import REPRESENTATIVE_IMAGE_PARAM_CANDIDATES
-from app.products.wiki_record import removed_revisions
+from app.products.wiki_record import projection_dropped, removed_revisions
 
 # Instructions from collected source text copied into the article.
 _INJECTED_INSTRUCTION = re.compile(
@@ -140,6 +140,15 @@ def _preservation(base: str, new: str) -> list[dict]:
     """Check only actual removal of sections, references, categories and files."""
     errors = []
     base_code, new_code = mwparserfromhell.parse(base), mwparserfromhell.parse(new)
+    if projection_dropped(base, new):
+        # The rows changed and no source came with them; validation rebuilds the projection.
+        errors.append(
+            _issue(
+                "revision_projection_required",
+                "버전별 인포박스의 칸을 바꾼 초안에는 정규화 사양이 없습니다. 칸마다 근거를 붙여 validate_document로 다시 검증하세요.",
+                field="정규화 사양",
+            )
+        )
     revisions = removed_revisions(base, new)
     if revisions:
         # A revision's infobox holds its specs: dropping one drops them.

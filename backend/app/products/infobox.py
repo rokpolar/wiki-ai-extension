@@ -103,7 +103,7 @@ def rendered_infobox(category: str, fields: dict[str, str]) -> dict[str, str]:
     return result
 
 
-_VOLUME_METHOD = {
+VOLUME_METHOD_LABELS = {
     "external_box": "외형 기준",
     "internal": "내부 기준",
     "manufacturer_stated": "제조사 표기",
@@ -130,7 +130,11 @@ def conditional_infobox_fields(category: str, fields: dict, configs: list[dict])
         if isinstance(fields.get("volume"), dict) and "value" in fields["volume"]:
             method = (fields.get("volume_method") or {}).get("value")
             text = render({"kind": "quantity", "unit": "L"}, fields["volume"])
-            out["부피"] = f"{text} ({_VOLUME_METHOD[method]})" if method in _VOLUME_METHOD else text
+            out["부피"] = (
+                f"{text} ({VOLUME_METHOD_LABELS[method]})"
+                if method in VOLUME_METHOD_LABELS
+                else text
+            )
         if cpu := _configuration_text(
             configs, ("cpu_cooler_max_height",), {"cpu_cooler_max_height": "최대"}
         ):

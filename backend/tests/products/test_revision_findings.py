@@ -1,6 +1,13 @@
 """Each review finding on revision pages, reproduced as its reviewer described it."""
 
+from copy import deepcopy
+
+import pytest
+
 from app.documents import pipeline
+from app.products.contract import example_record
+from app.products.projection import PARAMETER
+from app.products.record import normalize_record
 from app.products.revision_boxes import BoxKind, BoxProblem, page_boxes
 from app.wikitext import render_check
 from tests.products.test_revision_infoboxes import (
@@ -11,6 +18,7 @@ from tests.products.test_revision_infoboxes import (
     check,
     codes_of,
     derived_page,
+    draft_of,
     infobox,
     infobox_without_projection,
     legacy_with,
@@ -338,3 +346,98 @@ def test_the_record_cli_holds_a_revision_record_to_the_revision_rules(capsys, tm
     out = json.loads(capsys.readouterr().out)
     assert out["ok"] is False
     assert "revision_field_in_common" in [e["code"] for e in out["errors"]]
+
+
+# ─── round 5 ───────────────────────────────────────────────────────────────
+
+
+def test_a_citation_added_to_an_unchanged_page_backs_only_the_row_it_targets(wiki):
+    # R5-1: the stored record stays whole; a note for the whole document backs no row.
+    existing = published(wiki, sources=scoped_sources())
+    stored = projection_of({"wikitext": existing})
+    note = {**DOCUMENT, "source_id": "d2", "evidence": "사용자 메모"}
+    n1 = user_source("n1", "infobox:부피@Rev. A", revision="Rev. A")
+    for sources in ([note, n1], [n1]):
+        checked = check(wiki, existing, sources)
+        assert checked["ready"], checked["errors"] + checked["questions"]
+        data = projection_of(checked)
+        expected = deepcopy(stored["revisions"])
+        expected[0]["fields"]["volume"]["source_ids"].append("n1")
+        assert data["fields"] == stored["fields"]
+        assert [r["fields"] for r in data["revisions"]] == [r["fields"] for r in expected]
+
+
+def test_a_citation_for_one_revision_splits_a_common_fact(wiki):
+    # R5-1: only the revision the target names gains the source.
+    existing = published(wiki, sources=[DOCUMENT])
+    common = projection_of({"wikitext": existing})["fields"]["volume"]
+    n1 = user_source("n1", "infobox:부피@Rev. A", revision="Rev. A")
+    checked = check(wiki, existing, [{**DOCUMENT, "source_id": "d2"}, n1])
+    assert checked["ready"], checked["errors"] + checked["questions"]
+    data = projection_of(checked)
+    a, b = data["revisions"]
+    assert "volume" not in data["fields"]
+    assert a["fields"]["volume"] == {**common, "source_ids": [*common["source_ids"], "n1"]}
+    assert b["fields"]["volume"] == common
+
+
+def test_a_reread_row_keeps_how_its_unchanged_value_was_derived(wiki):
+    # R5-2: a calculated volume stays calculated when another revision's row changes.
+    size = "100 × 200 × 300 mm (W×D×H)"
+    text = infobox("Rev. A", 사이즈=size, 부피="6 L", **{"PCIe 슬롯": "2 슬롯"}) + infobox(
+        "Rev. B", 사이즈=size, 부피="6 L", **{"PCIe 슬롯": "3 슬롯"}
+    )
+    existing = published(wiki, text + BODY, [DOCUMENT])
+
+    def derive(data):
+        data["fields"]["volume"]["value_origin"] = "calculated"
+        data["fields"]["volume"]["derivation"] = {
+            "operation": "box_volume",
+            "inputs": ["/fields/dimensions"],
+        }
+
+    existing = with_projection(existing, derive)
+    wiki.pages[TITLE] = snapshot_of(existing)
+    edited = check(wiki, existing.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯"), [DOCUMENT])
+    assert edited["ready"], edited["errors"] + edited["questions"]
+    volume = projection_of(edited)["fields"]["volume"]
+    assert volume["value_origin"] == "calculated"
+    assert volume["derivation"] == {"operation": "box_volume", "inputs": ["/fields/dimensions"]}
+    # Once one revision's size changes, that revision's volume is no longer derived from it.
+    smaller = "100 × 200 × 150 mm (W×D×H)"
+    at = existing.rindex(size)
+    resized = check(wiki, existing[:at] + smaller + existing[at + len(size) :], [DOCUMENT])
+    assert resized["ready"], resized["errors"] + resized["questions"]
+    assert "invalid_derivation" not in codes_of(resized)
+
+
+def test_a_web_edit_of_a_new_revision_page_is_refused_without_its_projection(wiki, monkeypatch):
+    # R5-3: as for a published page, the rows changed and validation must rebuild it.
+    from app.drafts import review as draft_review
+
+    text, saved = draft_of(wiki, monkeypatch, revision_text(), scoped_sources())
+    edited = text.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯")
+    with pytest.raises(ValueError, match="revision_projection_required"):
+        draft_review.save_edit(
+            PRINCIPAL, saved["draft_id"], saved["content_hash"], edited, {}, "pcie"
+        )
+
+
+def test_a_record_of_an_older_page_makes_the_infobox_it_always_made():
+    # R5-4: one infobox without `버전`, read back valid, as on main.
+    record = example_record("case")
+    record["product_id"] = "case:example:existing-id"
+    record["revisions"] = [{"name": "V1", "fields": deepcopy(record["fields"])}]
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    box = result["infobox_fields"]
+    assert "버전" not in box and PARAMETER in box
+    text = "{{Case\n" + "\n".join(f"|{k}={v}" for k, v in box.items()) + "\n}}"
+    title = "Example Example Model"
+    assert observe_titled(text, title)["projection_valid"]
+
+
+def observe_titled(text, title):
+    from app.products.wiki_record import read
+
+    return read(snapshot_of(text, title=title), {"category": "case"})

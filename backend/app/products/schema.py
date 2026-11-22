@@ -336,7 +336,17 @@ CATEGORIES: dict[str, dict] = {
                 "major": True,
             },
             "efficiency": enumeration(
-                ("standard", "bronze", "silver", "gold", "platinum", "titanium"), "80PLUS"
+                ("standard", "bronze", "silver", "gold", "platinum", "titanium"),
+                "80PLUS",
+                # Shown as the certification names are written, never as the stored keys.
+                labels={
+                    "standard": "Standard",
+                    "bronze": "Bronze",
+                    "silver": "Silver",
+                    "gold": "Gold",
+                    "platinum": "Platinum",
+                    "titanium": "Titanium",
+                },
             ),
             "modularity": enumeration(
                 ("non_modular", "semi_modular", "full_modular"),

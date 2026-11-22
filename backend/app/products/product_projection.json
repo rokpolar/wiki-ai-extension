@@ -359,7 +359,14 @@
         },
         "efficiency": {
           "kind": "enum",
-          "labels": {},
+          "labels": {
+            "standard": "Standard",
+            "bronze": "Bronze",
+            "silver": "Silver",
+            "gold": "Gold",
+            "platinum": "Platinum",
+            "titanium": "Titanium"
+          },
           "param": "80PLUS"
         },
         "modularity": {

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from functools import cache
 from types import SimpleNamespace
 
+from app.products.facts import out_of_scope
 from app.products.infobox import (
     conditional_infobox_fields,
     rendered_infobox,
@@ -27,7 +28,6 @@ from app.products.reconcile import (
     row_owner,
     row_paths,
 )
-from app.products.facts import out_of_scope
 from app.products.record import normalize_record, sku_scope
 from app.products.revision_boxes import (
     BoxKind,

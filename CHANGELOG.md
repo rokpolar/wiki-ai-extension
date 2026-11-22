@@ -5,8 +5,8 @@ Runtime and contract versions are defined in [versions.py](backend/app/core/vers
 ## Unreleased — research order and searched-vs-unsearched reporting
 
 - The server instructions and the `get_product_schema` research guide (`infobox_research.instructions`) now give product research an order. They change only wording; tool shapes, contracts and the record model are unchanged.
-  - Read the category's targets. A target whose fields have `major=true` is researched first; an empty field is never a conflict and never blocks submission.
-  - Fill everything the model's official specification page states, then search other sources per field. The official page is the first source, not the only one: values given only for a series, a range or another variant are cross-checked.
+  - Read the category's targets. A target whose `record_paths` point to a schema item with `major=true` is researched first; an empty field is never a conflict and never blocks submission.
+  - Fill everything the model's official specification page states, then search other sources for the targets it does not state. The official page is the first source, not the only one: values it gives only for a series, a range or another variant are cross-checked.
   - Search press releases and launch news for release dates and launch prices.
   - Leave unsourced values empty, but keep a research log and report per document which empty targets were searched without result (with the sources actually opened) and which were not searched. A batch report includes the same split.
   - Compare the candidate with the targets before submission. After publication `audit_wiki_pages` may be run on the page; empty fields are classified from the research log, not from the audit.

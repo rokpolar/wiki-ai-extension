@@ -191,6 +191,17 @@ def _render_scope(
     return valid_fields, valid_configs, rendered_fields
 
 
+def sku_scope(record: dict, sku: dict) -> dict:
+    """The model scope a SKU's sources must apply to: its hardware revision, and the variant
+    its color or option names.
+    """
+    return {
+        **record,
+        "hardware_revision": sku.get("hardware_revision", record["hardware_revision"]),
+        "variant": sku.get("variant") or sku.get("color") or sku.get("option") or record["variant"],
+    }
+
+
 def _revision_scope(revision: dict) -> dict:
     """The model scope a revision's own facts are checked in. An older revision may be
     scoped by a variant instead of a hardware revision.
@@ -504,21 +515,13 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
         strict=revision_infoboxes,
     )
     for index, sku in enumerate(record["skus"]):
-        sku_scope = {
-            **record,
-            "hardware_revision": sku.get("hardware_revision", record["hardware_revision"]),
-            "variant": sku.get("variant")
-            or sku.get("color")
-            or sku.get("option")
-            or record["variant"],
-        }
         errors.extend(
             check_fact(
                 f"skus[{index}]",
                 {"major": True, "kind": "text"},
                 sku,
                 sources,
-                sku_scope,
+                sku_scope(record, sku),
                 revision_names=revision_infoboxes,
             )
         )

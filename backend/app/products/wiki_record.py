@@ -24,9 +24,11 @@ from app.products.reconcile import (
     read_box,
     reconcile,
     ref_definitions,
+    row_owner,
     row_paths,
 )
-from app.products.record import normalize_record
+from app.products.facts import out_of_scope
+from app.products.record import normalize_record, sku_scope
 from app.products.revision_boxes import (
     BoxKind,
     PageBoxes,
@@ -378,6 +380,58 @@ def _unresolved(category, read_):
     return found
 
 
+def _drop_foreign_citations(read_, sources, stored):
+    """Drop from one infobox's facts each citation of a source for another model or hardware
+    revision, by the rule validation holds them to. Returns each row that cited one, with why.
+    """
+    model = stored.get("model")
+    if not (model and isinstance(model, str)):
+        return []
+    scope = {"model": model, "hardware_revision": read_.hardware_revision, "variant": None}
+    # A stored source without a readable scope stays cited as its row cites it.
+    scoped = {
+        s.get("source_id"): s
+        for s in sources
+        if isinstance(s.get("applies_to"), dict) and isinstance(s["applies_to"].get("model"), str)
+    }
+    facts = [(key, fact, scope) for key, fact in read_.fields.items()]
+    facts += [
+        ("configurations[]." + key, fact, scope)
+        for config in read_.configs.values()
+        for key, fact in config.items()
+        if key not in {"name", "condition"}
+    ]
+    variant = stored.get("variant")
+    facts += [
+        ("skus", sku, sku_scope({**scope, "variant": variant}, sku)) for sku in read_.skus or []
+    ]
+    found = []
+    for name, fact, fact_scope in facts:
+        if not isinstance(fact, dict):
+            continue
+        kept = []
+        for source_id in fact.get("source_ids") or []:
+            source = scoped.get(source_id)
+            keys = out_of_scope(source, fact_scope, revision_names=True) if source else []
+            if not keys:
+                kept.append(source_id)
+                continue
+            param = (
+                SKU_PARAM if name == "skus" else row_owner(read_.box.category, name.split(".")[-1])
+            )
+            entry = {
+                "field": name,
+                "raw_value": read_.params.get(param, ""),
+                "revision": read_.box.label,
+                "reason": "model_conflict" if "model" in keys else "revision_conflict",
+            }
+            if entry not in found:
+                found.append(entry)
+        if "source_ids" in fact:
+            fact["source_ids"] = kept
+    return found
+
+
 @dataclass
 class _RevisionPage:
     reads: list
@@ -414,6 +468,7 @@ def _read_revisions(page, identity, wikitext):
         read_box(category, box, h, cite, definitions)
         for box, h in zip(page.boxes, hardware, strict=True)
     ]
+    foreign = [item for r in reads for item in _drop_foreign_citations(r, cite, stored or {})]
     bound = _bound(page, data, compared) if compared else [False] * len(reads)
     references = generated(compared) if compared else {}
     differing = [
@@ -439,7 +494,7 @@ def _read_revisions(page, identity, wikitext):
         compared is not None,
         display_valid,
         {row for rows in differing for row in rows},
-        [item for r in reads for item in _unresolved(category, r)],
+        [*(item for r in reads for item in _unresolved(category, r)), *foreign],
     )
 
 

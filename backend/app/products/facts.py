@@ -30,6 +30,22 @@ def check_sources(record: dict) -> tuple[dict, list[dict]]:
     return sources, errors
 
 
+def out_of_scope(source: dict, record: dict, *, revision_names: bool = False) -> list[str]:
+    """Which of `record`'s `model`, `hardware_revision` and `variant` the product `source`
+    applies to differs in. With `revision_names`, Rev. A and A name one hardware revision.
+    """
+    from app.products.normalize import identity_key
+    from app.products.revision_boxes import revision_key
+
+    target = source["applies_to"]
+    keys = ["model"] if identity_key(target["model"]) != identity_key(record["model"]) else []
+    for key in ("hardware_revision", "variant"):
+        same = revision_key if revision_names and key == "hardware_revision" else identity_key
+        if target.get(key) and same(target[key]) != same(record.get(key) or ""):
+            keys.append(key)
+    return keys
+
+
 def check_fact(
     name: str, spec: dict, value, sources: dict, record: dict, *, revision_names: bool = False
 ) -> list[dict]:
@@ -52,9 +68,6 @@ def check_fact(
             )
         ]
     problems = []
-    from app.products.normalize import identity_key
-    from app.products.revision_boxes import revision_key
-
     for source_id in ids:
         source = sources.get(source_id)
         if source is None:
@@ -68,20 +81,18 @@ def check_fact(
                 )
             )
             continue
-        target = source["applies_to"]
-        if identity_key(target["model"]) != identity_key(record["model"]):
-            problems.append(
-                _issue(
-                    "model_conflict",
-                    "출처의 적용 모델이 기록과 다릅니다.",
-                    path=path,
-                    expected=record["model"],
-                    source_id=source_id,
+        for key in out_of_scope(source, record, revision_names=revision_names):
+            if key == "model":
+                problems.append(
+                    _issue(
+                        "model_conflict",
+                        "출처의 적용 모델이 기록과 다릅니다.",
+                        path=path,
+                        expected=record["model"],
+                        source_id=source_id,
+                    )
                 )
-            )
-        for key in ("hardware_revision", "variant"):
-            same = revision_key if revision_names and key == "hardware_revision" else identity_key
-            if target.get(key) and same(target[key]) != same(record.get(key) or ""):
+            else:
                 problems.append(
                     _issue(
                         "revision_conflict",

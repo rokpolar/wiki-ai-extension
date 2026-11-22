@@ -177,6 +177,7 @@ CATEGORIES: dict[str, dict] = {
             "크기",
             "전원부",
             "M.2",
+            "무선",
             "출시일",
             "가격",
             "정규화 사양",
@@ -208,6 +209,10 @@ CATEGORIES: dict[str, dict] = {
             },
             "vrm": text("전원부", major=True),
             "m2_slots": list_of(text(), "M.2"),
+            # The Wi-Fi/Bluetooth module as the maker names it, e.g.
+            # `Wi-Fi 7 (Realtek RTL8922AE), Bluetooth 5.4`; 해당 없음 for a board without one.
+            # Boards whose hardware revisions differ only here need it as a row.
+            "wireless": text("무선", major=True),
             "release_date": DATE,
             "price": {**PRICE, "param": "가격", "price_kind": "unspecified"},
         },

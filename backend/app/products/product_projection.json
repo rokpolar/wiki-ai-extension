@@ -158,6 +158,10 @@
           "kind": "list",
           "param": "M.2"
         },
+        "wireless": {
+          "kind": "text",
+          "param": "무선"
+        },
         "release_date": {
           "kind": "date",
           "param": "출시일"

@@ -20,6 +20,7 @@ from app.products.linking import infobox_fields, linked_record_problem
 from app.products.projection import PARAMETER
 from app.products.record import normalize_record
 from app.products.revision_boxes import BoxKind, BoxProblem, classify_boxes, page_boxes
+from app.products.wiki_record import projection_dropped
 from app.products.wiki_inputs import allowed_template as _allowed_template
 from app.products.wiki_inputs import required_title as _required_title
 from app.publication import approvals as publication_store
@@ -128,6 +129,14 @@ def save_draft(
         return {"saved": False, "error_code": problem_code, "outcome": "review"}
     if parent:
         wikitext = _without_stale_projection(parent["wikitext"], wikitext)
+        if mode == "new" and projection_dropped(parent["wikitext"], wikitext):
+            # As for a published page: changed revision rows need validation to rebuild it.
+            return {
+                "saved": False,
+                "error_code": "revision_projection_required",
+                "outcome": "review",
+                "next_actions": ["validate_document"],
+            }
     elif base_text and page_boxes(wikitext).has_revisions:
         # A revision page's projection is never saved stale, whichever path saves it.
         wikitext = _without_stale_projection(base_text, wikitext)

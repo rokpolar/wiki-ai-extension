@@ -1979,20 +1979,12 @@ def draft_of(wiki, monkeypatch, text, sources):
 
 
 def test_a_web_edit_to_one_revision_never_saves_a_stale_projection(wiki, monkeypatch):
-    # R4-8: the saved draft carries no projection its rows no longer match.
+    # R4-8: a draft never carries a projection its rows no longer match; changed rows are
+    # refused until validation rebuilds it (test_revision_findings, R5-3).
     from app.drafts import review as draft_review
     from app.storage import draft_rows
 
     text, saved = draft_of(wiki, monkeypatch, revision_text(), scoped_sources())
-    edited = text.replace("|PCIe 슬롯=3 슬롯", "|PCIe 슬롯=4 슬롯")
-    child = draft_review.save_edit(
-        PRINCIPAL, saved["draft_id"], saved["content_hash"], edited, {}, "pcie"
-    )
-    stored = draft_rows.get_draft(child["draft_id"], "alice")["wikitext"]
-    assert PARAMETER not in page_boxes(stored).first.params
-    observed = observe(stored)
-    assert not observed["projection_valid"] and not observed["projection_reconciled"]
-    assert observed["record"]["revisions"][1]["fields"]["pcie_slots"]["value"] == 4
     # Body-only edits keep the projection the rows still match.
     prose = draft_review.save_edit(
         PRINCIPAL, saved["draft_id"], saved["content_hash"], text.replace("소형", "작은"), {}, "b"

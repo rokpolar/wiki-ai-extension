@@ -22,7 +22,6 @@ from app.products.record import normalize_record
 from app.products.revision_boxes import BoxKind, BoxProblem, classify_boxes, page_boxes
 from app.products.wiki_inputs import allowed_template as _allowed_template
 from app.products.wiki_inputs import required_title as _required_title
-from app.products.wiki_record import projection_dropped
 from app.publication import approvals as publication_store
 from app.wikitext.patches import apply_section_patches
 from app.wikitext.template_fields import filter_ai_fields
@@ -129,8 +128,10 @@ def save_draft(
         return {"saved": False, "error_code": problem_code, "outcome": "review"}
     if parent:
         wikitext = _without_stale_projection(parent["wikitext"], wikitext)
-        if mode == "new" and projection_dropped(parent["wikitext"], wikitext):
-            # As for a published page: changed revision rows need validation to rebuild it.
+        edited = page_boxes(wikitext)
+        if mode == "new" and edited.has_revisions and not edited.boxes[0].params.get(PARAMETER):
+            # As for a published page: changed revision rows need validation to rebuild it,
+            # whether the draft had one infobox or one per revision.
             return {
                 "saved": False,
                 "error_code": "revision_projection_required",

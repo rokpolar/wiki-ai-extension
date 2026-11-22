@@ -19,7 +19,6 @@ from tests.products.test_revision_infoboxes import (
     codes_of,
     derived_page,
     draft_of,
-    dram_box,
     infobox,
     infobox_without_projection,
     legacy_with,
@@ -534,16 +533,22 @@ def test_a_citation_of_a_revision_no_infobox_shows_is_reported(wiki):
     assert unmatched(changed) == ["infobox:부피@Rev. C"]
 
 
-def test_a_citation_of_an_sku_row_showing_only_shared_skus_is_reported(wiki):
-    # R6-3: Rev. B's row shows only a SKU both revisions share, which no one revision owns.
+def test_a_citation_of_an_sku_row_showing_only_shared_skus_backs_that_revisions_sku(wiki):
+    # R6-3: Rev. B's row shows only a SKU both revisions share. As a changed page reads it,
+    # the cited SKU becomes each revision's own and only Rev. B's cites the source.
     kit16, kit32 = {"sku": "EX-16", "capacity_gb": 16}, {"sku": "EX-32", "capacity_gb": 32}
     text, again = ram_page(wiki, [kit16, kit32], [kit16], [DOCUMENT])
     stray = user_source("n1", "infobox:SKU 사양@Rev. B", revision="Rev. B", model="Example RAM")
-    assert unmatched(again(text, [stray])) == ["infobox:SKU 사양@Rev. B"]
-    kit64 = {"sku": "EX-64", "capacity_gb": 64}
-    changed = text.replace(dram_box("Rev. A", [kit16, kit32]), dram_box("Rev. A", [kit16, kit64]))
+    changed = text.replace('{"sku":"EX-32","capacity_gb":32}', '{"sku":"EX-64","capacity_gb":64}')
     assert changed != text
-    assert unmatched(again(changed, [DOCUMENT, stray])) == ["infobox:SKU 사양@Rev. B"]
+    for page, sources in ((text, [stray]), (changed, [DOCUMENT, stray])):
+        checked = again(page, sources)
+        assert checked["ready"], checked["errors"] + checked["questions"]
+        cited = {
+            (s["sku"], s.get("hardware_revision")): "n1" in s["source_ids"]
+            for s in projection_of(checked)["skus"]
+        }
+        assert cited[("EX-16", "A")] is False and cited[("EX-16", "B")] is True
 
 
 def test_a_citation_of_a_row_one_infobox_does_not_show_stays_silent(wiki):

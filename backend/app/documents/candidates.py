@@ -42,6 +42,7 @@ from app.products.reconcile import (
     ref_definitions,
     row_owner,
     row_sources,
+    unmatched_targets,
     unsettled_conflicts,
 )
 from app.products.record import CORE_FIELDS, normalize_record
@@ -827,6 +828,15 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
         **built,
         "sources": sources,
     }
+    errors.extend(
+        issue(
+            "source_target_unmatched",
+            f"'{target}' 칸에 이 출처가 뒷받침하는 사양이 없습니다. 인포박스에 있는 칸과 버전을 대상으로 지정하세요.",
+            field=target,
+            source_ids=[source_id],
+        )
+        for target, source_id in unmatched_targets(record, requested)
+    )
     if baseline:
         _merge_baseline_sources(record, deepcopy(baseline), errors)
     normalized, e, q, w = _normalized_issues(record, revision_infoboxes=True)

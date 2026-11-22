@@ -457,7 +457,8 @@ def cite_rows(category: str, record: dict, sources: Iterable[Any], labels: Seque
             if scope is not None:
                 places = [i for i, key in enumerate(keys) if key == revision_key(scope)]
             if param == SKU_PARAM:
-                # A SKU of every revision is cited for one revision only by its own row.
+                if places:
+                    _split_skus(record)
                 own = {
                     revision_key(stored_hardware_revision(record["revisions"][i]))
                     for i in places or []
@@ -477,6 +478,24 @@ def cite_rows(category: str, record: dict, sources: Iterable[Any], labels: Seque
     repoint(record)
     _cite_inputs(record)
     return record
+
+
+def _split_skus(record: dict) -> None:
+    """Make each SKU every revision lists each revision's own, as a re-read row does when one
+    revision's row cites a source the other's does not.
+    """
+    record["skus"] = [
+        tagged
+        for sku in record["skus"]
+        for tagged in (
+            [sku]
+            if revision_key(sku.get("hardware_revision") or "")
+            else [
+                {**deepcopy(sku), "hardware_revision": stored_hardware_revision(r)}
+                for r in record["revisions"]
+            ]
+        )
+    ]
 
 
 def _split_derived(record: dict) -> None:
@@ -520,6 +539,25 @@ def _cite_inputs(record: dict) -> None:
                     if source_id not in fact.setdefault("source_ids", []):
                         fact["source_ids"].append(source_id)
                         added = True
+
+
+def unmatched_targets(record: Mapping[str, Any], sources: Iterable[Any]) -> list[tuple[str, str]]:
+    """Each `infobox:<칸>` or `infobox:<칸>@<버전>` target, with its source, that backs no fact
+    of a revision page's `record`: no infobox of that 버전, or no fact its row shows there.
+    """
+    revisions = {revision_key(r["name"]): stored_hardware_revision(r) for r in _named(record)}
+    rows = {key: row_sources(record, hardware) for key, hardware in revisions.items()}
+    found = []
+    for source in sources:
+        for target in source.get("targets") or [] if isinstance(source, dict) else []:
+            named = _row_target(str(target))
+            if named is None:
+                continue
+            param, scope = named
+            reached = rows.values() if scope is None else [rows.get(revision_key(scope), {})]
+            if not any(source.get("source_id") in cited.get(param, ()) for cited in reached):
+                found.append((target, source.get("source_id")))
+    return found
 
 
 # ─── derivations ───────────────────────────────────────────────────────────

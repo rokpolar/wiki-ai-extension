@@ -63,8 +63,13 @@ def _value(text, spec):
     if kind == "bool" and text in {"예", "아니요"}:
         return {"value": text == "예"}
     if kind == "enum":
+        # Any case of a label or a stored key, as the row parser reads it: pages laid out
+        # before a label existed show the key (`bronze`).
         for value in spec["choices"]:
-            if text == spec.get("labels", {}).get(value, value):
+            if text.casefold() in {
+                spec.get("labels", {}).get(value, value).casefold(),
+                value.casefold(),
+            }:
                 return {"value": value}
     if kind in {"dimensions", "date", "price", "warranty", "number_set"}:
         try:
@@ -92,6 +97,11 @@ def _recover_display(data, display, category):
     if display_hash(display) == expected_hash:
         return display.copy()
     schema = CATEGORIES[category]
+    enum_params = {
+        spec["param"]
+        for spec in schema["fields"].values()
+        if spec.get("kind") == "enum" and spec.get("param")
+    }
     for bare in (False, True):
         try:
             fields = deepcopy(data["fields"])
@@ -118,6 +128,9 @@ def _recover_display(data, display, category):
         combined = display.copy()
         for param, value in expected.items():
             if param not in display or value == display[param]:
+                continue
+            if param in enum_params and value.casefold() == display[param].casefold():
+                # Rendered before its label existed (`bronze` for `Bronze`): the same value.
                 continue
             candidate = {**display, param: value}
             if display_hash(candidate) == expected_hash:

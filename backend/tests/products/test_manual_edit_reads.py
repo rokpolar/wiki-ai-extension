@@ -200,3 +200,47 @@ def test_unrecoverable_format_keeps_raw_projection_separate(case_page):
     assert "volume" not in result["record"]["fields"]
     assert result["unreconciled_projection"]["revisions"]
     assert any(x["raw_value"] == params["부피"] for x in result["unresolved_fields"])
+
+
+def old_bronze_psu_page():
+    """A PSU page laid out before 80PLUS had labels: it shows the stored key `bronze`, and
+    its projection hashes that text.
+    """
+    from app.products.projection import display_hash
+
+    record = example_record("psu")
+    record["fields"]["efficiency"] = {"value": "bronze", "source_ids": ["s1"]}
+    record["fields"]["fan"] = {"value": "92 mm FDB", "source_ids": ["s1"]}
+    normalized = normalize_record(record)
+    assert normalized["ok"], normalized["errors"]
+    params = dict(normalized["infobox_fields"])
+    assert params["80PLUS"] == "Bronze"
+    params["80PLUS"] = "bronze"
+    data = load_projection(params[PARAMETER])
+    data["display_hash"] = display_hash({k: params.get(k, "") for k in data["display_fields"]})
+    params[PARAMETER] = "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    return params
+
+
+def psu_text(params):
+    return "{{PSU\n" + "\n".join(f"|{k}={v}" for k, v in params.items()) + "\n}}"
+
+
+def test_a_page_showing_the_old_80plus_key_still_reads_and_recovers():
+    params = old_bronze_psu_page()
+    snapshot = PageSnapshot("Example Example Model", True, 21, "t", psu_text(params), "u")
+    unchanged = read(snapshot, {"category": "psu"})
+    assert unchanged["projection_valid"]
+    # Two other cells edited: the stored record is still recovered, 80PLUS and its source kept.
+    params.update({"정격 출력": "850 W", "냉각팬/베어링": "120 mm"})
+    snapshot = PageSnapshot("Example Example Model", True, 22, "t", psu_text(params), "u")
+    edited = read(snapshot, {"category": "psu"})
+    assert edited["record"]["fields"]["efficiency"] == {"value": "bronze", "source_ids": ["s1"]}
+    assert not any(u["field"] == "efficiency" for u in edited.get("unresolved_fields", []))
+
+
+@pytest.mark.parametrize("written", ["bronze", "Bronze", "BRONZE"])
+def test_80plus_text_without_a_projection_reads_in_any_case(written):
+    text = psu_text({"이름": "Example PSU", "제조사": "Example", "80PLUS": written})
+    result = read(PageSnapshot("Example PSU", True, 23, "t", text, "u"), {"category": "psu"})
+    assert result["record"]["fields"]["efficiency"]["value"] == "bronze"

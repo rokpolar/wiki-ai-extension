@@ -2,6 +2,10 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — 80PLUS shows its certification name
+
+- The PSU `80PLUS` row now shows the certification as it is written (`Bronze`, `Platinum`), not the stored key (`bronze`, `platinum`). Any spelling still reads as before, so existing pages keep validating unchanged; a page the server lays out again, such as a revision page or a re-saved one, shows the name. The projection contract gains the labels (`shared/product_projection.json`, pinned sha256 updated; the filter's copy changes with it). SERVER_VERSION 0.30.1.
+
 ## Unreleased — one infobox per hardware revision
 
 - A model whose sources name several hardware revisions is one page with one complete infobox per revision: the same `이름` and `제조사`, its own `버전` (new parameter, right after `이름`) and all of that revision's specs. All of them belong to one Product Record. A spec every infobox states identically is stored once in `fields`; the rest is in `revisions[].fields` for the revisions that state it, so a spec is never attributed to another revision. Colors and minor options stay SKUs, separately marketed models keep their own page, and the server never creates a revision the sources do not name. Single-infobox pages generate and validate as before. On the 2026-11-22 snapshot of the 339 live pages, the reader and the audit give the same result as main on every page except the two pages below, which gain only a low-severity audit issue.

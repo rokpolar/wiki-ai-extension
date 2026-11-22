@@ -359,12 +359,18 @@ def _parse_composites(category, values, schema, sources, fields, errors):
             else:
                 values["TDP"] = values["TDP"].removeprefix("보드 전력 ")
     if category == "ssd" and "읽기/쓰기 속도" in values:
-        m = re.fullmatch(
-            rf"읽기\s+({NUMBER})\s*MB/s\s*/\s*쓰기\s+({NUMBER})\s*MB/s",
-            readable(values["읽기/쓰기 속도"]) or "",
-        )
-        if m:
-            for key, value in zip(("read_speed", "write_speed"), m.groups(), strict=False):
+        text = readable(values["읽기/쓰기 속도"]) or ""
+        m = re.fullmatch(rf"읽기\s+({NUMBER})\s*MB/s\s*/\s*쓰기\s+({NUMBER})\s*MB/s", text)
+        # Either part alone is how the generator writes a row whose other part is unknown.
+        alone = re.fullmatch(rf"(읽기|쓰기)\s+({NUMBER})\s*MB/s", text)
+        if alone:
+            groups = (alone[2], None) if alone[1] == "읽기" else (None, alone[2])
+        if m or alone:
+            for key, value in zip(
+                ("read_speed", "write_speed"), m.groups() if m else groups, strict=False
+            ):
+                if value is None:
+                    continue
                 fields[key] = {
                     "value": float(value),
                     "unit": "MB/s",
@@ -374,11 +380,16 @@ def _parse_composites(category, values, schema, sources, fields, errors):
                 }
             values.pop("읽기/쓰기 속도")
     if category == "cpu" and "코어/스레드" in values:
-        m = re.fullmatch(
-            r"(\d+)\s*(?:코어)?\s*/\s*(\d+)\s*(?:스레드)?", readable(values["코어/스레드"]) or ""
-        )
-        if m:
-            for key, value in zip(("cores", "threads"), m.groups(), strict=False):
+        text = readable(values["코어/스레드"]) or ""
+        m = re.fullmatch(r"(\d+)\s*(?:코어)?\s*/\s*(\d+)\s*(?:스레드)?", text)
+        # A count alone names what it counts, as the generator writes it.
+        alone = re.fullmatch(r"(\d+)\s*(코어|스레드)", text)
+        if alone:
+            groups = (alone[1], None) if alone[2] == "코어" else (None, alone[1])
+        if m or alone:
+            for key, value in zip(("cores", "threads"), m.groups() if m else groups, strict=False):
+                if value is None:
+                    continue
                 fields[key] = {
                     "value": int(value),
                     "source_ids": linked(sources, "infobox:코어/스레드", values["코어/스레드"]),

@@ -41,9 +41,13 @@ def check(preview, params):
     }
 
 
+_END = "\x00"  # where a rendered table, the infobox, ends
+
+
 def _segments(page, boxes):
-    """Each infobox's part of the flattened page: from its header (이름 · 버전) to the next
-    infobox's. An infobox whose header is not found has no part.
+    """Each infobox's part of the flattened page: from its header (이름 · 버전) to the end of
+    its table, or to the next infobox's header. An infobox whose header is not found has no
+    part, and prose after the last infobox is no part of it.
     """
     starts, position = [], 0
     for label, params in boxes:
@@ -54,12 +58,12 @@ def _segments(page, boxes):
                 position = found + 1
                 break
         starts.append(found)
-    return [
-        page[start : next((s for s in starts[i + 1 :] if s > start), len(page))]
-        if start >= 0
-        else ""
-        for i, start in enumerate(starts)
-    ]
+    parts = []
+    for i, start in enumerate(starts):
+        end = next((s for s in starts[i + 1 :] if s > start), len(page))
+        table = page.find(_END, start) if start >= 0 else -1
+        parts.append(page[start : min(end, table) if table >= 0 else end] if start >= 0 else "")
+    return parts
 
 
 def check_boxes(preview, boxes):
@@ -70,7 +74,8 @@ def check_boxes(preview, boxes):
     first = check(preview, {})
     if first["status"] == "not_checked":
         return first
-    page = _flat(_TAG.sub(" ", preview["rendered_html"]))
+    html_text = re.sub(r"</table\s*>", _END, preview["rendered_html"], flags=re.IGNORECASE)
+    page = _flat(_TAG.sub(" ", html_text))
     missing = sorted(
         f"{name}@{label}"
         for (label, params), part in zip(boxes, _segments(page, boxes), strict=True)

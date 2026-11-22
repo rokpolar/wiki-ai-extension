@@ -49,6 +49,7 @@ from app.products.revision_boxes import (
     BoxProblem,
     classify_boxes,
     name_key,
+    nested_boxes,
     revision_key,
     scoped_source_ids,
     stored_hardware_revision,
@@ -901,6 +902,7 @@ _PAGE_PROBLEMS = {
     BoxProblem.DUPLICATE: "같은 `버전`의 인포박스가 둘 이상입니다. 버전마다 하나씩만 두세요.",
     BoxProblem.PROJECTION_OUTSIDE_FIRST: "정규화 사양은 첫 인포박스에만 둡니다. 다른 인포박스에서 지워 주세요.",
     BoxProblem.REPEATED_PARAMETER: "한 인포박스에 같은 칸이 둘 이상입니다. 하나만 두세요.",
+    BoxProblem.NESTED: "제품 인포박스를 다른 틀이나 태그 안에 두지 마세요. 문서 최상위에 두세요.",
 }
 
 
@@ -1189,7 +1191,8 @@ def validate(
     code = mwparserfromhell.parse(text)
     before = mwparserfromhell.parse(snapshot.wikitext or "")
     boxes, old_boxes = product_boxes(code), product_boxes(before)
-    page, old_page = classify_boxes(boxes), classify_boxes(old_boxes)
+    page = classify_boxes(boxes, nested_boxes(code))
+    old_page = classify_boxes(old_boxes, nested_boxes(before))
     errors: list[dict[str, Any]] = []
     questions: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []

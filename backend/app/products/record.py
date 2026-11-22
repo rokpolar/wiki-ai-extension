@@ -523,6 +523,17 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
             )
         )
         if category == "ram":
+            speeds = sku.get("speed_mts", [])
+            if not isinstance(speeds, list) or any(
+                isinstance(v, bool) or not isinstance(v, int | float) for v in speeds
+            ):
+                errors.append(
+                    _issue(
+                        "bad_value",
+                        "speed_mts는 숫자 목록이어야 합니다.",
+                        path=f"$.skus[{index}].speed_mts",
+                    )
+                )
             for key in ("capacity_gb", "voltage_v"):
                 if key in sku:
                     try:

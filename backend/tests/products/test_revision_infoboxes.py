@@ -1637,7 +1637,7 @@ def test_a_composite_row_of_an_unprojected_page_is_read_as_validation_reads_it()
     ] == [(6, 12), (8, 16)]
     # A row it cannot read is reported for the revision whose infobox shows it.
     odd = read(
-        snapshot_of(cpu("Rev. A", "6 코어") + cpu("Rev. B", "8 코어 / 16 스레드")),
+        snapshot_of(cpu("Rev. A", "6 또는 8 코어") + cpu("Rev. B", "8 코어 / 16 스레드")),
         {"category": "cpu"},
     )
     assert {(u["field"], u["revision"]) for u in odd["unresolved_fields"]} == {

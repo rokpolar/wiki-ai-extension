@@ -49,6 +49,8 @@ class BoxProblem(StrEnum):
     PROJECTION_OUTSIDE_FIRST = "projection_outside_first_infobox"
     # MediaWiki shows the last of a repeated parameter, a reader of the text the first.
     REPEATED_PARAMETER = "duplicate_infobox_parameter"
+    # A product infobox inside other markup, where a reader of the top level does not see it.
+    NESTED = "product_infobox_nested"
 
 
 @dataclass(frozen=True, eq=False)
@@ -129,11 +131,24 @@ def revision_id(product_id: str, hardware_revision: str) -> str:
 
 def _box(node, category: str) -> Box:
     params = params_of(node, keep_empty=False)
-    label = params.get(REVISION_PARAM, "").strip()
+    # A comment is not part of the label a reader sees.
+    label = " ".join(mwparserfromhell.parse(params.get(REVISION_PARAM, "")).strip_code().split())
     return Box(node, category, params, label, revision_key(label))
 
 
-def classify_boxes(boxes: Iterable[tuple[Any, str]]) -> PageBoxes:
+def nested_boxes(code) -> list[tuple[Any, str]]:
+    """The product infoboxes of parsed wikitext that are not at its top level."""
+    top = {id(node) for node in code.filter_templates(recursive=False)}
+    return [
+        (node, category)
+        for node in code.filter_templates(recursive=True)
+        if id(node) not in top and (category := category_for_template(str(node.name)))
+    ]
+
+
+def classify_boxes(
+    boxes: Iterable[tuple[Any, str]], nested: Iterable[tuple[Any, str]] = ()
+) -> PageBoxes:
     """Classify the product infoboxes of a page, given as (template node, category) pairs
     in page order.
 
@@ -143,9 +158,15 @@ def classify_boxes(boxes: Iterable[tuple[Any, str]]) -> PageBoxes:
       category, `이름` and `제조사`), and only the first carries `정규화 사양`.
     - invalid: anything else, with every problem found.
 
-    One infobox with a `버전` is a page with a single documented revision.
+    One infobox with a `버전` is a page with a single documented revision. A product infobox
+    inside other markup (`nested`) makes a page with a `버전` anywhere invalid; a page of one
+    infobox without one reads as it always did.
     """
     items = tuple(_box(node, category) for node, category in boxes)
+    hidden = tuple(_box(node, category) for node, category in nested)
+    labeled = any(box.label for box in (*items, *hidden))
+    if hidden and labeled:
+        return PageBoxes(BoxKind.INVALID, items or hidden, (BoxProblem.NESTED,))
     if not items:
         return PageBoxes(BoxKind.NONE)
     if len(items) == 1 and not items[0].label:
@@ -181,11 +202,12 @@ def page_boxes(wikitext: str) -> PageBoxes:
     """Classify every top-level product infobox of a page. Another product's infobox counts
     too: it makes the page one that names more than one product.
     """
+    code = mwparserfromhell.parse(wikitext or "")
     found = []
-    for node in mwparserfromhell.parse(wikitext or "").filter_templates(recursive=False):
+    for node in code.filter_templates(recursive=False):
         if category := category_for_template(str(node.name)):
             found.append((node, category))
-    return classify_boxes(found)
+    return classify_boxes(found, nested_boxes(code))
 
 
 def scoped_source_ids(sources: Iterable[Any]) -> set[str]:

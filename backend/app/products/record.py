@@ -599,7 +599,9 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
             infobox[param] = wiki_safe(text)
         return infobox
 
-    infoboxes = [build_infobox({}, [], {})]
+    # An older page's one infobox shows the common facts beside its revisions, as on main.
+    common = build_infobox({}, [], {})
+    infoboxes = [common]
     if record["revisions"]:
         infoboxes = [
             build_infobox(fields, configs, rendered, revision)
@@ -613,29 +615,35 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
         from app.products.projection import PARAMETER, infobox_projection
 
         status = record.get("document_status", "production")
-        for infobox in infoboxes:
+        for infobox in (*infoboxes, common):
             infobox["문서 상태"] = status
-        displays = [dict(infobox) for infobox in infoboxes]
-        infoboxes[0][PARAMETER] = infobox_projection(
-            category,
-            valid_fields,
-            valid_configs,
-            displays[0],
-            status,
-            sources=record.get("sources"),
-            skus=record.get("skus"),
-            revisions=record.get("revisions"),
-            source_conflicts=record.get("source_conflicts"),
-            identity={key: record.get(key) for key in IDENTITY},
-            displays=(
+
+        def project(first, displays=None):
+            first[PARAMETER] = infobox_projection(
+                category,
+                valid_fields,
+                valid_configs,
+                dict(first),
+                status,
+                sources=record.get("sources"),
+                skus=record.get("skus"),
+                revisions=record.get("revisions"),
+                source_conflicts=record.get("source_conflicts"),
+                identity={key: record.get(key) for key in IDENTITY},
+                displays=displays,
+            )
+
+        if record["revisions"]:
+            displays = [dict(infobox) for infobox in infoboxes]
+            project(
+                infoboxes[0],
                 [
                     (stored_hardware_revision(r), d)
                     for r, d in zip(record["revisions"], displays, strict=True)
-                ]
-                if record["revisions"]
-                else None
-            ),
-        )
+                ],
+            )
+        if not record["revisions"] or not revision_infoboxes:
+            project(common)
     for index, conflict in enumerate(record["source_conflicts"]):
         (warnings if index in optional_conflicts else errors).append(
             _issue(
@@ -657,7 +665,7 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
                         path="$.source_conflicts",
                     )
                 )
-    infobox = infoboxes[0]
+    infobox = infoboxes[0] if revision_infoboxes else common
     result.update(
         ok=not errors,
         infobox_fields=infobox,

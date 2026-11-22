@@ -225,10 +225,13 @@ def test_a_record_without_revisions_makes_the_box_it_always_made():
 
 
 def test_two_revisions_share_specs_stored_once_and_each_box_is_complete():
-    result = normalize_record(two_revisions())
+    result = normalize_record(two_revisions(), revision_infoboxes=True)
     assert result["ok"], result["errors"]
     first, second = result["infoboxes"]
     assert result["infobox_fields"] == first
+    # An older page's one infobox shows only the common facts, as it always did.
+    older = normalize_record(two_revisions())["infobox_fields"]
+    assert "버전" not in older and "PCIe 슬롯" not in older
     for box_, label, shown in ((first, "Rev. A", "2 슬롯"), (second, "Rev. B", "3 슬롯")):
         assert box_["이름"] == "Example Example Model" and box_["제조사"] == "Example"
         assert box_["버전"] == label and box_["PCIe 슬롯"] == shown
@@ -411,7 +414,7 @@ def test_a_revision_written_without_a_hardware_revision_is_named_by_its_name():
     # What the record says is kept as written.
     assert "hardware_revision" not in result["normalized_record"]["revisions"][0]
     assert [box["버전"] for box in result["infoboxes"]] == ["Rev. A", "Rev. B"]
-    data = load_projection(result["infobox_fields"][PARAMETER])
+    data = load_projection(result["infoboxes"][0][PARAMETER])
     assert [entry["hardware_revision"] for entry in data["infoboxes"]] == ["Rev. A", "Rev. B"]
     # The source for Rev. A still backs only the revision its name names.
     wrong = mutated(nameless)

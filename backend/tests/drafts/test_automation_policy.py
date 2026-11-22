@@ -64,7 +64,9 @@ def test_multiple_versions_share_title_without_mixing_their_facts():
     result = normalize_record(record)
     assert result["ok"], result["errors"]
     first, second = result["infoboxes"]
-    assert result["infobox_fields"] == first
+    # The one infobox of an older page shows only what every version shares, as on main.
+    assert result["infobox_fields"]["이름"] == "Example Example Model"
+    assert "부피" not in result["infobox_fields"] and "버전" not in result["infobox_fields"]
     assert [first["버전"], second["버전"]] == ["V1", "V2"]
     assert first["이름"] == second["이름"] == "Example Example Model"
     assert first["부피"].startswith("9.9 L") and second["부피"].startswith("10.5 L")

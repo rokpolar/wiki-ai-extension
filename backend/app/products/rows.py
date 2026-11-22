@@ -257,17 +257,25 @@ def target_ids(sources, target):
     ]
 
 
+def ref_key(tag) -> tuple[str, str]:
+    """A reference's (group, name), as MediaWiki tells references apart. An ungrouped
+    reference is group "", and only its name can name a source.
+    """
+
+    def attribute(key):
+        return next(
+            (str(a.value).strip() for a in tag.attributes if str(a.name).strip().casefold() == key),
+            "",
+        )
+
+    return attribute("group"), attribute("name")
+
+
 def cited(fragment, sources):
     found = []
     for tag in fragment.filter_tags(matches=lambda node: str(node.tag).strip().casefold() == "ref"):
-        name = next(
-            (
-                str(attr.value).strip()
-                for attr in tag.attributes
-                if str(attr.name).strip().casefold() == "name"
-            ),
-            "",
-        )
+        group, name = ref_key(tag)
+        name = "" if group else name
         content = str(tag.contents or "")
         urls = {
             str(link.url).strip()

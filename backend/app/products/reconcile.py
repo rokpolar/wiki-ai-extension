@@ -44,7 +44,7 @@ from app.products.revision_boxes import (
     split_common,
     stored_hardware_revision,
 )
-from app.products.rows import issue, parse_skus, plain, read_rows
+from app.products.rows import issue, parse_skus, plain, read_rows, ref_key
 from app.wikitext.infobox import params_of
 
 # A row can state a fact beside the one it names: a case's volume shows how it was measured.
@@ -201,36 +201,29 @@ class BoxRead:
         return revision_key(self.hardware_revision)
 
 
-def _ref_name(tag) -> str:
-    return next(
-        (str(a.value).strip() for a in tag.attributes if str(a.name).strip().casefold() == "name"),
-        "",
-    )
-
-
 def _refs(code) -> list:
     return code.filter_tags(matches=lambda node: str(node.tag).strip().casefold() == "ref")
 
 
-def ref_definitions(wikitext: str) -> dict[str, str]:
-    """The contents of every named reference a page defines, by name."""
-    found: dict[str, str] = {}
+def ref_definitions(wikitext: str) -> dict[tuple[str, str], str]:
+    """The contents of every named reference a page defines, by (group, name)."""
+    found: dict[tuple[str, str], str] = {}
     for tag in _refs(mwparserfromhell.parse(wikitext or "")):
-        if (name := _ref_name(tag)) and str(tag.contents or "").strip():
-            found.setdefault(name, str(tag.contents))
+        if (key := ref_key(tag))[1] and str(tag.contents or "").strip():
+            found.setdefault(key, str(tag.contents))
     return found
 
 
-def _defined(node, definitions: Mapping[str, str]):
+def _defined(node, definitions: Mapping[tuple[str, str], str]):
     """A copy of an infobox whose references used by name carry what the page defines for
     them, so each cites what its definition cites.
     """
     code = mwparserfromhell.parse(str(node))
     for tag in _refs(code):
-        name = _ref_name(tag)
-        if name in definitions and not str(tag.contents or "").strip():
+        key = ref_key(tag)
+        if key in definitions and not str(tag.contents or "").strip():
             tag.self_closing = False
-            tag.contents = definitions[name]
+            tag.contents = definitions[key]
     return code.filter_templates(recursive=False)[0]
 
 

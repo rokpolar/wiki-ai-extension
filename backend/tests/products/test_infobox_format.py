@@ -215,3 +215,36 @@ def test_psu_certification_shows_its_name_and_reads_any_case():
     for written in ("Bronze", "bronze", "BRONZE"):
         assert parse(spec, written) == {"value": "bronze"}
         assert canonical_param("psu", "80PLUS", written) == "Bronze"
+
+
+PSU_FORMS = [
+    (["sfx", "sfx_l"], "SFX, SFX-L"),
+    (["atx"], "ATX"),
+    (["flex"], "Flex ATX"),
+    (["sfx", "atx"], "SFX, ATX"),
+    (["external"], "외장 전원 어댑터"),
+]
+
+
+@pytest.mark.parametrize("stored, shown", PSU_FORMS)
+def test_case_psu_support_shows_form_names(stored, shown):
+    spec = CATEGORIES["case"]["fields"]["psu_support"]
+    fact = {"items": [{"value": value} for value in stored]}
+    assert render(spec, fact) == shown
+    # Read back from what it shows, from the stored keys, and in any case.
+    for written in (shown, ", ".join(stored), shown.upper()):
+        assert parse(spec, written) == fact
+    assert canonical_param("case", "파워서플라이 호환", ", ".join(stored)) == shown
+
+
+def test_psu_form_labels_are_one_table_for_cases_and_psus():
+    from app.products.schema import PSU_FORM_LABELS
+
+    psu = CATEGORIES["psu"]["fields"]["form_factor"]
+    case = CATEGORIES["case"]["fields"]["psu_support"]["item"]
+    for spec in (psu, case):
+        assert spec["labels"] == {c: PSU_FORM_LABELS[c] for c in spec["choices"]}
+    assert render(psu, {"value": "tfx"}) == "TFX"
+    # Other enum lists keep their own labels.
+    board = CATEGORIES["case"]["fields"]["motherboard_support"]
+    assert render(board, {"items": [{"value": "mini_itx"}]}) == "Mini-ITX"

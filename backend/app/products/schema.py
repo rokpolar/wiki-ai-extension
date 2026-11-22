@@ -54,6 +54,22 @@ def filter_only(label: str, spec: dict) -> dict:
     return {**spec, "label": label}
 
 
+# How a power supply form is shown wherever it appears: a PSU's own 폼팩터 and the forms a
+# case takes. Stored values stay the keys.
+PSU_FORM_LABELS = {
+    "sfx": "SFX",
+    "sfx_l": "SFX-L",
+    "atx": "ATX",
+    "flex": "Flex ATX",
+    "tfx": "TFX",
+    "external": "외장 전원 어댑터",
+}
+
+
+def psu_forms(choices: tuple, param: str | None = None) -> dict:
+    return enumeration(choices, param, labels={c: PSU_FORM_LABELS[c] for c in choices})
+
+
 DATE = {"kind": "date", "param": "출시일", "major": True}
 PRICE = {"kind": "price", "param": "출시가격", "major": True}
 # Device templates were added before the filter published a price basis.
@@ -134,7 +150,7 @@ CATEGORIES: dict[str, dict] = {
                 "메인보드 호환",
             ),
             "psu_support": list_of(
-                enumeration(("sfx", "sfx_l", "atx", "flex", "external")), "파워서플라이 호환"
+                psu_forms(("sfx", "sfx_l", "atx", "flex", "external")), "파워서플라이 호환"
             ),
         },
         # Match placement-dependent clearances only within the same configuration.
@@ -322,17 +338,7 @@ CATEGORIES: dict[str, dict] = {
         ),
         "fields": {
             "rated_output": quantity("W", "정격 출력"),
-            "form_factor": enumeration(
-                ("sfx", "sfx_l", "atx", "flex", "tfx"),
-                "폼팩터",
-                labels={
-                    "sfx": "SFX",
-                    "sfx_l": "SFX-L",
-                    "atx": "ATX",
-                    "flex": "Flex ATX",
-                    "tfx": "TFX",
-                },
-            ),
+            "form_factor": psu_forms(("sfx", "sfx_l", "atx", "flex", "tfx"), "폼팩터"),
             "dimensions": {
                 "kind": "dimensions",
                 "axes": ("W", "D", "H"),

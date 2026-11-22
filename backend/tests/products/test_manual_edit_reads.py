@@ -244,3 +244,69 @@ def test_80plus_text_without_a_projection_reads_in_any_case(written):
     text = psu_text({"이름": "Example PSU", "제조사": "Example", "80PLUS": written})
     result = read(PageSnapshot("Example PSU", True, 23, "t", text, "u"), {"category": "psu"})
     assert result["record"]["fields"]["efficiency"]["value"] == "bronze"
+
+
+def old_case_page_with_psu_keys():
+    """A case page laid out before PSU forms had labels: it shows `sfx, sfx_l`, and its
+    projection hashes that text.
+    """
+    from app.products.projection import display_hash
+
+    record = example_record("case")
+    record["fields"]["psu_support"] = {
+        "items": [{"value": "sfx"}, {"value": "sfx_l"}],
+        "source_ids": ["s1"],
+    }
+    record["fields"]["pcie_slots"] = {"value": 3, "unit": "슬롯", "source_ids": ["s1"]}
+    normalized = normalize_record(record)
+    assert normalized["ok"], normalized["errors"]
+    params = dict(normalized["infobox_fields"])
+    assert params["파워서플라이 호환"] == "SFX, SFX-L"
+    params["파워서플라이 호환"] = "sfx, sfx_l"
+    data = load_projection(params[PARAMETER])
+    data["display_hash"] = display_hash({k: params.get(k, "") for k in data["display_fields"]})
+    params[PARAMETER] = "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    return params
+
+
+def case_text(params):
+    return "{{Case\n" + "\n".join(f"|{k}={v}" for k, v in params.items()) + "\n}}"
+
+
+def test_a_case_page_showing_psu_keys_still_reads_and_recovers():
+    params = old_case_page_with_psu_keys()
+
+    def read_(p, rev):
+        snapshot = PageSnapshot("Example Example Model", True, rev, "t", case_text(p), "u")
+        return read(snapshot, {"category": "case"})
+
+    assert read_(params, 31)["projection_valid"]
+    # Two other cells edited: the stored record is still recovered with its PSU forms.
+    edited = read_({**params, "부피": "12 L", "PCIe 슬롯": "2 슬롯"}, 32)
+    assert edited["record"]["fields"]["psu_support"] == {
+        "items": [{"value": "sfx"}, {"value": "sfx_l"}],
+        "source_ids": ["s1"],
+    }
+
+
+def test_a_new_case_record_generates_form_names_and_validates():
+    record = example_record("case")
+    record["fields"]["psu_support"] = {
+        "items": [{"value": v} for v in ("sfx", "atx", "external")],
+        "source_ids": ["s1"],
+    }
+    normalized = normalize_record(record)
+    assert normalized["ok"], normalized["errors"]
+    assert normalized["infobox_fields"]["파워서플라이 호환"] == "SFX, ATX, 외장 전원 어댑터"
+    stored = load_projection(normalized["infobox_fields"][PARAMETER])
+    assert stored["fields"]["psu_support"]["items"] == [
+        {"value": "sfx"},
+        {"value": "atx"},
+        {"value": "external"},
+    ]
+    # The generated page reads back as the record it came from.
+    text = case_text(normalized["infobox_fields"])
+    result = read(
+        PageSnapshot("Example Example Model", True, 33, "t", text, "u"), {"category": "case"}
+    )
+    assert result["projection_valid"]

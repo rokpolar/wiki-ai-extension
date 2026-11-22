@@ -2,6 +2,10 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — PSU forms show their names
+
+- A case's `파워서플라이 호환` now shows the PSU forms by name (`SFX, SFX-L`, `ATX`, `Flex ATX`, `외장 전원 어댑터`) instead of the stored keys (`sfx, sfx_l`). The keys are unchanged; one label table (`PSU_FORM_LABELS` in `schema.py`) now serves both this list and a PSU's own `폼팩터`. Any spelling still reads (`sfx_l`, `SFX-L`, `sfx-l`), and recovering an edited page whose hash covers the old keys treats a choice cell that names the same choices as unchanged (this generalizes the 80PLUS case rule). Existing pages keep showing the keys until they are re-saved: the live wiki has neither string functions nor Scribunto, so `Template:Case` cannot relabel a list. The projection contract does not carry list item labels, so it is unchanged. SERVER_VERSION 0.31.1.
+
 ## Unreleased — motherboard wireless row
 
 - Motherboards get a `무선` row after `M.2` (`fields.wireless`, text, cited like 칩셋 and 전원부): the Wi-Fi/Bluetooth module as the maker names it, such as `Wi-Fi 7 (Realtek RTL8922AE), Bluetooth 5.4`, or `해당 없음`. Boards whose PCB revisions differ only in the wireless module (GIGABYTE B860I/B760I AORUS) can now take one infobox per revision, with the module stored per revision and everything else once. Needs sffwiki's matching `Template:Motherboard` row (shown only when filled, so existing pages render unchanged). The projection contract gains the field (pinned sha256 updated; the filter's copy changes with it). The audit lists 무선 among the motherboard's recommended specs. SERVER_VERSION 0.31.0.

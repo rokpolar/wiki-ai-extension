@@ -41,28 +41,35 @@ def check(preview, params):
     }
 
 
-_END = "\x00"  # where a rendered table, the infobox, ends
+_START, _END = "\x01", "\x00"  # where a rendered table, the infobox, starts and ends
 
 
 def _segments(page, boxes):
-    """Each infobox's part of the flattened page: from its header (이름 · 버전) to the end of
-    its table, or to the next infobox's header. An infobox whose header is not found has no
+    """Each infobox's part of the flattened page: the whole table that shows its header
+    (이름 · 버전, or 버전 alone), found after the previous infobox's table. Without a table,
+    it runs from its header to the next infobox's. An infobox whose header is not found has no
     part, and prose after the last infobox is no part of it.
     """
-    starts, position = [], 0
+    headers, position = [], 0
     for label, params in boxes:
         found = -1
         for header in (f"{params.get('이름', '')} · {label}", label):
             found = page.find(_flat(header), position)
             if found >= 0:
-                position = found + 1
                 break
-        starts.append(found)
+        headers.append((position, found))
+        if found >= 0:
+            table = page.find(_END, found)
+            position = table if table >= 0 else found + 1
     parts = []
-    for i, start in enumerate(starts):
-        end = next((s for s in starts[i + 1 :] if s > start), len(page))
-        table = page.find(_END, start) if start >= 0 else -1
-        parts.append(page[start : min(end, table) if table >= 0 else end] if start >= 0 else "")
+    for i, (after, found) in enumerate(headers):
+        if found < 0:
+            parts.append("")
+            continue
+        start = page.rfind(_START, after, found)
+        table = page.find(_END, found)
+        end = next((f for _, f in headers[i + 1 :] if f > found), len(page))
+        parts.append(page[start if start >= 0 else found : table if table >= 0 else end])
     return parts
 
 
@@ -74,7 +81,8 @@ def check_boxes(preview, boxes):
     first = check(preview, {})
     if first["status"] == "not_checked":
         return first
-    html_text = re.sub(r"</table\s*>", _END, preview["rendered_html"], flags=re.IGNORECASE)
+    html_text = re.sub(r"<table\b", _START + "<table", preview["rendered_html"], flags=re.I)
+    html_text = re.sub(r"</table\s*>", _END, html_text, flags=re.IGNORECASE)
     page = _flat(_TAG.sub(" ", html_text))
     missing = sorted(
         f"{name}@{label}"

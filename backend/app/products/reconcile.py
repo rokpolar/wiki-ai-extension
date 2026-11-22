@@ -29,6 +29,7 @@ from typing import Any
 
 import mwparserfromhell
 
+from app.products.derivation import pointer as derivation_pointer
 from app.products.infobox import VOLUME_METHOD_LABELS, research_targets, template_params
 from app.products.memory import SKU_PARAM, sku_rows
 from app.products.record import normalize_record
@@ -381,13 +382,138 @@ def reconcile(
     return indexed(record)
 
 
+# ─── citing a row of an unchanged page ─────────────────────────────────────
+
+
+def _row_target(target: str) -> tuple[str, str | None] | None:
+    """The row a source target names and the `버전` it is limited to, if any."""
+    base, at, scope = target.rpartition("@")
+    if not (at and base.startswith("infobox:")):
+        base, scope = target, None
+    return (base.removeprefix("infobox:"), scope) if base.startswith("infobox:") else None
+
+
+def _cite(fact: Any, source_id: str) -> None:
+    if isinstance(fact, dict) and source_id not in fact.setdefault("source_ids", []):
+        fact["source_ids"].append(source_id)
+
+
+def _facts(record: dict, path: str, places: Sequence[int] | None = None) -> list:
+    """The facts at `path` (`fields.<key>` or `configurations[].<key>`): common and every
+    revision's, or those of the revisions at `places`.
+    """
+    container, _, key = path.partition(".")
+    revisions = record["revisions"]
+    holders = [record, *revisions] if places is None else [revisions[i] for i in places]
+    if container == "fields":
+        return [(holder.get("fields") or {}).get(key) for holder in holders]
+    return [c.get(key) for holder in holders for c in holder.get("configurations") or []]
+
+
+def _split(record: dict, path: str) -> None:
+    """Make the common fact at `path` each revision's own. A configuration is common or each
+    revision's as a whole, so all of a common one that holds the fact moves.
+    """
+    container, _, key = path.partition(".")
+    if container == "fields":
+        if key in record["fields"]:
+            fact = record["fields"].pop(key)
+            for revision in record["revisions"]:
+                revision.setdefault("fields", {}).setdefault(key, deepcopy(fact))
+        return
+    for config in [c for c in record["configurations"] if key in c]:
+        record["configurations"].remove(config)
+        scope = (config["name"], config.get("condition", ""))
+        facts = {k: v for k, v in config.items() if k not in {"name", "condition"}}
+        for revision in record["revisions"]:
+            _add_config(revision.setdefault("configurations", []), scope, deepcopy(facts))
+
+
+def cite_rows(category: str, record: dict, sources: Iterable[Any], labels: Sequence[str]) -> dict:
+    """`record`, which an unchanged page keeps whole, with each source that targets an infobox
+    row added to the facts that row shows: `infobox:<칸>` in every infobox, `infobox:<칸>@<버전>`
+    in that 버전's alone, whose common fact becomes each revision's own. `labels` are the
+    infoboxes' `버전`, in the order of the record's revisions. A source for the whole document
+    backs no row of an unchanged page.
+    """
+    paths = row_paths(category)
+    keys = [revision_key(label) for label in labels]
+    for source in sources:
+        for target in source.get("targets") or [] if isinstance(source, dict) else []:
+            found = _row_target(str(target))
+            if found is None:
+                continue
+            param, scope = found
+            places = None
+            if scope is not None:
+                places = [i for i, key in enumerate(keys) if key == revision_key(scope)]
+            if param == SKU_PARAM:
+                # A SKU of every revision is cited for one revision only by its own row.
+                own = {
+                    revision_key(stored_hardware_revision(record["revisions"][i]))
+                    for i in places or []
+                }
+                for sku in record["skus"]:
+                    if places is None or revision_key(sku.get("hardware_revision") or "") in own:
+                        _cite(sku, source["source_id"])
+                continue
+            for path in paths.get(param, ()):
+                if path in RIDES_ON.get((category, param), ()) or places == []:
+                    continue
+                if places is not None:
+                    _split(record, path)
+                for fact in _facts(record, path, places):
+                    _cite(fact, source["source_id"])
+    repoint(record)
+    return record
+
+
+# ─── derivations ───────────────────────────────────────────────────────────
+
+
+def _resolves(record: Mapping[str, Any], path: str) -> bool:
+    try:
+        derivation_pointer(record, path)
+    except (ValueError, KeyError, IndexError, TypeError):
+        return False
+    return True
+
+
+def _derived_facts(record: Mapping[str, Any]):
+    """Every fact that carries a derivation, with the pointer of the scope it is stated in."""
+    holders = [("", record), *((f"/revisions/{i}", r) for i, r in enumerate(record["revisions"]))]
+    for prefix, holder in holders:
+        for key, fact in (holder.get("fields") or {}).items():
+            yield prefix, f"{prefix}/fields/{key}", fact
+        for index, config in enumerate(holder.get("configurations") or []):
+            for key, fact in config.items():
+                yield prefix, f"{prefix}/configurations/{index}/{key}", fact
+
+
+def repoint(record: dict) -> None:
+    """Point each derivation input that no longer resolves at the same fact where it now is:
+    a revision's own, or the common one.
+    """
+    for prefix, _, fact in _derived_facts(record):
+        derivation = fact.get("derivation") if isinstance(fact, dict) else None
+        if not isinstance(derivation, dict) or not isinstance(derivation.get("inputs"), list):
+            continue
+        inputs = []
+        for path in derivation["inputs"]:
+            if isinstance(path, str) and not _resolves(record, path):
+                rest = re.sub(r"^/revisions/[^/]+", "", path)
+                path = next((p for p in (prefix + rest, rest) if _resolves(record, p)), path)
+            inputs.append(path)
+        derivation["inputs"] = inputs
+
+
 _CONFLICT = re.compile(r"(?:\$\.)?(?:revisions\[(\d+)\]\.)?(?:fields\.)?([a-z_]+)")
 
 
-def unsettled_conflicts(category: str, record: Mapping[str, Any], reads: Sequence[BoxRead]):
-    """The optional conflicts of a reconciled record that no longer name what they dispute: a
-    revision's fact that is now common, a common fact that is now one revision's, or a value
-    sharing its row with facts the conflict does not dispute.
+def unsettled_conflicts(category: str, record: Mapping[str, Any], params: Sequence[Mapping]):
+    """The optional conflicts of a reconciled record that no longer name what they dispute,
+    given each infobox's `params`: a revision's fact that is now common, a common fact that is
+    now one revision's, or a value sharing its row with facts the conflict does not dispute.
     """
     found = []
     paths = row_paths(category)
@@ -397,7 +523,7 @@ def unsettled_conflicts(category: str, record: Mapping[str, Any], reads: Sequenc
             continue
         index, key = named.groups()
         row = _owners(category).get("fields." + key)
-        own = [r for i, r in enumerate(reads) if index is None or int(index) == i]
+        own = [p for i, p in enumerate(params) if index is None or int(index) == i]
         moved = (
             key in record["fields"]
             if index is not None
@@ -406,7 +532,7 @@ def unsettled_conflicts(category: str, record: Mapping[str, Any], reads: Sequenc
         shared = (
             row is not None
             and len(set(paths[row]) - set(RIDES_ON.get((category, row), ()))) > 1
-            and any(r.params.get(row) for r in own)
+            and any(p.get(row) for p in own)
         )
         if moved or shared:
             found.append(conflict)

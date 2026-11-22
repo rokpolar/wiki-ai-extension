@@ -33,6 +33,8 @@ from app.products.normalize import canonical_product_id, identity_key
 from app.products.projection import PARAMETER, infobox_projection, load_projection
 from app.products.reconcile import (
     bind,
+    cite_rows,
+    indexed,
     keyed,
     keyed_conflicts,
     read_box,
@@ -712,10 +714,7 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
     for box in page.boxes:
         lay_out(box.node, category)
     identity = dict(identity or {})
-    # A source that targets a row, or a conflict, changes the structured part of the page.
-    structured = bool(conflicts) or any(
-        str(t).startswith("infobox:") for s in sources for t in s.get("targets") or []
-    )
+    requested = sources
     retained, preserve_projection, sources, _ = _retained_metadata(
         "\n".join(str(box.node) for box in page.boxes),
         category,
@@ -752,38 +751,44 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
     own = retained if preserve_projection else None
     compared = baseline or own
     candidate = load_projection(page.boxes[0].params.get(PARAMETER), None)
-    whole = None
-    if not structured:
-        whole = _unchanged(page, category, stored, candidate) if baseline else own
+    # The compared wiki revision names each box's hardware revision; the candidate's own
+    # verified projection only names a box the wiki revision does not.
+    hardware = bind(page.boxes, baseline, own)
+    keys = [revision_key(h) for h in hardware]
+    if len(set(keys)) != len(keys):
+        errors.append(
+            issue(
+                "duplicate_revision",
+                "두 인포박스가 같은 하드웨어 버전에 묶입니다. 버전마다 인포박스를 하나씩 두세요.",
+                field=REVISION_PARAM,
+            )
+        )
+        return None, errors, questions, warnings
+    kept = keyed(compared)["source_conflicts"] if compared else []
+    added = keyed_conflicts(_page_conflicts(conflicts, category, errors), keys)
+    page_conflicts = kept + [c for c in added if c not in kept]
+    # An optional conflicting value leaves its row, which changes what the page shows.
+    _drop_disputed(category, page.boxes, keys, page_conflicts)
+    labels = [box.label for box in page.boxes]
+    # Whether the structured part changed is what the infoboxes show, and nothing else.
+    whole = _unchanged(page, category, stored, candidate) if baseline else own
     if whole is not None:
-        built: dict[str, Any] = {
-            key: deepcopy(whole.get(key) or default)
-            for key, default in (
-                ("fields", {}),
-                ("configurations", []),
-                ("revisions", []),
-                ("skus", []),
-                ("source_conflicts", []),
-            )
-        }
-    else:
-        # The compared wiki revision names each box's hardware revision; the candidate's own
-        # verified projection only names a box the wiki revision does not.
-        hardware = bind(page.boxes, baseline, own)
-        keys = [revision_key(h) for h in hardware]
-        if len(set(keys)) != len(keys):
-            errors.append(
-                issue(
-                    "duplicate_revision",
-                    "두 인포박스가 같은 하드웨어 버전에 묶입니다. 버전마다 인포박스를 하나씩 두세요.",
-                    field=REVISION_PARAM,
+        built: dict[str, Any] = keyed(
+            {
+                key: deepcopy(whole.get(key) or default)
+                for key, default in (
+                    ("fields", {}),
+                    ("configurations", []),
+                    ("revisions", []),
+                    ("skus", []),
+                    ("source_conflicts", []),
                 )
-            )
-            return None, errors, questions, warnings
-        kept = keyed(compared)["source_conflicts"] if compared else []
-        added = keyed_conflicts(_page_conflicts(conflicts, category, errors), keys)
-        page_conflicts = kept + [c for c in added if c not in kept]
-        _drop_disputed(category, page.boxes, keys, page_conflicts)
+            }
+        )
+        built["source_conflicts"] += [c for c in added if c not in built["source_conflicts"]]
+        built = cite_rows(category, indexed(built), requested, labels)
+        params = [params_of(box.node) for box in page.boxes]
+    else:
         definitions = ref_definitions(str(code))
         reads = []
         for box, hardware_revision in zip(page.boxes, hardware, strict=True):
@@ -796,15 +801,16 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
             reads.append(read_)
         scoped = scoped_source_ids([*sources, *((baseline or {}).get("sources") or [])])
         built = reconcile(category, reads, compared, scoped=scoped, conflicts=page_conflicts)
-        errors.extend(
-            issue(
-                "source_conflict_unsettled",
-                "충돌 항목이 가리키는 사양이 이제 공통이거나 한 버전의 것이거나, 다른 사양과 한 칸에 있습니다. 충돌을 다시 지정하세요.",
-                field=conflict["field"],
-                source_ids=conflict.get("source_ids"),
-            )
-            for conflict in unsettled_conflicts(category, built, reads)
+        params = [read_.params for read_ in reads]
+    errors.extend(
+        issue(
+            "source_conflict_unsettled",
+            "충돌 항목이 가리키는 사양이 이제 공통이거나 한 버전의 것이거나, 다른 사양과 한 칸에 있습니다. 충돌을 다시 지정하세요.",
+            field=conflict["field"],
+            source_ids=conflict.get("source_ids"),
         )
+        for conflict in unsettled_conflicts(category, built, params)
+    )
     record = {
         **identity,
         "category": category,
@@ -816,7 +822,6 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
     if baseline:
         _merge_baseline_sources(record, deepcopy(baseline), errors)
     normalized, e, q, w = _normalized_issues(record, revision_infoboxes=True)
-    labels = [box.label for box in page.boxes]
     errors.extend(_unsourced(error, record, labels) for error in e)
     questions.extend(q)
     warnings.extend(w)

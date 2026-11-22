@@ -81,6 +81,14 @@ def _value(text, spec):
     return None
 
 
+def _same_choices(spec, left, right):
+    """Whether two texts of one choice cell name the same stored choices."""
+    try:
+        return parse(spec, left) == parse(spec, right)
+    except (ValueProblem, ValueError, TypeError, KeyError):
+        return False
+
+
 def _recover_display(data, display, category):
     """Prove the original display with its existing hash; never infer freshness."""
     expected_hash = data.get("display_hash")
@@ -97,10 +105,15 @@ def _recover_display(data, display, category):
     if display_hash(display) == expected_hash:
         return display.copy()
     schema = CATEGORIES[category]
-    enum_params = {
-        spec["param"]
+    # Cells that hold only choices: an enum, or a list of them.
+    choice_specs = {
+        spec["param"]: spec
         for spec in schema["fields"].values()
-        if spec.get("kind") == "enum" and spec.get("param")
+        if spec.get("param")
+        and (
+            spec.get("kind") == "enum"
+            or (spec.get("kind") == "list" and spec.get("item", {}).get("kind") == "enum")
+        )
     }
     for bare in (False, True):
         try:
@@ -129,8 +142,9 @@ def _recover_display(data, display, category):
         for param, value in expected.items():
             if param not in display or value == display[param]:
                 continue
-            if param in enum_params and value.casefold() == display[param].casefold():
-                # Rendered before its label existed (`bronze` for `Bronze`): the same value.
+            if param in choice_specs and _same_choices(choice_specs[param], value, display[param]):
+                # Rendered before its label existed (`bronze` for `Bronze`, `sfx_l` for
+                # `SFX-L`): the same stored choices, so the page shows what was hashed.
                 continue
             candidate = {**display, param: value}
             if display_hash(candidate) == expected_hash:

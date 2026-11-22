@@ -7,6 +7,7 @@ import pytest
 import app.storage.db as db
 from app.documents import candidates
 from app.documents import store as ledger
+from app.products import rows
 from app.products.projection import PARAMETER
 from tests.support.draft_publication import PRINCIPAL
 from tests.support.web_documents import BODY, USER_DATA, prepare, submit, validate
@@ -42,14 +43,14 @@ def test_general_article_source_conflict_requires_question_before_write(wiki):
 
 
 def test_pressure_unit_digit_is_not_an_extra_value():
-    assert candidates._fact("7.37 mmH2O", {"kind": "quantity", "unit": "mmH2O"}) == {
+    assert rows.parse_fact("7.37 mmH2O", {"kind": "quantity", "unit": "mmH2O"}) == {
         "value": 7.37,
         "unit": "mmH2O",
     }
 
 
 def test_each_fan_mode_keeps_its_own_condition():
-    result = candidates._fact(
+    result = rows.parse_fact(
         "3000 RPM (Advanced), 2000 RPM (Performance), 1200 RPM (Hybrid)",
         {"kind": "list", "item": {"kind": "quantity", "unit": "RPM"}},
     )
@@ -107,7 +108,7 @@ def test_ref_source_ids_require_exact_names():
     import mwparserfromhell
 
     fragment = mwparserfromhell.parse('<ref name="u10">Unrelated quotation</ref>')
-    assert candidates._cited(fragment, [{"source_id": "u1", "evidence": "Not quoted"}]) == []
+    assert rows.cited(fragment, [{"source_id": "u1", "evidence": "Not quoted"}]) == []
 
 
 def test_resume_after_midnight_keeps_the_validated_candidate_hash(wiki, monkeypatch):
@@ -155,6 +156,11 @@ def test_case_parameters_merge_only_within_the_same_configuration(wiki):
 
 
 def test_body_edit_retains_existing_version_facts(wiki):
+    """A page written before one infobox per revision keeps its revisions in the hidden
+    projection beside one common infobox and a section per version.
+    """
+    import mwparserfromhell
+
     from app.integrations.mediawiki.revisions import PageSnapshot
     from app.products.record import normalize_record
     from tests.support.web_documents import CPU, _projection
@@ -163,10 +169,6 @@ def test_body_edit_retains_existing_version_facts(wiki):
         CPU,
         product_id="cpu:intel:corei512400",
         fields={"socket": {"value": "LGA1700", "source_ids": ["old"]}},
-        revisions=[
-            {"name": "V1", "fields": {"cores": {"value": 6, "source_ids": ["old"]}}},
-            {"name": "V2", "fields": {"cores": {"value": 8, "source_ids": ["old"]}}},
-        ],
         sources=[
             dict(
                 source_id="old",
@@ -181,7 +183,21 @@ def test_body_edit_retains_existing_version_facts(wiki):
     normalized = normalize_record(record)
     assert normalized["ok"], normalized
     infobox = "{{CPU" + "".join(f"|{k}={v}" for k, v in normalized["infobox_fields"].items()) + "}}"
-    original = infobox + "\n" + BODY + "\n== V1 ==\n6코어이다.\n== V2 ==\n8코어이다."
+    legacy = mwparserfromhell.parse(infobox)
+    data = _projection(infobox)
+    data["revisions"] = [
+        {
+            "name": name,
+            "hardware_revision": name,
+            "fields": {"cores": {"value": cores, "source_ids": ["old"]}},
+            "configurations": [],
+        }
+        for name, cores in (("V1", 6), ("V2", 8))
+    ]
+    legacy.filter_templates(recursive=False)[0].add(
+        PARAMETER, "<nowiki>" + json.dumps(data, ensure_ascii=False) + "</nowiki>"
+    )
+    original = str(legacy) + "\n" + BODY + "\n== V1 ==\n6코어이다.\n== V2 ==\n8코어이다."
     wiki.pages["Intel Core i5-12400"] = PageSnapshot(
         "Intel Core i5-12400", True, 42, "t", original, "https://wiki.test/page"
     )

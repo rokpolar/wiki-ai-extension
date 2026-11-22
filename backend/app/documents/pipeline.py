@@ -37,6 +37,7 @@ from app.integrations.mediawiki.native import preview
 from app.integrations.mediawiki.revisions import find_published_revision, get_page_snapshot
 from app.policy.editorial import policy_document
 from app.products import page_identity
+from app.products.revision_boxes import classify_boxes
 from app.products.schema import schema_document
 from app.products.search import find_product_pages
 from app.products.wiki_inputs import required_title
@@ -419,8 +420,13 @@ async def questions(result, ctx=None, *, use_elicitation=False, principal=None):
 def _attach_render_check(result):
     """Publishing does not render again, so this informs the reader and never blocks."""
     boxes = candidates.product_boxes(mwparserfromhell.parse(result["wikitext"]))
-    params = params_of(boxes[0][0]) if boxes else {}
-    checked = render_check.check(result["preview"], params)
+    if classify_boxes(boxes).has_revisions:
+        checked = render_check.check_boxes(
+            result["preview"],
+            [(params_of(node)["버전"], params_of(node)) for node, _ in boxes],
+        )
+    else:
+        checked = render_check.check(result["preview"], params_of(boxes[0][0]) if boxes else {})
     result["render_check"] = checked
     if checked["parse_warnings"] or checked["missing_values"]:
         result["warnings"].append(

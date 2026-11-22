@@ -50,7 +50,12 @@ def _read(titles):
 
 def _attach_files(pages):
     names = sorted(
-        {name for page in pages if (name := normalize_file_name(page.params.get("사진", "")))}
+        {
+            name
+            for page in pages
+            for shown in page.shown
+            if (name := normalize_file_name(shown.get("사진", "")))
+        }
     )
     files = {}
     for start in range(0, len(names), _BATCH):

@@ -112,12 +112,16 @@ WIKI_ORDER = json.loads(
 WIKI_ONLY = {"accessory": {"구매처", "설명3"}}
 # Generated metadata ends every infobox, including device templates whose TemplateData lacks it.
 METADATA = ("정규화 사양", "문서 상태")
+REVISION_LABEL = "버전"
 
 
 @pytest.mark.parametrize("category", CATEGORIES)
 def test_infobox_order_follows_wiki_templatedata(category):
     wiki = WIKI_ORDER[category]
     expected = [p for p in wiki if p not in WIKI_ONLY.get(category, set())]
+    # A revision label sits right after the name, whether or not the pinned template has it yet.
+    if REVISION_LABEL not in expected:
+        expected.insert(expected.index("이름") + 1, REVISION_LABEL)
     expected += [p for p in METADATA if p not in wiki]
     assert template_params(category) == expected
     assert templatedata_proposal(category)["paramOrder"] == expected
@@ -415,7 +419,7 @@ def test_templatedata_proposal_keeps_existing_param_names():
         "메인보드 호환",
         "파워서플라이 호환",
     }
-    assert set(proposal["params"]) == existing | {"제조사", "정규화 사양", "문서 상태"}
+    assert set(proposal["params"]) == existing | {"버전", "제조사", "정규화 사양", "문서 상태"}
     assert proposal["apply"] == "manual_approval_required"
     assert "파일명만" in proposal["params"]["사진"]["description"]
 

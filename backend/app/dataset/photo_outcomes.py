@@ -5,6 +5,8 @@ from app.core.timeutil import now as _now
 from app.images.jobs import append_event, ensure, fetch_job_row
 from app.images.photo_field import photo_value
 from app.images.views import search_progress
+from app.products.revision_boxes import page_boxes
+from app.products.wiki_record import read
 from app.storage.db import connect
 
 
@@ -62,14 +64,21 @@ def record_published_result(principal, prepared, snapshot, candidate):
     )
     from app.dataset import dataset
 
+    record = {
+        "product_id": product_id,
+        "model": product.get("model"),
+        "category": product.get("category"),
+    }
+    if product.get("category") and page_boxes(snapshot.wikitext or "").has_revisions:
+        # A page with one infobox per hardware revision is exported with the record it
+        # publishes, each revision under the Product ID validation gave it.
+        product_id = str(candidate.get("product_id") or product_id)
+        record = {**read(snapshot, {"category": product["category"]})["record"]}
+        record["product_id"] = product_id
     saved = dataset.capture(
         principal.username,
         product_id,
-        {
-            "product_id": product_id,
-            "model": product.get("model"),
-            "category": product.get("category"),
-        },
+        record,
         snapshot.wikitext or "",
         {"mode": prepared.get("publication_intent"), "preparation_id": prepared["preparation_id"]},
     )

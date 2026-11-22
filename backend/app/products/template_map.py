@@ -86,7 +86,9 @@ def map_product_to_template(product: dict, template_name: str) -> dict:
         missing: list[str] = []
     else:
         missing = [
-            name for name in template_params(category) if name != "사진" and name not in fields
+            name
+            for name in template_params(category)
+            if name not in {"사진", "버전"} and name not in fields
         ]
     if not any(key not in {"이름", "제조사"} for key in fields) and not extra_facts(product):
         warnings.append("no_mapped_specs: 이름 등 제품 식별 정보만 추출됨; 원문 사양을 확인하세요.")

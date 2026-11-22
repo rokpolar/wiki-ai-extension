@@ -1,4 +1,4 @@
-"""Single-version SFFWiki public article policy. Server instructions, get_editorial_policy,
+"""SFFWiki public article policy. Server instructions, get_editorial_policy,
 draft validation and docs/editorial-policy.md derive from this module. Increment
 EDITORIAL_POLICY_VERSION when rules change.
 """
@@ -50,7 +50,7 @@ RULES: tuple[dict, ...] = (
     },
     {
         "id": "product_identity",
-        "text": "제조사·전체 모델명으로 제품을 구분한다. 공통 사양과 리비전·파생형·구성·SKU별 사양을 구분하며 서로 다른 제품이나 버전의 수치를 섞지 않는다.",
+        "text": "제조사·전체 모델명으로 제품을 구분한다. 출처가 하드웨어 리비전을 명시한 모델은 한 문서에 두고, 리비전마다 같은 이름·제조사에 서로 다른 `버전`을 붙인 인포박스를 하나씩 쓴다. 각 인포박스에는 그 리비전의 사양을 모두 적고 모든 리비전에 같은 사양은 공통 사양으로 한 번만 저장된다. 근거는 sources[].targets에 infobox:<칸>@<버전>으로 그 리비전의 인포박스에만 연결한다. 인포박스를 하나라도 고치면 모든 칸을 본문에서 다시 읽으므로 칸마다 근거를 다시 연결한다. 색상·용량 같은 사소한 옵션 차이는 SKU로 두고 인포박스를 나누지 않는다. 따로 판매되는 다른 모델은 한 문서로 합치지 않고, 출처에 없는 리비전을 만들지 않으며, 서로 다른 제품이나 버전의 수치를 섞지 않는다.",
     },
     {
         "id": "official_spec_conflicts",

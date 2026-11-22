@@ -31,7 +31,7 @@ def sku_rows(record: dict) -> list[dict]:
     for sku in record.get("skus", []):
         if any(key in sku for key in SKU_KEYS[1:]):
             row = {key: sku[key] for key in SKU_KEYS if key in sku}
-            if "speed_mts" in row:
+            if isinstance(row.get("speed_mts"), list):
                 row["speed_mts"] = sorted(row["speed_mts"])
             rows.append(row)
     return rows

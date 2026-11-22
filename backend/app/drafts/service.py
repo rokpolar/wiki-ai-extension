@@ -28,7 +28,7 @@ def assess(
     mode: str,
     base_wikitext: str,
     templatedata: dict | None,
-    fields: dict | None,
+    fields: dict | list[dict] | None,
     edit_policy: str = "preserve",
 ) -> dict:
     """Validate a candidate without creating a Draft, Record, or wiki page."""
@@ -55,7 +55,7 @@ def build_and_validate(
     base_revision_id: int | None,
     base_wikitext: str,
     templatedata: dict | None,
-    fields: dict | None,
+    fields: dict | list[dict] | None,
     related: list[dict] | None,
     sources: list[dict] | None,
     image_refs: list[str] | None,

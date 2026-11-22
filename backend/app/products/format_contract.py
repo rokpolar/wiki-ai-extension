@@ -159,7 +159,7 @@ _COMPOSITES = {
 def canonical_param(category: str, param: str, raw: str) -> str:
     """Standard display for one infobox parameter, or an error when meaning is unclear."""
     text = " ".join(raw.split())
-    if param in {"이름", "제조사", "정규화 사양", "문서 상태"}:
+    if param in {"이름", "버전", "제조사", "정규화 사양", "문서 상태"}:
         return text
     if param == "사진":
         if re.search(r"https?://|\[\[", text):
@@ -290,6 +290,8 @@ def suggested_values(spec: dict) -> list[str]:
 def form_input(category: str, param: str) -> str:
     if param in {"정규화 사양", "문서 상태"}:
         return "hidden"
+    if param == "버전":
+        return "text|placeholder=Rev. B|tooltip=하드웨어 버전이 둘 이상일 때만 씁니다. 버전마다 인포박스를 하나씩 둡니다."
     if param == "사진":
         return "text|placeholder=Processor-photo.jpg|tooltip=위키 파일명만 입력합니다. URL은 쓸 수 없습니다."
     if param == "SKU 사양":
@@ -315,7 +317,7 @@ def classify_display(category: str, param: str, raw: str) -> dict:
     if "<ref" in raw.casefold() or "[[" in raw:
         row["status"] = "preserved_reference"
         return row
-    if param in {"이름", "제조사", "정규화 사양", "문서 상태"}:
+    if param in {"이름", "버전", "제조사", "정규화 사양", "문서 상태"}:
         return row
     try:
         shown = canonical_param(category, param, raw)

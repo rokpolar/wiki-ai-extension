@@ -23,7 +23,7 @@ from app.drafts import service as drafts
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.errors import WikiApiError
 from app.integrations.mediawiki.urls import edit_url, page_url
-from app.products.linking import current_infobox, linked_record_problem
+from app.products.linking import current_infobox, infobox_fields, linked_record_problem
 from app.products.record import normalize_record
 from app.products.wiki_record import embedded_product_id
 from app.publication import approvals as publication_store
@@ -159,21 +159,18 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         nodes = mwparserfromhell.parse(draft["wikitext"]).filter_templates(recursive=False)
         template = str(nodes[0].name).strip() if nodes else ""
     infobox = current_infobox(draft["wikitext"], template) if template else {}
+    # A page with one infobox per hardware revision shows every infobox.
     infobox_text = (
-        next(
-            (
-                str(node)
-                for node in mwparserfromhell.parse(draft["wikitext"]).filter_templates(
-                    recursive=False
-                )
-                if template_key(node.name) == template_key(template)
-            ),
-            "",
+        "\n".join(
+            str(node)
+            for node in mwparserfromhell.parse(draft["wikitext"]).filter_templates(recursive=False)
+            if template_key(node.name) == template_key(template)
         )
         if template
         else ""
     )
     fingerprint = hashing.digest(publication_store.binding(draft, principal))
+    normalized = normalize_record(record["record"]) if record else None
     with db.connect() as conn:
         versions = conn.execute(
             """WITH RECURSIVE ancestors(id) AS (SELECT ? UNION SELECT v.parent_draft_id FROM draft_versions v JOIN ancestors x ON v.draft_id=x.id), family(id) AS (SELECT id FROM ancestors WHERE id NOT IN (SELECT draft_id FROM draft_versions) UNION SELECT v.draft_id FROM draft_versions v JOIN family f ON v.parent_draft_id=f.id)
@@ -194,9 +191,8 @@ def detail(principal: DraftPrincipal, draft_id: str, wiki_cookies: dict) -> dict
         "product_record": record,
         "infobox_original": infobox,
         "infobox_wikitext": infobox_text,
-        "normalized_fields": normalize_record(record["record"]).get("infobox_fields")
-        if record
-        else infobox,
+        "normalized_fields": normalized.get("infobox_fields") if normalized else infobox,
+        "normalized_infoboxes": normalized.get("infoboxes") if normalized else None,
         "sources": draft["refs"].get("sources", []),
         "record_sources": record["record"].get("sources", []) if record else [],
         "record_candidates": []
@@ -294,7 +290,7 @@ def revalidate(
             raise AppError("record_needs_review")
         problem = linked_record_problem(text, record["record"], normalized)
         if problem:
-            raise AppError(problem[0] if not problem[1] else "revision_sections_required")
+            raise AppError(problem[0] if not problem[1] else "revision_infoboxes_required")
     if (
         parent["policy_version"] == EDITORIAL_POLICY_VERSION
         and drafts.content_hash(text) == parent["content_hash"]
@@ -335,7 +331,7 @@ def revalidate(
         base_revision_id=parent["base_revision_id"],
         base_wikitext=current.wikitext if parent["mode"] == "edit" else "",
         templatedata=templatedata,
-        fields=current_infobox(text, template) if template else None,
+        fields=infobox_fields(text, template) if template else None,
         related=parent["refs"].get("related"),
         sources=parent["refs"].get("sources"),
         image_refs=parent["refs"].get("images"),

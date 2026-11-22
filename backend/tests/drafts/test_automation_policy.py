@@ -20,6 +20,7 @@ from app.products.match import match_products
 from app.products.record import normalize_record
 from app.products.schema import schema_document
 from app.publication import attempts as publication_attempts
+from app.wikitext.wikitext import generate_wikitext
 from tests.draft_helpers import save_private_draft
 from tests.product_helpers import frozen_record
 from tests.storage_fixtures import seed_record
@@ -62,22 +63,41 @@ def test_multiple_versions_share_title_without_mixing_their_facts():
     record = family_record()
     result = normalize_record(record)
     assert result["ok"], result["errors"]
+    first, second = result["infoboxes"]
+    # The one infobox of an older page shows only what every version shares, as on main.
     assert result["infobox_fields"]["이름"] == "Example Example Model"
-    assert "부피" not in result["infobox_fields"]
-    assert [r["heading"] for r in result["revision_sections"]] == ["V1", "V2"]
-    assert result["revision_sections"][0]["infobox_fields"]["부피"].startswith("9.9 L")
-    assert result["revision_sections"][1]["infobox_fields"]["부피"].startswith("10.5 L")
-    text = "{{Case|이름=Example Example Model}}\n== 개요 ==\n제품이다.\n== 버전별 사양 ==\n=== V1 ===\n9.9 L\n=== V2 ===\n10.5 L"
-    assert not revision_document_errors(text, record, result)
-    assert not revision_document_errors(text.replace("=== V2 ===", "=== 기타 ==="), record, result)
+    assert "부피" not in result["infobox_fields"] and "버전" not in result["infobox_fields"]
+    assert [first["버전"], second["버전"]] == ["V1", "V2"]
+    assert first["이름"] == second["이름"] == "Example Example Model"
+    assert first["부피"].startswith("9.9 L") and second["부피"].startswith("10.5 L")
+    page = generate_wikitext("Case", result["infoboxes"], "== 개요 ==\n제품이다.")
+    assert not revision_document_errors(page, record, result)
+
+    def problems(text):
+        return {e["code"] for e in revision_document_errors(text, record, result)}
+
+    # A box showing another revision's value is refused, as is a missing or unknown revision.
+    assert problems(page.replace("10.5 L", "9.9 L")) == {"revision_infobox_mismatch"}
+    assert problems(generate_wikitext("Case", [first], "")) == {"revision_infobox_missing"}
+    assert problems(page.replace("|버전=V2", "|버전=V3")) == {
+        "revision_infobox_missing",
+        "revision_infobox_unknown",
+    }
+    # The generated status is not a specification value.
+    assert not problems(page.replace("|문서 상태=production", "|문서 상태=test", 1))
+
+
+def test_legacy_common_infobox_may_show_only_what_every_version_shares():
+    record = family_record()
+    result = normalize_record(record)
+    common = "{{Case|이름=Example Example Model}}\n== 개요 ==\n제품이다.\n== V1 ==\n9.9 L"
+    assert not revision_document_errors(common, record, result)
+    shown = common.replace("Model}}", "Model|부피=9.9 L}}")
     assert any(
         e["code"] == "mixed_revision_infobox"
-        for e in revision_document_errors(
-            text.replace("Model}}", "Model|부피=9.9 L}}"), record, result
-        )
+        for e in revision_document_errors(shown, record, result)
     )
-    # The generated projection is not a specification value, even when an older one stays.
-    stale = text.replace("Model}}", "Model|정규화 사양=<nowiki>{}</nowiki>|문서 상태=test}}")
+    stale = common.replace("Model}}", "Model|정규화 사양=<nowiki>{}</nowiki>|문서 상태=test}}")
     assert not revision_document_errors(stale, record, result)
 
 

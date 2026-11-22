@@ -44,8 +44,10 @@ def main(argv=None):
         )
     else:
         data = json.loads(args.input.read_text())
+        # A record with revisions generates one infobox per revision, held to their rules.
+        strict = isinstance(data, dict) and bool(data.get("revisions"))
         result = (
-            normalize_record(data)
+            normalize_record(data, revision_infoboxes=strict)
             if args.command == "normalize-record"
             else dry_run(data["page_title"], data["wikitext"], data.get("revision_id"))
         )

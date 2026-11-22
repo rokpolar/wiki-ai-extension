@@ -200,13 +200,11 @@ def confirm(draft: dict, attempt: dict, revision_id: int, approval_source: str) 
                     (bound["product_id"], draft["owner"]),
                 ).fetchone()
                 if record and legacy_records.stored_record_hash(record) == bound["record_hash"]:
-                    from app.products.linking import current_infobox
-                    from app.products.record import infobox_hash, normalize_record
+                    from app.products.linking import page_infobox_hash
+                    from app.products.record import normalize_record
 
                     normalized = normalize_record(json.loads(record["record_json"]))
-                    box_hash = infobox_hash(
-                        current_infobox(draft["wikitext"], normalized["template"])
-                    )
+                    box_hash = page_infobox_hash(draft["wikitext"], normalized["template"])
                     legacy_records._remember_record(conn, record)
                     conn.execute(
                         "UPDATE product_records SET wiki_title=?,wiki_revision_id=?,infobox_hash=?,updated_at=? WHERE product_id=? AND owner=?",

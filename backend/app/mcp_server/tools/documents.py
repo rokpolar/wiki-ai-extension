@@ -86,7 +86,9 @@ def register_tools(mcp):
         Do NOT call for review, summary, source sharing, code changes or prompt-writing requests.
         Resolve unclear targets/model ranges in the current conversation before preparing each article.
         product={category,manufacturer,model,hardware_revision?,variant?} identifies a product;
-        omit it for general articles. Recognized product infoboxes still require product validation.
+        omit it for general articles. For a model with several named hardware revisions give the
+        model alone and write one infobox per revision (same 이름/제조사, own 버전) in one page.
+        Recognized product infoboxes still require product validation.
         Intent, account/wiki and target remain fixed on resume. Reuse run_key for exact preparation retries;
         a revision conflict needs a new run_key after reading/reconciling the latest article.
         Draft requests store private versions in SQLite and return their web management URL.
@@ -180,7 +182,13 @@ def register_tools(mcp):
         supply the current base_revision_id for an existing page (None for a new page). No save follows.
         Input is the complete candidate wikitext, including its infobox. No separate Product Record.
         sources=[{source_id,kind,evidence,targets,url?,read_status?,applies_to?}]. Targets are
-        document (whole supplied material), body, section:<heading>, infobox:<parameter>.
+        document (whole supplied material), body, section:<heading>, infobox:<parameter> (every
+        infobox), infobox:<parameter>@<버전> (only that revision's infobox; set applies_to.hardware_revision).
+        A page with several infoboxes of one model, each with its own 버전, is one record: specs every
+        infobox states identically are common, the rest belong to that revision only. An edit
+        that changes no infobox keeps the page's record, and a source it adds for a row backs only
+        that row; an edit that changes any infobox reads every row again: cite each row
+        (infobox:<parameter>@<버전> for one revision), since no row keeps the sources it had.
         Trusted USER-SUPPLIED DATA uses kind=user_provided, actual supplied evidence, no invented URL.
         A user's narrative choice uses user_decision and never proves a product specification or rights.
         Researched sources use their actual kind/URL, observed or client_reported read_status and excerpt.

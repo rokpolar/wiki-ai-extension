@@ -247,7 +247,9 @@ def record_schema(category):
                     "required": ["name"],
                     "properties": {
                         "name": TEXT,
+                        # A revision without one is named by its name, as older records were.
                         "hardware_revision": {"type": ["string", "null"]},
+                        # Older one-infobox records may scope a revision by variant.
                         "variant": {"type": ["string", "null"]},
                         "fields": fields,
                         "configurations": {

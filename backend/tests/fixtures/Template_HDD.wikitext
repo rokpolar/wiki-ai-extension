@@ -1,5 +1,5 @@
 <includeonly>{| class="wikitable" style="float:right; width:300px"
-! colspan="2" | {{{이름|{{PAGENAME}}}}}
+! colspan="2" | {{{이름|{{PAGENAME}}}}}{{#if:{{{버전|}}}| · {{{버전}}}}}
 |-
 {{#if:{{{사진|}}}|{{!}} colspan="2" style="text-align:center" {{!}} [[파일:{{{사진}}}|250px]]}}
 |-
@@ -47,6 +47,7 @@ HDD 전용 틀입니다. 용량은 GB 기준으로 입력하고 제조사 모델
 <pre>
 {{HDD
 |이름 =
+|버전 =
 |사진 =
 |제조사 =
 |용량 =
@@ -70,7 +71,13 @@ HDD 전용 틀입니다. 용량은 GB 기준으로 입력하고 제조사 모델
     "이름": {
       "label": "이름",
       "type": "string",
-      "description": "제조사와 전체 모델명. 하드웨어 버전은 같은 문서의 버전별 문단에 기록한다."
+      "description": "제조사와 전체 모델명. 하드웨어 버전은 이름에 붙이지 않고 버전에 쓴다."
+    },
+    "버전": {
+      "label": "버전",
+      "type": "string",
+      "description": "같은 모델의 하드웨어 버전이 둘 이상일 때만. 버전마다 이 틀을 하나씩 쓰고 이름·제조사는 같게 둔다. 정규화 사양은 첫 인포박스에만 둔다.",
+      "example": "Rev. B"
     },
     "사진": {
       "label": "사진",

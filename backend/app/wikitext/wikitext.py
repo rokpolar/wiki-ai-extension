@@ -58,8 +58,7 @@ def list_templates(existing_wikitext: str) -> list[dict]:
     return result
 
 
-def generate_wikitext(template_name: str, fields: dict, body_wikitext: str | None = None) -> str:
-    """Convert JSON data to MediaWiki template syntax."""
+def _infobox_text(template_name: str, fields: dict) -> str:
     lines = [f"{{{{{template_name}"]
     for key, value in fields.items():
         if value is None or not str(value).strip():
@@ -67,7 +66,17 @@ def generate_wikitext(template_name: str, fields: dict, body_wikitext: str | Non
         clean_value = strip_markdown_artifacts(str(value)).strip()
         lines.append(f"|{key}={clean_value}")
     lines.append("}}")
-    template_text = "\n".join(lines)
+    return "\n".join(lines)
+
+
+def generate_wikitext(
+    template_name: str, fields: dict | list[dict], body_wikitext: str | None = None
+) -> str:
+    """Convert JSON data to MediaWiki template syntax. A list of field dicts writes one
+    infobox each, in order, for a page with one infobox per hardware revision.
+    """
+    boxes = [fields] if isinstance(fields, dict) else fields
+    template_text = "\n".join(_infobox_text(template_name, box) for box in boxes)
     body = _ensure_section_header(strip_markdown_artifacts(body_wikitext).strip())
     if not body:
         return template_text

@@ -30,7 +30,29 @@ def check_sources(record: dict) -> tuple[dict, list[dict]]:
     return sources, errors
 
 
-def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> list[dict]:
+def out_of_scope(source: dict, record: dict, *, revision_names: bool = False) -> list[str]:
+    """Which of `record`'s `model`, `hardware_revision` and `variant` the product `source`
+    applies to differs in. With `revision_names`, Rev. A and A name one hardware revision.
+    """
+    from app.products.normalize import identity_key
+    from app.products.revision_boxes import revision_key
+
+    target = source["applies_to"]
+    keys = ["model"] if identity_key(target["model"]) != identity_key(record["model"]) else []
+    for key in ("hardware_revision", "variant"):
+        same = revision_key if revision_names and key == "hardware_revision" else identity_key
+        if target.get(key) and same(target[key]) != same(record.get(key) or ""):
+            keys.append(key)
+    return keys
+
+
+def check_fact(
+    name: str, spec: dict, value, sources: dict, record: dict, *, revision_names: bool = False
+) -> list[dict]:
+    """Problems with one fact's sources. With `revision_names` (a page with one infobox per
+    hardware revision), Rev. A and A name one hardware revision; otherwise names compare as
+    identities do.
+    """
     if _is_unknown(value):
         return []
     path = "$" + (name if name.startswith("[") else "." + name)
@@ -46,8 +68,6 @@ def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> lis
             )
         ]
     problems = []
-    from app.products.normalize import identity_key
-
     for source_id in ids:
         source = sources.get(source_id)
         if source is None:
@@ -61,19 +81,18 @@ def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> lis
                 )
             )
             continue
-        target = source["applies_to"]
-        if identity_key(target["model"]) != identity_key(record["model"]):
-            problems.append(
-                _issue(
-                    "model_conflict",
-                    "출처의 적용 모델이 기록과 다릅니다.",
-                    path=path,
-                    expected=record["model"],
-                    source_id=source_id,
+        for key in out_of_scope(source, record, revision_names=revision_names):
+            if key == "model":
+                problems.append(
+                    _issue(
+                        "model_conflict",
+                        "출처의 적용 모델이 기록과 다릅니다.",
+                        path=path,
+                        expected=record["model"],
+                        source_id=source_id,
+                    )
                 )
-            )
-        for key in ("hardware_revision", "variant"):
-            if target.get(key) and identity_key(target[key]) != identity_key(record.get(key) or ""):
+            else:
                 problems.append(
                     _issue(
                         "revision_conflict",
@@ -103,6 +122,7 @@ def check_fact(name: str, spec: dict, value, sources: dict, record: dict) -> lis
                         {"source_ids": ids, **item},
                         sources,
                         record,
+                        revision_names=revision_names,
                     )
                 )
     return problems

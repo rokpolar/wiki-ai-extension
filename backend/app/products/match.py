@@ -11,8 +11,10 @@ import re
 import mwparserfromhell
 
 from app.core.titles import template_key
+from app.products.infobox import category_for_template
 from app.products.normalize import identity_key, normalize_sku, query_recall
 from app.products.page_identity import strip_maker
+from app.products.revision_boxes import name_key, page_boxes
 from app.products.schema import CATEGORIES
 from app.wikitext.infobox import params_of
 
@@ -63,6 +65,25 @@ def _infobox(wikitext: str) -> tuple[str, dict[str, str]]:
     return "", {}
 
 
+def _revisions(wikitext: str, template: str) -> list[dict]:
+    """The hardware revisions a page lists, one per infobox, in page order, each with the
+    revision ID the page is read as naming it by. Only a valid page of one product's
+    revisions lists any.
+    """
+    from types import SimpleNamespace
+
+    from app.products.wiki_record import read
+
+    page = page_boxes(wikitext)
+    category = category_for_template(template)
+    if not page.has_revisions or page.category != category:
+        return []
+    observed = read(SimpleNamespace(wikitext=wikitext, revision_id=None), {"category": category})
+    return [
+        {"label": box["name"], "revision_id": box["revision_id"]} for box in observed["infoboxes"]
+    ]
+
+
 def _field(fields: dict[str, str], names: tuple[str, ...]) -> str:
     folded = {key.casefold(): value for key, value in fields.items()}
     for name in names:
@@ -94,7 +115,10 @@ def score_candidate(
     matched_by: list[str] = []
 
     sku_hit = bool(requested_sku) and requested_sku in {page_sku, normalize_sku(title)}
-    candidate_name = f"{title} {page_name}"
+    revisions = _revisions(candidate.get("wikitext") or "", template_name) if template_name else []
+    candidate_name = " ".join(
+        part for part in (title, page_name, *(r["label"] for r in revisions)) if part
+    )
     recall = query_recall(product_name, candidate_name) if product_name else 0.0
 
     def model_key(name):
@@ -105,6 +129,25 @@ def score_candidate(
         model_key(product_name) == model_key(name) for name in (title, page_name)
     )
     title_equal = bool(product_name) and model_key(product_name) == model_key(title)
+    # A query that names a hardware revision of this page's model is about this page.
+    # The title stands for the model only when it names the model the infoboxes name.
+    # Labels compare as the page compares them, in any script (初期, 改良).
+    revision_names = [page_name] + ([title] if model_key(title) == model_key(page_name) else [])
+
+    def revision_key(name):
+        return strip_maker(name_key(name), manufacturer)
+
+    named = next(
+        (
+            r
+            for r in revisions
+            if product_name
+            and revision_key(product_name)
+            in {revision_key(f"{name} {r['label']}") for name in revision_names}
+        ),
+        None,
+    )
+    title_equal = title_equal or named is not None
     maker_hit = bool(manufacturer) and (
         manufacturer.casefold() in title.casefold()
         or manufacturer.casefold() in page_maker.casefold()
@@ -117,6 +160,8 @@ def score_candidate(
     elif title_equal or name_equal and not _sku_conflict(requested_sku, page_sku):
         confidence = 0.93
         matched_by.append("normalized_product_name")
+        if named is not None:
+            matched_by.append("hardware_revision")
         exact = True
     else:
         confidence = (0.15 if maker_hit else 0.0) + 0.85 * recall
@@ -135,7 +180,7 @@ def score_candidate(
         matched_by.append("normalized_product_name")
     if not matched_by or confidence < PROBABLE_MIN:
         return None
-    return {
+    result = {
         "page_title": title,
         "confidence": round(min(confidence, 1.0), 2),
         "matched_by": list(dict.fromkeys(matched_by)),
@@ -144,13 +189,23 @@ def score_candidate(
         "identity_confirmed": False,
         "title_identity_match": title_equal,
         "body_identity_conflict": body_conflict
-        or (title_equal and bool(page_name) and model_key(product_name) != model_key(page_name)),
+        or (
+            title_equal
+            and named is None
+            and bool(page_name)
+            and model_key(product_name) != model_key(page_name)
+        ),
         "match_reason": "Full-title/infobox candidate; compare body and official sources before editing.",
         "distinct_cpu_model": not exact
         and not body_conflict
         and template_name == "cpu"
         and _distinct_cpu_model(product_name, manufacturer, title, _field(fields, _NAME_FIELDS)),
     }
+    if revisions:
+        # Each revision of a model page has its own ID under the one Product, as read names it.
+        result["revisions"] = revisions
+        result["matched_revision"] = dict(named) if named is not None else None
+    return result
 
 
 def exact_candidates(scored: list[dict]) -> list[dict]:

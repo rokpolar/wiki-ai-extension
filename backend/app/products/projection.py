@@ -37,6 +37,18 @@ def _identity(identity: dict) -> dict:
     return {key: deepcopy(identity[key]) for key in keys}
 
 
+_REVISION_KEYS = ("name", "hardware_revision", "fields", "configurations")
+
+
+def _canonical(value):
+    """A copy with every object's keys sorted; list order is meaning and stays."""
+    if isinstance(value, dict):
+        return {key: _canonical(value[key]) for key in sorted(value)}
+    if isinstance(value, list):
+        return [_canonical(item) for item in value]
+    return deepcopy(value)
+
+
 def infobox_projection(
     category: str,
     fields: dict,
@@ -48,25 +60,73 @@ def infobox_projection(
     revisions=None,
     identity=None,
     source_conflicts=None,
+    displays=None,
 ) -> str:
     """Keep unit, axes, currency, conditions and each configuration together.
 
     Call only with validated facts. JSON escapes `<` so a source string cannot
     close the nowiki wrapper or inject template syntax.
+
+    The top-level display fields and hash always describe the first infobox, which carries
+    this parameter, and `fields` the facts common to every revision. A page with one
+    infobox per hardware revision also passes `displays`, (hardware revision, displayed
+    values) in page order, first infobox included, and each is bound as `infoboxes`.
     """
 
     from app.products.schema import CATEGORIES
+
+    # A page with one infobox per revision writes every object with its keys sorted, so the
+    # order a record was written in never changes the bytes, and keeps a stated 해당 없음 its
+    # infoboxes show; one infobox stays as it was.
+    fact = _canonical if displays else deepcopy
 
     def facts(values, section):
         """Schema order, then any other keys sorted, so input order never changes the bytes."""
         known = list(CATEGORIES[category].get(section, {}))
         keys = [k for k in known if k in values] + sorted(k for k in values if k not in known)
         return {
-            key: deepcopy(values[key])
+            key: fact(values[key])
             for key in keys
-            if isinstance(values[key], dict) and not values[key].get("state")
+            if isinstance(values[key], dict) and (displays or not values[key].get("state"))
         }
 
+    def ordered(values, section):
+        known = list(CATEGORIES[category].get(section, {}))
+        keys = [k for k in known if k in values] + sorted(k for k in values if k not in known)
+        return {key: _canonical(values[key]) for key in keys}
+
+    def revision(value):
+        """One revision in a fixed key order, its facts in schema order."""
+        if not isinstance(value, dict):
+            return deepcopy(value)
+        out = {}
+        for key in [k for k in _REVISION_KEYS if k in value] + sorted(
+            k for k in value if k not in _REVISION_KEYS
+        ):
+            item = value[key]
+            if key == "fields" and isinstance(item, dict):
+                item = ordered(item, "fields")
+            elif key == "configurations" and isinstance(item, list):
+                item = [
+                    {
+                        **{k: c[k] for k in ("name", "condition") if k in c},
+                        **ordered(
+                            {k: v for k, v in c.items() if k not in {"name", "condition"}},
+                            "configurations",
+                        ),
+                    }
+                    if isinstance(c, dict)
+                    else deepcopy(c)
+                    for c in item
+                ]
+            else:
+                item = deepcopy(item)
+            out[key] = item
+        return out
+
+    # A page with one infobox per revision writes each revision canonically; older revision
+    # records stay as written, so an unrelated edit does not rewrite them.
+    revisions = [revision(r) for r in revisions or []] if displays else revisions
     data = {
         "version": CONTRACT["version"],
         "document_status": document_status,
@@ -74,8 +134,8 @@ def infobox_projection(
         "display_hash": display_hash(display),
         "category": category,
         "identity": _identity(identity or {}),
-        "sources": deepcopy(sources or []),
-        "skus": deepcopy(skus or []),
+        "sources": fact(sources or []),
+        "skus": fact(skus or []),
         "revisions": deepcopy(revisions or []),
         "fields": facts(fields, "fields"),
         "configurations": [
@@ -87,8 +147,17 @@ def infobox_projection(
             for c in configurations
         ],
     }
+    if displays:
+        data["infoboxes"] = [
+            {
+                "hardware_revision": hardware_revision,
+                "display_fields": sorted(shown),
+                "display_hash": display_hash(shown),
+            }
+            for hardware_revision, shown in displays
+        ]
     if source_conflicts:
-        data["source_conflicts"] = deepcopy(source_conflicts)
+        data["source_conflicts"] = fact(source_conflicts)
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     text = text.replace("<", "\\u003c").replace(">", "\\u003e").replace("|", "\\u007c")
     return "<nowiki>" + text + "</nowiki>"

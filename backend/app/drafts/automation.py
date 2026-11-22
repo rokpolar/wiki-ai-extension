@@ -24,7 +24,7 @@ def policy(principal) -> dict:
         "legacy_new_page_consent": "required_without_host_publish_action",
         "automatic_edit_publication": allowed,
         "official_spec_conflicts": "review_required",
-        "multiple_hardware_versions": "one_model_page_with_version_sections",
+        "multiple_hardware_versions": "one_model_page_with_revision_infoboxes",
         "authorization_source": "server_account_policy" if allowed else None,
     }
 

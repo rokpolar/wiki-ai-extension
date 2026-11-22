@@ -12,7 +12,7 @@
   "get_document_submission": "631792759b03d10c804a32d15d55f2f5844fa3feb3689b45e9c37f4389cfd0ab",
   "get_editorial_policy": "491f6a7a61cd994ac2f2974a60b76fb605396e1d01393e06f37efdffec238d84",
   "get_image_job": "7cc3d5349667b4eb52040525618146fbdb27c356d45ddce59847a261dc734352",
-  "get_product_schema": "f240668e6a66f2ed1c2c0da921ae7376e3721efa0849ea826e0e94c125652dbb",
+  "get_product_schema": "de79106b907fea389a1bd08b55af3a06891b8f558e60d29bb1e4ff2f12f51113",
   "get_profile": "cedf7bc48228ae395fe411bc62e723a2014065e072de94e71bb3cd4cc60aea69",
   "get_wiki_draft": "4405d5f5f760e0889b0cd5f1d821f1c5fd76c4bc4b3623998ac6dfee511975e7",
   "get_wiki_page": "01fff4af885ebb2722b77f717c2eef2b5b80c5ba39d893e30db529aef240f38b",
@@ -21,12 +21,12 @@
   "list_wiki_drafts": "5e490bc7dcaa5ca86aa88d5dcf94eb27c03aa8e4c260c28be3df456fbb96f917",
   "list_wiki_templates": "4c2b4744a688bbd092ba1517f9056c7bafb1dfce4dbacf4cc063e2d6bef48554",
   "move_wiki_page": "1574b7b9d2a3b333aa81aa8cc8c7f659a0f428940cd283577be452f1bb09ffad",
-  "prepare_document": "643477fd96c78cfd47bab5a1a79c1d9899e38c0017c599ece002f8a5440abeb9",
+  "prepare_document": "c83a8742ed9543906c40012a17e924864357831513c8ef68801b874f43bfd1f7",
   "register_external_image": "d92d17c992d335dd4bacf544e31aad852384e3cde6f2d4530a54a108e0a10acd",
   "search_wiki_pages": "7549e1e603175f7eb36805f8e2682e42c6ad8655c73a33cb2e7b55d35c762ae5",
   "set_representative_image": "938d5ca61a29b704fd90e503f34fd21994e5635d0a0235cb71aacfbc356eeb52",
   "submit_document": "d7789bb520063dfc11a8fcc3d9e6ed3c59d35cbac346d67fdd9775c9187c86e7",
   "submit_review": "e0e983394b8dba5555c974c08ef8d7a433db890a56534ad41540ad6f3c6f73c1",
   "upload_image_candidate": "585a08b57e5e58a3f39053f8048705299a3af37819112c0fa4fda4300ad976e8",
-  "validate_document": "ea30344fd095055978196f41fb2d39223c48368ef25e6f3794853f68ac2d1c18"
+  "validate_document": "8aaeb3c5209fda879baf960ae1f67fb1984163f7f4dc2020f4b5925557a1c1eb"
 }

@@ -24,11 +24,14 @@ def register_tools(mcp):
 
         The product identity fields are top-level fields in a Product Record; there is no
         nested ``identity`` object and no ``sku`` field. Record variant and hardware_revision
-        explicitly at the top level for a single version. For a model with multiple versions,
-        leave root revision/variant null, store scoped facts in revisions, and write version sections
-        within one model page. Option-specific SKUs belong in the sourced skus list and draft option table.
-        hardware_revision is optional: use null when official sources do not specify a revision.
-        Missing revision labels alone are not a reason to reject or hold a product.
+        explicitly at the top level for a single revision. For a model whose sources name several
+        hardware revisions, leave root revision/variant null, store what every revision shares in
+        fields, each revision's own facts in revisions[] (name, hardware_revision, fields), and write
+        one complete infobox per revision in one model page, each with the same 이름 and 제조사 and
+        its own 버전. Color and option SKUs stay in the sourced skus list and are never revisions.
+        hardware_revision is optional for a single revision: use null when official sources do not
+        specify one. Missing revision labels alone are not a reason to reject or hold a product.
+        Never invent a revision, and never merge separately marketed models into one page.
 
         Categories: case, motherboard, cpu_cooler, fan, psu, gpu, cpu, ram, ssd, accessory.
         Official specification conflicts go in source_conflicts and block publication. unknown, not_applicable,

@@ -22,16 +22,24 @@ class RevisionConflict(RuntimeError):
 
 def _with_format(wikitext: str, changes: list[dict]) -> str:
     code = mwparserfromhell.parse(wikitext or "")
-    chosen = None
-    for template in code.filter_templates(recursive=False):
-        if category_for_template(str(template.name)):
-            chosen = template
-            break
-    if chosen is None:
+    products = [
+        (t, category)
+        for t in code.filter_templates(recursive=False)
+        if (category := category_for_template(str(t.name)))
+    ]
+    if not products:
         return wikitext
+    # Rows name infoboxes as the report counts them: those of the first one's category.
+    boxes = [t for t, category in products if category == products[0][1]]
     for change in changes:
-        if change["status"] == "format_only" and chosen.has(change["param"]):
-            chosen.get(change["param"]).value = change["after"]
+        if change["status"] != "format_only":
+            continue
+        # A row of a page with several infoboxes names the infobox it is in.
+        param = change["param"].partition("@")[0] if "box" in change else change["param"]
+        index = change.get("box", 0)
+        target = boxes[index] if index < len(boxes) else None
+        if target is not None and target.has(param):
+            target.get(param).value = change["after"]
     return str(code)
 
 

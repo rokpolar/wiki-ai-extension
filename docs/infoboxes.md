@@ -96,6 +96,34 @@ The wiki templates need a `버전` parameter (TemplateData and header) before a 
 | 정규화 사양 | identity/file/compound/generated |  |
 | 문서 상태 | identity/file/compound/generated |  |
 
+### MoDT
+
+A Mobile on Desktop board: a desktop-style board with a soldered laptop processor. Socketed boards use Motherboard.
+
+| Parameter | Type | Unit |
+|---|---|---|
+| 프로세서 | text |  |
+| 최대클럭 | quantity | GHz |
+| TDP | quantity | W |
+| 내장그래픽 | text |  |
+| DDR 버전 | enum |  |
+| 메모리 슬롯 | integer | 슬롯 |
+| 최대 메모리 용량 | quantity | GB |
+| 사이즈 | enum |  |
+| 크기 | dimensions (W×D) | mm |
+| M.2 | list |  |
+| PCIe 슬롯 | list |  |
+| 무선 | text |  |
+| 쿨러 | text |  |
+| 출시일 | date |  |
+| 가격 | price |  |
+| 이름 | identity/file/compound/generated |  |
+| 사진 | identity/file/compound/generated |  |
+| 제조사 | identity/file/compound/generated |  |
+| 코어/스레드 | identity/file/compound/generated |  |
+| 정규화 사양 | identity/file/compound/generated |  |
+| 문서 상태 | identity/file/compound/generated |  |
+
 ### CPU쿨러
 
 | Parameter | Type | Unit |

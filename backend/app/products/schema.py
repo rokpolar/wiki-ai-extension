@@ -54,6 +54,19 @@ def filter_only(label: str, spec: dict) -> dict:
     return {**spec, "label": label}
 
 
+# A board's form factor, for motherboards and MoDT boards alike.
+BOARD_FORM_FACTOR = enumeration(
+    ("mini_itx", "mini_dtx", "micro_atx", "atx", "thin_mini_itx"),
+    "사이즈",
+    labels={
+        "mini_itx": "Mini-ITX",
+        "mini_dtx": "Mini-DTX",
+        "micro_atx": "Micro-ATX",
+        "atx": "ATX",
+        "thin_mini_itx": "Thin Mini-ITX",
+    },
+)
+
 # How a power supply form is shown wherever it appears: a PSU's own 폼팩터 and the forms a
 # case takes. Stored values stay the keys.
 PSU_FORM_LABELS = {
@@ -205,17 +218,7 @@ CATEGORIES: dict[str, dict] = {
             "memory_type": enumeration(("DDR4", "DDR5", "LPDDR5", "LPDDR5X"), "DDR 버전"),
             "memory_slots": integer("슬롯", "메모리 슬롯"),
             "memory_max_capacity": quantity("GB", "최대 메모리 용량"),
-            "form_factor": enumeration(
-                ("mini_itx", "mini_dtx", "micro_atx", "atx", "thin_mini_itx"),
-                "사이즈",
-                labels={
-                    "mini_itx": "Mini-ITX",
-                    "mini_dtx": "Mini-DTX",
-                    "micro_atx": "Micro-ATX",
-                    "atx": "ATX",
-                    "thin_mini_itx": "Thin Mini-ITX",
-                },
-            ),
+            "form_factor": BOARD_FORM_FACTOR,
             "dimensions": {
                 "kind": "dimensions",
                 "axes": ("W", "D"),
@@ -229,6 +232,66 @@ CATEGORIES: dict[str, dict] = {
             # `Wi-Fi 7 (Realtek RTL8922AE), Bluetooth 5.4`; 해당 없음 for a board without one.
             # Boards whose hardware revisions differ only here need it as a row.
             "wireless": text("무선", major=True),
+            "release_date": DATE,
+            "price": {**PRICE, "param": "가격", "price_kind": "unspecified"},
+        },
+    },
+    "modt": {
+        # Mobile on Desktop: a desktop-style board with a soldered laptop processor.
+        "template": "MoDT",
+        "infobox": (
+            "이름",
+            "버전",
+            "사진",
+            "제조사",
+            "프로세서",
+            "코어/스레드",
+            "최대클럭",
+            "TDP",
+            "내장그래픽",
+            "DDR 버전",
+            "메모리 슬롯",
+            "최대 메모리 용량",
+            "사이즈",
+            "크기",
+            "M.2",
+            "PCIe 슬롯",
+            "무선",
+            "쿨러",
+            "출시일",
+            "가격",
+            "정규화 사양",
+            "문서 상태",
+        ),
+        "infobox_paths": {
+            "코어/스레드": (
+                "fields.cores",
+                "fields.threads",
+            ),
+        },
+        "fields": {
+            "processor": text("프로세서", major=True),
+            "cores": filter_only("코어 수", integer("코어")),
+            "threads": filter_only("스레드 수", integer("스레드")),
+            "boost_clock": quantity("GHz", "최대클럭"),
+            "tdp": quantity("W", "TDP"),
+            "integrated_graphics": text("내장그래픽", major=True),
+            "memory_type": enumeration(("DDR4", "DDR5", "LPDDR5", "LPDDR5X"), "DDR 버전"),
+            "memory_slots": integer("슬롯", "메모리 슬롯"),
+            "memory_max_capacity": quantity("GB", "최대 메모리 용량"),
+            "form_factor": BOARD_FORM_FACTOR,
+            "dimensions": {
+                "kind": "dimensions",
+                "axes": ("W", "D"),
+                "unit": "mm",
+                "param": "크기",
+                "major": True,
+            },
+            "m2_slots": list_of(text(), "M.2"),
+            "pcie_slots": list_of(text(), "PCIe 슬롯"),
+            "wireless": text("무선", major=True),
+            # A cooler sold with the board, as the maker names it; 해당 없음 without one.
+            "cooler": text("쿨러"),
             "release_date": DATE,
             "price": {**PRICE, "param": "가격", "price_kind": "unspecified"},
         },

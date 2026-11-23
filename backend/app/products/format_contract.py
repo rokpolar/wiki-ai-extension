@@ -146,6 +146,7 @@ def _sku_json(raw: str) -> str:
 
 _COMPOSITES = {
     ("cpu", "코어/스레드"): _cores_threads,
+    ("modt", "코어/스레드"): _cores_threads,
     ("cpu", "TDP"): _cpu_power,
     ("gpu", "메모리"): _gpu_memory,
     ("gpu", "크기"): _gpu_size,

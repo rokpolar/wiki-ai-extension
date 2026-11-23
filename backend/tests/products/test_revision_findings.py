@@ -650,6 +650,7 @@ HEADERS = {
     "minipc": "미니PC",
     "monitor": "모니터",
     "tablet_pc": "태블릿PC",
+    "modt": "MoDT",
 }
 
 

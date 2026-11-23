@@ -15,6 +15,7 @@ GROUPS = (
 EXPECTED_CATEGORY = {
     "case": "분류:Case",
     "motherboard": "분류:메인보드",
+    "modt": "분류:MoDT",
     "cpu_cooler": "분류:CPU쿨러",
     "fan": "분류:Fan",
     "psu": "분류:PSU",

@@ -17,7 +17,7 @@ ROOT = __import__("pathlib").Path(__file__).resolve().parents[3]
 
 
 def test_every_template_parameter_has_one_format_contract():
-    assert len(CATEGORIES) == 15
+    assert len(CATEGORIES) == 16
     doc = (ROOT / "docs/infoboxes.md").read_text(encoding="utf-8")
     for category, schema in CATEGORIES.items():
         proposal = templatedata_proposal(category)

@@ -42,6 +42,7 @@ def test_schema_covers_all_product_categories():
     assert set(doc["categories"]) == {
         "case",
         "motherboard",
+        "modt",
         "cpu_cooler",
         "fan",
         "psu",
@@ -490,3 +491,49 @@ def test_motherboard_wireless_row_follows_m2_and_splits_revisions():
     stored = split["normalized_record"]
     assert "wireless" not in stored["fields"]
     assert [set(r["fields"]) for r in stored["revisions"]] == [{"wireless"}, {"wireless"}]
+
+
+def test_modt_record_renders_in_template_order_and_reads_back():
+    from app.integrations.mediawiki.revisions import PageSnapshot
+    from app.products.contract import example_record
+    from app.products.wiki_record import read
+
+    record = example_record("modt")
+    s = ["s1"]
+    record["fields"].update(
+        {
+            "processor": {"value": "AMD Ryzen 9 7945HX", "source_ids": s},
+            "cores": {"value": 16, "source_ids": s},
+            "threads": {"value": 32, "source_ids": s},
+            "boost_clock": {"value": 5.4, "unit": "GHz", "source_ids": s},
+            "tdp": {"value": 100, "unit": "W", "source_ids": s},
+            "integrated_graphics": {"value": "AMD Radeon 610M", "source_ids": s},
+            "memory_type": {"value": "DDR5", "source_ids": s},
+            "memory_slots": {"value": 2, "unit": "슬롯", "source_ids": s},
+            "form_factor": {"value": "mini_itx", "source_ids": s},
+            "m2_slots": {"items": [{"value": "PCIe 5.0 x4"}], "source_ids": s},
+            "pcie_slots": {"items": [{"value": "PCIe 5.0 x16 1개"}], "source_ids": s},
+            "wireless": {"value": "Wi-Fi 6E, Bluetooth 5.3", "source_ids": s},
+        }
+    )
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    box = result["infobox_fields"]
+    assert box["코어/스레드"] == "16 코어 / 32 스레드"
+    assert box["사이즈"] == "Mini-ITX"
+    # Validation lays the rows out in template order; every row is a template parameter.
+    assert set(box) <= set(template_params("modt"))
+    text = "{{MoDT\n" + "\n".join(f"|{k}={v}" for k, v in box.items()) + "\n}}"
+    back = read(PageSnapshot("Example", True, 1, "t", text, "u"), {"category": "modt"})
+    assert back["projection_valid"]
+    fields = back["record"]["fields"]
+    assert (fields["cores"]["value"], fields["threads"]["value"]) == (16, 32)
+    assert fields["processor"]["value"] == "AMD Ryzen 9 7945HX"
+
+
+def test_cpu_cores_threads_row_is_unchanged_by_sharing_it():
+    from app.products.contract import example_record
+
+    result = normalize_record(example_record("cpu"))
+    assert result["ok"], result["errors"]
+    assert result["infobox_fields"]["코어/스레드"] == "8 코어 / 16 스레드"

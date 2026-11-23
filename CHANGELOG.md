@@ -12,6 +12,7 @@ Runtime and contract versions are defined in [versions.py](backend/app/core/vers
   - other: 무선, 쿨러 (a cooler sold with the board), 출시일, 가격
 - **Core facts:** processor, form factor and memory type.
 - **Shared rules:** the motherboard form-factor enum is one shared definition, `BOARD_FORM_FACTOR`. The composite `코어/스레드` row now belongs to any category whose infobox has it, not to the CPU alone; CPU output is unchanged.
+- `get_product_schema`'s description now lists every category, `modt` included; it also listed none of hdd, laptop, minipc, monitor and tablet_pc before. Its contract hash changed; its shape did not.
 - **Needs** sffwiki's `Template:MoDT` and `Form:SFFWiki MoDT`. The projection contract gains `modt` (pinned sha256 updated; the filter's copy changes with it).
 - SERVER_VERSION 0.32.0.
 

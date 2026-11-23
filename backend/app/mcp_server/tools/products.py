@@ -33,7 +33,8 @@ def register_tools(mcp):
         specify one. Missing revision labels alone are not a reason to reject or hold a product.
         Never invent a revision, and never merge separately marketed models into one page.
 
-        Categories: case, motherboard, cpu_cooler, fan, psu, gpu, cpu, ram, ssd, accessory.
+        Categories: case, motherboard, modt (a board with a soldered laptop processor), cpu_cooler,
+        fan, psu, gpu, cpu, ram, ssd, hdd, accessory, laptop, minipc, monitor, tablet_pc.
         Official specification conflicts go in source_conflicts and block publication. unknown, not_applicable,
         false, and 0 are different values. Dates keep their precision (YYYY or YYYY-MM).
         """

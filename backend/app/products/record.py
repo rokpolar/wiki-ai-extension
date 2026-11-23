@@ -51,6 +51,7 @@ CORE_FIELDS = {
     "hdd": {"capacity", "form_factor", "interface"},
     "ram": {"memory_type", "capacity", "capacity_gb", "speed", "speed_mts"},
     "motherboard": {"socket", "chipset", "form_factor", "memory_type"},
+    "modt": {"processor", "form_factor", "memory_type"},
     "psu": {"rated_output", "form_factor"},
     "case": {"dimensions", "motherboard_support"},
     "cpu_cooler": {"cooling_type", "sockets"},

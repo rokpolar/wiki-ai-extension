@@ -289,6 +289,7 @@ def example_record(category):
         },
         "fan": {"size": {"value": 120, "unit": "mm"}},
         "motherboard": {"socket": {"value": "AM5"}},
+        "modt": {"processor": {"value": "Example Mobile CPU"}},
         "gpu": {"length": {"value": 306.8, "unit": "mm"}},
         "psu": {"rated_output": {"value": 750, "unit": "W"}},
         "cpu": {"cores": {"value": 8}, "threads": {"value": 16}},

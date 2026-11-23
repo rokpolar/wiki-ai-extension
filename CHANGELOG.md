@@ -2,6 +2,20 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — MoDT category
+
+- New product category `modt` (template `MoDT`) for Mobile on Desktop boards: desktop-style boards with a soldered laptop processor. Socketed boards stay `motherboard`.
+- **Rows:**
+  - processor: 프로세서, 코어/스레드, 최대클럭, TDP, 내장그래픽
+  - memory: DDR 버전, 메모리 슬롯, 최대 메모리 용량
+  - board: 사이즈 (the motherboard form factors), 크기 (W×D), M.2, PCIe 슬롯
+  - other: 무선, 쿨러 (a cooler sold with the board), 출시일, 가격
+- **Core facts:** processor, form factor and memory type.
+- **Shared rules:** the motherboard form-factor enum is one shared definition, `BOARD_FORM_FACTOR`. The composite `코어/스레드` row now belongs to any category whose infobox has it, not to the CPU alone; CPU output is unchanged.
+- `get_product_schema`'s description now lists every category, `modt` included; it also listed none of hdd, laptop, minipc, monitor and tablet_pc before. Its contract hash changed; its shape did not.
+- **Needs** sffwiki's `Template:MoDT` and `Form:SFFWiki MoDT`. The projection contract gains `modt` (pinned sha256 updated; the filter's copy changes with it).
+- SERVER_VERSION 0.32.0.
+
 ## Unreleased — research order and searched-vs-unsearched reporting
 
 - The server instructions and the `get_product_schema` research guide (`infobox_research.instructions`) now give product research an order. They change only wording; tool shapes, contracts and the record model are unchanged.

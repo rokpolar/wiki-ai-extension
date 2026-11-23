@@ -88,7 +88,7 @@ def rendered_infobox(category: str, fields: dict[str, str]) -> dict[str, str]:
             result[power_param] = "칩 TDP " + fields["chip_tdp"]
     if category == "cpu_cooler" and has_value("total_height"):
         result[schema["total_height"]["param"]] = "전체 " + fields["total_height"]
-    if category == "cpu":
+    if "코어/스레드" in CATEGORIES[category]["infobox"]:
         counts = [fields[key] for key in ("cores", "threads") if has_value(key)]
         if counts:
             result["코어/스레드"] = " / ".join(counts)

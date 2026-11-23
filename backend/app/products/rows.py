@@ -387,7 +387,7 @@ def _parse_composites(category, values, schema, sources, fields, errors):
                     ),
                 }
             values.pop("읽기/쓰기 속도")
-    if category == "cpu" and "코어/스레드" in values:
+    if "코어/스레드" in CATEGORIES[category]["infobox"] and "코어/스레드" in values:
         text = readable(values["코어/스레드"]) or ""
         m = re.fullmatch(r"(\d+)\s*(?:코어)?\s*/\s*(\d+)\s*(?:스레드)?", text)
         # A count alone names what it counts, as the generator writes it.

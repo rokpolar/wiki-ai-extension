@@ -1,5 +1,5 @@
 {
-  "sffwiki_commit": "d5e292c2aeda0fd5578b288aca06d414c392d6d6",
+  "sffwiki_commit": "43bce2a8fdbaa34a894bac2fc620ea6830a77934",
   "categories": {
     "case": [
       "이름",
@@ -258,7 +258,9 @@
       "크기",
       "무게",
       "출시일",
-      "출시가격"
+      "출시가격",
+      "정규화 사양",
+      "문서 상태"
     ],
     "monitor": [
       "이름",

@@ -193,3 +193,75 @@ def test_a_thousands_separator_in_a_speed_is_a_format_problem_not_a_crash():
 
     with pytest.raises(ValueProblem):
         canonical_param("ssd", "읽기/쓰기 속도", "읽기 7,450 MB/s / 쓰기 6,900 MB/s")
+
+
+def test_a_sku_with_its_own_scoped_source_still_validates():
+    record = family((False, False, True))
+    record["sources"].append(
+        {
+            **record["sources"][0],
+            "source_id": "s2",
+            "applies_to": {"model": "Example Model", "variant": "Heatsink"},
+        }
+    )
+    record["skus"][2]["option"] = "Heatsink"
+    record["skus"][2]["source_ids"] = ["s2"]
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    assert SKU_PARAM in result["infobox_fields"]
+
+
+def test_a_sku_that_states_nothing_keeps_the_family_facts():
+    record = example_record("ssd")
+    capacity = record["fields"]["capacity"]
+    record["skus"] = [{"sku": "EX-2TB", "source_ids": ["s1"]}]
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    stored = load_projection(result["infobox_fields"][PARAMETER])["fields"]
+    assert stored["capacity"]["value"] == capacity["value"]
+    assert "용량" in result["infobox_fields"]
+
+
+def test_an_unknown_beside_the_skus_is_replaced_by_what_they_state():
+    record = family()
+    record["fields"]["capacity"] = {"state": "unknown"}
+    record["fields"]["capacity_gb"] = {"state": "not_applicable"}
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    stored = load_projection(result["infobox_fields"][PARAMETER])["fields"]
+    assert "capacity" not in stored
+    assert stored["capacity_gb"]["items"] == [1000, 2000, 4000]
+    assert result["infobox_fields"]["용량"] == "1000 / 2000 / 4000 GB"
+
+
+def test_a_source_only_sku_edit_moves_the_family_citation():
+    first = normalize_record(family())
+    record = load_projection(first["infobox_fields"][PARAMETER])
+    record = {**record, "category": "ssd", **record["identity"]}
+    record["sources"] = [{**family()["sources"][0], "source_id": "s2"}]
+    for sku in record["skus"]:
+        sku["source_ids"] = ["s2"]
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    stored = load_projection(result["infobox_fields"][PARAMETER])["fields"]
+    assert stored["capacity_gb"]["source_ids"] == ["s2"]
+
+
+def test_ssd_skus_on_a_revision_page_are_refused():
+    record = family()
+    record["revisions"] = [{"name": "Rev. A", "fields": {}}, {"name": "Rev. B", "fields": {}}]
+    result = normalize_record(record)
+    assert not result["ok"]
+    assert any(e.get("path") == "$.skus" for e in result["errors"])
+
+
+def test_a_parenthetical_or_a_separator_is_not_a_family_list():
+    from app.products.rows import read_rows
+
+    text = page_text({"이름": "X", "제조사": "Y", "용량": "2000 GB (PCIe 4.0/5.0)"})
+    back = read(PageSnapshot("X", True, 6, "t", text, "u"), {"category": "ssd"})
+    assert "capacity_gb" not in back["record"]["fields"]
+    text = page_text({"이름": "X", "제조사": "Y", "용량": "1,000 GB"})
+    back = read(PageSnapshot("X", True, 7, "t", text, "u"), {"category": "ssd"})
+    assert "capacity_gb" not in back["record"]["fields"]
+    assert read_rows is not None

@@ -215,6 +215,12 @@ def _changed_targets(targets, changed, params):
     return [t for t in targets if t["param"] in changed and params.get(t["param"])]
 
 
+def _shares_quantity(schema, param) -> bool:
+    return any(
+        s.get("param") == param and s["kind"] == "quantity" for s in schema["fields"].values()
+    )
+
+
 def _read_fields(schema, params, data, valid, reusable, affected, changed_targets, unresolved):
     if valid:
         fields = deepcopy(data.get("fields", {}))
@@ -229,6 +235,13 @@ def _read_fields(schema, params, data, valid, reusable, affected, changed_target
             fields.pop(key, None)
             text = params.get(param, "")
             value = _value(text, spec)
+            if (
+                value is not None
+                and spec["kind"] == "number_set"
+                and _shares_quantity(schema, param)
+            ):
+                # A one-item set beside a quantity is one value the quantity did not read.
+                value = value if len(value.get("items", [])) > 1 else None
             if value is not None:
                 fields[key] = value
                 read_params.add(param)

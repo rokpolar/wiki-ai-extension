@@ -556,7 +556,9 @@ def _parse_params(category, values, schema, sources, fields, configs, errors, qu
             matches = [(k, s) for k, s in matches if s["kind"] == "number_set"]
         elif category == "ssd" and param in {"용량", "내구성"}:
             # A family's list of capacities (1000 / 2000 GB) is a set; one value stays a quantity.
-            listed = re.search(rf"{NUMBER}\s*/\s*{NUMBER}", readable(raw) or "")
+            # Outside a parenthetical: 2000 GB (PCIe 4.0/5.0) is one capacity.
+            shown = re.sub(r"\([^)]*\)", "", readable(raw) or "")
+            listed = re.search(rf"{NUMBER}\s*/\s*{NUMBER}", shown)
             wanted = "number_set" if listed else "quantity"
             matches = [(k, s) for k, s in matches if s["kind"] == wanted]
         for key, spec in matches:

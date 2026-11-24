@@ -324,30 +324,17 @@ def revision_infobox_errors(record: dict) -> list[dict]:
     return errors
 
 
-def _summarize_ssd_skus(record: dict) -> None:
-    """An SSD family's SKUs are its capacity, speed, endurance and heatsink: the family
-    facts become what the SKUs state, so the projection holds what the infobox shows and a
-    scalar left beside the SKUs, or a heatsink they disagree on, is not kept as the family's.
-    A fact already equal to the summary keeps its own sources.
+def _drop_sku_stated_fields(record: dict) -> None:
+    """An SSD family's SKUs are its capacity, speed, endurance and heatsink where every SKU
+    states them: a family fact beside them (a scalar, a set, an unknown) is not kept, so
+    the summary added after validation is the only one. A spec some SKU leaves out keeps
+    the family fact as written.
     """
-    from app.products.memory import SSD_SUMMARY_FIELDS, ssd_summary
+    from app.products.memory import ssd_sku_stated_fields
 
     fields = record["fields"] if isinstance(record["fields"], dict) else {}
-    summary = ssd_summary(record["skus"])
-    for key in SSD_SUMMARY_FIELDS:
-        current = fields.get(key)
-        if isinstance(current, dict) and current.get("state"):
-            continue
-        fact = summary.get(key)
-        if fact is None:
-            fields.pop(key, None)
-        elif not (
-            isinstance(current, dict)
-            and {k: v for k, v in current.items() if k != "source_ids"}
-            == {k: v for k, v in fact.items() if k != "source_ids"}
-        ):
-            fields[key] = fact
-    record["fields"] = fields
+    for key in ssd_sku_stated_fields(record["skus"]):
+        fields.pop(key, None)
 
 
 def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
@@ -418,7 +405,7 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
         record.setdefault(key, default)
     record.setdefault("schema_version", PRODUCT_SCHEMA_VERSION)
     if category == "ssd" and record["skus"] and not record["revisions"]:
-        _summarize_ssd_skus(record)
+        _drop_sku_stated_fields(record)
     # An older page with one infobox checks its revisions on a copy and keeps them as written.
     written = None if revision_infoboxes else deepcopy(record["revisions"])
     # Compact text lists share the enclosing fact's explicit source_ids. Do not
@@ -544,6 +531,20 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
         pointer="",
         strict=revision_infoboxes,
     )
+    if category == "ssd" and record["skus"]:
+        if record["revisions"]:
+            errors.append(
+                _issue(
+                    "bad_value",
+                    "SSD SKU는 리비전별 인포박스가 없는 문서에만 둡니다. 리비전이 있으면 용량별 사양을 각 리비전의 fields에 적으세요.",
+                    path="$.skus",
+                )
+            )
+        else:
+            from app.products.memory import ssd_summary
+
+            # The family facts the SKUs state, each SKU already checked in its own scope.
+            valid_fields.update(ssd_summary(record["skus"]))
     for index, sku in enumerate(record["skus"]):
         errors.extend(
             check_fact(

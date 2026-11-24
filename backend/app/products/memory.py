@@ -49,9 +49,6 @@ SSD_SUMMARY = (
     ("write_mbs", "write_speed", "write_speeds", "MB/s"),
     ("endurance_tbw", "endurance", "endurance_tbw", "TBW"),
 )
-SSD_SUMMARY_FIELDS = frozenset(
-    {"heatsink", *(f for _, one, many, _ in SSD_SUMMARY for f in (one, many))}
-)
 
 
 def _rows(skus) -> list[dict]:
@@ -60,6 +57,17 @@ def _rows(skus) -> list[dict]:
 
 def _every(rows: list[dict], keys: tuple[str, ...]) -> bool:
     return bool(rows) and all(row.get(key) is not None for row in rows for key in keys)
+
+
+def ssd_sku_stated_fields(skus) -> set[str]:
+    """The family fields an SSD's SKUs replace: each one-value and several-values field of
+    a spec every SKU states, and the heatsink when every SKU states it.
+    """
+    rows = _rows(skus)
+    out = {f for key, one, many, _ in SSD_SUMMARY if _every(rows, (key,)) for f in (one, many)}
+    if _every(rows, ("heatsink",)):
+        out.add("heatsink")
+    return out
 
 
 def stated_by_skus(category: str, skus) -> set[str]:

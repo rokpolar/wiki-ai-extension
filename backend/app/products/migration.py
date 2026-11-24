@@ -191,6 +191,23 @@ def templatedata_proposal(category: str) -> dict:
             "description": "선택 항목. SKU별 capacity_gb(키트 전체 GB), speed_mts(MT/s 숫자 배열), timings, voltage_v를 함께 저장하는 JSON 배열. 독립된 목록의 순서로 조합을 추측하지 않습니다.",
             "example": '[{"sku":"MODEL-16-6000","capacity_gb":16,"speed_mts":[6000],"timings":"CL30"},{"sku":"MODEL-32-5600","capacity_gb":32,"speed_mts":[5600],"timings":"CL36"}]',
         }
+    if category == "ssd":
+        params["용량"].update(
+            type="line",
+            description="한 용량이면 그 값, 여러 용량으로 팔리는 제품군이면 /로 구분하고 GB는 끝에 한 번 표시합니다. 용량별 사양은 SKU 사양에 함께 기록합니다.",
+            example="1000 / 2000 / 4000 GB",
+        )
+        params["내구성"].update(
+            type="line",
+            description="용량별로 다르면 /로 구분하고 TBW는 끝에 한 번 표시합니다.",
+            example="600 / 1200 / 2400 TBW",
+        )
+        params["SKU 사양"] = {
+            "label": "SKU별 사양",
+            "type": "line",
+            "description": "선택 항목. 여러 용량(또는 방열판 유무)으로 팔리는 제품군의 SKU마다 capacity_gb, read_mbs, write_mbs, endurance_tbw, heatsink(true/false), price_amount·price_currency·price_region·price_as_of를 함께 저장하는 JSON 배열. 용량·속도·내구성 칸은 이 행들로 생성됩니다.",
+            "example": '[{"sku":"MODEL-1TB","capacity_gb":1000,"read_mbs":7000,"write_mbs":6000,"endurance_tbw":600,"heatsink":false,"price_amount":99.99,"price_currency":"USD"}]',
+        }
     params["버전"] = {
         "label": "버전",
         "type": "line",

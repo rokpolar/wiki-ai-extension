@@ -254,14 +254,14 @@ A Mobile on Desktop board: a desktop-style board with a soldered laptop processo
 
 | Parameter | Type | Unit |
 |---|---|---|
-| 용량 | quantity | GB |
+| 용량 | quantity, or number_set for a family (1000 / 2000 GB) | GB |
 | 폼팩터 | text |  |
 | 인터페이스 | text |  |
 | 프로토콜 | text |  |
 | 컨트롤러 | text |  |
 | DRAM 여부 | bool |  |
 | 방열판 여부 | bool |  |
-| 내구성 | quantity | TBW |
+| 내구성 | quantity, or number_set for a family | TBW |
 | 보증기간 | warranty |  |
 | 출시일 | date |  |
 | 출시가격 | price |  |
@@ -269,8 +269,11 @@ A Mobile on Desktop board: a desktop-style board with a soldered laptop processo
 | 사진 | identity/file/compound/generated |  |
 | 제조사 | identity/file/compound/generated |  |
 | 읽기/쓰기 속도 | identity/file/compound/generated |  |
+| SKU 사양 | identity/file/compound/generated |  |
 | 정규화 사양 | identity/file/compound/generated |  |
 | 문서 상태 | identity/file/compound/generated |  |
+
+An SSD sold in several capacities keeps one SKU per capacity (and heatsink option) in `skus`. Each SKU states `capacity_gb`, `read_mbs`, `write_mbs`, `endurance_tbw`, `heatsink` and the flat launch price `price_amount`, `price_currency`, `price_region` and `price_as_of`. `SKU 사양` holds these rows as JSON, and the 용량, 읽기/쓰기 속도 and 내구성 rows are generated as lists (`1000 / 2000 / 4000 GB`, `읽기 11700 / 12400 MB/s / 쓰기 9500 / 11800 MB/s`). 방열판 여부 is shown only when every SKU agrees, and a row is generated only when every SKU states it. The projection's family facts are what the SKUs state: one value is a quantity, several are a set (`capacity_gb`, `read_speeds`, `write_speeds`, `endurance_tbw`). A spec every SKU states counts as stated in validation coverage and the audit; a launch price needs its currency, region and date. A single-capacity drive is unchanged.
 
 ### HDD
 

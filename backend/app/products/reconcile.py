@@ -726,11 +726,12 @@ def _stated(value):
     return value
 
 
-def _sku_set(rows) -> list[str]:
+def _sku_set(rows, category: str) -> list[str]:
     return sorted(
         json.dumps(row, sort_keys=True, ensure_ascii=False)
         for row in sku_rows(
-            {"skus": [{k: v for k, v in r.items() if k != "hardware_revision"} for r in rows]}
+            {"skus": [{k: v for k, v in r.items() if k != "hardware_revision"} for r in rows]},
+            category,
         )
     )
 
@@ -761,7 +762,7 @@ def differing_rows(
         if mine and theirs and [facts(read.fields, read.configs, p) for p in paths] == stored:
             continue
         rows.append(param)
-    if _sku_set(read.skus or []) != _sku_set(skus) and (
+    if _sku_set(read.skus or [], category) != _sku_set(skus, category) and (
         read.params.get(SKU_PARAM) or reference.get(SKU_PARAM)
     ):
         rows.append(SKU_PARAM)

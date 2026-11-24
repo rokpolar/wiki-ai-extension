@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from app.products.infobox import research_targets
+from app.products.memory import stated_by_skus
 from app.products.record import CORE_FIELDS
 from app.products.schema import CATEGORIES
 
@@ -117,6 +118,7 @@ def coverage(record: Mapping[str, Any]) -> dict[str, list[str]]:
     row_keys: dict[str, set[str]] = {}
     for key, param in rows.items():
         row_keys.setdefault(param, set()).add(key)
+    stated |= stated_by_skus(category, record.get("skus"))
     gaps = missing(category, views(record), stated)
     out: dict[str, list[str]] = {}
     for kind, keys in gaps.items():

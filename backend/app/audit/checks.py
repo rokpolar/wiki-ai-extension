@@ -23,6 +23,7 @@ from app.products.format_contract import canonical_param
 from app.products.format_report import report_wikitext
 from app.products.infobox import category_for_template, research_targets
 from app.products.linking import current_infobox
+from app.products.memory import stated_by_skus
 from app.products.normalize import identity_key
 from app.products.projection import PARAMETER, load_projection, public_product_document
 from app.products.record import CORE_FIELDS
@@ -169,6 +170,9 @@ def _filled(page, key):
             revisions and all(key in (r.get("fields") or {}) for r in revisions)
         )
     if key in (spec.get("fields") or {}):
+        return True
+    # A spec every SKU of a family states (each capacity's price) is stated.
+    if key in stated_by_skus(page.category or "", spec.get("skus")):
         return True
     return param is None or bool(page.params.get(param))
 

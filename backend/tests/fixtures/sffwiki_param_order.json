@@ -1,5 +1,5 @@
 {
-  "sffwiki_commit": "f6740c0603f48823e29faf0380acd3540696a84f",
+  "sffwiki_commit": "4afea30a1328f890588df9c89e071a49c1926dd6",
   "categories": {
     "case": [
       "이름",
@@ -193,6 +193,7 @@
       "보증기간",
       "출시일",
       "출시가격",
+      "SKU 사양",
       "정규화 사양",
       "문서 상태"
     ],

@@ -12,7 +12,7 @@ from app.products.infobox import (
     rendered_infobox,
     research_targets,
 )
-from app.products.memory import SKU_PARAM, load_sku_rows
+from app.products.memory import SKU_CATEGORIES, SKU_PARAM, load_sku_rows
 from app.products.memory import infobox_fields as memory_infobox_fields
 from app.products.normalize import canonical_product_id, identity_key
 from app.products.page_identity import strip_maker
@@ -129,8 +129,8 @@ def _recover_display(data, display, category):
                 and (text := render(schema["fields"][key], fact)) is not None
             }
             expected = rendered_infobox(category, values)
-            if category == "ram":
-                expected.update(memory_infobox_fields(data))
+            if category in SKU_CATEGORIES:
+                expected.update(memory_infobox_fields({**data, "category": category}))
             configs = [
                 {"name": c["name"], "condition": c.get("condition", ""), **c["fields"]}
                 for c in data.get("configurations", [])
@@ -215,11 +215,19 @@ def _changed_targets(targets, changed, params):
     return [t for t in targets if t["param"] in changed and params.get(t["param"])]
 
 
+def _shares_quantity(schema, param) -> bool:
+    return any(
+        s.get("param") == param and s["kind"] == "quantity" for s in schema["fields"].values()
+    )
+
+
 def _read_fields(schema, params, data, valid, reusable, affected, changed_targets, unresolved):
     if valid:
         fields = deepcopy(data.get("fields", {}))
     else:
         fields = deepcopy(data["fields"]) if reusable else {}
+        failed: dict[str, list[str]] = {}
+        read_params: set[str] = set()
         for key, spec in schema["fields"].items():
             param = spec.get("param")
             if reusable and "fields." + key not in affected:
@@ -227,10 +235,23 @@ def _read_fields(schema, params, data, valid, reusable, affected, changed_target
             fields.pop(key, None)
             text = params.get(param, "")
             value = _value(text, spec)
+            if (
+                value is not None
+                and spec["kind"] == "number_set"
+                and _shares_quantity(schema, param)
+            ):
+                # A one-item set beside a quantity is one value the quantity did not read.
+                value = value if len(value.get("items", [])) > 1 else None
             if value is not None:
                 fields[key] = value
+                read_params.add(param)
             elif text:
-                unresolved.append({"field": key, "raw_value": text})
+                failed.setdefault(param, []).append(key)
+        # A row read by one of the fields sharing it (용량 as one size or a family's list)
+        # is resolved; the others simply do not describe it.
+        for param, keys in failed.items():
+            if param not in read_params:
+                unresolved.extend({"field": key, "raw_value": params[param]} for key in keys)
         if reusable:
             for target in changed_targets:
                 for path in target["record_paths"]:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.products.infobox import category_for_template, template_params
-from app.products.memory import SKU_PARAM, load_sku_rows
+from app.products.memory import SKU_CATEGORIES, SKU_PARAM, load_sku_rows
 from app.products.projection import PARAMETER
 from app.products.reconcile import bind, differing_rows, generated, read_box
 from app.products.record import infobox_hash, normalize_record
@@ -183,7 +183,7 @@ def revision_document_errors(wikitext: str, record: dict, normalized: dict) -> l
     if page.category != record["category"]:
         page = PageBoxes(BoxKind.NONE)
     revisions = record.get("revisions")
-    if page.kind is not BoxKind.REVISIONS and record.get("category") == "ram":
+    if page.kind is not BoxKind.REVISIONS and record.get("category") in SKU_CATEGORIES:
         # One infobox lists every SKU, as the infobox of a record without revisions does.
         common = normalize_record({**record, "revisions": []}) if revisions else normalized
         expected = load_sku_rows(common["infobox_fields"].get(SKU_PARAM))

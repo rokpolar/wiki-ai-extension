@@ -13,12 +13,15 @@ import mwparserfromhell
 from mwparserfromhell.nodes import Text
 
 from app.products.infobox import configuration_params, template_params
+from app.products.memory import sku_param
 from app.products.schema import CATEGORIES
 from app.products.values import (
     AMBIGUOUS_LIST_COMMA,
     AMBIGUOUS_LIST_COMMA_MESSAGE,
     ValueProblem,
     canonical_text,
+    number_text,
+    ssd_speed_sets,
 )
 
 _NUMBER = r"\d+(?:\.\d+)?"
@@ -92,15 +95,13 @@ def _gpu_size(raw: str) -> str:
 
 
 def _ssd_speeds(raw: str) -> str:
-    match = re.fullmatch(
-        rf"읽기\s*({_NUMBER})\s*MB/s\s*/\s*쓰기\s*({_NUMBER})\s*MB/s",
-        raw,
-    )
-    if not match:
+    found = ssd_speed_sets(raw)
+    if found is None or not found[0] or not found[1]:
         raise ValueProblem("읽기와 쓰기 속도를 각각 적으세요. 예: 읽기 7450 MB/s / 쓰기 6900 MB/s")
-    read = canonical_text(_quantity("MB/s"), f"{match[1]} MB/s")
-    write = canonical_text(_quantity("MB/s"), f"{match[2]} MB/s")
-    return f"읽기 {read} / 쓰기 {write}"
+    return " / ".join(
+        f"{label} " + " / ".join(number_text(n) for n in numbers) + " MB/s"
+        for label, numbers in (("읽기", found[0]), ("쓰기", found[1]))
+    )
 
 
 def _labeled_measures(raw: str, allowed: tuple[str, ...]) -> str:
@@ -141,7 +142,8 @@ def _sku_json(raw: str) -> str:
         not isinstance(item, dict) or "sku" not in item for item in value
     ):
         raise ValueProblem("SKU마다 sku와 그 조합의 용량·속도·타이밍을 함께 적으세요.")
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    # Written as the generator writes it, with template delimiters and HTML escaped.
+    return sku_param(value)
 
 
 _COMPOSITES = {
@@ -154,6 +156,7 @@ _COMPOSITES = {
     ("case", "CPU 높이"): lambda raw: _labeled_measures(raw, ("최대",)),
     ("case", "GPU 크기"): lambda raw: _labeled_measures(raw, ("길이", "두께")),
     ("ram", "SKU 사양"): _sku_json,
+    ("ssd", "SKU 사양"): _sku_json,
 }
 
 

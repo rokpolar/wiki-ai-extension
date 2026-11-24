@@ -280,3 +280,47 @@ def test_preserve_refuses_dropping_only_a_section(wiki):
     checked = _validate(_prepare("preserve", "only-section"), kept_category)
     removed = [e for e in checked["errors"] if e["code"] == "removed_existing_content"]
     assert [(e["kind"], e["items"]) for e in removed] == [("section", ["옛 문단"])]
+
+
+def test_a_supplied_source_needs_a_specific_locator(monkeypatch):
+    from tests.support.web_documents import CPU_TEXT, prepare, setup_document_wiki, validate
+
+    wiki = setup_document_wiki(monkeypatch)
+    p = prepare(wiki)
+    official = dict(
+        source_id="o1",
+        kind="official",
+        url="https://intel.example/spec",
+        read_status="observed",
+        evidence="Specifications: LGA1700, 6 cores, 12 threads",
+        targets=["document"],
+    )
+    for locator in (None, "", "본문 근거"):
+        source = {**official, **({} if locator is None else {"locator": locator})}
+        result = validate(p, CPU_TEXT, sources=[source])
+        assert "source_locator_required" in {e["code"] for e in result["errors"]}
+    result = validate(p, CPU_TEXT, sources=[{**official, "locator": "Specifications 표"}])
+    assert "source_locator_required" not in {e["code"] for e in result["errors"]}
+    # A user's own material needs no locator.
+    assert "source_locator_required" not in {e["code"] for e in validate(p, CPU_TEXT)["errors"]}
+
+
+def test_validation_reports_the_rows_the_audit_would_find_missing(monkeypatch):
+    from tests.support.web_documents import CPU_TEXT, prepare, setup_document_wiki, validate
+
+    wiki = setup_document_wiki(monkeypatch)
+    result = validate(prepare(wiki), CPU_TEXT)
+    assert result["coverage"]["core"] == []
+    assert "기본클럭" in result["coverage"]["recommended"]
+
+
+def test_a_user_decision_needs_no_locator(monkeypatch):
+    from tests.support.web_documents import BODY, prepare, setup_document_wiki, validate
+
+    wiki = setup_document_wiki(monkeypatch)
+    p = prepare(wiki, title="안내", product=None)
+    decision = dict(
+        source_id="d1", kind="user_decision", evidence="같은 절차", targets=["document"]
+    )
+    result = validate(p, BODY, sources=[decision])
+    assert "source_locator_required" not in {e["code"] for e in result["errors"]}

@@ -292,7 +292,9 @@ def parse(spec: dict, text: str) -> dict:
     if kind in {"quantity", "integer"}:
         body, condition = _condition(raw)
         unit = spec.get("unit") or ""
-        match = re.fullmatch(rf"({_NUMBER})\s*([^\d\s]+)?", body)
+        # The schema's own unit first, so a unit with a digit in it (mmH2O) reads as itself.
+        unit_pattern = rf"{re.escape(unit)}|[^\d\s]+" if unit else r"[^\d\s]+"
+        match = re.fullmatch(rf"({_NUMBER})\s*({unit_pattern})?", body)
         if not match:
             raise ValueProblem(f"값과 단위를 확인하세요: {raw!r}")
         number, given = match.group(1).replace(",", ""), match.group(2) or ""

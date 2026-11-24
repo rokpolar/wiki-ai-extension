@@ -2,6 +2,24 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — validation and audit agree on what is missing
+
+- **Fan static pressure in `mmH2O`:** the shared value parser now matches a schema unit that contains a digit, so `1.66 mmH2O` reads as it validates. The audit had reported every fan's 최대풍압 as `INFOBOX_VALUE_NONSTANDARD`.
+- **Source locators:**
+  - Validation no longer fills a missing locator with `본문 근거`, the placeholder the audit then reported.
+  - A source an edit supplies (other than `user_provided`) with no locator or a placeholder one gets `source_locator_required`.
+  - Sources already stored on a page are untouched.
+  - One shared list of placeholder locators (`products/facts.py`).
+- **Applicability rules** (`products/applicability.py`), shared by validation and the audit. A row that cannot apply is never reported missing:
+  - a radiator on an air cooler;
+  - a protocol on a SATA drive;
+  - a heatsink on a 2.5-inch drive.
+  
+  The audit reads the deciding value from the stored record, else from the visible row, and a missing deciding value never rules a row out. Recommended fields (with the PSU list) moved there from the audit.
+- **`coverage` in validation:** `validate_document` returns `coverage` — the applicable core and recommended rows still empty, named by row. That is what the audit would report after publication. It never blocks.
+- **Writer instructions:** write `해당 없음` for a row that cannot apply, give each source a locator naming the table or section read, and research the coverage rows before submitting.
+- `validate_document`'s description changed, so its contract hash changed; its shape did not. SERVER_VERSION 0.33.0.
+
 ## Unreleased — MoDT category
 
 - New product category `modt` (template `MoDT`) for Mobile on Desktop boards: desktop-style boards with a soldered laptop processor. Socketed boards stay `motherboard`.

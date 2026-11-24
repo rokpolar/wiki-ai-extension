@@ -112,6 +112,7 @@ def test_a_row_cites_a_stored_source_by_its_named_reference(wiki):
     spec = {
         "source_id": "w1",
         "kind": "official",
+        "locator": "Specifications 표",
         "url": "https://example.com/spec",
         "read_status": "observed",
         "evidence": "제조사 사양표",
@@ -588,6 +589,7 @@ def official(source_id, url, target):
         "url": url,
         "read_status": "observed",
         "evidence": f"{source_id} 사양표",
+        "locator": "Specifications 표",
         "targets": [target],
     }
 

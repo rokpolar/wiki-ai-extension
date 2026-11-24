@@ -22,7 +22,9 @@ from app.integrations.mediawiki import find_representative_image_param, get_temp
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
 from app.policy.validate import removed_sections, validate_draft
 from app.products import page_identity
+from app.products.applicability import coverage
 from app.products.dimensions import axis_problem
+from app.products.facts import PLACEHOLDER_LOCATORS
 from app.products.format_contract import lay_out, plain_markup, rewrite_normalizable
 from app.products.infobox import (
     category_for_template,
@@ -158,7 +160,19 @@ def _sources(inputs, product, evidence_date=None):
                 )
             )
         source.setdefault("checked_at", evidence_date or utc_date())
-        source.setdefault("locator", "사용자 제공 자료" if kind == "user_provided" else "본문 근거")
+        if kind == "user_provided":
+            source.setdefault("locator", "사용자 제공 자료")
+        elif kind == "user_decision":
+            source.setdefault("locator", "사용자 결정")
+        elif str(source.get("locator") or "").strip() in PLACEHOLDER_LOCATORS:
+            errors.append(
+                issue(
+                    "source_locator_required",
+                    "출처의 어느 표·절·문단이 근거인지 locator에 적으세요. 예: Specifications 표",
+                    source_ids=[sid],
+                )
+            )
+            source["locator"] = "본문 근거"
         source.setdefault("read_status", "client_reported")
         if product:
             source.setdefault("applies_to", {"model": product["model"]})
@@ -1335,6 +1349,8 @@ def validate(
         policy_version=EDITORIAL_POLICY_VERSION,
         schema_version=PRODUCT_SCHEMA_VERSION,
         edit_policy=edit_policy,
+        # The rows the audit would report as missing after publication. Not blocking.
+        coverage=coverage(record) if record else None,
         removed_sections=removed_sections(before, code) if snapshot.exists else [],
         verification={
             "format": "server_verified" if not errors else "failed",

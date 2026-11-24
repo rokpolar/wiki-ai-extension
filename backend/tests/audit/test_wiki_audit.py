@@ -607,3 +607,36 @@ def test_hyphenated_names_are_not_reported_as_nonstandard_values():
     page = inspect({"page_title": "AMD Ryzen 5 8600G", "wikitext": wikitext, "page_id": 1})
     found = {(i["issue_code"], i["field"]) for i in check_infobox(page)}
     assert ("INFOBOX_VALUE_NONSTANDARD", "메모리 호환") not in found
+
+
+def cooler_text(cooling):
+    return (
+        "{{CPU쿨러\n|이름=Acme Cool\n|제조사=Acme\n|냉각 방식="
+        + cooling
+        + "\n|CPU소켓=AM5\n|높이=150 mm\n|사진=Good.jpg\n}}\n"
+        + BODY
+    )
+
+
+def test_an_air_cooler_is_not_reported_missing_a_radiator(site):
+    site(
+        {
+            **GOOD_FILE,
+            "Acme Air": {"text": cooler_text("공랭")},
+            "Acme AIO": {"text": cooler_text("일체형 수랭")},
+        }
+    )
+    _rows, issues = audit(["Acme Air", "Acme AIO"])
+    missing = {
+        (i["page_title"], i["field"])
+        for i in issues
+        if i["issue_code"] == "MISSING_RECOMMENDED_SPEC"
+    }
+    assert ("Acme Air", "라디에이터크기") not in missing
+    assert ("Acme AIO", "라디에이터크기") in missing
+
+
+def test_an_air_cooler_research_list_leaves_out_the_radiator(site):
+    site({**GOOD_FILE, "Acme Air": {"text": cooler_text("공랭")}})
+    rows, _issues = audit(["Acme Air"])
+    assert "라디에이터크기" not in row(rows, "Acme Air")["research"]["missing_fields"]

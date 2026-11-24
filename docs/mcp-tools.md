@@ -14,7 +14,7 @@
 
 현재 조회는 원문을 유지합니다. 제품 정보는 선택적 `product` 필드, 추출 실패는 `product_error`로 반환합니다. 제품 분류를 생략하면 인포박스에서 추론합니다. 출처 추출값은 기존 최상위 필드에 남고 틀 매핑 제안은 `template_mapping`에만 들어갑니다.
 
-`validate_document`는 제품 인포박스의 칸 순서, `|이름=값` 한 줄 형식, 빈 칸 제거를 직접 정합니다. 반환된 `wikitext`를 그대로 `candidate_hash`와 함께 `submit_document`에 넘깁니다.
+`validate_document`는 제품 인포박스의 칸 순서, `|이름=값` 한 줄 형식, 빈 칸 제거를 직접 정합니다. 반환된 `wikitext`를 그대로 `candidate_hash`와 함께 `submit_document`에 넘깁니다. 결과의 `coverage`는 아직 비어 있는 적용 가능한 핵심(`core`)·권장(`recommended`) 칸을 칸 이름으로 알려 줍니다. 게시 후 감사가 보고할 칸과 같으며, 제출을 막지 않습니다. 제품에 해당할 수 없는 칸(공랭 쿨러의 라디에이터, SATA SSD의 프로토콜 등)은 목록에 나오지 않습니다. `user_provided`가 아닌 출처에는 실제로 읽은 표·절·문단을 `locator`로 적어야 하며, 비었거나 `본문 근거`이면 `source_locator_required`가 됩니다.
 
 `prepare_document`는 정책과 제품 스키마를 함께 반환합니다. 작성 중에는 이를 사용하고, 독립적인 검토나 조회에만 `get_editorial_policy`와 `get_product_schema`를 호출합니다.
 

@@ -56,3 +56,37 @@ def test_coverage_names_rows_and_counts_not_applicable_as_stated():
     gaps = coverage(record)
     assert "방열판 여부" not in gaps["recommended"]
     assert "컨트롤러" in gaps["recommended"]
+
+
+def test_a_deciding_fact_kept_per_revision_still_rules_a_row_out():
+    record = example_record("ssd")
+    record["fields"].pop("capacity", None)
+    record["revisions"] = [
+        {
+            "name": label,
+            "hardware_revision": label,
+            "fields": {
+                "interface": {"value": "SATA 6 Gb/s", "source_ids": [sid]},
+                "form_factor": {"value": "2.5인치", "source_ids": [sid]},
+            },
+            "configurations": [],
+        }
+        for label, sid in (("V1", "a"), ("V2", "b"))
+    ]
+    gaps = coverage(record)
+    assert "프로토콜" not in gaps["core"] and "방열판 여부" not in gaps["recommended"]
+
+
+def test_a_row_of_several_facts_counts_when_any_is_stated():
+    cpu = example_record("cpu")
+    cpu["fields"].pop("threads")
+    assert "코어/스레드" not in coverage(cpu)["core"]
+    drive = ssd("PCIe 4.0 x4")
+    drive["fields"]["read_speed"] = {"value": 7000, "unit": "MB/s", "source_ids": ["s1"]}
+    assert "읽기/쓰기 속도" not in coverage(drive)["recommended"]
+
+
+def test_only_a_two_and_a_half_inch_bay_rules_out_a_heatsink():
+    assert applies("ssd", "heatsink", ssd("PCIe 4.0 x4", "M.2 2280 (2.5mm)")["fields"])
+    for written in ("2.5인치", "2.5형", '2.5"', "2.5 inch"):
+        assert not applies("ssd", "heatsink", ssd("SATA 6 Gb/s", written)["fields"])

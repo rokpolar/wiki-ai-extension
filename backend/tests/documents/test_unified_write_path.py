@@ -312,3 +312,15 @@ def test_validation_reports_the_rows_the_audit_would_find_missing(monkeypatch):
     result = validate(prepare(wiki), CPU_TEXT)
     assert result["coverage"]["core"] == []
     assert "기본클럭" in result["coverage"]["recommended"]
+
+
+def test_a_user_decision_needs_no_locator(monkeypatch):
+    from tests.support.web_documents import BODY, prepare, setup_document_wiki, validate
+
+    wiki = setup_document_wiki(monkeypatch)
+    p = prepare(wiki, title="안내", product=None)
+    decision = dict(
+        source_id="d1", kind="user_decision", evidence="같은 절차", targets=["document"]
+    )
+    result = validate(p, BODY, sources=[decision])
+    assert "source_locator_required" not in {e["code"] for e in result["errors"]}

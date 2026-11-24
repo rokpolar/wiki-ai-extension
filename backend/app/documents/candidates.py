@@ -162,6 +162,8 @@ def _sources(inputs, product, evidence_date=None):
         source.setdefault("checked_at", evidence_date or utc_date())
         if kind == "user_provided":
             source.setdefault("locator", "사용자 제공 자료")
+        elif kind == "user_decision":
+            source.setdefault("locator", "사용자 결정")
         elif str(source.get("locator") or "").strip() in PLACEHOLDER_LOCATORS:
             errors.append(
                 issue(

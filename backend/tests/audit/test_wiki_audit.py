@@ -634,3 +634,9 @@ def test_an_air_cooler_is_not_reported_missing_a_radiator(site):
     }
     assert ("Acme Air", "라디에이터크기") not in missing
     assert ("Acme AIO", "라디에이터크기") in missing
+
+
+def test_an_air_cooler_research_list_leaves_out_the_radiator(site):
+    site({**GOOD_FILE, "Acme Air": {"text": cooler_text("공랭")}})
+    rows, _issues = audit(["Acme Air"])
+    assert "라디에이터크기" not in row(rows, "Acme Air")["research"]["missing_fields"]

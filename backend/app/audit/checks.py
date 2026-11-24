@@ -16,7 +16,7 @@ from app.core.titles import template_name
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.policy.validate import validate_draft
 from app.products import reconcile
-from app.products.applicability import applies, recommended_fields
+from app.products.applicability import applies_to_any, recommended_fields, views
 from app.products.dimensions import axis_problem
 from app.products.facts import PLACEHOLDER_LOCATORS
 from app.products.format_contract import canonical_param
@@ -251,17 +251,20 @@ def _name_issue(name, title):
 
 
 def _deciding_facts(page):
-    """The facts applicability rules read: the stored record, else the visible rows."""
-    facts = dict((page.spec or {}).get("fields") or {})
-    for key, spec in CATEGORIES[page.category]["fields"].items():
+    """The facts applicability rules read, one set per infobox: the stored record, with a
+    visible row filling a fact the record lacks.
+    """
+    schema = CATEGORIES.get(page.category or "", {}).get("fields", {})
+    shown = {}
+    for key, spec in schema.items():
         raw = page.params.get(spec.get("param") or "")
-        if key in facts or not raw:
+        if not raw:
             continue
         try:
-            facts[key] = parse(spec, raw)
+            shown[key] = parse(spec, raw)
         except (ValueProblem, ValueError, TypeError, KeyError):
             continue
-    return facts
+    return [{**shown, **view} for view in views(page.spec if isinstance(page.spec, dict) else {})]
 
 
 def check_infobox(page):
@@ -270,7 +273,7 @@ def check_infobox(page):
     core = CORE_FIELDS.get(page.category, set())
     facts = _deciding_facts(page)
     for key in sorted(core):
-        if not _filled(page, key) and applies(page.category, key, facts):
+        if not _filled(page, key) and applies_to_any(page.category, key, facts):
             found.append(
                 issue(
                     "MISSING_CORE_SPEC",
@@ -279,7 +282,7 @@ def check_infobox(page):
                 )
             )
     for key in recommended_fields(page.category):
-        if key not in core and not _filled(page, key) and applies(page.category, key, facts):
+        if key not in core and not _filled(page, key) and applies_to_any(page.category, key, facts):
             found.append(
                 issue(
                     "MISSING_RECOMMENDED_SPEC",
@@ -565,8 +568,11 @@ def research_gaps(page):
     if page.kind != "product":
         return {}
     keys = [*sorted(CORE_FIELDS.get(page.category, set())), *recommended_fields(page.category)]
+    facts = _deciding_facts(page)
     missing = [
-        _param_for(page.category, k) or k for k in dict.fromkeys(keys) if not _filled(page, k)
+        _param_for(page.category, k) or k
+        for k in dict.fromkeys(keys)
+        if not _filled(page, k) and applies_to_any(page.category, k, facts)
     ]
     topics = []
     if page.category == "psu":

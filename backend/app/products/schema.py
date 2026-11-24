@@ -45,7 +45,7 @@ def list_of(item: dict, param: str | None = None, *, major: bool = True) -> dict
     return {"kind": "list", "item": item, "param": param, "major": major}
 
 
-def number_set(unit: str, param: str, *, integer: bool = False) -> dict:
+def number_set(unit: str, param: str | None, *, integer: bool = False) -> dict:
     return {"kind": "number_set", "unit": unit, "param": param, "major": True, "integer": integer}
 
 
@@ -600,17 +600,28 @@ CATEGORIES: dict[str, dict] = {
             "보증기간",
             "출시일",
             "출시가격",
+            "SKU 사양",
             "정규화 사양",
             "문서 상태",
         ),
         "infobox_paths": {
+            "용량": ("skus[].capacity_gb",),
             "읽기/쓰기 속도": (
                 "fields.read_speed",
                 "fields.write_speed",
+                "fields.read_speeds",
+                "fields.write_speeds",
+                "skus[].read_mbs",
+                "skus[].write_mbs",
             ),
+            "내구성": ("skus[].endurance_tbw",),
+            "방열판 여부": ("skus[].heatsink",),
+            "출시가격": ("skus[].price_amount",),
         },
         "fields": {
             "capacity": quantity("GB", "용량"),
+            # A family sold in several capacities lists them, one SKU each, as on RAM.
+            "capacity_gb": number_set("GB", "용량"),
             "form_factor": text("폼팩터", major=True),
             "interface": text("인터페이스", major=True),
             "protocol": text("프로토콜", major=True),
@@ -618,8 +629,11 @@ CATEGORIES: dict[str, dict] = {
             "dram": {"kind": "bool", "param": "DRAM 여부", "major": True},
             "read_speed": filter_only("읽기 속도", quantity("MB/s")),
             "write_speed": filter_only("쓰기 속도", quantity("MB/s")),
+            "read_speeds": filter_only("읽기 속도 목록", number_set("MB/s", None)),
+            "write_speeds": filter_only("쓰기 속도 목록", number_set("MB/s", None)),
             "heatsink": {"kind": "bool", "param": "방열판 여부", "major": True},
             "endurance": quantity("TBW", "내구성"),
+            "endurance_tbw": number_set("TBW", "내구성"),
             "nand": text(None, major=True),
             "warranty": WARRANTY,
             "release_date": DATE,
@@ -913,7 +927,12 @@ def contract_categories() -> dict:
 
 
 def schema_document(category: str | None = None) -> dict:
-    from app.products.contract import example_record, ram_family_example, record_schema
+    from app.products.contract import (
+        example_record,
+        ram_family_example,
+        record_schema,
+        ssd_family_example,
+    )
     from app.products.infobox import research_targets
 
     def describe(name: str) -> dict:
@@ -932,13 +951,19 @@ def schema_document(category: str | None = None) -> dict:
                     "4) 제품에 해당할 수 없는 칸(공랭 쿨러의 라디에이터, 패시브 쿨러의 팬)은 비우지 않고 해당 없음으로 적는다. 출처가 밝히지 않은 값은 비워 둔다. 문서마다 조사 기록을 두고, 조사했지만 찾지 못한 칸(실제로 연 출처 포함)과 조사하지 않은 칸을 나눠 사용자에게 보고한다. 여러 문서를 처리하면 문서마다 같은 구분을 보고한다. 위키에는 둘 다 빈 칸으로 남으므로 조사하지 않은 칸을 '정보 없음'이라고 하지 않고, 열지 않은 출처를 적지 않으며, 우선 칸은 조사한 뒤에만 미확인으로 보고한다. "
                     "5) 제출 전 validate_document가 돌려주는 coverage의 칸(core 먼저, 그다음 recommended)을 한 번 더 조사하고, 해당하지 않는 칸은 해당 없음으로 적는다. coverage는 제출을 막지 않는다. 사용자 자료가 아닌 출처마다 실제로 읽은 표·절·문단을 locator에 적는다(빈 locator나 '본문 근거'는 검증에서 거부된다). 게시 후 audit_wiki_pages로 그 문서를 검사할 수 있지만, 감사는 빈 칸·사진·출처·정규화 사양 같은 품질 문제를 알려 줄 뿐 무엇을 조사했는지는 모르므로, 빈 칸의 구분은 감사가 아니라 자신의 조사 기록으로 정한다. "
                     "record_paths는 같은 칸의 입력 경로이며 전부 필수라는 뜻이 아니다. 리비전별 값은 revisions[].fields/configurations에(리비전마다 인포박스 하나), "
-                    "메모리 조합은 출처가 있는 skus에 구분한다. 누락만으로 제출을 중단하지 않는다. "
+                    "메모리 조합은 출처가 있는 skus에 구분한다. 여러 용량으로 팔리는 SSD는 용량(·방열판 유무)마다 SKU 하나를 skus에 두고 capacity_gb·read_mbs·write_mbs·endurance_tbw·heatsink·price_amount 등을 적는다(family_example 참고). 용량·속도·내구성 칸은 SKU로 생성되므로 용량별 표를 본문에만 두지 않는다. 누락만으로 제출을 중단하지 않는다. "
                     "대표사진 한 장을 기본으로 조사하고 검증된 파일을 포함한다. 사진 미확보는 게시 차단 사유가 아니며 보완 작업을 남긴다. SKU 사양은 자동 생성 데이터이다."
                 ),
             },
             "json_schema": record_schema(name),
             "example": example_record(name),
-            **({"family_example": ram_family_example()} if name == "ram" else {}),
+            **(
+                {"family_example": ram_family_example()}
+                if name == "ram"
+                else {"family_example": ssd_family_example()}
+                if name == "ssd"
+                else {}
+            ),
         }
 
     names = [category] if category else list(CATEGORIES)

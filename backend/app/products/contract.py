@@ -169,6 +169,21 @@ def fact_schema(spec, require_sources=True):
     }
 
 
+# What one SSD SKU (one capacity, with or without a heatsink) states beside its SKU code.
+SSD_SKU_PROPERTIES = {
+    "capacity_gb": {"type": "number", "exclusiveMinimum": 0},
+    "read_mbs": {"type": "number", "exclusiveMinimum": 0},
+    "write_mbs": {"type": "number", "exclusiveMinimum": 0},
+    "endurance_tbw": {"type": "number", "exclusiveMinimum": 0},
+    "heatsink": {"type": "boolean"},
+    # Flat, so the SKU JSON row never nests objects (a nested close would read as "}}").
+    "price_amount": {"type": "number", "exclusiveMinimum": 0},
+    "price_currency": {**TEXT, "pattern": r"^[A-Z]{3}$"},
+    "price_region": TEXT,
+    "price_as_of": TEXT,
+}
+
+
 def record_schema(category):
     spec = CATEGORIES[category]
     fields = {
@@ -234,6 +249,8 @@ def record_schema(category):
                                 "voltage_v": {"type": "number", "exclusiveMinimum": 0},
                             }
                             if category == "ram"
+                            else SSD_SKU_PROPERTIES
+                            if category == "ssd"
                             else {}
                         ),
                     },
@@ -338,6 +355,32 @@ def example_record(category):
             }
         ],
     }
+
+
+def ssd_family_example() -> dict:
+    """An SSD sold in several capacities: one SKU per capacity, each with its own specs."""
+    record = example_record("ssd")
+    record["fields"].pop("capacity", None)
+    record["skus"] = [
+        {
+            "sku": sku,
+            "capacity_gb": gb,
+            "read_mbs": read,
+            "write_mbs": write,
+            "endurance_tbw": tbw,
+            "heatsink": False,
+            "price_amount": price,
+            "price_currency": "USD",
+            "price_region": "US",
+            "price_as_of": "2024-01",
+            "source_ids": ["s1"],
+        }
+        for sku, gb, read, write, tbw, price in (
+            ("EX-1TB", 1000, 7000, 6000, 600, 99.99),
+            ("EX-2TB", 2000, 7400, 6800, 1200, 179.99),
+        )
+    ]
+    return record
 
 
 def ram_family_example():

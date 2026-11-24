@@ -93,10 +93,14 @@ def rendered_infobox(category: str, fields: dict[str, str]) -> dict[str, str]:
         if counts:
             result["코어/스레드"] = " / ".join(counts)
     if category == "ssd":
+        # One speed, or a family's list of them (read_speeds), per direction.
         speeds = [
             f"{label} {fields[key]}"
-            for key, label in (("read_speed", "읽기"), ("write_speed", "쓰기"))
-            if has_value(key)
+            for keys, label in (
+                (("read_speed", "read_speeds"), "읽기"),
+                (("write_speed", "write_speeds"), "쓰기"),
+            )
+            if (key := next((k for k in keys if has_value(k)), None))
         ]
         if speeds:
             result["읽기/쓰기 속도"] = " / ".join(speeds)

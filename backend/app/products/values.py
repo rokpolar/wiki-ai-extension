@@ -433,3 +433,26 @@ def canonical_text(spec: dict, text: str) -> str:
     if not facts_equal(parse(spec, shown), parsed):
         raise ValueProblem("정규화 결과가 원래 의미와 다릅니다.")
     return shown
+
+
+_SPEED_SET = rf"{_NUMBER}(?:\s*/\s*{_NUMBER})*"
+
+
+def ssd_speed_sets(text: str) -> tuple[list, list] | None:
+    """An SSD speed row as (read speeds, write speeds): one or several MB/s values each, as a
+    family's SKUs give them. Either part alone is a row whose other part is unknown.
+    """
+
+    def numbers(group):
+        if not group:
+            return []
+        out = sorted({float(n) for n in re.split(r"\s*/\s*", group)})
+        return [int(n) if n.is_integer() else n for n in out]
+
+    both = re.fullmatch(rf"읽기\s+({_SPEED_SET})\s*MB/s\s*/\s*쓰기\s+({_SPEED_SET})\s*MB/s", text)
+    if both:
+        return numbers(both[1]), numbers(both[2])
+    alone = re.fullmatch(rf"(읽기|쓰기)\s+({_SPEED_SET})\s*MB/s", text)
+    if alone:
+        return (numbers(alone[2]), []) if alone[1] == "읽기" else ([], numbers(alone[2]))
+    return None

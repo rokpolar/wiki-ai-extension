@@ -22,6 +22,7 @@ from app.products.derivation import check_derivation
 from app.products.facts import check_fact, check_sources
 from app.products.infobox import conditional_infobox_fields, rendered_infobox
 from app.products.infobox import template_params as _template_params
+from app.products.memory import SKU_CATEGORIES
 from app.products.normalize import identity_key
 from app.products.revision_boxes import (
     REVISION_PARAM,
@@ -586,7 +587,7 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
         infobox.update(
             {param: wiki_safe(text) for param, text in rendered_infobox(category, shown).items()}
         )
-        if category == "ram" and not errors:
+        if category in SKU_CATEGORIES and not errors:
             from app.products.memory import infobox_fields
 
             merged = {

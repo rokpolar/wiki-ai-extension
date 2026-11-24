@@ -12,7 +12,7 @@ from app.products.infobox import (
     rendered_infobox,
     research_targets,
 )
-from app.products.memory import SKU_PARAM, load_sku_rows
+from app.products.memory import SKU_CATEGORIES, SKU_PARAM, load_sku_rows
 from app.products.memory import infobox_fields as memory_infobox_fields
 from app.products.normalize import canonical_product_id, identity_key
 from app.products.page_identity import strip_maker
@@ -129,8 +129,8 @@ def _recover_display(data, display, category):
                 and (text := render(schema["fields"][key], fact)) is not None
             }
             expected = rendered_infobox(category, values)
-            if category == "ram":
-                expected.update(memory_infobox_fields(data))
+            if category in SKU_CATEGORIES:
+                expected.update(memory_infobox_fields({**data, "category": category}))
             configs = [
                 {"name": c["name"], "condition": c.get("condition", ""), **c["fields"]}
                 for c in data.get("configurations", [])

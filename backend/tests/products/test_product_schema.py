@@ -98,7 +98,15 @@ def test_research_targets_include_composite_configuration_and_sku_inputs():
         "configurations[].gpu_max_thickness",
     ]
     assert paths("gpu", "메모리") == ["fields.memory_size", "fields.memory_type"]
-    assert paths("ssd", "읽기/쓰기 속도") == ["fields.read_speed", "fields.write_speed"]
+    assert paths("ssd", "읽기/쓰기 속도") == [
+        "fields.read_speed",
+        "fields.write_speed",
+        "fields.read_speeds",
+        "fields.write_speeds",
+        "skus[].read_mbs",
+        "skus[].write_mbs",
+    ]
+    assert paths("ssd", "용량") == ["fields.capacity", "fields.capacity_gb", "skus[].capacity_gb"]
     assert paths("ram", "동작 클럭") == ["fields.speed", "fields.speed_mts", "skus[].speed_mts"]
     # Schema consumers cannot corrupt subsequent research plans.
     plan = schema_document("ram")["categories"]["ram"]["infobox_research"]

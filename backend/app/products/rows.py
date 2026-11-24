@@ -22,6 +22,7 @@ from app.products.values import (
     parse,
     render,
     split_list,
+    ssd_speed_sets,
 )
 
 NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
@@ -368,24 +369,20 @@ def _parse_composites(category, values, schema, sources, fields, errors):
                 values["TDP"] = values["TDP"].removeprefix("보드 전력 ")
     if category == "ssd" and "읽기/쓰기 속도" in values:
         text = readable(values["읽기/쓰기 속도"]) or ""
-        m = re.fullmatch(rf"읽기\s+({NUMBER})\s*MB/s\s*/\s*쓰기\s+({NUMBER})\s*MB/s", text)
-        # Either part alone is how the generator writes a row whose other part is unknown.
-        alone = re.fullmatch(rf"(읽기|쓰기)\s+({NUMBER})\s*MB/s", text)
-        if alone:
-            groups = (alone[2], None) if alone[1] == "읽기" else (None, alone[2])
-        if m or alone:
-            for key, value in zip(
-                ("read_speed", "write_speed"), m.groups() if m else groups, strict=False
+        found = ssd_speed_sets(text)
+        if found is not None:
+            for single, many, numbers in (
+                ("read_speed", "read_speeds", found[0]),
+                ("write_speed", "write_speeds", found[1]),
             ):
-                if value is None:
+                if not numbers:
                     continue
-                fields[key] = {
-                    "value": float(value),
-                    "unit": "MB/s",
-                    "source_ids": linked(
-                        sources, "infobox:읽기/쓰기 속도", values["읽기/쓰기 속도"]
-                    ),
-                }
+                ids = linked(sources, "infobox:읽기/쓰기 속도", values["읽기/쓰기 속도"])
+                if len(numbers) == 1:
+                    # One value is stored as before this list form existed.
+                    fields[single] = {"value": float(numbers[0]), "unit": "MB/s", "source_ids": ids}
+                else:
+                    fields[many] = {"items": numbers, "unit": "MB/s", "source_ids": ids}
             values.pop("읽기/쓰기 속도")
     if "코어/스레드" in CATEGORIES[category]["infobox"] and "코어/스레드" in values:
         text = readable(values["코어/스레드"]) or ""
@@ -557,6 +554,10 @@ def _parse_params(category, values, schema, sources, fields, configs, errors, qu
             continue
         if category == "ram" and param in {"용량", "동작 클럭"}:
             matches = [(k, s) for k, s in matches if s["kind"] == "number_set"]
+        elif category == "ssd" and param in {"용량", "내구성"}:
+            # A family's list of capacities (1000 / 2000 GB) is a set; one value stays a quantity.
+            wanted = "number_set" if "/" in raw else "quantity"
+            matches = [(k, s) for k, s in matches if s["kind"] == wanted]
         for key, spec in matches:
             try:
                 fact = parse_fact(raw.removeprefix("전체 ") if key == "total_height" else raw, spec)

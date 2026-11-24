@@ -2,6 +2,19 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — SSD SKUs
+
+- An SSD sold in several capacities now keeps one SKU per capacity (and heatsink option), as RAM keeps memory kits.
+  - **Each SKU** in `skus` states `capacity_gb`, `read_mbs`, `write_mbs`, `endurance_tbw`, `heatsink`, and a flat launch price (`price_amount`, `price_currency`, `price_region`, `price_as_of`). The price is flat so the `SKU 사양` JSON row never nests objects.
+  - **Generated rows:** 용량, 읽기/쓰기 속도 and 내구성 are generated from the SKUs as lists (`1000 / 2000 / 4000 GB`, `읽기 11700 / 12400 MB/s / 쓰기 9500 / 11800 MB/s`). 방열판 여부 is shown when every SKU agrees. The SKU rows go in `SKU 사양`.
+  - **Reading:** the reader reads these list rows back into `capacity_gb`, `endurance_tbw`, `read_speeds` and `write_speeds`. A single value stays the old quantity.
+  - **Missing-spec checks:** a spec every SKU states (including a per-capacity launch price, or a heatsink that varies by SKU) counts as stated in validation coverage and the audit.
+- **Shared SKU helpers:** SKU keys, summary rows, linking and reconciliation now take the category, so RAM and SSD share them. RAM output is unchanged.
+- **Writer guidance:** `get_product_schema` returns an SSD `family_example`, and the writer instructions say not to keep per-capacity specs only in a body table.
+- **Contract:** the projection contract gains the four SSD fields (pinned sha256 updated; the filter's copy changes with it).
+- **Template:** needs sffwiki's `Template:SSD` TemplateData `SKU 사양` entry.
+- **Versions:** PRODUCT_SCHEMA_VERSION `2026-11-24.1` (saved drafts revalidate), SERVER_VERSION 0.34.0.
+
 ## Unreleased — validation and audit agree on what is missing
 
 - **Fan static pressure in `mmH2O`:** the shared value parser now matches a schema unit that contains a digit, so `1.66 mmH2O` reads as it validates. The audit had reported every fan's 최대풍압 as `INFOBOX_VALUE_NONSTANDARD`.

@@ -736,6 +736,11 @@
           "unit": "GB",
           "param": "용량"
         },
+        "capacity_gb": {
+          "kind": "number_set",
+          "unit": "GB",
+          "param": "용량"
+        },
         "form_factor": {
           "kind": "text",
           "param": "폼팩터"
@@ -768,12 +773,29 @@
           "param": "@write_speed",
           "label": "쓰기 속도"
         },
+        "read_speeds": {
+          "kind": "number_set",
+          "unit": "MB/s",
+          "param": "@read_speeds",
+          "label": "읽기 속도 목록"
+        },
+        "write_speeds": {
+          "kind": "number_set",
+          "unit": "MB/s",
+          "param": "@write_speeds",
+          "label": "쓰기 속도 목록"
+        },
         "heatsink": {
           "kind": "bool",
           "param": "방열판 여부"
         },
         "endurance": {
           "kind": "quantity",
+          "unit": "TBW",
+          "param": "내구성"
+        },
+        "endurance_tbw": {
+          "kind": "number_set",
           "unit": "TBW",
           "param": "내구성"
         },

@@ -2,6 +2,11 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — SSD family facts reach the saved page
+
+- **Fix:** a saved SSD family page now stores its family facts (`capacity_gb`, `read_speeds`, `write_speeds`, `endurance_tbw`, and the heatsink when every SKU agrees) in `정규화 사양`. In 0.34.0 the document pipeline projected the normalized record, which did not carry the SKU summary, so the filter found no family values. Crucial T700 (revision 1350) was saved without them.
+- **Versions:** SERVER_VERSION 0.34.1.
+
 ## Unreleased — SSD SKUs
 
 - An SSD sold in several capacities now keeps one SKU per capacity (and heatsink option), as RAM keeps memory kits.

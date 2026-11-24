@@ -544,7 +544,10 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
             from app.products.memory import ssd_summary
 
             # The family facts the SKUs state, each SKU already checked in its own scope.
-            valid_fields.update(ssd_summary(record["skus"]))
+            # The normalized record carries them too: the document pipeline projects it.
+            summary = ssd_summary(record["skus"])
+            valid_fields.update(summary)
+            record["fields"].update(deepcopy(summary))
     for index, sku in enumerate(record["skus"]):
         errors.extend(
             check_fact(

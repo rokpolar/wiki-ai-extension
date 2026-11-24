@@ -6,6 +6,10 @@ from app.core.errors import issue as _issue
 from app.products.contract import source_errors
 from app.products.values import UNKNOWN
 
+# A source locator that names no table, section or paragraph. Validation refuses it on a
+# source an edit supplies, and the audit reports a page whose sources all carry it.
+PLACEHOLDER_LOCATORS = frozenset({"", "본문 근거"})
+
 
 def _is_unknown(value) -> bool:
     return value is None or (isinstance(value, dict) and value.get("state") == UNKNOWN)

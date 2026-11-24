@@ -27,7 +27,6 @@ EXPECTED_CATEGORY = {
     "monitor": "분류:Monitor",
 }
 CATEGORY_ALIASES = {"분류:파워서플라이": "분류:PSU"}
-PSU_RECOMMENDED = ("dimensions", "efficiency", "modularity", "connectors", "fan", "warranty")
 # Facts the PSU infobox has no field for. They belong in sourced body text.
 PSU_BODY_TOPICS = {
     "+12V 출력": r"\+?12\s*V",

@@ -181,7 +181,7 @@ def register_tools(mcp):
         Web writing must validate here before submit_document. For review-only omit preparation_id;
         supply the current base_revision_id for an existing page (None for a new page). No save follows.
         Input is the complete candidate wikitext, including its infobox. No separate Product Record.
-        sources=[{source_id,kind,evidence,targets,url?,read_status?,applies_to?}]. Targets are
+        sources=[{source_id,kind,evidence,targets,locator,url?,read_status?,applies_to?}]; locator names the table, section or paragraph read (not needed for user_provided). Targets are
         document (whole supplied material), body, section:<heading>, infobox:<parameter> (every
         infobox), infobox:<parameter>@<버전> (only that revision's infobox; set applies_to.hardware_revision).
         A page with several infoboxes of one model, each with its own 버전, is one record: specs every
@@ -195,6 +195,8 @@ def register_tools(mcp):
         Preserve failed reads; they cannot be supporting evidence. The server does not independently
         verify source semantics. Product units, model/version/configuration/SKU checks still apply.
         conflicts use existing {field,source_ids,details,severity:core|optional,alternatives?} format.
+        coverage lists applicable core and recommended infobox rows still empty (what the audit
+        would report); research them before submitting, never blocking.
         ready means validation only, NEVER publication. Fix needs_revision automatically when possible.
         needs_user_input means workflow_state=awaiting_user: not done, not failed, not skipped.
         Show the questions, choices and impacts in THIS conversation and wait for the user's explicit

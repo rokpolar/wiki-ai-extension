@@ -11,13 +11,14 @@ from app.audit.catalog import (
     EXPECTED_CATEGORY,
     ISSUES,
     PSU_BODY_TOPICS,
-    PSU_RECOMMENDED,
 )
 from app.core.titles import template_name
 from app.integrations.mediawiki.fileinfo import normalize_file_name
 from app.policy.validate import validate_draft
 from app.products import reconcile
+from app.products.applicability import applies, recommended_fields
 from app.products.dimensions import axis_problem
+from app.products.facts import PLACEHOLDER_LOCATORS
 from app.products.format_contract import canonical_param
 from app.products.format_report import report_wikitext
 from app.products.infobox import category_for_template, research_targets
@@ -27,6 +28,7 @@ from app.products.projection import PARAMETER, load_projection, public_product_d
 from app.products.record import CORE_FIELDS
 from app.products.revision_boxes import BoxKind, PageBoxes, page_boxes
 from app.products.schema import CATEGORIES
+from app.products.values import ValueProblem, parse
 from app.products.wiki_record import read
 
 _TEST_TITLE = re.compile(r"test|테스트", re.IGNORECASE)
@@ -34,7 +36,6 @@ _TOKEN = re.compile(r"[0-9a-z가-힣]+")
 _VERSION = re.compile(r"\bV\d{1,2}(?:\.\d+)?\b|초기형|수정형|리비전|Rev\.?\s?\d")
 _HAN = re.compile(r"[一-鿿]+")
 _FUSED_LATIN = re.compile(r"[가-힣][a-z]{3,}")
-_PLACEHOLDER_LOCATORS = {"", "본문 근거"}
 _EMPTY_BODY_CHARS = 40
 _THIN_BODY_CHARS = 600
 
@@ -249,12 +250,27 @@ def _name_issue(name, title):
     )
 
 
+def _deciding_facts(page):
+    """The facts applicability rules read: the stored record, else the visible rows."""
+    facts = dict((page.spec or {}).get("fields") or {})
+    for key, spec in CATEGORIES[page.category]["fields"].items():
+        raw = page.params.get(spec.get("param") or "")
+        if key in facts or not raw:
+            continue
+        try:
+            facts[key] = parse(spec, raw)
+        except (ValueProblem, ValueError, TypeError, KeyError):
+            continue
+    return facts
+
+
 def check_infobox(page):
     _product_only(page)
     found = []
     core = CORE_FIELDS.get(page.category, set())
+    facts = _deciding_facts(page)
     for key in sorted(core):
-        if not _filled(page, key):
+        if not _filled(page, key) and applies(page.category, key, facts):
             found.append(
                 issue(
                     "MISSING_CORE_SPEC",
@@ -263,7 +279,7 @@ def check_infobox(page):
                 )
             )
     for key in recommended_fields(page.category):
-        if key not in core and not _filled(page, key):
+        if key not in core and not _filled(page, key) and applies(page.category, key, facts):
             found.append(
                 issue(
                     "MISSING_RECOMMENDED_SPEC",
@@ -304,12 +320,6 @@ def check_infobox(page):
             )
     found.extend(_editorial(page))
     return found
-
-
-def recommended_fields(category):
-    if category == "psu":
-        return PSU_RECOMMENDED
-    return tuple(k for k, s in CATEGORIES[category]["fields"].items() if s.get("major"))
 
 
 def _projection(page):
@@ -400,7 +410,7 @@ def check_sources(page):
                 )
             )
     if sources and all(
-        str(s.get("locator") or "").strip() in _PLACEHOLDER_LOCATORS for s in sources
+        str(s.get("locator") or "").strip() in PLACEHOLDER_LOCATORS for s in sources
     ):
         found.append(
             issue(

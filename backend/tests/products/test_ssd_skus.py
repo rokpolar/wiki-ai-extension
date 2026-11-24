@@ -265,3 +265,60 @@ def test_a_parenthetical_or_a_separator_is_not_a_family_list():
     back = read(PageSnapshot("X", True, 7, "t", text, "u"), {"category": "ssd"})
     assert "capacity_gb" not in back["record"]["fields"]
     assert read_rows is not None
+
+
+def test_the_normalized_record_carries_the_family_facts():
+    # The document pipeline projects normalized_record["fields"], not the rendered facts.
+    result = normalize_record(family((False, True, True)))
+    fields = result["normalized_record"]["fields"]
+    assert fields["capacity_gb"]["items"] == [1000, 2000, 4000]
+    assert fields["read_speeds"]["items"] == [11700, 12400]
+    assert "heatsink" not in fields
+    again = normalize_record(result["normalized_record"])
+    assert again["ok"], again["errors"]
+    assert again["infobox_fields"] == result["infobox_fields"]
+
+
+def test_a_validated_family_page_stores_its_family_facts():
+    from app.documents import candidates
+    from app.products.memory import sku_param, sku_rows
+
+    rows = sku_rows(family((False, True, True)), "ssd")
+    text = page_text(
+        {
+            "이름": "Crucial T700",
+            "제조사": "Crucial",
+            "용량": "1000 / 2000 / 4000 GB",
+            "읽기/쓰기 속도": "읽기 11700 / 12400 MB/s / 쓰기 9500 / 11800 MB/s",
+            "내구성": "600 / 1200 / 2400 TBW",
+            SKU_PARAM: sku_param(rows),
+        }
+    )
+    source = {
+        "source_id": "s1",
+        "kind": "review",
+        "url": "https://example.com/t700",
+        "checked_at": "2026-11-24",
+        "read_status": "observed",
+        "locator": "Specifications",
+        "applies_to": {"model": "T700"},
+        "evidence": "1TB 2TB 4TB; read 11,700 / 12,400; write 9,500 / 11,800; 600 / 1,200 / 2,400 TBW.",
+        "targets": ["infobox:용량", "infobox:읽기/쓰기 속도", "infobox:내구성", "infobox:SKU 사양"],
+    }
+    result = candidates.validate(
+        "Crucial T700",
+        text,
+        # The body is unchanged, so only the infobox needs evidence.
+        PageSnapshot("Crucial T700", True, 8, "t", "본문.", "u"),
+        product={"category": "ssd", "manufacturer": "Crucial", "model": "T700"},
+        sources=[source],
+    )
+    assert not result["errors"], result["errors"]
+    saved = read(
+        PageSnapshot("Crucial T700", True, 9, "t", result["wikitext"], "u"), {"category": "ssd"}
+    )
+    assert saved["projection_valid"]
+    fields = saved["record"]["fields"]
+    assert fields["capacity_gb"]["items"] == [1000, 2000, 4000]
+    assert fields["write_speeds"]["items"] == [9500, 11800]
+    assert fields["endurance_tbw"]["items"] == [600, 1200, 2400]

@@ -324,6 +324,32 @@ def revision_infobox_errors(record: dict) -> list[dict]:
     return errors
 
 
+def _summarize_ssd_skus(record: dict) -> None:
+    """An SSD family's SKUs are its capacity, speed, endurance and heatsink: the family
+    facts become what the SKUs state, so the projection holds what the infobox shows and a
+    scalar left beside the SKUs, or a heatsink they disagree on, is not kept as the family's.
+    A fact already equal to the summary keeps its own sources.
+    """
+    from app.products.memory import SSD_SUMMARY_FIELDS, ssd_summary
+
+    fields = record["fields"] if isinstance(record["fields"], dict) else {}
+    summary = ssd_summary(record["skus"])
+    for key in SSD_SUMMARY_FIELDS:
+        current = fields.get(key)
+        if isinstance(current, dict) and current.get("state"):
+            continue
+        fact = summary.get(key)
+        if fact is None:
+            fields.pop(key, None)
+        elif not (
+            isinstance(current, dict)
+            and {k: v for k, v in current.items() if k != "source_ids"}
+            == {k: v for k, v in fact.items() if k != "source_ids"}
+        ):
+            fields[key] = fact
+    record["fields"] = fields
+
+
 def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
     """Shape errors are data, never unhandled exceptions. Unknown facts are retained.
 
@@ -391,6 +417,8 @@ def normalize_record(record: dict, *, revision_infoboxes: bool = False) -> dict:
     }.items():
         record.setdefault(key, default)
     record.setdefault("schema_version", PRODUCT_SCHEMA_VERSION)
+    if category == "ssd" and record["skus"] and not record["revisions"]:
+        _summarize_ssd_skus(record)
     # An older page with one infobox checks its revisions on a copy and keeps them as written.
     written = None if revision_infoboxes else deepcopy(record["revisions"])
     # Compact text lists share the enclosing fact's explicit source_ids. Do not

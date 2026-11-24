@@ -220,6 +220,8 @@ def _read_fields(schema, params, data, valid, reusable, affected, changed_target
         fields = deepcopy(data.get("fields", {}))
     else:
         fields = deepcopy(data["fields"]) if reusable else {}
+        failed: dict[str, list[str]] = {}
+        read_params: set[str] = set()
         for key, spec in schema["fields"].items():
             param = spec.get("param")
             if reusable and "fields." + key not in affected:
@@ -229,8 +231,14 @@ def _read_fields(schema, params, data, valid, reusable, affected, changed_target
             value = _value(text, spec)
             if value is not None:
                 fields[key] = value
+                read_params.add(param)
             elif text:
-                unresolved.append({"field": key, "raw_value": text})
+                failed.setdefault(param, []).append(key)
+        # A row read by one of the fields sharing it (용량 as one size or a family's list)
+        # is resolved; the others simply do not describe it.
+        for param, keys in failed.items():
+            if param not in read_params:
+                unresolved.extend({"field": key, "raw_value": params[param]} for key in keys)
         if reusable:
             for target in changed_targets:
                 for path in target["record_paths"]:

@@ -25,30 +25,74 @@ SKU_KEYS_BY_CATEGORY = {
     ),
 }
 SKU_CATEGORIES = frozenset(SKU_KEYS_BY_CATEGORY)
-# The record field a row of SKU facts fills, so a spec every SKU states counts as stated.
-SKU_FIELD_KEYS = {
+# The record field a row of SKU facts fills, so a spec every SKU states counts as stated. A
+# launch price is stated only with its currency, region and date, as a price fact needs.
+_SSD_PRICE = ("price_amount", "price_currency", "price_region", "price_as_of")
+SKU_FIELD_KEYS: dict[str, dict[str, tuple[str, ...]]] = {
     "ssd": {
-        "capacity": "capacity_gb",
-        "capacity_gb": "capacity_gb",
-        "read_speed": "read_mbs",
-        "write_speed": "write_mbs",
-        "endurance": "endurance_tbw",
-        "heatsink": "heatsink",
-        "price": "price_amount",
+        "capacity": ("capacity_gb",),
+        "capacity_gb": ("capacity_gb",),
+        "read_speed": ("read_mbs",),
+        "read_speeds": ("read_mbs",),
+        "write_speed": ("write_mbs",),
+        "write_speeds": ("write_mbs",),
+        "endurance": ("endurance_tbw",),
+        "endurance_tbw": ("endurance_tbw",),
+        "heatsink": ("heatsink",),
+        "price": _SSD_PRICE,
     },
 }
+# An SSD family's summary facts: (SKU key, one-value field, several-values field, unit).
+SSD_SUMMARY = (
+    ("capacity_gb", "capacity", "capacity_gb", "GB"),
+    ("read_mbs", "read_speed", "read_speeds", "MB/s"),
+    ("write_mbs", "write_speed", "write_speeds", "MB/s"),
+    ("endurance_tbw", "endurance", "endurance_tbw", "TBW"),
+)
+SSD_SUMMARY_FIELDS = frozenset(
+    {"heatsink", *(f for _, one, many, _ in SSD_SUMMARY for f in (one, many))}
+)
+
+
+def _rows(skus) -> list[dict]:
+    return [s for s in skus or [] if isinstance(s, dict)]
+
+
+def _every(rows: list[dict], keys: tuple[str, ...]) -> bool:
+    return bool(rows) and all(row.get(key) is not None for row in rows for key in keys)
 
 
 def stated_by_skus(category: str, skus) -> set[str]:
     """Record fields every SKU of a family states, through its own SKU facts."""
-    rows = [s for s in skus or [] if isinstance(s, dict)]
-    if not rows:
-        return set()
-    return {
-        field
-        for field, key in SKU_FIELD_KEYS.get(category, {}).items()
-        if all(row.get(key) is not None for row in rows)
-    }
+    rows = _rows(skus)
+    return {field for field, keys in SKU_FIELD_KEYS.get(category, {}).items() if _every(rows, keys)}
+
+
+def _distinct(values) -> list:
+    out = sorted({float(v) for v in values})
+    return [int(v) if v.is_integer() else v for v in out]
+
+
+def ssd_summary(skus) -> dict[str, dict]:
+    """The family facts an SSD's SKUs state, so the projection carries what the infobox
+    shows: one value as before (capacity), several as a set (capacity_gb), and the heatsink
+    when every SKU agrees. A key some SKU leaves out is not summarized.
+    """
+    rows = _rows(skus)
+    ids = list(dict.fromkeys(i for row in rows for i in row.get("source_ids") or []))
+    out: dict[str, dict] = {}
+    for key, one, many, unit in SSD_SUMMARY:
+        if not _every(rows, (key,)):
+            continue
+        values = _distinct(row[key] for row in rows)
+        if len(values) == 1:
+            out[one] = {"value": float(values[0]), "unit": unit, "source_ids": ids}
+        else:
+            out[many] = {"items": values, "unit": unit, "source_ids": ids}
+    heatsinks = {row.get("heatsink") for row in rows}
+    if _every(rows, ("heatsink",)) and len(heatsinks) == 1:
+        out["heatsink"] = {"value": heatsinks.pop(), "source_ids": ids}
+    return out
 
 
 def load_sku_rows(raw) -> list[dict] | None:
@@ -80,7 +124,7 @@ def sku_rows(record: dict, category: str | None = None) -> list[dict]:
     return rows
 
 
-def _sku_param(rows: list[dict]) -> str:
+def sku_param(rows: list[dict]) -> str:
     # Flat JSON rows keep SKU tuples intact across the wiki/filter boundary.
     # Escapes prevent template delimiters or HTML from changing the stored data.
     return (
@@ -105,21 +149,21 @@ def ssd_infobox_fields(record: dict) -> dict[str, str]:
     if not rows:
         return {}
     result = {}
+    # A row only when every SKU states it: a partial list would read back as the family's.
     for param, key, unit in (("용량", "capacity_gb", "GB"), ("내구성", "endurance_tbw", "TBW")):
-        values = [row[key] for row in rows if row.get(key) is not None]
-        if values:
-            result[param] = _number_list(values, unit)
+        if _every(rows, (key,)):
+            result[param] = _number_list([row[key] for row in rows], unit)
     speeds = [
-        f"{label} {_number_list(values, 'MB/s')}"
+        f"{label} {_number_list([row[key] for row in rows], 'MB/s')}"
         for label, key in (("읽기", "read_mbs"), ("쓰기", "write_mbs"))
-        if (values := [row[key] for row in rows if row.get(key) is not None])
+        if _every(rows, (key,))
     ]
     if speeds:
         result["읽기/쓰기 속도"] = " / ".join(speeds)
     heatsinks = {row.get("heatsink") for row in rows}
-    if len(heatsinks) == 1 and None not in heatsinks:
+    if _every(rows, ("heatsink",)) and len(heatsinks) == 1:
         result["방열판 여부"] = "예" if heatsinks.pop() else "아니요"
-    result[SKU_PARAM] = _sku_param(rows)
+    result[SKU_PARAM] = sku_param(rows)
     return result
 
 
@@ -155,5 +199,5 @@ def infobox_fields(record: dict) -> dict[str, str]:
             timings.add(common)
         result["램 타이밍"] = " / ".join(sorted(timings))
     if rows:
-        result[SKU_PARAM] = _sku_param(rows)
+        result[SKU_PARAM] = sku_param(rows)
     return result

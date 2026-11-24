@@ -112,3 +112,84 @@ def test_written_family_rows_read_as_sets_and_skus():
     gaps = coverage({**record, "category": "ssd"})
     assert "용량" not in gaps["core"]
     assert "출시가격" not in gaps["recommended"]
+
+
+def test_a_family_list_row_is_resolved_without_a_projection():
+    text = page_text({"이름": "Crucial T700", "제조사": "Crucial", "용량": "1000 / 2000 GB"})
+    back = read(PageSnapshot("Crucial T700", True, 3, "t", text, "u"), {"category": "ssd"})
+    assert back["unresolved_fields"] == []
+    assert back["record"]["fields"]["capacity_gb"]["items"] == [1000, 2000]
+    # A row no shared field reads is still reported.
+    text = page_text({"이름": "Crucial T700", "제조사": "Crucial", "용량": "많음"})
+    back = read(PageSnapshot("Crucial T700", True, 4, "t", text, "u"), {"category": "ssd"})
+    assert {u["field"] for u in back["unresolved_fields"]} == {"capacity", "capacity_gb"}
+
+
+def test_the_projection_holds_the_family_facts_the_infobox_shows():
+    record = family()
+    # A scalar left beside the SKUs is not kept as the family's capacity.
+    record["fields"]["capacity"] = {"value": 2000.0, "unit": "GB", "source_ids": ["s1"]}
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    fields = load_projection(result["infobox_fields"][PARAMETER])["fields"]
+    assert "capacity" not in fields
+    assert fields["capacity_gb"]["items"] == [1000, 2000, 4000]
+    assert fields["endurance_tbw"]["items"] == [600, 1200, 2400]
+    assert fields["read_speeds"]["items"] == [11700, 12400]
+    assert fields["write_speeds"]["items"] == [9500, 11800]
+    assert fields["heatsink"]["value"] is False
+
+
+def test_a_field_heatsink_is_dropped_when_the_skus_disagree():
+    record = family((False, True, True))
+    record["fields"]["heatsink"] = {"value": True, "source_ids": ["s1"]}
+    result = normalize_record(record)
+    assert result["ok"], result["errors"]
+    assert "방열판 여부" not in result["infobox_fields"]
+    assert "heatsink" not in load_projection(result["infobox_fields"][PARAMETER])["fields"]
+
+
+def test_a_spec_some_sku_leaves_out_is_neither_shown_nor_counted():
+    record = family()
+    for sku in record["skus"][1:]:
+        del sku["endurance_tbw"]
+    box = normalize_record(record)["infobox_fields"]
+    assert "내구성" not in box
+    assert "내구성" in coverage(record)["recommended"] + coverage(record)["core"]
+
+
+def test_a_price_without_its_currency_region_and_date_is_not_stated():
+    record = family()
+    for sku in record["skus"]:
+        del sku["price_currency"]
+    gaps = coverage(record)
+    assert "출시가격" in gaps["core"] + gaps["recommended"]
+
+
+def test_a_cited_single_capacity_stays_a_quantity():
+    text = page_text(
+        {"이름": "X", "제조사": "Y", "용량": "2000 GB<ref>https://example.com/a/b</ref>"}
+    )
+    fields = read(PageSnapshot("X", True, 5, "t", text, "u"), {"category": "ssd"})["record"][
+        "fields"
+    ]
+    assert "capacity_gb" not in fields
+
+
+def test_the_sku_row_format_check_keeps_its_escapes():
+    from app.products.format_contract import canonical_param
+    from app.products.memory import sku_param
+
+    written = sku_param([{"sku": "A|B{{x}}<t>", "capacity_gb": 1000}])
+    assert canonical_param("ssd", SKU_PARAM, written) == written
+    assert "|" not in written and "{{" not in written and "<" not in written
+
+
+def test_a_thousands_separator_in_a_speed_is_a_format_problem_not_a_crash():
+    import pytest
+
+    from app.products.format_contract import canonical_param
+    from app.products.values import ValueProblem
+
+    with pytest.raises(ValueProblem):
+        canonical_param("ssd", "읽기/쓰기 속도", "읽기 7,450 MB/s / 쓰기 6,900 MB/s")

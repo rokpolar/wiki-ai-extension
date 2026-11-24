@@ -435,7 +435,9 @@ def canonical_text(spec: dict, text: str) -> str:
     return shown
 
 
-_SPEED_SET = rf"{_NUMBER}(?:\s*/\s*{_NUMBER})*"
+# Plain numbers only: a thousands separator (7,450) is not a written speed, as before.
+_SPEED_NUMBER = r"(?:\d+(?:\.\d+)?|\.\d+)"
+_SPEED_SET = rf"{_SPEED_NUMBER}(?:\s*/\s*{_SPEED_NUMBER})*"
 
 
 def ssd_speed_sets(text: str) -> tuple[list, list] | None:

@@ -629,8 +629,15 @@ CATEGORIES: dict[str, dict] = {
             "dram": {"kind": "bool", "param": "DRAM 여부", "major": True},
             "read_speed": filter_only("읽기 속도", quantity("MB/s")),
             "write_speed": filter_only("쓰기 속도", quantity("MB/s")),
-            "read_speeds": filter_only("읽기 속도 목록", number_set("MB/s", None)),
-            "write_speeds": filter_only("쓰기 속도 목록", number_set("MB/s", None)),
+            # A family's speeds share the filter's one speed field with a single value.
+            "read_speeds": {
+                **filter_only("읽기 속도", number_set("MB/s", None)),
+                "projection_param": "@read_speed",
+            },
+            "write_speeds": {
+                **filter_only("쓰기 속도", number_set("MB/s", None)),
+                "projection_param": "@write_speed",
+            },
             "heatsink": {"kind": "bool", "param": "방열판 여부", "major": True},
             "endurance": quantity("TBW", "내구성"),
             "endurance_tbw": number_set("TBW", "내구성"),

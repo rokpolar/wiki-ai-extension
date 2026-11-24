@@ -13,6 +13,7 @@ import mwparserfromhell
 from mwparserfromhell.nodes import Text
 
 from app.products.infobox import configuration_params, template_params
+from app.products.memory import sku_param
 from app.products.schema import CATEGORIES
 from app.products.values import (
     AMBIGUOUS_LIST_COMMA,
@@ -141,7 +142,8 @@ def _sku_json(raw: str) -> str:
         not isinstance(item, dict) or "sku" not in item for item in value
     ):
         raise ValueProblem("SKU마다 sku와 그 조합의 용량·속도·타이밍을 함께 적으세요.")
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    # Written as the generator writes it, with template delimiters and HTML escaped.
+    return sku_param(value)
 
 
 _COMPOSITES = {

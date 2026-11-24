@@ -776,14 +776,14 @@
         "read_speeds": {
           "kind": "number_set",
           "unit": "MB/s",
-          "param": "@read_speeds",
-          "label": "읽기 속도 목록"
+          "param": "@read_speed",
+          "label": "읽기 속도"
         },
         "write_speeds": {
           "kind": "number_set",
           "unit": "MB/s",
-          "param": "@write_speeds",
-          "label": "쓰기 속도 목록"
+          "param": "@write_speed",
+          "label": "쓰기 속도"
         },
         "heatsink": {
           "kind": "bool",

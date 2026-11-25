@@ -60,6 +60,13 @@ def _value(text, spec):
                 "value": int(m[1]) if "." not in m[1] else float(m[1]),
                 **({"unit": unit} if unit else {}),
             }
+        if kind == "quantity" and spec.get("larger_unit"):
+            # Shown in the larger unit (18 TB): read as the parser reads it.
+            try:
+                canonical_text(spec, text)
+                return parse(spec, text)
+            except (ValueProblem, ValueError, TypeError, KeyError):
+                return None
     if kind == "bool" and text in {"예", "아니요"}:
         return {"value": text == "예"}
     if kind == "enum":

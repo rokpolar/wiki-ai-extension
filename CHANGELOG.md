@@ -2,6 +2,13 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — 4X4 boards and HDD capacity in TB
+
+- **MoDT 4X4:** MoDT 사이즈 accepts `4X4` (key `4x4`), the 10.4 × 10.2 cm board ASRock Industrial's 4X4 series uses. Motherboard keeps its own list without it. Intel NUC boards (UCFF, 4 × 4 in) are a different size and are not 4X4.
+- **HDD capacity in TB:** an HDD's 용량 may be written in TB (`24 TB`, `1.5 TB`). It is stored in GB as before (1 TB = 1000 GB exactly, as drive makers define it) and shown in TB from 1000 GB. Other capacities still refuse a unit conversion. Existing HDD rows such as `18000 GB` read as before and are rewritten to `18 TB` on their next save.
+- **Contract:** the projection contract's MoDT form_factor gains the 4X4 label (pinned sha256 updated; the filter's copy changes with it).
+- **Versions:** PRODUCT_SCHEMA_VERSION `2026-11-25.1`, SERVER_VERSION 0.35.0.
+
 ## Unreleased — SSD family facts reach the saved page
 
 - **Fix:** a saved SSD family page now stores its family facts (`capacity_gb`, `read_speeds`, `write_speeds`, `endurance_tbw`, and the heatsink when every SKU agrees) in `정규화 사양`. In 0.34.0 the document pipeline projected the normalized record, which did not carry the SKU summary, so the filter found no family values. Crucial T700 (revision 1350) was saved without them.

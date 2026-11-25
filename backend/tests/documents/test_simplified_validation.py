@@ -72,7 +72,7 @@ def test_all_categories_complete_without_sff_or_review_notes(monkeypatch, catego
             }
         ],
     )
-    assert result["ready"], result
+    assert result["ready"], (result.get("errors"), result.get("questions"))
     assert "eligibility" not in result
 
 

@@ -4,6 +4,7 @@ of the page would read differently is an issue, never a guess.
 """
 
 import re
+from decimal import Decimal
 from typing import Any
 
 import mwparserfromhell
@@ -171,9 +172,12 @@ def parse_fact(text, spec):
     result: dict[str, Any] = {}
     if kind in {"quantity", "integer"}:
         m = re.fullmatch(rf"({NUMBER})\s*{re.escape(spec.get('unit', ''))}", text)
-        if not m:
+        larger = spec.get("larger_unit") if kind == "quantity" else None
+        big = larger and re.fullmatch(rf"({NUMBER})\s*{re.escape(larger[0])}", text, re.IGNORECASE)
+        if not m and not big:
             raise ValueError("값과 정확한 단위를 써 주세요.")
-        value = float(m[1])
+        # A larger unit is an exact, maker-defined scale (1 TB = 1000 GB).
+        value = float(Decimal(big[1]) * Decimal(larger[1])) if big else float(m[1])
         if kind == "integer" and not value.is_integer():
             raise ValueError("정수가 필요합니다.")
         result = {"value": int(value) if value.is_integer() else value}

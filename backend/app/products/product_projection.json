@@ -229,7 +229,8 @@
             "mini_dtx": "Mini-DTX",
             "micro_atx": "Micro-ATX",
             "atx": "ATX",
-            "thin_mini_itx": "Thin Mini-ITX"
+            "thin_mini_itx": "Thin Mini-ITX",
+            "4x4": "4X4"
           },
           "param": "사이즈"
         },

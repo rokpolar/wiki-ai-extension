@@ -30,7 +30,7 @@ def test_hdd_has_independent_schema_and_infobox():
     result = normalize_record(record)
     assert result["ok"], result["errors"]
     assert category_for_template("HDD") == "hdd"
-    assert result["infobox_fields"]["용량"] == "20000 GB"
+    assert result["infobox_fields"]["용량"] == "20 TB"
     assert result["infobox_fields"]["회전 속도"] == "7200 RPM"
     assert result["infobox_fields"]["기록 방식"] == "CMR"
     assert "DRAM 여부" not in template_params("hdd")

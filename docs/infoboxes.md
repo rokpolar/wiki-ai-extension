@@ -100,6 +100,8 @@ The wiki templates need a `버전` parameter (TemplateData and header) before a 
 
 A Mobile on Desktop board: a desktop-style board with a soldered laptop processor. Socketed boards use Motherboard.
 
+사이즈 accepts the board sizes Motherboard does plus 4X4 (10.4 × 10.2 cm, ASRock Industrial's 4X4 series). Intel NUC boards (UCFF) are not 4X4.
+
 | Parameter | Type | Unit |
 |---|---|---|
 | 프로세서 | text |  |
@@ -279,7 +281,7 @@ An SSD sold in several capacities keeps one SKU per capacity (and heatsink optio
 
 | Parameter | Type | Unit |
 |---|---|---|
-| 용량 | quantity | GB |
+| 용량 | quantity (shown in TB from 1000 GB; 1 TB = 1000 GB) | GB |
 | 폼팩터 | text |  |
 | 인터페이스 | text |  |
 | 회전 속도 | integer | RPM |

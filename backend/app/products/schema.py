@@ -67,6 +67,15 @@ BOARD_FORM_FACTOR = enumeration(
     },
 )
 
+# A MoDT board's form factor: the board sizes, plus the compact 4X4 boards (10.4 × 10.2 cm)
+# that only ever carry a soldered laptop processor. Intel NUC boards (UCFF, 4 × 4 in) are a
+# different size and are not 4X4.
+MODT_FORM_FACTOR = enumeration(
+    (*BOARD_FORM_FACTOR["choices"], "4x4"),
+    "사이즈",
+    labels={**BOARD_FORM_FACTOR["labels"], "4x4": "4X4"},
+)
+
 # How a power supply form is shown wherever it appears: a PSU's own 폼팩터 and the forms a
 # case takes. Stored values stay the keys.
 PSU_FORM_LABELS = {
@@ -279,7 +288,7 @@ CATEGORIES: dict[str, dict] = {
             "memory_type": enumeration(("DDR4", "DDR5", "LPDDR5", "LPDDR5X"), "DDR 버전"),
             "memory_slots": integer("슬롯", "메모리 슬롯"),
             "memory_max_capacity": quantity("GB", "최대 메모리 용량"),
-            "form_factor": BOARD_FORM_FACTOR,
+            "form_factor": MODT_FORM_FACTOR,
             "dimensions": {
                 "kind": "dimensions",
                 "axes": ("W", "D"),
@@ -669,7 +678,8 @@ CATEGORIES: dict[str, dict] = {
             "문서 상태",
         ),
         "fields": {
-            "capacity": quantity("GB", "용량"),
+            # Drives are sold in TB: 1 TB = 1000 GB, exactly, as their makers define it.
+            "capacity": {**quantity("GB", "용량"), "larger_unit": ("TB", 1000)},
             "form_factor": text("폼팩터", major=True),
             "interface": text("인터페이스", major=True),
             "rotation_speed": integer("RPM", "회전 속도"),

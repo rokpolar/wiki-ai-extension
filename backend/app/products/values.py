@@ -97,6 +97,19 @@ def render_date(value: str) -> str:
     return out
 
 
+def _shown_in_larger(value, factor) -> bool:
+    """A value of at least one larger unit that it divides into in at most three decimals
+    (1500 GB is 1.5 TB; 1234.5 GB stays GB).
+    """
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        return False
+    if not number.is_finite() or number < factor:
+        return False
+    return (number / Decimal(factor)).as_tuple().exponent >= -3
+
+
 def render(spec: dict, value) -> str | None:
     """Render an infobox value from its schema field; return None for unknown."""
     if value is None:
@@ -112,6 +125,11 @@ def render(spec: dict, value) -> str | None:
         unit = value.get("unit") or spec.get("unit") or ""
         if spec.get("unit") and unit != spec["unit"]:
             raise ValueProblem(f"단위가 {spec['unit']}이어야 합니다: {unit}")
+        larger = spec.get("larger_unit")
+        if larger and unit == spec.get("unit") and _shown_in_larger(value["value"], larger[1]):
+            # 18000 GB is shown as 18 TB; the stored value stays GB.
+            shown = Decimal(str(value["value"])) / Decimal(larger[1])
+            return f"{number_text(shown)} {larger[0]}" + _suffix(value)
         return f"{number_text(value['value'])} {unit}".strip() + _suffix(value)
     if kind == "number_set":
         items = value["items"]
@@ -299,6 +317,11 @@ def parse(spec: dict, text: str) -> dict:
             raise ValueProblem(f"값과 단위를 확인하세요: {raw!r}")
         number, given = match.group(1).replace(",", ""), match.group(2) or ""
         given = _UNIT_ALIAS.get(given.casefold(), given)
+        larger = spec.get("larger_unit") if kind == "quantity" else None
+        if larger and given.casefold() == larger[0].casefold():
+            # An exact, maker-defined scale (1 TB = 1000 GB), never an estimate.
+            scaled = Decimal(number) * Decimal(larger[1])
+            number, given = format(scaled.normalize(), "f"), unit
         if unit and given and given != unit:
             raise ValueProblem(f"단위를 변환하지 않습니다: {given} -> {unit}")
         if unit and not given:

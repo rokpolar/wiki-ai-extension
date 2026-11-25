@@ -191,6 +191,11 @@ def templatedata_proposal(category: str) -> dict:
             "description": "선택 항목. SKU별 capacity_gb(키트 전체 GB), speed_mts(MT/s 숫자 배열), timings, voltage_v를 함께 저장하는 JSON 배열. 독립된 목록의 순서로 조합을 추측하지 않습니다.",
             "example": '[{"sku":"MODEL-16-6000","capacity_gb":16,"speed_mts":[6000],"timings":"CL30"},{"sku":"MODEL-32-5600","capacity_gb":32,"speed_mts":[5600],"timings":"CL36"}]',
         }
+    if category == "hdd":
+        params["용량"].update(
+            description="출처의 용량을 그대로 적습니다. 1000 GB 이상은 TB로 표시되며(1 TB = 1000 GB), 저장 값은 GB입니다.",
+            example="24 TB",
+        )
     if category == "ssd":
         params["용량"].update(
             type="line",

@@ -134,6 +134,12 @@
     ],
     [
       "index",
+      "sqlite_autoindex_document_validations_1",
+      "document_validations",
+      null
+    ],
+    [
+      "index",
       "sqlite_autoindex_draft_approvals_1",
       "draft_approvals",
       null
@@ -395,6 +401,12 @@
       "document_submissions",
       "document_submissions",
       "CREATE TABLE document_submissions (\n            submission_id TEXT PRIMARY KEY, preparation_id TEXT NOT NULL, request_key TEXT NOT NULL,\n            fingerprint TEXT NOT NULL, payload_json TEXT NOT NULL, state TEXT NOT NULL,\n            attempt_json TEXT, result_json TEXT, updated_at REAL NOT NULL,\n            UNIQUE(preparation_id,request_key)\n        )"
+    ],
+    [
+      "table",
+      "document_validations",
+      "document_validations",
+      "CREATE TABLE document_validations (\n            preparation_id TEXT PRIMARY KEY, summary_json TEXT NOT NULL, updated_at REAL NOT NULL\n        )"
     ],
     [
       "table",

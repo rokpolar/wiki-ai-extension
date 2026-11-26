@@ -2,6 +2,19 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — compact document responses and per-document run status
+
+- **`prepare_document(compact=true)`:** leaves out the editorial policy (`policy_version` stays) and the record JSON Schema. It keeps the category's `fields`, `configurations` and `infobox_research`, and says how to get the rest. For a case page the response drops from about 80,000 to about 6,000 characters.
+- **`get_product_schema(include_json_schema=false)`:** leaves out the JSON Schema the same way.
+- **`validate_document(compact=true)`:** leaves out the rendered preview HTML and the unified diff, and adds `diff_summary` with the changed line counts. Errors, questions, warnings, coverage, the render check, removed sections, hashes and the wikitext to submit are unchanged.
+- **`get_document_run`:** each document now has `last_validation` and `missing`, or null if it was never validated.
+  - `last_validation` is the latest validation's ready state, outcome, remaining error codes and fields, open question count, warning codes and check time.
+  - `missing` is the applicable core and recommended rows still empty then.
+  - The summary is kept in a new `document_validations` table, created at start-up. The stored preparation is not changed, and no article text is kept.
+- **Defaults unchanged:** without `compact`, every response is as before.
+- **Writer instructions:** use compact responses after the first document of a run.
+- **Versions:** SERVER_VERSION 0.37.0.
+
 ## Unreleased — category statistics and product page search
 
 - **`get_category_statistics(recent_days=7)`:** new read-only tool.

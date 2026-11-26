@@ -171,6 +171,9 @@ CREATE INDEX IF NOT EXISTS draft_account_owners
             wiki_id TEXT NOT NULL, title_key TEXT NOT NULL, subject_id TEXT NOT NULL,
             PRIMARY KEY(wiki_id,title_key)
         );
+        CREATE TABLE IF NOT EXISTS document_validations (
+            preparation_id TEXT PRIMARY KEY, summary_json TEXT NOT NULL, updated_at REAL NOT NULL
+        );
     """,
     ),
     "publication_history": (

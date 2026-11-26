@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import time
 import uuid
 from urllib.parse import urlsplit, urlunsplit
@@ -64,6 +65,21 @@ def normal_url(url: str | None) -> str:
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, parts.query, ""))
 
 
+# Query parameters that make a URL a capability (presigned, tokenized): never kept.
+_SECRET_PARAMS = re.compile(
+    r"(?:^|&)(?:x-amz-[^=]*|x-goog-[^=]*|signature|sig|token|access_token|auth|key|"
+    r"expires|policy|key-pair-id|se|sp|sv|sr)=",
+    re.IGNORECASE,
+)
+
+
+def _signed(url: str) -> bool:
+    try:
+        return bool(_SECRET_PARAMS.search(urlsplit(url).query))
+    except ValueError:
+        return True
+
+
 def _strings(value, out: list[str]) -> None:
     if isinstance(value, str):
         if value.strip():
@@ -95,6 +111,8 @@ def save(result: dict, method: str) -> str | None:
     """Store one fetch result and return its snapshot_id. A storage failure never fails the
     fetch: the caller then simply gets no snapshot_id."""
     try:
+        if _signed(result.get("requested_url") or result.get("source_url") or ""):
+            return None
         content = content_of(result) if result.get("success") else ""
         truncated = len(content) > MAX_CONTENT_CHARS or bool(
             result.get("truncated") or result.get("truncations")
@@ -168,18 +186,23 @@ def get(snapshot_id: str) -> dict | None:
 
 
 def latest_for(url: str) -> dict | None:
-    """The newest snapshot whose requested, final or canonical URL is this URL. A
-    successful read wins over a later failed one only if it is newer."""
+    """The newest successful snapshot fetched from this URL (requested or redirected to),
+    else the newest failed one. A canonical URL is never used: pages of different SKUs
+    often share one."""
     key = normal_url(url)
     if not key:
         return None
     with connect() as conn:
-        row = conn.execute(
-            f"SELECT {_COLUMNS} FROM source_snapshots WHERE requested_url=? OR final_url=? "
-            "OR canonical_url=? ORDER BY fetched_at DESC LIMIT 1",
-            (key, key, key),
-        ).fetchone()
-    return _row(row) if row else None
+        for success in (1, 0):
+            for column in ("requested_url", "final_url"):
+                row = conn.execute(
+                    f"SELECT snapshot_id FROM source_snapshots WHERE {column}=? AND success=? "
+                    "ORDER BY fetched_at DESC LIMIT 1",
+                    (key, success),
+                ).fetchone()
+                if row:
+                    return get(row[0])
+    return None
 
 
 def describe(snapshot: dict) -> dict:

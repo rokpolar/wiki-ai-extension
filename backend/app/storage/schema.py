@@ -383,8 +383,8 @@ CREATE TABLE IF NOT EXISTS source_snapshots (
  success INTEGER NOT NULL, error_type TEXT, content_hash TEXT, content TEXT NOT NULL,
  truncated INTEGER NOT NULL, stored_bytes INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS source_snapshot_requested ON source_snapshots(requested_url,fetched_at);
-CREATE INDEX IF NOT EXISTS source_snapshot_final ON source_snapshots(final_url,fetched_at);
+CREATE INDEX IF NOT EXISTS source_snapshot_requested_ok ON source_snapshots(requested_url,success,fetched_at);
+CREATE INDEX IF NOT EXISTS source_snapshot_final ON source_snapshots(final_url,success,fetched_at);
 CREATE INDEX IF NOT EXISTS source_snapshot_age ON source_snapshots(fetched_at)
 """,
     ),

@@ -26,7 +26,12 @@ from app.products import page_identity
 from app.products.applicability import coverage
 from app.products.dimensions import axis_problem
 from app.products.facts import PLACEHOLDER_LOCATORS
-from app.products.format_contract import lay_out, plain_markup, rewrite_normalizable
+from app.products.format_contract import (
+    canonical_param,
+    lay_out,
+    plain_markup,
+    rewrite_normalizable,
+)
 from app.products.infobox import (
     category_for_template,
     research_targets,
@@ -74,6 +79,7 @@ from app.products.rows import (
     target_ids,
 )
 from app.products.schema import CATEGORIES, SOURCE_KINDS
+from app.products.values import ValueProblem
 from app.products.wiki_record import read
 from app.wikitext.infobox import params_of
 
@@ -192,13 +198,28 @@ def _reach(source, boxes):
     return boxes
 
 
-def _verify_sources(evidence, boxes, identity, conflicts):
-    """Check each web source against the server's own read of it (app.documents.evidence)."""
-    shown = [
-        (plain(params_of(node).get("버전", "")), {k: plain(v) for k, v in params_of(node).items()})
+def _verify_sources(evidence, boxes, identity, conflicts, pins=None):
+    """Check each web source against the server's own read of it (app.documents.evidence).
+    Rows are compared as validate returns them, so submit's revalidation of that text
+    checks the same values."""
+    category = boxes[0][1] if boxes else None
+
+    def shown(key, value):
+        text = plain(value)
+        if not category:
+            return text
+        try:
+            return canonical_param(category, key, text)
+        except (ValueProblem, ValueError, TypeError, KeyError):
+            return text
+
+    displayed = [
+        (
+            plain(params_of(node).get("버전", "")),
+            {k: shown(k, v) for k, v in params_of(node).items()},
+        )
         for node, _ in boxes
     ]
-    category = boxes[0][1] if boxes else None
     dates = {
         spec["param"]
         for spec in (CATEGORIES[category]["fields"].values() if category else ())
@@ -207,9 +228,10 @@ def _verify_sources(evidence, boxes, identity, conflicts):
     return verify_evidence(
         evidence,
         model=str((identity or {}).get("model") or ""),
-        boxes=shown,
-        skip=dates,
+        boxes=displayed,
+        dates=dates,
         conflicts=conflicts,
+        pins=pins,
     )
 
 
@@ -1244,6 +1266,7 @@ def validate(
     owner="",
     title_decision="",
     edit_policy="preserve",
+    snapshot_pins=None,
 ):
     mainspace(snapshot, title)
     text = text or ""
@@ -1264,7 +1287,9 @@ def validate(
         sources or [], identity if is_product and identity else None, evidence_date
     )
     errors.extend(source_errors)
-    source_check = _verify_sources(evidence, boxes, identity if is_product else {}, conflicts)
+    source_check = _verify_sources(
+        evidence, boxes, identity if is_product else {}, conflicts, snapshot_pins
+    )
     if not is_product:
         _general_conflicts(conflicts, evidence, errors, questions)
     record = identity_resolution = baseline = None

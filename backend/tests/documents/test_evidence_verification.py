@@ -211,3 +211,184 @@ def test_a_validated_page_publishes_each_sources_level(read_page, monkeypatch):
     assert result["verification"]["sources"][0]["checks"]["rows"] == {"용량": True, "내구성": True}
     stored = load_projection(infobox_params(result["wikitext"], "SSD")[PARAMETER])
     assert stored["sources"][0]["verification"]["level"] == "server_verified"
+
+
+def test_submit_checks_the_same_read_as_validate_after_a_new_fetch(read_page):
+    cited = source()
+    first = verify([dict(cited)], model="T700", boxes=BOXES)
+    assert first["sources"][0]["snapshot_id"] == read_page
+    # The URL is fetched again and now reads differently.
+    snapshots.save({**PAGE, "tables": [], "text": "Page moved."}, "fetch_source_url")
+    assert verify([dict(cited)], model="T700", boxes=BOXES)["claims"] == "unverified"
+    pinned = verify([dict(cited)], model="T700", boxes=BOXES, pins={"spec": read_page})
+    assert pinned["sources"][0]["snapshot_id"] == read_page
+    assert pinned["claims"] == first["claims"] == "server_verified"
+
+
+M2_URL = "https://example.com/ssd-2tb"
+M2_PAGE = {
+    "success": True,
+    "requested_url": M2_URL,
+    "status": 200,
+    "text": "Example X9 M.2 NVMe SSD with PCIe 4.0 and USB 2.0 support, sold as a 4TB drive. "
+    "최대 읽기 속도 7,450MB/s. Boost clock 5200 MHz. Weight 1200 g. "
+    "Sequential read 12.4 GB/s. PCB Rev. A board.",
+}
+
+
+@pytest.fixture
+def m2_page():
+    return snapshots.save(dict(M2_PAGE), "fetch_source_url")
+
+
+def m2(evidence, targets, **extra):
+    return {
+        "source_id": "m2",
+        "kind": "official",
+        "url": M2_URL,
+        "evidence": evidence,
+        "targets": targets,
+        "applies_to": {"model": "X9"},
+        **extra,
+    }
+
+
+@pytest.mark.parametrize(
+    "evidence, row",
+    [
+        ("2 TB", "2000 GB"),  # a 2 that is only M.2 or USB 2.0 on the page
+        ("Example X9 M.2 NVMe SSD with PCIe 4.0", "4000 GB"),  # PCIe 4.0 is not 4 TB
+    ],
+)
+def test_a_bare_or_unrelated_number_never_verifies_a_measured_row(m2_page, evidence, row):
+    report = check_source(m2(evidence, ["infobox:용량"]), model="X9", boxes=[("", {"용량": row})])
+    assert report["level"] == "unverified", report
+
+
+@pytest.mark.parametrize(
+    "row, evidence",
+    [
+        ("4000GB", "Example X9 M.2 NVMe SSD sold as a 4TB drive"),
+        ("5.2 GHz", "Example X9 Boost clock 5200 MHz"),
+        ("1.2 kg", "Example X9 drive Weight 1200 g"),
+        ("12400 MB/s", "Example X9 Sequential read 12.4 GB/s"),
+    ],
+)
+def test_a_row_is_cited_in_another_unit_by_an_exact_scale(m2_page, row, evidence):
+    report = check_source(m2(evidence, ["infobox:x"]), model="X9", boxes=[("", {"x": row})])
+    assert report["checks"]["rows"] == {"x": True}, report
+
+
+def test_a_korean_quote_with_particles_reads_as_the_page(m2_page):
+    report = check_source(m2("Example X9 최대 읽기 속도는 7450MB/s", []), model="X9")
+    assert report["level"] == "server_verified", report
+
+
+def test_a_short_revision_label_needs_a_revision_word(m2_page):
+    named = check_source(
+        m2("Example X9 PCB Rev. A board", [], applies_to={"model": "X9", "hardware_revision": "A"}),
+        model="X9",
+    )
+    assert named["checks"]["revision_named"] is True
+    # "a" in "available" or the number 2 elsewhere never names revision A or 2.
+    for label in ("B", "2", "1.0"):
+        scoped = m2(
+            "Example X9 M.2 NVMe SSD", [], applies_to={"model": "X9", "hardware_revision": label}
+        )
+        assert "revision_not_in_source" in check_source(scoped, model="X9")["reasons"], label
+
+
+def test_revision_targets_find_their_box_and_unscoped_rows_check_every_box(read_page):
+    boxes = [("Rev. A", {"내구성": "600 TBW"}), ("Rev. B", {"내구성": "999 TBW"})]
+    scoped = check_source(source(targets=["infobox:내구성@A"]), model="T700", boxes=boxes)
+    assert scoped["checks"]["rows"] == {"내구성@Rev. A": True}
+    every = check_source(source(), model="T700", boxes=boxes)
+    assert every["checks"]["rows"] == {"내구성@Rev. A": True, "내구성@Rev. B": False}
+    assert "row_values_not_in_evidence" in every["reasons"]
+
+
+def test_a_date_row_is_checked(read_page):
+    snapshots.save(
+        {
+            **PAGE,
+            "requested_url": URL + "-launch",
+            "text": "Crucial T700 launched May 30, 2023 worldwide.",
+        },
+        "fetch_source_url",
+    )
+    launch = dict(url=URL + "-launch", targets=["infobox:출시일"])
+    ok = check_source(
+        source(evidence="Crucial T700 launched May 30, 2023", **launch),
+        model="T700",
+        boxes=BOXES,
+        dates={"출시일"},
+    )
+    assert ok["checks"]["rows"] == {"출시일": True}, ok
+    wrong = check_source(
+        source(evidence="Crucial T700 launched worldwide", **launch),
+        model="T700",
+        boxes=BOXES,
+        dates={"출시일"},
+    )
+    assert wrong["checks"]["rows"] == {"출시일": False}
+
+
+def test_a_shared_canonical_never_picks_another_pages_snapshot():
+    first = snapshots.save(
+        {
+            **PAGE,
+            "requested_url": "https://example.com/sku-2tb",
+            "canonical_url": "https://example.com/family",
+        },
+        "fetch_source_url",
+    )
+    snapshots.save(
+        {
+            **PAGE,
+            "requested_url": "https://example.com/sku-4tb",
+            "canonical_url": "https://example.com/family",
+        },
+        "fetch_source_url",
+    )
+    assert snapshots.latest_for("https://example.com/sku-2tb")["snapshot_id"] == first
+    assert snapshots.latest_for("https://example.com/family") is None
+
+
+def test_a_successful_read_wins_over_a_later_failed_one(read_page):
+    snapshots.save(
+        {"success": False, "requested_url": URL, "status": 200, "error_type": "timeout"},
+        "fetch_source_url",
+    )
+    assert snapshots.latest_for(URL)["snapshot_id"] == read_page
+
+
+def test_a_signed_url_is_never_kept():
+    signed = {
+        **PAGE,
+        "requested_url": "https://cdn.example.com/a.html?X-Amz-Signature=abc&X-Amz-Expires=60",
+    }
+    assert snapshots.save(signed, "fetch_source_url") is None
+
+
+def test_a_real_page_that_loads_a_protection_script_is_not_a_challenge():
+    from app.sources.errors import challenge_failure
+
+    page = (
+        '<html><head><script src="/_Incapsula_Resource?x=1"></script></head><body>'
+        + "Spec table. " * 60
+        + "</body></html>"
+    )
+    assert challenge_failure(URL, 200, page) is None
+
+
+def test_a_row_without_numbers_is_listed_not_failed(read_page):
+    report = check_source(
+        source(
+            evidence="Endurance (TBW) 600TB / 1,200TB / 2,400TB and LPDDR4 DRAM",
+            targets=["infobox:내구성", "infobox:DRAM 여부"],
+        ),
+        model="T700",
+        boxes=[("", {"내구성": "600 / 1200 / 2400 TBW", "DRAM 여부": "예"})],
+    )
+    assert report["checks"]["rows"] == {"내구성": True}
+    assert report["checks"]["rows_not_compared"] == ["DRAM 여부"]

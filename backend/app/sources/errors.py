@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import requests
 
 from app.integrations.http import FetchError
@@ -84,6 +86,16 @@ def challenge_failure(url: str, status: int, html: str) -> dict | None:
     the page would report an empty source as read."""
     head = (html or "")[:20000]
     if not any(marker in head for marker in _CHALLENGE):
+        return None
+    # A real page that merely loads such a script still has its own text.
+    visible = re.sub(
+        r"\s+",
+        " ",
+        re.sub(
+            r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", html or "", flags=re.S | re.I
+        ),
+    )
+    if len(visible.strip()) > 400:
         return None
     return _failure(
         url,

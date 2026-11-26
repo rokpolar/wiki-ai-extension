@@ -100,13 +100,13 @@
       "index",
       "source_snapshot_final",
       "source_snapshots",
-      "CREATE INDEX source_snapshot_final ON source_snapshots(final_url,fetched_at)"
+      "CREATE INDEX source_snapshot_final ON source_snapshots(final_url,success,fetched_at)"
     ],
     [
       "index",
-      "source_snapshot_requested",
+      "source_snapshot_requested_ok",
       "source_snapshots",
-      "CREATE INDEX source_snapshot_requested ON source_snapshots(requested_url,fetched_at)"
+      "CREATE INDEX source_snapshot_requested_ok ON source_snapshots(requested_url,success,fetched_at)"
     ],
     [
       "index",

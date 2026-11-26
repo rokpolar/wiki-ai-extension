@@ -79,4 +79,10 @@ def validation_summary(result: dict, checked_at: str) -> dict:
         "warnings": sorted({w.get("code") for w in result.get("warnings") or [] if w.get("code")}),
         "coverage": deepcopy(result.get("coverage") or {}),
         "source_levels": deepcopy((result.get("verification") or {}).get("levels") or {}),
+        # The snapshot each source was checked against, so submit checks the same read.
+        "snapshots": {
+            r["source_id"]: r["snapshot_id"]
+            for r in (result.get("verification") or {}).get("sources") or []
+            if r.get("source_id") and r.get("snapshot_id")
+        },
     }

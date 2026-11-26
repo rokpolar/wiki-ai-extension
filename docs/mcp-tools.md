@@ -16,6 +16,10 @@
 
 `validate_document`는 제품 인포박스의 칸 순서, `|이름=값` 한 줄 형식, 빈 칸 제거를 직접 정합니다. 반환된 `wikitext`를 그대로 `candidate_hash`와 함께 `submit_document`에 넘깁니다. 결과의 `coverage`는 아직 비어 있는 적용 가능한 핵심(`core`)·권장(`recommended`) 칸을 칸 이름으로 알려 줍니다. 게시 후 감사가 보고할 칸과 같으며, 제출을 막지 않습니다. 제품에 해당할 수 없는 칸(공랭 쿨러의 라디에이터, SATA SSD의 프로토콜 등)은 목록에 나오지 않습니다. `user_provided`가 아닌 출처에는 실제로 읽은 표·절·문단을 `locator`로 적어야 하며, 비었거나 `본문 근거`이면 `source_locator_required`가 됩니다.
 
+`get_category_statistics(recent_days=7)`은 카테고리마다 제품 문서 수, 최근 `recent_days`일(1~90) 동안 새로 만든 문서와 수정한 문서 수, 마지막 생성·수정 시각을 돌려줍니다. 제품 문서는 그 카테고리 인포박스 틀을 쓰는 본 이름공간 문서이며 넘겨주기와 후기 하위 문서는 빼고 셉니다. 문서 본문은 읽지 않고 틀 사용 목록과 문서 생성 기록만 읽으며, 결과는 최대 5분 동안 재사용합니다(`as_of`). 생성 기록에 없는 문서(가져오기·이동)는 `created_at_unknown`으로 따로 셉니다.
+
+`search_wiki_pages`에 `query`와 `limit`만 주면 예전처럼 모든 문서 제목을 검색합니다. `category`, `manufacturer`, `created_from`/`created_to`, `updated_from`/`updated_to`, `sort`(`title`·`created_at`·`updated_at`), `descending`, `cursor` 중 하나라도 주면 제품 문서만 찾고 `results`(제목·카테고리·`created_at` 최초 생성·`updated_at` 마지막 수정), `total`, `next_cursor`, `complete`를 함께 돌려줍니다. 제조사는 제목 앞부분(`<제조사> <모델>`)과 대소문자·공백을 무시하고 맞춥니다. 날짜는 `YYYY-MM-DD`(끝 날짜는 그날 전체 포함) 또는 ISO 8601 UTC 시각입니다. 다음 쪽은 같은 조건에 `next_cursor`를 그대로 넘기며, 조건이 다른 cursor는 `invalid_cursor`입니다. 생성 시각을 모르는 문서는 생성일 조건에 맞지 않고 생성일 정렬에서 맨 뒤에 옵니다.
+
 `prepare_document`는 정책과 제품 스키마를 함께 반환합니다. 작성 중에는 이를 사용하고, 독립적인 검토나 조회에만 `get_editorial_policy`와 `get_product_schema`를 호출합니다.
 
 `submit_review`는 사용자가 준 후기 본문·첨부 사진·출처 URL로 `제품/후기/<연결 계정>` 문서를 새로 만듭니다(같은 사람이 다시 쓰면 `<계정> 2`). 작성자는 연결 계정으로 고정되고 그 계정으로 저장됩니다. 사용자가 올려 달라고 하면 한 번에 저장하며(`dry_run=false`가 기본값), 미리보기는 사용자가 원할 때만 `dry_run=true`로 봅니다. 본문은 사용자가 쓴 글을 그대로 두고 제목 문단을 덧붙이지 않습니다. 사진은 없어도 되며, 첫 사진은 대표 사진이 되고 두 번째부터 `== 사진 ==` 갤러리에 들어갑니다. 저장 후 AI는 후기 문서를 고치거나 옮기지 않습니다. `delete_wiki_page`는 연결한 계정이 처음 만든 후기만 지울 수 있고(위키 삭제 권한 필요), 후기의 미리 확인(dry run)은 그 문서의 사진을 `files`로 보여 줍니다. 연결 계정이 올렸고 다른 문서에서 쓰지 않는 사진만 함께 지울 수 있으며, 사용자에게 물어 동의한 사진의 `file_page_id`를 `delete_file_ids`로 넘기면 그 사진만 문서 다음에 지웁니다. 거절은 `ok=false`, `error_code`, `message`로 돌려줍니다. 출처 URL은 `== 출처 ==` 문단에 남고 출처에 대한 책임은 사용자에게 있습니다. 출처 페이지의 이미지는 올리지 않고 첨부 사진만 올립니다. 제품 문서에 `{{후기 목록}}`이 없으면 끝에 `== 후기 ==` 문단을 붙입니다.

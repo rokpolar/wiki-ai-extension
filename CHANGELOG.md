@@ -2,6 +2,20 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — category statistics and product page search
+
+- **`get_category_statistics(recent_days=7)`:** new read-only tool.
+  - **Per category:** total product pages, how many were created and edited in the last `recent_days` (1 to 90), and the latest creation and edit times. Pages the creation log lacks (imported or moved) are counted apart as `created_at_unknown`.
+  - **No page text:** it reads only template transclusions and the page-creation log, and reuses the result for five minutes. A client no longer has to audit every category to choose one.
+- **`search_wiki_pages` filters:** new `category`, `manufacturer`, created and updated date ranges, `sort` (title, created_at, updated_at), `descending` and `cursor`.
+  - **Product pages only:** with any of these, the search covers only product pages (no redirects or review subpages).
+  - **Response:** `results` (category, first creation, last edit), `total`, `next_cursor` and `complete`, as well as `pages`.
+  - **Manufacturer:** matches the start of the title, ignoring case and spacing.
+  - **Cursor:** a cursor from other filters is refused.
+  - **Unchanged:** a call with only `query` and `limit` searches every title as before and returns the same response.
+- **Writer instructions:** point to the statistics tool for choosing a category.
+- **Versions:** SERVER_VERSION 0.36.0.
+
 ## Unreleased — 4X4 boards and HDD capacity in TB
 
 - **MoDT 4X4:** MoDT 사이즈 accepts `4X4` (key `4x4`), the 10.4 × 10.2 cm board ASRock Industrial's 4X4 series uses. Motherboard keeps its own list without it. Intel NUC boards (UCFF, 4 × 4 in) are a different size and are not 4X4.

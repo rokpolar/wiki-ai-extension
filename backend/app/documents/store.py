@@ -128,6 +128,29 @@ def _update_preparation(principal, preparation_id, change):
     return payload
 
 
+def record_validation(principal, preparation_id, summary):
+    """Keep the latest validation's summary (never its text) for the run report, apart from
+    the preparation, which stays as it was stored."""
+    with db.connect() as conn:
+        with transaction(conn):
+            _owned_payload(conn, principal, preparation_id)
+            conn.execute(
+                "INSERT INTO document_validations(preparation_id,summary_json,updated_at) "
+                "VALUES (?,?,?) ON CONFLICT(preparation_id) DO UPDATE SET "
+                "summary_json=excluded.summary_json, updated_at=excluded.updated_at",
+                (preparation_id, json.dumps(summary), time.time()),
+            )
+
+
+def latest_validation(preparation_id):
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT summary_json FROM document_validations WHERE preparation_id=?",
+            (preparation_id,),
+        ).fetchone()
+    return json.loads(row["summary_json"]) if row else None
+
+
 def record_questions(principal, preparation_id, questions, candidate_hash, base_revision_id):
     """Keep raised questions on the preparation. Text, drafts and locks are not stored.
 

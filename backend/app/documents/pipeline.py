@@ -18,12 +18,13 @@ from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.hashing import content_hash
-from app.core.timeutil import utc_date
+from app.core.timeutil import utc_date, utc_iso
 from app.core.titles import same_title, title_key
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
 from app.dataset.photo_outcomes import record_published_result
 from app.documents import candidates
 from app.documents import store as ledger
+from app.documents.compact import validation_summary
 from app.drafts import management as draft_management
 from app.drafts import publish as publication
 from app.drafts import service as drafts
@@ -286,6 +287,8 @@ def validate(
     if render_preview:
         result["preview"] = preview(title, result["wikitext"], cookies, snapshot.revision_id)
         _attach_render_check(result)
+    if prepared:
+        ledger.record_validation(principal, preparation_id, validation_summary(result, utc_iso()))
     return result
 
 
@@ -336,12 +339,17 @@ def run_status(principal, run_key):
             for entry in (payload.get("question_state") or {}).values()
             if entry["status"] != "resolved"
         ]
+        checked = ledger.latest_validation(payload["preparation_id"]) or {}
         newest[title_key(payload["page_title"])] = dict(
             page_title=payload["page_title"],
             preparation_id=payload["preparation_id"],
             status=_document_status(latest["state"] if latest else "", questions),
             revision_id=result.get("revision_id"),
             url=result.get("url"),
+            # The latest validation of this document, if any: ready, the errors left, and the
+            # applicable rows still empty. None means it was never validated in this run.
+            last_validation=checked or None,
+            missing=checked.get("coverage") if checked else None,
             questions=[
                 {k: entry.get(k) for k in ("issue_id", "code", "question", "status")}
                 for entry in questions

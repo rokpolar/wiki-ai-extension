@@ -19,7 +19,7 @@ def register_tools(mcp):
         return policy_document()
 
     @mcp.tool(title="SFFWiki product schema", annotations=context.READ_ONLY)
-    def get_product_schema(category: str = "") -> dict:
+    def get_product_schema(category: str = "", include_json_schema: bool = True) -> dict:
         """Return the structured product schema (fields, units, value states, infobox params).
 
         The product identity fields are top-level fields in a Product Record; there is no
@@ -37,6 +37,12 @@ def register_tools(mcp):
         fan, psu, gpu, cpu, ram, ssd, hdd, accessory, laptop, minipc, monitor, tablet_pc.
         Official specification conflicts go in source_conflicts and block publication. unknown, not_applicable,
         false, and 0 are different values. Dates keep their precision (YYYY or YYYY-MM).
+        Give one category to get only that category. include_json_schema=false leaves out each
+        category's record JSON Schema (the largest part), which writing a page does not need.
         """
         context._session()
-        return schema_document(category.strip() or None)
+        document = schema_document(category.strip() or None)
+        if not include_json_schema:
+            for spec in document.get("categories", {}).values():
+                spec.pop("json_schema", None)
+        return document

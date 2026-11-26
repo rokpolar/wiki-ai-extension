@@ -10,6 +10,7 @@ from app.core.async_io import run_sync
 from app.core.errors import ApiError, AppError, error_result
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
 from app.documents import pipeline
+from app.documents.compact import compact_preparation, compact_validation
 from app.integrations.mediawiki.errors import WikiApiError
 from app.mcp_server import context
 from app.mcp_server.auth.provider import WRITE_SCOPE
@@ -78,6 +79,7 @@ def register_tools(mcp):
         product: dict | None = None,
         capability_probe: bool = False,
         edit_policy: Literal["preserve", "replace"] = "preserve",
+        compact: bool = False,
     ) -> dict:
         """Start Web article writing in main namespace (0), without creating a Draft or Work item.
 
@@ -97,25 +99,27 @@ def register_tools(mcp):
         edit_policy=preserve (default) keeps existing section headings, references, categories and files.
         Use edit_policy=replace ONLY when the user asked to delete parts of the article or rewrite it;
         validate_document then lists the removed sections so you can tell the user what goes away.
+        compact=true leaves out the editorial policy (policy_version stays) and the record JSON
+        Schema, keeping the category's fields and infobox_research; use it after the first
+        document of a run. Call get_editorial_policy if policy_version changes.
         """
         try:
             session = context._session(WRITE_SCOPE)
             principal = context._draft_principal(session)
             if capability_probe:
                 return probe(mcp, principal, "prepare_document", publication_intent)
-            return pipeline.with_pending_questions(
+            prepared = pipeline.prepare(
                 principal,
-                pipeline.prepare(
-                    principal,
-                    session.wiki_cookies,
-                    page_title,
-                    run_key,
-                    publication_intent,
-                    product=product,
-                    edit_policy=edit_policy,
-                ),
+                session.wiki_cookies,
+                page_title,
                 run_key,
+                publication_intent,
+                product=product,
+                edit_policy=edit_policy,
             )
+            if compact and prepared.get("prepared"):
+                prepared = compact_preparation(prepared)
+            return pipeline.with_pending_questions(principal, prepared, run_key)
         except ERRORS as exc:
             return failure(exc)
 
@@ -171,6 +175,7 @@ def register_tools(mcp):
         use_elicitation: bool = False,
         capability_probe: bool = False,
         mode: Literal["publish", "draft"] = "publish",
+        compact: bool = False,
         ctx: context.Context | None = None,
     ) -> dict:
         """Render/compare and validate the candidate WITHOUT saving its text, Record, Draft or Work state.
@@ -209,6 +214,10 @@ def register_tools(mcp):
         use_elicitation is optional for content questions, only used with declared form/backchannel support;
         unsupported/timeout falls back to conversation. Decline/cancel is not success or publication.
         Missing photos/optional specs/style warnings do not require approval or block the document.
+        compact=true leaves out the rendered preview HTML and the unified diff (diff_summary counts
+        the changed lines); errors, questions, warnings, coverage, render_check, removed_sections,
+        the hashes and the wikitext to submit stay. The latest validation's summary is kept on the
+        preparation for get_document_run.
         """
         try:
             session = await run_sync(context._session)
@@ -231,6 +240,8 @@ def register_tools(mcp):
             result = await pipeline.questions(
                 result, ctx, use_elicitation=use_elicitation, principal=principal
             )
+            if compact:
+                result = compact_validation(result)
             return await run_sync(pipeline.with_pending_questions, principal, result)
         except ERRORS as exc:
             return failure(exc)
@@ -299,6 +310,10 @@ def register_tools(mcp):
         Each document is published, draft_saved, awaiting_user, user_declined, needs_new_target,
         needs_revision, in_progress or failed. complete=true only when all are published or
         draft_saved. Report awaiting_user documents and unresolved_questions; never drop them.
+        Each document also has last_validation (its latest validate_document: ready, outcome,
+        the errors left, open question count, warning codes, checked_at) and missing (the
+        applicable core and recommended rows still empty then), or null if never validated.
+        missing says which rows are empty, not whether you researched them.
         """
         try:
             session = context._session()

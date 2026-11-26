@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
-from app.sources.errors import fetch_failure, http_failure, invalid_url_failure
+from app.sources.errors import (
+    challenge_failure,
+    fetch_failure,
+    http_failure,
+    invalid_url_failure,
+)
 from app.sources.readable import (
     bound_result,
     check_wiki_target,
@@ -37,6 +42,9 @@ def _fetch_page_text(url: str, max_chars: int = 30000) -> dict:
             **metadata,
             "retry_after": result.headers.get("Retry-After") or result.headers.get("retry-after"),
         }
+    blocked = challenge_failure(result.url or target, result.status, result.text)
+    if blocked:
+        return {**blocked, **metadata}
     if "application/pdf" in result.headers.get("content-type", ""):
         return {
             **http_failure(result.url or target, result.status),

@@ -374,6 +374,20 @@ CREATE TABLE IF NOT EXISTS source_host_slots (
 );
 """,
     ),
+    "source_snapshots": (
+        "split",
+        """
+CREATE TABLE IF NOT EXISTS source_snapshots (
+ snapshot_id TEXT PRIMARY KEY, requested_url TEXT NOT NULL, final_url TEXT,
+ canonical_url TEXT, fetched_at REAL NOT NULL, http_status INTEGER, method TEXT NOT NULL,
+ success INTEGER NOT NULL, error_type TEXT, content_hash TEXT, content TEXT NOT NULL,
+ truncated INTEGER NOT NULL, stored_bytes INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS source_snapshot_requested_ok ON source_snapshots(requested_url,success,fetched_at);
+CREATE INDEX IF NOT EXISTS source_snapshot_final ON source_snapshots(final_url,success,fetched_at);
+CREATE INDEX IF NOT EXISTS source_snapshot_age ON source_snapshots(fetched_at)
+""",
+    ),
     "source_cache_derived": (
         "execute",
         (
@@ -430,6 +444,7 @@ def initialize(conn):
     legacy._migrate_pipeline(conn)
     initialize_group(conn, "publication")
     initialize_group(conn, "documents")
+    initialize_group(conn, "source_snapshots")
     initialize_group(conn, "publication_history")
     legacy.backfill_publication_history(conn)
     initialize_group(conn, "identity")

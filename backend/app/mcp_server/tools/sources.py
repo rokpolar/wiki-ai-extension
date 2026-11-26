@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.mcp_server import context
 from app.products.template_map import map_product_to_template
+from app.sources import snapshots
 from app.sources.pages import fetch_page_text
 from app.sources.product import fetch_product_source as load_product_source
 
@@ -16,9 +17,15 @@ def register_tools(mcp):
         Remote failures return success=false with error_type instead of raising.
         error_type is one of timeout, dns_error, ssl_error, remote_block, not_found,
         rate_limited, invalid_content, unknown.
+        snapshot_id names what the server read (kept 30 days, never published). Pass it as
+        sources[].snapshot_id to validate_document so your evidence is checked against it;
+        without it validation uses the newest snapshot of the same URL. A failed fetch also
+        gets a snapshot_id, so an unreachable source is never taken as read by the server.
         """
         context._session()
-        return fetch_page_text(url, max_chars)
+        result = fetch_page_text(url, max_chars)
+        result["snapshot_id"] = snapshots.save(result, "fetch_source_url")
+        return result
 
     @mcp.tool(title="Fetch product source", annotations=context.READ_EXTERNAL)
     def fetch_product_source(url: str, include_raw: bool = False, template_name: str = "") -> dict:
@@ -28,11 +35,13 @@ def register_tools(mcp):
         Missing values stay null. include_raw adds raw page text. Optional template_name
         adds template_mapping with suggested fields, unmapped facts and missing fields.
         Raw source facts remain separate from these unverified mapping suggestions.
-        Image URLs are candidates only. Nothing is saved or uploaded; review the
-        sourced article with validate_document before submit_document.
+        Image URLs are candidates only. Nothing is uploaded; review the sourced article
+        with validate_document before submit_document. snapshot_id names what the server
+        read, as for fetch_source_url.
         """
         context._session()
         product = load_product_source(url, include_raw=include_raw)
+        product["snapshot_id"] = snapshots.save(product, "fetch_product_source")
         if template_name.strip():
             product = {
                 **product,

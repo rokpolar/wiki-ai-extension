@@ -92,6 +92,24 @@
     ],
     [
       "index",
+      "source_snapshot_age",
+      "source_snapshots",
+      "CREATE INDEX source_snapshot_age ON source_snapshots(fetched_at)\n"
+    ],
+    [
+      "index",
+      "source_snapshot_final",
+      "source_snapshots",
+      "CREATE INDEX source_snapshot_final ON source_snapshots(final_url,success,fetched_at)"
+    ],
+    [
+      "index",
+      "source_snapshot_requested_ok",
+      "source_snapshots",
+      "CREATE INDEX source_snapshot_requested_ok ON source_snapshots(requested_url,success,fetched_at)"
+    ],
+    [
+      "index",
       "sqlite_autoindex_dataset_outcomes_1",
       "dataset_outcomes",
       null
@@ -373,6 +391,12 @@
       null
     ],
     [
+      "index",
+      "sqlite_autoindex_source_snapshots_1",
+      "source_snapshots",
+      null
+    ],
+    [
       "table",
       "dataset_outcomes",
       "dataset_outcomes",
@@ -623,6 +647,12 @@
       "source_host_slots",
       "source_host_slots",
       "CREATE TABLE source_host_slots (\n host TEXT PRIMARY KEY, next_at REAL NOT NULL\n)"
+    ],
+    [
+      "table",
+      "source_snapshots",
+      "source_snapshots",
+      "CREATE TABLE source_snapshots (\n snapshot_id TEXT PRIMARY KEY, requested_url TEXT NOT NULL, final_url TEXT,\n canonical_url TEXT, fetched_at REAL NOT NULL, http_status INTEGER, method TEXT NOT NULL,\n success INTEGER NOT NULL, error_type TEXT, content_hash TEXT, content TEXT NOT NULL,\n truncated INTEGER NOT NULL, stored_bytes INTEGER NOT NULL\n)"
     ],
     [
       "table",

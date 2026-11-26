@@ -192,6 +192,7 @@ def validate(
     conflicts=None,
     answers=None,
     render_preview=True,
+    pin_snapshots=False,
 ):
     if answers and not preparation_id:
         raise AppError("preparation_required_for_answers")
@@ -243,6 +244,9 @@ def validate(
         owner=principal.username,
         title_decision=_title_decision(prepared),
         edit_policy=edit_policy_of(prepared),
+        snapshot_pins=(ledger.latest_validation(preparation_id) or {}).get("snapshots")
+        if pin_snapshots and prepared
+        else None,
     )
     result.update(
         preparation_id=preparation_id or None,
@@ -656,6 +660,7 @@ async def submit(
         conflicts=conflicts,
         answers=answers,
         render_preview=False,
+        pin_snapshots=True,
     )
     if not candidate["ready"]:
         if attempt:

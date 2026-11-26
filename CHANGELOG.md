@@ -2,6 +2,28 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — sources checked against the server's own read
+
+- **Source snapshots:** `fetch_source_url` and `fetch_product_source` keep what the server read and return a `snapshot_id`.
+  - **What is kept:** the requested, final and canonical URLs, the fetch time, HTTP status, method, content hash, truncation, and the text, tables and extracted specifications the tool returned.
+  - **Failed fetches** are kept too.
+  - **Storage:** kept 30 days in a new `source_snapshots` table (at most 256 MB) and never published.
+- **Bot-protection pages:** a challenge page served with HTTP 200 (Incapsula, Cloudflare and the like) is now `success=false`, `error_type=remote_block`, instead of a successful read with empty text. ASRock Industrial's site is one of these.
+- **Evidence checks:** `validate_document` compares each web source with its snapshot (`sources[].snapshot_id`, else the newest snapshot of the URL) and reports a level and reasons in `verification.sources`.
+  - **`server_verified`:** every quoted number is on the page with its unit, and at least 80% of the quote's meaningful words are there too (at least two words; two-letter Korean words count, particles are removed). The page names the model, and a source's revision as a whole; a short label such as `A` counts only after Rev or Version.
+  - **Units and numbers:** rates and sizes stay different units (MB/s is not MB, and Mbps is bits). TBW matches TB only under an endurance heading. A number written beside a name (M.2, PCIe 4.0, DDR5) must appear with that word. Dates must be written as dates. A revision target that names no infobox fails. English rows without numbers are compared.
+  - **Rows:** the quote must hold each cited row's numbers with their units. Rows are compared in their standard form, and each infobox is compared for an unscoped target. Exact scales count (GB/TB, MB/s/GB/s, MHz/GHz, mm/cm, g/kg, TBW=TB), and a list's trailing unit applies to each value. Dates are compared by year, month and day. Rows without numbers are listed as not compared.
+  - **Snapshot choice:** the newest successful read of the requested or final URL, never a shared canonical URL. Submit reuses the snapshots validate used. Signed or token URLs are not kept.
+  - **`unverified`:** read but something did not match, or the page is missing.
+  - **`client_reported`:** never read, or blocked or timed out.
+  - **`conflicting`** and **`not_checked`** (user material) are also reported.
+  - **Not blocking:** the checks never block publication, and `server_verified` means the quote is real, not that the fact is right.
+  - **Separate results:** format, source access and quote match are reported apart. `verification.claims` becomes `server_verified`, `partly_verified` or `unverified` instead of always `unverified`.
+- **Record:** each published source in 정규화 사양 keeps `verification: {level, snapshot_id}`. Older sources have none.
+- **Run report:** `get_document_run`'s `last_validation` counts the source levels.
+- **Writer instructions:** quote fetched text and pass its `snapshot_id`.
+- **Versions:** PRODUCT_SCHEMA_VERSION `2026-11-27.1`, SERVER_VERSION 0.38.0.
+
 ## Unreleased — compact document responses and per-document run status
 
 - **`prepare_document(compact=true)`:** leaves out the editorial policy (`policy_version` stays) and the record JSON Schema. It keeps the category's `fields`, `configurations` and `infobox_research`, and says how to get the rest. For a case page the response drops from about 80,000 to about 6,000 characters.

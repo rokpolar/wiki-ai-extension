@@ -17,6 +17,7 @@ from app.core.hashing import content_hash
 from app.core.timeutil import utc_date
 from app.core.titles import same_title
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
+from app.documents.evidence import verify as verify_evidence
 from app.images.photo_field import reflect_empty_photo
 from app.integrations.mediawiki import find_representative_image_param, get_template_data
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
@@ -25,7 +26,12 @@ from app.products import page_identity
 from app.products.applicability import coverage
 from app.products.dimensions import axis_problem
 from app.products.facts import PLACEHOLDER_LOCATORS
-from app.products.format_contract import lay_out, plain_markup, rewrite_normalizable
+from app.products.format_contract import (
+    canonical_param,
+    lay_out,
+    plain_markup,
+    rewrite_normalizable,
+)
 from app.products.infobox import (
     category_for_template,
     research_targets,
@@ -73,6 +79,7 @@ from app.products.rows import (
     target_ids,
 )
 from app.products.schema import CATEGORIES, SOURCE_KINDS
+from app.products.values import ValueProblem
 from app.products.wiki_record import read
 from app.wikitext.infobox import params_of
 
@@ -191,6 +198,43 @@ def _reach(source, boxes):
     return boxes
 
 
+def _verify_sources(evidence, boxes, identity, conflicts, pins=None):
+    """Check each web source against the server's own read of it (app.documents.evidence).
+    Rows are compared as validate returns them, so submit's revalidation of that text
+    checks the same values."""
+    category = boxes[0][1] if boxes else None
+
+    def shown(key, value):
+        text = plain(value)
+        if not category:
+            return text
+        try:
+            return canonical_param(category, key, text)
+        except (ValueProblem, ValueError, TypeError, KeyError):
+            return text
+
+    displayed = [
+        (
+            plain(params_of(node).get("버전", "")),
+            {k: shown(k, v) for k, v in params_of(node).items()},
+        )
+        for node, _ in boxes
+    ]
+    dates = {
+        spec["param"]
+        for spec in (CATEGORIES[category]["fields"].values() if category else ())
+        if spec.get("kind") == "date" and spec.get("param")
+    }
+    return verify_evidence(
+        evidence,
+        model=str((identity or {}).get("model") or ""),
+        boxes=displayed,
+        dates=dates,
+        conflicts=conflicts,
+        pins=pins,
+    )
+
+
 def _public_sources(record, params, retained_ids=(), boxes=None):
     """Publish citation identity, not raw user material or private research notes. `boxes`,
     (버전, hardware revision, displayed values) for each infobox of a revision page, limit a
@@ -218,7 +262,9 @@ def _public_sources(record, params, retained_ids=(), boxes=None):
         if source["source_id"] not in used:
             continue
         entry = {
-            key: source[key] for key in ("source_id", "kind", "url", "checked_at") if key in source
+            key: source[key]
+            for key in ("source_id", "kind", "url", "checked_at", "verification")
+            if key in source
         }
         entry["applies_to"] = {
             key: value
@@ -1220,6 +1266,7 @@ def validate(
     owner="",
     title_decision="",
     edit_policy="preserve",
+    snapshot_pins=None,
 ):
     mainspace(snapshot, title)
     text = text or ""
@@ -1240,6 +1287,9 @@ def validate(
         sources or [], identity if is_product and identity else None, evidence_date
     )
     errors.extend(source_errors)
+    source_check = _verify_sources(
+        evidence, boxes, identity if is_product else {}, conflicts, snapshot_pins
+    )
     if not is_product:
         _general_conflicts(conflicts, evidence, errors, questions)
     record = identity_resolution = baseline = None
@@ -1354,9 +1404,9 @@ def validate(
         removed_sections=removed_sections(before, code) if snapshot.exists else [],
         verification={
             "format": "server_verified" if not errors else "failed",
-            # The server checks format and identity only; caller-observed facts stay unverified.
-            "claims": "unverified",
-            "server_source_verified": False,
+            # How each web source's quote compares with what the server read from it. A
+            # verified quote is real; whether the fact belongs to this product is not checked.
+            **source_check,
         },
         diff="\n".join(
             difflib.unified_diff(snapshot.wikitext.splitlines(), candidate_text.splitlines())

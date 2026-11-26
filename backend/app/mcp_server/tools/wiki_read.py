@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from app.audit import report
 from app.audit.run import audit
 from app.core.jsonutil import clamp as _clamp
@@ -12,6 +14,9 @@ from app.integrations.mediawiki.errors import WikiApiError, WikiUnavailableError
 from app.integrations.mediawiki.fileinfo import read_file_pages, verify_wiki_file
 from app.integrations.mediawiki.revisions import get_page_snapshot
 from app.mcp_server import context
+from app.products.catalog import catalog as product_catalog
+from app.products.catalog import category_statistics
+from app.products.catalog import search as catalog_search
 from app.products.infobox import category_for_template
 from app.products.schema import CATEGORIES
 from app.products.search import find_product_pages
@@ -107,10 +112,68 @@ def register_tools(mcp):
         return {"template_name": name, "templatedata": data or {}, "has_templatedata": bool(data)}
 
     @mcp.tool(title="Search SFFWiki pages", annotations=context.READ_ONLY)
-    def search_wiki_pages(query: str = "", limit: int = 20) -> dict:
-        """Search page titles on SFFWiki."""
+    def search_wiki_pages(
+        query: str = "",
+        limit: int = 20,
+        category: str = "",
+        manufacturer: str = "",
+        created_from: str = "",
+        created_to: str = "",
+        updated_from: str = "",
+        updated_to: str = "",
+        sort: Literal["", "title", "created_at", "updated_at"] = "",
+        descending: bool = False,
+        cursor: str = "",
+    ) -> dict:
+        """Search page titles on SFFWiki.
+
+        With only query and limit, this searches every page title as before and returns
+        pages. Any other argument searches product pages only (pages carrying a product
+        infobox; no redirects or review subpages) and also returns results with category,
+        created_at (first creation) and updated_at (last edit), total, next_cursor and
+        complete. manufacturer matches the start of the title. Dates are YYYY-MM-DD (a
+        to-date includes that day) or ISO 8601 UTC. Pass next_cursor back unchanged, with
+        the same filters, for the next page. created_at is null when the creation log does
+        not have the page; such pages never match a creation-date bound.
+        """
         context._session()
-        return {"pages": list_page_titles(query.strip(), _clamp(limit, 1, 50))}
+        count = _clamp(limit, 1, 50)
+        filtered = any(
+            (category, manufacturer, created_from, created_to, updated_from, updated_to, sort)
+        ) or bool(cursor or descending)
+        if not filtered:
+            return {"pages": list_page_titles(query.strip(), count)}
+        pages, _read_at = product_catalog()
+        found = catalog_search(
+            pages,
+            query=query,
+            category=category.strip(),
+            manufacturer=manufacturer,
+            created_from=created_from,
+            created_to=created_to,
+            updated_from=updated_from,
+            updated_to=updated_to,
+            sort=sort or "title",
+            descending=descending,
+            cursor=cursor,
+            limit=count,
+        )
+        return {"pages": [row["title"] for row in found["results"]], **found}
+
+    @mcp.tool(title="Get SFFWiki category statistics", annotations=context.READ_ONLY)
+    def get_category_statistics(recent_days: int = 7) -> dict:
+        """Count product pages per category without reading any page text.
+
+        For each schema category: total_pages, how many were created and edited in the
+        last recent_days (1 to 90), and the latest creation and edit times. Counts cover
+        main-namespace pages carrying the category's infobox; redirects and review
+        subpages are left out. created_at_unknown counts pages the creation log does not
+        have (imported or moved pages). Results are at most five minutes old (as_of).
+        """
+        context._session()
+        days = _clamp(recent_days, 1, 90)
+        pages, read_at = product_catalog()
+        return category_statistics(pages, recent_days=days, read_at=read_at)
 
     @mcp.tool(title="Read SFFWiki page", annotations=context.READ_ONLY)
     def get_wiki_page(page_title: str, include_product: bool = False, category: str = "") -> dict:

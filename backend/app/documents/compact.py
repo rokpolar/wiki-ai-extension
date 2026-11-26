@@ -78,4 +78,5 @@ def validation_summary(result: dict, checked_at: str) -> dict:
         "open_questions": len(result.get("questions") or []),
         "warnings": sorted({w.get("code") for w in result.get("warnings") or [] if w.get("code")}),
         "coverage": deepcopy(result.get("coverage") or {}),
+        "source_levels": deepcopy((result.get("verification") or {}).get("levels") or {}),
     }

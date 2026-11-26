@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup
 
 from app.integrations.http import FetchError
 from app.sources.cache import cached_fetch as fetch
-from app.sources.errors import fetch_failure, http_failure, invalid_url_failure
+from app.sources.errors import challenge_failure, fetch_failure, http_failure, invalid_url_failure
 from app.sources.readable import (
     _limited_text,
     bound_result,
@@ -355,6 +355,9 @@ def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
             **fetch_metadata(target, result),
             "retry_after": result.headers.get("Retry-After") or result.headers.get("retry-after"),
         }
+    blocked = challenge_failure(result.url or target, result.status, result.text)
+    if blocked:
+        return {**blocked, **fetch_metadata(target, result)}
     if "application/pdf" in result.headers.get("content-type", ""):
         return {
             "success": False,

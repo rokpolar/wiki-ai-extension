@@ -64,3 +64,31 @@ def invalid_url_failure(url: str, exc: ValueError) -> dict:
         "retryable": False,
         "requested_url": url,
     }
+
+
+# Bot-protection interstitials served with HTTP 200 instead of the page.
+_CHALLENGE = (
+    "_Incapsula_Resource",
+    "/cdn-cgi/challenge-platform",
+    "cf-chl-",
+    "<title>Just a moment...</title>",
+    "Attention Required! | Cloudflare",
+    "px-captcha",
+    "_pxCaptcha",
+    "/_sec/cp_challenge",
+)
+
+
+def challenge_failure(url: str, status: int, html: str) -> dict | None:
+    """A 200 response that is a bot-protection challenge rather than the page. Reading it as
+    the page would report an empty source as read."""
+    head = (html or "")[:20000]
+    if not any(marker in head for marker in _CHALLENGE):
+        return None
+    return _failure(
+        url,
+        status,
+        "remote_block",
+        False,
+        "The site answered with a bot-protection challenge instead of the page.",
+    )

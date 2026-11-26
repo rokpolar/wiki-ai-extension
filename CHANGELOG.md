@@ -2,6 +2,25 @@
 
 Runtime and contract versions are defined in [versions.py](backend/app/core/versions.py). This file records user-visible changes without maintaining a second version registry.
 
+## Unreleased — sources checked against the server's own read
+
+- **Source snapshots:** `fetch_source_url` and `fetch_product_source` keep what the server read and return a `snapshot_id`.
+  - **What is kept:** the requested, final and canonical URLs, the fetch time, HTTP status, method, content hash, truncation, and the text, tables and extracted specifications the tool returned.
+  - **Failed fetches** are kept too.
+  - **Storage:** kept 30 days in a new `source_snapshots` table (at most 256 MB) and never published.
+- **Bot-protection pages:** a challenge page served with HTTP 200 (Incapsula, Cloudflare and the like) is now `success=false`, `error_type=remote_block`, instead of a successful read with empty text. ASRock Industrial's site is one of these.
+- **Evidence checks:** `validate_document` compares each web source with its snapshot (`sources[].snapshot_id`, else the newest snapshot of the URL) and reports a level and reasons in `verification.sources`.
+  - **`server_verified`:** every quoted number and at least 80% of the quoted words are on the page, the page names the model (and the revision the source is scoped to), and the quote holds the numbers of the rows it backs. Exact unit scales such as 1 TB = 1000 GB count as the same value.
+  - **`unverified`:** read but something did not match, or the page is missing.
+  - **`client_reported`:** never read, or blocked or timed out.
+  - **`conflicting`** and **`not_checked`** (user material) are also reported.
+  - **Not blocking:** the checks never block publication, and `server_verified` means the quote is real, not that the fact is right.
+  - **Separate results:** format, source access and quote match are reported apart. `verification.claims` becomes `server_verified`, `partly_verified` or `unverified` instead of always `unverified`.
+- **Record:** each published source in 정규화 사양 keeps `verification: {level, snapshot_id}`. Older sources have none.
+- **Run report:** `get_document_run`'s `last_validation` counts the source levels.
+- **Writer instructions:** quote fetched text and pass its `snapshot_id`.
+- **Versions:** PRODUCT_SCHEMA_VERSION `2026-11-27.1`, SERVER_VERSION 0.38.0.
+
 ## Unreleased — compact document responses and per-document run status
 
 - **`prepare_document(compact=true)`:** leaves out the editorial policy (`policy_version` stays) and the record JSON Schema. It keeps the category's `fields`, `configurations` and `infobox_research`, and says how to get the rest. For a case page the response drops from about 80,000 to about 6,000 characters.

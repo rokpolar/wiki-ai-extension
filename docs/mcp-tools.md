@@ -16,6 +16,22 @@
 
 `validate_document`는 제품 인포박스의 칸 순서, `|이름=값` 한 줄 형식, 빈 칸 제거를 직접 정합니다. 반환된 `wikitext`를 그대로 `candidate_hash`와 함께 `submit_document`에 넘깁니다. 결과의 `coverage`는 아직 비어 있는 적용 가능한 핵심(`core`)·권장(`recommended`) 칸을 칸 이름으로 알려 줍니다. 게시 후 감사가 보고할 칸과 같으며, 제출을 막지 않습니다. 제품에 해당할 수 없는 칸(공랭 쿨러의 라디에이터, SATA SSD의 프로토콜 등)은 목록에 나오지 않습니다. `user_provided`가 아닌 출처에는 실제로 읽은 표·절·문단을 `locator`로 적어야 하며, 비었거나 `본문 근거`이면 `source_locator_required`가 됩니다.
 
+## 출처 검증
+
+`fetch_source_url`과 `fetch_product_source`는 서버가 읽은 내용을 스냅샷으로 저장하고 `snapshot_id`를 돌려줍니다. 스냅샷에는 요청·최종·canonical URL, 수집 시각, HTTP 상태, 수집 방법, 콘텐츠 해시, 잘림 여부와, 도구가 돌려준 본문·표·추출 사양의 텍스트가 들어갑니다. 실패한 수집도 저장하므로 접근하지 못한 출처를 읽은 출처로 다루지 않습니다. 봇 차단 페이지(Incapsula, Cloudflare 등)는 HTTP 200이어도 `success=false`, `error_type=remote_block`으로 돌려줍니다. 스냅샷은 30일 동안 서버에만 보관하고 게시하지 않습니다.
+
+`validate_document`는 웹 출처마다 `sources[].snapshot_id`의 스냅샷(없으면 같은 URL의 가장 최근 스냅샷)과 비교해 `verification.sources`에 수준과 이유를 적습니다. 검사는 결정론적이며 게시를 막지 않습니다.
+
+| 수준 | 뜻 |
+|---|---|
+| `server_verified` | 서버가 읽은 페이지에 인용한 숫자가 모두 있고 단어의 80% 이상이 있으며, 페이지가 모델명(출처가 리비전으로 한정되면 그 리비전)을 언급하고, 인용이 그 출처가 근거인 인포박스 칸의 숫자를 담고 있음(1 TB = 1000 GB처럼 위키가 쓰는 정확한 단위 환산은 같은 값으로 봄) |
+| `unverified` | 서버가 읽었지만 위 조건 중 하나가 맞지 않거나(`reasons`에 이유), 페이지가 없음(404) |
+| `client_reported` | 서버가 이 URL을 읽은 적이 없거나, 차단·시간 초과로 읽지 못함. 클라이언트가 브라우저로 읽은 출처는 계속 쓸 수 있지만 서버 확인과 같은 수준으로 표시하지 않음 |
+| `conflicting` | 선언한 출처 충돌에 포함된 출처 |
+| `not_checked` | 사용자 제공 자료·사용자 결정·위키 문서 |
+
+`server_verified`는 인용이 실제로 그 페이지에 있다는 뜻이지 그 사실이 이 제품에 맞다는 뜻은 아닙니다. 형식 검증은 `verification.format`, 출처 접근과 인용 일치는 `verification.sources`의 `reasons`와 `checks`(`evidence_terms`, `missing_numbers`, `model_named`, `revision_named`, `rows`)로 따로 봅니다. `verification.claims`는 웹 출처가 모두 확인되면 `server_verified`, 일부면 `partly_verified`, 그 밖에는 `unverified`입니다. 게시되는 정규화 사양의 출처마다 `verification: {level, snapshot_id}`가 남으므로 RAG에서 출처의 확인 수준을 알 수 있습니다. 예전에 게시한 출처에는 이 값이 없습니다.
+
 `get_category_statistics(recent_days=7)`은 카테고리마다 제품 문서 수, 최근 `recent_days`일(1~90) 동안 새로 만든 문서와 수정한 문서 수, 마지막 생성·수정 시각을 돌려줍니다. 제품 문서는 그 카테고리 인포박스 틀을 쓰는 본 이름공간 문서이며 넘겨주기와 후기 하위 문서는 빼고 셉니다. 문서 본문은 읽지 않고 틀 사용 목록과 문서 생성 기록만 읽으며, 결과는 최대 5분 동안 재사용합니다(`as_of`). 생성 기록에 없는 문서(가져오기·이동)는 `created_at_unknown`으로 따로 셉니다.
 
 `search_wiki_pages`에 `query`와 `limit`만 주면 예전처럼 모든 문서 제목을 검색합니다. `category`, `manufacturer`, `created_from`/`created_to`, `updated_from`/`updated_to`, `sort`(`title`·`created_at`·`updated_at`), `descending`, `cursor` 중 하나라도 주면 제품 문서만 찾고 `results`(제목·카테고리·`created_at` 최초 생성·`updated_at` 마지막 수정), `total`, `next_cursor`, `complete`를 함께 돌려줍니다. 제조사는 제목 앞부분(`<제조사> <모델>`)과 대소문자·공백을 무시하고 맞춥니다. 날짜는 `YYYY-MM-DD`(끝 날짜는 그날 전체 포함) 또는 ISO 8601 UTC 시각입니다. 다음 쪽은 같은 조건에 `next_cursor`를 그대로 넘기며, 조건이 다른 cursor는 `invalid_cursor`입니다. 생성 시각을 모르는 문서는 생성일 조건에 맞지 않고 생성일 정렬에서 맨 뒤에 옵니다.

@@ -22,6 +22,7 @@ from app.products.revision_boxes import revision_key
 from app.sources import snapshots
 
 TERM_COVERAGE = 0.8
+# A quote needs two meaningful words, or one beside a measured number (Endurance 600 TB).
 MIN_WORDS = 2
 _NOT_WEB = {"user_provided", "user_decision", "wiki"}
 # Rows a source does not state: generated, identity or file rows.
@@ -33,8 +34,6 @@ _HANGUL = re.compile(r"[가-힣]")
 _PARTICLE = re.compile(r"(?<=[가-힣])(?:에서|으로|은|는|이|가|을|를|의|에|로|와|과|도|만)$")
 # Measurement units after normalization, so `2 TB` is a quantity and `M.2` is not.
 _UNIT_ALIASES = {
-    "mbps": "mb",
-    "gbps": "gb",
     "inch": "in",
     "inches": "in",
     "years": "year",
@@ -42,19 +41,22 @@ _UNIT_ALIASES = {
     "년": "year",
     "watt": "w",
     "watts": "w",
-    # Endurance is written as 600 TBW or 600TB.
-    "tbw": "tb",
 }
 _UNITS = {
     "kb", "mb", "gb", "tb", "mm", "cm", "in", "hz", "khz", "mhz", "ghz", "w", "v", "a",
     "mah", "rpm", "dba", "db", "cfm", "tbw", "g", "kg", "l", "year", "mt", "nits", "ms",
+    "wh", "mmwater", "mbit", "gbit",
 }  # fmt: skip
+# A size unit followed by / and a time is a rate: MB/s is not MB, TB/year is not TB.
+_PER = {"s", "sec", "year", "yr", "h", "day"}
 # Exact scales the wiki uses: a row in the key unit is also stated as value / factor in the
 # other unit (2000 GB is "2 TB", 12400 MB/s is "12.4 GB/s").
 _SCALES = {
     "gb": (("tb", Decimal(1000)), ("mb", Decimal("0.001"))),
     "tb": (("gb", Decimal("0.001")),),
     "mb": (("gb", Decimal(1000)),),
+    "mb/s": (("gb/s", Decimal(1000)),),
+    "gb/s": (("mb/s", Decimal("0.001")),),
     "mhz": (("ghz", Decimal(1000)),),
     "ghz": (("mhz", Decimal("0.001")),),
     "mm": (("cm", Decimal(10)),),
@@ -87,8 +89,13 @@ _MONTHS = {
 
 
 def normalize(text: str) -> str:
-    # Marks go first: NFKC would turn ™ into "TM".
+    # Marks go first: NFKC would turn ™ into "TM" and ² into 2.
     text = re.sub(r"[™®©]", "", text or "")
+    text = re.sub(r"cd\s*/\s*m[²2]", " nits ", text, flags=re.I)
+    text = re.sub(r"mm\s*H2O", " mmwater ", text, flags=re.I)
+    # Bytes and bits per second keep apart before case folding: MBps is MB/s, Mbps is not.
+    text = re.sub(r"(?<![A-Za-z])([KMGT])B(?:ps|/s)(?![A-Za-z])", r"\1B/s", text)
+    text = re.sub(r"(?<![A-Za-z])([KMGT])(?:b(?:ps|/s)|bit/s)(?![A-Za-z])", r" \1bit ", text)
     text = unicodedata.normalize("NFKC", text).casefold()
     text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
     # A slash stays a token: it joins the values of a list (1000 / 2000 GB).
@@ -117,14 +124,30 @@ def _quantities(tokens: list[str]) -> list[tuple[Decimal, str | None]]:
         if number is None:
             continue
         unit = _UNIT_ALIASES.get(tokens[i + 1], tokens[i + 1]) if i + 1 < len(tokens) else None
-        found.append((i, number, unit if unit in _UNITS else None))
+        if unit not in _UNITS:
+            unit = None
+        elif i + 3 < len(tokens) and tokens[i + 2] == "/" and tokens[i + 3] in _PER:
+            unit = f"{unit}/{_UNIT_ALIASES.get(tokens[i + 3], tokens[i + 3])}"
+        found.append((i, number, unit))
     units = {i: u for i, _, u in found}
     for i, _, unit in reversed(found):
         j = i
-        while unit and j >= 2 and tokens[j - 1] == "/" and units.get(j - 2, "") is None:
+        while (
+            unit
+            and j >= 2
+            and tokens[j - 1] == "/"
+            and units.get(j - 2, "") is None
+            # M.2 / 4 TB and x4 / 2 TB: a number glued to one letter is a name, not a value.
+            and not (j >= 3 and len(tokens[j - 3]) == 1 and tokens[j - 3].isalpha())
+        ):
             units[j - 2] = unit
             j -= 2
     return [(n, units[i]) for i, n, _ in found]
+
+
+def _canonical(token: str) -> str:
+    number = _decimal(token) if _NUM.fullmatch(token) else None
+    return format(number, "f") if number is not None else token
 
 
 def _word(token: str) -> str | None:
@@ -146,6 +169,10 @@ class _Text:
         self.numbers = {n for n, _ in self.quantities}
         self.pairs = {(n, u) for n, u in self.quantities if u}
         self.words = {w for t in self.tokens if (w := _word(t))} | set(self.tokens)
+        canon = [_canonical(t) for t in self.tokens]
+        self.bigrams = set(zip(canon, canon[1:], strict=False))
+        # Dates without the 년/월/일 markers: 2023 5 30, may 30 2023.
+        self.date_tokens = [_canonical(t) for t in self.tokens if t not in {"년", "월", "일"}]
 
     def has_sequence(self, tokens: list[str]) -> bool:
         return bool(tokens) and f" {' '.join(tokens)} " in f" {self.text} "
@@ -171,10 +198,6 @@ def _snapshot_for(source: dict, pinned: str = "") -> tuple[dict | None, list[str
     reasons: list[str] = []
     url = snapshots.normal_url(source.get("url"))
     wanted = str(source.get("snapshot_id") or "").strip()
-    if not wanted and pinned:
-        found = snapshots.get(pinned)
-        if found and url in {found["requested_url"], found["final_url"]}:
-            return found, reasons
     if wanted:
         found = snapshots.get(wanted)
         if found is None:
@@ -183,13 +206,17 @@ def _snapshot_for(source: dict, pinned: str = "") -> tuple[dict | None, list[str
             reasons.append("snapshot_url_mismatch")
         else:
             return found, reasons
+    if pinned:
+        found = snapshots.get(pinned)
+        if found and url in {found["requested_url"], found["final_url"]}:
+            return found, reasons
     return snapshots.latest_for(source.get("url") or ""), reasons
 
 
-def _row_values(source: dict, boxes: list[tuple[str, dict]]) -> dict[str, str]:
+def _row_values(source: dict, boxes: list[tuple[str, dict]]) -> dict[str, str | None]:
     """The displayed value of every infobox row the source backs: row@버전 names one box;
-    a row without it is every box, each checked."""
-    out = {}
+    a row without it is every box, each checked. A row@버전 naming no box is None."""
+    out: dict[str, str | None] = {}
     many = len(boxes) > 1
     for target in source.get("targets") or []:
         if not isinstance(target, str) or not target.startswith("infobox:"):
@@ -197,28 +224,55 @@ def _row_values(source: dict, boxes: list[tuple[str, dict]]) -> dict[str, str]:
         row, _, label = target.removeprefix("infobox:").partition("@")
         if row in _SKIP_ROWS:
             continue
+        matched = False
         for box_label, params in boxes:
             if label and revision_key(label) != revision_key(box_label):
                 continue
+            matched = True
             value = params.get(row, "")
             if value and value.strip() and value.strip() != "해당 없음":
                 out[f"{row}@{box_label}" if many else row] = value
+        if label and not matched:
+            out[f"{row}@{label}"] = None
     return out
 
 
 def _row_in(value: str, quote: _Text) -> bool | None:
-    """Every number of the row is in the quote: a measured one with its unit, or in the
-    other unit by an exact scale. None for a row without numbers (예, a Korean name): the
-    quote is often in another language, so its words cannot be compared."""
-    quantities = _quantities(normalize(value).split())
+    """Every number of the row is in the quote: a measured one with its unit (or in the
+    other unit by an exact scale), any other (M.2, PCIe 4.0, DDR5, 8 코어) beside the word
+    it is written with. A row of English words without numbers (NVMe, Phison E26) must be
+    in the quote. None for a row that cannot be compared: 예, or Korean words, since the
+    quote is often in another language."""
+    tokens = normalize(value).split()
+    quantities = _quantities(tokens)
     if not quantities:
+        if re.search(r"[a-z]{2}", " ".join(tokens)):
+            return quote.has_sequence(tokens)
         return None
-    for number, unit in quantities:
+    canon = [_canonical(t) for t in tokens]
+    numbers = [i for i, t in enumerate(tokens) if _NUM.fullmatch(t)]
+    for (number, unit), i in zip(quantities, numbers, strict=True):
         if unit is None:
-            if number not in quote.numbers:
+            near = [
+                pair
+                for pair in (
+                    (canon[i - 1], canon[i]) if i > 0 and canon[i - 1] != "/" else None,
+                    (canon[i], canon[i + 1])
+                    if i + 1 < len(canon) and canon[i + 1] != "/"
+                    else None,
+                )
+                if pair
+            ]
+            if near:
+                if not any(pair in quote.bigrams for pair in near):
+                    return False
+            elif number not in quote.numbers:
                 return False
             continue
         if (number, unit) in quote.pairs:
+            continue
+        if unit == "tbw" and (number, "tb") in quote.pairs and quote.words & _ENDURANCE:
+            # Endurance tables write 600TB under a TBW or Endurance heading.
             continue
         if not any(
             ((number / factor).normalize(), other) in quote.pairs
@@ -228,18 +282,34 @@ def _row_in(value: str, quote: _Text) -> bool | None:
     return True
 
 
+_ENDURANCE = {"tbw", "endurance", "written", "내구성"}
+
+
 def _date_in(value: str, quote: _Text) -> bool:
-    """A date row (2023년 5월 30일, 2023-05) is in the quote as its year, month (a number
-    or a month name) and day."""
-    parts = [int(p) for p in re.findall(r"\d+", value)]
-    if not parts or not 1000 <= parts[0] <= 9999:
+    """A date row (2023년 5월 30일, 2023-05) is in the quote as one date written in a
+    usual order: 2023 5 30, May 30 2023, 30 May 2023 (and 2023 5, May 2023 for a month)."""
+    parts = [str(int(p)) for p in re.findall(r"\d+", value)]
+    if not parts or not 1000 <= int(parts[0]) <= 9999:
         return False
-    year, month, day = (parts + [None, None])[:3]
-    numbers = {int(n) for n in quote.numbers if n == n.to_integral_value()}
-    months = {_MONTHS[t] for t in quote.tokens if t in _MONTHS} | numbers
-    return (
-        year in numbers and (month is None or month in months) and (day is None or day in numbers)
+    year = parts[0]
+    month = parts[1] if len(parts) > 1 else None
+    day = parts[2] if len(parts) > 2 else None
+    if month is None:
+        return year in quote.date_tokens
+    toks = [str(_MONTHS[t]) if t in _MONTHS else t for t in quote.date_tokens]
+    forms: list[list[str]] = (
+        [[year, month, day], [month, day, year], [day, month, year]]
+        if day
+        else [[year, month], [month, year]]
     )
+    text = f" {' '.join(toks)} "
+    named = {str(_MONTHS[t]) for t in quote.date_tokens if t in _MONTHS}
+    for form in forms:
+        if f" {' '.join(form)} " in text:
+            # A month written as a number counts only in year-first order (2023 5 30).
+            if form[0] == year or month in named:
+                return True
+    return False
 
 
 def check_source(
@@ -291,6 +361,7 @@ def _compare(source, page: _Text, model, boxes, dates):
         }
     )
     words = {w for t in quote.tokens if (w := _word(t))}
+    measured = any(u for _, u in quote.quantities)
     coverage = len(words & page.words) / len(words) if words else 0.0
     checks.update(
         evidence_terms=round(coverage, 2),
@@ -298,7 +369,7 @@ def _compare(source, page: _Text, model, boxes, dates):
     )
     if missing:
         reasons.append("evidence_numbers_not_in_source")
-    if len(words) < MIN_WORDS:
+    if len(words) < (1 if measured else MIN_WORDS):
         reasons.append("evidence_too_short")
     elif coverage < TERM_COVERAGE:
         reasons.append("evidence_text_not_in_source")
@@ -312,7 +383,11 @@ def _compare(source, page: _Text, model, boxes, dates):
         if not checks["revision_named"]:
             reasons.append("revision_not_in_source")
     compared = {
-        key: _date_in(value, quote) if key.partition("@")[0] in dates else _row_in(value, quote)
+        key: False
+        if value is None
+        else _date_in(value, quote)
+        if key.partition("@")[0] in dates
+        else _row_in(value, quote)
         for key, value in _row_values(source, list(boxes)).items()
     }
     rows = {key: ok for key, ok in compared.items() if ok is not None}

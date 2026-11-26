@@ -172,7 +172,7 @@ def test_conflicts_user_material_and_the_summary(read_page):
 
 
 def test_normalizing_reads_separators_units_and_marks_the_same_way():
-    assert normalize("11,700MBps™ (TBW): 1.4-in") == "11700 mbps tbw 1.4 in"
+    assert normalize("11,700MBps™ (TBW): 1.4-in") == "11700 mb / s tbw 1.4 in"
 
 
 def test_old_snapshots_are_pruned(monkeypatch, read_page):
@@ -392,3 +392,126 @@ def test_a_row_without_numbers_is_listed_not_failed(read_page):
     )
     assert report["checks"]["rows"] == {"내구성": True}
     assert report["checks"]["rows_not_compared"] == ["DRAM 여부"]
+
+
+R2_URL = "https://example.com/r2"
+
+
+def r2(text, evidence, row, value, **extra):
+    snapshots.save(
+        {"success": True, "requested_url": R2_URL, "status": 200, "text": text}, "fetch_source_url"
+    )
+    cite = {
+        "source_id": "r",
+        "kind": "official",
+        "url": R2_URL,
+        "evidence": evidence,
+        "targets": [f"infobox:{row}"],
+        "applies_to": {"model": "Z1"},
+    }
+    return check_source({**cite, **extra}, model="Z1", boxes=[("", {row: value})], dates={"출시일"})
+
+
+@pytest.mark.parametrize(
+    "text, row, value",
+    [
+        ("Z1 board with Intel I226-V 2.5Gbps LAN", "메모리", "2.5 GB"),
+        ("Z1 board with Intel I226-V 2.5Gbps LAN", "속도", "2500 MB/s"),
+        ("Z1 drive capacity 600 TB total", "내구성", "600 TBW"),
+        ("Z1 drive workload 180 TB/year rated", "용량", "180 TB"),
+    ],
+)
+def test_rates_sizes_and_endurance_are_different_units(text, row, value):
+    report = r2(text, text, row, value)
+    assert report["checks"]["rows"] == {row: False}, report
+
+
+def test_endurance_written_as_tb_under_a_tbw_heading_still_counts():
+    text = "Z1 Endurance (TBW) 600TB rated"
+    assert r2(text, text, "내구성", "600 TBW")["checks"]["rows"] == {"내구성": True}
+
+
+@pytest.mark.parametrize(
+    "evidence, row, value",
+    [
+        ("Z1 drive sold as a 2 TB drive", "폼팩터", "M.2"),
+        ("Z1 drive with 4 TB capacity", "인터페이스", "PCIe 4.0"),
+        ("Z1 board with 5 year warranty", "메모리 규격", "DDR5"),
+        ("Z1 memory 8 GB / 16 GB kit", "코어/스레드", "8 코어 / 16 스레드"),
+    ],
+)
+def test_a_version_like_number_needs_its_word(evidence, row, value):
+    assert r2(evidence, evidence, row, value)["checks"]["rows"] == {row: False}
+
+
+def test_a_version_like_number_beside_its_word_counts():
+    text = "Z1 drive PCIe 4.0 x4 NVMe M.2 2280"
+    assert r2(text, text, "인터페이스", "PCIe 4.0 x4")["checks"]["rows"] == {"인터페이스": True}
+
+
+@pytest.mark.parametrize(
+    "evidence, value, ok",
+    [
+        ("Z1 launched May 30, 2023 worldwide", "2023년 5월 30일", True),
+        ("Z1 출시일 2023년 5월 30일 확정", "2023년 5월 30일", True),
+        ("Z1 launched 2023-05-30 worldwide", "2023년 5월 30일", True),
+        ("Z1 launched May 30, 2023, 1 TB model", "2023년 5월 1일", False),
+        ("Z1 launched May 30, 2023, 1 TB model", "2023년 1월 30일", False),
+        ("Z1 5 year warranty introduced in 2023", "2023년 5월", False),
+    ],
+)
+def test_a_date_must_be_written_as_a_date(evidence, value, ok):
+    assert r2(evidence, evidence, "출시일", value)["checks"]["rows"] == {"출시일": ok}
+
+
+@pytest.mark.parametrize(
+    "text, value", [("Z1 drive M.2 / 4 TB", "2 TB"), ("Z1 drive PCIe 4.0 x4 / 2 TB", "4 TB")]
+)
+def test_a_slash_never_gives_a_unit_to_a_name(text, value):
+    assert r2(text, text, "용량", value)["checks"]["rows"] == {"용량": False}
+
+
+def test_a_revision_target_naming_no_box_fails(read_page):
+    boxes = [("Rev. A", {"내구성": "600 TBW"}), ("Rev. B", {"내구성": "1200 TBW"})]
+    report = check_source(source(targets=["infobox:내구성@C"]), model="T700", boxes=boxes)
+    assert report["checks"]["rows"] == {"내구성@C": False} and report["level"] == "unverified"
+
+
+def test_an_english_row_without_numbers_is_compared():
+    text = "Z1 drive uses the NVMe protocol"
+    assert r2(text, text, "프로토콜", "NVMe")["checks"]["rows"] == {"프로토콜": True}
+    assert r2(text, text, "프로토콜", "AHCI")["checks"]["rows"] == {"프로토콜": False}
+
+
+def test_one_word_beside_a_measured_number_is_enough():
+    text = "Z1 Endurance 600 TBW"
+    assert "evidence_too_short" not in r2(text, "Endurance 600 TBW", "내구성", "600 TBW")["reasons"]
+
+
+def test_a_signed_redirect_target_is_never_kept():
+    signed = {**PAGE, "final_url": "https://cdn.example.com/spec?X-Amz-Signature=abc"}
+    assert snapshots.save(signed, "fetch_source_url") is None
+
+
+def test_the_newest_success_wins_across_requested_and_redirected_urls():
+    snapshots.save(
+        {**PAGE, "requested_url": "https://example.com/product", "final_url": None},
+        "fetch_source_url",
+    )
+    redirected = snapshots.save(
+        {
+            **PAGE,
+            "requested_url": "https://ex.am/short",
+            "final_url": "https://example.com/product",
+        },
+        "fetch_source_url",
+    )
+    assert snapshots.latest_for("https://example.com/product")["snapshot_id"] == redirected
+
+
+def test_a_bad_caller_snapshot_id_falls_back_to_the_pin(read_page):
+    snapshots.save({**PAGE, "text": "changed"}, "fetch_source_url")
+    report = check_source(
+        source(snapshot_id="missing"), model="T700", boxes=BOXES, pinned=read_page
+    )
+    assert report["snapshot_id"] == read_page and "snapshot_not_found" in report["reasons"]

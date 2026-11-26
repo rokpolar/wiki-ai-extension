@@ -67,8 +67,7 @@ def normal_url(url: str | None) -> str:
 
 # Query parameters that make a URL a capability (presigned, tokenized): never kept.
 _SECRET_PARAMS = re.compile(
-    r"(?:^|&)(?:x-amz-[^=]*|x-goog-[^=]*|signature|sig|token|access_token|auth|key|"
-    r"expires|policy|key-pair-id|se|sp|sv|sr)=",
+    r"(?:^|&)(?:x-amz-[^=]*|x-goog-[^=]*|signature|sig|token|access_token|key-pair-id)=",
     re.IGNORECASE,
 )
 
@@ -111,7 +110,10 @@ def save(result: dict, method: str) -> str | None:
     """Store one fetch result and return its snapshot_id. A storage failure never fails the
     fetch: the caller then simply gets no snapshot_id."""
     try:
-        if _signed(result.get("requested_url") or result.get("source_url") or ""):
+        if any(
+            _signed(result.get(key) or "")
+            for key in ("requested_url", "source_url", "final_url", "canonical_url")
+        ):
             return None
         content = content_of(result) if result.get("success") else ""
         truncated = len(content) > MAX_CONTENT_CHARS or bool(
@@ -194,14 +196,17 @@ def latest_for(url: str) -> dict | None:
         return None
     with connect() as conn:
         for success in (1, 0):
-            for column in ("requested_url", "final_url"):
-                row = conn.execute(
-                    f"SELECT snapshot_id FROM source_snapshots WHERE {column}=? AND success=? "
-                    "ORDER BY fetched_at DESC LIMIT 1",
+            rows = [
+                conn.execute(
+                    f"SELECT fetched_at,snapshot_id FROM source_snapshots WHERE {column}=? "
+                    "AND success=? ORDER BY fetched_at DESC LIMIT 1",
                     (key, success),
                 ).fetchone()
-                if row:
-                    return get(row[0])
+                for column in ("requested_url", "final_url")
+            ]
+            found = [tuple(row) for row in rows if row]
+            if found:
+                return get(max(found)[1])
     return None
 
 

@@ -30,9 +30,9 @@
 | `conflicting` | 선언한 출처 충돌에 포함된 출처 |
 | `not_checked` | 사용자 제공 자료·사용자 결정·위키 문서 |
 
-칸 비교 규칙: 칸은 `validate_document`가 돌려주는 표준 표기로 비교합니다. 단위는 위키가 쓰는 정확한 환산(GB↔TB, MB/s↔GB/s, MHz↔GHz, mm↔cm, g↔kg, TBW=TB)만 같은 값으로 봅니다. `1000 / 2000 GB`처럼 단위를 끝에 한 번 쓴 목록은 각 값에 그 단위가 붙습니다. 날짜 칸은 연·월(숫자나 영어 달 이름)·일로 비교합니다. `infobox:<칸>@<버전>`은 그 버전의 인포박스만, `@` 없는 칸은 모든 인포박스를 각각 비교합니다. 숫자가 없는 칸(`예`, 이름)은 출처의 언어가 달라 비교하지 않고 `rows_not_compared`에 적습니다.
+칸 비교 규칙: 칸은 `validate_document`가 돌려주는 표준 표기로 비교합니다. 단위가 있는 숫자는 단위까지 같아야 하며, 위키가 쓰는 정확한 환산(GB↔TB, MB/s↔GB/s, MHz↔GHz, mm↔cm, g↔kg)만 같은 값으로 봅니다. 속도와 크기는 다른 단위입니다(MB/s ≠ MB, MBps는 MB/s, Mbps는 비트). TBW는 인용에 TBW·Endurance·내구성이 있을 때만 TB로 쓴 값과 맞습니다. `1000 / 2000 GB`처럼 단위를 끝에 한 번 쓴 목록은 각 값에 그 단위가 붙지만, `M.2 / 4 TB`의 2처럼 글자에 붙은 숫자에는 붙지 않습니다. 단위가 없는 숫자(M.2, PCIe 4.0, DDR5, 8 코어)는 붙어 쓰인 낱말과 함께 인용에 있어야 합니다. 날짜 칸은 인용에 날짜로 쓰여 있어야 합니다(2023-05-30, May 30, 2023, 30 May 2023, 2023년 5월 30일). `infobox:<칸>@<버전>`은 그 버전의 인포박스만, `@` 없는 칸은 모든 인포박스를 각각 비교하며, 어느 인포박스에도 없는 `@<버전>`은 불일치입니다. 숫자 없이 영어 낱말인 칸(NVMe, Phison E26)은 그 낱말이 인용에 있어야 합니다. 그 밖에 숫자가 없는 칸(`예`, 한국어 이름)은 출처 언어가 달라 비교하지 않고 `rows_not_compared`에 적습니다. 인용에는 의미 있는 낱말이 둘 이상, 또는 단위가 붙은 숫자 옆에 하나 이상 있어야 합니다.
 
-스냅샷 찾기: `snapshot_id`가 없으면 같은 요청 URL 또는 최종 URL에서 가장 최근에 성공한 읽기를, 없으면 가장 최근 실패를 씁니다. canonical URL은 여러 SKU 페이지가 공유하는 경우가 많아 쓰지 않습니다. `submit_document`는 마지막 검증이 쓴 스냅샷을 다시 써서 검증과 같은 결과를 냅니다. 서명·토큰이 든 URL(`X-Amz-Signature`, `token` 등)의 내용은 저장하지 않습니다. 봇 차단 스크립트가 있어도 페이지 본문이 있으면 정상 읽기로 봅니다.
+스냅샷 찾기: `snapshot_id`가 없거나 맞지 않으면 마지막 검증이 쓴 스냅샷, 그것도 없으면 요청 URL이나 최종 URL이 같은 읽기 중 가장 최근에 성공한 것(없으면 가장 최근 실패)을 씁니다. canonical URL은 여러 SKU 페이지가 공유하는 경우가 많아 쓰지 않습니다. `submit_document`는 마지막 검증이 쓴 스냅샷을 다시 써서 검증과 같은 결과를 냅니다. 요청·최종 URL에 서명·토큰(`X-Amz-Signature`, `sig`, `token` 등)이 든 읽기는 저장하지 않습니다. 봇 차단 스크립트가 있어도 페이지 본문이 있으면 정상 읽기로 봅니다.
 
 `server_verified`는 인용이 실제로 그 페이지에 있다는 뜻이지 그 사실이 이 제품에 맞다는 뜻은 아닙니다. 형식 검증은 `verification.format`, 출처 접근과 인용 일치는 `verification.sources`의 `reasons`와 `checks`(`evidence_terms`, `missing_numbers`, `model_named`, `revision_named`, `rows`)로 따로 봅니다. `verification.claims`는 웹 출처가 모두 확인되면 `server_verified`, 일부면 `partly_verified`, 그 밖에는 `unverified`입니다. 게시되는 정규화 사양의 출처마다 `verification: {level, snapshot_id}`가 남으므로 RAG에서 출처의 확인 수준을 알 수 있습니다. 예전에 게시한 출처에는 이 값이 없습니다.
 

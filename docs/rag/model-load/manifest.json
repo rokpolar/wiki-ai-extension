@@ -1,0 +1,68 @@
+{
+  "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+  "index_sha256": "8c0173dc0d834364d7a5f59904843576793c40748b25328a098140c306bcaf01",
+  "host": "local macOS Uvicorn",
+  "llm_requested": "gpt-6-luna",
+  "retrieval_mode": "lexical_rerank",
+  "initial_probe_sha256": "33edc4acc653a048f6a27a44db99c0d4bfb4e335a953dc2f42be0e9adfd9441e",
+  "runtime_sha256": {
+    "backend/sffwiki_rag/metrics.py": "d8bc9cf8857393e592cad75cd0ba444c1e44c510322c238b764ab20c217d79ca",
+    "backend/sffwiki_rag/budget.py": "4a0afaf7999a6af0def1b8119f465992331331db90c7ce9d77854260e7262b3a",
+    "backend/sffwiki_rag/main.py": "d2c4f7693121109ed9b42a9d95c9d5bfc799fcfd9726550064cd01648b11918a",
+    "backend/sffwiki_rag/ingress.py": "65f1911e0a79e1112200fc5ad48b7076b5cd61573593d3e200c95422b0e12e55",
+    "backend/sffwiki_rag/serving.py": "8f4fb5b3f6167cab748b73987a000748f0ff4d5fc216e071303200695ca020d2",
+    "backend/sffwiki_rag/query.py": "5e61d84354b8380beedda5a6a12159413529fb978c86d93a303cb649d9c1f33c"
+  },
+  "ledger_after_load": {
+    "day": {
+      "utc": "2026-12-03",
+      "reset_after_seconds": 66809,
+      "reserved_calls": 33,
+      "accounted_tokens": 84141,
+      "reported_tokens": 84141,
+      "unknown_calls": 0,
+      "unsettled_calls": 0,
+      "estimate_overruns": 0
+    },
+    "month": {
+      "utc": "2026-12",
+      "reset_after_seconds": 2486009,
+      "reserved_calls": 33,
+      "accounted_tokens": 84141,
+      "reported_tokens": 84141,
+      "unknown_calls": 0,
+      "unsettled_calls": 0,
+      "estimate_overruns": 0
+    },
+    "limits": {
+      "daily_calls": 40,
+      "monthly_tokens": 180000
+    }
+  },
+  "ledger_after_diagnostics": {
+    "day": {
+      "utc": "2026-12-03",
+      "reset_after_seconds": 66737,
+      "reserved_calls": 40,
+      "accounted_tokens": 101675,
+      "reported_tokens": 101675,
+      "unknown_calls": 0,
+      "unsettled_calls": 0,
+      "estimate_overruns": 0
+    },
+    "month": {
+      "utc": "2026-12",
+      "reset_after_seconds": 2485937,
+      "reserved_calls": 40,
+      "accounted_tokens": 101675,
+      "reported_tokens": 101675,
+      "unknown_calls": 0,
+      "unsettled_calls": 0,
+      "estimate_overruns": 0
+    },
+    "limits": {
+      "daily_calls": 40,
+      "monthly_tokens": 180000
+    }
+  }
+}

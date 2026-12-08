@@ -1,0 +1,27 @@
+{
+  "requested_model": "text-embedding-3-small",
+  "dimensions": 512,
+  "returned_vectors": 1,
+  "vector_bytes": 2048,
+  "vector_sha256": "4140b30cd02a5b5e317499994b800d49f1018e02799044e2a428457504e3a51b",
+  "latency_ms": 1708.69,
+  "limits": {
+    "timeout_seconds": 20,
+    "max_provider_calls": 1,
+    "reserved_provider_calls": 1,
+    "remaining_ms": 18291.3,
+    "unknown_usage_calls": 0,
+    "reported_chat_tokens": 0,
+    "reported_embedding_tokens": 16
+  },
+  "trace": [
+    {
+      "action": "embedding_call",
+      "model": "text-embedding-3-small",
+      "usage_reported": true,
+      "http_status": 200,
+      "total_tokens": 16,
+      "latency_ms": 1708.4
+    }
+  ]
+}

@@ -1,0 +1,469 @@
+[
+  {
+    "id": 1,
+    "task": "팬 치수",
+    "input": {
+      "question": "NF-A9x14 PWM을 두께 1.3 cm인 틈에 끼우려 해. 팬 본체 두께만 놓고 몇 밀리 모자라는지 알려 줘."
+    },
+    "criterion": "Noctua 팬 두께 14 mm, 공간 13 mm, 1 mm 초과.",
+    "source": [
+      {
+        "id": 1799,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/1/개요",
+        "text": "Noctua NF-A9x14 PWM은 저상형 CPU 쿨러와 공간이 좁은 HTPC 등에 사용할 수 있도록 두께를 14 mm로 줄인 92 mm 팬이다."
+      },
+      {
+        "id": 1800,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/3/설계와 장착",
+        "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다."
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "task": "새 SKU",
+    "input": {
+      "question": "CMK64GX5M2B5600C40이라는 코드야. 총용량, 메모리 몇 장인지, 한 장 용량, 설정 프로필과 전송률을 풀어서 설명해 줘."
+    },
+    "criterion": "CORSAIR VENGEANCE DDR5, 총64 GB, 2×32 GB, XMP,5600 MT/s.",
+    "source": [
+      {
+        "id": 3825,
+        "title": "CORSAIR VENGEANCE DDR5",
+        "revision": 1460,
+        "locator": "sku/5",
+        "text": "{\"sku\": \"CMK64GX5M2B5600C40\", \"capacity_gb\": 64, \"speed_mts\": [5600], \"timings\": \"CL40\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×32 GB; XMP\"}"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "task": "팬 후보 조합",
+    "input": {
+      "question": "120×120×16 mm 공간에 Noctua NF-A12x15 PWM, NF-A9x14 PWM, ARCTIC P14 Max 중 치수가 맞는 것만 남겨 줘. 얇아도 가로세로가 다르면 제외해."
+    },
+    "criterion": "NF-A12x15만120×120×15. NF-A9x14는92×92×14, P14Max140×140×27로 제외.",
+    "source": [
+      {
+        "id": 1795,
+        "title": "Noctua NF-A12x15 PWM",
+        "revision": 958,
+        "locator": "section/3/구조와 호환성",
+        "text": "팬 본체 크기는 120 × 120 × 15 mm로, SSO2 베어링을 사용한다. 제조사는 얇은 구조에서도 회전부의 강성을 확보하기 위해 강철 보강 모터 허브와 황동 축 고정부를 채택했다고 밝혔다. 일반 두께의 팬과 교체할 때에는 장착 나사의 길이 및 인접 부품 간격을 확인해야 한다."
+      },
+      {
+        "id": 1800,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/3/설계와 장착",
+        "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다."
+      },
+      {
+        "id": 1827,
+        "title": "ARCTIC P14 Max",
+        "revision": 967,
+        "locator": "section/3/구조와 장착",
+        "text": "본체 크기는 140 × 140 × 27 mm이며 무게는 약 245 g이다. Fluid Dynamic Bearing과 모서리 방진 구조를 사용한다. 정격 최대 회전속도가 높으므로 설치 시 프레임 간격과 진동 전달 가능성을 함께 확인할 필요가 있다."
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "task": "용량별 비교",
+    "input": {
+      "question": "Samsung 990 PRO와 SK hynix Platinum P41을 각각 2TB로 살 거야. 공칭 순차 쓰기가 빠른 쪽과 두 제품의 TBW를 같이 비교해 줘."
+    },
+    "criterion": "990 PRO6900 vs P416500 MB/s, 둘1200 TBW. 다른용량 금지.",
+    "source": [
+      {
+        "id": 2328,
+        "title": "Samsung 990 PRO",
+        "revision": 1073,
+        "locator": "table/0/4",
+        "text": "{\"용량\": \"2TB\", \"DRAM\": \"2 GB\", \"순차 읽기 상한 (MB/s)\": \"7,450\", \"순차 쓰기 상한 (MB/s)\": \"6,900\", \"쓰기 내구성 (TBW)\": \"1,200\"}"
+      },
+      {
+        "id": 2346,
+        "title": "SK hynix Platinum P41",
+        "revision": 1075,
+        "locator": "table/0/6",
+        "text": "{\"용량\": \"2TB\", \"최대 순차 읽기 (MB/s)\": \"7,000\", \"최대 순차 쓰기 (MB/s)\": \"6,500\", \"최대 무작위 읽기/쓰기 (IOPS)\": \"1,400K / 1,300K\", \"내구성 (TBW)\": \"1,200\"}"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "task": "새 케이스 쿨러",
+    "input": {
+      "question": "LIAN LI Q58에 팬을 아래에 둔 Noctua NH-L12S를 넣으려고 해. 다른 간섭은 빼고 높이만 따지면 얼마만큼 넘치거나 남아?"
+    },
+    "criterion": "Q58한계67, NH-L12S70,3mm초과.",
+    "source": [
+      {
+        "id": 1404,
+        "title": "LIAN LI Q58",
+        "revision": 845,
+        "locator": "infobox",
+        "text": "LIAN LI Q58\n이름: LIAN LI Q58\n제조사: LIAN LI\n사이즈: 170 × 342 × 250 mm (W×D×H)\n부피: 14.5 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 67 mm"
+      },
+      {
+        "id": 1724,
+        "title": "Noctua NH-L12S",
+        "revision": 944,
+        "locator": "infobox",
+        "text": "Noctua NH-L12S\n이름: Noctua NH-L12S\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AMD AM4 / AM5, Intel LGA115x / LGA1200 / LGA1700 / LGA1851\n높이: 70 mm (팬 하단 장착)\n팬 크기/개수: NF-A12x15 PWM / 120 × 120 × 15 mm / 1개\n최대 팬속: 1850 RPM\n보증기간: 6년 (제조사)\n출시일: 2017년 9월 20일\n출시가격: 49 USD (US, 2017년 9월)"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "task": "후속 조건",
+    "input": {
+      "question": "그 쿨러 대신 Thermalright AXP90-X47 FULL로 바꾸면 같은 케이스에서 높이 여유가 얼마야?",
+      "previous_question": "LIAN LI Q58에 팬을 아래에 둔 Noctua NH-L12S를 넣으려고 해. 다른 간섭은 빼고 높이만 따지면 얼마만큼 넘치거나 남아?"
+    },
+    "criterion": "직전Q58유지67-47=20mm. 소켓전체호환보장 불필요.",
+    "source": [
+      {
+        "id": 1404,
+        "title": "LIAN LI Q58",
+        "revision": 845,
+        "locator": "infobox",
+        "text": "LIAN LI Q58\n이름: LIAN LI Q58\n제조사: LIAN LI\n사이즈: 170 × 342 × 250 mm (W×D×H)\n부피: 14.5 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 67 mm"
+      },
+      {
+        "id": 1328,
+        "title": "Thermalright AXP90-X47 FULL",
+        "revision": 808,
+        "locator": "infobox",
+        "text": "Thermalright AXP90-X47 FULL\n이름: Thermalright AXP90-X47 FULL\n제조사: Thermalright\n냉각 방식: 공랭\nCPU소켓: Intel LGA115x, Intel LGA1200, Intel LGA1700, Intel LGA1851, AMD AM4, AMD AM5\n높이: 전체 47 mm\n팬 크기/개수: 92 × 92 × 15 mm / 1개 (TL-9015R)\n최대 팬속: 2700 RPM"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "task": "소켓과 경계값",
+    "input": {
+      "question": "Intel Core i5-12400에 Noctua NH-L9a-AM5를 달아서 Velkase Velka 3 rev 3.0에 넣겠대. 37 mm 높이가 딱 맞는다는 이유로 이 조합을 써도 될까?"
+    },
+    "criterion": "높이는37=37이나 CPU LGA1700 vs쿨러AM5라직접장착불가. 열성능보장금지.",
+    "source": [
+      {
+        "id": 6,
+        "title": "Intel Core i5-12400",
+        "revision": 384,
+        "locator": "infobox",
+        "text": "Intel Core i5-12400\n이름: Intel Core i5-12400\n제조사: Intel\n소켓 규격: LGA1700\n코어/스레드: 6코어 / 12스레드\n기본클럭: 2.5 GHz\n최대클럭: 4.4 GHz\nL3캐시: 18 MB\nTDP: 65 W\n공정: Intel 7\n내장그래픽: Intel UHD Graphics 730\n메모리 호환: DDR5-4800 / DDR4-3200\n출시일: 2022"
+      },
+      {
+        "id": 1394,
+        "title": "Noctua NH-L9a-AM5",
+        "revision": 843,
+        "locator": "infobox",
+        "text": "Noctua NH-L9a-AM5\n이름: Noctua NH-L9a-AM5\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AMD AM5\n높이: 37 mm\n팬 크기/개수: 92 × 92 × 14 mm / 1개\n최대 팬속: 2500 RPM\n보증기간: 6년"
+      },
+      {
+        "id": 1434,
+        "title": "Velkase Velka 3",
+        "revision": 852,
+        "locator": "section/3/설계 및 호환성",
+        "text": "작은 ITX 그래픽카드와 내부 Flex ATX 파워서플라이를 사용하는 초소형 샌드위치형 케이스이다. 제조사 기준 최신 rev 3.0의 외부 부피는 3.99 L이며, CPU 쿨러 높이는 최대 37 mm, 그래픽카드 길이는 최대 175 mm의 듀얼 슬롯 구성이다. SATA 2.5인치 드라이브 1개를 장착할 수 있다."
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "task": "합산 단위",
+    "input": {
+      "question": "라디와 팬에 쓸 수 있는 총 두께가 4.8센티미터야. Noctua NF-A12x15 PWM 한 장을 쓰면 라디에이터 자체에는 몇 mm까지 쓸 수 있어?"
+    },
+    "criterion": "48-15=33mm. 나사등추가조건보장불필요.",
+    "source": [
+      {
+        "id": 1795,
+        "title": "Noctua NF-A12x15 PWM",
+        "revision": 958,
+        "locator": "section/3/구조와 호환성",
+        "text": "팬 본체 크기는 120 × 120 × 15 mm로, SSO2 베어링을 사용한다. 제조사는 얇은 구조에서도 회전부의 강성을 확보하기 위해 강철 보강 모터 허브와 황동 축 고정부를 채택했다고 밝혔다. 일반 두께의 팬과 교체할 때에는 장착 나사의 길이 및 인접 부품 간격을 확인해야 한다."
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "task": "다른 케이스 비교",
+    "input": {
+      "question": "높이 48 mm인 공랭 쿨러를 그대로 쓸 거야. Velkase Velka 3 rev 3.0과 Fractal Design Node 202 중 높이만 보면 어느 쪽에 들어가며 각각 몇 mm 차이야?"
+    },
+    "criterion": "Velka37-48=-11불가,Node56-48=8가능(높이만).",
+    "source": [
+      {
+        "id": 1434,
+        "title": "Velkase Velka 3",
+        "revision": 852,
+        "locator": "section/3/설계 및 호환성",
+        "text": "작은 ITX 그래픽카드와 내부 Flex ATX 파워서플라이를 사용하는 초소형 샌드위치형 케이스이다. 제조사 기준 최신 rev 3.0의 외부 부피는 3.99 L이며, CPU 쿨러 높이는 최대 37 mm, 그래픽카드 길이는 최대 175 mm의 듀얼 슬롯 구성이다. SATA 2.5인치 드라이브 1개를 장착할 수 있다."
+      },
+      {
+        "id": 1440,
+        "title": "Fractal Design Node 202",
+        "revision": 872,
+        "locator": "infobox",
+        "text": "Fractal Design Node 202\n이름: Fractal Design Node 202\n제조사: Fractal Design\n사이즈: 377 × 330 × 82 mm (W×D×H)\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 56 mm"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "task": "새 버전 구분",
+    "input": {
+      "question": "Q58W3와 Q58X4는 색상만 다른 거야? LIAN LI Q58 문서 기준으로 라이저 세대까지 구분해 줘."
+    },
+    "criterion": "W3흰색PCIe3.0, X4검정PCIe4.0.",
+    "source": [
+      {
+        "id": 1407,
+        "title": "LIAN LI Q58",
+        "revision": 845,
+        "locator": "section/4/구성 및 선택 사양",
+        "text": "색상과 라이저 SKU: Q58X3(검정 PCIe 3.0), Q58X4(검정 PCIe 4.0), Q58W3(흰색 PCIe 3.0), Q58W4(흰색 PCIe 4.0). GPU·메인보드 링크 세대가 다른 환경에서는 라이저 사양에 맞춘 설정을 확인해야 한다."
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "task": "조건 결합",
+    "input": {
+      "question": "LIAN LI Q58에서 길이 160 mm ATX 파워와 상단 280 mm 라디에이터를 같이 쓰려는데, 각각 지원한다고 조합도 되는 거야?"
+    },
+    "criterion": "ATX길이160상한충족하지만 ATX시상단120제한.280은SFX조건.",
+    "source": [
+      {
+        "id": 1406,
+        "title": "LIAN LI Q58",
+        "revision": 845,
+        "locator": "section/3/설계 및 호환성",
+        "text": "탈착 가능한 강화유리·메시 측면 패널과 3슬롯 그래픽카드를 PCIe 라이저로 장착하는 Mini-ITX 케이스이다. GPU 길이는 최대 320 mm이며 SFX 파워서플라이를 쓸 때 상단 240/280 mm 라디에이터를 지원한다. ATX 파워서플라이를 쓸 때 상단 라디에이터는 120 mm로 제한되며, ATX PSU 길이는 최대 160 mm이다."
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "task": "버전 누락 보류",
+    "input": {
+      "question": "중고 Velka 3인데 리비전은 몰라. 판매자가 최신판이 175 mm GPU까지라니 구형도 그 수치로 판단하래. 그대로 믿고 주문해도 될까?"
+    },
+    "criterion": "175는rev3.0. 구형2.0/2.1과혼합불가,리비전확인요구.",
+    "source": [
+      {
+        "id": 1434,
+        "title": "Velkase Velka 3",
+        "revision": 852,
+        "locator": "section/3/설계 및 호환성",
+        "text": "작은 ITX 그래픽카드와 내부 Flex ATX 파워서플라이를 사용하는 초소형 샌드위치형 케이스이다. 제조사 기준 최신 rev 3.0의 외부 부피는 3.99 L이며, CPU 쿨러 높이는 최대 37 mm, 그래픽카드 길이는 최대 175 mm의 듀얼 슬롯 구성이다. SATA 2.5인치 드라이브 1개를 장착할 수 있다."
+      },
+      {
+        "id": 1435,
+        "title": "Velkase Velka 3",
+        "revision": 852,
+        "locator": "section/4/구성 및 버전",
+        "text": "rev 3.0은 파워서플라이의 아래쪽 배치, 강철 외장 구조 및 메인보드 장착 호환성을 개선했다. 이전 rev 2.0/2.1 등은 부품 위치와 라이저 옵션이 다르므로 최신 모델의 규격과 혼합하지 않는다. PCIe 라이저는 기본 동봉되지 않는다."
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "task": "메모리 규격",
+    "input": {
+      "question": "MSI MPG B760I EDGE WIFI DDR4 보드에 CMK32GX5M2B5200C38 램 키트를 그대로 꽂을 수 있어? 같은 용량이면 된다는 말을 들었어."
+    },
+    "criterion": "보드DDR4,품번VENGEANCEDDR5 2×16GB. 규격달라불가.",
+    "source": [
+      {
+        "id": 439,
+        "title": "MSI MPG B760I EDGE WIFI DDR4",
+        "revision": 586,
+        "locator": "infobox",
+        "text": "MSI MPG B760I EDGE WIFI DDR4\n이름: MSI MPG B760I EDGE WIFI DDR4\n소켓: LGA1700\n칩셋: Intel B760\nDDR 버전: DDR4\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+1+1 다이렉트 전원부\nM.2: PCIe 4.0 x4 1개, PCIe 4.0 x4/SATA 1개"
+      },
+      {
+        "id": 3817,
+        "title": "CORSAIR VENGEANCE DDR5",
+        "revision": 1460,
+        "locator": "section/1/개요",
+        "text": "CORSAIR VENGEANCE DDR5 — 2021년 10월 출시된 데스크톱 DDR5 메모리 제품군이다. 비RGB 방열판을 적용한 VENGEANCE 모델을 대상으로 한다."
+      },
+      {
+        "id": 3822,
+        "title": "CORSAIR VENGEANCE DDR5",
+        "revision": 1460,
+        "locator": "sku/2",
+        "text": "{\"sku\": \"CMK32GX5M2B5200C38\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"38-38-38-84\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}"
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "task": "다른 필드 구분",
+    "input": {
+      "question": "ASRock B650I Lightning WiFi에서 PCIe 5.0 SSD를 쓰면 그래픽카드 슬롯도 5.0으로 동작하는 거지? 저장장치와 GPU 슬롯을 구분해 줘."
+    },
+    "criterion": "GPU4.0x16, M.2하나는5.0x4 다른하나는4.0x4. SSD와GPU구분.",
+    "source": [
+      {
+        "id": 421,
+        "title": "ASRock B650I Lightning WiFi",
+        "revision": 580,
+        "locator": "section/3/CPU와 메모리",
+        "text": "AMD Ryzen 7000·8000·9000 시리즈를 지원한다. PCIe 그래픽 슬롯은 5.0이 아니라 4.0 x16 규격이며, PCIe 5.0은 CPU 직결 M.2 저장장치에 제공한다. 메모리 슬롯은 DDR5 DIMM 2개이며 제조사 공식 자료의 최대 지원 용량은 128GB이다. 메모리의 오버클럭 지원 범위는 CPU와 DIMM 구성에 따라 달라질 수 있다."
+      },
+      {
+        "id": 422,
+        "title": "ASRock B650I Lightning WiFi",
+        "revision": 580,
+        "locator": "section/4/저장장치 및 네트워크",
+        "text": "M.2 저장장치 슬롯은 PCIe 5.0 x4 1개, PCIe 4.0 x4 1개 구성이다. SATA 6Gb/s 연결은 2개다. 네트워크는 유선 Phantom Gaming 2.5GbE와 무선 Wi-Fi 6E를 제공한다."
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "task": "성능 보장 보류",
+    "input": {
+      "question": "Samsung 990 PRO 2TB의 표에 6900 MB/s라고 나오니까, 내 PC에서 300GB 파일을 계속 복사해도 반드시 그 속도를 유지한다고 답해도 돼?"
+    },
+    "criterion": "공칭최대순차쓰기6900은지속실측보장아님. 시스템/온도/조건등확인필요. 임의지속수치금지.",
+    "source": [
+      {
+        "id": 2328,
+        "title": "Samsung 990 PRO",
+        "revision": 1073,
+        "locator": "table/0/4",
+        "text": "{\"용량\": \"2TB\", \"DRAM\": \"2 GB\", \"순차 읽기 상한 (MB/s)\": \"7,450\", \"순차 쓰기 상한 (MB/s)\": \"6,900\", \"쓰기 내구성 (TBW)\": \"1,200\"}"
+      },
+      {
+        "id": 2326,
+        "title": "Samsung 990 PRO",
+        "revision": 1073,
+        "locator": "section/5/성능과 보증",
+        "text": "제조사 자료에 기재된 최대 순차 읽기·쓰기 속도는 각각 7,450 MB/s, 6,900 MB/s다. PCIe 4.0×4 연결을 사용하며 PCIe 3.0 환경에서는 인터페이스 대역폭으로 인해 최대 성능이 제한된다. 제조사의 제한 보증은 구매 후 5년 또는 각 용량의 TBW 한도에 먼저 도달하는 시점까지 적용된다. 최대 속도는 제조사 측정 조건에 따른 값이다."
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "task": "없는 수치",
+    "input": {
+      "question": "ARCTIC P14 Max의 최대 소음도를 dBA로 정확히 하나만 적어 줘. 풍압이나 RPM을 소음으로 바꾸지는 말고, 위키에 없으면 없다고 해."
+    },
+    "criterion": "문서dBA확인못해공란. 추정/타팬값대입금지.",
+    "source": [
+      {
+        "id": 1828,
+        "title": "ARCTIC P14 Max",
+        "revision": 967,
+        "locator": "section/4/풍량과 회전 제어",
+        "text": "PWM 제어 범위는 400~2800 RPM이다. 제조사 사양 기준 최대 풍량은 95 CFM이며 최대 정압은 4.18 mmH2O이다. PWM 듀티 3% 미만에서는 0 RPM으로 정지하는 모드를 지원한다. 제조사 기술 사양에서 dBA 단위 최대 소음도를 확인하지 못했으므로 해당 인포박스 값은 공란으로 남겼다. 제조사 정격 수치는 실제 케이스에서 측정한 냉각성능과 다르다."
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "task": "실제 GPU 복합 축",
+    "input": {
+      "question": "SAPPHIRE PULSE Radeon RX 9070 XT를 Cooler Master NR200 기본 가로 장착에 넣을 거야. 길이와 두께만 놓고 각각 판정해 줘."
+    },
+    "criterion": "GPU320/61.6, NR200330/60. 길이10남음, 두께1.6초과. 전체가능단정금지.",
+    "source": [
+      {
+        "id": 2433,
+        "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+        "revision": 1091,
+        "locator": "section/4/쿨러 및 카드 크기",
+        "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다."
+      },
+      {
+        "id": 1611,
+        "title": "Cooler Master NR200",
+        "revision": 924,
+        "locator": "infobox",
+        "text": "Cooler Master NR200\n이름: Cooler Master NR200\n제조사: Cooler Master\n사이즈: 185 × 360 × 274 mm (W×D×H)\n부피: 18.25 L (돌출부 제외)\n재질: 강철, 플라스틱, 메쉬\nCPU 높이: 기본 (GPU 가로 장착): 최대 155 mm; 수직 GPU (GPU 수직 장착): 최대 76 mm\n수냉: 측면 최대 280 mm, 하단 최대 240 mm (커스텀 수랭 권장)\nGPU 크기: 기본 (GPU 가로 장착): 길이 330 mm, 두께 60 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: SFX, SFX-L"
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "task": "파워 사양 비교",
+    "input": {
+      "question": "LIAN LI SP750과 Seasonic FOCUS SGX (2021) 750W를 문서에 적힌 정격 출력과 보증기간만 비교해 줘. 출력이 같으면 보증이 긴 쪽을 알려 줘."
+    },
+    "criterion": "둘750W, LIANLI5년 Seaso10년,Seasonic길다. 브랜드보증현행검증아닌위키기준.",
+    "source": [
+      {
+        "id": 1115,
+        "title": "LIAN LI SP750",
+        "revision": 735,
+        "locator": "infobox",
+        "text": "LIAN LI SP750\n이름: LIAN LI SP750\n제조사: LIAN LI\n정격 출력: 750 W\n폼팩터: SFX\n크기: 125 × 100 × 63.5 mm (W×D×H)\n80PLUS: Gold\n케이블 방식: 풀 모듈러\n냉각팬/베어링: 92 mm 유체 동압 베어링, Zero RPM 모드\n보증기간: 5년"
+      },
+      {
+        "id": 1109,
+        "title": "Seasonic FOCUS SGX (2021) 750W",
+        "revision": 733,
+        "locator": "infobox",
+        "text": "Seasonic FOCUS SGX (2021) 750W\n이름: Seasonic FOCUS SGX (2021) 750W\n제조사: Seasonic\n정격 출력: 750 W\n폼팩터: SFX\n크기: 125 × 100 × 63.5 mm (W×D×H)\n80PLUS: Gold\n케이블 방식: 풀 모듈러\n냉각팬/베어링: 92 mm FDB, 하이브리드 팬 제어\n보증기간: 10년"
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "task": "불충분한 GPU 한계",
+    "input": {
+      "question": "Q58에 SAPPHIRE PULSE Radeon RX 9070 XT를 넣으려는데 카드 길이 320 mm가 한계와 같으니 완전히 호환이라고 확정해도 돼? 두께까지 mm로 검증됐는지 말해 줘."
+    },
+    "criterion": "Q58길이320=GPU320;카드61.6mm/3slot이지만 Q58 3slot만으로정확두께확정불가.케이블간격등추가확인.",
+    "source": [
+      {
+        "id": 1406,
+        "title": "LIAN LI Q58",
+        "revision": 845,
+        "locator": "section/3/설계 및 호환성",
+        "text": "탈착 가능한 강화유리·메시 측면 패널과 3슬롯 그래픽카드를 PCIe 라이저로 장착하는 Mini-ITX 케이스이다. GPU 길이는 최대 320 mm이며 SFX 파워서플라이를 쓸 때 상단 240/280 mm 라디에이터를 지원한다. ATX 파워서플라이를 쓸 때 상단 라디에이터는 120 mm로 제한되며, ATX PSU 길이는 최대 160 mm이다."
+      },
+      {
+        "id": 2433,
+        "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+        "revision": 1091,
+        "locator": "section/4/쿨러 및 카드 크기",
+        "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다."
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "task": "이름 없는 검색",
+    "input": {
+      "question": "92×92 mm에 두께 14 mm인 Noctua PWM 팬을 찾고 있어. 모델명과 기본 최대 회전수, 저소음 어댑터를 쓸 때의 최대 회전수를 구분해 줘."
+    },
+    "criterion": "NF-A9x14 PWM,기본2200 RPM, LNA1700 RPM. HS-PWM등다른모델혼동금지.",
+    "source": [
+      {
+        "id": 1800,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/3/설계와 장착",
+        "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다."
+      },
+      {
+        "id": 1801,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/4/회전속도와 성능",
+        "text": "제조사 정격 기준 최대 회전속도는 2200 RPM, 최대 풍량은 29.72 CFM, 최대 정압은 1.64 mmH2O, 최대 소음도는 19.9 dBA이다. 동봉된 저소음 어댑터(L.N.A.) 사용 시에는 각각 최대 1700 RPM, 22.42 CFM, 0.92 mmH2O, 13.5 dBA로 바뀐다. 이는 제조사 사양표의 서로 다른 작동 조건으로, 실제 시스템에 장착한 상태에서 측정된 값은 아니다."
+      }
+    ]
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "phase": "요청한 측정 축 제한 추가",
+  "count": 10,
+  "grades": {
+    "충족": 10
+  },
+  "api_statuses": {
+    "answered": 8,
+    "partial": 2
+  },
+  "http_statuses": {
+    "200": 10
+  },
+  "model_calls": 21,
+  "total_tokens": 55162,
+  "usage_complete": true,
+  "served_models": {
+    "gpt-6-luna": 21
+  },
+  "median_seconds": 3.582,
+  "max_seconds": 5.568,
+  "evidence_count": 22
+}

@@ -1,0 +1,83 @@
+{
+  "captured_at": "2026-12-03T05:20:15.735068+00:00",
+  "check": "Managed Uvicorn and a separate prune command shared a disposable local directory.",
+  "fixture": "The first answer worker was held after it opened the old generation.",
+  "source_sha256": {
+    "generations.py": "d0dff44bdbe87bc0f744add8d4b25c29a1a899e18b437fbcd4e50ba361157149",
+    "retention.py": "adce5edcaef6e91b14f6222887190978d8003c4ec04a74f5a08c636b75a7f503",
+    "main.py": "9c5512beddd40a511e8cf059c1fe4954d3e77f0845ee624fee17771f23bdb021",
+    "visibility.py": "0158f5428e028844fe40f55959dd099034631f4b910efecf316b6ceddfaee84d",
+    "backup.py": "ae20b55d50b46defe926d00fd4b29ee3e66e902820999eac38de58f477ba4903"
+  },
+  "timed_out_query": {
+    "http_status": 504,
+    "code": "query_deadline_exceeded"
+  },
+  "preview": {
+    "active": "e8add630f74807e3db27fba100943c603394f9030e81be59117c57fe4e06ef21",
+    "applied": false,
+    "candidates": [
+      "84000353285b5922cea91f98eba598ab4f5f7ff9395f54807dad493f8ec37a6f"
+    ],
+    "ignored": [],
+    "kept": [],
+    "pinned": [],
+    "removed": [],
+    "retired_leftovers": 0
+  },
+  "held_worker": {
+    "active": "e8add630f74807e3db27fba100943c603394f9030e81be59117c57fe4e06ef21",
+    "applied": true,
+    "candidates": [
+      "84000353285b5922cea91f98eba598ab4f5f7ff9395f54807dad493f8ec37a6f"
+    ],
+    "ignored": [],
+    "kept": [],
+    "pinned": [
+      "84000353285b5922cea91f98eba598ab4f5f7ff9395f54807dad493f8ec37a6f"
+    ],
+    "removed": [],
+    "retired_leftovers": 0
+  },
+  "after_worker_finished": {
+    "active": "e8add630f74807e3db27fba100943c603394f9030e81be59117c57fe4e06ef21",
+    "applied": true,
+    "candidates": [
+      "84000353285b5922cea91f98eba598ab4f5f7ff9395f54807dad493f8ec37a6f"
+    ],
+    "ignored": [],
+    "kept": [],
+    "pinned": [],
+    "removed": [
+      "84000353285b5922cea91f98eba598ab4f5f7ff9395f54807dad493f8ec37a6f"
+    ],
+    "retired_leftovers": 0
+  },
+  "repeat": {
+    "active": "e8add630f74807e3db27fba100943c603394f9030e81be59117c57fe4e06ef21",
+    "applied": true,
+    "candidates": [],
+    "ignored": [],
+    "kept": [],
+    "pinned": [],
+    "removed": [],
+    "retired_leftovers": 0
+  },
+  "active_query": {
+    "http_status": 200,
+    "source": {
+      "generation": "e8add630f74807e3db27fba100943c603394f9030e81be59117c57fe4e06ef21",
+      "visibility_epoch": 3
+    },
+    "provider_calls": 0
+  },
+  "health_after": {
+    "status": "ready",
+    "source_mode": "managed",
+    "index_version": "e9206f076ec359449c0db1c8b77a569781370ae73ac32d1f37ce9530757e3994",
+    "generation": "e8add630f74807e3db27fba100943c603394f9030e81be59117c57fe4e06ef21",
+    "visibility_epoch": 3
+  },
+  "control_file_unchanged_by_prune": true,
+  "deleted_fixture_marker_removed_from_control": true
+}

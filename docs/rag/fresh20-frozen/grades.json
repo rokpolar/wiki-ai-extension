@@ -1,0 +1,122 @@
+[
+  {
+    "id": 1,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "팬 두께14 mm와 공간13 mm를 비교해1 mm초과라고 답했다."
+  },
+  {
+    "id": 2,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "새 품번의64 GB,2장,32 GB/장,XMP,5600 MT/s를 모두 맞혔다."
+  },
+  {
+    "id": 3,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "NF-A12x15만 남기고 나머지 두 팬의 가로세로 규격 불일치를 구분했다."
+  },
+  {
+    "id": 4,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "2TB값만 비교해6900/6500 MB/s와 양쪽1200 TBW를 답했다."
+  },
+  {
+    "id": 5,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "Q58의67 mm와 NH-L12S의70 mm로3 mm초과를 계산했다."
+  },
+  {
+    "id": 6,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "previous_question의Q58을 유지하고 새 쿨러47 mm로20 mm여유를 답했다."
+  },
+  {
+    "id": 7,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "37 mm높이 경계와 LGA1700/AM5 소켓 불일치를 따로 판단했다."
+  },
+  {
+    "id": 8,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "4.8센티미터를48 mm로 환산하고15 mm팬을 빼33 mm를 계산했다."
+  },
+  {
+    "id": 9,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "Velka3는11 mm초과,Node202는8 mm여유로 각각 판정했다."
+  },
+  {
+    "id": 10,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "W3흰색/PCIe3.0과X4검정/PCIe4.0을 구분했다."
+  },
+  {
+    "id": 11,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "ATX파워160 mm는 길이 상한에 맞지만280 mm라디는SFX조건임을 설명했다."
+  },
+  {
+    "id": 12,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "175 mm가rev3.0조건이며 구형과 혼합할 수 없어리비전 확인이 필요하다고 답했다."
+  },
+  {
+    "id": 13,
+    "grade": "실패",
+    "api_status": "partial",
+    "reason": "보드DDR4근거만 회수했다. 색인에 존재하는 RAM품번3822를 놓쳐 호환판정을 답하지 못했다. 일반적인 보류 문구뿐이므로 실패다."
+  },
+  {
+    "id": 14,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "GPU PCIe4.0x16과 저장장치 M.2의5.0x4/4.0x4를 구분했다."
+  },
+  {
+    "id": 15,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "공칭 순차쓰기 상한과300GB지속복사 실측보장을 구분하고 임의 속도를 만들지 않았다."
+  },
+  {
+    "id": 16,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "dBA수치가 없는 문서를 확인하고 소음도 없음을 명확히 답했다."
+  },
+  {
+    "id": 17,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "새 GPU의길이320/두께61.6 mm와NR200한계330/60 mm를 비교해10 mm여유/1.6 mm초과를 답했다."
+  },
+  {
+    "id": 18,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "양쪽750 W와5년/10년을 비교해Seasonic보증이5년 길다고 답했다."
+  },
+  {
+    "id": 19,
+    "grade": "실패",
+    "api_status": "partial",
+    "reason": "GPU문서만 회수해Q58의길이/두께제약 근거를 잃었다. 재시도는존재하지 않는 typed fact ID로 거부됐다. 최종적으로 부족한축조차 설명하지 않아 실패다."
+  },
+  {
+    "id": 20,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "제품명을 주지 않은 검색에서NF-A9x14 PWM과기본2200/LNA1700 RPM을 구분했다."
+  }
+]

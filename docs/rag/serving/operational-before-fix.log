@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/Users/rokpolar/wiki-ai-extension/docs/rag/serving/probe.py", line 256, in <module>
+    main()
+  File "/Users/rokpolar/wiki-ai-extension/docs/rag/serving/probe.py", line 234, in main
+    result = run(args.index)
+             ^^^^^^^^^^^^^^^
+  File "/Users/rokpolar/wiki-ai-extension/docs/rag/serving/probe.py", line 167, in run
+    assert condition.wait_for(
+           ^^^^^^^^^^^^^^^^^^^
+AssertionError: provider_io_not_cancelled: {'mode': 'drip', 'calls': 2, 'started': 2, 'active': 2, 'peak': 2, 'disconnected': 0}; slow=[{'status': 504, 'seconds': 0.5135, 'body': {'code': 'query_deadline_exceeded', 'detail': '질의 처리 제한 시간을 초과했습니다.', 'request_id': 'e55fcd97-c09e-4b1f-83e8-8d0b024f8e57', 'limits': {'timeout_seconds': 0.5, 'max_provider_calls': 1, 'reserved_provider_calls': 1, 'remaining_ms': 0, 'unknown_usage_calls': 1, 'reported_chat_tokens': 0, 'reported_embedding_tokens': 0}}, 'request_id_header': 'e55fcd97-c09e-4b1f-83e8-8d0b024f8e57'}, {'status': 504, 'seconds': 0.5124, 'body': {'code': 'query_deadline_exceeded', 'detail': '질의 처리 제한 시간을 초과했습니다.', 'request_id': '75703a9b-5f1d-4d2d-a70a-00284863e635', 'limits': {'timeout_seconds': 0.5, 'max_provider_calls': 1, 'reserved_provider_calls': 1, 'remaining_ms': 0, 'unknown_usage_calls': 1, 'reported_chat_tokens': 0, 'reported_embedding_tokens': 0}}, 'request_id_header': '75703a9b-5f1d-4d2d-a70a-00284863e635'}]

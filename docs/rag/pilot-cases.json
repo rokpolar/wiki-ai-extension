@@ -1,0 +1,125 @@
+[
+  {
+    "id": "slot-example",
+    "input": {
+      "question": "그래픽카드를 두껍게 쓰면 CPU 쿨러 공간이 줄어드는 케이스가 있어?"
+    },
+    "expected": {
+      "status": "answered",
+      "evidence": [
+        [
+          921,
+          "configurations/0"
+        ],
+        [
+          921,
+          "configurations/1"
+        ]
+      ],
+      "contains": [
+        "73 mm",
+        "53 mm",
+        "20 mm"
+      ],
+      "retries": 0
+    }
+  },
+  {
+    "id": "recover-sibling",
+    "input": {
+      "question": "3슬롯",
+      "mode": "slot_example",
+      "product": "Meshlicious"
+    },
+    "expected": {
+      "status": "answered",
+      "evidence": [
+        [
+          921,
+          "configurations/0"
+        ],
+        [
+          921,
+          "configurations/1"
+        ]
+      ],
+      "contains": [
+        "20 mm"
+      ],
+      "retries": 1
+    }
+  },
+  {
+    "id": "no-supported-pair",
+    "input": {
+      "question": "그래픽카드를 두껍게 쓰면 CPU 쿨러 공간이 줄어드는 케이스가 있어?",
+      "product": "G.Skill Z5i Mini-ITX"
+    },
+    "expected": {
+      "status": "insufficient_evidence",
+      "evidence": [],
+      "contains": [],
+      "retries": 1
+    }
+  },
+  {
+    "id": "fit",
+    "input": {
+      "question": "Meshlicious에 길이 334 mm GPU와 높이 70 mm 쿨러를 같이 넣을 수 있어? 배플 미포함"
+    },
+    "expected": {
+      "status": "answered",
+      "evidence": [
+        [
+          921,
+          "configurations/0"
+        ],
+        [
+          921,
+          "configurations/1"
+        ]
+      ],
+      "contains": [
+        "GPU 길이 2 mm 초과",
+        "쿨러 높이 17 mm 초과"
+      ],
+      "retries": 0
+    }
+  },
+  {
+    "id": "followup",
+    "input": {
+      "question": "그럼 쿨러만 바꾸면?",
+      "previous_question": "Meshlicious에 길이 334 mm GPU와 높이 70 mm 쿨러를 같이 넣을 수 있어? 배플 미포함"
+    },
+    "expected": {
+      "status": "answered",
+      "evidence": [
+        [
+          921,
+          "configurations/0"
+        ],
+        [
+          921,
+          "configurations/1"
+        ]
+      ],
+      "contains": [
+        "최대 53 mm"
+      ],
+      "retries": 0
+    }
+  },
+  {
+    "id": "missing-context",
+    "input": {
+      "question": "그럼 쿨러만 바꾸면?"
+    },
+    "expected": {
+      "status": "needs_clarification",
+      "evidence": [],
+      "contains": [],
+      "retries": 0
+    }
+  }
+]

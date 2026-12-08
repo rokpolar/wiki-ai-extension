@@ -1,0 +1,30 @@
+[
+  {
+    "set": "holdout",
+    "id": 3,
+    "input": {
+      "question": "팬 세 개만 골라 봤어. NF-A12x25 PWM, Phanteks T30-120, ARCTIC P12 Slim PWM PST 중 120각에 옆 공간 25밀리인 자리에 쓸 수 있는 것만 추려 줘."
+    }
+  },
+  {
+    "set": "holdout",
+    "id": 8,
+    "input": {
+      "question": "팬이랑 라디에이터 합산 공간이 5.5 cm야. 팬을 Phanteks T30-120 한 장으로 정했으면 라디 본체에 남는 두께를 mm로 계산해 줘."
+    }
+  },
+  {
+    "set": "original",
+    "id": 16,
+    "input": {
+      "question": "지금 쓰는 25 mm 두께 팬을 Phanteks T30-120으로 바꾸고 싶어. 라디에이터와 팬을 합쳐 55 mm까지 들어가는 케이스라면 라디에이터 두께는 최대 얼마여야 해?"
+    }
+  },
+  {
+    "set": "extra",
+    "id": 7,
+    "input": {
+      "question": "Crucial T700의 1TB와 2TB 순차 쓰기 속도를 각각 제품과 용량에 붙여 적어주고 차이를 계산해줘."
+    }
+  }
+]

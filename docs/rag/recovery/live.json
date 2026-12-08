@@ -1,0 +1,2244 @@
+{
+  "captured_at": "2026-12-03T05:14:00.533806+00:00",
+  "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+  "previous_query_sha256": "96438674efe070e4044ece3dc5992383c4382ac2bd2c21f016e041fefd9e2b66",
+  "candidate_query_sha256": "5e61d84354b8380beedda5a6a12159413529fb978c86d93a303cb649d9c1f33c",
+  "responses": [
+    {
+      "version": "previous",
+      "case": "missing-memory-revision",
+      "question": "MINISFORUM BD770i의 메모리 슬롯에 TEAMGROUP T-CREATE EXPERT DDR5를 꽂을 수 있는지 두 제품의 폼팩터를 근거로 판단해 줘.",
+      "http_status": 200,
+      "seconds": 5.388,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 54618.18,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 2839,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1568,
+              1738
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 17,
+                "revision": 1568
+              },
+              {
+                "start": 27,
+                "end": 57,
+                "revision": 1738
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "experiment_mask_initial_retrieval",
+            "removed_ids": [
+              4931,
+              4932,
+              4935,
+              4936,
+              4937,
+              4938,
+              4933,
+              4934
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              4315,
+              4317,
+              4316
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2098,
+              "completion_tokens": 160,
+              "total_tokens": 2258
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2610.87
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "4315:memory_type",
+                "value": "DDR5",
+                "unit": ""
+              },
+              {
+                "fact_id": "4315:memory_slots",
+                "value": 2,
+                "unit": "슬롯"
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "4315"
+            ],
+            "selected_ids": [
+              "4315",
+              "4317"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 563,
+              "completion_tokens": 18,
+              "total_tokens": 581
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2036.31
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              4315
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "9cccdf1e-3b24-41e8-8deb-1593114bb13b",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 4647.18,
+          "tokens": {
+            "prompt_tokens": 2661,
+            "completion_tokens": 178,
+            "total_tokens": 2839
+          },
+          "latency_ms": 5381.77
+        },
+        "status": "partial",
+        "answer": "두 제품의 폼팩터를 비교해 판단하려는 질문이지만, 제공된 근거에는 TEAMGROUP T-CREATE EXPERT DDR5의 폼팩터가 없습니다. BD770i는 DDR5 SO-DIMM 메모리를 사용하므로[4315], 해당 메모리가 SO-DIMM인지 확인해야 장착 가능 여부를 판단할 수 있습니다.",
+        "evidence": [
+          {
+            "id": 4315,
+            "title": "MINISFORUM BD770i",
+            "revision": 1568,
+            "locator": "infobox",
+            "text": "MINISFORUM BD770i\n이름: MINISFORUM BD770i\n제조사: MINISFORUM\n프로세서: AMD Ryzen 7 7745HX\n코어/스레드: 8 코어 / 16 스레드\n내장그래픽: AMD Radeon 610M\nDDR 버전: DDR5\n메모리 슬롯: 2 슬롯 (SO-DIMM)\n최대 메모리 용량: 64 GB\n사이즈: Mini-ITX\nM.2: 2 x M.2 2280 PCIe 5.0 / 1 x M.2 2230 Key E\nPCIe 슬롯: PCIe 5.0 x16\n쿨러: 전용 방열판, 120 mm 팬 별도\n출시일: 2023년 9월 30일",
+            "url": "https://sffwiki.org/index.php?oldid=1568"
+          },
+          {
+            "id": 4317,
+            "title": "MINISFORUM BD770i",
+            "revision": 1568,
+            "locator": "section/2/상세",
+            "text": "DDR5 SO-DIMM 메모리를 사용하며, PCIe 5.0 x16 슬롯에 외장 그래픽카드를 장착할 수 있다. M.2 SSD 두 개를 설치할 수 있으며 무선 통신용 Key E 슬롯도 제공한다. CPU 전용 방열판은 장착되어 있으나 120 mm 팬은 별도로 구비해야 한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1568"
+          }
+        ]
+      }
+    },
+    {
+      "version": "candidate",
+      "case": "missing-memory-revision",
+      "question": "MINISFORUM BD770i의 메모리 슬롯에 TEAMGROUP T-CREATE EXPERT DDR5를 꽂을 수 있는지 두 제품의 폼팩터를 근거로 판단해 줘.",
+      "http_status": 200,
+      "seconds": 9.939,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 4,
+          "remaining_ms": 50068.23,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 9383,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1568,
+              1738
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 17,
+                "revision": 1568
+              },
+              {
+                "start": 27,
+                "end": 57,
+                "revision": 1738
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "experiment_mask_initial_retrieval",
+            "removed_ids": [
+              4931,
+              4932,
+              4935,
+              4936,
+              4937,
+              4938,
+              4933,
+              4934
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              4315,
+              4317,
+              4316
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2098,
+              "completion_tokens": 149,
+              "total_tokens": 2247
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 3796.32
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": []
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "4315",
+              "4317"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "4315",
+              "4317"
+            ],
+            "selected_ids": [
+              "4315",
+              "4317"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 945,
+              "completion_tokens": 133,
+              "total_tokens": 1078
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1769.7
+          },
+          {
+            "supported": true,
+            "complete": false,
+            "issues": [
+              "BD770i의 메모리 슬롯이 DDR5 SO-DIMM이라는 근거는 있지만, TEAMGROUP T-CREATE EXPERT DDR5의 폼팩터 근거가 없어 두 제품의 폼팩터를 비교할 수 없습니다.",
+              "답변은 폼팩터 정보가 필요하다고 적절히 밝혔지만, 질문에서 요구한 호환 여부를 판단하지 못했습니다."
+            ],
+            "gap": "missing_evidence",
+            "target": "TEAMGROUP T-CREATE EXPERT DDR5",
+            "aspect": "메모리 폼팩터",
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              4315,
+              4317
+            ]
+          },
+          {
+            "action": "retrieve_product_details",
+            "reason": "missing_evidence",
+            "scope": "catalog_revision",
+            "revisions": [
+              1738
+            ],
+            "added_ids": [
+              4931,
+              4932,
+              4933,
+              4934,
+              4935,
+              4936,
+              4937,
+              4938
+            ],
+            "ids": [
+              4315,
+              4317,
+              4316,
+              4931,
+              4932,
+              4933,
+              4934,
+              4935,
+              4936,
+              4937,
+              4938
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 4881,
+              "completion_tokens": 169,
+              "total_tokens": 5050
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2179.82
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "4315:memory_type",
+                "value": "DDR5",
+                "unit": ""
+              },
+              {
+                "fact_id": "4931:memory_type",
+                "value": "DDR5",
+                "unit": ""
+              },
+              {
+                "fact_id": "4931:form_factor",
+                "value": "UDIMM",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "4315",
+              "4931"
+            ],
+            "selected_ids": [
+              "4315",
+              "4931"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 976,
+              "completion_tokens": 32,
+              "total_tokens": 1008
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1393.78
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              4315,
+              4931
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "d0b808dd-a43d-41c2-9cc1-6c03b0e8be71",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 4,
+          "usage_reported_calls": 4,
+          "usage_complete": true,
+          "model_latency_ms": 9139.62,
+          "tokens": {
+            "prompt_tokens": 8900,
+            "completion_tokens": 483,
+            "total_tokens": 9383
+          },
+          "latency_ms": 9931.66
+        },
+        "status": "answered",
+        "answer": "폼팩터 기준으로는 꽂을 수 없습니다. MINISFORUM BD770i는 DDR5 SO-DIMM 메모리 슬롯을 사용하지만[4315], TEAMGROUP T-CREATE EXPERT DDR5는 UDIMM 제품이므로[4931] 두 메모리 폼팩터가 서로 다릅니다.",
+        "evidence": [
+          {
+            "id": 4315,
+            "title": "MINISFORUM BD770i",
+            "revision": 1568,
+            "locator": "infobox",
+            "text": "MINISFORUM BD770i\n이름: MINISFORUM BD770i\n제조사: MINISFORUM\n프로세서: AMD Ryzen 7 7745HX\n코어/스레드: 8 코어 / 16 스레드\n내장그래픽: AMD Radeon 610M\nDDR 버전: DDR5\n메모리 슬롯: 2 슬롯 (SO-DIMM)\n최대 메모리 용량: 64 GB\n사이즈: Mini-ITX\nM.2: 2 x M.2 2280 PCIe 5.0 / 1 x M.2 2230 Key E\nPCIe 슬롯: PCIe 5.0 x16\n쿨러: 전용 방열판, 120 mm 팬 별도\n출시일: 2023년 9월 30일",
+            "url": "https://sffwiki.org/index.php?oldid=1568"
+          },
+          {
+            "id": 4931,
+            "title": "TEAMGROUP T-CREATE EXPERT DDR5",
+            "revision": 1738,
+            "locator": "infobox",
+            "text": "TEAMGROUP T-CREATE EXPERT DDR5\n이름: TEAMGROUP T-CREATE EXPERT DDR5\n제조사: TEAMGROUP\n메모리 규격: DDR5\n폼팩터: UDIMM\n용량: 32 / 64 / 96 GB\n동작 클럭: 6000 / 6400 / 6800 MT/s\n오버클럭 지원: Intel XMP 3.0 / AMD EXPO\n방열판: 예\n출시일: 2023년 2월\n출시가격: 199.99 USD (US, 2023년 2월, DDR5-6000 2×16 GB, MSRP)",
+            "url": "https://sffwiki.org/index.php?oldid=1738"
+          }
+        ]
+      }
+    },
+    {
+      "version": "previous",
+      "case": "missing-drive-section",
+      "question": "SKC600MS/512G의 위키 사양에서 장착 규격, 저장 용량, 쓰기 내구성을 각각 알려 줘.",
+      "http_status": 200,
+      "seconds": 6.071,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 4,
+          "remaining_ms": 53934.79,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 7323,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1819
+            ],
+            "name_matches": [],
+            "sku_ids": [
+              5273
+            ],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "experiment_mask_initial_retrieval",
+            "removed_ids": [
+              5264,
+              5267,
+              5269,
+              5272,
+              5274,
+              5268,
+              5270,
+              5271,
+              5265,
+              5266
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              5273
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1445,
+              "completion_tokens": 92,
+              "total_tokens": 1537
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1375.23
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "5273:capacity_gb",
+                "value": 512,
+                "unit": "GB"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "5273"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "5273"
+            ],
+            "selected_ids": [
+              "5273"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 362,
+              "completion_tokens": 149,
+              "total_tokens": 511
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1556.18
+          },
+          {
+            "supported": false,
+            "complete": false,
+            "issues": [
+              "근거는 정확한 SKU SKC600MS/512G의 용량 512 GB와 쓰기 내구성 300 TBW를 제시하므로, 답변에서 쓰기 내구성을 확인할 수 없다고 한 부분은 근거와 모순됩니다.",
+              "근거에 장착 규격이 없어 그 값은 확인할 수 없다는 답변은 타당합니다.",
+              "저장 용량 512 GB는 근거로 뒷받침됩니다. 쓰기 내구성도 300 TBW라고 답해야 하므로 현재 답변은 모든 하위 요구에 직접 답하지 않았습니다."
+            ],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              5273
+            ]
+          },
+          {
+            "action": "retrieve_product_details",
+            "reason": "answer_not_supported_or_incomplete",
+            "ids": [
+              5273,
+              5264,
+              5265,
+              5266,
+              5267,
+              5268,
+              5269,
+              5270,
+              5271,
+              5272,
+              5274
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 4652,
+              "completion_tokens": 111,
+              "total_tokens": 4763
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2115.77
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "5273:capacity_gb",
+                "value": 512,
+                "unit": "GB"
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "5267",
+              "5273"
+            ],
+            "selected_ids": [
+              "5267",
+              "5273"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 494,
+              "completion_tokens": 18,
+              "total_tokens": 512
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 939.78
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              5273,
+              5267
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "ae26b98f-9564-4379-898c-9e13bac5c495",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 4,
+          "usage_reported_calls": 4,
+          "usage_complete": true,
+          "model_latency_ms": 5986.96,
+          "tokens": {
+            "prompt_tokens": 6953,
+            "completion_tokens": 370,
+            "total_tokens": 7323
+          },
+          "latency_ms": 6064.89
+        },
+        "status": "answered",
+        "answer": "SKC600MS/512G의 장착 규격은 mSATA[5267], 저장 용량은 512 GB[5273], 쓰기 내구성은 300 TBW[5273]입니다.",
+        "evidence": [
+          {
+            "id": 5273,
+            "title": "Kingston KC600",
+            "revision": 1819,
+            "locator": "sku/5",
+            "text": "{\"sku\": \"SKC600MS/512G\", \"capacity_gb\": 512, \"read_mbs\": 550, \"write_mbs\": 520, \"endurance_tbw\": 300}",
+            "url": "https://sffwiki.org/index.php?oldid=1819"
+          },
+          {
+            "id": 5267,
+            "title": "Kingston KC600",
+            "revision": 1819,
+            "locator": "section/4/용량 및 장착",
+            "text": "2.5인치 모델은 256, 512, 1024, 2048 GB이고 mSATA 모델은 256, 512, 1024 GB이다. 256 GB 모델의 최대 순차 쓰기는 500 MB/s, 나머지는 520 MB/s이며 최대 순차 읽기는 550 MB/s이다. 폼팩터에 맞는 단자를 사용해야 한다. 제품 번호 SKC600MS는 mSATA 모델을 뜻한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1819"
+          }
+        ]
+      }
+    },
+    {
+      "version": "candidate",
+      "case": "missing-drive-section",
+      "question": "SKC600MS/512G의 위키 사양에서 장착 규격, 저장 용량, 쓰기 내구성을 각각 알려 줘.",
+      "http_status": 200,
+      "seconds": 6.026,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 4,
+          "remaining_ms": 53981.15,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 6959,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1819
+            ],
+            "name_matches": [],
+            "sku_ids": [
+              5273
+            ],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "experiment_mask_initial_retrieval",
+            "removed_ids": [
+              5264,
+              5267,
+              5269,
+              5272,
+              5274,
+              5268,
+              5270,
+              5271,
+              5265,
+              5266
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              5273
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1445,
+              "completion_tokens": 104,
+              "total_tokens": 1549
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1614.17
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "5273:capacity_gb",
+                "value": 512,
+                "unit": "GB"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "5273"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "5273"
+            ],
+            "selected_ids": [
+              "5273"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 623,
+              "completion_tokens": 95,
+              "total_tokens": 718
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1403.08
+          },
+          {
+            "supported": false,
+            "complete": false,
+            "issues": [
+              "근거는 SKU와 저장 용량·속도·내구성을 제시하지만 장착 규격은 포함하지 않는다.",
+              "512 GB와 300 TBW는 해당 SKU의 위키 근거로 뒷받침된다."
+            ],
+            "gap": "missing_evidence",
+            "target": "SKC600MS/512G",
+            "aspect": "장착 규격",
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              5273
+            ]
+          },
+          {
+            "action": "retrieve_product_details",
+            "reason": "missing_evidence",
+            "scope": "catalog_revision",
+            "revisions": [
+              1819
+            ],
+            "added_ids": [
+              5265,
+              5266,
+              5267,
+              5264,
+              5268,
+              5269,
+              5270,
+              5271
+            ],
+            "ids": [
+              5273,
+              5265,
+              5266,
+              5267,
+              5264,
+              5268,
+              5269,
+              5270,
+              5271
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 3791,
+              "completion_tokens": 119,
+              "total_tokens": 3910
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1858.71
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "5273:capacity_gb",
+                "value": 512,
+                "unit": "GB"
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "5267",
+              "5273"
+            ],
+            "selected_ids": [
+              "5267",
+              "5273"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 750,
+              "completion_tokens": 32,
+              "total_tokens": 782
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1062.65
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              5273,
+              5267
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "295b307a-3830-4159-9069-f495c36ba430",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 4,
+          "usage_reported_calls": 4,
+          "usage_complete": true,
+          "model_latency_ms": 5938.61,
+          "tokens": {
+            "prompt_tokens": 6609,
+            "completion_tokens": 350,
+            "total_tokens": 6959
+          },
+          "latency_ms": 6018.84
+        },
+        "status": "answered",
+        "answer": "SKC600MS/512G는 mSATA 모델이며, 저장 용량은 512 GB, 쓰기 내구성은 300 TBW입니다. 장착 시 mSATA 규격 단자를 사용해야 합니다.[5267][5273]",
+        "evidence": [
+          {
+            "id": 5273,
+            "title": "Kingston KC600",
+            "revision": 1819,
+            "locator": "sku/5",
+            "text": "{\"sku\": \"SKC600MS/512G\", \"capacity_gb\": 512, \"read_mbs\": 550, \"write_mbs\": 520, \"endurance_tbw\": 300}",
+            "url": "https://sffwiki.org/index.php?oldid=1819"
+          },
+          {
+            "id": 5267,
+            "title": "Kingston KC600",
+            "revision": 1819,
+            "locator": "section/4/용량 및 장착",
+            "text": "2.5인치 모델은 256, 512, 1024, 2048 GB이고 mSATA 모델은 256, 512, 1024 GB이다. 256 GB 모델의 최대 순차 쓰기는 500 MB/s, 나머지는 520 MB/s이며 최대 순차 읽기는 550 MB/s이다. 폼팩터에 맞는 단자를 사용해야 한다. 제품 번호 SKC600MS는 mSATA 모델을 뜻한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1819"
+          }
+        ]
+      }
+    },
+    {
+      "version": "previous",
+      "case": "missing-cooler-revision",
+      "question": "InWin B1 Mesh에 DeepCool AN600을 순정으로 달려고 해. 케이스가 허용하는 높이와 쿨러 높이를 비교해서 몇 mm 차이인지 알려 줘.",
+      "http_status": 200,
+      "seconds": 6.936,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 4,
+          "remaining_ms": 53069.46,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 4865,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1003,
+              1026
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 13,
+                "revision": 1003
+              },
+              {
+                "start": 15,
+                "end": 29,
+                "revision": 1026
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "experiment_mask_initial_retrieval",
+            "removed_ids": [
+              2096,
+              2097,
+              2098,
+              2100,
+              2099
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              1997,
+              1998,
+              2000,
+              1999
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1689,
+              "completion_tokens": 134,
+              "total_tokens": 1823
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1771.23
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "1997:configurations.0.cpu_cooler_max_height",
+                "value": 60,
+                "unit": "mm"
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "1997"
+            ],
+            "selected_ids": [
+              "1997"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 437,
+              "completion_tokens": 125,
+              "total_tokens": 562
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1596.54
+          },
+          {
+            "supported": true,
+            "complete": false,
+            "issues": [
+              "InWin B1 Mesh의 기본 구성 CPU 쿨러 높이 60 mm는 인용 근거로 뒷받침됩니다.",
+              "제공된 근거에 DeepCool AN600의 높이가 없어 쿨러 높이와 케이스 허용 높이의 차이는 확인할 수 없습니다. 따라서 필요한 사양 확인 항목을 명시한 점은 적절하지만, 질문이 요구한 높이 비교와 mm 차이 계산에는 답하지 못해 complete는 false입니다."
+            ],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              1997
+            ]
+          },
+          {
+            "action": "retrieve_product_details",
+            "reason": "answer_not_supported_or_incomplete",
+            "ids": [
+              1997,
+              1998,
+              2000,
+              1999
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1810,
+              "completion_tokens": 127,
+              "total_tokens": 1937
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2041.13
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "1997:configurations.0.cpu_cooler_max_height",
+                "value": 60,
+                "unit": "mm"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "1997"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "1997"
+            ],
+            "selected_ids": [
+              "1997"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 434,
+              "completion_tokens": 109,
+              "total_tokens": 543
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1440.51
+          },
+          {
+            "supported": true,
+            "complete": false,
+            "issues": [
+              "근거는 InWin B1 Mesh 기본 구성의 CPU 쿨러 허용 높이 60 mm만 뒷받침하며, DeepCool AN600의 높이는 확인되지 않습니다. 따라서 차이를 계산할 수 없다는 설명은 타당합니다.",
+              "요청한 차이까지 직접 답하지 못했으므로 complete는 false입니다. AN600의 공식 높이 사양을 확인해야 비교할 수 있습니다."
+            ],
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              1997
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "9d7364b2-98e2-412a-a4c0-bef305d40baf",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 4,
+          "usage_reported_calls": 4,
+          "usage_complete": true,
+          "model_latency_ms": 6849.41,
+          "tokens": {
+            "prompt_tokens": 4370,
+            "completion_tokens": 495,
+            "total_tokens": 4865
+          },
+          "latency_ms": 6930.46
+        },
+        "status": "partial",
+        "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+        "evidence": [
+          {
+            "id": 1997,
+            "title": "InWin B1 Mesh",
+            "revision": 1003,
+            "locator": "infobox",
+            "text": "InWin B1 Mesh\n이름: InWin B1 Mesh\n제조사: InWin\n사이즈: 238 × 302 × 108 mm (W×D×H)\n재질: SPCC, ABS\nCPU 높이: 기본 구성: 최대 60 mm\n메인보드 호환: Mini-ITX",
+            "url": "https://sffwiki.org/index.php?oldid=1003"
+          },
+          {
+            "id": 1998,
+            "title": "InWin B1 Mesh",
+            "revision": 1003,
+            "locator": "section/1/개요",
+            "text": "InWin B1 Mesh는 InWin에서 판매한 Mini-ITX PC 케이스다. 200 W 전용 전원공급장치가 동봉되는 초소형 메시형 모델이다.",
+            "url": "https://sffwiki.org/index.php?oldid=1003"
+          },
+          {
+            "id": 2000,
+            "title": "InWin B1 Mesh",
+            "revision": 1003,
+            "locator": "section/4/확인할 장착 조건",
+            "text": "제조사 사양표에서 확장 슬롯은 해당 없음(N/A)으로 표시된다. 포함된 전원공급장치의 출력 및 커넥터 구성을 확인한 뒤 내장 그래픽 중심의 시스템으로 구성해야 한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1003"
+          },
+          {
+            "id": 1999,
+            "title": "InWin B1 Mesh",
+            "revision": 1003,
+            "locator": "section/3/설계 및 내부 호환",
+            "text": "InWin B1 계열에서 메시 구조를 사용하는 별도 판매 모델이다. Black B1의 강화유리/ABS와 달리 B1 Mesh는 SPCC 강철과 ABS 구조를 사용한다. 제조사 SKU는 IW-CS-B1MESH-PS200W이고 Mini-ITX 메인보드와 최대 60 mm의 CPU 쿨러를 지원한다. 80 mm 측면 팬 1개가 기본 장착되고 2.5인치 SSD 2개용 베이가 제공된다. 전원공급장치는 맞춤형 InWin 200 W 80 PLUS Gold 모델이 포함되며, 일반적인 ATX나 SFX 전원공급장치를 따로 설치할 수 있다고 간주하면 안 된다. 전면 단자는 USB 3.2 Gen 1 1개와 CTIA 규격의 오디오/마이크 콤보 포트로 구성된다. 확장 슬롯은 사양표에서 N/A로 표기되어 외장형 PCIe 카드 장착을 전제로 설계된 제품은 아니다. 제품 치수는 제조사 기준 302(L) × 238(W) × 108(H) mm다.",
+            "url": "https://sffwiki.org/index.php?oldid=1003"
+          }
+        ]
+      }
+    },
+    {
+      "version": "candidate",
+      "case": "missing-cooler-revision",
+      "question": "InWin B1 Mesh에 DeepCool AN600을 순정으로 달려고 해. 케이스가 허용하는 높이와 쿨러 높이를 비교해서 몇 mm 차이인지 알려 줘.",
+      "http_status": 200,
+      "seconds": 7.292,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 4,
+          "remaining_ms": 52716.53,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 6481,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1003,
+              1026
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 13,
+                "revision": 1003
+              },
+              {
+                "start": 15,
+                "end": 29,
+                "revision": 1026
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "experiment_mask_initial_retrieval",
+            "removed_ids": [
+              2096,
+              2097,
+              2098,
+              2100,
+              2099
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              1997,
+              1998,
+              2000,
+              1999
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1689,
+              "completion_tokens": 127,
+              "total_tokens": 1816
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1792.71
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "1997:configurations.0.cpu_cooler_max_height",
+                "value": 60,
+                "unit": "mm"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "1997"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "1997"
+            ],
+            "selected_ids": [
+              "1997"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 683,
+              "completion_tokens": 104,
+              "total_tokens": 787
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2079.59
+          },
+          {
+            "supported": true,
+            "complete": false,
+            "issues": [
+              "InWin B1 Mesh의 기본 구성 CPU 쿨러 높이 60 mm는 근거와 일치합니다.",
+              "DeepCool AN600의 쿨러 높이 근거가 없어 높이 차이를 계산하지 않았으므로 질문의 비교 요구를 충족하지 못합니다."
+            ],
+            "gap": "missing_evidence",
+            "target": "DeepCool AN600",
+            "aspect": "쿨러 높이",
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              1997
+            ]
+          },
+          {
+            "action": "retrieve_product_details",
+            "reason": "missing_evidence",
+            "scope": "catalog_revision",
+            "revisions": [
+              1026
+            ],
+            "added_ids": [
+              2096,
+              2097,
+              2098,
+              2099,
+              2100
+            ],
+            "ids": [
+              1997,
+              1998,
+              2000,
+              1999,
+              2096,
+              2097,
+              2098,
+              2099,
+              2100
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2837,
+              "completion_tokens": 158,
+              "total_tokens": 2995
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1689.46
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "1997:configurations.0.cpu_cooler_max_height",
+                "value": 60,
+                "unit": "mm"
+              },
+              {
+                "fact_id": "2096:total_height",
+                "value": 67,
+                "unit": "mm"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "1997",
+              "2096"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "1997",
+              "2096"
+            ],
+            "selected_ids": [
+              "1997",
+              "2096"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 851,
+              "completion_tokens": 32,
+              "total_tokens": 883
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1606.06
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              1997,
+              2096
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "7c9af072-d05a-42ce-aa5a-f442eac82455",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 4,
+          "usage_reported_calls": 4,
+          "usage_complete": true,
+          "model_latency_ms": 7167.82,
+          "tokens": {
+            "prompt_tokens": 6060,
+            "completion_tokens": 421,
+            "total_tokens": 6481
+          },
+          "latency_ms": 7283.35
+        },
+        "status": "answered",
+        "answer": "InWin B1 Mesh 기본 구성은 CPU 쿨러 높이 최대 60 mm를 허용하고, DeepCool AN600의 높이는 67 mm입니다. AN600이 허용 높이보다 7 mm 더 높아 기본 구성의 허용 한계를 초과합니다. [1997][2096]",
+        "evidence": [
+          {
+            "id": 1997,
+            "title": "InWin B1 Mesh",
+            "revision": 1003,
+            "locator": "infobox",
+            "text": "InWin B1 Mesh\n이름: InWin B1 Mesh\n제조사: InWin\n사이즈: 238 × 302 × 108 mm (W×D×H)\n재질: SPCC, ABS\nCPU 높이: 기본 구성: 최대 60 mm\n메인보드 호환: Mini-ITX",
+            "url": "https://sffwiki.org/index.php?oldid=1003"
+          },
+          {
+            "id": 2096,
+            "title": "DeepCool AN600",
+            "revision": 1026,
+            "locator": "infobox",
+            "text": "DeepCool AN600\n이름: DeepCool AN600\n제조사: DeepCool\n냉각 방식: 공랭\nCPU소켓: AMD AM5·AM4, Intel LGA1700·LGA1200·LGA115x\n높이: 67 mm\n팬 크기/개수: 120 × 120 × 15 mm / 1개\n최대 팬속: 1850 RPM\nTDP: 180 W\n보증기간: 3년\n출시일: 2023년 6월 13일\n출시가격: 49.99 EUR (EU, 2023년 6월)",
+            "url": "https://sffwiki.org/index.php?oldid=1026"
+          }
+        ]
+      }
+    },
+    {
+      "version": "previous",
+      "case": "real-world-power",
+      "question": "LG 27GR95QE-B에 240 Hz HDR 게임을 띄우면 벽에서 정확히 36.7 W를 계속 소비한다고 볼 수 있어? 전력계를 쓰지 않았어.",
+      "http_status": 200,
+      "seconds": 3.679,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 56327.14,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 3723,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1432
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 13,
+                "revision": 1432
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              3665,
+              3666,
+              3667,
+              3669,
+              3670,
+              3668
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2737,
+              "completion_tokens": 201,
+              "total_tokens": 2938
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2283.26
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3665:power",
+                "value": 36.7,
+                "unit": "W"
+              },
+              {
+                "fact_id": "3665:refresh_rate",
+                "value": 240,
+                "unit": "Hz"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "3665",
+              "3669"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3665",
+              "3669"
+            ],
+            "selected_ids": [
+              "3665",
+              "3669"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 767,
+              "completion_tokens": 18,
+              "total_tokens": 785
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1330.55
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3665,
+              3669
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "78af1f3c-7095-4368-a20a-1f7020da5047",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 3613.81,
+          "tokens": {
+            "prompt_tokens": 3504,
+            "completion_tokens": 219,
+            "total_tokens": 3723
+          },
+          "latency_ms": 3672.84
+        },
+        "status": "answered",
+        "answer": "아니요. 36.7 W는 제시된 사양의 소비전력 값이지, 240 Hz HDR 게임을 실행할 때 벽면에서 계속 정확히 그만큼 소비한다는 보장은 아닙니다. 자료에는 240 Hz HDR 게임 중의 실측값이나 측정 조건이 없고, 미국 공식 사양은 대표 소비전력 36.7 W와 최대 94 W를 별도로 안내합니다. 전력계를 사용하지 않았다면 해당 사용 조건의 벽면 소비전력을 정확히 단정할 수 없습니다. [3665][3669]",
+        "evidence": [
+          {
+            "id": 3665,
+            "title": "LG 27GR95QE-B",
+            "revision": 1432,
+            "locator": "infobox",
+            "text": "LG 27GR95QE-B\n이름: LG 27GR95QE-B\n제조사: LG\n화면 크기: 26.5 in\n화면 비율: 16:9\n패널 종류: OLED\n해상도: 2560 × 1440\n최대 주사율: 240 Hz\n응답 속도: 0.03 ms\n밝기: 200 cd/m²\n명암비: 1500000:1\n색상 영역: DCI-P3 98.5% (CIE1976)\n입력 단자: HDMI 2.1 2개, DisplayPort 1.4 1개\n스탠드 기능: 높이 110 mm, 틸트 -5~15°, 스위블 ±10°, 피벗\nVESA 규격: 100 × 100 mm\n소비 전력: 36.7 W\n출시일: 2023년 1월\n출시가격: 999 USD (US, 2022년 12월)",
+            "url": "https://sffwiki.org/index.php?oldid=1432"
+          },
+          {
+            "id": 3669,
+            "title": "LG 27GR95QE-B",
+            "revision": 1432,
+            "locator": "section/5/전원 사양",
+            "text": "미국 공식 사양의 대표 소비전력은 36.7 W, 최대 94 W이고 캐나다 공식 사양은 대표 소비전력을 74 W로 안내한다. 측정 조건이 동일하다는 근거가 없으므로 인포박스는 미국 수치를 기준으로 한다. 외장 어댑터를 사용하며 절전 전력은 0.5 W 미만이다.",
+            "url": "https://sffwiki.org/index.php?oldid=1432"
+          }
+        ]
+      }
+    },
+    {
+      "version": "candidate",
+      "case": "real-world-power",
+      "question": "LG 27GR95QE-B에 240 Hz HDR 게임을 띄우면 벽에서 정확히 36.7 W를 계속 소비한다고 볼 수 있어? 전력계를 쓰지 않았어.",
+      "http_status": 200,
+      "seconds": 3.366,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 56638.99,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 3991,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1432
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 13,
+                "revision": 1432
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              3665,
+              3666,
+              3667,
+              3669,
+              3670,
+              3668
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2737,
+              "completion_tokens": 195,
+              "total_tokens": 2932
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2150.46
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3665:power",
+                "value": 36.7,
+                "unit": "W"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "3665",
+              "3669"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3665",
+              "3669"
+            ],
+            "selected_ids": [
+              "3665",
+              "3669"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1027,
+              "completion_tokens": 32,
+              "total_tokens": 1059
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1159.06
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3665,
+              3669
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "0b08c811-27d2-4437-89dd-9b3646a3ac07",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 3309.52,
+          "tokens": {
+            "prompt_tokens": 3764,
+            "completion_tokens": 227,
+            "total_tokens": 3991
+          },
+          "latency_ms": 3360.78
+        },
+        "status": "answered",
+        "answer": "아니요. 36.7 W는 기기 사양에 기재된 대표 소비전력이지, 240 Hz HDR 게임 중 벽 콘센트에서 계속 정확히 그만큼 소비한다는 보장은 아닙니다. 자료에는 미국 공식 사양의 대표 전력이 36.7 W, 최대 전력이 94 W로 제시되어 있고, 캐나다 공식 사양은 대표 전력을 74 W로 안내합니다. 측정 조건이 같다는 근거도 없습니다. 전력계로 측정하지 않았다면 해당 사용 조건의 벽전력값을 정확히 알 수 없습니다. [3665][3669]",
+        "evidence": [
+          {
+            "id": 3665,
+            "title": "LG 27GR95QE-B",
+            "revision": 1432,
+            "locator": "infobox",
+            "text": "LG 27GR95QE-B\n이름: LG 27GR95QE-B\n제조사: LG\n화면 크기: 26.5 in\n화면 비율: 16:9\n패널 종류: OLED\n해상도: 2560 × 1440\n최대 주사율: 240 Hz\n응답 속도: 0.03 ms\n밝기: 200 cd/m²\n명암비: 1500000:1\n색상 영역: DCI-P3 98.5% (CIE1976)\n입력 단자: HDMI 2.1 2개, DisplayPort 1.4 1개\n스탠드 기능: 높이 110 mm, 틸트 -5~15°, 스위블 ±10°, 피벗\nVESA 규격: 100 × 100 mm\n소비 전력: 36.7 W\n출시일: 2023년 1월\n출시가격: 999 USD (US, 2022년 12월)",
+            "url": "https://sffwiki.org/index.php?oldid=1432"
+          },
+          {
+            "id": 3669,
+            "title": "LG 27GR95QE-B",
+            "revision": 1432,
+            "locator": "section/5/전원 사양",
+            "text": "미국 공식 사양의 대표 소비전력은 36.7 W, 최대 94 W이고 캐나다 공식 사양은 대표 소비전력을 74 W로 안내한다. 측정 조건이 동일하다는 근거가 없으므로 인포박스는 미국 수치를 기준으로 한다. 외장 어댑터를 사용하며 절전 전력은 0.5 W 미만이다.",
+            "url": "https://sffwiki.org/index.php?oldid=1432"
+          }
+        ]
+      }
+    },
+    {
+      "version": "previous",
+      "case": "complete-monitor-spec",
+      "question": "Dell U4025QW의 일반 휘도와 HDR 피크를 단위와 함께 알려 줘.",
+      "http_status": 200,
+      "seconds": 2.091,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 57917.12,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 3583,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1428
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 12,
+                "revision": 1428
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              3641,
+              3643,
+              3642,
+              3645,
+              3646,
+              3644
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2754,
+              "completion_tokens": 97,
+              "total_tokens": 2851
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1318.09
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3641:brightness",
+                "value": 450,
+                "unit": "cd/m²"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "3641",
+              "3643"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3641",
+              "3643"
+            ],
+            "selected_ids": [
+              "3641",
+              "3643"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 714,
+              "completion_tokens": 18,
+              "total_tokens": 732
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 710.25
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3641,
+              3643
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "115b4ef3-4a73-423c-bd9f-4f5674bba626",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 2028.34,
+          "tokens": {
+            "prompt_tokens": 3468,
+            "completion_tokens": 115,
+            "total_tokens": 3583
+          },
+          "latency_ms": 2082.79
+        },
+        "status": "answered",
+        "answer": "Dell U4025QW의 표준 휘도는 450 cd/m², HDR 피크 휘도는 600 cd/m²입니다. [3641][3643]",
+        "evidence": [
+          {
+            "id": 3641,
+            "title": "Dell U4025QW",
+            "revision": 1428,
+            "locator": "infobox",
+            "text": "Dell U4025QW\n이름: Dell U4025QW\n제조사: Dell\n화면 크기: 39.7 in\n화면 비율: 21:9\n패널 종류: IPS Black (2500R 커브드)\n해상도: 5120 × 2160\n최대 주사율: 120 Hz\n응답 속도: 5 ms\n밝기: 450 cd/m²\n명암비: 2000:1\n색상 영역: DCI-P3 99%, Display P3 99%, sRGB 100%, BT.709 100%\n입력 단자: HDMI 2.1 1개, DisplayPort 1.4 1개, Thunderbolt 4 업스트림 1개\n스탠드 기능: 높이 150 mm, 틸트 -5~21°, 스위블 ±30°\nVESA 규격: 100 × 100 mm\n소비 전력: 39.5 W\n출시일: 2024년 2월 27일\n출시가격: 2,399.99 USD (US, 2024년 1월)",
+            "url": "https://sffwiki.org/index.php?oldid=1428"
+          },
+          {
+            "id": 3643,
+            "title": "Dell U4025QW",
+            "revision": 1428,
+            "locator": "section/3/패널 구성",
+            "text": "39.7인치, 140 PPI의 5120×2160 IPS Black 패널을 사용한다. 2500R 곡률을 적용하며 표준 휘도 450 cd/m²와 HDR 피크 600 cd/m²를 구분한다. VESA DisplayHDR 600, 평균 Delta E 2 미만의 DCI-P3·Display P3·sRGB·BT.709 색상 정확도를 명시한다. 5 ms는 고속 모드이며 일반 모드는 8 ms이다.",
+            "url": "https://sffwiki.org/index.php?oldid=1428"
+          }
+        ]
+      }
+    },
+    {
+      "version": "candidate",
+      "case": "complete-monitor-spec",
+      "question": "Dell U4025QW의 일반 휘도와 HDR 피크를 단위와 함께 알려 줘.",
+      "http_status": 200,
+      "seconds": 2.414,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 57594.28,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 3846,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1428
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 12,
+                "revision": 1428
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              3641,
+              3643,
+              3642,
+              3645,
+              3646,
+              3644
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2754,
+              "completion_tokens": 97,
+              "total_tokens": 2851
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1459.33
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3641:brightness",
+                "value": 450,
+                "unit": "cd/m²"
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "3641",
+              "3643"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3641",
+              "3643"
+            ],
+            "selected_ids": [
+              "3641",
+              "3643"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 963,
+              "completion_tokens": 32,
+              "total_tokens": 995
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 892.74
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3641,
+              3643
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "cb80aaa0-f3d5-4bc5-95cf-73f496e893ba",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 2352.07,
+          "tokens": {
+            "prompt_tokens": 3717,
+            "completion_tokens": 129,
+            "total_tokens": 3846
+          },
+          "latency_ms": 2405.65
+        },
+        "status": "answered",
+        "answer": "Dell U4025QW의 일반 휘도는 450 cd/m²이고, HDR 피크 휘도는 600 cd/m²입니다. [3641][3643]",
+        "evidence": [
+          {
+            "id": 3641,
+            "title": "Dell U4025QW",
+            "revision": 1428,
+            "locator": "infobox",
+            "text": "Dell U4025QW\n이름: Dell U4025QW\n제조사: Dell\n화면 크기: 39.7 in\n화면 비율: 21:9\n패널 종류: IPS Black (2500R 커브드)\n해상도: 5120 × 2160\n최대 주사율: 120 Hz\n응답 속도: 5 ms\n밝기: 450 cd/m²\n명암비: 2000:1\n색상 영역: DCI-P3 99%, Display P3 99%, sRGB 100%, BT.709 100%\n입력 단자: HDMI 2.1 1개, DisplayPort 1.4 1개, Thunderbolt 4 업스트림 1개\n스탠드 기능: 높이 150 mm, 틸트 -5~21°, 스위블 ±30°\nVESA 규격: 100 × 100 mm\n소비 전력: 39.5 W\n출시일: 2024년 2월 27일\n출시가격: 2,399.99 USD (US, 2024년 1월)",
+            "url": "https://sffwiki.org/index.php?oldid=1428"
+          },
+          {
+            "id": 3643,
+            "title": "Dell U4025QW",
+            "revision": 1428,
+            "locator": "section/3/패널 구성",
+            "text": "39.7인치, 140 PPI의 5120×2160 IPS Black 패널을 사용한다. 2500R 곡률을 적용하며 표준 휘도 450 cd/m²와 HDR 피크 600 cd/m²를 구분한다. VESA DisplayHDR 600, 평균 Delta E 2 미만의 DCI-P3·Display P3·sRGB·BT.709 색상 정확도를 명시한다. 5 ms는 고속 모드이며 일반 모드는 8 ms이다.",
+            "url": "https://sffwiki.org/index.php?oldid=1428"
+          }
+        ]
+      }
+    }
+  ],
+  "local_demo_check": {
+    "status": "answered",
+    "request_id": "c74c0e57-12cb-40ad-ad47-9b5a63e2e145",
+    "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+    "models": [
+      "gpt-6-luna",
+      "gpt-6-luna"
+    ],
+    "verification": {
+      "supported": true,
+      "complete": true,
+      "issues": [],
+      "gap": "none",
+      "target": "",
+      "aspect": "",
+      "action": "verify_answer",
+      "attempt": 0,
+      "evidence_ids": [
+        3641,
+        3643
+      ]
+    },
+    "answer": "Dell U4025QW의 일반 휘도는 450 cd/m²이고, HDR 피크 휘도는 600 cd/m²입니다. [3641][3643]"
+  }
+}

@@ -1,0 +1,382 @@
+{
+  "health": {
+    "status": "ready",
+    "source_mode": "frozen_snapshot",
+    "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427"
+  },
+  "config": {
+    "requests": 2,
+    "workers": 2,
+    "spacing_seconds": 0.0
+  },
+  "elapsed_seconds": 8.824,
+  "http_counts": {
+    "200": 2
+  },
+  "latency_ms": {
+    "200": {
+      "p50": 3505.75,
+      "p95": 8823.23,
+      "p99": 8823.23
+    }
+  },
+  "scheduled_latency_ms": {
+    "p50": 3505.79,
+    "p95": 8823.55,
+    "p99": 8823.55
+  },
+  "answer_counts": {
+    "answered": 1,
+    "partial": 1
+  },
+  "expected_answers": 1,
+  "successful_answer_count": 2,
+  "error_codes": {},
+  "observed_errors": {},
+  "successful_request_model_calls": 7,
+  "successful_request_chat_tokens": 17534,
+  "metrics_before": {
+    "schema_version": 1,
+    "uptime_seconds": 0.15,
+    "bucket_upper_bounds_ms": [
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000,
+      32000,
+      60000
+    ],
+    "http": {},
+    "errors": {},
+    "queries": {},
+    "provider": {},
+    "runtime": {
+      "active_queries": 0,
+      "query_slots": 4,
+      "per_client_slots": null
+    }
+  },
+  "metrics_after": {
+    "schema_version": 1,
+    "uptime_seconds": 8.97,
+    "bucket_upper_bounds_ms": [
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000,
+      32000,
+      60000
+    ],
+    "http": {
+      "query/200": {
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "sum_ms": 12319.97
+      }
+    },
+    "errors": {},
+    "queries": {
+      "answered": 1,
+      "replayed": 0,
+      "retrieval_retries": 1,
+      "retrieval_retries_with_new_evidence": 1,
+      "partial": 1
+    },
+    "provider": {
+      "generation": {
+        "counters": {
+          "http_success": 3,
+          "unreported_usage": 0,
+          "reported_tokens": 10920
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 5155.12
+        }
+      },
+      "rerank": {
+        "counters": {
+          "http_success": 1,
+          "unreported_usage": 0,
+          "reported_tokens": 3592
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 1532.98
+        }
+      },
+      "review": {
+        "counters": {
+          "http_success": 3,
+          "unreported_usage": 0,
+          "reported_tokens": 3022
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 4209.5
+        }
+      }
+    },
+    "runtime": {
+      "active_queries": 0,
+      "query_slots": 4,
+      "per_client_slots": null
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 0.05,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "SKC600MS/512G는 mSATA 규격으로, 용량은 512 GB이고 쓰기 내구성은 300 TBW입니다. mSATA 단자를 사용하는 장치에 장착해야 합니다.[5273][5267]",
+      "diagnostics": [
+        {
+          "action": "search",
+          "ids": [
+            5273,
+            5264,
+            5267,
+            5269,
+            5272,
+            5274,
+            5268,
+            5270,
+            5271,
+            5265,
+            5266
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "served_model": "gpt-6-luna",
+          "http_status": 200,
+          "finish_reason": "stop"
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "5267",
+            "5273"
+          ],
+          "selected_ids": [
+            "5267",
+            "5273"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "served_model": "gpt-6-luna",
+          "http_status": 200,
+          "finish_reason": "stop"
+        },
+        {
+          "action": "verify_answer",
+          "supported": true,
+          "complete": true,
+          "gap": "none",
+          "evidence_ids": [
+            5273,
+            5267
+          ],
+          "attempt": 0
+        }
+      ],
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 5398,
+      "elapsed_ms": 3505.75,
+      "scheduled_to_response_ms": 3505.79
+    },
+    {
+      "attempt": 2,
+      "case": "description-search",
+      "client_wait_ms": 0.32,
+      "http_status": 200,
+      "status": "partial",
+      "matched": false,
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "diagnostics": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "served_model": "gpt-6-luna",
+          "http_status": 200,
+          "finish_reason": "stop"
+        },
+        {
+          "action": "search",
+          "ids": [
+            3747,
+            3745
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "served_model": "gpt-6-luna",
+          "http_status": 200,
+          "finish_reason": "stop"
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3745"
+          ],
+          "selected_ids": [
+            "3745",
+            "3747"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "served_model": "gpt-6-luna",
+          "http_status": 200,
+          "finish_reason": "stop"
+        },
+        {
+          "action": "verify_answer",
+          "supported": false,
+          "complete": true,
+          "gap": "missing_evidence",
+          "evidence_ids": [
+            3745
+          ],
+          "attempt": 0
+        },
+        {
+          "action": "retrieve_product_details",
+          "scope": "question_anchor",
+          "added_ids": [
+            3746,
+            4004,
+            4258,
+            4028,
+            4261,
+            4497,
+            4503,
+            4246
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "served_model": "gpt-6-luna",
+          "http_status": 200,
+          "finish_reason": "stop"
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3745",
+            "3747"
+          ],
+          "selected_ids": [
+            "3745",
+            "3747"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "served_model": "gpt-6-luna",
+          "http_status": 200,
+          "finish_reason": "stop"
+        },
+        {
+          "action": "verify_answer",
+          "supported": false,
+          "complete": true,
+          "gap": "missing_evidence",
+          "evidence_ids": [
+            3747,
+            3745
+          ],
+          "attempt": 1
+        }
+      ],
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 5,
+      "usage_complete": true,
+      "total_chat_tokens": 12136,
+      "elapsed_ms": 8823.23,
+      "scheduled_to_response_ms": 8823.55
+    }
+  ]
+}

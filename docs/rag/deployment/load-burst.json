@@ -1,0 +1,36 @@
+{
+  "health": {
+    "status": "ready",
+    "source_mode": "managed",
+    "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+    "generation": "e023783f76cab6913249953cba3a4d1d9f612515ee3838500f091491baa83df9",
+    "visibility_epoch": 2
+  },
+  "workers": 16,
+  "elapsed_seconds": 15.06,
+  "pause_seconds": 0.0,
+  "attempts": 8671,
+  "status_counts": {
+    "429": 8190,
+    "200": 481
+  },
+  "latency_ms": {
+    "429": {
+      "p50": 10.58,
+      "p95": 68.78,
+      "p99": 119.16
+    },
+    "200": {
+      "p50": 151.22,
+      "p95": 224.9,
+      "p99": 267.69
+    }
+  },
+  "error_codes": {
+    "query_capacity_exceeded": 8190
+  },
+  "generations": [
+    "e023783f76cab6913249953cba3a4d1d9f612515ee3838500f091491baa83df9"
+  ],
+  "provider_calls_per_success": 0
+}

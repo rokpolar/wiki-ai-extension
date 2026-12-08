@@ -1,0 +1,10 @@
+services:
+  api:
+    environment:
+      RAG_METRICS_TOKEN_FILE: /run/secrets/rag_metrics
+    secrets:
+      - rag_metrics
+
+secrets:
+  rag_metrics:
+    file: ${RAG_METRICS_TOKEN_FILE:?Provide a path to a readable private metrics token}

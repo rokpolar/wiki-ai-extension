@@ -1,0 +1,255 @@
+{
+  "summary": {
+    "strict_grade": {
+      "충족": 16,
+      "부분": 4
+    },
+    "direct_questions_resolved": 20,
+    "full_inline_support_questions": 19,
+    "inline_support_groups_covered": 27,
+    "provider_calls_by_stage": {
+      "generation": 23,
+      "review": 22,
+      "rerank": 4
+    },
+    "served_model_counts": {
+      "gpt-6-luna": 49
+    },
+    "total_reported_chat_tokens": 94315,
+    "returned_citation_items": 41
+  },
+  "per_case": [
+    {
+      "id": 1,
+      "category": "spec",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "295 MiB/s와 약 309.33 MB/s를 같은 지속 전송 속도로 표시했다.",
+      "inline_evidence_ids": [
+        3513
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 2,
+      "category": "spec",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "일반 450 cd/m²와 HDR 피크 600 cd/m²를 구분했다.",
+      "inline_evidence_ids": [
+        3643
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 3,
+      "category": "sku",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "32 GB 2장, 총 64 GB, 6400 MT/s, CL34를 답했다. 첫 생성이 수량 단위 표기 차이로 거부된 뒤 재생성했다.",
+      "inline_evidence_ids": [
+        4934,
+        4937
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 4,
+      "category": "sku",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "mSATA, 512 GB, 300 TBW를 답했다. 판본 확장 검색에서 mSATA 근거를 추가했다.",
+      "inline_evidence_ids": [
+        5267,
+        5273
+      ],
+      "inline_support_groups_covered": 2
+    },
+    {
+      "id": 5,
+      "category": "sku",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "240 GB, 500 MB/s, 80 TBW를 품번과 연결했다.",
+      "inline_evidence_ids": [
+        4186
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 6,
+      "category": "variant",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "출시 기본형 4 GB·128 GB와 상위 선택지 8 GB·256 GB를 구분했다.",
+      "inline_evidence_ids": [
+        3761
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 7,
+      "category": "variant",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "해당 구성의 RTX 4070 Laptop GPU, 32 GB DDR5, 1 TB를 답했다.",
+      "inline_evidence_ids": [
+        3914
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 8,
+      "category": "fit",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "285 mm 상한에서 286 mm 카드는 길이 기준 1 mm 초과라고 답했다.",
+      "inline_evidence_ids": [
+        1426
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 9,
+      "category": "fit",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "상단 팬 140 mm 지원과 상단 라디에이터 120 mm 한도를 구분했다.",
+      "inline_evidence_ids": [
+        1705
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 10,
+      "category": "fit",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "69 mm는 17 mm 순정 팬 장착 시이며 25 mm 팬 교체 후에는 적용할 수 없다고 답했다.",
+      "inline_evidence_ids": [
+        2229,
+        2232
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 11,
+      "category": "combination",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "코드가 67 mm와 허용 60 mm를 비교해 7 mm 초과를 계산했다.",
+      "inline_evidence_ids": [
+        1997,
+        2096
+      ],
+      "inline_support_groups_covered": 2
+    },
+    {
+      "id": 12,
+      "category": "combination",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "DDR5 SO-DIMM 슬롯과 DDR5 UDIMM 모듈 사이의 물리적 불일치를 설명했다.",
+      "inline_evidence_ids": [
+        4315,
+        4931,
+        4932
+      ],
+      "inline_support_groups_covered": 2
+    },
+    {
+      "id": 13,
+      "category": "combination",
+      "direct_question_resolved": true,
+      "strict_grade": "부분",
+      "observation": "카드 160 W와 시스템 권장 550 W, PSU 350 W를 구분하고 권장 미달이라고 답했다. 사전 기준의 200 W 차이를 직접 표시하지 않았으며 PSU 쪽 근거 1157은 응답 자료 목록에만 있고 본문 인용에는 빠졌다.",
+      "inline_evidence_ids": [
+        2415,
+        2419
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 14,
+      "category": "compare",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "265 MB/s와 309.33 MB/s를 대조해 Toshiba가 44.33 MB/s 높다고 답했다.",
+      "inline_evidence_ids": [
+        3510,
+        3932
+      ],
+      "inline_support_groups_covered": 2
+    },
+    {
+      "id": 15,
+      "category": "compare",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "두 품번의 공칭 최대 18.6/29.3 dBA와 10.7 dBA 차이를 답했다.",
+      "inline_evidence_ids": [
+        2359
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 16,
+      "category": "compare",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "두 Ultra 9 구성의 Intel Arc 140V와 RTX 4070 Laptop GPU를 구분했다.",
+      "inline_evidence_ids": [
+        3908,
+        3912
+      ],
+      "inline_support_groups_covered": 2
+    },
+    {
+      "id": 17,
+      "category": "abstain",
+      "direct_question_resolved": true,
+      "strict_grade": "부분",
+      "observation": "36.7 W가 대표값이며 해당 HDR 환경에서 실측하지 않고 확정할 수 없다고 답했다. 사전 기준의 36.7 W에 대한 미국 사양이라는 출처 범위를 명시하지 않았다.",
+      "inline_evidence_ids": [
+        3665,
+        3669
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 18,
+      "category": "abstain",
+      "direct_question_resolved": true,
+      "strict_grade": "부분",
+      "observation": "집단 통계와 한 대의 수명 보장을 구분했다. 사전 기준의 지표명 MTTF 또는 MTBF를 생략했다.",
+      "inline_evidence_ids": [
+        3515
+      ],
+      "inline_support_groups_covered": 1
+    },
+    {
+      "id": 19,
+      "category": "description",
+      "direct_question_resolved": true,
+      "strict_grade": "충족",
+      "observation": "제품명 없이 ASUS NUC 14 Pro AI와 Intel Arc 140V를 찾고 크기·연결·버튼 근거도 표시했다.",
+      "inline_evidence_ids": [
+        3908,
+        3911
+      ],
+      "inline_support_groups_covered": 2
+    },
+    {
+      "id": 20,
+      "category": "description",
+      "direct_question_resolved": true,
+      "strict_grade": "부분",
+      "observation": "제품명과 8,600 mAh를 찾고 배터리 근거를 재생성에서 인용했다. 공칭 대표값을 “일반형 기준”이라고 표현해 제품 변형의 사양으로 읽힐 여지가 있다.",
+      "inline_evidence_ids": [
+        3745,
+        3747
+      ],
+      "inline_support_groups_covered": 2
+    }
+  ]
+}

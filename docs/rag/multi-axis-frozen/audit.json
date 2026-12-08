@@ -1,0 +1,2112 @@
+{
+  "summary": {
+    "count": 20,
+    "http_status": {
+      "200": 20
+    },
+    "api_status": {
+      "partial": 4,
+      "answered": 16
+    },
+    "generation": {
+      "unavailable_or_invalid": 1,
+      "verified_constraints": 16,
+      "grounded_answer": 3
+    },
+    "served_models": {
+      "gpt-6-luna": 47
+    },
+    "model_stages": {
+      "generation": 24,
+      "review": 23
+    },
+    "model_tokens": 136639,
+    "median_seconds": 4.1145,
+    "citations": 44,
+    "citation_errors": [],
+    "all_revisions_initial": 19,
+    "all_revisions_union": 20,
+    "all_revisions_inline": 18
+  },
+  "cases": [
+    {
+      "id": 1,
+      "generation": "unavailable_or_invalid",
+      "status": "partial",
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "wall_seconds": 7.802,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [
+        824,
+        935
+      ],
+      "attached_count": 7,
+      "inline_count": 0,
+      "inline_ids": [],
+      "model_calls": 3,
+      "checks": [
+        [
+          {
+            "product": "Louqe Ghost S1",
+            "condition": "기본 / Ghost S1 Mk III",
+            "configuration": "configurations.0",
+            "axis": "GPU 두께",
+            "actual": 50.0,
+            "limit": 45,
+            "margin": -5.0,
+            "satisfied": false,
+            "limit_fact_id": "1674:configurations.0.gpu_max_thickness",
+            "evidence_id": 1674,
+            "actual_source": {
+              "fact_id": "1355:thickness",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": false,
+          "complete": false,
+          "issues": [
+            "카드 길이 288 mm와 Mk III 최대 GPU 길이 305 mm를 비교하지 않아 앞뒤 공간에 17 mm가 남는지 답하지 않았다.",
+            "옆쪽 두께는 50 mm 대 45 mm로 5 mm 초과라는 계산은 맞다.",
+            "인용된 케이스 근거에는 카드 길이 제한이 있지만 높이 제한은 명시되지 않아, 요청한 공간 비교를 완전히 뒷받침하지 못한다."
+          ],
+          "gap": "reuse_evidence",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1355,
+            1674
+          ],
+          "reuse_ids": [
+            1676
+          ],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1355,
+            1674
+          ],
+          "available_evidence_ids": [
+            1356,
+            1673,
+            1676,
+            1677
+          ]
+        }
+      ],
+      "retries": [
+        {
+          "action": "retry_answer",
+          "reason": "reuse_evidence",
+          "ids": [
+            1676
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "unavailable_or_invalid",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "HYTE Revolt 3 · 기본 / 그래픽 카드 장착\nGPU 길이 288 mm / 허용 335 mm · 47 mm 여유 [1355][1605]\nGPU 두께 50 mm / 허용 58 mm · 8 mm 여유 [1355][1605]\n비교한 치수 조건을 모두 충족합니다.",
+      "wall_seconds": 4.503,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 2,
+      "inline_count": 2,
+      "inline_ids": [
+        1355,
+        1605
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "HYTE Revolt 3",
+            "condition": "기본 / 그래픽 카드 장착",
+            "configuration": "configurations.1",
+            "axis": "GPU 길이",
+            "actual": 288.0,
+            "limit": 335,
+            "margin": 47.0,
+            "satisfied": true,
+            "limit_fact_id": "1605:configurations.1.gpu_max_length",
+            "evidence_id": 1605,
+            "actual_source": {
+              "fact_id": "1355:length",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          },
+          {
+            "product": "HYTE Revolt 3",
+            "condition": "기본 / 그래픽 카드 장착",
+            "configuration": "configurations.1",
+            "axis": "GPU 두께",
+            "actual": 50.0,
+            "limit": 58,
+            "margin": 8.0,
+            "satisfied": true,
+            "limit_fact_id": "1605:configurations.1.gpu_max_thickness",
+            "evidence_id": 1605,
+            "actual_source": {
+              "fact_id": "1355:thickness",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1355,
+            1605
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1355,
+            1605
+          ],
+          "available_evidence_ids": [
+            1356,
+            1607,
+            1606,
+            1609
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 3,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "HYTE Revolt 3 · 기본 / 그래픽 카드 장착\nGPU 길이 306.8 mm / 허용 335 mm · 28.2 mm 여유 [1363][1605]\nGPU 두께 58.5 mm / 허용 58 mm · 0.5 mm 초과 [1363][1605]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "wall_seconds": 7.185,
+      "initial_search_missing_revisions": [
+        827
+      ],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [
+        1363
+      ],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 2,
+      "inline_count": 2,
+      "inline_ids": [
+        1363,
+        1605
+      ],
+      "model_calls": 4,
+      "checks": [
+        [
+          {
+            "product": "HYTE Revolt 3",
+            "condition": "기본 / 그래픽 카드 장착",
+            "configuration": "configurations.1",
+            "axis": "GPU 길이",
+            "actual": 306.8,
+            "limit": 335,
+            "margin": 28.2,
+            "satisfied": true,
+            "limit_fact_id": "1605:configurations.1.gpu_max_length",
+            "evidence_id": 1605,
+            "actual_source": {
+              "fact_id": "1363:length",
+              "evidence_id": 1363,
+              "product": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black"
+            }
+          },
+          {
+            "product": "HYTE Revolt 3",
+            "condition": "기본 / 그래픽 카드 장착",
+            "configuration": "configurations.1",
+            "axis": "GPU 두께",
+            "actual": 58.5,
+            "limit": 58,
+            "margin": -0.5,
+            "satisfied": false,
+            "limit_fact_id": "1605:configurations.1.gpu_max_thickness",
+            "evidence_id": 1605,
+            "actual_source": {
+              "fact_id": "1363:thickness",
+              "evidence_id": 1363,
+              "product": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black"
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": false,
+          "issues": [
+            "케이스의 최대 GPU 길이 335 mm와 두께 58 mm는 인용 근거에 있지만, 답변에는 카드의 해당 치수가 없고 여유·초과량도 계산하지 않았습니다.",
+            "사용자가 제품명을 특정했으므로, 카드 치수를 확인할 수 있는 문서 근거가 필요합니다."
+          ],
+          "gap": "missing_evidence",
+          "target": "ZOTAC RTX 4080 SUPER Trinity Black",
+          "aspect": "카드 본체 길이 및 두께",
+          "support_ids": [
+            1605
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1605
+          ],
+          "available_evidence_ids": [
+            1606,
+            1607,
+            1609,
+            1608
+          ]
+        },
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1363,
+            1605
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 1,
+          "evidence_ids": [
+            1605,
+            1363
+          ],
+          "available_evidence_ids": [
+            1606,
+            1607,
+            1609,
+            1608
+          ]
+        }
+      ],
+      "retries": [
+        {
+          "action": "retrieve_product_details",
+          "reason": "missing_evidence",
+          "scope": "question_anchor",
+          "revisions": [
+            827,
+            832,
+            1088,
+            1089,
+            1118,
+            1119
+          ],
+          "added_ids": [
+            1363,
+            1365,
+            2566,
+            1368,
+            2418,
+            2571,
+            2421,
+            2423
+          ],
+          "ids": [
+            1605,
+            1606,
+            1607,
+            1609,
+            1608,
+            1363,
+            1365,
+            2566,
+            1368,
+            2418,
+            2571,
+            2421,
+            2423
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Cooler Master NR200 · 기본 / GPU 가로 장착\nGPU 길이 306.8 mm / 허용 330 mm · 23.2 mm 여유 [1363][1611]\nGPU 두께 58.5 mm / 허용 60 mm · 1.5 mm 여유 [1363][1611]\n비교한 치수 조건을 모두 충족합니다.",
+      "wall_seconds": 3.829,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 2,
+      "inline_count": 2,
+      "inline_ids": [
+        1363,
+        1611
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Cooler Master NR200",
+            "condition": "기본 / GPU 가로 장착",
+            "configuration": "configurations.0",
+            "axis": "GPU 길이",
+            "actual": 306.8,
+            "limit": 330,
+            "margin": 23.2,
+            "satisfied": true,
+            "limit_fact_id": "1611:configurations.0.gpu_max_length",
+            "evidence_id": 1611,
+            "actual_source": {
+              "fact_id": "1363:length",
+              "evidence_id": 1363,
+              "product": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black"
+            }
+          },
+          {
+            "product": "Cooler Master NR200",
+            "condition": "기본 / GPU 가로 장착",
+            "configuration": "configurations.0",
+            "axis": "GPU 두께",
+            "actual": 58.5,
+            "limit": 60,
+            "margin": 1.5,
+            "satisfied": true,
+            "limit_fact_id": "1611:configurations.0.gpu_max_thickness",
+            "evidence_id": 1611,
+            "actual_source": {
+              "fact_id": "1363:thickness",
+              "evidence_id": 1363,
+              "product": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black"
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1363,
+            1611
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1363,
+            1611
+          ],
+          "available_evidence_ids": [
+            1366,
+            1364,
+            1365,
+            1612
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 5,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Cooler Master NCORE 100 MAX · 일반 / 기본 폭\nGPU 길이 345 mm / 허용 337 mm · 8 mm 초과 [1647]\nGPU 두께 70 mm / 허용 62 mm · 8 mm 초과 [1647]\n비교한 치수 조건을 함께 충족하지 못합니다.\nCooler Master NCORE 100 MAX · 확장 / 확장 폭\nGPU 길이 345 mm / 허용 357 mm · 12 mm 여유 [1647]\nGPU 두께 70 mm / 허용 79 mm · 9 mm 여유 [1647]\n비교한 치수 조건을 모두 충족합니다.",
+      "wall_seconds": 4.296,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 1,
+      "inline_count": 1,
+      "inline_ids": [
+        1647
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Cooler Master NCORE 100 MAX",
+            "condition": "일반 / 기본 폭",
+            "configuration": "configurations.1",
+            "axis": "GPU 길이",
+            "actual": 345.0,
+            "limit": 337,
+            "margin": -8.0,
+            "satisfied": false,
+            "limit_fact_id": "1647:configurations.1.gpu_max_length",
+            "evidence_id": 1647,
+            "actual_source": {
+              "question_span": "34.5 cm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NCORE 100 MAX",
+            "condition": "일반 / 기본 폭",
+            "configuration": "configurations.1",
+            "axis": "GPU 두께",
+            "actual": 70.0,
+            "limit": 62,
+            "margin": -8.0,
+            "satisfied": false,
+            "limit_fact_id": "1647:configurations.1.gpu_max_thickness",
+            "evidence_id": 1647,
+            "actual_source": {
+              "question_span": "7.0 cm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NCORE 100 MAX",
+            "condition": "확장 / 확장 폭",
+            "configuration": "configurations.2",
+            "axis": "GPU 길이",
+            "actual": 345.0,
+            "limit": 357,
+            "margin": 12.0,
+            "satisfied": true,
+            "limit_fact_id": "1647:configurations.2.gpu_max_length",
+            "evidence_id": 1647,
+            "actual_source": {
+              "question_span": "34.5 cm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NCORE 100 MAX",
+            "condition": "확장 / 확장 폭",
+            "configuration": "configurations.2",
+            "axis": "GPU 두께",
+            "actual": 70.0,
+            "limit": 79,
+            "margin": 9.0,
+            "satisfied": true,
+            "limit_fact_id": "1647:configurations.2.gpu_max_thickness",
+            "evidence_id": 1647,
+            "actual_source": {
+              "question_span": "7.0 cm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1647
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1647
+          ],
+          "available_evidence_ids": [
+            1648,
+            1651,
+            1649,
+            1650
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 6,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Cooler Master NR200P V2 · 전면 브래킷 초과 / GPU가 전면 브래킷을 넘는 구성\nGPU 길이 350 mm / 허용 357 mm · 7 mm 여유 [1628]\nGPU 두께 77 mm / 허용 73 mm · 4 mm 초과 [1628]\n비교한 치수 조건을 함께 충족하지 못합니다.\nCooler Master NR200P V2 · 전면 브래킷 이내 / GPU가 전면 브래킷을 넘지 않는 구성\nGPU 길이 350 mm / 허용 334 mm · 16 mm 초과 [1628]\nGPU 두께 77 mm / 허용 80 mm · 3 mm 여유 [1628]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "wall_seconds": 3.725,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 1,
+      "inline_count": 1,
+      "inline_ids": [
+        1628
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Cooler Master NR200P V2",
+            "condition": "전면 브래킷 초과 / GPU가 전면 브래킷을 넘는 구성",
+            "configuration": "configurations.1",
+            "axis": "GPU 길이",
+            "actual": 350.0,
+            "limit": 357,
+            "margin": 7.0,
+            "satisfied": true,
+            "limit_fact_id": "1628:configurations.1.gpu_max_length",
+            "evidence_id": 1628,
+            "actual_source": {
+              "question_span": "350 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P V2",
+            "condition": "전면 브래킷 초과 / GPU가 전면 브래킷을 넘는 구성",
+            "configuration": "configurations.1",
+            "axis": "GPU 두께",
+            "actual": 77.0,
+            "limit": 73,
+            "margin": -4.0,
+            "satisfied": false,
+            "limit_fact_id": "1628:configurations.1.gpu_max_thickness",
+            "evidence_id": 1628,
+            "actual_source": {
+              "question_span": "77 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P V2",
+            "condition": "전면 브래킷 이내 / GPU가 전면 브래킷을 넘지 않는 구성",
+            "configuration": "configurations.2",
+            "axis": "GPU 길이",
+            "actual": 350.0,
+            "limit": 334,
+            "margin": -16.0,
+            "satisfied": false,
+            "limit_fact_id": "1628:configurations.2.gpu_max_length",
+            "evidence_id": 1628,
+            "actual_source": {
+              "question_span": "350 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P V2",
+            "condition": "전면 브래킷 이내 / GPU가 전면 브래킷을 넘지 않는 구성",
+            "configuration": "configurations.2",
+            "axis": "GPU 두께",
+            "actual": 77.0,
+            "limit": 80,
+            "margin": 3.0,
+            "satisfied": true,
+            "limit_fact_id": "1628:configurations.2.gpu_max_thickness",
+            "evidence_id": 1628,
+            "actual_source": {
+              "question_span": "77 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1628
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1628
+          ],
+          "available_evidence_ids": [
+            1627,
+            1626,
+            1629,
+            1630
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 7,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Cooler Master NR200P V2 · 전면 브래킷 초과 / GPU가 전면 브래킷을 넘는 구성\nGPU 길이 350 mm / 허용 357 mm · 7 mm 여유 [1628]\nGPU 두께 73 mm / 허용 73 mm · 0 mm 여유 [1628]\n비교한 치수 조건을 모두 충족합니다.\nCooler Master NR200P V2 · 전면 브래킷 이내 / GPU가 전면 브래킷을 넘지 않는 구성\nGPU 길이 350 mm / 허용 334 mm · 16 mm 초과 [1628]\nGPU 두께 73 mm / 허용 80 mm · 7 mm 여유 [1628]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "wall_seconds": 4.157,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 1,
+      "inline_count": 1,
+      "inline_ids": [
+        1628
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Cooler Master NR200P V2",
+            "condition": "전면 브래킷 초과 / GPU가 전면 브래킷을 넘는 구성",
+            "configuration": "configurations.1",
+            "axis": "GPU 길이",
+            "actual": 350.0,
+            "limit": 357,
+            "margin": 7.0,
+            "satisfied": true,
+            "limit_fact_id": "1628:configurations.1.gpu_max_length",
+            "evidence_id": 1628,
+            "actual_source": {
+              "question_span": "350 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P V2",
+            "condition": "전면 브래킷 초과 / GPU가 전면 브래킷을 넘는 구성",
+            "configuration": "configurations.1",
+            "axis": "GPU 두께",
+            "actual": 73.0,
+            "limit": 73,
+            "margin": 0.0,
+            "satisfied": true,
+            "limit_fact_id": "1628:configurations.1.gpu_max_thickness",
+            "evidence_id": 1628,
+            "actual_source": {
+              "question_span": "73 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P V2",
+            "condition": "전면 브래킷 이내 / GPU가 전면 브래킷을 넘지 않는 구성",
+            "configuration": "configurations.2",
+            "axis": "GPU 길이",
+            "actual": 350.0,
+            "limit": 334,
+            "margin": -16.0,
+            "satisfied": false,
+            "limit_fact_id": "1628:configurations.2.gpu_max_length",
+            "evidence_id": 1628,
+            "actual_source": {
+              "question_span": "350 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P V2",
+            "condition": "전면 브래킷 이내 / GPU가 전면 브래킷을 넘지 않는 구성",
+            "configuration": "configurations.2",
+            "axis": "GPU 두께",
+            "actual": 73.0,
+            "limit": 80,
+            "margin": 7.0,
+            "satisfied": true,
+            "limit_fact_id": "1628:configurations.2.gpu_max_thickness",
+            "evidence_id": 1628,
+            "actual_source": {
+              "question_span": "73 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1628
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1628
+          ],
+          "available_evidence_ids": [
+            1627,
+            1626,
+            1630,
+            1629
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 8,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Fractal Design Era 2 · 스파인 위치 1 / GPU 두께 최대 48 mm\nCPU 쿨러 높이 64 mm / 허용 70 mm · 6 mm 여유 [1600]\n비교한 치수 조건을 모두 충족합니다.\nFractal Design Era 2 · 스파인 위치 1 / CPU 쿨러 최대 70 mm\nGPU 두께 57 mm / 허용 48 mm · 9 mm 초과 [1600]\n비교한 치수 조건을 함께 충족하지 못합니다.\nFractal Design Era 2 · 스파인 위치 2 / GPU 두께 최대 56 mm\nCPU 쿨러 높이 64 mm / 허용 63 mm · 1 mm 초과 [1600]\n비교한 치수 조건을 함께 충족하지 못합니다.\nFractal Design Era 2 · 스파인 위치 2 / CPU 쿨러 최대 63 mm\nGPU 두께 57 mm / 허용 56 mm · 1 mm 초과 [1600]\n비교한 치수 조건을 함께 충족하지 못합니다.\nFractal Design Era 2 · 스파인 위치 3 / GPU 두께 최대 63 mm\nCPU 쿨러 높이 64 mm / 허용 55 mm · 9 mm 초과 [1600]\n비교한 치수 조건을 함께 충족하지 못합니다.\nFractal Design Era 2 · 스파인 위치 3 / CPU 쿨러 최대 55 mm\nGPU 두께 57 mm / 허용 63 mm · 6 mm 여유 [1600]\n비교한 치수 조건을 모두 충족합니다.",
+      "wall_seconds": 5.043,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 1,
+      "inline_count": 1,
+      "inline_ids": [
+        1600
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 1 / GPU 두께 최대 48 mm",
+            "configuration": "configurations.0",
+            "axis": "CPU 쿨러 높이",
+            "actual": 64.0,
+            "limit": 70,
+            "margin": 6.0,
+            "satisfied": true,
+            "limit_fact_id": "1600:configurations.0.cpu_cooler_max_height",
+            "evidence_id": 1600,
+            "actual_source": {
+              "question_span": "64 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 1 / CPU 쿨러 최대 70 mm",
+            "configuration": "configurations.3",
+            "axis": "GPU 두께",
+            "actual": 57.0,
+            "limit": 48,
+            "margin": -9.0,
+            "satisfied": false,
+            "limit_fact_id": "1600:configurations.3.gpu_max_thickness",
+            "evidence_id": 1600,
+            "actual_source": {
+              "question_span": "57 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 2 / GPU 두께 최대 56 mm",
+            "configuration": "configurations.1",
+            "axis": "CPU 쿨러 높이",
+            "actual": 64.0,
+            "limit": 63,
+            "margin": -1.0,
+            "satisfied": false,
+            "limit_fact_id": "1600:configurations.1.cpu_cooler_max_height",
+            "evidence_id": 1600,
+            "actual_source": {
+              "question_span": "64 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 2 / CPU 쿨러 최대 63 mm",
+            "configuration": "configurations.4",
+            "axis": "GPU 두께",
+            "actual": 57.0,
+            "limit": 56,
+            "margin": -1.0,
+            "satisfied": false,
+            "limit_fact_id": "1600:configurations.4.gpu_max_thickness",
+            "evidence_id": 1600,
+            "actual_source": {
+              "question_span": "57 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 3 / GPU 두께 최대 63 mm",
+            "configuration": "configurations.2",
+            "axis": "CPU 쿨러 높이",
+            "actual": 64.0,
+            "limit": 55,
+            "margin": -9.0,
+            "satisfied": false,
+            "limit_fact_id": "1600:configurations.2.cpu_cooler_max_height",
+            "evidence_id": 1600,
+            "actual_source": {
+              "question_span": "64 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 3 / CPU 쿨러 최대 55 mm",
+            "configuration": "configurations.5",
+            "axis": "GPU 두께",
+            "actual": 57.0,
+            "limit": 63,
+            "margin": 6.0,
+            "satisfied": true,
+            "limit_fact_id": "1600:configurations.5.gpu_max_thickness",
+            "evidence_id": 1600,
+            "actual_source": {
+              "question_span": "57 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1600
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1600
+          ],
+          "available_evidence_ids": [
+            1602,
+            1597,
+            1599,
+            1598
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 9,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Fractal Design Era 2 · 스파인 위치 1 / GPU 두께 최대 48 mm\nCPU 쿨러 높이 57 mm / 허용 70 mm · 13 mm 여유 [1600][2205]\n비교한 치수 조건을 모두 충족합니다.\nFractal Design Era 2 · 스파인 위치 1 / CPU 쿨러 최대 70 mm\nGPU 두께 50 mm / 허용 48 mm · 2 mm 초과 [1355][1600]\n비교한 치수 조건을 함께 충족하지 못합니다.\nFractal Design Era 2 · 스파인 위치 2 / GPU 두께 최대 56 mm\nCPU 쿨러 높이 57 mm / 허용 63 mm · 6 mm 여유 [1600][2205]\n비교한 치수 조건을 모두 충족합니다.\nFractal Design Era 2 · 스파인 위치 2 / CPU 쿨러 최대 63 mm\nGPU 두께 50 mm / 허용 56 mm · 6 mm 여유 [1355][1600]\n비교한 치수 조건을 모두 충족합니다.\nFractal Design Era 2 · 스파인 위치 3 / GPU 두께 최대 63 mm\nCPU 쿨러 높이 57 mm / 허용 55 mm · 2 mm 초과 [1600][2205]\n비교한 치수 조건을 함께 충족하지 못합니다.\nFractal Design Era 2 · 스파인 위치 3 / CPU 쿨러 최대 55 mm\nGPU 두께 50 mm / 허용 63 mm · 13 mm 여유 [1355][1600]\n비교한 치수 조건을 모두 충족합니다.",
+      "wall_seconds": 6.224,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 3,
+      "inline_count": 3,
+      "inline_ids": [
+        1355,
+        1600,
+        2205
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 1 / GPU 두께 최대 48 mm",
+            "configuration": "configurations.0",
+            "axis": "CPU 쿨러 높이",
+            "actual": 57,
+            "limit": 70,
+            "margin": 13,
+            "satisfied": true,
+            "limit_fact_id": "1600:configurations.0.cpu_cooler_max_height",
+            "evidence_id": 1600,
+            "actual_source": {
+              "fact_id": "2205:total_height",
+              "evidence_id": 2205,
+              "product": "ID-COOLING IS-55 BLACK"
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 1 / CPU 쿨러 최대 70 mm",
+            "configuration": "configurations.3",
+            "axis": "GPU 두께",
+            "actual": 50.0,
+            "limit": 48,
+            "margin": -2.0,
+            "satisfied": false,
+            "limit_fact_id": "1600:configurations.3.gpu_max_thickness",
+            "evidence_id": 1600,
+            "actual_source": {
+              "fact_id": "1355:thickness",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 2 / GPU 두께 최대 56 mm",
+            "configuration": "configurations.1",
+            "axis": "CPU 쿨러 높이",
+            "actual": 57,
+            "limit": 63,
+            "margin": 6,
+            "satisfied": true,
+            "limit_fact_id": "1600:configurations.1.cpu_cooler_max_height",
+            "evidence_id": 1600,
+            "actual_source": {
+              "fact_id": "2205:total_height",
+              "evidence_id": 2205,
+              "product": "ID-COOLING IS-55 BLACK"
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 2 / CPU 쿨러 최대 63 mm",
+            "configuration": "configurations.4",
+            "axis": "GPU 두께",
+            "actual": 50.0,
+            "limit": 56,
+            "margin": 6.0,
+            "satisfied": true,
+            "limit_fact_id": "1600:configurations.4.gpu_max_thickness",
+            "evidence_id": 1600,
+            "actual_source": {
+              "fact_id": "1355:thickness",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 3 / GPU 두께 최대 63 mm",
+            "configuration": "configurations.2",
+            "axis": "CPU 쿨러 높이",
+            "actual": 57,
+            "limit": 55,
+            "margin": -2,
+            "satisfied": false,
+            "limit_fact_id": "1600:configurations.2.cpu_cooler_max_height",
+            "evidence_id": 1600,
+            "actual_source": {
+              "fact_id": "2205:total_height",
+              "evidence_id": 2205,
+              "product": "ID-COOLING IS-55 BLACK"
+            }
+          },
+          {
+            "product": "Fractal Design Era 2",
+            "condition": "스파인 위치 3 / CPU 쿨러 최대 55 mm",
+            "configuration": "configurations.5",
+            "axis": "GPU 두께",
+            "actual": 50.0,
+            "limit": 63,
+            "margin": 13.0,
+            "satisfied": true,
+            "limit_fact_id": "1600:configurations.5.gpu_max_thickness",
+            "evidence_id": 1600,
+            "actual_source": {
+              "fact_id": "1355:thickness",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1355,
+            1600,
+            2205
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1355,
+            1600,
+            2205
+          ],
+          "available_evidence_ids": [
+            1356,
+            1602,
+            1599,
+            1597
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 10,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Fractal Terra · GPU 공간 우선 131 / spine 7, GPU 높이 131 mm 이하\nGPU 길이 288 mm / 허용 322 mm · 34 mm 여유 [1355][1563]\nGPU 두께 50 mm / 허용 72 mm · 22 mm 여유 [1355][1563]\nCPU 쿨러 높이 53 mm / 허용 48 mm · 5 mm 초과 [1563][1719]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "wall_seconds": 4.243,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 3,
+      "inline_count": 3,
+      "inline_ids": [
+        1355,
+        1563,
+        1719
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Fractal Terra",
+            "condition": "GPU 공간 우선 131 / spine 7, GPU 높이 131 mm 이하",
+            "configuration": "configurations.0",
+            "axis": "GPU 길이",
+            "actual": 288.0,
+            "limit": 322,
+            "margin": 34.0,
+            "satisfied": true,
+            "limit_fact_id": "1563:configurations.0.gpu_max_length",
+            "evidence_id": 1563,
+            "actual_source": {
+              "fact_id": "1355:length",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          },
+          {
+            "product": "Fractal Terra",
+            "condition": "GPU 공간 우선 131 / spine 7, GPU 높이 131 mm 이하",
+            "configuration": "configurations.0",
+            "axis": "GPU 두께",
+            "actual": 50.0,
+            "limit": 72,
+            "margin": 22.0,
+            "satisfied": true,
+            "limit_fact_id": "1563:configurations.0.gpu_max_thickness",
+            "evidence_id": 1563,
+            "actual_source": {
+              "fact_id": "1355:thickness",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          },
+          {
+            "product": "Fractal Terra",
+            "condition": "GPU 공간 우선 131 / spine 7, GPU 높이 131 mm 이하",
+            "configuration": "configurations.0",
+            "axis": "CPU 쿨러 높이",
+            "actual": 53,
+            "limit": 48,
+            "margin": -5,
+            "satisfied": false,
+            "limit_fact_id": "1563:configurations.0.cpu_cooler_max_height",
+            "evidence_id": 1563,
+            "actual_source": {
+              "fact_id": "1719:total_height",
+              "evidence_id": 1719,
+              "product": "Thermalright AXP90-X53"
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1355,
+            1563,
+            1719
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1355,
+            1563,
+            1719
+          ],
+          "available_evidence_ids": [
+            1356,
+            1558,
+            1559,
+            1560
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 11,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Fractal Terra · 120 mm 라디에이터 / 측면 120 mm 라디에이터 장착\nGPU 길이 306.8 mm / 허용 200 mm · 106.8 mm 초과 [1363][1563]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "wall_seconds": 3.364,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 2,
+      "inline_count": 2,
+      "inline_ids": [
+        1363,
+        1563
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Fractal Terra",
+            "condition": "120 mm 라디에이터 / 측면 120 mm 라디에이터 장착",
+            "configuration": "configurations.4",
+            "axis": "GPU 길이",
+            "actual": 306.8,
+            "limit": 200,
+            "margin": -106.8,
+            "satisfied": false,
+            "limit_fact_id": "1563:configurations.4.gpu_max_length",
+            "evidence_id": 1563,
+            "actual_source": {
+              "fact_id": "1363:length",
+              "evidence_id": 1363,
+              "product": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black"
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1363,
+            1563
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1363,
+            1563
+          ],
+          "available_evidence_ids": [
+            1366,
+            1364,
+            1365,
+            1562
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 12,
+      "generation": "grounded_answer",
+      "status": "partial",
+      "answer": "카드 길이 288 mm는 Q58의 GPU 최대 길이 320 mm보다 32 mm 짧습니다. 따라서 길이 기준 여유는 32 mm입니다. [1355][1406] 두께 50 mm는 케이스 자료에 GPU 두께 한계가 제시되지 않아, 위키 자료만으로 여유를 계산하거나 장착 가능 여부를 같은 방식으로 판정할 수 없습니다. 두께 한계가 있는 케이스 사양을 확인해야 합니다.",
+      "wall_seconds": 3.425,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 2,
+      "inline_count": 2,
+      "inline_ids": [
+        1355,
+        1406
+      ],
+      "model_calls": 2,
+      "checks": [],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1355,
+            1406
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1355,
+            1406
+          ],
+          "available_evidence_ids": [
+            1356,
+            1404,
+            1405,
+            1407
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 13,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "LIAN LI A3-mATX · 하단 팬 장착 / 25 mm 두께 팬 사용\nGPU 두께 61 mm / 허용 61 mm · 0 mm 여유 [1555]\n비교한 치수 조건을 모두 충족합니다.\nLIAN LI A3-mATX · GPU 길이 최대 구성 / PSU와 라디에이터 간섭 없는 경우\nGPU 길이 410 mm / 허용 415 mm · 5 mm 여유 [1555]\n비교한 치수 조건을 모두 충족합니다.",
+      "wall_seconds": 3.609,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 1,
+      "inline_count": 1,
+      "inline_ids": [
+        1555
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "LIAN LI A3-mATX",
+            "condition": "하단 팬 장착 / 25 mm 두께 팬 사용",
+            "configuration": "configurations.2",
+            "axis": "GPU 두께",
+            "actual": 61.0,
+            "limit": 61,
+            "margin": 0.0,
+            "satisfied": true,
+            "limit_fact_id": "1555:configurations.2.gpu_max_thickness",
+            "evidence_id": 1555,
+            "actual_source": {
+              "question_span": "61 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "LIAN LI A3-mATX",
+            "condition": "GPU 길이 최대 구성 / PSU와 라디에이터 간섭 없는 경우",
+            "configuration": "configurations.1",
+            "axis": "GPU 길이",
+            "actual": 410.0,
+            "limit": 415,
+            "margin": 5.0,
+            "satisfied": true,
+            "limit_fact_id": "1555:configurations.1.gpu_max_length",
+            "evidence_id": 1555,
+            "actual_source": {
+              "question_span": "410 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1555
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1555
+          ],
+          "available_evidence_ids": [
+            1554,
+            1556,
+            1557
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 14,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "SSUPD Meshroom D · 3슬롯 / 기본 3슬롯 장착\nGPU 길이 323 mm / 허용 325 mm · 2 mm 여유 [1714]\nGPU 두께 67 mm / 허용 61 mm · 6 mm 초과 [1714]\n비교한 치수 조건을 함께 충족하지 못합니다.\nSSUPD Meshroom D · 3.4슬롯 / 3.4슬롯 구성\nGPU 길이 323 mm / 허용 325 mm · 2 mm 여유 [1714]\nGPU 두께 67 mm / 허용 69 mm · 2 mm 여유 [1714]\n비교한 치수 조건을 모두 충족합니다.",
+      "wall_seconds": 3.784,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 1,
+      "inline_count": 1,
+      "inline_ids": [
+        1714
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "SSUPD Meshroom D",
+            "condition": "3슬롯 / 기본 3슬롯 장착",
+            "configuration": "configurations.2",
+            "axis": "GPU 길이",
+            "actual": 323.0,
+            "limit": 325,
+            "margin": 2.0,
+            "satisfied": true,
+            "limit_fact_id": "1714:configurations.2.gpu_max_length",
+            "evidence_id": 1714,
+            "actual_source": {
+              "question_span": "323 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "SSUPD Meshroom D",
+            "condition": "3슬롯 / 기본 3슬롯 장착",
+            "configuration": "configurations.2",
+            "axis": "GPU 두께",
+            "actual": 67.0,
+            "limit": 61,
+            "margin": -6.0,
+            "satisfied": false,
+            "limit_fact_id": "1714:configurations.2.gpu_max_thickness",
+            "evidence_id": 1714,
+            "actual_source": {
+              "question_span": "67 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "SSUPD Meshroom D",
+            "condition": "3.4슬롯 / 3.4슬롯 구성",
+            "configuration": "configurations.3",
+            "axis": "GPU 길이",
+            "actual": 323.0,
+            "limit": 325,
+            "margin": 2.0,
+            "satisfied": true,
+            "limit_fact_id": "1714:configurations.3.gpu_max_length",
+            "evidence_id": 1714,
+            "actual_source": {
+              "question_span": "323 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "SSUPD Meshroom D",
+            "condition": "3.4슬롯 / 3.4슬롯 구성",
+            "configuration": "configurations.3",
+            "axis": "GPU 두께",
+            "actual": 67.0,
+            "limit": 69,
+            "margin": 2.0,
+            "satisfied": true,
+            "limit_fact_id": "1714:configurations.3.gpu_max_thickness",
+            "evidence_id": 1714,
+            "actual_source": {
+              "question_span": "67 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1714
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1714
+          ],
+          "available_evidence_ids": [
+            1713,
+            1712,
+            1716,
+            1717
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 15,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "SSUPD Meshroom D · 3슬롯 / 기본 3슬롯 장착\nGPU 두께 50 mm / 허용 61 mm · 11 mm 여유 [1355][1714]\n비교한 치수 조건을 모두 충족합니다.\nSSUPD Meshroom D · 기본 / 측면 팬 브래킷 없음\nCPU 쿨러 높이 140 mm / 허용 142 mm · 2 mm 여유 [1714]\n비교한 치수 조건을 모두 충족합니다.\nSSUPD Meshroom D · 브래킷 장착 / 측면 팬 브래킷 있음\nCPU 쿨러 높이 140 mm / 허용 138 mm · 2 mm 초과 [1714]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "wall_seconds": 4.072,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 2,
+      "inline_count": 2,
+      "inline_ids": [
+        1355,
+        1714
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "SSUPD Meshroom D",
+            "condition": "3슬롯 / 기본 3슬롯 장착",
+            "configuration": "configurations.2",
+            "axis": "GPU 두께",
+            "actual": 50.0,
+            "limit": 61,
+            "margin": 11.0,
+            "satisfied": true,
+            "limit_fact_id": "1714:configurations.2.gpu_max_thickness",
+            "evidence_id": 1714,
+            "actual_source": {
+              "fact_id": "1355:thickness",
+              "evidence_id": 1355,
+              "product": "MSI GeForce RTX5080 16G INSPIRE 3X OC"
+            }
+          },
+          {
+            "product": "SSUPD Meshroom D",
+            "condition": "기본 / 측면 팬 브래킷 없음",
+            "configuration": "configurations.0",
+            "axis": "CPU 쿨러 높이",
+            "actual": 140.0,
+            "limit": 142,
+            "margin": 2.0,
+            "satisfied": true,
+            "limit_fact_id": "1714:configurations.0.cpu_cooler_max_height",
+            "evidence_id": 1714,
+            "actual_source": {
+              "question_span": "140 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "SSUPD Meshroom D",
+            "condition": "브래킷 장착 / 측면 팬 브래킷 있음",
+            "configuration": "configurations.1",
+            "axis": "CPU 쿨러 높이",
+            "actual": 140.0,
+            "limit": 138,
+            "margin": -2.0,
+            "satisfied": false,
+            "limit_fact_id": "1714:configurations.1.cpu_cooler_max_height",
+            "evidence_id": 1714,
+            "actual_source": {
+              "question_span": "140 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1355,
+            1714
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1355,
+            1714
+          ],
+          "available_evidence_ids": [
+            1356,
+            1716,
+            1712,
+            1717
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 16,
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "V1 기준으로는 3슬롯 구성에서 338 mm 길이 GPU는 맞지만 65 mm 두께가 허용치보다 4 mm 초과하므로 사용할 수 없습니다. 3.9슬롯 구성은 두께는 맞지만 길이가 허용치보다 2 mm 초과합니다. 따라서 주어진 치수의 GPU는 두 구성 모두 여유를 두고 장착할 수 없습니다. [1748]",
+      "wall_seconds": 3.483,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 1,
+      "inline_count": 1,
+      "inline_ids": [
+        1748
+      ],
+      "model_calls": 2,
+      "checks": [],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1748
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1748
+          ],
+          "available_evidence_ids": [
+            1751,
+            1746,
+            1745,
+            1752
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 17,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Louqe Ghost S1 · 기본 / Ghost S1 Mk III\nGPU 길이 306.8 mm / 허용 305 mm · 1.8 mm 초과 [1363][1674]\nGPU 두께 58.5 mm / 허용 45 mm · 13.5 mm 초과 [1363][1674]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "wall_seconds": 3.447,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 2,
+      "inline_count": 2,
+      "inline_ids": [
+        1363,
+        1674
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Louqe Ghost S1",
+            "condition": "기본 / Ghost S1 Mk III",
+            "configuration": "configurations.0",
+            "axis": "GPU 길이",
+            "actual": 306.8,
+            "limit": 305,
+            "margin": -1.8,
+            "satisfied": false,
+            "limit_fact_id": "1674:configurations.0.gpu_max_length",
+            "evidence_id": 1674,
+            "actual_source": {
+              "fact_id": "1363:length",
+              "evidence_id": 1363,
+              "product": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black"
+            }
+          },
+          {
+            "product": "Louqe Ghost S1",
+            "condition": "기본 / Ghost S1 Mk III",
+            "configuration": "configurations.0",
+            "axis": "GPU 두께",
+            "actual": 58.5,
+            "limit": 45,
+            "margin": -13.5,
+            "satisfied": false,
+            "limit_fact_id": "1674:configurations.0.gpu_max_thickness",
+            "evidence_id": 1674,
+            "actual_source": {
+              "fact_id": "1363:thickness",
+              "evidence_id": 1363,
+              "product": "ZOTAC GAMING 지포스 RTX 4080 SUPER Trinity D6X 16GB Black"
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1363,
+            1674
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1363,
+            1674
+          ],
+          "available_evidence_ids": [
+            1366,
+            1364,
+            1365,
+            1673
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 18,
+      "generation": "grounded_answer",
+      "status": "partial",
+      "answer": "아니요. 300 mm 카드가 310 mm보다 짧다는 것만으로, 드라이브 브래킷을 모두 유지한 상태에서 들어간다고 판단할 수는 없습니다. 310 mm 한도는 HDD 브래킷 2개를 제거한 경우에만 제시되어 있으며, 브래킷을 모두 유지할 때의 GPU 길이 한도는 확인된 자료에 없습니다. 따라서 현재 조건에서 장착 가능 여부는 판단할 수 없습니다. [1942][1944][1945]",
+      "wall_seconds": 7.006,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 3,
+      "inline_count": 3,
+      "inline_ids": [
+        1942,
+        1944,
+        1945
+      ],
+      "model_calls": 4,
+      "checks": [
+        [
+          {
+            "product": "Fractal Design Node 304",
+            "condition": "브래킷 제거 / HDD 브래킷 2개 제거",
+            "configuration": "configurations.1",
+            "axis": "GPU 길이",
+            "actual": 300.0,
+            "limit": 310,
+            "margin": 10.0,
+            "satisfied": true,
+            "limit_fact_id": "1942:configurations.1.gpu_max_length",
+            "evidence_id": 1942,
+            "actual_source": {
+              "question_span": "300 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": false,
+          "complete": false,
+          "issues": [
+            "질문은 드라이브 브래킷을 모두 유지하는 조건인데, 답변은 HDD 브래킷 2개를 제거한 상태의 310 mm 한도를 적용했습니다.",
+            "인용 근거도 310 mm가 브래킷 2개 제거 조건이라고 명시하므로, 브래킷을 모두 유지할 때 300 mm 카드가 들어가는지는 뒷받침되지 않습니다.",
+            "답변은 사용자가 물은 310 mm 한도의 적용 조건은 언급하지만, 현재 조건에서 300 mm 카드가 들어가는지 판단할 수 없다는 점을 밝히지 않았습니다."
+          ],
+          "gap": "missing_evidence",
+          "target": "Fractal Design Node 304",
+          "aspect": "브래킷 모두 장착 시 GPU 길이 한도",
+          "support_ids": [
+            1942
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1942
+          ],
+          "available_evidence_ids": [
+            1945,
+            1944,
+            1943,
+            1946
+          ]
+        },
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1942,
+            1945,
+            1944
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 1,
+          "evidence_ids": [
+            1942,
+            1945,
+            1944
+          ],
+          "available_evidence_ids": [
+            1943,
+            1946
+          ]
+        }
+      ],
+      "retries": [
+        {
+          "action": "retrieve_product_details",
+          "reason": "missing_evidence",
+          "scope": "catalog_revision",
+          "revisions": [],
+          "added_ids": [],
+          "ids": [
+            1942,
+            1945,
+            1944,
+            1943,
+            1946
+          ]
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "Cooler Master NR200P V3 · 기본 / 수직 GPU 장착\nGPU 길이 361.5 mm / 허용 361.5 mm · 0 mm 여유 [1692]\nGPU 두께 78.6 mm / 허용 78.5 mm · 0.1 mm 초과 [1692]\nCPU 쿨러 높이 69 mm / 허용 70 mm · 1 mm 여유 [1692]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "wall_seconds": 3.668,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [],
+      "attached_count": 1,
+      "inline_count": 1,
+      "inline_ids": [
+        1692
+      ],
+      "model_calls": 2,
+      "checks": [
+        [
+          {
+            "product": "Cooler Master NR200P V3",
+            "condition": "기본 / 수직 GPU 장착",
+            "configuration": "configurations.0",
+            "axis": "GPU 길이",
+            "actual": 361.5,
+            "limit": 361.5,
+            "margin": 0.0,
+            "satisfied": true,
+            "limit_fact_id": "1692:configurations.0.gpu_max_length",
+            "evidence_id": 1692,
+            "actual_source": {
+              "question_span": "361.5 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P V3",
+            "condition": "기본 / 수직 GPU 장착",
+            "configuration": "configurations.0",
+            "axis": "GPU 두께",
+            "actual": 78.6,
+            "limit": 78.5,
+            "margin": -0.1,
+            "satisfied": false,
+            "limit_fact_id": "1692:configurations.0.gpu_max_thickness",
+            "evidence_id": 1692,
+            "actual_source": {
+              "question_span": "78.6 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P V3",
+            "condition": "기본 / 수직 GPU 장착",
+            "configuration": "configurations.0",
+            "axis": "CPU 쿨러 높이",
+            "actual": 69.0,
+            "limit": 70,
+            "margin": 1.0,
+            "satisfied": true,
+            "limit_fact_id": "1692:configurations.0.cpu_cooler_max_height",
+            "evidence_id": 1692,
+            "actual_source": {
+              "question_span": "69 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": true,
+          "complete": true,
+          "issues": [],
+          "gap": "none",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1692
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1692
+          ],
+          "available_evidence_ids": [
+            1691,
+            1694,
+            1693,
+            1695
+          ]
+        }
+      ],
+      "retries": []
+    },
+    {
+      "id": 20,
+      "generation": "verified_constraints",
+      "status": "partial",
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "wall_seconds": 8.448,
+      "initial_search_missing_revisions": [],
+      "all_search_missing_revisions": [],
+      "initial_missing_reference_ids": [],
+      "all_search_missing_reference_ids": [],
+      "missing_cited_revisions": [
+        929
+      ],
+      "attached_count": 6,
+      "inline_count": 0,
+      "inline_ids": [],
+      "model_calls": 4,
+      "checks": [
+        [
+          {
+            "product": "Cooler Master NR200P",
+            "condition": "기본 / 가로 GPU 장착",
+            "configuration": "configurations.3",
+            "axis": "GPU 두께",
+            "actual": 59.0,
+            "limit": 60,
+            "margin": 1.0,
+            "satisfied": true,
+            "limit_fact_id": "1642:configurations.3.gpu_max_thickness",
+            "evidence_id": 1642,
+            "actual_source": {
+              "question_span": "59 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P",
+            "condition": "통풍 측판 / 가로 GPU 장착",
+            "configuration": "configurations.0",
+            "axis": "CPU 쿨러 높이",
+            "actual": 154.0,
+            "limit": 155,
+            "margin": 1.0,
+            "satisfied": true,
+            "limit_fact_id": "1642:configurations.0.cpu_cooler_max_height",
+            "evidence_id": 1642,
+            "actual_source": {
+              "question_span": "154 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P",
+            "condition": "강화유리 측판 / 가로 GPU 장착",
+            "configuration": "configurations.1",
+            "axis": "CPU 쿨러 높이",
+            "actual": 154.0,
+            "limit": 153,
+            "margin": -1.0,
+            "satisfied": false,
+            "limit_fact_id": "1642:configurations.1.cpu_cooler_max_height",
+            "evidence_id": 1642,
+            "actual_source": {
+              "question_span": "154 mm",
+              "unit_span": ""
+            }
+          }
+        ],
+        [
+          {
+            "product": "Cooler Master NR200P",
+            "condition": "기본 / 가로 GPU 장착",
+            "configuration": "configurations.3",
+            "axis": "GPU 두께",
+            "actual": 59.0,
+            "limit": 60,
+            "margin": 1.0,
+            "satisfied": true,
+            "limit_fact_id": "1642:configurations.3.gpu_max_thickness",
+            "evidence_id": 1642,
+            "actual_source": {
+              "question_span": "59 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P",
+            "condition": "통풍 측판 / 가로 GPU 장착",
+            "configuration": "configurations.0",
+            "axis": "CPU 쿨러 높이",
+            "actual": 154.0,
+            "limit": 155,
+            "margin": 1.0,
+            "satisfied": true,
+            "limit_fact_id": "1642:configurations.0.cpu_cooler_max_height",
+            "evidence_id": 1642,
+            "actual_source": {
+              "question_span": "154 mm",
+              "unit_span": ""
+            }
+          },
+          {
+            "product": "Cooler Master NR200P",
+            "condition": "강화유리 측판 / 가로 GPU 장착",
+            "configuration": "configurations.1",
+            "axis": "CPU 쿨러 높이",
+            "actual": 154.0,
+            "limit": 153,
+            "margin": -1.0,
+            "satisfied": false,
+            "limit_fact_id": "1642:configurations.1.cpu_cooler_max_height",
+            "evidence_id": 1642,
+            "actual_source": {
+              "question_span": "154 mm",
+              "unit_span": ""
+            }
+          }
+        ]
+      ],
+      "reviews": [
+        {
+          "supported": false,
+          "complete": true,
+          "issues": [
+            "카드 두께 여유 계산이 잘못됐습니다. 허용 60 mm에서 카드 59 mm를 빼면 1 mm 여유입니다.",
+            "강화유리 측판의 쿨러 높이는 154 mm로 허용 153 mm를 1 mm 초과하므로, 초과량을 여유처럼 표기하면 안 됩니다."
+          ],
+          "gap": "rewrite",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1642
+          ],
+          "reuse_ids": [],
+          "action": "verify_answer",
+          "attempt": 0,
+          "evidence_ids": [
+            1642
+          ],
+          "available_evidence_ids": [
+            1644,
+            1643,
+            1641,
+            1646
+          ]
+        },
+        {
+          "supported": false,
+          "complete": true,
+          "issues": [
+            "GPU 두께 59 mm와 허용 60 mm의 차이는 1 mm로 맞습니다.",
+            "통풍 측판의 쿨러 여유는 155−154=1 mm로 맞습니다.",
+            "강화유리 측판에서는 허용 높이 153 mm보다 쿨러가 1 mm 높아, ‘1 mm 초과’는 정확한 표현입니다.",
+            "계산과 결론은 근거와 부합하지만, [1642]는 쿨러 높이 한계를 제시할 뿐 GPU 두께 한계 60 mm를 명시하지 않아 GPU 여유 주장을 인용 근거가 뒷받침하지 않습니다."
+          ],
+          "gap": "reuse_evidence",
+          "target": "",
+          "aspect": "",
+          "support_ids": [
+            1642
+          ],
+          "reuse_ids": [
+            1644
+          ],
+          "action": "verify_answer",
+          "attempt": 1,
+          "evidence_ids": [
+            1642
+          ],
+          "available_evidence_ids": [
+            1644,
+            1643,
+            1641,
+            1646
+          ]
+        }
+      ],
+      "retries": [
+        {
+          "action": "retry_answer",
+          "reason": "rewrite"
+        }
+      ]
+    }
+  ]
+}

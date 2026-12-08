@@ -1,0 +1,594 @@
+[
+  {
+    "id": 1,
+    "http_status": 200,
+    "wall_seconds": 5.039,
+    "request_id_header": "25773901-5045-445d-a724-8cc12cb8230c",
+    "response": {
+      "limits": {
+        "timeout_seconds": 60.0,
+        "max_provider_calls": 6,
+        "reserved_provider_calls": 2,
+        "remaining_ms": 54967.48,
+        "unknown_usage_calls": 0,
+        "reported_chat_tokens": 2876,
+        "reported_embedding_tokens": 0
+      },
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            959
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 12,
+              "revision": 959
+            }
+          ],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            1798,
+            1799,
+            1802,
+            1800,
+            1803,
+            1801
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2361,
+            "completion_tokens": 96,
+            "total_tokens": 2457
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2705.32
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1800:dimensions.0.thickness",
+              "value": 14,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "attach_citations",
+          "ids": [
+            "1800"
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1800"
+          ],
+          "selected_ids": [
+            "1800"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 401,
+            "completion_tokens": 18,
+            "total_tokens": 419
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1672.67
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "25773901-5045-445d-a724-8cc12cb8230c",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 4377.99,
+        "tokens": {
+          "prompt_tokens": 2762,
+          "completion_tokens": 114,
+          "total_tokens": 2876
+        },
+        "latency_ms": 5032.41
+      },
+      "status": "answered",
+      "answer": "틈은 13 mm이고, 팬 본체 두께는 14 mm라서 1 mm 모자랍니다. [1800]",
+      "evidence": [
+        {
+          "id": 1800,
+          "title": "Noctua NF-A9x14 PWM",
+          "revision": 959,
+          "locator": "section/3/설계와 장착",
+          "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=959"
+        }
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "http_status": 200,
+    "wall_seconds": 4.426,
+    "request_id_header": "e7854c9d-a361-410e-8bd1-b0cede168c93",
+    "response": {
+      "limits": {
+        "timeout_seconds": 60.0,
+        "max_provider_calls": 6,
+        "reserved_provider_calls": 2,
+        "remaining_ms": 55576.83,
+        "unknown_usage_calls": 0,
+        "reported_chat_tokens": 4014,
+        "reported_embedding_tokens": 0
+      },
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            845,
+            1091
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 3,
+              "revision": 845
+            },
+            {
+              "start": 5,
+              "end": 37,
+              "revision": 1091
+            }
+          ],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            1404,
+            1406,
+            1407,
+            1405,
+            2430,
+            2433,
+            2431,
+            2432,
+            2434
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3147,
+            "completion_tokens": 189,
+            "total_tokens": 3336
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2745.01
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1406",
+            "2433"
+          ],
+          "selected_ids": [
+            "1406",
+            "2433"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 660,
+            "completion_tokens": 18,
+            "total_tokens": 678
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1647.66
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "e7854c9d-a361-410e-8bd1-b0cede168c93",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 4392.67,
+        "tokens": {
+          "prompt_tokens": 3807,
+          "completion_tokens": 207,
+          "total_tokens": 4014
+        },
+        "latency_ms": 4423.11
+      },
+      "status": "partial",
+      "answer": "길이만 보면 Q58의 최대 GPU 길이 320 mm와 카드 길이 320 mm가 같아 여유가 0 mm입니다. 따라서 길이 기준으로는 한계 이내지만, 이를 근거로 완전한 호환을 확정할 수는 없습니다. [1406][2433] 두께는 카드가 61.6 mm, 3슬롯 구성으로 명시돼 있지만, 제공된 Q58 근거에는 GPU 두께 허용 한계가 mm로 제시되지 않아 케이스와의 두께 호환은 검증되지 않았습니다. [2433][1406]",
+      "evidence": [
+        {
+          "id": 1406,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "section/3/설계 및 호환성",
+          "text": "탈착 가능한 강화유리·메시 측면 패널과 3슬롯 그래픽카드를 PCIe 라이저로 장착하는 Mini-ITX 케이스이다. GPU 길이는 최대 320 mm이며 SFX 파워서플라이를 쓸 때 상단 240/280 mm 라디에이터를 지원한다. ATX 파워서플라이를 쓸 때 상단 라디에이터는 120 mm로 제한되며, ATX PSU 길이는 최대 160 mm이다.",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        },
+        {
+          "id": 2433,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/4/쿨러 및 카드 크기",
+          "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        }
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "http_status": 200,
+    "wall_seconds": 8.213,
+    "request_id_header": "9f5c2b0e-e20c-49b5-9c39-6178b9435cba",
+    "response": {
+      "limits": {
+        "timeout_seconds": 60.0,
+        "max_provider_calls": 6,
+        "reserved_provider_calls": 5,
+        "remaining_ms": 51792.0,
+        "unknown_usage_calls": 0,
+        "reported_chat_tokens": 8692,
+        "reported_embedding_tokens": 0
+      },
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [],
+          "name_matches": [],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3346,
+            "completion_tokens": 15,
+            "total_tokens": 3361
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1050.3
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            1397,
+            2494,
+            2277,
+            4711,
+            1799,
+            3397,
+            1800,
+            1757,
+            2219,
+            1801,
+            1797,
+            5461,
+            1808,
+            5467,
+            1791,
+            1802,
+            4714,
+            1796,
+            1814,
+            1813
+          ],
+          "ids": [
+            1801
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            1397,
+            2494,
+            2277,
+            4711,
+            1799,
+            3397,
+            1800,
+            1757,
+            2219,
+            1801,
+            1797,
+            5461,
+            1808,
+            5467,
+            1791,
+            1802,
+            4714,
+            1796,
+            1814,
+            1813
+          ],
+          "dense_ids": [],
+          "ids": [
+            1801
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            1801
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1393,
+            "completion_tokens": 96,
+            "total_tokens": 1489
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2055.1
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1801"
+          ],
+          "selected_ids": [
+            "1801"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 470,
+            "completion_tokens": 84,
+            "total_tokens": 554
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1605.64
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": false,
+          "complete": false,
+          "issues": [
+            "근거는 NF-A9x14 PWM의 회전수는 뒷받침하지만, 이 모델이 질문의 92×92 mm, 두께 14 mm 조건에 해당한다는 치수 정보는 제공하지 않습니다.",
+            "치수가 일치하는지 확인할 제품 사양이 필요합니다."
+          ]
+        },
+        {
+          "action": "retrieve_product_details",
+          "reason": "answer_not_supported_or_incomplete",
+          "ids": [
+            1801,
+            1798,
+            1799,
+            1800,
+            1802,
+            1803
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2511,
+            "completion_tokens": 162,
+            "total_tokens": 2673
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1956.01
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1800:dimensions.0.width",
+              "value": 92,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1800:dimensions.0.height",
+              "value": 92,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1800:dimensions.0.thickness",
+              "value": 14,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1801"
+          ],
+          "selected_ids": [
+            "1800",
+            "1801"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 597,
+            "completion_tokens": 18,
+            "total_tokens": 615
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1494.45
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 1,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "9f5c2b0e-e20c-49b5-9c39-6178b9435cba",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 5,
+        "usage_reported_calls": 5,
+        "usage_complete": true,
+        "model_latency_ms": 8161.5,
+        "tokens": {
+          "prompt_tokens": 8317,
+          "completion_tokens": 375,
+          "total_tokens": 8692
+        },
+        "latency_ms": 8208.02
+      },
+      "status": "answered",
+      "answer": "조건에 맞는 모델은 Noctua NF-A9x14 PWM입니다. 기본 최대 회전수는 2200 RPM이며, 동봉된 저소음 어댑터(L.N.A.)를 사용하면 최대 1700 RPM입니다. [1801]",
+      "evidence": [
+        {
+          "id": 1801,
+          "title": "Noctua NF-A9x14 PWM",
+          "revision": 959,
+          "locator": "section/4/회전속도와 성능",
+          "text": "제조사 정격 기준 최대 회전속도는 2200 RPM, 최대 풍량은 29.72 CFM, 최대 정압은 1.64 mmH2O, 최대 소음도는 19.9 dBA이다. 동봉된 저소음 어댑터(L.N.A.) 사용 시에는 각각 최대 1700 RPM, 22.42 CFM, 0.92 mmH2O, 13.5 dBA로 바뀐다. 이는 제조사 사양표의 서로 다른 작동 조건으로, 실제 시스템에 장착한 상태에서 측정된 값은 아니다.",
+          "url": "https://sffwiki.org/index.php?oldid=959"
+        },
+        {
+          "id": 1800,
+          "title": "Noctua NF-A9x14 PWM",
+          "revision": 959,
+          "locator": "section/3/설계와 장착",
+          "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=959"
+        }
+      ]
+    }
+  }
+]

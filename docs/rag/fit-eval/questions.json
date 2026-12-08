@@ -1,0 +1,82 @@
+[
+  {
+    "id": 1,
+    "question": "InWin Chopin MAX에 Be quiet! Pure Rock LP를 넣을 거야. 쿨러 높이와 케이스 허용치, 여유를 비교해서 높이만 판정해 줘."
+  },
+  {
+    "id": 2,
+    "question": "ID-COOLING IS-50X V3 그대로 InWin Chopin MAX 측판을 닫을 수 있어? 높이 기준으로 각각 몇 mm이고 차이는 얼마야?"
+  },
+  {
+    "id": 3,
+    "question": "InWin Chopin MAX 기본형에서 실측 쿨러 높이가 5.4 cm야. 높이 한계와 딱 맞는지, 여유가 있는지 알려 줘."
+  },
+  {
+    "id": 4,
+    "question": "46 mm 높이의 공랭 쿨러 하나를 InWin Chopin Pro와 InWin Chopin MAX에 각각 써 보려고 해. 두 케이스의 허용 높이와 남거나 넘치는 양을 따로 적어 줘."
+  },
+  {
+    "id": 5,
+    "question": "Fractal Design Mood 기본 공랭 구성에서 ID-COOLING IS-50X V3를 그대로 쓰면 높이가 남아? 양쪽 사양과 차이를 알려 줘."
+  },
+  {
+    "id": 6,
+    "question": "Fractal Design Mood 기본 공랭에 Be quiet! Dark Rock TF 2를 넣는다고 가정해. 위키 수치 기준으로 쿨러 높이가 몇 mm 남거나 초과해?"
+  },
+  {
+    "id": 7,
+    "question": "공랭 쿨러 끝까지 재니 높이가 11.4 cm였어. Fractal Design Mood 기본 공랭의 상한을 mm로 알려 주고 높이만 판정해 줘."
+  },
+  {
+    "id": 8,
+    "question": "Fractal Design Mood 공랭 구성에 115 mm 높이 쿨러를 달려 해. 여유 높이와 비교해서 몇 mm 차이인지 알려 줘."
+  },
+  {
+    "id": 9,
+    "question": "ARCTIC Freezer 34 eSports DUO가 Cooler Master Q300L V2 기본 공랭 구성에 높이 기준으로 들어가? 두 높이와 남는 공간을 같이 알려 줘."
+  },
+  {
+    "id": 10,
+    "question": "Cooler Master Q300L V2 기본 공랭에 DeepCool AK620 기본형을 쓰면 높이가 몇 mm 남아 또는 넘어? 장착 한도도 같이 알려 줘."
+  },
+  {
+    "id": 11,
+    "question": "쿨러를 재 보니 높이가 15.9 cm야. Cooler Master Q300L V2 기본 공랭에서 허용 높이와 비교해 몇 mm 차이고 높이상 맞는지 알려 줘."
+  },
+  {
+    "id": 12,
+    "question": "Cooler Master Q300L V2에 넣을 쿨러 높이는 158이고 단위는 mm야. 기본 공랭 높이 한도와 여유를 몇 mm인지 적어 줘."
+  },
+  {
+    "id": 13,
+    "question": "InWin A1 Prime에 DeepCool AK620 기본형을 넣을 거야. 두 높이 사양을 근거로 딱 맞는지 몇 mm 차이인지 알려 줘."
+  },
+  {
+    "id": 14,
+    "question": "DeepCool AK620 DIGITAL을 InWin A1 Prime에 넣는다면 기본형과 혼동하지 말고, DIGITAL의 높이와 케이스 허용치 때문에 들어가는지 계산해 줘. 차이도 알려 줘."
+  },
+  {
+    "id": 15,
+    "question": "InWin A1 Prime 기본 구성에서 높이가 16.1 cm인 쿨러만 비교해 줘. 최대 높이는 몇 mm이고 내 쿨러는 얼마만큼 남거나 넘쳐?"
+  },
+  {
+    "id": 16,
+    "question": "InWin A1 Plus 기본형에 설치할 쿨러의 높이 값은 159야. 단위는 밀리미터고, 케이스 상한과 높이 여유를 알려 줘."
+  },
+  {
+    "id": 17,
+    "question": "Fractal Design Epoch와 Fractal Design Epoch XL에 170 mm 높이 쿨러를 각각 달려고 해. 두 케이스의 기본 한도와 높이 여유를 따로 알려 줘."
+  },
+  {
+    "id": 18,
+    "question": "공랭 쿨러 높이는 17.1 cm야. Fractal Design Epoch XL, Fractal Design Epoch 순서로 높이만 보면 각각 몇 mm 남거나 초과하는지 허용치와 함께 알려 줘."
+  },
+  {
+    "id": 19,
+    "question": "17.61 cm 높이 쿨러를 Fractal Design Epoch나 Fractal Design Epoch XL 중 하나에 넣어야 해. 반올림으로 들어간다고 결론 내리지 말고 두 기본 사양에서 차이를 mm로 알려 줘."
+  },
+  {
+    "id": 20,
+    "question": "Be quiet! Dark Rock Pro 5를 Fractal Design Epoch와 Fractal Design Epoch XL 중 어디에 달면 높이 여유가 얼마나 달라져? 두 케이스의 허용치와 여유를 각각 적어 줘."
+  }
+]

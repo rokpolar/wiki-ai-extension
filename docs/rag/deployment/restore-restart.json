@@ -1,0 +1,16 @@
+{
+  "freshness_after_restore": {
+    "status": "ready",
+    "source_mode": "managed",
+    "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+    "generation": "e023783f76cab6913249953cba3a4d1d9f612515ee3838500f091491baa83df9",
+    "visibility_epoch": 3
+  },
+  "old_container": "018926c9a8025fe108b2de5fd61782cae88b7d22d9ed15d27ea24cc86a9e9d53",
+  "replacement_container": "5d9680b08358d13beac3edbaeb8060250cf1486d82303dc0eae9bf815ad2cd89",
+  "replay_status": 200,
+  "idempotency_replayed": "true",
+  "same_payload": true,
+  "restart_to_ready_seconds": 1.456,
+  "answer": "SSUPD Meshlicious에서 3슬롯 GPU 구성의 CPU 쿨러 높이 한계는 73 mm, 4슬롯 GPU 구성에서는 53 mm입니다. GPU 슬롯 수가 늘면서 허용 높이가 20 mm 줄어듭니다."
+}

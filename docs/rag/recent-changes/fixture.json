@@ -1,0 +1,166 @@
+{
+  "scenarios": [
+    {
+      "label": "initial",
+      "result": {
+        "generation": "5136e5b3fe7dce4c0063e13bfd1d15fea6ae5ee00462a48683bffb0a6ffee842",
+        "index_version": "39897fdcee0fcf59028cae91980b29a6c6e4664dac4cfb27e460dcd76463ee4b",
+        "fetched_pages": 2,
+        "source_pages": 2,
+        "built": true,
+        "verified_at": 1796276358.0,
+        "reconcile_mode": "full",
+        "full_reconcile_reason": "full_due",
+        "rc_cursor": 1796276358.0
+      },
+      "requests": [
+        "allpages",
+        "canonical_pages"
+      ],
+      "visible": [
+        [
+          "Maker Box A",
+          100
+        ],
+        [
+          "Second Box",
+          101
+        ]
+      ]
+    },
+    {
+      "label": "late_edit_within_overlap",
+      "result": {
+        "generation": "24862ce2862382c84260cb8eb06b11879f285c7aa2852d9bfd9ebf40757ebf4e",
+        "index_version": "26397cbd5b5874e98be1ebfeda1c2e6fe5b2748db7ac8857c26e17ad326fe24a",
+        "fetched_pages": 1,
+        "source_pages": 2,
+        "built": true,
+        "verified_at": 1796276358.0,
+        "reconcile_mode": "recent_changes",
+        "full_reconcile_reason": null,
+        "rc_cursor": 1796276363
+      },
+      "requests": [
+        "recentchanges",
+        "canonical_pages"
+      ],
+      "visible": [
+        [
+          "Maker Box A",
+          200
+        ],
+        [
+          "Second Box",
+          101
+        ]
+      ]
+    },
+    {
+      "label": "duplicate_in_overlap",
+      "result": {
+        "generation": "24862ce2862382c84260cb8eb06b11879f285c7aa2852d9bfd9ebf40757ebf4e",
+        "index_version": "26397cbd5b5874e98be1ebfeda1c2e6fe5b2748db7ac8857c26e17ad326fe24a",
+        "fetched_pages": 0,
+        "source_pages": 2,
+        "built": false,
+        "verified_at": 1796276358.0,
+        "reconcile_mode": "recent_changes",
+        "full_reconcile_reason": null,
+        "rc_cursor": 1796276368
+      },
+      "requests": [
+        "recentchanges"
+      ],
+      "visible": [
+        [
+          "Maker Box A",
+          200
+        ],
+        [
+          "Second Box",
+          101
+        ]
+      ]
+    },
+    {
+      "label": "move_log_forces_full",
+      "result": {
+        "generation": "832f49f36aa6930dbe41da1c9b68fa3a95cb413d37a1844cd7ddb9eba6ce9200",
+        "index_version": "c500c2ed8e1cf7cb45a4ed1801b12963cd8c576a3442fb9b7705b74c6602d213",
+        "fetched_pages": 1,
+        "source_pages": 1,
+        "built": true,
+        "verified_at": 1796276373.0,
+        "reconcile_mode": "full",
+        "full_reconcile_reason": "change_requires_full",
+        "rc_cursor": 1796276373.0
+      },
+      "requests": [
+        "recentchanges",
+        "allpages",
+        "canonical_pages"
+      ],
+      "visible": [
+        [
+          "Second Box",
+          101
+        ]
+      ]
+    },
+    {
+      "label": "incomplete_canonical_response",
+      "cursor_unchanged": true,
+      "suspect_page_quarantined": true
+    },
+    {
+      "label": "pending_replayed_without_event",
+      "result": {
+        "generation": "7d9d0db2a64de631e996b58e1f774cc4d04e56c186c1701079d4d3150edccd4c",
+        "index_version": "a526fc3707043e2c1e5f810517cc2bb37b40088c55af0ed77bf7cbe2830189a4",
+        "fetched_pages": 1,
+        "source_pages": 1,
+        "built": true,
+        "verified_at": 1796276373.0,
+        "reconcile_mode": "recent_changes",
+        "full_reconcile_reason": null,
+        "rc_cursor": 1796276383
+      },
+      "requests": [
+        "recentchanges",
+        "canonical_pages"
+      ],
+      "visible": [
+        [
+          "Updated Second Box",
+          201
+        ]
+      ]
+    },
+    {
+      "label": "silent_deletion_found_by_periodic_full",
+      "result": {
+        "generation": "377ba7b451c20cc29e91e30ee6b2528c371c59c6417d55c0e6ea76c8d3f90859",
+        "index_version": "bc5d8b81b873796e64128b898f940bc958bd146f3c62fb4ddf791b63178154e0",
+        "fetched_pages": 1,
+        "source_pages": 0,
+        "built": true,
+        "verified_at": 1796276623.0,
+        "reconcile_mode": "full",
+        "full_reconcile_reason": "full_due",
+        "rc_cursor": 1796276623.0
+      },
+      "requests": [
+        "allpages",
+        "canonical_pages"
+      ],
+      "visible": []
+    }
+  ],
+  "runtime_sha256": {
+    "backend/sffwiki_rag/wiki_source.py": "f9dec9eb07d17fb85258a38dfb9d934c817169f02540a3442a32585f685b02b6",
+    "backend/sffwiki_rag/generations.py": "e0e23ba0c5fb8d8bbdef42501426b4bd994f19d082f4a3ce69fe6eb460895907",
+    "backend/sffwiki_rag/sync.py": "11d4407e0a9f4aedf7f4b5a860b6d1c94067d2d4f578ce9a4ba46c716605cff6",
+    "deploy/rag/compose.yaml": "8bda299c74c2228e35f0c04bbcefe0064c770b194a7ee40fcb70db9632812145"
+  }
+}

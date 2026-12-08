@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SFFWiki 부품 검색</title>
+  <link rel="stylesheet" href="/assets/rag/demo.css">
+  <script type="module" src="/assets/rag/demo.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>SFFWiki 부품 검색</h1>
+      <p>부품의 치수와 호환 조건을 확인하고, 답변에 쓰인 위키 판본을 살펴보세요.</p>
+    </header>
+
+    <form id="question-form">
+      <div class="form-heading">
+        <label for="question">어떤 사양을 확인할까요?</label>
+        <button type="button" class="quiet" id="reset" hidden>새 대화</button>
+      </div>
+      <p class="context" id="context">첫 질문을 보내면 이 화면에서 후속 질문을 이어갈 수 있습니다.</p>
+      <textarea id="question" name="question" required maxlength="500" rows="3"
+        aria-describedby="context" placeholder="부품의 모델명이나 치수를 입력하세요."></textarea>
+      <div class="actions">
+        <button id="submit" type="submit" class="primary">근거 검색</button>
+        <button id="retry" type="button" class="primary" hidden>다시 시도</button>
+        <progress id="progress" aria-label="근거 검색 중" hidden></progress>
+      </div>
+      <fieldset id="examples">
+        <legend>예시 질문</legend>
+        <button type="button" data-example="SSUPD Meshlicious에 길이 334 mm GPU와 높이 70 mm CPU 쿨러를 같이 넣을 수 있어? GPU 배플은 빼고 3슬롯과 4슬롯을 비교해 줘.">GPU와 쿨러 동시 장착</button>
+        <button type="button" data-example="Phanteks T30-120의 팬 두께를 알려 줘.">팬 두께 확인</button>
+        <button type="button" data-example="그래픽카드를 두껍게 쓰면 CPU 쿨러 공간이 줄어드는 케이스가 있어?">슬롯별 쿨러 공간</button>
+      </fieldset>
+    </form>
+
+    <p class="notice" id="status" role="status"></p>
+    <noscript><p>웹 화면에서 질문하려면 JavaScript를 켜 주세요.</p></noscript>
+
+    <section id="result" aria-labelledby="result-title" hidden>
+      <p class="asked" id="asked"></p>
+      <h2 id="result-title">답변</h2>
+      <p id="answer"></p>
+      <div id="sources" hidden>
+        <h3>근거 판본</h3>
+        <ol id="source-list"></ol>
+      </div>
+      <details class="trace">
+        <summary>검색 과정</summary>
+        <pre id="trace" tabindex="0" aria-label="검색 과정 상세"></pre>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

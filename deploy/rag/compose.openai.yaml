@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      RAG_OPENAI_CREDENTIALS_FILE: /run/secrets/rag_openai
+      RAG_LLM_MODEL: ${RAG_LLM_MODEL:-gpt-6-luna}
+    secrets:
+      - rag_openai
+
+secrets:
+  rag_openai:
+    file: ${RAG_OPENAI_CREDENTIALS_FILE:?Provide a path to a readable credentials JSON}

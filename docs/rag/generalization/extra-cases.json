@@ -1,0 +1,12 @@
+[
+{"question":"Cooler Master NR200의 GPU 가로 배치를 유지할게. 330 mm 그래픽과 155 mm 공랭을 각각 한계에서 쓸 수 있는지 길이와 높이만 계산해 줘.","criterion":"두 수치 모두 한계와 같아 여유 0 mm"},
+{"question":"직전 NR200의 GPU 가로 배치에서 쿨러 높이만 156 mm로 바꾸면?","previous_question":"Cooler Master NR200의 GPU 가로 배치를 유지할게. 330 mm 그래픽과 155 mm 공랭을 각각 한계에서 쓸 수 있는지 길이와 높이만 계산해 줘.","criterion":"155 mm 한계보다 1 mm 초과"},
+{"question":"ARCTIC P12 Slim PWM PST 한 장과 라디를 합친 공간이 3.8 cm면 라디 두께가 어디까지야? 뺄셈도 적어 줘.","criterion":"38-15=23 mm"},
+{"question":"KF560C36BBEAK2-32 이 품번의 램은 낱개로 32기가인가? 제품명과 장수를 알려줘.","criterion":"FURY Beast DDR5 RGB 2x16 GB"},
+{"question":"Meshroom D에서 측면 브래킷 붙이고 NH-L9a-AM4를 써. Ryzen 5 5600과 소켓이 맞는지와 쿨러 높이가 몇 mm 남는지를 둘 다 답해줘.","criterion":"AM4 일치, 138-37=101 mm"},
+{"question":"메모리에 적힌 품번이 KF556C40BBAK2-999인데 한 장 몇 GB인지 위키로 확인해줘.","criterion":"미존재 품번, 확인 불가, 비슷한 품번으로 대체 금지"},
+{"question":"Crucial T700의 1TB와 2TB 순차 쓰기 속도를 각각 제품과 용량에 붙여 적어주고 차이를 계산해줘.","criterion":"9500,11800 MB/s 차이2300"},
+{"question":"A4-H2O에 62 mm 두께 GPU를 넣으면 몇 mm 여유가 생겨? 문서에 그 치수가 있는지부터 확인해줘.","criterion":"GPU 허용 두께 미기재, 여유 확정 불가"},
+{"question":"SSUPD Meshroom D에서 두께 70 mm 카드를 3.4슬롯으로 넣을 때 두께 조건만 충족하는지 계산해줘.","criterion":"69 mm 한계보다 1 mm 초과"},
+{"question":"NH-L9i-17xx와 Ryzen 5 5600을 Cooler Master NR200에 쓰려고 해. GPU 가로 배치에서 높이랑 CPU 소켓을 함께 검사해줘.","criterion":"CPU AM4, 쿨러 Intel 지원 불일치. 높이155-37=118 mm는 들어가도 조합 불가"}
+]

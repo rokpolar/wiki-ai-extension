@@ -1,0 +1,125 @@
+{
+  "questions": [
+    "SSUPD Meshlicious에 길이 334 mm 그래픽카드와 높이 70 mm CPU 쿨러를 같이 넣을 수 있어? GPU 배플은 빼고 3슬롯과 4슬롯을 비교해 줘.",
+    "그럼 그래픽카드는 그대로 두고 쿨러만 바꾸면 어느 슬롯 모드에서 최대 몇 mm 높이까지 쓸 수 있어?"
+  ],
+  "first": {
+    "http": 200,
+    "request_id": "e1eaec0f-043e-4072-bdd0-92f2a6616d72",
+    "replayed": null,
+    "body": {
+      "request_id": "e1eaec0f-043e-4072-bdd0-92f2a6616d72",
+      "session_id": "8b2cfe8a-2a2e-47bd-ada0-2cf74330050e",
+      "turn_id": "bdf8c18e-6825-4526-a6b8-2ce6c5deb4d0",
+      "base_turn_id": null,
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "status": "answered",
+      "answer": "SSUPD Meshlicious · 3슬롯 GPU 구성 / 트레이 3슬롯 모드, GPU 배플 미포함\nCPU 쿨러 높이 70 mm / 허용 73 mm · 3 mm 여유 [1594]\nGPU 길이 334 mm / 허용 332 mm · 2 mm 초과 [1594]\n비교한 치수 조건을 함께 충족하지 못합니다.\nSSUPD Meshlicious · 4슬롯 GPU 구성 / 트레이 4슬롯 모드, GPU 배플 미포함\nCPU 쿨러 높이 70 mm / 허용 53 mm · 17 mm 초과 [1594]\nGPU 길이 334 mm / 허용 336 mm · 2 mm 여유 [1594]\n비교한 치수 조건을 함께 충족하지 못합니다."
+    },
+    "evidence": [
+      {
+        "id": 1594,
+        "revision": 921,
+        "title": "SSUPD Meshlicious",
+        "text": "SSUPD Meshlicious\n이름: SSUPD Meshlicious\n제조사: SSUPD\n사이즈: 166 × 245 × 363 mm (W×D×H)\n부피: 14.63 L (받침대 제외)\n재질: 분체도장 SGCC 강철, 플라스틱, 강화유리 (유리 패널 옵션)\nCPU 높이: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 최대 73 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 최대 53 mm\n수냉: 전면 120/140/240/280 mm (GPU 배치에 따라 팬 포함 최대 두께 63 mm)\nGPU 크기: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 길이 332 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 길이 336 mm\nPCIe 슬롯: 4 슬롯 (4슬롯 GPU 구성 기준, 3슬롯 구성도 가능)\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: ATX, SFX-L, SFX"
+      }
+    ],
+    "model_calls_original": 2,
+    "served_models": [
+      "gpt-6-luna"
+    ]
+  },
+  "followup": {
+    "http": 200,
+    "request_id": "c1a6eeeb-c808-497f-927d-c7434ee68f0e",
+    "replayed": null,
+    "body": {
+      "request_id": "c1a6eeeb-c808-497f-927d-c7434ee68f0e",
+      "session_id": "8b2cfe8a-2a2e-47bd-ada0-2cf74330050e",
+      "turn_id": "8536811c-ab83-40c1-9ce6-da6de21a9481",
+      "base_turn_id": "bdf8c18e-6825-4526-a6b8-2ce6c5deb4d0",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "status": "answered",
+      "answer": "GPU 길이 334 mm는 배플을 뺀 3슬롯 모드의 한계 332 mm를 초과하므로 그 모드에서는 맞지 않습니다. 4슬롯 모드에서는 GPU 길이 한계가 336 mm라 길이는 허용되지만, CPU 쿨러는 최대 53 mm 높이까지 사용할 수 있습니다. 따라서 그래픽카드를 그대로 유지한다면 4슬롯 모드에서 쿨러 높이 최대 53 mm입니다. [1593]"
+    },
+    "evidence": [
+      {
+        "id": 1594,
+        "revision": 921,
+        "title": "SSUPD Meshlicious",
+        "text": "SSUPD Meshlicious\n이름: SSUPD Meshlicious\n제조사: SSUPD\n사이즈: 166 × 245 × 363 mm (W×D×H)\n부피: 14.63 L (받침대 제외)\n재질: 분체도장 SGCC 강철, 플라스틱, 강화유리 (유리 패널 옵션)\nCPU 높이: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 최대 73 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 최대 53 mm\n수냉: 전면 120/140/240/280 mm (GPU 배치에 따라 팬 포함 최대 두께 63 mm)\nGPU 크기: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 길이 332 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 길이 336 mm\nPCIe 슬롯: 4 슬롯 (4슬롯 GPU 구성 기준, 3슬롯 구성도 가능)\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: ATX, SFX-L, SFX"
+      },
+      {
+        "id": 1593,
+        "revision": 921,
+        "title": "SSUPD Meshlicious",
+        "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm"
+      },
+      {
+        "id": 1592,
+        "revision": 921,
+        "title": "SSUPD Meshlicious",
+        "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm"
+      }
+    ],
+    "model_calls_original": 2,
+    "served_models": [
+      "gpt-6-luna"
+    ]
+  },
+  "replay": {
+    "http": 200,
+    "request_id": "c1a6eeeb-c808-497f-927d-c7434ee68f0e",
+    "replayed": "true",
+    "body": {
+      "request_id": "c1a6eeeb-c808-497f-927d-c7434ee68f0e",
+      "session_id": "8b2cfe8a-2a2e-47bd-ada0-2cf74330050e",
+      "turn_id": "8536811c-ab83-40c1-9ce6-da6de21a9481",
+      "base_turn_id": "bdf8c18e-6825-4526-a6b8-2ce6c5deb4d0",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "status": "answered",
+      "answer": "GPU 길이 334 mm는 배플을 뺀 3슬롯 모드의 한계 332 mm를 초과하므로 그 모드에서는 맞지 않습니다. 4슬롯 모드에서는 GPU 길이 한계가 336 mm라 길이는 허용되지만, CPU 쿨러는 최대 53 mm 높이까지 사용할 수 있습니다. 따라서 그래픽카드를 그대로 유지한다면 4슬롯 모드에서 쿨러 높이 최대 53 mm입니다. [1593]"
+    },
+    "evidence": [
+      {
+        "id": 1594,
+        "revision": 921,
+        "title": "SSUPD Meshlicious",
+        "text": "SSUPD Meshlicious\n이름: SSUPD Meshlicious\n제조사: SSUPD\n사이즈: 166 × 245 × 363 mm (W×D×H)\n부피: 14.63 L (받침대 제외)\n재질: 분체도장 SGCC 강철, 플라스틱, 강화유리 (유리 패널 옵션)\nCPU 높이: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 최대 73 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 최대 53 mm\n수냉: 전면 120/140/240/280 mm (GPU 배치에 따라 팬 포함 최대 두께 63 mm)\nGPU 크기: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 길이 332 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 길이 336 mm\nPCIe 슬롯: 4 슬롯 (4슬롯 GPU 구성 기준, 3슬롯 구성도 가능)\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: ATX, SFX-L, SFX"
+      },
+      {
+        "id": 1593,
+        "revision": 921,
+        "title": "SSUPD Meshlicious",
+        "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm"
+      },
+      {
+        "id": 1592,
+        "revision": 921,
+        "title": "SSUPD Meshlicious",
+        "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm"
+      }
+    ],
+    "model_calls_original": 2,
+    "served_models": [
+      "gpt-6-luna"
+    ]
+  },
+  "wrong_token": {
+    "http": 404,
+    "request_id": "688c38c7-e2d3-4bb4-9fe0-b10f01a0dbf2",
+    "replayed": null,
+    "body": {
+      "request_id": "688c38c7-e2d3-4bb4-9fe0-b10f01a0dbf2",
+      "code": "session_not_found"
+    },
+    "evidence": [],
+    "model_calls_original": null,
+    "served_models": []
+  },
+  "server_processes": [
+    20746,
+    21463
+  ],
+  "head_after_restart": "8536811c-ab83-40c1-9ce6-da6de21a9481"
+}

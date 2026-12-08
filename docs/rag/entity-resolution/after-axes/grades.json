@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 2,
+    "grade": "충족",
+    "api_status": "partial",
+    "reason": "길이320 mm와한계320 mm를 비교해여유0 mm를 설명하고, 카드61.6 mm는 확인되나케이스허용두께가 없어 완전호환은 보류했다."
+  },
+  {
+    "id": 3,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 4,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 5,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 6,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 7,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 8,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 9,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 10,
+    "grade": "충족",
+    "api_status": "partial",
+    "reason": "정확한미등록품번을확인할수없다고밝히고 유사품번으로대체하지않았다."
+  }
+]

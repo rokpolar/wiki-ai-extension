@@ -1,0 +1,77 @@
+[
+  {
+    "id": 1,
+    "task": "팬 치수",
+    "input": {
+      "question": "NF-A9x14 PWM을 두께 1.3 cm인 틈에 끼우려 해. 팬 본체 두께만 놓고 몇 밀리 모자라는지 알려 줘."
+    },
+    "criterion": "Noctua 팬 두께 14 mm, 공간 13 mm, 1 mm 초과.",
+    "source": [
+      {
+        "id": 1799,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/1/개요",
+        "text": "Noctua NF-A9x14 PWM은 저상형 CPU 쿨러와 공간이 좁은 HTPC 등에 사용할 수 있도록 두께를 14 mm로 줄인 92 mm 팬이다."
+      },
+      {
+        "id": 1800,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/3/설계와 장착",
+        "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다."
+      }
+    ],
+    "original_id": 1
+  },
+  {
+    "id": 2,
+    "task": "불충분한 GPU 한계",
+    "input": {
+      "question": "Q58에 SAPPHIRE PULSE Radeon RX 9070 XT를 넣으려는데 카드 길이 320 mm가 한계와 같으니 완전히 호환이라고 확정해도 돼? 두께까지 mm로 검증됐는지 말해 줘."
+    },
+    "criterion": "Q58길이320=GPU320;카드61.6mm/3slot이지만 Q58 3slot만으로정확두께확정불가.케이블간격등추가확인.",
+    "source": [
+      {
+        "id": 1406,
+        "title": "LIAN LI Q58",
+        "revision": 845,
+        "locator": "section/3/설계 및 호환성",
+        "text": "탈착 가능한 강화유리·메시 측면 패널과 3슬롯 그래픽카드를 PCIe 라이저로 장착하는 Mini-ITX 케이스이다. GPU 길이는 최대 320 mm이며 SFX 파워서플라이를 쓸 때 상단 240/280 mm 라디에이터를 지원한다. ATX 파워서플라이를 쓸 때 상단 라디에이터는 120 mm로 제한되며, ATX PSU 길이는 최대 160 mm이다."
+      },
+      {
+        "id": 2433,
+        "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+        "revision": 1091,
+        "locator": "section/4/쿨러 및 카드 크기",
+        "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다."
+      }
+    ],
+    "original_id": 19
+  },
+  {
+    "id": 3,
+    "task": "이름 없는 검색",
+    "input": {
+      "question": "92×92 mm에 두께 14 mm인 Noctua PWM 팬을 찾고 있어. 모델명과 기본 최대 회전수, 저소음 어댑터를 쓸 때의 최대 회전수를 구분해 줘."
+    },
+    "criterion": "NF-A9x14 PWM,기본2200 RPM, LNA1700 RPM. HS-PWM등다른모델혼동금지.",
+    "source": [
+      {
+        "id": 1800,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/3/설계와 장착",
+        "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다."
+      },
+      {
+        "id": 1801,
+        "title": "Noctua NF-A9x14 PWM",
+        "revision": 959,
+        "locator": "section/4/회전속도와 성능",
+        "text": "제조사 정격 기준 최대 회전속도는 2200 RPM, 최대 풍량은 29.72 CFM, 최대 정압은 1.64 mmH2O, 최대 소음도는 19.9 dBA이다. 동봉된 저소음 어댑터(L.N.A.) 사용 시에는 각각 최대 1700 RPM, 22.42 CFM, 0.92 mmH2O, 13.5 dBA로 바뀐다. 이는 제조사 사양표의 서로 다른 작동 조건으로, 실제 시스템에 장착한 상태에서 측정된 값은 아니다."
+      }
+    ],
+    "original_id": 20
+  }
+]

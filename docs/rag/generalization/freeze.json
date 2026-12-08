@@ -1,0 +1,13 @@
+{
+  "files": {
+    "/Users/rokpolar/wiki-ai-extension/backend/sffwiki_rag/query.py": "61b23734ea718053208bd72f989c78e4f3fa8dbe27061be2de32abe531f37a09",
+    "/Users/rokpolar/wiki-ai-extension/backend/sffwiki_rag/index.py": "7edd0fc819940cd3cc42145212dbff34c638dc11a9fafe0fde8afdede21c4935",
+    "/Users/rokpolar/wiki-ai-extension/backend/sffwiki_rag/collections_search.py": "3cb554e00c3f60880ddfde45c06b13f2e53121e4699f138c7acbd7da4e24e8aa",
+    "/Users/rokpolar/wiki-ai-extension/backend/sffwiki_rag/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/Users/rokpolar/wiki-ai-extension/backend/sffwiki_rag/evaluate.py": "3b5e113647f6e52e52c0b07033894ad4eadb2dc2bcdb6005800c21488418907f",
+    "/Users/rokpolar/wiki-ai-extension/backend/sffwiki_rag/main.py": "a6d9d2561d7c5f66d8582ac75a3854c88867525db87e33bd2e164210ff11579c",
+    "/Users/rokpolar/wiki-ai-extension/backend/sffwiki_rag/corpus.py": "a2ed1690b5aa3c1d277fe85396da56bac42f8b5e3aaf2ea37bd97fb636ccd3da",
+    "/Users/rokpolar/wiki-ai-extension/backend/sffwiki_rag/measurements.py": "9e271ffc917701a33991f2334267c05f6f842da31729ed1d83699071b31dcf23"
+  },
+  "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427"
+}

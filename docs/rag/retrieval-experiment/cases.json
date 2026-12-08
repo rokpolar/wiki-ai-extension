@@ -1,0 +1,142 @@
+[
+  {
+    "id": 1,
+    "kind": "named",
+    "question": "Phanteks T30-120 두께와 PWM 프로파일",
+    "gold_revision": 840,
+    "gold_title": "Phanteks T30-120"
+  },
+  {
+    "id": 2,
+    "kind": "paraphrase",
+    "question": "본체 스위치로 하이브리드·퍼포먼스·어드밴스드 모드를 바꾸는 30 mm 팬",
+    "gold_revision": 840,
+    "gold_title": "Phanteks T30-120"
+  },
+  {
+    "id": 3,
+    "kind": "named",
+    "question": "SSUPD Meshlicious 트레이 3슬롯 4슬롯 CPU 높이",
+    "gold_revision": 921,
+    "gold_title": "SSUPD Meshlicious"
+  },
+  {
+    "id": 4,
+    "kind": "paraphrase",
+    "question": "메인보드 트레이를 옮겨 그래픽카드 쪽 공간을 늘리면 공랭 쪽 높이가 줄어드는 샌드위치 케이스",
+    "gold_revision": 921,
+    "gold_title": "SSUPD Meshlicious"
+  },
+  {
+    "id": 5,
+    "kind": "named",
+    "question": "Alpenföhn Black Ridge 높이와 팬 크기",
+    "gold_revision": 1061,
+    "gold_title": "Alpenföhn Black Ridge"
+  },
+  {
+    "id": 6,
+    "kind": "paraphrase",
+    "question": "밑부분에 92 mm 팬을 배치한 전체 높이 47 mm짜리 검은 로우프로파일 공랭",
+    "gold_revision": 1061,
+    "gold_title": "Alpenföhn Black Ridge"
+  },
+  {
+    "id": 7,
+    "kind": "named",
+    "question": "ARCTIC P14 Slim PWM PST 두께",
+    "gold_revision": 1033,
+    "gold_title": "ARCTIC P14 Slim PWM PST"
+  },
+  {
+    "id": 8,
+    "kind": "paraphrase",
+    "question": "140 mm 정사각 프레임인데 두께가 16 mm인 얇은 아틱 팬",
+    "gold_revision": 1033,
+    "gold_title": "ARCTIC P14 Slim PWM PST"
+  },
+  {
+    "id": 9,
+    "kind": "named",
+    "question": "LIAN LI A4-H2O 라이저 세대 X5 A5",
+    "gold_revision": 920,
+    "gold_title": "LIAN LI A4-H2O"
+  },
+  {
+    "id": 10,
+    "kind": "paraphrase",
+    "question": "단물 케이스에서 검정 X5와 은색 A5가 어떤 라이저 세대를 뜻하는지",
+    "gold_revision": 920,
+    "gold_title": "LIAN LI A4-H2O"
+  },
+  {
+    "id": 11,
+    "kind": "named",
+    "question": "KF556C40BBAK2-32 Kingston FURY Beast DDR5 RGB 모듈 수",
+    "gold_revision": 1458,
+    "gold_title": "Kingston FURY Beast DDR5 RGB"
+  },
+  {
+    "id": 12,
+    "kind": "paraphrase",
+    "question": "킹스톤 퓨리 비스트 RGB 5600 XMP 32기가 두 장 키트의 낱개 용량",
+    "gold_revision": 1458,
+    "gold_title": "Kingston FURY Beast DDR5 RGB"
+  },
+  {
+    "id": 13,
+    "kind": "named",
+    "question": "Noctua NH-L9i-17xx 소켓 높이",
+    "gold_revision": 806,
+    "gold_title": "Noctua NH-L9i-17xx"
+  },
+  {
+    "id": 14,
+    "kind": "paraphrase",
+    "question": "인텔 LGA1700 계열 전용인 높이 37 mm 녹투아 소형 쿨러",
+    "gold_revision": 806,
+    "gold_title": "Noctua NH-L9i-17xx"
+  },
+  {
+    "id": 15,
+    "kind": "named",
+    "question": "Cooler Master NR200 GPU 가로 수직 CPU 높이",
+    "gold_revision": 924,
+    "gold_title": "Cooler Master NR200"
+  },
+  {
+    "id": 16,
+    "kind": "paraphrase",
+    "question": "라이저로 그래픽카드를 세워 달면 공랭 제한이 76 mm로 줄어드는 쿨러마스터 케이스",
+    "gold_revision": 924,
+    "gold_title": "Cooler Master NR200"
+  },
+  {
+    "id": 17,
+    "kind": "named",
+    "question": "Crucial P3 Plus 2TB 쓰기 속도",
+    "gold_revision": 1292,
+    "gold_title": "Crucial P3 Plus"
+  },
+  {
+    "id": 18,
+    "kind": "paraphrase",
+    "question": "QLC와 HMB를 사용하는 디램리스 크루셜 PCIe 4.0 SSD 중 2테라 쓰기 4200인 제품",
+    "gold_revision": 1292,
+    "gold_title": "Crucial P3 Plus"
+  },
+  {
+    "id": 19,
+    "kind": "named",
+    "question": "Noctua NF-A12x25 PWM Sterrox 블레이드 간격",
+    "gold_revision": 1064,
+    "gold_title": "Noctua NF-A12x25 PWM"
+  },
+  {
+    "id": 20,
+    "kind": "paraphrase",
+    "question": "스테록스 소재 임펠러와 0.5 mm 날개 끝 간격을 사용하는 녹투아 120 mm 팬",
+    "gold_revision": 1064,
+    "gold_title": "Noctua NF-A12x25 PWM"
+  }
+]

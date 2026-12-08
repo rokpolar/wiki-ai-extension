@@ -1,0 +1,1944 @@
+[
+  {
+    "mode": "lexical",
+    "id": 2,
+    "question": "본체 스위치로 하이브리드·퍼포먼스·어드밴스드 모드를 바꾸는 30 mm 팬",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2555,
+            1384,
+            1649,
+            3,
+            1066
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1946,
+            "completion_tokens": 96,
+            "total_tokens": 2042
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1775.25
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": false,
+          "claims": [
+            {
+              "fact_id": "1384",
+              "value": 30,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "invalid_field_claims",
+          "attempt": 0
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1982,
+            "completion_tokens": 82,
+            "total_tokens": 2064
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2217.17
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1384"
+          ],
+          "selected_ids": [
+            "1384"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 713,
+            "completion_tokens": 18,
+            "total_tokens": 731
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1052.94
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 1,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "1c62322f-245f-4a0a-9bb9-54f80eda31b8",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 5045.36,
+        "tokens": {
+          "prompt_tokens": 4641,
+          "completion_tokens": 196,
+          "total_tokens": 4837
+        },
+        "latency_ms": 5880.74
+      },
+      "status": "answered",
+      "answer": "Phanteks T30-120 팬입니다. 본체 스위치로 Hybrid·Performance·Advanced PWM 프로파일을 선택할 수 있고, 두께는 30 mm입니다.[1384]",
+      "evidence": [
+        {
+          "id": 1384,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/2/상세",
+          "text": "프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n 모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical",
+    "id": 4,
+    "question": "메인보드 트레이를 옮겨 그래픽카드 쪽 공간을 늘리면 공랭 쪽 높이가 줄어드는 샌드위치 케이스",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1956,
+            1579,
+            1596,
+            1434,
+            1675
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1920,
+            "completion_tokens": 170,
+            "total_tokens": 2090
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1918.92
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1596"
+          ],
+          "selected_ids": [
+            "1596"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 828,
+            "completion_tokens": 18,
+            "total_tokens": 846
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1241.16
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "faa2f9ba-0d14-4dde-ab63-82f42ad65621",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3160.08,
+        "tokens": {
+          "prompt_tokens": 2748,
+          "completion_tokens": 188,
+          "total_tokens": 2936
+        },
+        "latency_ms": 3990.76
+      },
+      "status": "answered",
+      "answer": "해당 설명에 가장 잘 맞는 케이스는 SSUPD Meshlicious입니다. 메인보드 트레이를 이동해 GPU 쪽 공간을 늘리면 CPU 쿨러 허용 높이가 줄어듭니다. 3슬롯 GPU 구성은 CPU 쿨러 높이 최대 73 mm, 4슬롯 GPU 구성은 최대 53 mm입니다. 따라서 GPU 공간을 더 확보하는 4슬롯 구성에서는 공랭 쿨러 높이 한계가 20 mm 낮아집니다.[1596]",
+      "evidence": [
+        {
+          "id": 1596,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical",
+    "id": 8,
+    "question": "140 mm 정사각 프레임인데 두께가 16 mm인 얇은 아틱 팬",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1816,
+            2136,
+            1817,
+            1689,
+            2484
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1922,
+            "completion_tokens": 190,
+            "total_tokens": 2112
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2354.04
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1817:dimensions.0.width",
+              "value": 140.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1817:dimensions.0.height",
+              "value": 140.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1817:dimensions.0.thickness",
+              "value": 25.0,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1817",
+            "2136"
+          ],
+          "selected_ids": [
+            "1817",
+            "2136"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 544,
+            "completion_tokens": 18,
+            "total_tokens": 562
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 948.28
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "bcad85c8-1534-430a-afff-4fd8ef65168a",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3302.32,
+        "tokens": {
+          "prompt_tokens": 2466,
+          "completion_tokens": 208,
+          "total_tokens": 2674
+        },
+        "latency_ms": 4126.69
+      },
+      "status": "answered",
+      "answer": "ARCTIC P14 Slim PWM PST가 140 mm 크기에 두께 16 mm인 얇은 팬입니다.[2136] 참고로 제공된 Noctua NF-A14x25 G2 PWM은 140 × 140 × 25 mm라 두께가 9 mm 더 두껍습니다.[1817]",
+      "evidence": [
+        {
+          "id": 2136,
+          "title": "ARCTIC P14 Slim PWM PST",
+          "revision": 1033,
+          "locator": "section/1/개요",
+          "text": "ARCTIC P14 Slim PWM PST는 ARCTIC의 140 mm PWM 시스템 냉각팬이다. 두께 16 mm인 140 mm 로우프로파일 팬으로, 일반적인 두께 27 mm의 140 mm 케이스 팬을 설치하기 어려운 SFF 시스템을 위해 설계됐다.",
+          "url": "https://sffwiki.org/index.php?oldid=1033"
+        },
+        {
+          "id": 1817,
+          "title": "Noctua NF-A14x25 G2 PWM",
+          "revision": 962,
+          "locator": "section/3/구조와 특징",
+          "text": "140 × 140 × 25 mm 크기에 고정 구멍 간격은 124.5 mm이다. Sterrox 액정 폴리머(LCP) 임펠러에는 Progressive-Bend 블레이드, 날개 끝의 윙렛, 허브의 Centrifugal Turbulator가 적용됐다. 제조사는 블레이드 끝 간격을 0.7 mm까지 줄였다고 설명한다. 구형 NF-A14와 같은 140 mm 정사각형 팬 마운트에 대응하지만 라디에이터의 여유 공간을 별도로 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=962"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical",
+    "id": 12,
+    "question": "킹스톤 퓨리 비스트 RGB 5600 XMP 32기가 두 장 키트의 낱개 용량",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            4115,
+            3802,
+            3803,
+            3836,
+            3799
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2136,
+            "completion_tokens": 129,
+            "total_tokens": 2265
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1508.27
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": false,
+          "claims": [
+            {
+              "fact_id": "3803:module_capacity",
+              "value": 16,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3803:capacity_gb",
+              "value": 32,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3803:module_count",
+              "value": 2,
+              "unit": "개"
+            }
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "invalid_field_claims",
+          "attempt": 0
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2172,
+            "completion_tokens": 79,
+            "total_tokens": 2251
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1293.66
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "3803:module_capacity",
+              "value": 16,
+              "unit": "GB"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3803"
+          ],
+          "selected_ids": [
+            "3803"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 347,
+            "completion_tokens": 18,
+            "total_tokens": 365
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1168.88
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 1,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "a1eb9c8d-d59f-4082-8d1f-2d046601619c",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 3970.81,
+        "tokens": {
+          "prompt_tokens": 4655,
+          "completion_tokens": 226,
+          "total_tokens": 4881
+        },
+        "latency_ms": 4790.19
+      },
+      "status": "answered",
+      "answer": "각 메모리의 낱개 용량은 16 GB입니다. [3803]",
+      "evidence": [
+        {
+          "id": 3803,
+          "title": "Kingston FURY Beast DDR5 RGB",
+          "revision": 1458,
+          "locator": "sku/0",
+          "text": "{\"sku\": \"KF556C40BBAK2-32\", \"capacity_gb\": 32, \"speed_mts\": [5600], \"timings\": \"40-40-40\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1458"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical",
+    "id": 16,
+    "question": "라이저로 그래픽카드를 세워 달면 공랭 제한이 76 mm로 줄어드는 쿨러마스터 케이스",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1406,
+            1442,
+            163,
+            1418,
+            1669
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1634,
+            "completion_tokens": 130,
+            "total_tokens": 1764
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1751.92
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1406",
+            "1418",
+            "1442",
+            "1669"
+          ],
+          "selected_ids": [
+            "1406",
+            "1418",
+            "1442",
+            "1669"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 812,
+            "completion_tokens": 18,
+            "total_tokens": 830
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1052.13
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "3e7839f3-4052-4e5e-9cd2-a03ec187982c",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 2804.05,
+        "tokens": {
+          "prompt_tokens": 2446,
+          "completion_tokens": 148,
+          "total_tokens": 2594
+        },
+        "latency_ms": 3667.89
+      },
+      "status": "insufficient_evidence",
+      "answer": "제공된 근거만으로는 해당 쿨러마스터 케이스를 확인할 수 없습니다. 라이저 장착 시 공랭 쿨러 제한이 76 mm라는 조건과 일치하는 쿨러마스터 제품 정보가 없습니다. [1406][1442][1418][1669]",
+      "evidence": [
+        {
+          "id": 1406,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "section/3/설계 및 호환성",
+          "text": "탈착 가능한 강화유리·메시 측면 패널과 3슬롯 그래픽카드를 PCIe 라이저로 장착하는 Mini-ITX 케이스이다. GPU 길이는 최대 320 mm이며 SFX 파워서플라이를 쓸 때 상단 240/280 mm 라디에이터를 지원한다. ATX 파워서플라이를 쓸 때 상단 라디에이터는 120 mm로 제한되며, ATX PSU 길이는 최대 160 mm이다.",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        },
+        {
+          "id": 1442,
+          "title": "Fractal Design Node 202",
+          "revision": 872,
+          "locator": "section/3/설계 및 호환성",
+          "text": "가로 및 세로 설치를 모두 지원하는 슬림형 Mini-ITX 케이스이다. 메인보드 및 그래픽카드를 별도 공간에 분리하고 PCIe 라이저로 그래픽카드를 장착한다. SFX 전원공급장치는 최대 130 mm 길이를 지원하고 그래픽카드 최대 치수는 310 × 145 × 47 mm(L×H×D)이다. CPU 쿨러는 최대 높이 56 mm이며 그래픽카드 공간에 120 mm 팬 두 개를 추가할 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=872"
+        },
+        {
+          "id": 1418,
+          "title": "DeepCool CH160",
+          "revision": 848,
+          "locator": "section/3/설계 및 호환성",
+          "text": "운반 손잡이와 메시 패널이 있는 Mini-ITX 케이스로, 라이저 없이 그래픽카드를 메인보드에 직접 설치한다. CPU 공랭 쿨러 높이는 최대 172 mm이다. GPU 허용 길이는 SFX/SFX-L PSU 구성에서는 305 mm, ATX PSU 구성에서는 230 mm이다. ATX PSU 최대 길이는 140 mm이며 GPU는 3슬롯, 두께 65 mm까지 안내한다.",
+          "url": "https://sffwiki.org/index.php?oldid=848"
+        },
+        {
+          "id": 1669,
+          "title": "SilverStone RVZ03",
+          "revision": 934,
+          "locator": "section/1/개요",
+          "text": "SilverStone RVZ03은 SilverStone의 Raven 시리즈에 속하는 약 14 L 부피의 슬림형 Mini-ITX 케이스다. 가로로 눕히거나 세워서 사용할 수 있는 게임기형 구조이며, 그래픽 카드는 별도의 PCIe 라이저 카드를 이용해 메인보드와 평행하게 배치한다.",
+          "url": "https://sffwiki.org/index.php?oldid=934"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical",
+    "id": 20,
+    "question": "스테록스 소재 임펠러와 0.5 mm 날개 끝 간격을 사용하는 녹투아 120 mm 팬",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2275,
+            2137,
+            1817,
+            5464,
+            2167
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2403,
+            "completion_tokens": 109,
+            "total_tokens": 2512
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1639.01
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "2275"
+          ],
+          "selected_ids": [
+            "2275"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 422,
+            "completion_tokens": 18,
+            "total_tokens": 440
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1070.73
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "a84c609c-5d9f-444d-9d70-3c346fb1eedd",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 2709.74,
+        "tokens": {
+          "prompt_tokens": 2825,
+          "completion_tokens": 127,
+          "total_tokens": 2952
+        },
+        "latency_ms": 3533.94
+      },
+      "status": "answered",
+      "answer": "해당 조건에 맞는 팬은 녹투아 NF-A12x25 PWM입니다. 120 mm 크기에 Sterrox 액정 폴리머(LCP) 임펠러와 약 0.5 mm 날개 끝 간격을 사용합니다. 일반 두께는 25 mm입니다.[2275]",
+      "evidence": [
+        {
+          "id": 2275,
+          "title": "Noctua NF-A12x25 PWM",
+          "revision": 1064,
+          "locator": "section/3/팬 구조와 재료",
+          "text": "NF-A12x25 PWM은 일반 두께 25 mm의 120 mm 냉각팬이다. Sterrox 액정 폴리머(LCP) 소재의 임펠러와 약 0.5 mm의 블레이드 끝 간격을 활용해 좁은 설치 공간에서도 회전 안정성과 압력 성능을 확보하도록 설계됐다. SSO2 베어링과 진동 완화 패드를 사용한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1064"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical_rerank",
+    "id": 2,
+    "question": "본체 스위치로 하이브리드·퍼포먼스·어드밴스드 모드를 바꾸는 30 mm 팬",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3328,
+            "completion_tokens": 15,
+            "total_tokens": 3343
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 895.01
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            2555,
+            1384,
+            1649,
+            3,
+            1066,
+            1072,
+            2045,
+            2051,
+            3317,
+            5632,
+            5635,
+            2534,
+            2637,
+            2094,
+            3752,
+            2561,
+            2631,
+            2621,
+            2554,
+            1676
+          ],
+          "ids": [
+            1384
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            2555,
+            1384,
+            1649,
+            3,
+            1066,
+            1072,
+            2045,
+            2051,
+            3317,
+            5632,
+            5635,
+            2534,
+            2637,
+            2094,
+            3752,
+            2561,
+            2631,
+            2621,
+            2554,
+            1676
+          ],
+          "dense_ids": [],
+          "ids": [
+            1384
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            1384
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1456,
+            "completion_tokens": 84,
+            "total_tokens": 1540
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1611.84
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1384"
+          ],
+          "selected_ids": [
+            "1384"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 714,
+            "completion_tokens": 18,
+            "total_tokens": 732
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1208.58
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "9f7c09c7-e72d-435c-a65b-ce168e3d2886",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 3715.43,
+        "tokens": {
+          "prompt_tokens": 5498,
+          "completion_tokens": 117,
+          "total_tokens": 5615
+        },
+        "latency_ms": 4540.63
+      },
+      "status": "answered",
+      "answer": "Phanteks T30-120은 두께 30 mm이며, 본체 스위치로 Hybrid·Performance·Advanced의 세 가지 PWM 프로파일을 선택할 수 있습니다. [1384]",
+      "evidence": [
+        {
+          "id": 1384,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/2/상세",
+          "text": "프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n 모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical_rerank",
+    "id": 4,
+    "question": "메인보드 트레이를 옮겨 그래픽카드 쪽 공간을 늘리면 공랭 쪽 높이가 줄어드는 샌드위치 케이스",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 4237,
+            "completion_tokens": 33,
+            "total_tokens": 4270
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1202.85
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            1956,
+            1579,
+            1596,
+            1434,
+            1675,
+            1418,
+            1442,
+            2635,
+            1592,
+            1593,
+            1594,
+            1563,
+            1718,
+            1751,
+            2311,
+            1726,
+            1602,
+            1565,
+            1938,
+            1857
+          ],
+          "ids": [
+            1596,
+            1592,
+            1593,
+            1594,
+            1602
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            1956,
+            1579,
+            1596,
+            1434,
+            1675,
+            1418,
+            1442,
+            2635,
+            1592,
+            1593,
+            1594,
+            1563,
+            1718,
+            1751,
+            2311,
+            1726,
+            1602,
+            1565,
+            1938,
+            1857
+          ],
+          "dense_ids": [],
+          "ids": [
+            1596,
+            1592,
+            1593,
+            1594,
+            1602
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            1596,
+            1592,
+            1593,
+            1594,
+            1602
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2610,
+            "completion_tokens": 295,
+            "total_tokens": 2905
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2588.39
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1594:configurations.0.cpu_cooler_max_height",
+              "value": 73,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1594:configurations.0.gpu_max_length",
+              "value": 332,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1594:configurations.1.cpu_cooler_max_height",
+              "value": 53,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1594:configurations.1.gpu_max_length",
+              "value": 336,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1592",
+            "1593",
+            "1596"
+          ],
+          "selected_ids": [
+            "1592",
+            "1593",
+            "1594",
+            "1596"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1296,
+            "completion_tokens": 18,
+            "total_tokens": 1314
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 883.15
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "a1c53315-2e34-4a56-9cf9-e619403e246b",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 4674.39,
+        "tokens": {
+          "prompt_tokens": 8143,
+          "completion_tokens": 346,
+          "total_tokens": 8489
+        },
+        "latency_ms": 5507.3
+      },
+      "status": "answered",
+      "answer": "메인보드 트레이를 옮겨 GPU 공간을 늘리는 샌드위치 케이스로는 **SSUPD Meshlicious**가 해당합니다. 3슬롯 GPU 구성은 쿨러 높이 최대 73 mm·GPU 길이 최대 332 mm이고, 4슬롯 구성은 쿨러 높이 최대 53 mm·GPU 길이 최대 336 mm입니다. 즉 GPU 공간을 3슬롯에서 4슬롯으로 넓히면 공랭 쿨러 허용 높이가 20 mm 줄어듭니다. [1596][1592][1593]",
+      "evidence": [
+        {
+          "id": 1596,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 1592,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/0",
+          "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 1593,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/1",
+          "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 1594,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "infobox",
+          "text": "SSUPD Meshlicious\n이름: SSUPD Meshlicious\n제조사: SSUPD\n사이즈: 166 × 245 × 363 mm (W×D×H)\n부피: 14.63 L (받침대 제외)\n재질: 분체도장 SGCC 강철, 플라스틱, 강화유리 (유리 패널 옵션)\nCPU 높이: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 최대 73 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 최대 53 mm\n수냉: 전면 120/140/240/280 mm (GPU 배치에 따라 팬 포함 최대 두께 63 mm)\nGPU 크기: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 길이 332 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 길이 336 mm\nPCIe 슬롯: 4 슬롯 (4슬롯 GPU 구성 기준, 3슬롯 구성도 가능)\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: ATX, SFX-L, SFX",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical_rerank",
+    "id": 8,
+    "question": "140 mm 정사각 프레임인데 두께가 16 mm인 얇은 아틱 팬",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3406,
+            "completion_tokens": 15,
+            "total_tokens": 3421
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1093.56
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            1816,
+            2136,
+            1817,
+            1689,
+            2484,
+            3313,
+            1716,
+            5102,
+            3314,
+            5485,
+            1863,
+            1605,
+            1600,
+            2306,
+            5476,
+            5086,
+            1676,
+            2630,
+            5488,
+            1752
+          ],
+          "ids": [
+            2136
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            1816,
+            2136,
+            1817,
+            1689,
+            2484,
+            3313,
+            1716,
+            5102,
+            3314,
+            5485,
+            1863,
+            1605,
+            1600,
+            2306,
+            5476,
+            5086,
+            1676,
+            2630,
+            5488,
+            1752
+          ],
+          "dense_ids": [],
+          "ids": [
+            2136
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            2136
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1171,
+            "completion_tokens": 80,
+            "total_tokens": 1251
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1908.61
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "2136"
+          ],
+          "selected_ids": [
+            "2136"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 358,
+            "completion_tokens": 18,
+            "total_tokens": 376
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1128.91
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "2368b78c-7cb6-4370-bda3-4070d051752c",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 4131.08,
+        "tokens": {
+          "prompt_tokens": 4935,
+          "completion_tokens": 113,
+          "total_tokens": 5048
+        },
+        "latency_ms": 4953.54
+      },
+      "status": "answered",
+      "answer": "ARCTIC P14 Slim PWM PST가 조건에 맞습니다. 140 mm 프레임에 두께 16 mm인 로우프로파일 팬입니다. [2136]",
+      "evidence": [
+        {
+          "id": 2136,
+          "title": "ARCTIC P14 Slim PWM PST",
+          "revision": 1033,
+          "locator": "section/1/개요",
+          "text": "ARCTIC P14 Slim PWM PST는 ARCTIC의 140 mm PWM 시스템 냉각팬이다. 두께 16 mm인 140 mm 로우프로파일 팬으로, 일반적인 두께 27 mm의 140 mm 케이스 팬을 설치하기 어려운 SFF 시스템을 위해 설계됐다.",
+          "url": "https://sffwiki.org/index.php?oldid=1033"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical_rerank",
+    "id": 12,
+    "question": "킹스톤 퓨리 비스트 RGB 5600 XMP 32기가 두 장 키트의 낱개 용량",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3247,
+            "completion_tokens": 21,
+            "total_tokens": 3268
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 930.38
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            4115,
+            3802,
+            3803,
+            3836,
+            3799,
+            3804,
+            4455,
+            3834,
+            5377,
+            4941,
+            4918,
+            4109,
+            3844,
+            4453,
+            4978,
+            4471,
+            5413,
+            4118,
+            5421,
+            4107
+          ],
+          "ids": [
+            3803,
+            3802,
+            3804
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            4115,
+            3802,
+            3803,
+            3836,
+            3799,
+            3804,
+            4455,
+            3834,
+            5377,
+            4941,
+            4918,
+            4109,
+            3844,
+            4453,
+            4978,
+            4471,
+            5413,
+            4118,
+            5421,
+            4107
+          ],
+          "dense_ids": [],
+          "ids": [
+            3803,
+            3802,
+            3804
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            3803,
+            3802,
+            3804
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2111,
+            "completion_tokens": 98,
+            "total_tokens": 2209
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1705.69
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "3803:module_capacity",
+              "value": 16,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3803:module_count",
+              "value": 2,
+              "unit": "個"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3803"
+          ],
+          "selected_ids": [
+            "3803"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 349,
+            "completion_tokens": 18,
+            "total_tokens": 367
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1109.53
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "6207f084-e459-4c28-a935-04d4481c8d3b",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 3745.6,
+        "tokens": {
+          "prompt_tokens": 5707,
+          "completion_tokens": 137,
+          "total_tokens": 5844
+        },
+        "latency_ms": 4571.34
+      },
+      "status": "answered",
+      "answer": "32GB 키트는 2장 구성이라 낱개당 16GB입니다.[3803]",
+      "evidence": [
+        {
+          "id": 3803,
+          "title": "Kingston FURY Beast DDR5 RGB",
+          "revision": 1458,
+          "locator": "sku/0",
+          "text": "{\"sku\": \"KF556C40BBAK2-32\", \"capacity_gb\": 32, \"speed_mts\": [5600], \"timings\": \"40-40-40\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1458"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical_rerank",
+    "id": 16,
+    "question": "라이저로 그래픽카드를 세워 달면 공랭 제한이 76 mm로 줄어드는 쿨러마스터 케이스",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3335,
+            "completion_tokens": 18,
+            "total_tokens": 3353
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1252.9
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            1406,
+            1442,
+            163,
+            1418,
+            1669,
+            2300,
+            1688,
+            4561,
+            2519,
+            4564,
+            2462,
+            1644,
+            1613,
+            1596,
+            646,
+            880,
+            2524,
+            137,
+            711,
+            1630
+          ],
+          "ids": [
+            1644,
+            1613
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            1406,
+            1442,
+            163,
+            1418,
+            1669,
+            2300,
+            1688,
+            4561,
+            2519,
+            4564,
+            2462,
+            1644,
+            1613,
+            1596,
+            646,
+            880,
+            2524,
+            137,
+            711,
+            1630
+          ],
+          "dense_ids": [],
+          "ids": [
+            1644,
+            1613
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            1644,
+            1613
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1388,
+            "completion_tokens": 81,
+            "total_tokens": 1469
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2140.78
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1644"
+          ],
+          "selected_ids": [
+            "1644"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 421,
+            "completion_tokens": 18,
+            "total_tokens": 439
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1225.06
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "1f9bb206-d7e3-4aff-88e9-ae79e2b9fe47",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 4618.74,
+        "tokens": {
+          "prompt_tokens": 5144,
+          "completion_tokens": 117,
+          "total_tokens": 5261
+        },
+        "latency_ms": 5446.26
+      },
+      "status": "answered",
+      "answer": "Cooler Master NR200P입니다. 라이저로 그래픽카드를 수직 장착하면 CPU 공랭 쿨러 높이 제한이 76 mm입니다.[1644]",
+      "evidence": [
+        {
+          "id": 1644,
+          "title": "Cooler Master NR200P",
+          "revision": 929,
+          "locator": "section/3/내부 구성과 부품 호환",
+          "text": "돌출부 제외 본체 크기는 360 × 185 × 274 mm(L×W×H)이며, 돌출부를 포함하면 376 × 185 × 292 mm다. 그래픽 카드 최대 길이는 330 mm, 높이는 156 mm, 두께는 60 mm로 안내한다. CPU 공랭 쿨러는 통풍 측판 사용 시 155 mm, 강화유리 사용 시 153 mm를 지원한다. 수직 그래픽 카드 장착 시에는 CPU 쿨러 높이가 76 mm로 제한된다.",
+          "url": "https://sffwiki.org/index.php?oldid=929"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "lexical_rerank",
+    "id": 20,
+    "question": "스테록스 소재 임펠러와 0.5 mm 날개 끝 간격을 사용하는 녹투아 120 mm 팬",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3017,
+            "completion_tokens": 15,
+            "total_tokens": 3032
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1009.63
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            2275,
+            2137,
+            1817,
+            5464,
+            2167,
+            2173,
+            1812,
+            1822,
+            2154,
+            4714,
+            5467,
+            3396,
+            3388,
+            5091,
+            2161,
+            5095,
+            5094,
+            5090,
+            5098,
+            3337
+          ],
+          "ids": [
+            2275
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            2275,
+            2137,
+            1817,
+            5464,
+            2167,
+            2173,
+            1812,
+            1822,
+            2154,
+            4714,
+            5467,
+            3396,
+            3388,
+            5091,
+            2161,
+            5095,
+            5094,
+            5090,
+            5098,
+            3337
+          ],
+          "dense_ids": [],
+          "ids": [
+            2275
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            2275
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1216,
+            "completion_tokens": 105,
+            "total_tokens": 1321
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2722.92
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "2275"
+          ],
+          "selected_ids": [
+            "2275"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 418,
+            "completion_tokens": 18,
+            "total_tokens": 436
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 944.82
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "4b8a5f70-93a7-44f4-99bf-889eeb4d86c5",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 4677.37,
+        "tokens": {
+          "prompt_tokens": 4651,
+          "completion_tokens": 138,
+          "total_tokens": 4789
+        },
+        "latency_ms": 5501.55
+      },
+      "status": "answered",
+      "answer": "말씀하신 조건에 해당하는 제품은 녹투아 NF-A12x25 PWM입니다. 120 mm 팬으로, Sterrox 액정 폴리머(LCP) 임펠러와 약 0.5 mm의 블레이드 끝 간격을 사용합니다.[2275]",
+      "evidence": [
+        {
+          "id": 2275,
+          "title": "Noctua NF-A12x25 PWM",
+          "revision": 1064,
+          "locator": "section/3/팬 구조와 재료",
+          "text": "NF-A12x25 PWM은 일반 두께 25 mm의 120 mm 냉각팬이다. Sterrox 액정 폴리머(LCP) 소재의 임펠러와 약 0.5 mm의 블레이드 끝 간격을 활용해 좁은 설치 공간에서도 회전 안정성과 압력 성능을 확보하도록 설계됐다. SSO2 베어링과 진동 완화 패드를 사용한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1064"
+        }
+      ]
+    }
+  }
+]

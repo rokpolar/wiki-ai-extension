@@ -1,0 +1,237 @@
+{
+  "health": {
+    "status": "ready",
+    "source_mode": "managed",
+    "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+    "generation": "e023783f76cab6913249953cba3a4d1d9f612515ee3838500f091491baa83df9",
+    "visibility_epoch": 3
+  },
+  "health_ms": [
+    336.3,
+    6.2,
+    8.0,
+    8.2
+  ],
+  "queries": [
+    {
+      "input": {
+        "question": "Meshlicious의 GPU 슬롯과 CPU 쿨러 제한을 비교해 줘.",
+        "mode": "slot_example",
+        "product": "SSUPD Meshlicious"
+      },
+      "response": {
+        "source": {
+          "generation": "e023783f76cab6913249953cba3a4d1d9f612515ee3838500f091491baa83df9",
+          "visibility_epoch": 3
+        },
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 0,
+          "remaining_ms": 59983.88,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 0,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+        "trace": [
+          {
+            "action": "search",
+            "ids": [
+              1592,
+              1593
+            ]
+          }
+        ],
+        "generation": "rules",
+        "request_id": "6b837151-438b-40dc-93e6-1a5f5c5fdabe",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 0,
+          "usage_reported_calls": 0,
+          "usage_complete": true,
+          "model_latency_ms": 0,
+          "tokens": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "latency_ms": 13.92
+        },
+        "status": "answered",
+        "answer": "SSUPD Meshlicious에서 3슬롯 GPU 구성의 CPU 쿨러 높이 한계는 73 mm, 4슬롯 GPU 구성에서는 53 mm입니다. GPU 슬롯 수가 늘면서 허용 높이가 20 mm 줄어듭니다.",
+        "evidence": [
+          {
+            "pageid": 159,
+            "id": 1592,
+            "title": "SSUPD Meshlicious",
+            "revision": 921,
+            "locator": "configurations/0",
+            "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm",
+            "url": "https://sffwiki.org/index.php?oldid=921"
+          },
+          {
+            "pageid": 159,
+            "id": 1593,
+            "title": "SSUPD Meshlicious",
+            "revision": 921,
+            "locator": "configurations/1",
+            "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm",
+            "url": "https://sffwiki.org/index.php?oldid=921"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "question": "Phanteks T30-120의 팬 두께를 위키 기준으로 알려 줘."
+      },
+      "response": {
+        "source": {
+          "generation": "e023783f76cab6913249953cba3a4d1d9f612515ee3838500f091491baa83df9",
+          "visibility_epoch": 3
+        },
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 53854.97,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 2762,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              840
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 16,
+                "revision": 840
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              1382,
+              1383,
+              1386,
+              1387,
+              1385,
+              1384
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2228,
+              "completion_tokens": 61,
+              "total_tokens": 2289
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2515.21
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": []
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "1382"
+            ],
+            "selected_ids": [
+              "1382"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 455,
+              "completion_tokens": 18,
+              "total_tokens": 473
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2217.12
+          },
+          {
+            "action": "verify_answer",
+            "attempt": 0,
+            "supported": true,
+            "complete": true,
+            "issues": []
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "83ef521c-7bc9-4580-a774-f9082d5b2bc4",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 4732.33,
+          "tokens": {
+            "prompt_tokens": 2683,
+            "completion_tokens": 79,
+            "total_tokens": 2762
+          },
+          "latency_ms": 6142.86
+        },
+        "status": "answered",
+        "answer": "Phanteks T30-120의 팬 두께는 30 mm입니다.[1382]",
+        "evidence": [
+          {
+            "pageid": 153,
+            "id": 1382,
+            "title": "Phanteks T30-120",
+            "revision": 840,
+            "locator": "infobox",
+            "text": "Phanteks T30-120\n이름: Phanteks T30-120\n제조사: Phanteks\n팬 크기: 120 mm (두께 30 mm)\n베어링: VAPO bearing system\n팬속도: 1200 RPM, 2000 RPM, 3000 RPM\n최대풍량: 40.3 CFM, 67 CFM, 100.9 CFM\n최대풍압: 1.27 mmH2O, 3.3 mmH2O, 7.37 mmH2O\n최대 소음도: 9.8 dBA, 27.3 dBA, 39.7 dBA\n커넥터 핀: 4핀 PWM\nLED 지원: 아니요\n팬 연결 방식: 데이지 체인\n보증기간: 6년",
+            "url": "https://sffwiki.org/index.php?oldid=840"
+          }
+        ]
+      }
+    }
+  ],
+  "manifest": {
+    "built_at": 1796213663.180753,
+    "corpus_sha256": "6d6877d67dd86a8a286a6e975438e343c740e82d8846263a5826c3a5e23cad81",
+    "generation": "e023783f76cab6913249953cba3a4d1d9f612515ee3838500f091491baa83df9",
+    "index_sha256": "00591497831d9e246650fba7b59e4be6a15dccc6b9537a8ee03709bc99820985",
+    "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+    "parser_fingerprint": "33f3b551ef1eb25e4980a5f33f70eba40802d35d40efb41b51f88557f26473d4",
+    "schema": "3",
+    "source_hash": "e023783f76cab6913249953cba3a4d1d9f612515ee3838500f091491baa83df9",
+    "vectors_sha256": null
+  }
+}

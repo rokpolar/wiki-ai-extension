@@ -1,0 +1,33 @@
+{
+  "started_at": "2026-12-02T12:46:12.162129+00:00",
+  "completed_at": "2026-12-02T12:46:54.233296+00:00",
+  "endpoint": "http://127.0.0.1:8765/v1/queries",
+  "parallelism": 2,
+  "http_attempts_per_case": 1,
+  "seal_sha256": "b0a5235b449ccee558381f1a06b17fda7bdbf45bf40e54ad76ecaa57b46142d1",
+  "responses_sha256": "2e1d775500bf2af490b0228072a5d6875093a1e0234df75d9931da6059ecd706",
+  "fingerprint_unchanged": true,
+  "dataset_unchanged": true,
+  "matched_response_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ]
+}

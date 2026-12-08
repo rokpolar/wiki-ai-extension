@@ -6,6 +6,7 @@ uvicorn==0.54.0
 redis==5.0.1
 python-multipart==0.0.32
 requests==2.34.2
+httpx==0.28.1
 mwclient==0.10.1
 mwparserfromhell==0.6.6
 pydantic-settings==2.1.0

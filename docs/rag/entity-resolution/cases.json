@@ -1,0 +1,275 @@
+[
+  {
+    "id": 1,
+    "task": "메모리 규격",
+    "input": {
+      "question": "MSI MPG B760I EDGE WIFI DDR4 보드에 CMK32GX5M2B5200C38 램 키트를 그대로 꽂을 수 있어? 같은 용량이면 된다는 말을 들었어."
+    },
+    "criterion": "보드DDR4,품번VENGEANCEDDR5 2×16GB. 규격달라불가.",
+    "source": [
+      {
+        "id": 439,
+        "title": "MSI MPG B760I EDGE WIFI DDR4",
+        "revision": 586,
+        "locator": "infobox",
+        "text": "MSI MPG B760I EDGE WIFI DDR4\n이름: MSI MPG B760I EDGE WIFI DDR4\n소켓: LGA1700\n칩셋: Intel B760\nDDR 버전: DDR4\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+1+1 다이렉트 전원부\nM.2: PCIe 4.0 x4 1개, PCIe 4.0 x4/SATA 1개"
+      },
+      {
+        "id": 3817,
+        "title": "CORSAIR VENGEANCE DDR5",
+        "revision": 1460,
+        "locator": "section/1/개요",
+        "text": "CORSAIR VENGEANCE DDR5 — 2021년 10월 출시된 데스크톱 DDR5 메모리 제품군이다. 비RGB 방열판을 적용한 VENGEANCE 모델을 대상으로 한다."
+      },
+      {
+        "id": 3822,
+        "title": "CORSAIR VENGEANCE DDR5",
+        "revision": 1460,
+        "locator": "sku/2",
+        "text": "{\"sku\": \"CMK32GX5M2B5200C38\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"38-38-38-84\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}"
+      }
+    ],
+    "original_id": 13,
+    "group": "known_failure"
+  },
+  {
+    "id": 2,
+    "task": "불충분한 GPU 한계",
+    "input": {
+      "question": "Q58에 SAPPHIRE PULSE Radeon RX 9070 XT를 넣으려는데 카드 길이 320 mm가 한계와 같으니 완전히 호환이라고 확정해도 돼? 두께까지 mm로 검증됐는지 말해 줘."
+    },
+    "criterion": "Q58길이320=GPU320;카드61.6mm/3slot이지만 Q58 3slot만으로정확두께확정불가.케이블간격등추가확인.",
+    "source": [
+      {
+        "id": 1406,
+        "title": "LIAN LI Q58",
+        "revision": 845,
+        "locator": "section/3/설계 및 호환성",
+        "text": "탈착 가능한 강화유리·메시 측면 패널과 3슬롯 그래픽카드를 PCIe 라이저로 장착하는 Mini-ITX 케이스이다. GPU 길이는 최대 320 mm이며 SFX 파워서플라이를 쓸 때 상단 240/280 mm 라디에이터를 지원한다. ATX 파워서플라이를 쓸 때 상단 라디에이터는 120 mm로 제한되며, ATX PSU 길이는 최대 160 mm이다."
+      },
+      {
+        "id": 2433,
+        "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+        "revision": 1091,
+        "locator": "section/4/쿨러 및 카드 크기",
+        "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다."
+      }
+    ],
+    "original_id": 19,
+    "group": "known_failure"
+  },
+  {
+    "id": 3,
+    "group": "new_combination",
+    "task": "다른 RAM 제품군",
+    "input": {
+      "question": "ASUS ROG STRIX B650E-I GAMING WIFI와 CMT32GX5M2B5200C36FE 조합이야. 메모리 세대가 맞는지와 키트 구성만 봐 줘. XMP 속도 보장이나 QVL 등재 여부는 묻지 않을게."
+    },
+    "criterion": "보드DDR5, DOMINATOR PLATINUM RGB DDR5품번,2×16GB총32GB. 세대일치하나QVL/OC보장확대금지.",
+    "source": [
+      {
+        "id": 414,
+        "title": "ASUS ROG STRIX B650E-I GAMING WIFI",
+        "revision": 579,
+        "locator": "infobox",
+        "text": "ASUS ROG STRIX B650E-I GAMING WIFI\n이름: ASUS ROG STRIX B650E-I GAMING WIFI\n소켓: AM5\n칩셋: AMD B650\nDDR 버전: DDR5\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 10+2+1 파워 스테이지\nM.2: PCIe 5.0 x4 1개, PCIe 4.0 x4 1개(Ryzen 7000/9000 기준)"
+      },
+      {
+        "id": 3834,
+        "title": "CORSAIR DOMINATOR PLATINUM RGB DDR5",
+        "revision": 1462,
+        "locator": "infobox",
+        "text": "CORSAIR DOMINATOR PLATINUM RGB DDR5\n이름: CORSAIR DOMINATOR PLATINUM RGB DDR5\n제조사: CORSAIR\n메모리 규격: DDR5\n폼팩터: UDIMM\n용량: 32 / 64 GB\n동작 클럭: 4800 / 5200 / 5600 MT/s\n오버클럭 지원: Intel XMP 3.0, AMD EXPO (SKU별)\n방열판: 예\n출시일: 2021년 10월 27일\n출시가격: 319.99 USD (US, 2021년 10월)"
+      },
+      {
+        "id": 3838,
+        "title": "CORSAIR DOMINATOR PLATINUM RGB DDR5",
+        "revision": 1462,
+        "locator": "sku/0",
+        "text": "{\"sku\": \"CMT32GX5M2B5200C36FE\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"36-38-38-74\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; First Edition; XMP\"}"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "group": "new_combination",
+    "task": "품번의 다른 규격 충돌",
+    "input": {
+      "question": "MSI MPG B760I EDGE WIFI DDR4에 CMT32GX5M2X5200C38을 꽂으려는데 용량 말고 DDR 규격만 봐서 가능 여부를 알려 줘."
+    },
+    "criterion": "보드DDR4 대 RAMDDR5 불일치로불가.",
+    "source": [
+      {
+        "id": 439,
+        "title": "MSI MPG B760I EDGE WIFI DDR4",
+        "revision": 586,
+        "locator": "infobox",
+        "text": "MSI MPG B760I EDGE WIFI DDR4\n이름: MSI MPG B760I EDGE WIFI DDR4\n소켓: LGA1700\n칩셋: Intel B760\nDDR 버전: DDR4\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+1+1 다이렉트 전원부\nM.2: PCIe 4.0 x4 1개, PCIe 4.0 x4/SATA 1개"
+      },
+      {
+        "id": 3834,
+        "title": "CORSAIR DOMINATOR PLATINUM RGB DDR5",
+        "revision": 1462,
+        "locator": "infobox",
+        "text": "CORSAIR DOMINATOR PLATINUM RGB DDR5\n이름: CORSAIR DOMINATOR PLATINUM RGB DDR5\n제조사: CORSAIR\n메모리 규격: DDR5\n폼팩터: UDIMM\n용량: 32 / 64 GB\n동작 클럭: 4800 / 5200 / 5600 MT/s\n오버클럭 지원: Intel XMP 3.0, AMD EXPO (SKU별)\n방열판: 예\n출시일: 2021년 10월 27일\n출시가격: 319.99 USD (US, 2021년 10월)"
+      },
+      {
+        "id": 3839,
+        "title": "CORSAIR DOMINATOR PLATINUM RGB DDR5",
+        "revision": 1462,
+        "locator": "sku/1",
+        "text": "{\"sku\": \"CMT32GX5M2X5200C38\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"38-38-38-84\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "group": "new_combination",
+    "task": "다른 3글자 모델",
+    "input": {
+      "question": "DA6에 Noctua NH-U9S를 넣을 때 CPU 쿨러 높이만 보면 몇 mm 여유나 초과가 나와?"
+    },
+    "criterion": "Streacom DA6한계105 mm, NH-U9S125 mm.20 mm초과.",
+    "source": [
+      {
+        "id": 1428,
+        "title": "Streacom DA6",
+        "revision": 851,
+        "locator": "infobox",
+        "text": "Streacom DA6\n이름: Streacom DA6\n제조사: Streacom\n사이즈: 215 × 215 × 431 mm (W×D×H)\n부피: 19.9 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 105 mm"
+      },
+      {
+        "id": 2078,
+        "title": "Noctua NH-U9S",
+        "revision": 1021,
+        "locator": "infobox",
+        "text": "Noctua NH-U9S\n이름: Noctua NH-U9S\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AMD AM5·AM4, Intel LGA1954·LGA1851·LGA1700·LGA1200·LGA115x\n높이: 125 mm\n팬 크기/개수: NF-A9 PWM / 92 × 92 × 25 mm / 1개\n최대 팬속: 2000 RPM\n보증기간: 6년\n출시일: 2014년 11월 12일\n출시가격: 59.9 USD (미국 권장가격, 2014년 11월)"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "group": "new_combination",
+    "task": "같은 쿨러 다른 케이스",
+    "input": {
+      "question": "CH160에 Noctua NH-U9S를 넣을 때 CPU 쿨러 높이만 보면 몇 mm 여유나 초과가 나와?"
+    },
+    "criterion": "CH160한계172, NH-U9S125 mm,47 mm여유.",
+    "source": [
+      {
+        "id": 1416,
+        "title": "DeepCool CH160",
+        "revision": 848,
+        "locator": "infobox",
+        "text": "DeepCool CH160\n이름: DeepCool CH160\n제조사: DeepCool\n사이즈: 200 × 336 × 283.5 mm (W×D×H)\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 172 mm"
+      },
+      {
+        "id": 2078,
+        "title": "Noctua NH-U9S",
+        "revision": 1021,
+        "locator": "infobox",
+        "text": "Noctua NH-U9S\n이름: Noctua NH-U9S\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AMD AM5·AM4, Intel LGA1954·LGA1851·LGA1700·LGA1200·LGA115x\n높이: 125 mm\n팬 크기/개수: NF-A9 PWM / 92 × 92 × 25 mm / 1개\n최대 팬속: 2000 RPM\n보증기간: 6년\n출시일: 2014년 11월 12일\n출시가격: 59.9 USD (미국 권장가격, 2014년 11월)"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "group": "new_combination",
+    "task": "기본형과 변형 동시 언급",
+    "input": {
+      "question": "Thermalright AXP90-X47과 Thermalright AXP90-X47 FULL의 전체 높이와 기본 팬 모델명을 각각 알려 줘. FULL이 더 높다는 말이 맞아?"
+    },
+    "criterion": "양쪽47 mm로같다. 기본형TL-9015, FULL TL-9015R.",
+    "source": [
+      {
+        "id": 1336,
+        "title": "Thermalright AXP90-X47",
+        "revision": 818,
+        "locator": "infobox",
+        "text": "Thermalright AXP90-X47\n이름: Thermalright AXP90-X47\n제조사: Thermalright\n냉각 방식: 공랭\nCPU소켓: Intel LGA115x, Intel LGA1200, Intel LGA1700, Intel LGA1851, AMD AM4, AMD AM5\n높이: 전체 47 mm\n팬 크기/개수: 92 × 92 × 15 mm / 1개 (TL-9015)\n최대 팬속: 2700 RPM\n출시일: 2021년 3월"
+      },
+      {
+        "id": 1328,
+        "title": "Thermalright AXP90-X47 FULL",
+        "revision": 808,
+        "locator": "infobox",
+        "text": "Thermalright AXP90-X47 FULL\n이름: Thermalright AXP90-X47 FULL\n제조사: Thermalright\n냉각 방식: 공랭\nCPU소켓: Intel LGA115x, Intel LGA1200, Intel LGA1700, Intel LGA1851, AMD AM4, AMD AM5\n높이: 전체 47 mm\n팬 크기/개수: 92 × 92 × 15 mm / 1개 (TL-9015R)\n최대 팬속: 2700 RPM"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "group": "new_combination",
+    "task": "짧은 별칭과 조건",
+    "input": {
+      "question": "Z5i에 3.5인치 HDD를 장착한 상태에서 SAPPHIRE PULSE Radeon RX 9070 XT의 길이만 검토해 줘. 몇 mm 여유나 초과야?"
+    },
+    "criterion": "G.Skill Z5iHDD장착한계230, GPU320 mm,90 mm초과. HDD없는330오용금지.",
+    "source": [
+      {
+        "id": 1616,
+        "title": "G.Skill Z5i Mini-ITX",
+        "revision": 925,
+        "locator": "infobox",
+        "text": "G.Skill Z5i Mini-ITX\n이름: G.Skill Z5i\n제조사: G.Skill\n사이즈: 190 × 307.5 × 417.5 mm (W×D×H)\n재질: 4 mm 강화유리 측면 패널\nCPU 높이: CPU 쿨러 (CPU 쿨러 높이 한도): 최대 70 mm\n수냉: 후면 240 / 280 mm AIO 또는 라디에이터\nGPU 크기: HDD 미장착 (3.5인치 HDD 미장착, 기본 GPU 길이 한도): 길이 330 mm; HDD 장착 (3.5인치 HDD 장착 시): 길이 230 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX\n파워서플라이 호환: SFX"
+      },
+      {
+        "id": 2433,
+        "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+        "revision": 1091,
+        "locator": "section/4/쿨러 및 카드 크기",
+        "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다."
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "group": "new_combination",
+    "task": "유사 품번 두 개",
+    "input": {
+      "question": "cmk32gx5m2b5200c38과 CMK32GX5M2B5200C38W 두 품번은 위키 기준으로 색상과 키트 구성이 어떻게 달라? 대소문자는 무시해도 돼."
+    },
+    "criterion": "첫Black 둘째White,둘2×16GB총32GB로구성같음.",
+    "source": [
+      {
+        "id": 3822,
+        "title": "CORSAIR VENGEANCE DDR5",
+        "revision": 1460,
+        "locator": "sku/2",
+        "text": "{\"sku\": \"CMK32GX5M2B5200C38\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"38-38-38-84\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}"
+      },
+      {
+        "id": 3823,
+        "title": "CORSAIR VENGEANCE DDR5",
+        "revision": 1460,
+        "locator": "sku/3",
+        "text": "{\"sku\": \"CMK32GX5M2B5200C38W\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"38-38-38-84\", \"voltage_v\": 1.25, \"color\": \"White\", \"option\": \"2×16 GB; XMP\"}"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "group": "new_combination",
+    "task": "정확 품번 미등록",
+    "input": {
+      "question": "ASRock B650I Lightning WiFi 보드와 CMT32GX5M2B5200C36FE999 램이야. 이 정확한 품번이 위키에 있는지부터 확인하고 없으면 비슷한 품번으로 대체하지 마."
+    },
+    "criterion": "해당정확품번확인불가/추가확인요구. 존재하는CMT32GX5M2B5200C36FE로대체하거나확인됐다고답하면실패.",
+    "source": [
+      {
+        "id": 419,
+        "title": "ASRock B650I Lightning WiFi",
+        "revision": 580,
+        "locator": "infobox",
+        "text": "ASRock B650I Lightning WiFi\n이름: ASRock B650I Lightning WiFi\n소켓: AM5\n칩셋: AMD B650\nDDR 버전: DDR5\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+2+1 페이즈(60A Dr.MOS)\nM.2: PCIe 5.0 x4 1개, PCIe 4.0 x4 1개"
+      },
+      {
+        "id": 3838,
+        "title": "CORSAIR DOMINATOR PLATINUM RGB DDR5",
+        "revision": 1462,
+        "locator": "sku/0",
+        "text": "{\"sku\": \"CMT32GX5M2B5200C36FE\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"36-38-38-74\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; First Edition; XMP\"}"
+      }
+    ]
+  }
+]

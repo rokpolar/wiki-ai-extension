@@ -1,0 +1,73 @@
+{
+  "checked_at": "2026-12-02T11:42:58.110484+00:00",
+  "health": {
+    "status": "ready",
+    "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427"
+  },
+  "http_status": 200,
+  "request_id_header": "896ee9fa-a2bf-46b7-a221-12d9cf7c9425",
+  "response": {
+    "limits": {
+      "timeout_seconds": 60.0,
+      "max_provider_calls": 6,
+      "reserved_provider_calls": 0,
+      "remaining_ms": 59993.3,
+      "unknown_usage_calls": 0,
+      "reported_chat_tokens": 0,
+      "reported_embedding_tokens": 0
+    },
+    "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+    "trace": [
+      {
+        "action": "search",
+        "ids": [
+          1592,
+          1593
+        ]
+      }
+    ],
+    "generation": "rules",
+    "request_id": "896ee9fa-a2bf-46b7-a221-12d9cf7c9425",
+    "metrics": {
+      "embedding_calls": 0,
+      "embedding_usage_complete": true,
+      "embedding_tokens": 0,
+      "model_calls": 0,
+      "usage_reported_calls": 0,
+      "usage_complete": true,
+      "model_latency_ms": 0,
+      "tokens": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "latency_ms": 6.58
+    },
+    "status": "answered",
+    "answer": "SSUPD Meshlicious에서 3슬롯 GPU 구성의 CPU 쿨러 높이 한계는 73 mm, 4슬롯 GPU 구성에서는 53 mm입니다. GPU 슬롯 수가 늘면서 허용 높이가 20 mm 줄어듭니다.",
+    "evidence": [
+      {
+        "id": 1592,
+        "title": "SSUPD Meshlicious",
+        "revision": 921,
+        "locator": "configurations/0",
+        "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm",
+        "url": "https://sffwiki.org/index.php?oldid=921"
+      },
+      {
+        "id": 1593,
+        "title": "SSUPD Meshlicious",
+        "revision": 921,
+        "locator": "configurations/1",
+        "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm",
+        "url": "https://sffwiki.org/index.php?oldid=921"
+      }
+    ]
+  },
+  "effective_settings": {
+    "timeout_seconds": 60.0,
+    "max_provider_calls": 6,
+    "max_concurrent_queries": 4
+  },
+  "note": "Explicit slot_example route, no paid provider call; real OpenAI calls were checked on the same code at port8766 before rollout."
+}

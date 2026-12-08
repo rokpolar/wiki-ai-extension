@@ -1,0 +1,1132 @@
+{
+  "executed_at": "2026-12-02T12:54:12.091942+00:00",
+  "endpoint": "http://127.0.0.1:8766/v1/queries",
+  "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+  "index_sha256": "8c0173dc0d834364d7a5f59904843576793c40748b25328a098140c306bcaf01",
+  "changed_sources_sha256": {
+    "backend/sffwiki_rag/entities.py": "97ab62d81de1c70a1578558bb84a923a2fc026c74585dbb020d4d38e47413b05",
+    "backend/sffwiki_rag/facts.py": "b43741e394d1889e76f560f572354da043ecef87adb305cbcdbdb6bcce0b554b",
+    "backend/sffwiki_rag/query.py": "96438674efe070e4044ece3dc5992383c4382ac2bd2c21f016e041fefd9e2b66"
+  },
+  "previous_evaluation_sha256": "2e1d775500bf2af490b0228072a5d6875093a1e0234df75d9931da6059ecd706",
+  "provider_calls_by_stage": {
+    "generation": 6,
+    "review": 6,
+    "rerank": 1
+  },
+  "reported_total_tokens": 28116,
+  "responses": [
+    {
+      "id": "previous-3",
+      "question": "상자에 CTCED564G6400HC34BDC01만 적혀 있어. 램이 몇 장이고 각 장과 전체 용량은 얼마야? 판매 사양의 전송 등급과 CL도 함께 알려 줘.",
+      "http_status": 200,
+      "seconds": 3.586,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 56418.11,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 4374,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1738
+            ],
+            "name_matches": [],
+            "sku_ids": [
+              4937
+            ],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              4937,
+              4931,
+              4934,
+              4935,
+              4936,
+              4938,
+              4932,
+              4933
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 3763,
+              "completion_tokens": 164,
+              "total_tokens": 3927
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2193.84
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "4937:module_count",
+                "value": 2,
+                "unit": "개"
+              },
+              {
+                "fact_id": "4937:module_capacity",
+                "value": 32,
+                "unit": "GB"
+              },
+              {
+                "fact_id": "4937:capacity_gb",
+                "value": 64,
+                "unit": "GB"
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "4937"
+            ],
+            "selected_ids": [
+              "4934",
+              "4937"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 429,
+              "completion_tokens": 18,
+              "total_tokens": 447
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 680.56
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              4937
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "7674d5f6-0cec-48be-bbec-02291a9e5c1d",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 2874.4,
+          "tokens": {
+            "prompt_tokens": 4192,
+            "completion_tokens": 182,
+            "total_tokens": 4374
+          },
+          "latency_ms": 3581.84
+        },
+        "status": "answered",
+        "answer": "CTCED564G6400HC34BDC01은 램 2장 구성으로, 각 32 GB이며 전체 용량은 64 GB입니다. 판매 사양의 전송 등급은 DDR5-6400(6400 MT/s), CAS 지연시간은 CL34입니다.[4937]",
+        "evidence": [
+          {
+            "id": 4937,
+            "title": "TEAMGROUP T-CREATE EXPERT DDR5",
+            "revision": 1738,
+            "locator": "sku/2",
+            "text": "{\"sku\": \"CTCED564G6400HC34BDC01\", \"capacity_gb\": 64, \"speed_mts\": [6400], \"timings\": \"CL34\", \"voltage_v\": 1.35, \"option\": \"2×32 GB\"}",
+            "url": "https://sffwiki.org/index.php?oldid=1738"
+          },
+          {
+            "id": 4934,
+            "title": "TEAMGROUP T-CREATE EXPERT DDR5",
+            "revision": 1738,
+            "locator": "section/3/SKU별 구성",
+            "text": "인포박스는 확인된 일부 SKU의 정격 DDR5 전송 등급을 표시한다. 제조사 표의 MHz 표기는 DDR5 제품의 유효 전송 등급 명칭으로 사용되며 실제 클럭을 환산하지 않는다. 타이밍은 표에 표시된 CAS 지연시간만 기록했다. 모든 SKU를 망라하지 않는다.\n 부품 번호  구성  DDR5 등급  CAS  전압 CTCED532G6000HC38ADC01  2×16 GB  6000  CL38  1.25 V CTCED532G6400HC40BDC01  2×16 GB  6400  CL40  1.35 V CTCED564G6400HC34BDC01  2×32 GB  6400  CL34  1.35 V CTCED596G6800HC36DDC01  2×48 GB  6800  CL36  1.4 V",
+            "url": "https://sffwiki.org/index.php?oldid=1738"
+          }
+        ]
+      }
+    },
+    {
+      "id": "previous-4",
+      "question": "SKC600MS/512G를 주문하기 전에 확인할 게 있어. 이 번호의 장착 규격, 저장 용량, 쓰기 내구성이 각각 뭐야?",
+      "http_status": 200,
+      "seconds": 3.237,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 56766.1,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 5305,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1819
+            ],
+            "name_matches": [],
+            "sku_ids": [
+              5273
+            ],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              5273,
+              5264,
+              5267,
+              5269,
+              5272,
+              5274,
+              5268,
+              5270,
+              5271,
+              5265,
+              5266
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 4510,
+              "completion_tokens": 159,
+              "total_tokens": 4669
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1842.95
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "5273:capacity_gb",
+                "value": 512,
+                "unit": "GB"
+              },
+              {
+                "fact_id": "5264:form_factor",
+                "value": "2.5인치 / mSATA",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "5264",
+              "5267",
+              "5273"
+            ],
+            "selected_ids": [
+              "5264",
+              "5267",
+              "5273"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 618,
+              "completion_tokens": 18,
+              "total_tokens": 636
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 681.44
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              5273,
+              5264,
+              5267
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "07427b0d-6837-4801-9b65-3707130d1051",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 2524.39,
+          "tokens": {
+            "prompt_tokens": 5128,
+            "completion_tokens": 177,
+            "total_tokens": 5305
+          },
+          "latency_ms": 3233.85
+        },
+        "status": "answered",
+        "answer": "SKC600MS/512G는 mSATA 장착 규격이며, 저장 용량은 512 GB, 쓰기 내구성은 300 TBW입니다.[5273][5264][5267] 폼팩터에 맞는 mSATA 단자가 필요합니다.[5267]",
+        "evidence": [
+          {
+            "id": 5273,
+            "title": "Kingston KC600",
+            "revision": 1819,
+            "locator": "sku/5",
+            "text": "{\"sku\": \"SKC600MS/512G\", \"capacity_gb\": 512, \"read_mbs\": 550, \"write_mbs\": 520, \"endurance_tbw\": 300}",
+            "url": "https://sffwiki.org/index.php?oldid=1819"
+          },
+          {
+            "id": 5264,
+            "title": "Kingston KC600",
+            "revision": 1819,
+            "locator": "infobox",
+            "text": "Kingston KC600\n이름: Kingston KC600\n제조사: Kingston\n폼팩터: 2.5인치 / mSATA\n인터페이스: SATA Rev. 3.0 (6 Gb/s)\n컨트롤러: SM2259\n보증기간: 5년\n출시일: 2019년 10월 21일",
+            "url": "https://sffwiki.org/index.php?oldid=1819"
+          },
+          {
+            "id": 5267,
+            "title": "Kingston KC600",
+            "revision": 1819,
+            "locator": "section/4/용량 및 장착",
+            "text": "2.5인치 모델은 256, 512, 1024, 2048 GB이고 mSATA 모델은 256, 512, 1024 GB이다. 256 GB 모델의 최대 순차 쓰기는 500 MB/s, 나머지는 520 MB/s이며 최대 순차 읽기는 550 MB/s이다. 폼팩터에 맞는 단자를 사용해야 한다. 제품 번호 SKC600MS는 mSATA 모델을 뜻한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1819"
+          }
+        ]
+      }
+    },
+    {
+      "id": "previous-13",
+      "question": "FSP SFX PRO 350W가 그래픽카드 자체 전력보다 크다는 이유로 RTX 4060 Ti Founders Edition 시스템의 권장 파워 조건을 만족한다고 봐도 돼?",
+      "http_status": 200,
+      "seconds": 3.054,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 56947.62,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 4009,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              749,
+              1088
+            ],
+            "name_matches": [
+              {
+                "start": 0,
+                "end": 16,
+                "revision": 749
+              },
+              {
+                "start": 40,
+                "end": 68,
+                "revision": 1088
+              }
+            ],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              1157,
+              1158,
+              1159,
+              2415,
+              2419,
+              2416,
+              2418,
+              2417
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 3074,
+              "completion_tokens": 235,
+              "total_tokens": 3309
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2223.79
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "1157:rated_output",
+                "value": 350,
+                "unit": "W"
+              },
+              {
+                "fact_id": "2415:board_power",
+                "value": 160,
+                "unit": "W"
+              },
+              {
+                "fact_id": "2415:recommended_psu",
+                "value": 550,
+                "unit": "W"
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "1157",
+              "2419"
+            ],
+            "selected_ids": [
+              "1157",
+              "2415",
+              "2419"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 682,
+              "completion_tokens": 18,
+              "total_tokens": 700
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 795.09
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              1157,
+              2419
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "e139e653-47bb-4bc1-aa2c-56acceb57a28",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 3018.88,
+          "tokens": {
+            "prompt_tokens": 3756,
+            "completion_tokens": 253,
+            "total_tokens": 4009
+          },
+          "latency_ms": 3052.33
+        },
+        "status": "answered",
+        "answer": "아니요. 그래픽카드 자체 전력보다 파워 정격이 큰지만으로 권장 조건을 만족한다고 볼 수 없습니다. FSP SFX PRO 350W는 정격 350W이고[1157], RTX 4060 Ti Founders Edition 8GB의 권장 시스템 파워는 550W입니다[2419]. 따라서 이 제품은 권장 정격보다 200W 낮아 권장 조건을 만족하지 않습니다. 그래픽카드의 160W는 카드 자체 전력이지 권장 시스템 파워와 같은 기준이 아닙니다[2419].",
+        "evidence": [
+          {
+            "id": 1157,
+            "title": "FSP SFX PRO 350W",
+            "revision": 749,
+            "locator": "infobox",
+            "text": "FSP SFX PRO 350W\n이름: FSP SFX PRO 350W\n제조사: FSP\n정격 출력: 350 W\n폼팩터: SFX\n크기: 125 × 100 × 63 mm (W×D×H)\n80PLUS: Bronze\n케이블 방식: 일체형\n커넥터: ATX 24핀 ×1, CPU 4+4핀 ×1, PCIe 6+2핀 ×2, SATA ×3, Molex ×3, 플로피 ×1\n냉각팬/베어링: 80 mm 라이플 베어링",
+            "url": "https://sffwiki.org/index.php?oldid=749"
+          },
+          {
+            "id": 2415,
+            "title": "NVIDIA GeForce RTX 4060 Ti Founders Edition",
+            "revision": 1088,
+            "locator": "infobox",
+            "text": "NVIDIA GeForce RTX 4060 Ti Founders Edition\n이름: NVIDIA GeForce RTX 4060 Ti Founders Edition\n제조사: NVIDIA\n칩셋제조사: NVIDIA\n칩셋명: GeForce RTX 4060 Ti\n클럭: 2540 MHz\n코어 수: 4352 개\n메모리: 8 GB GDDR6\n메모리 버스: 128 bit\n인터페이스: PCIe 4.0\nTDP: 160 W\n권장 파워: 550 W\n출시일: 2023년 5월",
+            "url": "https://sffwiki.org/index.php?oldid=1088"
+          },
+          {
+            "id": 2419,
+            "title": "NVIDIA GeForce RTX 4060 Ti Founders Edition",
+            "revision": 1088,
+            "locator": "section/5/전력 및 제품 구분",
+            "text": "8 GB 제품의 전체 그래픽카드 전력(TGP)은 160 W이고, 권장 시스템 파워서플라이는 550 W다. 제조사는 RTX 4060 Ti 제품군에 8 GB 및 16 GB 구성을 함께 기재하지만, 이 문서는 NVIDIA Founders Edition 8 GB 제품의 규격만 설명한다. 출력은 DisplayPort 세 개와 HDMI 한 개다.",
+            "url": "https://sffwiki.org/index.php?oldid=1088"
+          }
+        ]
+      }
+    },
+    {
+      "id": "previous-20",
+      "question": "11.5인치 90 Hz 화면에 통합 킥스탠드가 있고, 26 W 스피커로 블루투스 스피커처럼도 쓸 수 있는 안드로이드 태블릿을 찾아. 모델명이랑 배터리 용량을 알려 줘.",
+      "http_status": 200,
+      "seconds": 3.865,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 3,
+          "remaining_ms": 56136.75,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 8236,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [],
+            "name_matches": [],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "model_call",
+            "stage": "rerank",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 4679,
+              "completion_tokens": 18,
+              "total_tokens": 4697
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1348.55
+          },
+          {
+            "action": "rerank",
+            "candidate_ids": [
+              3746,
+              3747,
+              4030,
+              3745,
+              4258,
+              4027,
+              4017,
+              4271,
+              4265,
+              3714,
+              3711,
+              3660,
+              4268,
+              4272,
+              1357,
+              3701,
+              4804,
+              4274,
+              4053,
+              4501
+            ],
+            "ids": [
+              3747,
+              3745
+            ]
+          },
+          {
+            "action": "hybrid_search",
+            "mode": "lexical_rerank",
+            "lexical_ids": [
+              3746,
+              3747,
+              4030,
+              3745,
+              4258,
+              4027,
+              4017,
+              4271,
+              4265,
+              3714,
+              3711,
+              3660,
+              4268,
+              4272,
+              1357,
+              3701,
+              4804,
+              4274,
+              4053,
+              4501
+            ],
+            "dense_ids": [],
+            "ids": [
+              3747,
+              3745
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              3747,
+              3745
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2585,
+              "completion_tokens": 92,
+              "total_tokens": 2677
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1770.59
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3745:battery",
+                "value": "8600 mAh (typ.)",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "3745",
+              "3747"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3745",
+              "3747"
+            ],
+            "selected_ids": [
+              "3745",
+              "3747"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 844,
+              "completion_tokens": 18,
+              "total_tokens": 862
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 709.05
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3747,
+              3745
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "89b8738a-c4c7-4902-90ff-baf09a27f8bd",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 3,
+          "usage_reported_calls": 3,
+          "usage_complete": true,
+          "model_latency_ms": 3828.19,
+          "tokens": {
+            "prompt_tokens": 8108,
+            "completion_tokens": 128,
+            "total_tokens": 8236
+          },
+          "latency_ms": 3863.21
+        },
+        "status": "answered",
+        "answer": "Lenovo Tab Plus입니다. 배터리 용량은 8600 mAh(일반값)입니다. [3745][3747]",
+        "evidence": [
+          {
+            "id": 3747,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "section/3/구성 및 기능",
+            "text": "Helio G99는 Cortex-A76 두 개와 A55 여섯 개, Mali-G57 MC2를 사용한다. RAM 8 GB는 납땜형 LPDDR4X이며 128 GB 및 256 GB UFS 2.2 선택지가 있다. 11.5인치 90 Hz LCD의 화면비는 15:9이다. 스피커는 트위터 네 개와 저음 유닛 네 개로 구성되어 총 26 W 오디오 출력을 제공하며 Bluetooth 스피커 모드를 지원한다. 킥스탠드는 최대 175도까지 조절된다. 본체 기본 두께 7.77 mm, 돌출부 13.58 mm, 스탠드 포함 약 650 g이다. IP52 등급과 USB-C 45 W 충전, 3.5 mm 단자, 별매 Tab Pen Plus를 지원한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          },
+          {
+            "id": 3745,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "infobox",
+            "text": "Lenovo Tab Plus\n이름: Lenovo Tab Plus\n제조사: Lenovo\n프로세서: MediaTek Helio G99\n메모리 용량: 8 GB\n저장장치: 128 GB / 256 GB UFS 2.2, microSD 최대 1 TB\n그래픽: Arm Mali-G57 MC2\n운영체제: Android 14\n디스플레이: 11.5인치 IPS LCD\n해상도: 2000 × 1200\n화면 비율: 15:9\n밝기: 400 cd/m²\n주사율: 90 Hz\n터치·펜: 10점 멀티터치, Lenovo Tab Pen Plus (별매)\n연결: Wi-Fi 5, Bluetooth 5.2, USB-C 2.0, 3.5 mm 오디오\n배터리 용량: 8600 mAh (typ.)\n충전 전력: 45 W\n크기: 268.3 × 174.25 × 7.77 mm (W×D×H)\n무게: 650 g\n출시일: 2024년 6월 20일\n출시가격: 289.99 USD (US, 2024년 6월)",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-slash-pair",
+      "question": "KF432C16BB/8과 KF432C16BB1/16WP의 용량과 한 상자에 몇 장 들어 있는지 품번별로 알려 줘.",
+      "http_status": 200,
+      "seconds": 2.43,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 57571.73,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 3258,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              1521
+            ],
+            "name_matches": [],
+            "sku_ids": [
+              4086,
+              4087
+            ],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              4086,
+              4087,
+              4082,
+              4085,
+              4083,
+              4084
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2593,
+              "completion_tokens": 165,
+              "total_tokens": 2758
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1746.52
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "4086:capacity_gb",
+                "value": 8,
+                "unit": "GB"
+              },
+              {
+                "fact_id": "4086:module_count",
+                "value": 1,
+                "unit": "개"
+              },
+              {
+                "fact_id": "4087:capacity_gb",
+                "value": 16,
+                "unit": "GB"
+              },
+              {
+                "fact_id": "4087:module_count",
+                "value": 1,
+                "unit": "개"
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "4086",
+              "4087"
+            ],
+            "selected_ids": [
+              "4086",
+              "4087"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 482,
+              "completion_tokens": 18,
+              "total_tokens": 500
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 650.06
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              4086,
+              4087
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "9a3d0965-0ebd-40a7-9312-37a09ba536bb",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 2396.58,
+          "tokens": {
+            "prompt_tokens": 3075,
+            "completion_tokens": 183,
+            "total_tokens": 3258
+          },
+          "latency_ms": 2428.23
+        },
+        "status": "answered",
+        "answer": "KF432C16BB/8은 총 8 GB이며 한 모듈입니다. [4086] KF432C16BB1/16WP는 총 16 GB이며 한 모듈입니다. [4087]",
+        "evidence": [
+          {
+            "id": 4086,
+            "title": "Kingston FURY Beast DDR4",
+            "revision": 1521,
+            "locator": "sku/0",
+            "text": "{\"sku\": \"KF432C16BB/8\", \"capacity_gb\": 8, \"speed_mts\": [3200], \"timings\": \"16-18-18\", \"voltage_v\": 1.35, \"option\": \"1×8 GB\"}",
+            "url": "https://sffwiki.org/index.php?oldid=1521"
+          },
+          {
+            "id": 4087,
+            "title": "Kingston FURY Beast DDR4",
+            "revision": 1521,
+            "locator": "sku/1",
+            "text": "{\"sku\": \"KF432C16BB1/16WP\", \"capacity_gb\": 16, \"speed_mts\": [3200], \"timings\": \"16-18-18\", \"voltage_v\": 1.35, \"option\": \"1×16 GB\"}",
+            "url": "https://sffwiki.org/index.php?oldid=1521"
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-underscore-pair",
+      "question": "Phanteks 팬의 PH-F120T30_BG와 PH-F120T30_BG_3P는 포장 기준으로 각각 몇 개야?",
+      "http_status": 200,
+      "seconds": 2.376,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 2,
+          "remaining_ms": 57626.05,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 2934,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [
+              840
+            ],
+            "name_matches": [],
+            "sku_ids": [
+              1386,
+              1387
+            ],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "search",
+            "ids": [
+              1386,
+              1387,
+              1382,
+              1385,
+              1383,
+              1384
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2411,
+              "completion_tokens": 120,
+              "total_tokens": 2531
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1531.92
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "1386:package_count",
+                "value": 1,
+                "unit": "개"
+              },
+              {
+                "fact_id": "1387:package_count",
+                "value": 3,
+                "unit": "개"
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "1386",
+              "1387"
+            ],
+            "selected_ids": [
+              "1386",
+              "1387"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 385,
+              "completion_tokens": 18,
+              "total_tokens": 403
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 811.82
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              1386,
+              1387
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "9a94e1ce-d0f0-4aef-853d-f50f63b7351e",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 2,
+          "usage_reported_calls": 2,
+          "usage_complete": true,
+          "model_latency_ms": 2343.74,
+          "tokens": {
+            "prompt_tokens": 2796,
+            "completion_tokens": 138,
+            "total_tokens": 2934
+          },
+          "latency_ms": 2373.9
+        },
+        "status": "answered",
+        "answer": "PH-F120T30_BG는 포장당 1개, PH-F120T30_BG_3P는 포장당 3개입니다. [1386][1387]",
+        "evidence": [
+          {
+            "id": 1386,
+            "title": "Phanteks T30-120",
+            "revision": 840,
+            "locator": "sku/0",
+            "text": "{\"sku\": \"PH-F120T30_BG\", \"option\": \"단품\"}",
+            "url": "https://sffwiki.org/index.php?oldid=840"
+          },
+          {
+            "id": 1387,
+            "title": "Phanteks T30-120",
+            "revision": 840,
+            "locator": "sku/1",
+            "text": "{\"sku\": \"PH-F120T30_BG_3P\", \"option\": \"3팩\"}",
+            "url": "https://sffwiki.org/index.php?oldid=840"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-slash",
+      "question": "Kingston KC2500의 SKC2500M8/999G는 용량이 정확히 얼마야?",
+      "http_status": 200,
+      "seconds": 0.004,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 0,
+          "remaining_ms": 59998.14,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 0,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "unknown_sku",
+            "sku": "SKC2500M8/999G"
+          }
+        ],
+        "generation": "rules",
+        "request_id": "097cdcce-e671-42b0-bdd1-9333fd53b291",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 0,
+          "usage_reported_calls": 0,
+          "usage_complete": true,
+          "model_latency_ms": 0,
+          "tokens": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0
+          },
+          "latency_ms": 1.81
+        },
+        "status": "needs_clarification",
+        "answer": "이 판본에서 품번 SKC2500M8/999G을 확인할 수 없습니다. 라벨의 전체 품번과 사진을 확인해 주세요.",
+        "evidence": [
+          {
+            "id": 4604,
+            "title": "Kingston KC2500",
+            "revision": 1655,
+            "locator": "sku/0",
+            "text": "{\"sku\": \"SKC2500M8/250G\", \"capacity_gb\": 250, \"read_mbs\": 3500, \"write_mbs\": 1200, \"endurance_tbw\": 150}",
+            "url": "https://sffwiki.org/index.php?oldid=1655"
+          }
+        ]
+      }
+    }
+  ]
+}

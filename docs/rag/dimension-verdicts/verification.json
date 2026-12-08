@@ -1,0 +1,821 @@
+{
+  "summary": {
+    "http": {
+      "200": 25
+    },
+    "statuses": {
+      "answered": 21,
+      "partial": 4
+    },
+    "models": {
+      "gpt-6-luna": 54
+    },
+    "provider_stages": {
+      "generation": 28,
+      "review": 26
+    },
+    "provider_tokens": 169088,
+    "cited_rows_checked": 43,
+    "median_seconds": 4.036,
+    "max_seconds": 8.484
+  },
+  "cases": [
+    {
+      "id": 1,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1674,
+            "configuration": "configurations.0",
+            "label": "기본 / Ghost S1 Mk III",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1355,
+        1674
+      ]
+    },
+    {
+      "id": 2,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1605,
+            "configuration": "configurations.1",
+            "label": "기본 / 그래픽 카드 장착",
+            "missing_axes": [],
+            "decision": "pass"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1355,
+        1605
+      ]
+    },
+    {
+      "id": 3,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1605,
+            "configuration": "configurations.1",
+            "label": "기본 / 그래픽 카드 장착",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": false,
+          "gap": "missing_evidence"
+        },
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1363,
+        1605
+      ]
+    },
+    {
+      "id": 4,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1611,
+            "configuration": "configurations.0",
+            "label": "기본 / GPU 가로 장착",
+            "missing_axes": [],
+            "decision": "pass"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1363,
+        1611
+      ]
+    },
+    {
+      "id": 5,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1647,
+            "configuration": "configurations.1",
+            "label": "일반 / 기본 폭",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1647,
+            "configuration": "configurations.2",
+            "label": "확장 / 확장 폭",
+            "missing_axes": [],
+            "decision": "pass"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1647
+      ]
+    },
+    {
+      "id": 6,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1628,
+            "configuration": "configurations.1",
+            "label": "전면 브래킷 초과 / GPU가 전면 브래킷을 넘는 구성",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1628,
+            "configuration": "configurations.2",
+            "label": "전면 브래킷 이내 / GPU가 전면 브래킷을 넘지 않는 구성",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1628
+      ]
+    },
+    {
+      "id": 7,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1628,
+            "configuration": "configurations.1",
+            "label": "전면 브래킷 초과 / GPU가 전면 브래킷을 넘는 구성",
+            "missing_axes": [],
+            "decision": "pass"
+          },
+          {
+            "evidence_id": 1628,
+            "configuration": "configurations.2",
+            "label": "전면 브래킷 이내 / GPU가 전면 브래킷을 넘지 않는 구성",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1628
+      ]
+    },
+    {
+      "id": 8,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.0",
+            "label": "스파인 위치 1",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.1",
+            "label": "스파인 위치 2",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.2",
+            "label": "스파인 위치 3",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1600
+      ]
+    },
+    {
+      "id": 9,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.0",
+            "label": "스파인 위치 1",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.1",
+            "label": "스파인 위치 2",
+            "missing_axes": [],
+            "decision": "pass"
+          },
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.2",
+            "label": "스파인 위치 3",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1355,
+        1600,
+        2205
+      ]
+    },
+    {
+      "id": 10,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1563,
+            "configuration": "configurations.0",
+            "label": "GPU 공간 우선 131 / spine 7, GPU 높이 131 mm 이하",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1355,
+        1563,
+        1719
+      ]
+    },
+    {
+      "id": 11,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1563,
+            "configuration": "configurations.4",
+            "label": "120 mm 라디에이터 / 측면 120 mm 라디에이터 장착",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1363,
+        1563
+      ]
+    },
+    {
+      "id": 12,
+      "http": 200,
+      "status": "partial",
+      "generation": "grounded_answer",
+      "verdicts": [],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1355,
+        1406
+      ]
+    },
+    {
+      "id": 13,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1555,
+            "configuration": "configurations.2",
+            "label": "하단 팬 장착 / 25 mm 두께 팬 사용",
+            "missing_axes": [
+              "GPU 길이"
+            ],
+            "decision": "unknown"
+          },
+          {
+            "evidence_id": 1555,
+            "configuration": "configurations.1",
+            "label": "GPU 길이 최대 구성 / PSU와 라디에이터 간섭 없는 경우",
+            "missing_axes": [
+              "GPU 두께"
+            ],
+            "decision": "unknown"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1555
+      ]
+    },
+    {
+      "id": 14,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1714,
+            "configuration": "configurations.2",
+            "label": "3슬롯 / 기본 3슬롯 장착",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1714,
+            "configuration": "configurations.3",
+            "label": "3.4슬롯 / 3.4슬롯 구성",
+            "missing_axes": [],
+            "decision": "pass"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1714
+      ]
+    },
+    {
+      "id": 15,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1714,
+            "configuration": "configurations.2",
+            "label": "3슬롯 / 기본 3슬롯 장착",
+            "missing_axes": [
+              "CPU 쿨러 높이"
+            ],
+            "decision": "unknown"
+          },
+          {
+            "evidence_id": 1714,
+            "configuration": "configurations.0",
+            "label": "기본 / 측면 팬 브래킷 없음",
+            "missing_axes": [
+              "GPU 두께"
+            ],
+            "decision": "unknown"
+          },
+          {
+            "evidence_id": 1714,
+            "configuration": "configurations.1",
+            "label": "브래킷 장착 / 측면 팬 브래킷 있음",
+            "missing_axes": [
+              "GPU 두께"
+            ],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1355,
+        1714
+      ]
+    },
+    {
+      "id": 16,
+      "http": 200,
+      "status": "partial",
+      "generation": "grounded_answer",
+      "verdicts": [],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1748
+      ]
+    },
+    {
+      "id": 17,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1674,
+            "configuration": "configurations.0",
+            "label": "기본 / Ghost S1 Mk III",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1363,
+        1674
+      ]
+    },
+    {
+      "id": 18,
+      "http": 200,
+      "status": "partial",
+      "generation": "unverified_numbers",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1942,
+            "configuration": "configurations.1",
+            "label": "브래킷 제거 / HDD 브래킷 2개 제거",
+            "missing_axes": [],
+            "decision": "pass"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": false,
+          "complete": false,
+          "gap": "rewrite"
+        }
+      ],
+      "inline_citations": []
+    },
+    {
+      "id": 19,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1692,
+            "configuration": "configurations.0",
+            "label": "기본 / 수직 GPU 장착",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1692
+      ]
+    },
+    {
+      "id": 20,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1642,
+            "configuration": "configurations.3",
+            "label": "기본 / 가로 GPU 장착",
+            "missing_axes": [
+              "CPU 쿨러 높이"
+            ],
+            "decision": "unknown"
+          },
+          {
+            "evidence_id": 1642,
+            "configuration": "configurations.0",
+            "label": "통풍 측판 / 가로 GPU 장착",
+            "missing_axes": [
+              "GPU 두께"
+            ],
+            "decision": "unknown"
+          },
+          {
+            "evidence_id": 1642,
+            "configuration": "configurations.1",
+            "label": "강화유리 측판 / 가로 GPU 장착",
+            "missing_axes": [
+              "GPU 두께"
+            ],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1642
+      ]
+    },
+    {
+      "id": 21,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.0",
+            "label": "스파인 위치 1",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.1",
+            "label": "스파인 위치 2",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.2",
+            "label": "스파인 위치 3",
+            "missing_axes": [],
+            "decision": "pass"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1600
+      ]
+    },
+    {
+      "id": 22,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.0",
+            "label": "스파인 위치 1",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.1",
+            "label": "스파인 위치 2",
+            "missing_axes": [],
+            "decision": "fail"
+          },
+          {
+            "evidence_id": 1600,
+            "configuration": "configurations.2",
+            "label": "스파인 위치 3",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1600
+      ]
+    },
+    {
+      "id": 23,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1674,
+            "configuration": "configurations.0",
+            "label": "기본 / Ghost S1 Mk III",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1674
+      ]
+    },
+    {
+      "id": 24,
+      "http": 200,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "verdicts": [
+        [
+          {
+            "evidence_id": 1942,
+            "configuration": "configurations.1",
+            "label": "브래킷 제거 / HDD 브래킷 2개 제거",
+            "missing_axes": [],
+            "decision": "fail"
+          }
+        ]
+      ],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1942
+      ]
+    },
+    {
+      "id": 25,
+      "http": 200,
+      "status": "partial",
+      "generation": "grounded_answer",
+      "verdicts": [],
+      "review": [
+        {
+          "supported": true,
+          "complete": true,
+          "gap": "none"
+        }
+      ],
+      "inline_citations": [
+        1942,
+        1944,
+        1945
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "checked_at": "2026-12-02T11:46:26.657855+00:00",
+  "rag_tests": {
+    "command": "PYTHONPATH=backend:. .venv/bin/pytest backend/tests/rag -q",
+    "passed": 70,
+    "seconds": 0.36,
+    "exit_code": 0
+  },
+  "backend_tests": {
+    "command": "PYTHONPATH=backend:. .venv/bin/pytest backend/tests -q",
+    "passed": 2079,
+    "seconds": 47.85,
+    "exit_code": 0,
+    "stdout_tail": [
+      "...............................................................          [100%]",
+      "2079 passed in 47.85s"
+    ],
+    "stdout_sha256": "f5ed66669d6041cc635687d4f4eb68681bf612c93272799c788e9d09b93e868f"
+  },
+  "ruff": "passed",
+  "pip_check": "No broken requirements found.",
+  "operational_probe": {
+    "passed": true,
+    "record_sha256": "cb4eb21e6b66a144c74923ea841f5aa5cee97c1afda6aec378aa2de5ddacb5cc"
+  },
+  "live_freeze_sha256": "9df11383012321ddbdfaa01dc3ce54fa084ea60a8d9226a3431d791dd6e6d1fc",
+  "rollout": {
+    "port": 8765,
+    "pid": 86660,
+    "temporary_port8766_stopped": true
+  },
+  "code_hashes": {
+    "backend/sffwiki_rag/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/sffwiki_rag/budget.py": "4072a0fa376b31ccf36e937f39931533ebe520efd8eea584a966b151d72a2871",
+    "backend/sffwiki_rag/collections_search.py": "3cb554e00c3f60880ddfde45c06b13f2e53121e4699f138c7acbd7da4e24e8aa",
+    "backend/sffwiki_rag/constraints.py": "e4a9f6a2dbbf205f4515255671559d86dc23c71d2cb1f54b04eaa2a889a10c2c",
+    "backend/sffwiki_rag/corpus.py": "a2ed1690b5aa3c1d277fe85396da56bac42f8b5e3aaf2ea37bd97fb636ccd3da",
+    "backend/sffwiki_rag/dense.py": "69839e0c7d0d420723bbdc539b842fbca7b5de0aa8fde9d588f1ea7a35b3e2fc",
+    "backend/sffwiki_rag/entities.py": "e402b5d50885ec74fbc83aec3fe32f5fb5b75396098eecd598f6e8fd885e36d5",
+    "backend/sffwiki_rag/evaluate.py": "3b5e113647f6e52e52c0b07033894ad4eadb2dc2bcdb6005800c21488418907f",
+    "backend/sffwiki_rag/facts.py": "357d90e345647f93d4a5b24c66678260a130c4e488968c54c2332c278ffd89c4",
+    "backend/sffwiki_rag/index.py": "7edd0fc819940cd3cc42145212dbff34c638dc11a9fafe0fde8afdede21c4935",
+    "backend/sffwiki_rag/main.py": "ef8971457d614f9686b93aeabc5d3047a197fcaa9406dee0e49e7a552b12bef6",
+    "backend/sffwiki_rag/measurements.py": "9e271ffc917701a33991f2334267c05f6f842da31729ed1d83699071b31dcf23",
+    "backend/sffwiki_rag/provider.py": "34d8ecbb7eecb45e44f48e0a8788d1b051920a04326317076dc60d669d59d809",
+    "backend/sffwiki_rag/query.py": "f42c862ea3502d990176df06e4e3a067b91bb38bae6421425ca774314b7d3dd7",
+    "backend/sffwiki_rag/serving.py": "356b3b4efa4a344bd4703ccf63f1e44becba775ad6ed17c4cbec68ea4e49a8d2",
+    "backend/sffwiki_rag/transport.py": "073ca16f0014d3261b9e8a50e30aa3dcd5c63e0d7bc04b2ab9f743b99c459d80"
+  },
+  "test_hashes": {
+    "backend/tests/rag/test_constraints.py": "b80af54b74d38a02b80cd6ce8e3e007ad20b28467eef5af6239a1fdcba92adc1",
+    "backend/tests/rag/test_contracts.py": "1127b1e239eaff8871cd3f741626b021e2d088000f4d174db266333604c3b695",
+    "backend/tests/rag/test_dense.py": "870d76559d9782ce672986f468068b81264f89ea6364ce0c0addc718b9db5b9e",
+    "backend/tests/rag/test_entities.py": "ac1d79f3c7fe41610891554d7db8304236ade97af7f678bfb7496950404943a1",
+    "backend/tests/rag/test_facts.py": "154ce2f87da69d3190b5660eea5016dbc54a1488cda8b68e3ef9655291e350a7",
+    "backend/tests/rag/test_grounded.py": "c4eea0a222656abb3c3533dd547ff0ed51ffffb6fbb8e53a2ef22d7bc5666e7f",
+    "backend/tests/rag/test_provider.py": "1d6206ada8e52d40f764d70e93d9b9de70605f3f33fb7303c587c43d85e4e138",
+    "backend/tests/rag/test_query.py": "71dfefd487049a620b4124fa31dcdb4cf9552c7aeb3da190f8f41e305bad7c52",
+    "backend/tests/rag/test_representative_failures.py": "cb984dc426a3391e2d6acd845ba6cee9d876b1de0cceb68cd7485d411227e381",
+    "backend/tests/rag/test_serving.py": "bea06a614c6c17a8ed8a2f7d001e73ec49b4d695d40fa1dea9d32c3241703089",
+    "backend/tests/rag/test_units.py": "9da4d5b6505bc0734c7f89fa3aa7311c24b0e9a2caac65624b9d690cc8d94a3c"
+  },
+  "requirements_sha256": "998b7a12f2b4b1cb6e3fe8248d45006f617a97f6409eede072726336878934a0",
+  "probe_script_sha256": "cd016fc038fbcf8f3ea59bfdf5711a13bdb07f7a9a01fa77a3ed1adb6695faac"
+}

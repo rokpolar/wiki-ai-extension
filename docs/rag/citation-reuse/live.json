@@ -1,0 +1,1384 @@
+{
+  "captured_at": "2026-12-03T05:32:48.916770+00:00",
+  "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+  "index_sha256": "8c0173dc0d834364d7a5f59904843576793c40748b25328a098140c306bcaf01",
+  "previous_query_sha256": "5e61d84354b8380beedda5a6a12159413529fb978c86d93a303cb649d9c1f33c",
+  "candidate_query_sha256": "d5242475fc09067e4e1c524cac1dfbec37f3d4f1f643a8847d718163c9d80e0b",
+  "ledger": {
+    "day": {
+      "utc": "2026-12-03",
+      "reset_after_seconds": 66432,
+      "reserved_calls": 18,
+      "accounted_tokens": 40181,
+      "reported_tokens": 40181,
+      "unknown_calls": 0,
+      "unsettled_calls": 0,
+      "estimate_overruns": 0
+    },
+    "month": {
+      "utc": "2026-12",
+      "reset_after_seconds": 2485632,
+      "reserved_calls": 18,
+      "accounted_tokens": 40181,
+      "reported_tokens": 40181,
+      "unknown_calls": 0,
+      "unsettled_calls": 0,
+      "estimate_overruns": 0
+    },
+    "limits": {
+      "daily_calls": 30,
+      "monthly_tokens": 120000
+    }
+  },
+  "responses": [
+    {
+      "policy": "before",
+      "case": "retained-uncited-section",
+      "question": "11.5인치 90 Hz 화면에 킥스탠드가 달리고 스피커 출력이 26 W인 태블릿의 모델명과 배터리 용량은?",
+      "http": 200,
+      "seconds": 5.814,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 3,
+          "remaining_ms": 54193.55,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 5361,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "fixture_initial_rows",
+            "ids": [
+              3745,
+              3747
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              3745,
+              3747
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "fixture_first_draft",
+            "condition": "selected_but_uncited",
+            "source_id": 3747
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 861,
+              "completion_tokens": 123,
+              "total_tokens": 984
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2185.83
+          },
+          {
+            "supported": false,
+            "complete": false,
+            "issues": [
+              "근거에는 11.5인치 90 Hz 화면과 배터리 8,600 mAh가 있지만, 킥스탠드와 스피커 출력 26 W는 뒷받침되지 않습니다.",
+              "제품명이 질문의 조건을 충족한다고 확인할 근거가 없어 해당 모델 식별도 입증되지 않았습니다."
+            ],
+            "gap": "missing_evidence",
+            "target": "태블릿",
+            "aspect": "킥스탠드 및 스피커 출력",
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3745
+            ]
+          },
+          {
+            "action": "retrieve_product_details",
+            "reason": "missing_evidence",
+            "scope": "question_anchor",
+            "revisions": [
+              1447,
+              1628,
+              1630
+            ],
+            "added_ids": [
+              3746,
+              4497,
+              4503
+            ],
+            "ids": [
+              3745,
+              3747,
+              3746,
+              4497,
+              4503
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 3064,
+              "completion_tokens": 177,
+              "total_tokens": 3241
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2026.74
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3745:display",
+                "value": "11.5인치 IPS LCD",
+                "unit": ""
+              },
+              {
+                "fact_id": "3745:refresh_rate",
+                "value": 90,
+                "unit": "Hz"
+              },
+              {
+                "fact_id": "3745:battery",
+                "value": "8600 mAh (typ.)",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3745",
+              "3747"
+            ],
+            "selected_ids": [
+              "3745",
+              "3746",
+              "3747"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1104,
+              "completion_tokens": 32,
+              "total_tokens": 1136
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 941.27
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              3745,
+              3747
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "10b1a5f8-af09-4126-8d70-14717bb6331a",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 3,
+          "usage_reported_calls": 3,
+          "usage_complete": true,
+          "model_latency_ms": 5153.84,
+          "tokens": {
+            "prompt_tokens": 5029,
+            "completion_tokens": 332,
+            "total_tokens": 5361
+          },
+          "latency_ms": 5806.44
+        },
+        "status": "answered",
+        "answer": "모델은 Lenovo Tab Plus입니다. 11.5인치 90 Hz 화면에 더해 킥스탠드와 총 26 W 오디오 출력이 확인되며, 배터리 용량은 8,600 mAh(typ.)입니다. [3745][3747]",
+        "evidence": [
+          {
+            "id": 3745,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "infobox",
+            "text": "Lenovo Tab Plus\n이름: Lenovo Tab Plus\n제조사: Lenovo\n프로세서: MediaTek Helio G99\n메모리 용량: 8 GB\n저장장치: 128 GB / 256 GB UFS 2.2, microSD 최대 1 TB\n그래픽: Arm Mali-G57 MC2\n운영체제: Android 14\n디스플레이: 11.5인치 IPS LCD\n해상도: 2000 × 1200\n화면 비율: 15:9\n밝기: 400 cd/m²\n주사율: 90 Hz\n터치·펜: 10점 멀티터치, Lenovo Tab Pen Plus (별매)\n연결: Wi-Fi 5, Bluetooth 5.2, USB-C 2.0, 3.5 mm 오디오\n배터리 용량: 8600 mAh (typ.)\n충전 전력: 45 W\n크기: 268.3 × 174.25 × 7.77 mm (W×D×H)\n무게: 650 g\n출시일: 2024년 6월 20일\n출시가격: 289.99 USD (US, 2024년 6월)",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          },
+          {
+            "id": 3747,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "section/3/구성 및 기능",
+            "text": "Helio G99는 Cortex-A76 두 개와 A55 여섯 개, Mali-G57 MC2를 사용한다. RAM 8 GB는 납땜형 LPDDR4X이며 128 GB 및 256 GB UFS 2.2 선택지가 있다. 11.5인치 90 Hz LCD의 화면비는 15:9이다. 스피커는 트위터 네 개와 저음 유닛 네 개로 구성되어 총 26 W 오디오 출력을 제공하며 Bluetooth 스피커 모드를 지원한다. 킥스탠드는 최대 175도까지 조절된다. 본체 기본 두께 7.77 mm, 돌출부 13.58 mm, 스탠드 포함 약 650 g이다. IP52 등급과 USB-C 45 W 충전, 3.5 mm 단자, 별매 Tab Pen Plus를 지원한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          },
+          {
+            "id": 3746,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "section/1/개요",
+            "text": "Lenovo Tab Plus — 음악 및 영상 재생에 중점을 둔 태블릿으로, 내장 킥스탠드와 8개 JBL 스피커를 갖춘다. 인포박스의 메모리와 가격은 기본 용량 및 출시 시작가를 각각 기준으로 한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          }
+        ]
+      }
+    },
+    {
+      "policy": "candidate",
+      "case": "retained-uncited-section",
+      "question": "11.5인치 90 Hz 화면에 킥스탠드가 달리고 스피커 출력이 26 W인 태블릿의 모델명과 배터리 용량은?",
+      "http": 200,
+      "seconds": 5.331,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 3,
+          "remaining_ms": 54675.28,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 5509,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "fixture_initial_rows",
+            "ids": [
+              3745,
+              3747
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              3745,
+              3747
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "fixture_first_draft",
+            "condition": "selected_but_uncited",
+            "source_id": 3747
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1218,
+              "completion_tokens": 150,
+              "total_tokens": 1368
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2114.35
+          },
+          {
+            "supported": false,
+            "complete": false,
+            "issues": [
+              "인용 근거는 Lenovo Tab Plus의 11.5인치 90 Hz 화면과 8,600 mAh 배터리를 뒷받침하지만, 26 W 스피커 출력과 킥스탠드 여부는 뒷받침하지 않습니다.",
+              "답변은 모델명과 배터리 용량을 제시했으나 질문에 명시된 화면·스피커·킥스탠드 조건을 인용 근거로 확인하지 않았습니다."
+            ],
+            "gap": "reuse_evidence",
+            "target": "",
+            "aspect": "",
+            "support_ids": [
+              3745
+            ],
+            "reuse_ids": [
+              3747
+            ],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3745
+            ],
+            "available_evidence_ids": [
+              3747
+            ]
+          },
+          {
+            "action": "retry_answer",
+            "reason": "reuse_evidence",
+            "ids": [
+              3747
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2747,
+              "completion_tokens": 119,
+              "total_tokens": 2866
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1905.65
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3745:battery",
+                "value": "8600 mAh (typ.)",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3745",
+              "3747"
+            ],
+            "selected_ids": [
+              "3745",
+              "3747"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1232,
+              "completion_tokens": 43,
+              "total_tokens": 1275
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1285.58
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "support_ids": [
+              3747,
+              3745
+            ],
+            "reuse_ids": [],
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              3747,
+              3745
+            ],
+            "available_evidence_ids": []
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "caa49e91-cb59-4a5d-bf1d-9b412023ee37",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 3,
+          "usage_reported_calls": 3,
+          "usage_complete": true,
+          "model_latency_ms": 5305.58,
+          "tokens": {
+            "prompt_tokens": 5197,
+            "completion_tokens": 312,
+            "total_tokens": 5509
+          },
+          "latency_ms": 5324.73
+        },
+        "status": "answered",
+        "answer": "화면·스피커·킥스탠드 조건에 맞는 모델은 Lenovo Tab Plus이며, 배터리 용량은 8,600 mAh(일반 용량)입니다.[3747][3745]",
+        "evidence": [
+          {
+            "id": 3747,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "section/3/구성 및 기능",
+            "text": "Helio G99는 Cortex-A76 두 개와 A55 여섯 개, Mali-G57 MC2를 사용한다. RAM 8 GB는 납땜형 LPDDR4X이며 128 GB 및 256 GB UFS 2.2 선택지가 있다. 11.5인치 90 Hz LCD의 화면비는 15:9이다. 스피커는 트위터 네 개와 저음 유닛 네 개로 구성되어 총 26 W 오디오 출력을 제공하며 Bluetooth 스피커 모드를 지원한다. 킥스탠드는 최대 175도까지 조절된다. 본체 기본 두께 7.77 mm, 돌출부 13.58 mm, 스탠드 포함 약 650 g이다. IP52 등급과 USB-C 45 W 충전, 3.5 mm 단자, 별매 Tab Pen Plus를 지원한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          },
+          {
+            "id": 3745,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "infobox",
+            "text": "Lenovo Tab Plus\n이름: Lenovo Tab Plus\n제조사: Lenovo\n프로세서: MediaTek Helio G99\n메모리 용량: 8 GB\n저장장치: 128 GB / 256 GB UFS 2.2, microSD 최대 1 TB\n그래픽: Arm Mali-G57 MC2\n운영체제: Android 14\n디스플레이: 11.5인치 IPS LCD\n해상도: 2000 × 1200\n화면 비율: 15:9\n밝기: 400 cd/m²\n주사율: 90 Hz\n터치·펜: 10점 멀티터치, Lenovo Tab Pen Plus (별매)\n연결: Wi-Fi 5, Bluetooth 5.2, USB-C 2.0, 3.5 mm 오디오\n배터리 용량: 8600 mAh (typ.)\n충전 전력: 45 W\n크기: 268.3 × 174.25 × 7.77 mm (W×D×H)\n무게: 650 g\n출시일: 2024년 6월 20일\n출시가격: 289.99 USD (US, 2024년 6월)",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          }
+        ]
+      }
+    },
+    {
+      "policy": "before",
+      "case": "missing-second-product",
+      "question": "MINISFORUM BD770i 슬롯에 TEAMGROUP T-CREATE EXPERT DDR5 램이 물리적으로 맞아? 양쪽 규격을 근거로 답해 줘.",
+      "http": 200,
+      "seconds": 4.993,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 3,
+          "remaining_ms": 55015.89,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 6740,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "fixture_initial_rows",
+            "ids": [
+              4315
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              4315
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "fixture_first_draft",
+            "condition": "missing_second_product",
+            "revision": 1738
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 766,
+              "completion_tokens": 118,
+              "total_tokens": 884
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1746.0
+          },
+          {
+            "supported": true,
+            "complete": false,
+            "issues": [
+              "BD770i가 DDR5 SO-DIMM을 사용한다는 주장은 인용 근거로 뒷받침됩니다.",
+              "TEAMGROUP T-CREATE EXPERT DDR5 램의 폼팩터 근거가 없어 양쪽 규격을 대조할 수 없고, 물리적으로 맞는지 답하지 못했습니다."
+            ],
+            "gap": "missing_evidence",
+            "target": "TEAMGROUP T-CREATE EXPERT DDR5 램",
+            "aspect": "폼팩터",
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              4315
+            ]
+          },
+          {
+            "action": "retrieve_product_details",
+            "reason": "missing_evidence",
+            "scope": "catalog_revision",
+            "revisions": [
+              1738
+            ],
+            "added_ids": [
+              4931,
+              4932,
+              4933,
+              4934,
+              4935,
+              4936,
+              4937,
+              4938
+            ],
+            "ids": [
+              4315,
+              4931,
+              4932,
+              4933,
+              4934,
+              4935,
+              4936,
+              4937,
+              4938
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 4684,
+              "completion_tokens": 169,
+              "total_tokens": 4853
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1816.61
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "4315:memory_type",
+                "value": "DDR5",
+                "unit": ""
+              },
+              {
+                "fact_id": "4931:memory_type",
+                "value": "DDR5",
+                "unit": ""
+              },
+              {
+                "fact_id": "4931:form_factor",
+                "value": "UDIMM",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "4315",
+              "4931"
+            ],
+            "selected_ids": [
+              "4315",
+              "4931"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 971,
+              "completion_tokens": 32,
+              "total_tokens": 1003
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1339.57
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              4315,
+              4931
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "39f8b594-42cc-4436-a196-d10e1f92051b",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 3,
+          "usage_reported_calls": 3,
+          "usage_complete": true,
+          "model_latency_ms": 4902.18,
+          "tokens": {
+            "prompt_tokens": 6421,
+            "completion_tokens": 319,
+            "total_tokens": 6740
+          },
+          "latency_ms": 4983.97
+        },
+        "status": "answered",
+        "answer": "아니요. 물리적으로 맞지 않습니다. BD770i의 메모리 슬롯은 SO-DIMM이고 [4315], TEAMGROUP T-CREATE EXPERT DDR5는 UDIMM입니다 [4931]. 둘 다 DDR5라는 점은 같지만 폼팩터가 달라 슬롯에 장착할 수 없습니다.",
+        "evidence": [
+          {
+            "id": 4315,
+            "title": "MINISFORUM BD770i",
+            "revision": 1568,
+            "locator": "infobox",
+            "text": "MINISFORUM BD770i\n이름: MINISFORUM BD770i\n제조사: MINISFORUM\n프로세서: AMD Ryzen 7 7745HX\n코어/스레드: 8 코어 / 16 스레드\n내장그래픽: AMD Radeon 610M\nDDR 버전: DDR5\n메모리 슬롯: 2 슬롯 (SO-DIMM)\n최대 메모리 용량: 64 GB\n사이즈: Mini-ITX\nM.2: 2 x M.2 2280 PCIe 5.0 / 1 x M.2 2230 Key E\nPCIe 슬롯: PCIe 5.0 x16\n쿨러: 전용 방열판, 120 mm 팬 별도\n출시일: 2023년 9월 30일",
+            "url": "https://sffwiki.org/index.php?oldid=1568"
+          },
+          {
+            "id": 4931,
+            "title": "TEAMGROUP T-CREATE EXPERT DDR5",
+            "revision": 1738,
+            "locator": "infobox",
+            "text": "TEAMGROUP T-CREATE EXPERT DDR5\n이름: TEAMGROUP T-CREATE EXPERT DDR5\n제조사: TEAMGROUP\n메모리 규격: DDR5\n폼팩터: UDIMM\n용량: 32 / 64 / 96 GB\n동작 클럭: 6000 / 6400 / 6800 MT/s\n오버클럭 지원: Intel XMP 3.0 / AMD EXPO\n방열판: 예\n출시일: 2023년 2월\n출시가격: 199.99 USD (US, 2023년 2월, DDR5-6000 2×16 GB, MSRP)",
+            "url": "https://sffwiki.org/index.php?oldid=1738"
+          }
+        ]
+      }
+    },
+    {
+      "policy": "candidate",
+      "case": "missing-second-product",
+      "question": "MINISFORUM BD770i 슬롯에 TEAMGROUP T-CREATE EXPERT DDR5 램이 물리적으로 맞아? 양쪽 규격을 근거로 답해 줘.",
+      "http": 200,
+      "seconds": 5.759,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 3,
+          "remaining_ms": 54248.67,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 7648,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "fixture_initial_rows",
+            "ids": [
+              4315
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              4315
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "fixture_first_draft",
+            "condition": "missing_second_product",
+            "revision": 1738
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 908,
+              "completion_tokens": 117,
+              "total_tokens": 1025
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1640.41
+          },
+          {
+            "supported": true,
+            "complete": false,
+            "issues": [
+              "BD770i의 DDR5 SO-DIMM 규격은 인용 근거로 뒷받침됩니다.",
+              "TEAMGROUP T-CREATE EXPERT DDR5 램의 물리적 폼팩터가 제시되지 않아 양쪽 규격을 대조할 수 없습니다."
+            ],
+            "gap": "missing_evidence",
+            "target": "TEAMGROUP T-CREATE EXPERT DDR5 램",
+            "aspect": "폼팩터",
+            "support_ids": [
+              4315
+            ],
+            "reuse_ids": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              4315
+            ],
+            "available_evidence_ids": []
+          },
+          {
+            "action": "retrieve_product_details",
+            "reason": "missing_evidence",
+            "scope": "catalog_revision",
+            "revisions": [
+              1738
+            ],
+            "added_ids": [
+              4931,
+              4932,
+              4933,
+              4934,
+              4935,
+              4936,
+              4937,
+              4938
+            ],
+            "ids": [
+              4315,
+              4931,
+              4932,
+              4933,
+              4934,
+              4935,
+              4936,
+              4937,
+              4938
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 4711,
+              "completion_tokens": 181,
+              "total_tokens": 4892
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2127.33
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "4315:memory_type",
+                "value": "DDR5",
+                "unit": ""
+              },
+              {
+                "fact_id": "4931:memory_type",
+                "value": "DDR5",
+                "unit": ""
+              },
+              {
+                "fact_id": "4931:form_factor",
+                "value": "UDIMM",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "4315",
+              "4931"
+            ],
+            "selected_ids": [
+              "4315",
+              "4931"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1688,
+              "completion_tokens": 43,
+              "total_tokens": 1731
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1320.8
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "support_ids": [
+              4315,
+              4931
+            ],
+            "reuse_ids": [],
+            "action": "verify_answer",
+            "attempt": 1,
+            "evidence_ids": [
+              4315,
+              4931
+            ],
+            "available_evidence_ids": [
+              4932,
+              4933,
+              4934,
+              4935
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "10484c95-e02e-46cc-9be9-9cba164aa92a",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 3,
+          "usage_reported_calls": 3,
+          "usage_complete": true,
+          "model_latency_ms": 5088.54,
+          "tokens": {
+            "prompt_tokens": 7307,
+            "completion_tokens": 341,
+            "total_tokens": 7648
+          },
+          "latency_ms": 5751.26
+        },
+        "status": "answered",
+        "answer": "아니요. 규격상 물리적으로 맞지 않습니다. MINISFORUM BD770i는 DDR5 SO-DIMM 슬롯을 사용하지만[4315], TEAMGROUP T-CREATE EXPERT DDR5는 DDR5 UDIMM입니다[4931]. DDR5라는 메모리 종류는 같아도 폼팩터가 다르므로 슬롯에 장착할 수 없습니다.",
+        "evidence": [
+          {
+            "id": 4315,
+            "title": "MINISFORUM BD770i",
+            "revision": 1568,
+            "locator": "infobox",
+            "text": "MINISFORUM BD770i\n이름: MINISFORUM BD770i\n제조사: MINISFORUM\n프로세서: AMD Ryzen 7 7745HX\n코어/스레드: 8 코어 / 16 스레드\n내장그래픽: AMD Radeon 610M\nDDR 버전: DDR5\n메모리 슬롯: 2 슬롯 (SO-DIMM)\n최대 메모리 용량: 64 GB\n사이즈: Mini-ITX\nM.2: 2 x M.2 2280 PCIe 5.0 / 1 x M.2 2230 Key E\nPCIe 슬롯: PCIe 5.0 x16\n쿨러: 전용 방열판, 120 mm 팬 별도\n출시일: 2023년 9월 30일",
+            "url": "https://sffwiki.org/index.php?oldid=1568"
+          },
+          {
+            "id": 4931,
+            "title": "TEAMGROUP T-CREATE EXPERT DDR5",
+            "revision": 1738,
+            "locator": "infobox",
+            "text": "TEAMGROUP T-CREATE EXPERT DDR5\n이름: TEAMGROUP T-CREATE EXPERT DDR5\n제조사: TEAMGROUP\n메모리 규격: DDR5\n폼팩터: UDIMM\n용량: 32 / 64 / 96 GB\n동작 클럭: 6000 / 6400 / 6800 MT/s\n오버클럭 지원: Intel XMP 3.0 / AMD EXPO\n방열판: 예\n출시일: 2023년 2월\n출시가격: 199.99 USD (US, 2023년 2월, DDR5-6000 2×16 GB, MSRP)",
+            "url": "https://sffwiki.org/index.php?oldid=1738"
+          }
+        ]
+      }
+    },
+    {
+      "policy": "before",
+      "case": "natural-description",
+      "question": "11.5인치 90 Hz와 통합 킥스탠드, 26 W 스피커 모드가 있는 안드로이드 태블릿의 모델명과 배터리 용량을 알려 줘.",
+      "http": 200,
+      "seconds": 5.657,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 3,
+          "remaining_ms": 54350.48,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 7366,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [],
+            "name_matches": [],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "model_call",
+            "stage": "rerank",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 3568,
+              "completion_tokens": 18,
+              "total_tokens": 3586
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 2780.39
+          },
+          {
+            "action": "rerank",
+            "candidate_ids": [
+              3746,
+              3747,
+              4776,
+              4779,
+              4258,
+              4027,
+              3661,
+              3714,
+              1357,
+              3745,
+              4030,
+              4804,
+              4058,
+              4770,
+              4501,
+              4503,
+              4004,
+              4791,
+              4815,
+              5055
+            ],
+            "ids": [
+              3747,
+              3745
+            ]
+          },
+          {
+            "action": "hybrid_search",
+            "mode": "lexical_rerank",
+            "lexical_ids": [
+              3746,
+              3747,
+              4776,
+              4779,
+              4258,
+              4027,
+              3661,
+              3714,
+              1357,
+              3745,
+              4030,
+              4804,
+              4058,
+              4770,
+              4501,
+              4503,
+              4004,
+              4791,
+              4815,
+              5055
+            ],
+            "dense_ids": [],
+            "ids": [
+              3747,
+              3745
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              3747,
+              3745
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2570,
+              "completion_tokens": 96,
+              "total_tokens": 2666
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1472.52
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3745:battery",
+                "value": "8600 mAh (typ.)",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "3745",
+              "3747"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3745",
+              "3747"
+            ],
+            "selected_ids": [
+              "3745",
+              "3747"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1082,
+              "completion_tokens": 32,
+              "total_tokens": 1114
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1329.38
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3747,
+              3745
+            ]
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "e39ac994-ba06-47ea-93ce-4c12f92da1fe",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 3,
+          "usage_reported_calls": 3,
+          "usage_complete": true,
+          "model_latency_ms": 5582.29,
+          "tokens": {
+            "prompt_tokens": 7220,
+            "completion_tokens": 146,
+            "total_tokens": 7366
+          },
+          "latency_ms": 5649.44
+        },
+        "status": "answered",
+        "answer": "모델명은 Lenovo Tab Plus이며, 배터리 용량은 8600 mAh(일반 용량)입니다. [3745][3747]",
+        "evidence": [
+          {
+            "id": 3747,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "section/3/구성 및 기능",
+            "text": "Helio G99는 Cortex-A76 두 개와 A55 여섯 개, Mali-G57 MC2를 사용한다. RAM 8 GB는 납땜형 LPDDR4X이며 128 GB 및 256 GB UFS 2.2 선택지가 있다. 11.5인치 90 Hz LCD의 화면비는 15:9이다. 스피커는 트위터 네 개와 저음 유닛 네 개로 구성되어 총 26 W 오디오 출력을 제공하며 Bluetooth 스피커 모드를 지원한다. 킥스탠드는 최대 175도까지 조절된다. 본체 기본 두께 7.77 mm, 돌출부 13.58 mm, 스탠드 포함 약 650 g이다. IP52 등급과 USB-C 45 W 충전, 3.5 mm 단자, 별매 Tab Pen Plus를 지원한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          },
+          {
+            "id": 3745,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "infobox",
+            "text": "Lenovo Tab Plus\n이름: Lenovo Tab Plus\n제조사: Lenovo\n프로세서: MediaTek Helio G99\n메모리 용량: 8 GB\n저장장치: 128 GB / 256 GB UFS 2.2, microSD 최대 1 TB\n그래픽: Arm Mali-G57 MC2\n운영체제: Android 14\n디스플레이: 11.5인치 IPS LCD\n해상도: 2000 × 1200\n화면 비율: 15:9\n밝기: 400 cd/m²\n주사율: 90 Hz\n터치·펜: 10점 멀티터치, Lenovo Tab Pen Plus (별매)\n연결: Wi-Fi 5, Bluetooth 5.2, USB-C 2.0, 3.5 mm 오디오\n배터리 용량: 8600 mAh (typ.)\n충전 전력: 45 W\n크기: 268.3 × 174.25 × 7.77 mm (W×D×H)\n무게: 650 g\n출시일: 2024년 6월 20일\n출시가격: 289.99 USD (US, 2024년 6월)",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          }
+        ]
+      }
+    },
+    {
+      "policy": "candidate",
+      "case": "natural-description",
+      "question": "11.5인치 90 Hz와 통합 킥스탠드, 26 W 스피커 모드가 있는 안드로이드 태블릿의 모델명과 배터리 용량을 알려 줘.",
+      "http": 200,
+      "seconds": 5.561,
+      "response": {
+        "limits": {
+          "timeout_seconds": 60.0,
+          "max_provider_calls": 6,
+          "reserved_provider_calls": 3,
+          "remaining_ms": 54444.94,
+          "unknown_usage_calls": 0,
+          "reported_chat_tokens": 7557,
+          "reported_embedding_tokens": 0
+        },
+        "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+        "trace": [
+          {
+            "action": "resolve_products",
+            "revisions": [],
+            "name_matches": [],
+            "sku_ids": [],
+            "ambiguous_mentions": []
+          },
+          {
+            "action": "model_call",
+            "stage": "rerank",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 3568,
+              "completion_tokens": 18,
+              "total_tokens": 3586
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 3097.45
+          },
+          {
+            "action": "rerank",
+            "candidate_ids": [
+              3746,
+              3747,
+              4776,
+              4779,
+              4258,
+              4027,
+              3661,
+              3714,
+              1357,
+              3745,
+              4030,
+              4804,
+              4058,
+              4770,
+              4501,
+              4503,
+              4004,
+              4791,
+              4815,
+              5055
+            ],
+            "ids": [
+              3747,
+              3745
+            ]
+          },
+          {
+            "action": "hybrid_search",
+            "mode": "lexical_rerank",
+            "lexical_ids": [
+              3746,
+              3747,
+              4776,
+              4779,
+              4258,
+              4027,
+              3661,
+              3714,
+              1357,
+              3745,
+              4030,
+              4804,
+              4058,
+              4770,
+              4501,
+              4503,
+              4004,
+              4791,
+              4815,
+              5055
+            ],
+            "dense_ids": [],
+            "ids": [
+              3747,
+              3745
+            ]
+          },
+          {
+            "action": "search",
+            "ids": [
+              3747,
+              3745
+            ],
+            "previous_question_used": false
+          },
+          {
+            "action": "model_call",
+            "stage": "generation",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 2608,
+              "completion_tokens": 96,
+              "total_tokens": 2704
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1258.52
+          },
+          {
+            "action": "select_answer_mode",
+            "mode": "explanation"
+          },
+          {
+            "action": "validate_field_claims",
+            "valid": true,
+            "claims": [
+              {
+                "fact_id": "3745:battery",
+                "value": "8600 mAh (typ.)",
+                "unit": ""
+              }
+            ]
+          },
+          {
+            "action": "attach_citations",
+            "ids": [
+              "3745",
+              "3747"
+            ]
+          },
+          {
+            "action": "validate_citations",
+            "valid": true,
+            "cited_ids": [
+              "3745",
+              "3747"
+            ],
+            "selected_ids": [
+              "3745",
+              "3747"
+            ]
+          },
+          {
+            "action": "model_call",
+            "stage": "review",
+            "model": "gpt-6-luna",
+            "usage_reported": true,
+            "http_status": 200,
+            "served_model": "gpt-6-luna",
+            "tokens": {
+              "prompt_tokens": 1224,
+              "completion_tokens": 43,
+              "total_tokens": 1267
+            },
+            "finish_reason": "stop",
+            "refused": false,
+            "latency_ms": 1121.3
+          },
+          {
+            "supported": true,
+            "complete": true,
+            "issues": [],
+            "gap": "none",
+            "target": "",
+            "aspect": "",
+            "support_ids": [
+              3745,
+              3747
+            ],
+            "reuse_ids": [],
+            "action": "verify_answer",
+            "attempt": 0,
+            "evidence_ids": [
+              3747,
+              3745
+            ],
+            "available_evidence_ids": []
+          }
+        ],
+        "generation": "grounded_answer",
+        "request_id": "cfede85e-55d6-4863-87c3-ebfa247f2bbe",
+        "metrics": {
+          "embedding_calls": 0,
+          "embedding_usage_complete": true,
+          "embedding_tokens": 0,
+          "model_calls": 3,
+          "usage_reported_calls": 3,
+          "usage_complete": true,
+          "model_latency_ms": 5477.27,
+          "tokens": {
+            "prompt_tokens": 7400,
+            "completion_tokens": 157,
+            "total_tokens": 7557
+          },
+          "latency_ms": 5554.98
+        },
+        "status": "answered",
+        "answer": "모델명은 Lenovo Tab Plus이며, 배터리 용량은 8600 mAh(일반 용량)입니다. [3745][3747]",
+        "evidence": [
+          {
+            "id": 3747,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "section/3/구성 및 기능",
+            "text": "Helio G99는 Cortex-A76 두 개와 A55 여섯 개, Mali-G57 MC2를 사용한다. RAM 8 GB는 납땜형 LPDDR4X이며 128 GB 및 256 GB UFS 2.2 선택지가 있다. 11.5인치 90 Hz LCD의 화면비는 15:9이다. 스피커는 트위터 네 개와 저음 유닛 네 개로 구성되어 총 26 W 오디오 출력을 제공하며 Bluetooth 스피커 모드를 지원한다. 킥스탠드는 최대 175도까지 조절된다. 본체 기본 두께 7.77 mm, 돌출부 13.58 mm, 스탠드 포함 약 650 g이다. IP52 등급과 USB-C 45 W 충전, 3.5 mm 단자, 별매 Tab Pen Plus를 지원한다.",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          },
+          {
+            "id": 3745,
+            "title": "Lenovo Tab Plus",
+            "revision": 1447,
+            "locator": "infobox",
+            "text": "Lenovo Tab Plus\n이름: Lenovo Tab Plus\n제조사: Lenovo\n프로세서: MediaTek Helio G99\n메모리 용량: 8 GB\n저장장치: 128 GB / 256 GB UFS 2.2, microSD 최대 1 TB\n그래픽: Arm Mali-G57 MC2\n운영체제: Android 14\n디스플레이: 11.5인치 IPS LCD\n해상도: 2000 × 1200\n화면 비율: 15:9\n밝기: 400 cd/m²\n주사율: 90 Hz\n터치·펜: 10점 멀티터치, Lenovo Tab Pen Plus (별매)\n연결: Wi-Fi 5, Bluetooth 5.2, USB-C 2.0, 3.5 mm 오디오\n배터리 용량: 8600 mAh (typ.)\n충전 전력: 45 W\n크기: 268.3 × 174.25 × 7.77 mm (W×D×H)\n무게: 650 g\n출시일: 2024년 6월 20일\n출시가격: 289.99 USD (US, 2024년 6월)",
+            "url": "https://sffwiki.org/index.php?oldid=1447"
+          }
+        ]
+      }
+    }
+  ]
+}

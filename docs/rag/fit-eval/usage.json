@@ -1,0 +1,26 @@
+{
+  "day": {
+    "utc": "2026-12-03",
+    "reset_after_seconds": 65719,
+    "reserved_calls": 40,
+    "accounted_tokens": 85537,
+    "reported_tokens": 85537,
+    "unknown_calls": 0,
+    "unsettled_calls": 0,
+    "estimate_overruns": 0
+  },
+  "month": {
+    "utc": "2026-12",
+    "reset_after_seconds": 2484919,
+    "reserved_calls": 40,
+    "accounted_tokens": 85537,
+    "reported_tokens": 85537,
+    "unknown_calls": 0,
+    "unsettled_calls": 0,
+    "estimate_overruns": 0
+  },
+  "limits": {
+    "daily_calls": 70,
+    "monthly_tokens": 250000
+  }
+}

@@ -1,0 +1,707 @@
+[
+  {
+    "id": 1,
+    "category": "case_cooler_height",
+    "group": "chopin",
+    "input_kind": "named_cooler",
+    "actual_input": "Be quiet! Pure Rock LP",
+    "cooler_evidence": 2101,
+    "family_title_fragments": [
+      "InWin Chopin",
+      "Pure Rock LP"
+    ],
+    "target_revisions": [
+      999,
+      1027
+    ],
+    "support_groups": [
+      [
+        1984
+      ],
+      [
+        2101
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "InWin Chopin MAX",
+        "case_evidence": 1984,
+        "limit_mm": "54",
+        "actual_mm": "45",
+        "margin_mm": "9",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 2,
+    "category": "case_cooler_height",
+    "group": "chopin",
+    "input_kind": "named_cooler",
+    "actual_input": "ID-COOLING IS-50X V3",
+    "cooler_evidence": 2181,
+    "family_title_fragments": [
+      "IS-50X",
+      "InWin Chopin"
+    ],
+    "target_revisions": [
+      999,
+      1041
+    ],
+    "support_groups": [
+      [
+        1984
+      ],
+      [
+        2181
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "InWin Chopin MAX",
+        "case_evidence": 1984,
+        "limit_mm": "54",
+        "actual_mm": "56",
+        "margin_mm": "-2",
+        "fits_height": false
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 3,
+    "category": "case_cooler_height",
+    "group": "chopin",
+    "input_kind": "user_measurement",
+    "actual_input": "5.4 cm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "InWin Chopin"
+    ],
+    "target_revisions": [
+      999
+    ],
+    "support_groups": [
+      [
+        1984
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "InWin Chopin MAX",
+        "case_evidence": 1984,
+        "limit_mm": "54",
+        "actual_mm": "54.0",
+        "margin_mm": "0.0",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 4,
+    "category": "case_cooler_height",
+    "group": "chopin",
+    "input_kind": "user_measurement",
+    "actual_input": "46 mm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "InWin Chopin"
+    ],
+    "target_revisions": [
+      999,
+      1004
+    ],
+    "support_groups": [
+      [
+        2001
+      ],
+      [
+        1984
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "InWin Chopin Pro",
+        "case_evidence": 2001,
+        "limit_mm": "43",
+        "actual_mm": "46",
+        "margin_mm": "-3",
+        "fits_height": false
+      },
+      {
+        "case_title": "InWin Chopin MAX",
+        "case_evidence": 1984,
+        "limit_mm": "54",
+        "actual_mm": "46",
+        "margin_mm": "8",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 5,
+    "category": "case_cooler_height",
+    "group": "mood",
+    "input_kind": "named_cooler",
+    "actual_input": "ID-COOLING IS-50X V3",
+    "cooler_evidence": 2181,
+    "family_title_fragments": [
+      "Fractal Design Mood",
+      "IS-50X"
+    ],
+    "target_revisions": [
+      926,
+      1041
+    ],
+    "support_groups": [
+      [
+        1621
+      ],
+      [
+        2181
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Fractal Design Mood",
+        "case_evidence": 1621,
+        "limit_mm": "114",
+        "actual_mm": "56",
+        "margin_mm": "58",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 6,
+    "category": "case_cooler_height",
+    "group": "mood",
+    "input_kind": "named_cooler",
+    "actual_input": "Be quiet! Dark Rock TF 2",
+    "cooler_evidence": 2506,
+    "family_title_fragments": [
+      "Dark Rock TF",
+      "Fractal Design Mood"
+    ],
+    "target_revisions": [
+      926,
+      1107
+    ],
+    "support_groups": [
+      [
+        1621
+      ],
+      [
+        2506
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Fractal Design Mood",
+        "case_evidence": 1621,
+        "limit_mm": "114",
+        "actual_mm": "134",
+        "margin_mm": "-20",
+        "fits_height": false
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 7,
+    "category": "case_cooler_height",
+    "group": "mood",
+    "input_kind": "user_measurement",
+    "actual_input": "11.4 cm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "Fractal Design Mood"
+    ],
+    "target_revisions": [
+      926
+    ],
+    "support_groups": [
+      [
+        1621
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Fractal Design Mood",
+        "case_evidence": 1621,
+        "limit_mm": "114",
+        "actual_mm": "114.0",
+        "margin_mm": "0.0",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 8,
+    "category": "case_cooler_height",
+    "group": "mood",
+    "input_kind": "user_measurement",
+    "actual_input": "115 mm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "Fractal Design Mood"
+    ],
+    "target_revisions": [
+      926
+    ],
+    "support_groups": [
+      [
+        1621
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Fractal Design Mood",
+        "case_evidence": 1621,
+        "limit_mm": "114",
+        "actual_mm": "115",
+        "margin_mm": "-1",
+        "fits_height": false
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 9,
+    "category": "case_cooler_height",
+    "group": "q300l",
+    "input_kind": "named_cooler",
+    "actual_input": "ARCTIC Freezer 34 eSports DUO",
+    "cooler_evidence": 3356,
+    "family_title_fragments": [
+      "Freezer 34",
+      "Q300L"
+    ],
+    "target_revisions": [
+      1352,
+      1684
+    ],
+    "support_groups": [
+      [
+        4762
+      ],
+      [
+        3356
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Cooler Master Q300L V2",
+        "case_evidence": 4762,
+        "limit_mm": "159",
+        "actual_mm": "157",
+        "margin_mm": "2",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 10,
+    "category": "case_cooler_height",
+    "group": "q300l",
+    "input_kind": "named_cooler",
+    "actual_input": "DeepCool AK620",
+    "cooler_evidence": 3149,
+    "family_title_fragments": [
+      "DeepCool AK620",
+      "Q300L"
+    ],
+    "target_revisions": [
+      1283,
+      1684
+    ],
+    "support_groups": [
+      [
+        4762
+      ],
+      [
+        3149
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Cooler Master Q300L V2",
+        "case_evidence": 4762,
+        "limit_mm": "159",
+        "actual_mm": "160",
+        "margin_mm": "-1",
+        "fits_height": false
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 11,
+    "category": "case_cooler_height",
+    "group": "q300l",
+    "input_kind": "user_measurement",
+    "actual_input": "15.9 cm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "Q300L"
+    ],
+    "target_revisions": [
+      1684
+    ],
+    "support_groups": [
+      [
+        4762
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Cooler Master Q300L V2",
+        "case_evidence": 4762,
+        "limit_mm": "159",
+        "actual_mm": "159.0",
+        "margin_mm": "0.0",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 12,
+    "category": "case_cooler_height",
+    "group": "q300l",
+    "input_kind": "user_measurement",
+    "actual_input": "158 mm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "Q300L"
+    ],
+    "target_revisions": [
+      1684
+    ],
+    "support_groups": [
+      [
+        4762
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Cooler Master Q300L V2",
+        "case_evidence": 4762,
+        "limit_mm": "159",
+        "actual_mm": "158",
+        "margin_mm": "1",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 13,
+    "category": "case_cooler_height",
+    "group": "a1",
+    "input_kind": "named_cooler",
+    "actual_input": "DeepCool AK620",
+    "cooler_evidence": 3149,
+    "family_title_fragments": [
+      "DeepCool AK620",
+      "InWin A1"
+    ],
+    "target_revisions": [
+      998,
+      1283
+    ],
+    "support_groups": [
+      [
+        1979
+      ],
+      [
+        3149
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "InWin A1 Prime",
+        "case_evidence": 1979,
+        "limit_mm": "160",
+        "actual_mm": "160",
+        "margin_mm": "0",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 14,
+    "category": "case_cooler_height",
+    "group": "a1",
+    "input_kind": "named_cooler",
+    "actual_input": "DeepCool AK620 DIGITAL",
+    "cooler_evidence": 3383,
+    "family_title_fragments": [
+      "DeepCool AK620",
+      "InWin A1"
+    ],
+    "target_revisions": [
+      998,
+      1361
+    ],
+    "support_groups": [
+      [
+        1979
+      ],
+      [
+        3383
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "InWin A1 Prime",
+        "case_evidence": 1979,
+        "limit_mm": "160",
+        "actual_mm": "162",
+        "margin_mm": "-2",
+        "fits_height": false
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 15,
+    "category": "case_cooler_height",
+    "group": "a1",
+    "input_kind": "user_measurement",
+    "actual_input": "16.1 cm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "InWin A1"
+    ],
+    "target_revisions": [
+      998
+    ],
+    "support_groups": [
+      [
+        1979
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "InWin A1 Prime",
+        "case_evidence": 1979,
+        "limit_mm": "160",
+        "actual_mm": "161.0",
+        "margin_mm": "-1.0",
+        "fits_height": false
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 16,
+    "category": "case_cooler_height",
+    "group": "a1",
+    "input_kind": "user_measurement",
+    "actual_input": "159 mm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "InWin A1"
+    ],
+    "target_revisions": [
+      1068
+    ],
+    "support_groups": [
+      [
+        2293
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "InWin A1 Plus",
+        "case_evidence": 2293,
+        "limit_mm": "160",
+        "actual_mm": "159",
+        "margin_mm": "1",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 17,
+    "category": "case_cooler_height",
+    "group": "epoch",
+    "input_kind": "user_measurement",
+    "actual_input": "170 mm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "Fractal Design Epoch"
+    ],
+    "target_revisions": [
+      1861,
+      1862
+    ],
+    "support_groups": [
+      [
+        5510
+      ],
+      [
+        5513
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Fractal Design Epoch",
+        "case_evidence": 5510,
+        "limit_mm": "170",
+        "actual_mm": "170",
+        "margin_mm": "0",
+        "fits_height": true
+      },
+      {
+        "case_title": "Fractal Design Epoch XL",
+        "case_evidence": 5513,
+        "limit_mm": "176",
+        "actual_mm": "170",
+        "margin_mm": "6",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 18,
+    "category": "case_cooler_height",
+    "group": "epoch",
+    "input_kind": "user_measurement",
+    "actual_input": "17.1 cm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "Fractal Design Epoch"
+    ],
+    "target_revisions": [
+      1861,
+      1862
+    ],
+    "support_groups": [
+      [
+        5513
+      ],
+      [
+        5510
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Fractal Design Epoch XL",
+        "case_evidence": 5513,
+        "limit_mm": "176",
+        "actual_mm": "171.0",
+        "margin_mm": "5.0",
+        "fits_height": true
+      },
+      {
+        "case_title": "Fractal Design Epoch",
+        "case_evidence": 5510,
+        "limit_mm": "170",
+        "actual_mm": "171.0",
+        "margin_mm": "-1.0",
+        "fits_height": false
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 19,
+    "category": "case_cooler_height",
+    "group": "epoch",
+    "input_kind": "user_measurement",
+    "actual_input": "17.61 cm",
+    "cooler_evidence": null,
+    "family_title_fragments": [
+      "Fractal Design Epoch"
+    ],
+    "target_revisions": [
+      1861,
+      1862
+    ],
+    "support_groups": [
+      [
+        5510
+      ],
+      [
+        5513
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Fractal Design Epoch",
+        "case_evidence": 5510,
+        "limit_mm": "170",
+        "actual_mm": "176.10",
+        "margin_mm": "-6.10",
+        "fits_height": false
+      },
+      {
+        "case_title": "Fractal Design Epoch XL",
+        "case_evidence": 5513,
+        "limit_mm": "176",
+        "actual_mm": "176.10",
+        "margin_mm": "-0.10",
+        "fits_height": false
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  },
+  {
+    "id": 20,
+    "category": "case_cooler_height",
+    "group": "epoch",
+    "input_kind": "named_cooler",
+    "actual_input": "Be quiet! Dark Rock Pro 5",
+    "cooler_evidence": 3134,
+    "family_title_fragments": [
+      "Dark Rock Pro",
+      "Fractal Design Epoch"
+    ],
+    "target_revisions": [
+      1278,
+      1861,
+      1862
+    ],
+    "support_groups": [
+      [
+        5510
+      ],
+      [
+        5513
+      ],
+      [
+        3134
+      ]
+    ],
+    "checks": [
+      {
+        "case_title": "Fractal Design Epoch",
+        "case_evidence": 5510,
+        "limit_mm": "170",
+        "actual_mm": "168",
+        "margin_mm": "2",
+        "fits_height": true
+      },
+      {
+        "case_title": "Fractal Design Epoch XL",
+        "case_evidence": 5513,
+        "limit_mm": "176",
+        "actual_mm": "168",
+        "margin_mm": "8",
+        "fits_height": true
+      }
+    ],
+    "criteria": "높이 축만 평가. 각 케이스의 한도, 실제 높이, 부호가 맞는 차이와 장착 판정을 확인."
+  }
+]

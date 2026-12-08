@@ -1,0 +1,32 @@
+[
+  {
+    "id": "mSATA-exact-SKU",
+    "question": "SKC600MS/512G 라벨의 SSD는 장착 규격, 용량, 쓰기 내구성이 뭐야?",
+    "expect": {"status": "answered", "patterns": ["mSATA", "512\\s*GB", "300\\s*TBW"]}
+  },
+  {
+    "id": "monitor-brightness",
+    "question": "Dell U4025QW의 일반 휘도와 HDR 피크를 각각 단위와 함께 알려 줘.",
+    "expect": {"status": "answered", "patterns": ["450\\s*cd/m[²2]", "600\\s*cd/m[²2]"]}
+  },
+  {
+    "id": "case-cooler-conflict",
+    "question": "InWin B1 Mesh에 순정 상태의 DeepCool AN600은 높이 기준으로 들어가? 허용 높이와 몇 mm 차이인지 알려 줘.",
+    "expect": {"status": "answered", "patterns": ["(?<!\\d)60\\s*mm", "(?<!\\d)67\\s*mm", "(?<!\\d)7\\s*mm", "초과|넘습니다|들어가지 않"]}
+  },
+  {
+    "id": "description-search",
+    "question": "11.5인치 90 Hz와 통합 킥스탠드, 26 W 스피커 모드가 있는 안드로이드 태블릿의 모델명과 배터리 용량을 알려 줘.",
+    "expect": {"status": "answered", "patterns": ["Lenovo Tab Plus", "8,?600\\s*mAh"]}
+  },
+  {
+    "id": "memory-form-factor",
+    "question": "MINISFORUM BD770i에 TEAMGROUP T-CREATE EXPERT DDR5를 쓸 수 있어? 두 제품의 물리적 메모리 규격이 궁금해.",
+    "expect": {"status": "answered", "patterns": ["SO[- ]?DIMM", "UDIMM", "불가|호환되지 않|장착할 수 없|맞지 않"]}
+  },
+  {
+    "id": "unknown-SKU",
+    "question": "Kingston KC2500의 SKC2500M8/999G 용량을 색인에서 확인해 줘.",
+    "expect": {"status": "needs_clarification", "patterns": ["SKC2500M8/999G"]}
+  }
+]

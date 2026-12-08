@@ -1,0 +1,365 @@
+[
+  {
+    "set": "holdout",
+    "id": 1,
+    "input": {
+      "question": "T30-120(Phanteks) 한 장을 옆에서 봤을 때 프레임이 차지하는 폭이 얼마지? 나사 머리는 빼고 mm로."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.04
+  },
+  {
+    "set": "holdout",
+    "id": 2,
+    "input": {
+      "question": "라벨에 KF556C40BBAK2-32만 보여. 이게 어느 램이고, 박스 안 모듈 개수랑 낱개 용량은 어떻게 돼?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.04
+  },
+  {
+    "set": "holdout",
+    "id": 3,
+    "input": {
+      "question": "팬 세 개만 골라 봤어. NF-A12x25 PWM, Phanteks T30-120, ARCTIC P12 Slim PWM PST 중 120각에 옆 공간 25밀리인 자리에 쓸 수 있는 것만 추려 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.04
+  },
+  {
+    "set": "holdout",
+    "id": 4,
+    "input": {
+      "question": "Crucial P3 Plus하고 T700 중에서 2테라짜리만 볼게. 순차로 쓸 때 더 빠른 쪽부터 이 둘의 수치를 적어 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 5,
+    "input": {
+      "question": "메실리셔스(SSUPD Meshlicious) 조립 중이야. GPU는 끝에서 끝까지 334밀리, 공랭은 70밀리야. GPU 배플을 빼고 트레이 위치를 바꾸면 둘 다 살릴 수 있나? 어느 쪽이 걸려?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 6,
+    "input": {
+      "question": "그럼 그래픽은 남겨 두고 방열판 쪽만 새로 사면? 트레이 위치랑 새 공랭의 높이 상한을 짚어 줘.",
+      "previous_question": "메실리셔스(SSUPD Meshlicious) 조립 중이야. GPU는 끝에서 끝까지 334밀리, 공랭은 70밀리야. GPU 배플을 빼고 트레이 위치를 바꾸면 둘 다 살릴 수 있나? 어느 쪽이 걸려?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 7,
+    "input": {
+      "question": "7800X3D에 NH-L9i-17xx를 얹어서 Meshlicious의 4슬롯 설정에 넣으려 해. 쿨러가 낮으니까 그대로 조립해도 될까? 장착 규격과 높이를 따로 봐 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 8,
+    "input": {
+      "question": "팬이랑 라디에이터 합산 공간이 5.5 cm야. 팬을 Phanteks T30-120 한 장으로 정했으면 라디 본체에 남는 두께를 mm로 계산해 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 9,
+    "input": {
+      "question": "길이 320짜리 글카 기준으로 A4-H2O랑 Meshlicious 중 어디가 덜 빡빡해? 메실리셔스는 배플 뺀 상태고, 트레이 두 위치 모두 몇 mm 남는지 궁금해."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 10,
+    "input": {
+      "question": "A4-H2O가 세 슬롯까지라는 말만 듣고 61밀리 두께 카드를 주문해도 돼? 문서로 결정 가능한지랑 부족한 치수를 말해 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 11,
+    "input": {
+      "question": "ARCTIC P12 Slim PWM PST 한 장을 옆에서 봤을 때 프레임이 차지하는 폭이 얼마지? 나사 머리는 빼고 mm로."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 12,
+    "input": {
+      "question": "라벨에 KF556C40BBK2-64만 보여. 이게 어느 램이고, 박스 안 모듈 개수랑 낱개 용량은 어떻게 돼?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 13,
+    "input": {
+      "question": "팬 세 개만 골라 봤어. ARCTIC P14 PWM PST, P14 Slim PWM PST, P12 Slim PWM PST 중 140각에 옆 공간 16밀리인 자리에 쓸 수 있는 것만 추려 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 14,
+    "input": {
+      "question": "Crucial P3 Plus하고 T700 중에서 1테라짜리만 볼게. 순차로 쓸 때 더 빠른 쪽부터 이 둘의 수치를 적어 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 15,
+    "input": {
+      "question": "Cooler Master NR200 첫 모델이야. GPU는 가로로 꽂고 길이는 329밀리, 공랭은 154밀리야. 길이랑 높이만 보면 둘 다 살릴 수 있나? 각각 얼마나 남아?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 16,
+    "input": {
+      "question": "그럼 그래픽은 지금 방향 그대로 남겨 두고 방열판 쪽만 새로 사면? 그 배치에서 새 공랭을 몇 mm까지 높일 수 있어?",
+      "previous_question": "Cooler Master NR200 첫 모델이야. GPU는 가로로 꽂고 길이는 329밀리, 공랭은 154밀리야. 길이랑 높이만 보면 둘 다 살릴 수 있나? 각각 얼마나 남아?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 17,
+    "input": {
+      "question": "Ryzen 5 5600에 NH-L9a-AM4를 얹어서 SSUPD Meshroom D에 넣으려 해. 측면 팬 브래킷을 붙인 상태야. 장착 규격과 쿨러 높이 두 조건이 맞을까?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 18,
+    "input": {
+      "question": "팬이랑 라디에이터 합산 공간이 4.2 cm야. 팬을 ARCTIC P12 Slim PWM PST 한 장으로 정했으면 라디 본체에 남는 두께를 mm로 계산해 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 19,
+    "input": {
+      "question": "길이 323짜리 글카 기준으로 Cooler Master NR200이랑 SSUPD Meshroom D 중 어디가 덜 빡빡해? NR200은 가로 장착, Meshroom D는 기본 3슬롯이고 각각 몇 mm 남는지 궁금해."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "holdout",
+    "id": 20,
+    "input": {
+      "question": "Meshroom D 기본 세 슬롯에 두께 65밀리 카드를 넣어도 돼? 3.4슬롯으로 옮겼을 때까지 두께 하나만 놓고 비교해 줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 1,
+    "input": {
+      "question": "내 팬에 `Phanteks T30-120`이라고 적혀 있어. 두께가 몇 mm야?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 2,
+    "input": {
+      "question": "중고 램 사진에 `KF556C40BBAK2-32`라고 적혀 있어. 어떤 제품이고, 32GB 한 장이야 아니면 두 장 합쳐서 32GB야?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 3,
+    "input": {
+      "question": "판매 글에는 ‘G.Skill Z5i’, 위키에는 ‘G.Skill Z5i Mini-ITX’라고 나오는데 같은 케이스야?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 4,
+    "input": {
+      "question": "중고로 `LIAN LI A4-H2O`를 사려고 해. 버전별로 뭐가 다르고, 판매자에게 무엇을 확인하면 내 버전을 구별할 수 있어?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 5,
+    "input": {
+      "question": "15L 이하 케이스 중 320 mm 그래픽카드와 SFX-L 파워를 동시에 쓸 수 있는 모델을 작은 순서로 보여줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 6,
+    "input": {
+      "question": "그래픽카드가 두꺼워지면 CPU 쿨러 자리가 줄어드는 케이스가 있어? 실제 모델 하나로 어떻게 달라지는지 설명해줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 7,
+    "input": {
+      "question": "케이스 팬 자리가 가로·세로 120 mm이고 두께는 25 mm까지야. 위키에 있는 팬 중 들어가는 모델을 찾아줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 8,
+    "input": {
+      "question": "2TB SSD를 찾고 있어. 같은 제품이라도 용량에 따라 쓰기 속도가 다르면 2TB 버전의 값으로만 비교해줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 9,
+    "input": {
+      "question": "Meshlicious에 길이 334 mm 그래픽카드와 높이 70 mm CPU 쿨러를 같이 넣을 수 있어? 배플은 쓰지 않을 거야."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 10,
+    "input": {
+      "question": "9번 조합에서 그래픽카드는 그대로 두고 쿨러만 바꾼다면, 몇 mm 이하를 사야 하고 케이스는 몇 슬롯 모드로 설정해야 해?",
+      "previous_question": "Meshlicious에 길이 334 mm 그래픽카드와 높이 70 mm CPU 쿨러를 같이 넣을 수 있어? 배플은 쓰지 않을 거야."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 11,
+    "input": {
+      "question": "Meshlicious에 Noctua NH-L9i-17xx를 달면 3슬롯 모드와 4슬롯 모드에서 각각 높이가 얼마나 남아?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 12,
+    "input": {
+      "question": "RTX A4000 D6 16GB를 Meshlicious에 옮기려고 해. 길이·높이·두께 중 위키 사양으로 확인되는 항목과 직접 재봐야 하는 항목은 뭐야?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 13,
+    "input": {
+      "question": "Ryzen 7 7800X3D에 NH-L9i-17xx를 달고 Meshlicious에 넣으려고 해. CPU 소켓과 케이스 공간을 모두 고려하면 이 조합을 쓸 수 있어?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 14,
+    "input": {
+      "question": "Ryzen 5 7600에서 Ryzen 7 7800X3D로 바꾸려는데, 두 CPU의 소켓과 TDP는 어떻게 달라? 지금 메인보드와 쿨러를 계속 쓰려면 어떤 정보가 더 필요해?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 15,
+    "input": {
+      "question": "Meshlicious와 A4-H2O 중 내 320 mm 그래픽카드에 길이 여유가 더 큰 케이스는 어느 쪽이야? 장착 모드에 따라 결과가 바뀌면 같이 알려줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 16,
+    "input": {
+      "question": "지금 쓰는 25 mm 두께 팬을 Phanteks T30-120으로 바꾸고 싶어. 라디에이터와 팬을 합쳐 55 mm까지 들어가는 케이스라면 라디에이터 두께는 최대 얼마여야 해?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 17,
+    "input": {
+      "question": "내 그래픽카드가 ‘RTX 4070’이라는 것만 알아. Meshlicious에 들어가는지 확인하려면 카드의 어느 표기나 치수를 알려줘야 해?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 18,
+    "input": {
+      "question": "Meshlicious의 GPU 길이 제한이 어떤 글에는 332 mm, 다른 글에는 336 mm라고 나와. 같은 장착 조건을 말하는 거야? 내 조립에 적용할 값과 근거를 보여줘."
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 19,
+    "input": {
+      "question": "판매자가 “A4-H2O는 3슬롯 그래픽카드까지 된다”고 했어. 내 카드는 두께가 61 mm인데, 슬롯 수만으로 판단할 수 있어? 위키에 근거가 부족하면 제조사 매뉴얼에서 무엇을 확인해야 해?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  },
+  {
+    "set": "original",
+    "id": 20,
+    "input": {
+      "question": "Phanteks T30-120을 달면 책상에 앉은 내 위치에서 몇 dBA가 나올까? 위키에 나온 소음 수치로 어디까지 알 수 있어?"
+    },
+    "error": "HTTP Error 503: Service Unavailable",
+    "duration_s": 0.0
+  }
+]

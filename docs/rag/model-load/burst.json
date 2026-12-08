@@ -1,0 +1,421 @@
+{
+  "health": {
+    "status": "ready",
+    "source_mode": "frozen_snapshot",
+    "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427"
+  },
+  "config": {
+    "requests": 8,
+    "workers": 8,
+    "spacing_seconds": 0.0
+  },
+  "elapsed_seconds": 2.926,
+  "http_counts": {
+    "200": 4,
+    "429": 4
+  },
+  "latency_ms": {
+    "200": {
+      "p50": 2486.79,
+      "p95": 2924.56,
+      "p99": 2924.56
+    },
+    "429": {
+      "p50": 17.23,
+      "p95": 50.93,
+      "p99": 50.93
+    }
+  },
+  "scheduled_latency_ms": {
+    "p50": 52.06,
+    "p95": 2926.02,
+    "p99": 2926.02
+  },
+  "answer_counts": {
+    "answered": 4
+  },
+  "expected_answers": 4,
+  "successful_answer_count": 4,
+  "error_codes": {
+    "query_capacity_exceeded": 4
+  },
+  "observed_errors": {},
+  "successful_request_model_calls": 8,
+  "successful_request_chat_tokens": 21660,
+  "metrics_before": {
+    "schema_version": 1,
+    "uptime_seconds": 12.67,
+    "bucket_upper_bounds_ms": [
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000,
+      32000,
+      60000
+    ],
+    "http": {
+      "query/200": {
+        "counts": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          8,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "sum_ms": 39102.38
+      }
+    },
+    "errors": {},
+    "queries": {
+      "answered": 8,
+      "replayed": 0,
+      "retrieval_retries": 1,
+      "retrieval_retries_with_new_evidence": 1,
+      "needs_clarification": 2,
+      "partial": 2
+    },
+    "provider": {
+      "generation": {
+        "counters": {
+          "http_success": 12,
+          "unreported_usage": 0,
+          "reported_tokens": 44739
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            9,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 21584.23
+        }
+      },
+      "rerank": {
+        "counters": {
+          "http_success": 2,
+          "unreported_usage": 0,
+          "reported_tokens": 7175
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 2736.03
+        }
+      },
+      "review": {
+        "counters": {
+          "http_success": 11,
+          "unreported_usage": 0,
+          "reported_tokens": 10567
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 13462.95
+        }
+      }
+    },
+    "runtime": {
+      "active_queries": 0,
+      "query_slots": 4,
+      "per_client_slots": 8
+    }
+  },
+  "metrics_after": {
+    "schema_version": 1,
+    "uptime_seconds": 15.6,
+    "bucket_upper_bounds_ms": [
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000,
+      32000,
+      60000
+    ],
+    "http": {
+      "query/200": {
+        "counts": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          12,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "sum_ms": 49401.16
+      },
+      "query/429": {
+        "counts": [
+          2,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sum_ms": 91.22
+      }
+    },
+    "errors": {
+      "query/query_capacity_exceeded": 4
+    },
+    "queries": {
+      "answered": 12,
+      "replayed": 0,
+      "retrieval_retries": 1,
+      "retrieval_retries_with_new_evidence": 1,
+      "needs_clarification": 2,
+      "partial": 2
+    },
+    "provider": {
+      "generation": {
+        "counters": {
+          "http_success": 16,
+          "unreported_usage": 0,
+          "reported_tokens": 63217
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            13,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 27646.72
+        }
+      },
+      "rerank": {
+        "counters": {
+          "http_success": 2,
+          "unreported_usage": 0,
+          "reported_tokens": 7175
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 2736.03
+        }
+      },
+      "review": {
+        "counters": {
+          "http_success": 15,
+          "unreported_usage": 0,
+          "reported_tokens": 13749
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            6,
+            9,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 17137.03
+        }
+      }
+    },
+    "runtime": {
+      "active_queries": 0,
+      "query_slots": 4,
+      "per_client_slots": 8
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 0.07,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "Kingston KC600의 SKC600MS/512G 모델은 mSATA 규격이며, 용량은 512 GB, 쓰기 내구성은 300 TBW입니다.[5267][5273]",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 5382,
+      "elapsed_ms": 2486.79,
+      "scheduled_to_response_ms": 2486.87
+    },
+    {
+      "attempt": 2,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 0.38,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "Kingston KC600의 SKC600MS/512G는 mSATA 규격이며, 용량은 512 GB, 쓰기 내구성은 300 TBW입니다.[5267][5273]",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 5380,
+      "elapsed_ms": 2595.54,
+      "scheduled_to_response_ms": 2595.92
+    },
+    {
+      "attempt": 3,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 0.6,
+      "http_status": 429,
+      "code": "query_capacity_exceeded",
+      "elapsed_ms": 17.23,
+      "scheduled_to_response_ms": 17.83
+    },
+    {
+      "attempt": 4,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 0.76,
+      "http_status": 429,
+      "code": "query_capacity_exceeded",
+      "elapsed_ms": 10.5,
+      "scheduled_to_response_ms": 11.26
+    },
+    {
+      "attempt": 5,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 0.96,
+      "http_status": 429,
+      "code": "query_capacity_exceeded",
+      "elapsed_ms": 29.59,
+      "scheduled_to_response_ms": 30.55
+    },
+    {
+      "attempt": 6,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 1.13,
+      "http_status": 429,
+      "code": "query_capacity_exceeded",
+      "elapsed_ms": 50.93,
+      "scheduled_to_response_ms": 52.06
+    },
+    {
+      "attempt": 7,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 1.3,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "Kingston KC600의 SKC600MS/512G는 mSATA 규격이며, 용량은 512 GB, 쓰기 내구성은 300 TBW입니다.[5267][5273]",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 5380,
+      "elapsed_ms": 2315.89,
+      "scheduled_to_response_ms": 2317.18
+    },
+    {
+      "attempt": 8,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 1.45,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "Kingston KC600의 SKC600MS/512G는 mSATA 규격이며, 용량은 512GB, 쓰기 내구성은 300TBW입니다.[5273][5264][5267]",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 5518,
+      "elapsed_ms": 2924.56,
+      "scheduled_to_response_ms": 2926.02
+    }
+  ]
+}

@@ -1,0 +1,377 @@
+{
+  "health": {
+    "status": "ready",
+    "source_mode": "frozen_snapshot",
+    "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427"
+  },
+  "config": {
+    "requests": 12,
+    "workers": 4,
+    "spacing_seconds": 0.9
+  },
+  "elapsed_seconds": 12.368,
+  "http_counts": {
+    "200": 12
+  },
+  "latency_ms": {
+    "200": {
+      "p50": 3101.18,
+      "p95": 8242.36,
+      "p99": 8242.36
+    }
+  },
+  "scheduled_latency_ms": {
+    "p50": 3281.0,
+    "p95": 8243.62,
+    "p99": 8243.62
+  },
+  "answer_counts": {
+    "partial": 2,
+    "answered": 8,
+    "needs_clarification": 2
+  },
+  "expected_answers": 10,
+  "successful_answer_count": 12,
+  "error_codes": {},
+  "observed_errors": {},
+  "successful_request_model_calls": 25,
+  "successful_request_chat_tokens": 62481,
+  "metrics_before": {
+    "schema_version": 1,
+    "uptime_seconds": 0.17,
+    "bucket_upper_bounds_ms": [
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000,
+      32000,
+      60000
+    ],
+    "http": {},
+    "errors": {},
+    "queries": {},
+    "provider": {},
+    "runtime": {
+      "active_queries": 0,
+      "query_slots": 4,
+      "per_client_slots": 8
+    }
+  },
+  "metrics_after": {
+    "schema_version": 1,
+    "uptime_seconds": 12.54,
+    "bucket_upper_bounds_ms": [
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000,
+      32000,
+      60000
+    ],
+    "http": {
+      "query/200": {
+        "counts": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          8,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "sum_ms": 39102.38
+      }
+    },
+    "errors": {},
+    "queries": {
+      "answered": 8,
+      "replayed": 0,
+      "retrieval_retries": 1,
+      "retrieval_retries_with_new_evidence": 1,
+      "needs_clarification": 2,
+      "partial": 2
+    },
+    "provider": {
+      "generation": {
+        "counters": {
+          "http_success": 12,
+          "unreported_usage": 0,
+          "reported_tokens": 44739
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            9,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 21584.23
+        }
+      },
+      "rerank": {
+        "counters": {
+          "http_success": 2,
+          "unreported_usage": 0,
+          "reported_tokens": 7175
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 2736.03
+        }
+      },
+      "review": {
+        "counters": {
+          "http_success": 11,
+          "unreported_usage": 0,
+          "reported_tokens": 10567
+        },
+        "latency": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sum_ms": 13462.95
+        }
+      }
+    },
+    "runtime": {
+      "active_queries": 0,
+      "query_slots": 4,
+      "per_client_slots": 8
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 0.09,
+      "http_status": 200,
+      "status": "partial",
+      "matched": false,
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 3,
+      "usage_complete": true,
+      "total_chat_tokens": 10147,
+      "elapsed_ms": 5834.06,
+      "scheduled_to_response_ms": 5834.15
+    },
+    {
+      "attempt": 2,
+      "case": "monitor-brightness",
+      "client_wait_ms": 1.35,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "일반 휘도는 450 cd/m², HDR 피크 휘도는 600 cd/m²입니다. [3641][3643]",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 3834,
+      "elapsed_ms": 2956.59,
+      "scheduled_to_response_ms": 2957.94
+    },
+    {
+      "attempt": 3,
+      "case": "case-cooler-conflict",
+      "client_wait_ms": 0.93,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "InWin B1 Mesh · 기본 구성 / \nCPU 쿨러 높이 67 mm / 허용 60 mm · 7 mm 초과 [1997][2096]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 3793,
+      "elapsed_ms": 3280.07,
+      "scheduled_to_response_ms": 3281.0
+    },
+    {
+      "attempt": 4,
+      "case": "description-search",
+      "client_wait_ms": 1.26,
+      "http_status": 200,
+      "status": "partial",
+      "matched": false,
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 5,
+      "usage_complete": true,
+      "total_chat_tokens": 12049,
+      "elapsed_ms": 8242.36,
+      "scheduled_to_response_ms": 8243.62
+    },
+    {
+      "attempt": 5,
+      "case": "memory-form-factor",
+      "client_wait_ms": 258.0,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "아니요. 두 제품은 DDR5라는 메모리 세대는 같지만 물리적 폼팩터가 다릅니다. BD770i는 DDR5 SO-DIMM 슬롯 2개를 사용하고 최대 메모리 용량은 64 GB입니다[4315]. TEAMGROUP T-CREATE EXPERT DDR5는 UDIMM 데스크톱 메모리이므로 BD770i의 SO-DIMM 슬롯에 맞지 않습니다[4931][4932]. 따라서 이 메모리 제품군은 물리적 규격 기준으로 호환되지 않습니다. 제품의 용량 옵션이 여러 가지여도 폼팩터 차이는 동일합니다.",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 6194,
+      "elapsed_ms": 3544.24,
+      "scheduled_to_response_ms": 3802.24
+    },
+    {
+      "attempt": 6,
+      "case": "unknown-SKU",
+      "client_wait_ms": 581.05,
+      "http_status": 200,
+      "status": "needs_clarification",
+      "matched": true,
+      "answer": "이 판본에서 품번 SKC2500M8/999G을 확인할 수 없습니다. 라벨의 전체 품번과 사진을 확인해 주세요.",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 0,
+      "usage_complete": true,
+      "total_chat_tokens": 0,
+      "elapsed_ms": 8.86,
+      "scheduled_to_response_ms": 589.92
+    },
+    {
+      "attempt": 7,
+      "case": "mSATA-exact-SKU",
+      "client_wait_ms": 1.18,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "SKC600MS/512G는 mSATA 규격이며, 용량은 512 GB, 쓰기 내구성은 300 TBW입니다. mSATA 단자에 맞는 장착 슬롯이 필요합니다.[5273][5264][5267]",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 5513,
+      "elapsed_ms": 2583.86,
+      "scheduled_to_response_ms": 2585.03
+    },
+    {
+      "attempt": 8,
+      "case": "monitor-brightness",
+      "client_wait_ms": 1.21,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "Dell U4025QW의 일반 휘도는 450 cd/m²이고, HDR 피크 휘도는 600 cd/m²입니다. [3641][3643]",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 3848,
+      "elapsed_ms": 2512.54,
+      "scheduled_to_response_ms": 2513.76
+    },
+    {
+      "attempt": 9,
+      "case": "case-cooler-conflict",
+      "client_wait_ms": 202.29,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "InWin B1 Mesh · 기본 구성 / \nCPU 쿨러 높이 67 mm / 허용 60 mm · 7 mm 초과 [1997][2096]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 3793,
+      "elapsed_ms": 3101.18,
+      "scheduled_to_response_ms": 3303.47
+    },
+    {
+      "attempt": 10,
+      "case": "description-search",
+      "client_wait_ms": 1.22,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "모델명은 Lenovo Tab Plus이며, 배터리 용량은 8600 mAh(일반 용량)입니다. [3745]",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 3,
+      "usage_complete": true,
+      "total_chat_tokens": 7152,
+      "elapsed_ms": 3720.51,
+      "scheduled_to_response_ms": 3721.73
+    },
+    {
+      "attempt": 11,
+      "case": "memory-form-factor",
+      "client_wait_ms": 1.17,
+      "http_status": 200,
+      "status": "answered",
+      "matched": true,
+      "answer": "규격만 보면 호환되지 않습니다. BD770i는 DDR5 SO-DIMM 메모리를 사용하지만[4315], TEAMGROUP T-CREATE EXPERT DDR5는 UDIMM 데스크톱 메모리 제품군이므로[4931][4932] 물리적 폼팩터가 다릅니다. 따라서 T-CREATE EXPERT DDR5의 용량 구성이 BD770i의 2개 슬롯·최대 64GB와 맞더라도 장착 가능한 규격이라고 볼 수 없습니다. 실제 구매 전에는 SO-DIMM 제품인지 확인하세요.",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 2,
+      "usage_complete": true,
+      "total_chat_tokens": 6158,
+      "elapsed_ms": 3366.69,
+      "scheduled_to_response_ms": 3367.87
+    },
+    {
+      "attempt": 12,
+      "case": "unknown-SKU",
+      "client_wait_ms": 603.53,
+      "http_status": 200,
+      "status": "needs_clarification",
+      "matched": true,
+      "answer": "이 판본에서 품번 SKC2500M8/999G을 확인할 수 없습니다. 라벨의 전체 품번과 사진을 확인해 주세요.",
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "provider_calls": 0,
+      "usage_complete": true,
+      "total_chat_tokens": 0,
+      "elapsed_ms": 9.24,
+      "scheduled_to_response_ms": 612.77
+    }
+  ]
+}

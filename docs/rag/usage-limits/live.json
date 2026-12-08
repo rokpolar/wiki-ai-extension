@@ -1,0 +1,44 @@
+{
+  "question": "Phanteks T30-120의 팬 두께를 알려 줘.",
+  "answer": "Phanteks T30-120의 두께는 30 mm입니다. [1382]",
+  "first_http": 200,
+  "model_names": [
+    "gpt-6-luna",
+    "gpt-6-luna"
+  ],
+  "rejected_http": 429,
+  "rejected": "provider_daily_calls_exhausted",
+  "retry_after_seconds": 40842,
+  "restarted_processes": [
+    39597,
+    39802
+  ],
+  "post_restart_http": 429,
+  "local_rule_http": 200,
+  "ledger": {
+    "day": {
+      "utc": "2026-12-02",
+      "reset_after_seconds": 40839,
+      "reserved_calls": 2,
+      "accounted_tokens": 2754,
+      "reported_tokens": 2754,
+      "unknown_calls": 0,
+      "unsettled_calls": 0,
+      "estimate_overruns": 0
+    },
+    "month": {
+      "utc": "2026-12",
+      "reset_after_seconds": 2546439,
+      "reserved_calls": 2,
+      "accounted_tokens": 2754,
+      "reported_tokens": 2754,
+      "unknown_calls": 0,
+      "unsettled_calls": 0,
+      "estimate_overruns": 0
+    },
+    "limits": {
+      "daily_calls": 2,
+      "monthly_tokens": 2000000
+    }
+  }
+}

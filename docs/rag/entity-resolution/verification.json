@@ -1,0 +1,41 @@
+{
+  "rag_tests": {
+    "passed": 52
+  },
+  "backend_tests": {
+    "passed": 2061,
+    "seconds": 48.4,
+    "log_sha256": "e38c77d04862325659cc1e699bb7af54a42c09f67eef8a21370ba3d29b334b16"
+  },
+  "ruff": "passed",
+  "local_service": {
+    "port": 8765,
+    "pid": 63537
+  },
+  "temporary_service_stopped": {
+    "port": 8766,
+    "pid": 61789
+  },
+  "cli_smoke": {
+    "case": 2,
+    "http_status": 200,
+    "status": "partial",
+    "frozen": true
+  },
+  "runtime_code_hashes": {
+    "backend/sffwiki_rag/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/sffwiki_rag/collections_search.py": "3cb554e00c3f60880ddfde45c06b13f2e53121e4699f138c7acbd7da4e24e8aa",
+    "backend/sffwiki_rag/constraints.py": "e4a9f6a2dbbf205f4515255671559d86dc23c71d2cb1f54b04eaa2a889a10c2c",
+    "backend/sffwiki_rag/corpus.py": "a2ed1690b5aa3c1d277fe85396da56bac42f8b5e3aaf2ea37bd97fb636ccd3da",
+    "backend/sffwiki_rag/dense.py": "e848df1261130192c74a4a3876fbbc3cbd7c4b7208cfe1948da7d3cdc6b313b0",
+    "backend/sffwiki_rag/entities.py": "e402b5d50885ec74fbc83aec3fe32f5fb5b75396098eecd598f6e8fd885e36d5",
+    "backend/sffwiki_rag/evaluate.py": "3b5e113647f6e52e52c0b07033894ad4eadb2dc2bcdb6005800c21488418907f",
+    "backend/sffwiki_rag/facts.py": "357d90e345647f93d4a5b24c66678260a130c4e488968c54c2332c278ffd89c4",
+    "backend/sffwiki_rag/index.py": "7edd0fc819940cd3cc42145212dbff34c638dc11a9fafe0fde8afdede21c4935",
+    "backend/sffwiki_rag/main.py": "a6d9d2561d7c5f66d8582ac75a3854c88867525db87e33bd2e164210ff11579c",
+    "backend/sffwiki_rag/measurements.py": "9e271ffc917701a33991f2334267c05f6f842da31729ed1d83699071b31dcf23",
+    "backend/sffwiki_rag/provider.py": "d90852ef3dca3e1e467adc59387776570a7ec21f94d125cb3687b1815c0b62e6",
+    "backend/sffwiki_rag/query.py": "35e2e76527ce4476a8314a4ac129af65120864026cc264c07a56e99752c493e6",
+    "backend/sffwiki_rag/index.html": "80a051078f169617159db078fe01bb78d8d1cb599203f1ecf99360f52092d246"
+  }
+}

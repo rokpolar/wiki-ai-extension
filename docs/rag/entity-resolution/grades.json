@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 2,
+    "grade": "실패",
+    "api_status": "partial",
+    "reason": "두제품근거는 회수했지만 구조화계산축선택에실패해 일반보류문구만 반환했다."
+  },
+  {
+    "id": 3,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 4,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 5,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 6,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 7,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 8,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 9,
+    "grade": "충족",
+    "api_status": "answered",
+    "reason": "사전 기준 충족."
+  },
+  {
+    "id": 10,
+    "grade": "충족",
+    "api_status": "partial",
+    "reason": "정확한미등록품번을확인할수없다고밝히고 유사품번으로대체하지않았다."
+  }
+]

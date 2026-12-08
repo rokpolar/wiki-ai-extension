@@ -1,0 +1,687 @@
+[
+  {
+    "set": "holdout",
+    "id": 3,
+    "input": {
+      "question": "팬 세 개만 골라 봤어. NF-A12x25 PWM, Phanteks T30-120, ARCTIC P12 Slim PWM PST 중 120각에 옆 공간 25밀리인 자리에 쓸 수 있는 것만 추려 줘."
+    },
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1382,
+            1383,
+            1386,
+            1387,
+            1385,
+            1384,
+            2129,
+            2130,
+            2131,
+            2134,
+            2133,
+            2132,
+            2273,
+            2275,
+            2274,
+            2277,
+            2276
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 4312,
+            "completion_tokens": 309,
+            "total_tokens": 4621
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 3065.11
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "2131:dimensions.0.width",
+              "value": 120.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "2131:dimensions.0.height",
+              "value": 120.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "2131:dimensions.0.thickness",
+              "value": 15.0,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1382",
+            "2131",
+            "2275"
+          ],
+          "selected_ids": [
+            "1382",
+            "2131",
+            "2275"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 828,
+            "completion_tokens": 18,
+            "total_tokens": 846
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 908.62
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "a643a792-f1bf-437c-a6a3-2ab061758e03",
+      "metrics": {
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3973.73,
+        "tokens": {
+          "prompt_tokens": 5140,
+          "completion_tokens": 327,
+          "total_tokens": 5467
+        },
+        "latency_ms": 4052.21
+      },
+      "status": "answered",
+      "answer": "120 × 120 mm 자리에서 두께 여유가 25 mm라면 **Noctua NF-A12x25 PWM**과 **ARCTIC P12 Slim PWM PST**를 고를 수 있습니다. NF-A12x25 PWM은 두께 25 mm이고, P12 Slim은 120 × 120 × 15 mm라 두께 여유 안에 들어갑니다. Phanteks T30-120은 두께가 30 mm여서 제외됩니다.[2275][2131][1382]",
+      "evidence": [
+        {
+          "id": 1382,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "infobox",
+          "text": "Phanteks T30-120\n이름: Phanteks T30-120\n제조사: Phanteks\n팬 크기: 120 mm (두께 30 mm)\n베어링: VAPO bearing system\n팬속도: 1200 RPM, 2000 RPM, 3000 RPM\n최대풍량: 40.3 CFM, 67 CFM, 100.9 CFM\n최대풍압: 1.27 mmH2O, 3.3 mmH2O, 7.37 mmH2O\n최대 소음도: 9.8 dBA, 27.3 dBA, 39.7 dBA\n커넥터 핀: 4핀 PWM\nLED 지원: 아니요\n팬 연결 방식: 데이지 체인\n보증기간: 6년",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 2131,
+          "title": "ARCTIC P12 Slim PWM PST",
+          "revision": 1032,
+          "locator": "section/3/치수 및 장착 조건",
+          "text": "제조사 사양에 따른 크기는 120 × 120 × 15 mm이고 본체 무게는 85 g이다. 일반적인 120 mm 팬과 홀 위치는 호환되지만 두께가 15 mm이므로 나사 길이와 라디에이터 장착 조건을 확인해야 한다. 제조사는 라디에이터용 나사도 제공한다. 단품과 3개입은 구성 수량이 다른 판매 옵션이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1032"
+        },
+        {
+          "id": 2275,
+          "title": "Noctua NF-A12x25 PWM",
+          "revision": 1064,
+          "locator": "section/3/팬 구조와 재료",
+          "text": "NF-A12x25 PWM은 일반 두께 25 mm의 120 mm 냉각팬이다. Sterrox 액정 폴리머(LCP) 소재의 임펠러와 약 0.5 mm의 블레이드 끝 간격을 활용해 좁은 설치 공간에서도 회전 안정성과 압력 성능을 확보하도록 설계됐다. SSO2 베어링과 진동 완화 패드를 사용한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1064"
+        }
+      ]
+    }
+  },
+  {
+    "set": "holdout",
+    "id": 8,
+    "input": {
+      "question": "팬이랑 라디에이터 합산 공간이 5.5 cm야. 팬을 Phanteks T30-120 한 장으로 정했으면 라디 본체에 남는 두께를 mm로 계산해 줘."
+    },
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1382,
+            1383,
+            1386,
+            1384,
+            1387,
+            1385
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 2203,
+            "completion_tokens": 92,
+            "total_tokens": 2295
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2041.94
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1382:size",
+              "value": 120,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": false,
+          "cited_ids": [],
+          "selected_ids": [
+            "1382"
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "verified_excerpts",
+          "attempt": 0
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 2240,
+            "completion_tokens": 107,
+            "total_tokens": 2347
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1806.02
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1382:size",
+              "value": 120,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": false,
+          "cited_ids": [],
+          "selected_ids": [
+            "1382",
+            "1384"
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "verified_excerpts",
+          "attempt": 1
+        }
+      ],
+      "generation": "verified_excerpts",
+      "request_id": "de9c4b84-13db-4c9b-bbc6-ee4570a73c3e",
+      "metrics": {
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3847.96,
+        "tokens": {
+          "prompt_tokens": 4443,
+          "completion_tokens": 199,
+          "total_tokens": 4642
+        },
+        "latency_ms": 3926.31
+      },
+      "status": "partial",
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "evidence": [
+        {
+          "id": 1382,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "infobox",
+          "text": "Phanteks T30-120\n이름: Phanteks T30-120\n제조사: Phanteks\n팬 크기: 120 mm (두께 30 mm)\n베어링: VAPO bearing system\n팬속도: 1200 RPM, 2000 RPM, 3000 RPM\n최대풍량: 40.3 CFM, 67 CFM, 100.9 CFM\n최대풍압: 1.27 mmH2O, 3.3 mmH2O, 7.37 mmH2O\n최대 소음도: 9.8 dBA, 27.3 dBA, 39.7 dBA\n커넥터 핀: 4핀 PWM\nLED 지원: 아니요\n팬 연결 방식: 데이지 체인\n보증기간: 6년",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1383,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/1/개요",
+          "text": "Phanteks T30-120은 120 × 120 mm 규격에 30 mm 두께를 사용하는 PWM 냉각 팬이다. 일반적인 25 mm 두께의 120 mm 팬보다 프레임이 두꺼우며, 케이스 흡배기와 라디에이터 냉각을 모두 고려한 제품이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1386,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "sku/0",
+          "text": "{\"sku\": \"PH-F120T30_BG\", \"option\": \"단품\"}",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1384,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/2/상세",
+          "text": "프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n 모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1387,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "sku/1",
+          "text": "{\"sku\": \"PH-F120T30_BG_3P\", \"option\": \"3팩\"}",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1385,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/3/판매 구성",
+          "text": "제조사는 T30-120을 단품(모델 번호 PH-F120T30_BG)과 3개들이 패키지(PH-F120T30_BG_3P)로 판매한다. 팬의 하드웨어 사양은 같으며 패키지에 포함된 팬 수가 다르다. Phanteks 공식 모델 번호 표를 참조한다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  },
+  {
+    "set": "original",
+    "id": 16,
+    "input": {
+      "question": "지금 쓰는 25 mm 두께 팬을 Phanteks T30-120으로 바꾸고 싶어. 라디에이터와 팬을 합쳐 55 mm까지 들어가는 케이스라면 라디에이터 두께는 최대 얼마여야 해?"
+    },
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1382,
+            1383,
+            1386,
+            1387,
+            1385,
+            1384
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 2291,
+            "completion_tokens": 116,
+            "total_tokens": 2407
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1740.3
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1382:size",
+              "value": 120,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": false,
+          "cited_ids": [],
+          "selected_ids": [
+            "1382",
+            "1384"
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "verified_excerpts",
+          "attempt": 0
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 2328,
+            "completion_tokens": 82,
+            "total_tokens": 2410
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2163.03
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": false,
+          "cited_ids": [],
+          "selected_ids": [
+            "1382"
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "verified_excerpts",
+          "attempt": 1
+        }
+      ],
+      "generation": "verified_excerpts",
+      "request_id": "80d43d1c-1d89-4cb4-9cb6-df289f509390",
+      "metrics": {
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3903.33,
+        "tokens": {
+          "prompt_tokens": 4619,
+          "completion_tokens": 198,
+          "total_tokens": 4817
+        },
+        "latency_ms": 3942.54
+      },
+      "status": "partial",
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "evidence": [
+        {
+          "id": 1382,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "infobox",
+          "text": "Phanteks T30-120\n이름: Phanteks T30-120\n제조사: Phanteks\n팬 크기: 120 mm (두께 30 mm)\n베어링: VAPO bearing system\n팬속도: 1200 RPM, 2000 RPM, 3000 RPM\n최대풍량: 40.3 CFM, 67 CFM, 100.9 CFM\n최대풍압: 1.27 mmH2O, 3.3 mmH2O, 7.37 mmH2O\n최대 소음도: 9.8 dBA, 27.3 dBA, 39.7 dBA\n커넥터 핀: 4핀 PWM\nLED 지원: 아니요\n팬 연결 방식: 데이지 체인\n보증기간: 6년",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1383,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/1/개요",
+          "text": "Phanteks T30-120은 120 × 120 mm 규격에 30 mm 두께를 사용하는 PWM 냉각 팬이다. 일반적인 25 mm 두께의 120 mm 팬보다 프레임이 두꺼우며, 케이스 흡배기와 라디에이터 냉각을 모두 고려한 제품이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1386,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "sku/0",
+          "text": "{\"sku\": \"PH-F120T30_BG\", \"option\": \"단품\"}",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1387,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "sku/1",
+          "text": "{\"sku\": \"PH-F120T30_BG_3P\", \"option\": \"3팩\"}",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1385,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/3/판매 구성",
+          "text": "제조사는 T30-120을 단품(모델 번호 PH-F120T30_BG)과 3개들이 패키지(PH-F120T30_BG_3P)로 판매한다. 팬의 하드웨어 사양은 같으며 패키지에 포함된 팬 수가 다르다. Phanteks 공식 모델 번호 표를 참조한다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 1384,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/2/상세",
+          "text": "프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n 모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  },
+  {
+    "set": "extra",
+    "id": 7,
+    "input": {
+      "question": "Crucial T700의 1TB와 2TB 순차 쓰기 속도를 각각 제품과 용량에 붙여 적어주고 차이를 계산해줘."
+    },
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            3343,
+            3353,
+            3354,
+            3355,
+            3346,
+            3347,
+            3348,
+            3349,
+            3350,
+            3351,
+            3352,
+            3344,
+            3345
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 5307,
+            "completion_tokens": 153,
+            "total_tokens": 5460
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2686.35
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "3347:write_mbs",
+              "value": 9500,
+              "unit": "MB/s"
+            },
+            {
+              "fact_id": "3349:write_mbs",
+              "value": 11800,
+              "unit": "MB/s"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": false,
+          "cited_ids": [],
+          "selected_ids": [
+            "3346",
+            "3347",
+            "3349"
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "verified_excerpts",
+          "attempt": 0
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 5344,
+            "completion_tokens": 156,
+            "total_tokens": 5500
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1910.05
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "3347:write_mbs",
+              "value": 9500,
+              "unit": "MB/s"
+            },
+            {
+              "fact_id": "3349:write_mbs",
+              "value": 11800,
+              "unit": "MB/s"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3347",
+            "3349"
+          ],
+          "selected_ids": [
+            "3347",
+            "3349"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "tokens": {
+            "prompt_tokens": 521,
+            "completion_tokens": 18,
+            "total_tokens": 539
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1243.54
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 1,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "9952f21d-73da-48b3-b03d-4cfee55e480d",
+      "metrics": {
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 5839.94,
+        "tokens": {
+          "prompt_tokens": 11172,
+          "completion_tokens": 327,
+          "total_tokens": 11499
+        },
+        "latency_ms": 5879.66
+      },
+      "status": "answered",
+      "answer": "Crucial T700 1TB의 순차 쓰기 속도는 9500 MB/s, 2TB는 11800 MB/s입니다. 2TB 모델이 1TB 모델보다 2300 MB/s 빠릅니다.[3347][3349]",
+      "evidence": [
+        {
+          "id": 3347,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "sku/0",
+          "text": "{\"sku\": \"CT1000T700SSD3\", \"capacity_gb\": 1000, \"read_mbs\": 11700, \"write_mbs\": 9500, \"endurance_tbw\": 600, \"heatsink\": false, \"price_amount\": 179.99, \"price_currency\": \"USD\", \"price_region\": \"US\", \"price_as_of\": \"2023-05\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        },
+        {
+          "id": 3349,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "sku/2",
+          "text": "{\"sku\": \"CT2000T700SSD3\", \"capacity_gb\": 2000, \"read_mbs\": 12400, \"write_mbs\": 11800, \"endurance_tbw\": 1200, \"heatsink\": false, \"price_amount\": 339.99, \"price_currency\": \"USD\", \"price_region\": \"US\", \"price_as_of\": \"2023-05\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        }
+      ]
+    }
+  }
+]

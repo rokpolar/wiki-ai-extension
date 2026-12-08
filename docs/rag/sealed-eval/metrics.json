@@ -1,0 +1,1227 @@
+{
+  "per_case": {
+    "1": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3513,
+            4528,
+            3499,
+            4549,
+            4542
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3510,
+            3513,
+            3511,
+            3516,
+            3512
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 7,
+          "ids": [
+            3510,
+            3513,
+            3511,
+            3516,
+            3512,
+            3514,
+            3515
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 7,
+          "ids": [
+            3510,
+            3513,
+            3511,
+            3516,
+            3512,
+            3514,
+            3515
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 2,
+          "ids": [
+            3510,
+            3513
+          ]
+        }
+      }
+    },
+    "2": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3641,
+            3643,
+            3645,
+            2099,
+            3642
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3641,
+            3643,
+            3645,
+            3642,
+            3646
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 6,
+          "ids": [
+            3641,
+            3643,
+            3645,
+            3642,
+            3646,
+            3644
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 6,
+          "ids": [
+            3641,
+            3643,
+            3645,
+            3642,
+            3646,
+            3644
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 2,
+          "ids": [
+            3641,
+            3643
+          ]
+        }
+      }
+    },
+    "3": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 0,
+          "size": 5,
+          "ids": [
+            5398,
+            5452,
+            4121,
+            4110,
+            4116
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            4937,
+            4931,
+            4934,
+            4935,
+            4936
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 8,
+          "ids": [
+            4937,
+            4931,
+            4934,
+            4935,
+            4936,
+            4938,
+            4932,
+            4933
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 8,
+          "ids": [
+            4937,
+            4931,
+            4934,
+            4935,
+            4936,
+            4938,
+            4932,
+            4933
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 2,
+          "ids": [
+            4937,
+            4934
+          ]
+        }
+      }
+    },
+    "4": {
+      "search_trace_present": true,
+      "expected_groups": 2,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            5273,
+            5350,
+            4645,
+            4646,
+            4647
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 1,
+          "ids": [
+            5273
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 1,
+          "ids": [
+            5273
+          ]
+        },
+        "search_union": {
+          "hits": 2,
+          "size": 11,
+          "ids": [
+            5273,
+            5264,
+            5265,
+            5266,
+            5267,
+            5268,
+            5269,
+            5270,
+            5271,
+            5272,
+            5274
+          ]
+        },
+        "cited": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            5273,
+            5267
+          ]
+        }
+      }
+    },
+    "5": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            4189,
+            4184,
+            3176,
+            3168,
+            3197
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            4186,
+            4181,
+            4189,
+            4184,
+            4188
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 10,
+          "ids": [
+            4186,
+            4181,
+            4189,
+            4184,
+            4188,
+            4190,
+            4185,
+            4187,
+            4182,
+            4183
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 10,
+          "ids": [
+            4186,
+            4181,
+            4189,
+            4184,
+            4188,
+            4190,
+            4185,
+            4187,
+            4182,
+            4183
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 3,
+          "ids": [
+            4186,
+            4189,
+            4184
+          ]
+        }
+      }
+    },
+    "6": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3776,
+            3761,
+            3763,
+            3759,
+            3775
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3759,
+            3761,
+            3763,
+            3760,
+            3762
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3759,
+            3761,
+            3763,
+            3760,
+            3762
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3759,
+            3761,
+            3763,
+            3760,
+            3762
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 2,
+          "ids": [
+            3759,
+            3761
+          ]
+        }
+      }
+    },
+    "7": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3912,
+            3914,
+            3913,
+            3900,
+            3902
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            3912,
+            3914,
+            3913,
+            3915
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            3912,
+            3914,
+            3913,
+            3915
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            3912,
+            3914,
+            3913,
+            3915
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 2,
+          "ids": [
+            3912,
+            3914
+          ]
+        }
+      }
+    },
+    "8": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            1426,
+            1424,
+            1425,
+            1427,
+            4748
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            1424,
+            1426,
+            1425,
+            1427
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            1424,
+            1426,
+            1425,
+            1427
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            1424,
+            1426,
+            1425,
+            1427
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 1,
+          "ids": [
+            1426
+          ]
+        }
+      }
+    },
+    "9": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            1705,
+            1732,
+            1702,
+            1729,
+            1703
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            1702,
+            1705,
+            1703,
+            1704,
+            1706
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            1702,
+            1705,
+            1703,
+            1704,
+            1706
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            1702,
+            1705,
+            1703,
+            1704,
+            1706
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 2,
+          "ids": [
+            1702,
+            1705
+          ]
+        }
+      }
+    },
+    "10": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            2232,
+            2230,
+            2229,
+            2608,
+            2238
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            2229,
+            2232,
+            2230,
+            2231
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            2229,
+            2232,
+            2230,
+            2231
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 4,
+          "ids": [
+            2229,
+            2232,
+            2230,
+            2231
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 2,
+          "ids": [
+            2229,
+            2232
+          ]
+        }
+      }
+    },
+    "11": {
+      "search_trace_present": true,
+      "expected_groups": 2,
+      "stages": {
+        "bm25_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            1998,
+            1997,
+            2000,
+            1999,
+            2097
+          ]
+        },
+        "initial_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            1997,
+            1998,
+            2000,
+            1999,
+            2096
+          ]
+        },
+        "initial_all": {
+          "hits": 2,
+          "size": 9,
+          "ids": [
+            1997,
+            1998,
+            2000,
+            1999,
+            2096,
+            2097,
+            2100,
+            2098,
+            2099
+          ]
+        },
+        "search_union": {
+          "hits": 2,
+          "size": 9,
+          "ids": [
+            1997,
+            1998,
+            2000,
+            1999,
+            2096,
+            2097,
+            2100,
+            2098,
+            2099
+          ]
+        },
+        "cited": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            1997,
+            2096
+          ]
+        }
+      }
+    },
+    "12": {
+      "search_trace_present": true,
+      "expected_groups": 2,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            4932,
+            4931,
+            4935,
+            4936,
+            4937
+          ]
+        },
+        "initial_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            4315,
+            4317,
+            4316,
+            4931,
+            4932
+          ]
+        },
+        "initial_all": {
+          "hits": 2,
+          "size": 11,
+          "ids": [
+            4315,
+            4317,
+            4316,
+            4931,
+            4932,
+            4935,
+            4936,
+            4937,
+            4938,
+            4933,
+            4934
+          ]
+        },
+        "search_union": {
+          "hits": 2,
+          "size": 11,
+          "ids": [
+            4315,
+            4317,
+            4316,
+            4931,
+            4932,
+            4935,
+            4936,
+            4937,
+            4938,
+            4933,
+            4934
+          ]
+        },
+        "cited": {
+          "hits": 2,
+          "size": 4,
+          "ids": [
+            4315,
+            4317,
+            4931,
+            4932
+          ]
+        }
+      }
+    },
+    "13": {
+      "search_trace_present": true,
+      "expected_groups": 2,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            2419,
+            2416,
+            2415,
+            2418,
+            4304
+          ]
+        },
+        "initial_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            1157,
+            1158,
+            1159,
+            2415,
+            2419
+          ]
+        },
+        "initial_all": {
+          "hits": 2,
+          "size": 8,
+          "ids": [
+            1157,
+            1158,
+            1159,
+            2415,
+            2419,
+            2416,
+            2418,
+            2417
+          ]
+        },
+        "search_union": {
+          "hits": 2,
+          "size": 8,
+          "ids": [
+            1157,
+            1158,
+            1159,
+            2415,
+            2419,
+            2416,
+            2418,
+            2417
+          ]
+        },
+        "cited": {
+          "hits": 2,
+          "size": 3,
+          "ids": [
+            1157,
+            2415,
+            2419
+          ]
+        }
+      }
+    },
+    "14": {
+      "search_trace_present": true,
+      "expected_groups": 2,
+      "stages": {
+        "bm25_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            3932,
+            3510,
+            3934,
+            4836,
+            2664
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3510,
+            3513,
+            3511,
+            3516,
+            3512
+          ]
+        },
+        "initial_all": {
+          "hits": 2,
+          "size": 11,
+          "ids": [
+            3510,
+            3513,
+            3511,
+            3516,
+            3512,
+            3514,
+            3515,
+            3932,
+            3934,
+            3933,
+            3935
+          ]
+        },
+        "search_union": {
+          "hits": 2,
+          "size": 11,
+          "ids": [
+            3510,
+            3513,
+            3511,
+            3516,
+            3512,
+            3514,
+            3515,
+            3932,
+            3934,
+            3933,
+            3935
+          ]
+        },
+        "cited": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            3510,
+            3932
+          ]
+        }
+      }
+    },
+    "15": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            2359,
+            1851,
+            1801,
+            1807,
+            2664
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 1,
+          "ids": [
+            2359
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 1,
+          "ids": [
+            2359
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 1,
+          "ids": [
+            2359
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 1,
+          "ids": [
+            2359
+          ]
+        }
+      }
+    },
+    "16": {
+      "search_trace_present": true,
+      "expected_groups": 2,
+      "stages": {
+        "bm25_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            3908,
+            3912,
+            3914,
+            3900,
+            3902
+          ]
+        },
+        "initial_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            3908,
+            3910,
+            3909,
+            3911,
+            3912
+          ]
+        },
+        "initial_all": {
+          "hits": 2,
+          "size": 8,
+          "ids": [
+            3908,
+            3910,
+            3909,
+            3911,
+            3912,
+            3914,
+            3913,
+            3915
+          ]
+        },
+        "search_union": {
+          "hits": 2,
+          "size": 8,
+          "ids": [
+            3908,
+            3910,
+            3909,
+            3911,
+            3912,
+            3914,
+            3913,
+            3915
+          ]
+        },
+        "cited": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            3908,
+            3912
+          ]
+        }
+      }
+    },
+    "17": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3672,
+            3666,
+            3665,
+            3667,
+            3669
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3665,
+            3666,
+            3667,
+            3669,
+            3670
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 6,
+          "ids": [
+            3665,
+            3666,
+            3667,
+            3669,
+            3670,
+            3668
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 6,
+          "ids": [
+            3665,
+            3666,
+            3667,
+            3669,
+            3670,
+            3668
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 2,
+          "ids": [
+            3665,
+            3669
+          ]
+        }
+      }
+    },
+    "18": {
+      "search_trace_present": true,
+      "expected_groups": 1,
+      "stages": {
+        "bm25_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3515,
+            3511,
+            3516,
+            3510,
+            3512
+          ]
+        },
+        "initial_5": {
+          "hits": 1,
+          "size": 5,
+          "ids": [
+            3510,
+            3515,
+            3511,
+            3516,
+            3512
+          ]
+        },
+        "initial_all": {
+          "hits": 1,
+          "size": 7,
+          "ids": [
+            3510,
+            3515,
+            3511,
+            3516,
+            3512,
+            3513,
+            3514
+          ]
+        },
+        "search_union": {
+          "hits": 1,
+          "size": 7,
+          "ids": [
+            3510,
+            3515,
+            3511,
+            3516,
+            3512,
+            3513,
+            3514
+          ]
+        },
+        "cited": {
+          "hits": 1,
+          "size": 1,
+          "ids": [
+            3515
+          ]
+        }
+      }
+    },
+    "19": {
+      "search_trace_present": true,
+      "expected_groups": 2,
+      "stages": {
+        "bm25_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            3911,
+            3908,
+            1442,
+            1756,
+            2955
+          ]
+        },
+        "initial_5": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            3908,
+            3911
+          ]
+        },
+        "initial_all": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            3908,
+            3911
+          ]
+        },
+        "search_union": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            3908,
+            3911
+          ]
+        },
+        "cited": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            3908,
+            3911
+          ]
+        }
+      }
+    },
+    "20": {
+      "search_trace_present": true,
+      "expected_groups": 2,
+      "stages": {
+        "bm25_5": {
+          "hits": 2,
+          "size": 5,
+          "ids": [
+            3746,
+            3747,
+            4030,
+            3745,
+            4258
+          ]
+        },
+        "initial_5": {
+          "hits": 2,
+          "size": 3,
+          "ids": [
+            3747,
+            3745,
+            3746
+          ]
+        },
+        "initial_all": {
+          "hits": 2,
+          "size": 3,
+          "ids": [
+            3747,
+            3745,
+            3746
+          ]
+        },
+        "search_union": {
+          "hits": 2,
+          "size": 4,
+          "ids": [
+            3747,
+            3745,
+            3746,
+            3748
+          ]
+        },
+        "cited": {
+          "hits": 2,
+          "size": 2,
+          "ids": [
+            3747,
+            3745
+          ]
+        }
+      }
+    }
+  },
+  "all_groups_covered": {
+    "bm25_5": 16,
+    "initial_5": 18,
+    "initial_all": 19,
+    "search_union": 20,
+    "cited": 20
+  },
+  "groups_covered": {
+    "bm25_5": 24,
+    "initial_5": 26,
+    "initial_all": 27,
+    "search_union": 28,
+    "cited": 28
+  },
+  "total_reference_groups": 28,
+  "api_status": {
+    "answered": 20
+  },
+  "generation": {
+    "grounded_answer": 19,
+    "verified_constraints": 1
+  },
+  "citation_mismatches": [],
+  "wall_seconds": {
+    "median": 3.234,
+    "max": 9.57
+  }
+}

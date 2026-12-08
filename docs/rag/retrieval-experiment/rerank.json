@@ -1,0 +1,3222 @@
+{
+  "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+  "cases": [
+    {
+      "id": 1,
+      "question": "Phanteks T30-120 두께와 PWM 프로파일",
+      "kind": "named",
+      "gold_revision": 840,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1384,
+              "title": "Phanteks T30-120",
+              "revision": 840,
+              "locator": "section/2/상세"
+            },
+            {
+              "id": 1382,
+              "title": "Phanteks T30-120",
+              "revision": 840,
+              "locator": "infobox"
+            },
+            {
+              "id": 1383,
+              "title": "Phanteks T30-120",
+              "revision": 840,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3019,
+                "completion_tokens": 21,
+                "total_tokens": 3040
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1507.09
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1383,
+                1382,
+                1386,
+                1387,
+                1385,
+                1384,
+                1582,
+                2306,
+                2130,
+                2636,
+                2634,
+                3310,
+                3305,
+                3306,
+                3318,
+                2303,
+                2635,
+                2633,
+                1794,
+                2259
+              ],
+              "ids": [
+                1384,
+                1382,
+                1383
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1384,
+              "title": "Phanteks T30-120",
+              "revision": 840,
+              "locator": "section/2/상세"
+            },
+            {
+              "id": 1383,
+              "title": "Phanteks T30-120",
+              "revision": 840,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 1382,
+              "title": "Phanteks T30-120",
+              "revision": 840,
+              "locator": "infobox"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 4644,
+                "completion_tokens": 21,
+                "total_tokens": 4665
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1728.41
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1383,
+                1382,
+                1386,
+                1387,
+                1384,
+                1385,
+                1582,
+                1794,
+                2626,
+                2306,
+                2130,
+                2437,
+                2540,
+                2636,
+                2446,
+                2634,
+                3142,
+                3310,
+                3133,
+                3305,
+                1797,
+                3306,
+                2273,
+                3318,
+                2109,
+                2303,
+                1822,
+                2635,
+                2633,
+                2275,
+                2259,
+                3389
+              ],
+              "ids": [
+                1384,
+                1383,
+                1382
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "question": "본체 스위치로 하이브리드·퍼포먼스·어드밴스드 모드를 바꾸는 30 mm 팬",
+      "kind": "paraphrase",
+      "gold_revision": 840,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1384,
+              "title": "Phanteks T30-120",
+              "revision": 840,
+              "locator": "section/2/상세"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3328,
+                "completion_tokens": 15,
+                "total_tokens": 3343
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1616.9
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2555,
+                1384,
+                1649,
+                3,
+                1066,
+                1072,
+                2045,
+                2051,
+                3317,
+                5632,
+                5635,
+                2534,
+                2637,
+                2094,
+                3752,
+                2561,
+                2631,
+                2621,
+                2554,
+                1676
+              ],
+              "ids": [
+                1384
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1384,
+              "title": "Phanteks T30-120",
+              "revision": 840,
+              "locator": "section/2/상세"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 6285,
+                "completion_tokens": 15,
+                "total_tokens": 6300
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1392.63
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1384,
+                2555,
+                2557,
+                1582,
+                1649,
+                2385,
+                3,
+                1700,
+                1066,
+                3338,
+                1072,
+                1898,
+                2045,
+                2051,
+                4761,
+                2348,
+                3317,
+                1817,
+                5632,
+                1743,
+                5635,
+                2468,
+                2534,
+                2637,
+                3342,
+                1333,
+                2094,
+                1637,
+                3752,
+                1660,
+                2561,
+                1888,
+                2631,
+                1671,
+                2621,
+                2473,
+                2554,
+                1676,
+                3330
+              ],
+              "ids": [
+                1384
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "question": "SSUPD Meshlicious 트레이 3슬롯 4슬롯 CPU 높이",
+      "kind": "named",
+      "gold_revision": 921,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1594,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "infobox"
+            },
+            {
+              "id": 1593,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "configurations/1"
+            },
+            {
+              "id": 1592,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "configurations/0"
+            },
+            {
+              "id": 1596,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "section/2/상세"
+            },
+            {
+              "id": 1590,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "case-spec/0/0"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3482,
+                "completion_tokens": 30,
+                "total_tokens": 3512
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1421.09
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1594,
+                1593,
+                1591,
+                1592,
+                1590,
+                1596,
+                1595,
+                1714,
+                1713,
+                1712,
+                2483,
+                1716,
+                1688,
+                1685,
+                1715,
+                2479,
+                2480,
+                2485,
+                1745,
+                1718
+              ],
+              "ids": [
+                1594,
+                1593,
+                1592,
+                1596,
+                1590
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1594,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "infobox"
+            },
+            {
+              "id": 1596,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "section/2/상세"
+            },
+            {
+              "id": 1592,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "configurations/0"
+            },
+            {
+              "id": 1593,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "configurations/1"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 4248,
+                "completion_tokens": 24,
+                "total_tokens": 4272
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1155.99
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1593,
+                1592,
+                1594,
+                1591,
+                1590,
+                1595,
+                2483,
+                1712,
+                1713,
+                1714,
+                1716,
+                1596,
+                2480,
+                2479,
+                1715,
+                2485,
+                1688,
+                1685,
+                1717,
+                2484,
+                1555,
+                1745,
+                1718,
+                2482
+              ],
+              "ids": [
+                1594,
+                1596,
+                1592,
+                1593
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "question": "메인보드 트레이를 옮겨 그래픽카드 쪽 공간을 늘리면 공랭 쪽 높이가 줄어드는 샌드위치 케이스",
+      "kind": "paraphrase",
+      "gold_revision": 921,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1596,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "section/2/상세"
+            },
+            {
+              "id": 1593,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "configurations/1"
+            },
+            {
+              "id": 1592,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "configurations/0"
+            },
+            {
+              "id": 1594,
+              "title": "SSUPD Meshlicious",
+              "revision": 921,
+              "locator": "infobox"
+            },
+            {
+              "id": 1602,
+              "title": "Fractal Design Era 2",
+              "revision": 922,
+              "locator": "section/3/내부 구조와 확장성"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 4237,
+                "completion_tokens": 33,
+                "total_tokens": 4270
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1095.66
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1956,
+                1579,
+                1596,
+                1434,
+                1675,
+                1418,
+                1442,
+                2635,
+                1592,
+                1593,
+                1594,
+                1563,
+                1718,
+                1751,
+                2311,
+                1726,
+                1602,
+                1565,
+                1938,
+                1857
+              ],
+              "ids": [
+                1596,
+                1593,
+                1592,
+                1594,
+                1602
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1602,
+              "title": "Fractal Design Era 2",
+              "revision": 922,
+              "locator": "section/3/내부 구조와 확장성"
+            },
+            {
+              "id": 1565,
+              "title": "Fractal Terra",
+              "revision": 918,
+              "locator": "section/2/특징"
+            },
+            {
+              "id": 1563,
+              "title": "Fractal Terra",
+              "revision": 918,
+              "locator": "infobox"
+            }
+          ],
+          "hit_at_5": false,
+          "reciprocal_rank_at_5": 0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 6641,
+                "completion_tokens": 21,
+                "total_tokens": 6662
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1271.88
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1434,
+                1602,
+                1565,
+                1726,
+                1956,
+                1579,
+                2266,
+                1572,
+                1596,
+                2519,
+                1675,
+                2484,
+                1418,
+                1442,
+                1786,
+                2472,
+                2635,
+                1592,
+                2483,
+                1593,
+                1594,
+                4745,
+                1563,
+                1996,
+                1718,
+                4758,
+                1751,
+                1892,
+                1709,
+                2311,
+                2555,
+                1775,
+                1736,
+                1938,
+                1607,
+                1857
+              ],
+              "ids": [
+                1602,
+                1565,
+                1563
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "question": "Alpenföhn Black Ridge 높이와 팬 크기",
+      "kind": "named",
+      "gold_revision": 1061,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 2257,
+              "title": "Alpenföhn Black Ridge",
+              "revision": 1061,
+              "locator": "infobox"
+            },
+            {
+              "id": 2259,
+              "title": "Alpenföhn Black Ridge",
+              "revision": 1061,
+              "locator": "section/3/방열 구조와 공간 제약"
+            },
+            {
+              "id": 2258,
+              "title": "Alpenföhn Black Ridge",
+              "revision": 1061,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2974,
+                "completion_tokens": 21,
+                "total_tokens": 2995
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1299.7
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2257,
+                2258,
+                2259,
+                2260,
+                2262,
+                2261,
+                2241,
+                2250,
+                2242,
+                2249,
+                2251,
+                2243,
+                1759,
+                2244,
+                2205,
+                2496,
+                1760,
+                2252,
+                1349,
+                1352
+              ],
+              "ids": [
+                2257,
+                2259,
+                2258
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 2257,
+              "title": "Alpenföhn Black Ridge",
+              "revision": 1061,
+              "locator": "infobox"
+            },
+            {
+              "id": 2258,
+              "title": "Alpenföhn Black Ridge",
+              "revision": 1061,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 2259,
+              "title": "Alpenföhn Black Ridge",
+              "revision": 1061,
+              "locator": "section/3/방열 구조와 공간 제약"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 4125,
+                "completion_tokens": 21,
+                "total_tokens": 4146
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1426.91
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2257,
+                2258,
+                2259,
+                2260,
+                2262,
+                2250,
+                2261,
+                2241,
+                2242,
+                1759,
+                2249,
+                2243,
+                2251,
+                1760,
+                1762,
+                2244,
+                2205,
+                2496,
+                5178,
+                2068,
+                1909,
+                2252,
+                1333,
+                1349,
+                1352,
+                1655
+              ],
+              "ids": [
+                2257,
+                2258,
+                2259
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "question": "밑부분에 92 mm 팬을 배치한 전체 높이 47 mm짜리 검은 로우프로파일 공랭",
+      "kind": "paraphrase",
+      "gold_revision": 1061,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 2194,
+              "title": "ID-COOLING IS-47K",
+              "revision": 1044,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 2193,
+              "title": "ID-COOLING IS-47K",
+              "revision": 1044,
+              "locator": "infobox"
+            },
+            {
+              "id": 2195,
+              "title": "ID-COOLING IS-47K",
+              "revision": 1044,
+              "locator": "section/3/구조"
+            },
+            {
+              "id": 2085,
+              "title": "ID-COOLING IS-47-XT",
+              "revision": 1023,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 2084,
+              "title": "ID-COOLING IS-47-XT",
+              "revision": 1023,
+              "locator": "infobox"
+            }
+          ],
+          "hit_at_5": false,
+          "reciprocal_rank_at_5": 0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2606,
+                "completion_tokens": 45,
+                "total_tokens": 2651
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1343.41
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2194,
+                1765,
+                2085,
+                2193,
+                1770,
+                2195,
+                1328,
+                1336,
+                2084,
+                1329,
+                2214,
+                1337,
+                2178,
+                2190,
+                2202,
+                2257,
+                2241,
+                2186,
+                2061,
+                1323
+              ],
+              "ids": [
+                2194,
+                2193,
+                2195,
+                2085,
+                2084
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1336,
+              "title": "Thermalright AXP90-X47",
+              "revision": 818,
+              "locator": "infobox"
+            },
+            {
+              "id": 1338,
+              "title": "Thermalright AXP90-X47",
+              "revision": 818,
+              "locator": "section/2/특징"
+            },
+            {
+              "id": 1337,
+              "title": "Thermalright AXP90-X47",
+              "revision": 818,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 1328,
+              "title": "Thermalright AXP90-X47 FULL",
+              "revision": 808,
+              "locator": "infobox"
+            },
+            {
+              "id": 1329,
+              "title": "Thermalright AXP90-X47 FULL",
+              "revision": 808,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": false,
+          "reciprocal_rank_at_5": 0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 6182,
+                "completion_tokens": 51,
+                "total_tokens": 6233
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1402.49
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1765,
+                2194,
+                2557,
+                2085,
+                5623,
+                2193,
+                5178,
+                1770,
+                5485,
+                1333,
+                2195,
+                1328,
+                1338,
+                1336,
+                5620,
+                2084,
+                2086,
+                1329,
+                4724,
+                2214,
+                5096,
+                1337,
+                5479,
+                1671,
+                2178,
+                2190,
+                5174,
+                2202,
+                5100,
+                2257,
+                5476,
+                2241,
+                2468,
+                2186,
+                5483,
+                1700,
+                2061,
+                1323,
+                3334
+              ],
+              "ids": [
+                1336,
+                1338,
+                1337,
+                1328,
+                1329
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 7,
+      "question": "ARCTIC P14 Slim PWM PST 두께",
+      "kind": "named",
+      "gold_revision": 1033,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 2136,
+              "title": "ARCTIC P14 Slim PWM PST",
+              "revision": 1033,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 2137,
+              "title": "ARCTIC P14 Slim PWM PST",
+              "revision": 1033,
+              "locator": "section/3/치수 및 장착 조건"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2970,
+                "completion_tokens": 18,
+                "total_tokens": 2988
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1420.54
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2136,
+                2140,
+                2135,
+                2137,
+                2139,
+                2130,
+                2138,
+                2134,
+                1849,
+                1848,
+                4734,
+                2131,
+                1853,
+                4733,
+                2129,
+                1830,
+                1850,
+                1852,
+                2160,
+                4735
+              ],
+              "ids": [
+                2136,
+                2137
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 2136,
+              "title": "ARCTIC P14 Slim PWM PST",
+              "revision": 1033,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 2137,
+              "title": "ARCTIC P14 Slim PWM PST",
+              "revision": 1033,
+              "locator": "section/3/치수 및 장착 조건"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3721,
+                "completion_tokens": 18,
+                "total_tokens": 3739
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1119.39
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2136,
+                2135,
+                2140,
+                2139,
+                2137,
+                2138,
+                1848,
+                1849,
+                2134,
+                2130,
+                2129,
+                1850,
+                1830,
+                4735,
+                2160,
+                4734,
+                2131,
+                2147,
+                1853,
+                2133,
+                4733,
+                2123,
+                1836,
+                1852,
+                2149
+              ],
+              "ids": [
+                2136,
+                2137
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 8,
+      "question": "140 mm 정사각 프레임인데 두께가 16 mm인 얇은 아틱 팬",
+      "kind": "paraphrase",
+      "gold_revision": 1033,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 2136,
+              "title": "ARCTIC P14 Slim PWM PST",
+              "revision": 1033,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3406,
+                "completion_tokens": 15,
+                "total_tokens": 3421
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1375.36
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1816,
+                2136,
+                1817,
+                1689,
+                2484,
+                3313,
+                1716,
+                5102,
+                3314,
+                5485,
+                1863,
+                1605,
+                1600,
+                2306,
+                5476,
+                5086,
+                1676,
+                2630,
+                5488,
+                1752
+              ],
+              "ids": [
+                2136
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 2136,
+              "title": "ARCTIC P14 Slim PWM PST",
+              "revision": 1033,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 6465,
+                "completion_tokens": 15,
+                "total_tokens": 6480
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1055.93
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1817,
+                3314,
+                1786,
+                1816,
+                2136,
+                2161,
+                1333,
+                1689,
+                2484,
+                3310,
+                3313,
+                1716,
+                1850,
+                2173,
+                5102,
+                3306,
+                1800,
+                5485,
+                1863,
+                5170,
+                1605,
+                1795,
+                1600,
+                3373,
+                1781,
+                2306,
+                2167,
+                5476,
+                1330,
+                5086,
+                1676,
+                2131,
+                2630,
+                3318,
+                2149,
+                5488,
+                1338,
+                1752
+              ],
+              "ids": [
+                2136
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 9,
+      "question": "LIAN LI A4-H2O 라이저 세대 X5 A5",
+      "kind": "named",
+      "gold_revision": 920,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1581,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "section/3/라이저 버전 구분"
+            },
+            {
+              "id": 1588,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "sku/4"
+            },
+            {
+              "id": 1589,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "sku/5"
+            },
+            {
+              "id": 1584,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "sku/0"
+            },
+            {
+              "id": 1585,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "sku/1"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2428,
+                "completion_tokens": 33,
+                "total_tokens": 2461
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1400.3
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1581,
+                1584,
+                1585,
+                1586,
+                1587,
+                1588,
+                1589,
+                1577,
+                1583,
+                1579,
+                1582,
+                1578,
+                1580,
+                1407,
+                1406,
+                1744,
+                1405,
+                1122,
+                1116,
+                5502
+              ],
+              "ids": [
+                1581,
+                1588,
+                1589,
+                1584,
+                1585
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1581,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "section/3/라이저 버전 구분"
+            },
+            {
+              "id": 1588,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "sku/4"
+            },
+            {
+              "id": 1589,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "sku/5"
+            },
+            {
+              "id": 1586,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "sku/2"
+            },
+            {
+              "id": 1587,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "sku/3"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 4269,
+                "completion_tokens": 27,
+                "total_tokens": 4296
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1040.23
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1581,
+                1577,
+                1584,
+                1589,
+                1588,
+                1585,
+                1579,
+                1578,
+                1586,
+                1587,
+                1580,
+                1583,
+                1582,
+                1554,
+                1557,
+                1407,
+                1555,
+                1406,
+                1556,
+                1744,
+                1404,
+                1405,
+                1122,
+                5504,
+                1116,
+                4765,
+                4756,
+                5502
+              ],
+              "ids": [
+                1581,
+                1588,
+                1589,
+                1586,
+                1587
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 10,
+      "question": "단물 케이스에서 검정 X5와 은색 A5가 어떤 라이저 세대를 뜻하는지",
+      "kind": "paraphrase",
+      "gold_revision": 920,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1581,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "section/3/라이저 버전 구분"
+            },
+            {
+              "id": 1579,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2693,
+                "completion_tokens": 18,
+                "total_tokens": 2711
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1172.25
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1581,
+                1407,
+                2679,
+                1595,
+                2700,
+                2731,
+                1579,
+                2713,
+                5435,
+                1767,
+                2287,
+                5595,
+                5594,
+                2680,
+                4312,
+                4311,
+                2730,
+                2712,
+                2732,
+                2714
+              ],
+              "ids": [
+                1581,
+                1579
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1581,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "section/3/라이저 버전 구분"
+            },
+            {
+              "id": 1579,
+              "title": "LIAN LI A4-H2O",
+              "revision": 920,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 5208,
+                "completion_tokens": 18,
+                "total_tokens": 5226
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1163.89
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1581,
+                1407,
+                2289,
+                2679,
+                1595,
+                2208,
+                2700,
+                3238,
+                2731,
+                3239,
+                1579,
+                3237,
+                2713,
+                4254,
+                3235,
+                5435,
+                1767,
+                1915,
+                2287,
+                3737,
+                1617,
+                5595,
+                1437,
+                5594,
+                2113,
+                2680,
+                4312,
+                4501,
+                1615,
+                4311,
+                2730,
+                4489,
+                2712,
+                3147,
+                2732,
+                4390,
+                1749,
+                2714
+              ],
+              "ids": [
+                1581,
+                1579
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 11,
+      "question": "KF556C40BBAK2-32 Kingston FURY Beast DDR5 RGB 모듈 수",
+      "kind": "named",
+      "gold_revision": 1458,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 3803,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "sku/0"
+            },
+            {
+              "id": 3802,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "section/4/SKU별 사양"
+            },
+            {
+              "id": 3804,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "sku/1"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2557,
+                "completion_tokens": 21,
+                "total_tokens": 2578
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1053.36
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                3803,
+                3804,
+                3802,
+                3800,
+                3801,
+                3799,
+                3805,
+                4453,
+                4457,
+                4458,
+                4454,
+                3807,
+                4455,
+                3811,
+                3813,
+                3815,
+                3806,
+                3814,
+                4084,
+                4456
+              ],
+              "ids": [
+                3803,
+                3802,
+                3804
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 3803,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "sku/0"
+            },
+            {
+              "id": 3802,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "section/4/SKU별 사양"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3117,
+                "completion_tokens": 18,
+                "total_tokens": 3135
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 2961.46
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                3803,
+                3804,
+                3799,
+                4458,
+                4457,
+                3802,
+                3801,
+                3805,
+                4453,
+                3813,
+                3811,
+                3814,
+                3806,
+                3815,
+                4456,
+                3800,
+                4101,
+                4454,
+                4463,
+                3807,
+                3812,
+                4455,
+                3810,
+                4084,
+                4105
+              ],
+              "ids": [
+                3803,
+                3802
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 12,
+      "question": "킹스톤 퓨리 비스트 RGB 5600 XMP 32기가 두 장 키트의 낱개 용량",
+      "kind": "paraphrase",
+      "gold_revision": 1458,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 3802,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "section/4/SKU별 사양"
+            },
+            {
+              "id": 3803,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "sku/0"
+            },
+            {
+              "id": 3804,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "sku/1"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3247,
+                "completion_tokens": 21,
+                "total_tokens": 3268
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1209.8
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                4115,
+                3802,
+                3803,
+                3836,
+                3799,
+                3804,
+                4455,
+                3834,
+                5377,
+                4941,
+                4918,
+                4109,
+                3844,
+                4453,
+                4978,
+                4471,
+                5413,
+                4118,
+                5421,
+                4107
+              ],
+              "ids": [
+                3802,
+                3803,
+                3804
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 3802,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "section/4/SKU별 사양"
+            },
+            {
+              "id": 3803,
+              "title": "Kingston FURY Beast DDR5 RGB",
+              "revision": 1458,
+              "locator": "sku/0"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 6501,
+                "completion_tokens": 18,
+                "total_tokens": 6519
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1611.63
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                3802,
+                3836,
+                5377,
+                5413,
+                4109,
+                4115,
+                3855,
+                3803,
+                3837,
+                3799,
+                3804,
+                4438,
+                4455,
+                3834,
+                5365,
+                5436,
+                4426,
+                4941,
+                3868,
+                4918,
+                3819,
+                3844,
+                3869,
+                4453,
+                4920,
+                4444,
+                4978,
+                4471,
+                4437,
+                4118,
+                5435,
+                4432,
+                5421,
+                4107,
+                4924
+              ],
+              "ids": [
+                3802,
+                3803
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 13,
+      "question": "Noctua NH-L9i-17xx 소켓 높이",
+      "kind": "named",
+      "gold_revision": 806,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1323,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "infobox"
+            },
+            {
+              "id": 1324,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 1325,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "section/2/특징"
+            },
+            {
+              "id": 1327,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "section/4/참고 자료"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2718,
+                "completion_tokens": 24,
+                "total_tokens": 2742
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1450.8
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1327,
+                1323,
+                2180,
+                1326,
+                1324,
+                2513,
+                2178,
+                2177,
+                2179,
+                1339,
+                1334,
+                1325,
+                2511,
+                2218,
+                2191,
+                3138,
+                2492,
+                2192,
+                3129,
+                5155
+              ],
+              "ids": [
+                1323,
+                1324,
+                1325,
+                1327
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1323,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "infobox"
+            },
+            {
+              "id": 1324,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 1325,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "section/2/특징"
+            },
+            {
+              "id": 1327,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "section/4/참고 자료"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 4066,
+                "completion_tokens": 24,
+                "total_tokens": 4090
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1144.78
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1327,
+                1323,
+                1324,
+                2180,
+                1326,
+                2179,
+                1325,
+                2178,
+                2177,
+                2511,
+                2191,
+                1756,
+                2513,
+                1339,
+                1334,
+                1754,
+                2189,
+                2190,
+                1394,
+                2218,
+                2217,
+                3138,
+                2492,
+                1395,
+                2192,
+                2072,
+                3129,
+                2078,
+                5155
+              ],
+              "ids": [
+                1323,
+                1324,
+                1325,
+                1327
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 14,
+      "question": "인텔 LGA1700 계열 전용인 높이 37 mm 녹투아 소형 쿨러",
+      "kind": "paraphrase",
+      "gold_revision": 806,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1324,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2185,
+                "completion_tokens": 15,
+                "total_tokens": 2200
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1330.55
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1324,
+                853,
+                859,
+                883,
+                1023,
+                1030,
+                65,
+                70,
+                2,
+                7,
+                12,
+                1065,
+                1071,
+                1077,
+                1083,
+                1089,
+                1095,
+                2178,
+                2190,
+                90
+              ],
+              "ids": [
+                1324
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1324,
+              "title": "Noctua NH-L9i-17xx",
+              "revision": 806,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 4681,
+                "completion_tokens": 15,
+                "total_tokens": 4696
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 953.03
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1324,
+                853,
+                1404,
+                859,
+                2194,
+                883,
+                2498,
+                1023,
+                4756,
+                1030,
+                2113,
+                65,
+                2198,
+                70,
+                2206,
+                2,
+                1339,
+                7,
+                5504,
+                12,
+                1337,
+                1065,
+                1334,
+                1071,
+                2254,
+                1077,
+                2186,
+                1083,
+                1770,
+                1089,
+                2496,
+                1095,
+                5163,
+                2178,
+                2258,
+                2190,
+                2736,
+                90,
+                2193
+              ],
+              "ids": [
+                1324
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 15,
+      "question": "Cooler Master NR200 GPU 가로 수직 CPU 높이",
+      "kind": "named",
+      "gold_revision": 924,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1611,
+              "title": "Cooler Master NR200",
+              "revision": 924,
+              "locator": "infobox"
+            },
+            {
+              "id": 1642,
+              "title": "Cooler Master NR200P",
+              "revision": 929,
+              "locator": "infobox"
+            },
+            {
+              "id": 1644,
+              "title": "Cooler Master NR200P",
+              "revision": 929,
+              "locator": "section/3/내부 구성과 부품 호환"
+            },
+            {
+              "id": 1613,
+              "title": "Cooler Master NR200",
+              "revision": 924,
+              "locator": "section/3/크기와 부품 호환성"
+            },
+            {
+              "id": 1612,
+              "title": "Cooler Master NR200",
+              "revision": 924,
+              "locator": "section/1/개요"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3194,
+                "completion_tokens": 27,
+                "total_tokens": 3221
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1698.66
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1642,
+                1611,
+                1610,
+                1641,
+                1652,
+                1612,
+                1691,
+                1629,
+                1692,
+                1643,
+                1693,
+                1645,
+                1653,
+                1628,
+                1626,
+                1613,
+                1627,
+                1694,
+                1655,
+                1644
+              ],
+              "ids": [
+                1611,
+                1642,
+                1644,
+                1613,
+                1612
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1611,
+              "title": "Cooler Master NR200",
+              "revision": 924,
+              "locator": "infobox"
+            },
+            {
+              "id": 1613,
+              "title": "Cooler Master NR200",
+              "revision": 924,
+              "locator": "section/3/크기와 부품 호환성"
+            },
+            {
+              "id": 1642,
+              "title": "Cooler Master NR200P",
+              "revision": 929,
+              "locator": "infobox"
+            },
+            {
+              "id": 1644,
+              "title": "Cooler Master NR200P",
+              "revision": 929,
+              "locator": "section/3/내부 구성과 부품 호환"
+            },
+            {
+              "id": 1610,
+              "title": "Cooler Master NR200",
+              "revision": 924,
+              "locator": "case-spec/0/0"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3885,
+                "completion_tokens": 27,
+                "total_tokens": 3912
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1247.77
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1642,
+                1611,
+                1610,
+                1652,
+                1641,
+                1692,
+                1691,
+                1628,
+                1644,
+                1653,
+                1629,
+                1694,
+                1627,
+                1655,
+                1626,
+                1613,
+                1630,
+                1612,
+                1643,
+                1693,
+                1645,
+                2467,
+                1695,
+                1614
+              ],
+              "ids": [
+                1611,
+                1613,
+                1642,
+                1644,
+                1610
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 16,
+      "question": "라이저로 그래픽카드를 세워 달면 공랭 제한이 76 mm로 줄어드는 쿨러마스터 케이스",
+      "kind": "paraphrase",
+      "gold_revision": 924,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 1644,
+              "title": "Cooler Master NR200P",
+              "revision": 929,
+              "locator": "section/3/내부 구성과 부품 호환"
+            },
+            {
+              "id": 1613,
+              "title": "Cooler Master NR200",
+              "revision": 924,
+              "locator": "section/3/크기와 부품 호환성"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 0.5,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3335,
+                "completion_tokens": 18,
+                "total_tokens": 3353
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1431.56
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1406,
+                1442,
+                163,
+                1418,
+                1669,
+                2300,
+                1688,
+                4561,
+                2519,
+                4564,
+                2462,
+                1644,
+                1613,
+                1596,
+                646,
+                880,
+                2524,
+                137,
+                711,
+                1630
+              ],
+              "ids": [
+                1644,
+                1613
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 1613,
+              "title": "Cooler Master NR200",
+              "revision": 924,
+              "locator": "section/3/크기와 부품 호환성"
+            },
+            {
+              "id": 1644,
+              "title": "Cooler Master NR200P",
+              "revision": 929,
+              "locator": "section/3/내부 구성과 부품 호환"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 6102,
+                "completion_tokens": 18,
+                "total_tokens": 6120
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1237.6
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2519,
+                2462,
+                1630,
+                1406,
+                1442,
+                1780,
+                163,
+                2472,
+                1418,
+                1659,
+                1669,
+                1786,
+                1565,
+                2300,
+                1688,
+                1977,
+                1637,
+                4561,
+                1775,
+                2385,
+                4564,
+                1665,
+                1644,
+                1613,
+                1596,
+                2545,
+                646,
+                4745,
+                880,
+                1736,
+                2524,
+                2635,
+                137,
+                1434,
+                711,
+                2483,
+                2035
+              ],
+              "ids": [
+                1613,
+                1644
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 17,
+      "question": "Crucial P3 Plus 2TB 쓰기 속도",
+      "kind": "named",
+      "gold_revision": 1292,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 3200,
+              "title": "Crucial P3 Plus",
+              "revision": 1292,
+              "locator": "table/0/6"
+            },
+            {
+              "id": 3197,
+              "title": "Crucial P3 Plus",
+              "revision": 1292,
+              "locator": "section/4/용량별 사양"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2341,
+                "completion_tokens": 18,
+                "total_tokens": 2359
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1039.91
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                3242,
+                3198,
+                3199,
+                3200,
+                3201,
+                3197,
+                3196,
+                3195,
+                3194,
+                3241,
+                3244,
+                3247,
+                2588,
+                3245,
+                3246,
+                3243,
+                2590,
+                2591,
+                2333,
+                2592
+              ],
+              "ids": [
+                3200,
+                3197
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 3200,
+              "title": "Crucial P3 Plus",
+              "revision": 1292,
+              "locator": "table/0/6"
+            },
+            {
+              "id": 3197,
+              "title": "Crucial P3 Plus",
+              "revision": 1292,
+              "locator": "section/4/용량별 사양"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3351,
+                "completion_tokens": 18,
+                "total_tokens": 3369
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 905.1
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                3198,
+                3197,
+                3200,
+                3199,
+                3201,
+                3246,
+                3244,
+                3243,
+                3247,
+                3245,
+                3242,
+                4677,
+                3196,
+                3236,
+                3195,
+                4678,
+                3194,
+                3237,
+                3239,
+                3241,
+                2588,
+                4679,
+                4645,
+                2590,
+                2591,
+                3238,
+                2333,
+                4676,
+                2592,
+                4646
+              ],
+              "ids": [
+                3200,
+                3197
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 18,
+      "question": "QLC와 HMB를 사용하는 디램리스 크루셜 PCIe 4.0 SSD 중 2테라 쓰기 4200인 제품",
+      "kind": "paraphrase",
+      "gold_revision": 1292,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 3200,
+              "title": "Crucial P3 Plus",
+              "revision": 1292,
+              "locator": "table/0/6"
+            },
+            {
+              "id": 3196,
+              "title": "Crucial P3 Plus",
+              "revision": 1292,
+              "locator": "section/3/구성 및 특징"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 2526,
+                "completion_tokens": 18,
+                "total_tokens": 2544
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1230.44
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                3196,
+                3242,
+                3274,
+                2574,
+                3296,
+                4682,
+                4660,
+                4640,
+                3200,
+                3178,
+                3177,
+                4630,
+                3176,
+                3181,
+                3250,
+                2594,
+                5356,
+                3188,
+                4670,
+                3175
+              ],
+              "ids": [
+                3200,
+                3196
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 3200,
+              "title": "Crucial P3 Plus",
+              "revision": 1292,
+              "locator": "table/0/6"
+            },
+            {
+              "id": 3196,
+              "title": "Crucial P3 Plus",
+              "revision": 1292,
+              "locator": "section/3/구성 및 특징"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3852,
+                "completion_tokens": 18,
+                "total_tokens": 3870
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1012.8
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                3196,
+                3242,
+                2574,
+                4640,
+                5356,
+                3175,
+                3181,
+                3188,
+                3250,
+                3274,
+                5339,
+                5349,
+                3296,
+                4602,
+                3204,
+                4682,
+                4660,
+                3200,
+                3178,
+                4141,
+                3177,
+                3282,
+                2314,
+                4630,
+                2399,
+                3176,
+                2594,
+                5293,
+                3258,
+                4670,
+                4600
+              ],
+              "ids": [
+                3200,
+                3196
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 19,
+      "question": "Noctua NF-A12x25 PWM Sterrox 블레이드 간격",
+      "kind": "named",
+      "gold_revision": 1064,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 2275,
+              "title": "Noctua NF-A12x25 PWM",
+              "revision": 1064,
+              "locator": "section/3/팬 구조와 재료"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3009,
+                "completion_tokens": 15,
+                "total_tokens": 3024
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1271.23
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2275,
+                1789,
+                1817,
+                1790,
+                2274,
+                5464,
+                5463,
+                2273,
+                1822,
+                2277,
+                1812,
+                1788,
+                5462,
+                1806,
+                1800,
+                1792,
+                4707,
+                4710,
+                4706,
+                4709
+              ],
+              "ids": [
+                2275
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 2275,
+              "title": "Noctua NF-A12x25 PWM",
+              "revision": 1064,
+              "locator": "section/3/팬 구조와 재료"
+            },
+            {
+              "id": 2273,
+              "title": "Noctua NF-A12x25 PWM",
+              "revision": 1064,
+              "locator": "infobox"
+            },
+            {
+              "id": 2274,
+              "title": "Noctua NF-A12x25 PWM",
+              "revision": 1064,
+              "locator": "section/1/개요"
+            },
+            {
+              "id": 2277,
+              "title": "Noctua NF-A12x25 PWM",
+              "revision": 1064,
+              "locator": "section/5/구성품과 구분"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 4548,
+                "completion_tokens": 24,
+                "total_tokens": 4572
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1040.33
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2275,
+                1790,
+                1817,
+                2273,
+                1812,
+                1789,
+                1822,
+                1788,
+                5462,
+                1792,
+                2274,
+                4708,
+                5464,
+                1793,
+                5463,
+                2277,
+                1810,
+                1811,
+                3142,
+                1806,
+                1820,
+                1800,
+                3387,
+                3389,
+                4707,
+                4710,
+                1795,
+                4706,
+                3388,
+                4709
+              ],
+              "ids": [
+                2275,
+                2273,
+                2274,
+                2277
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 20,
+      "question": "스테록스 소재 임펠러와 0.5 mm 날개 끝 간격을 사용하는 녹투아 120 mm 팬",
+      "kind": "paraphrase",
+      "gold_revision": 1064,
+      "rerank": {
+        "lexical": {
+          "rows": [
+            {
+              "id": 2275,
+              "title": "Noctua NF-A12x25 PWM",
+              "revision": 1064,
+              "locator": "section/3/팬 구조와 재료"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 3017,
+                "completion_tokens": 15,
+                "total_tokens": 3032
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1075.65
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                2275,
+                2137,
+                1817,
+                5464,
+                2167,
+                2173,
+                1812,
+                1822,
+                2154,
+                4714,
+                5467,
+                3396,
+                3388,
+                5091,
+                2161,
+                5095,
+                5094,
+                5090,
+                5098,
+                3337
+              ],
+              "ids": [
+                2275
+              ]
+            }
+          ]
+        },
+        "union": {
+          "rows": [
+            {
+              "id": 2275,
+              "title": "Noctua NF-A12x25 PWM",
+              "revision": 1064,
+              "locator": "section/3/팬 구조와 재료"
+            },
+            {
+              "id": 4708,
+              "title": "Noctua NF-A12x25 FLX",
+              "revision": 1666,
+              "locator": "section/2/상세"
+            }
+          ],
+          "hit_at_5": true,
+          "reciprocal_rank_at_5": 1.0,
+          "trace": [
+            {
+              "action": "model_call",
+              "stage": "rerank",
+              "model": "gpt-6-luna",
+              "usage_reported": true,
+              "http_status": 200,
+              "served_model": "gpt-6-luna",
+              "tokens": {
+                "prompt_tokens": 5435,
+                "completion_tokens": 18,
+                "total_tokens": 5453
+              },
+              "finish_reason": "stop",
+              "refused": false,
+              "latency_ms": 1272.0
+            },
+            {
+              "action": "rerank",
+              "candidate_ids": [
+                1817,
+                2275,
+                2173,
+                2167,
+                4714,
+                1795,
+                2137,
+                2290,
+                5464,
+                2385,
+                4708,
+                1812,
+                1333,
+                1822,
+                2074,
+                2154,
+                1383,
+                1786,
+                5467,
+                3310,
+                3396,
+                3322,
+                3388,
+                5091,
+                2161,
+                5479,
+                5095,
+                5485,
+                5094,
+                3338,
+                5090,
+                1671,
+                5098,
+                1806,
+                3337
+              ],
+              "ids": [
+                2275,
+                4708
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

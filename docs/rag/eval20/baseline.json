@@ -1,0 +1,911 @@
+[
+  {
+    "id": 1,
+    "input": {
+      "question": "내 팬에 `Phanteks T30-120`이라고 적혀 있어. 두께가 몇 mm야?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            6,
+            8,
+            12,
+            7,
+            13
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "Phanteks T30-120은 120 × 120 mm 규격에 30 mm 두께를 사용하는 PWM 냉각 팬이다. [6]",
+      "evidence": [
+        {
+          "id": 6,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/1/개요",
+          "text": "Phanteks T30-120은 120 × 120 mm 규격에 30 mm 두께를 사용하는 PWM 냉각 팬이다. 일반적인 25 mm 두께의 120 mm 팬보다 프레임이 두꺼우며, 케이스 흡배기와 라디에이터 냉각을 모두 고려한 제품이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "input": {
+      "question": "중고 램 사진에 `KF556C40BBAK2-32`라고 적혀 있어. 어떤 제품이고, 32GB 한 장이야 아니면 두 장 합쳐서 32GB야?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            10,
+            7
+          ]
+        }
+      ],
+      "generation": "abstained",
+      "status": "insufficient_evidence",
+      "answer": "검색한 문서에서 질문에 직접 답하는 구절을 확인하지 못했습니다.",
+      "evidence": [
+        {
+          "id": 10,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/2/주요 특징",
+          "text": "322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다.\n 상단에는 120 mm 팬 2개 또는 240 mm 라디에이터를 장착한다. 라디에이터와 팬의 합계 두께는 최대 55 mm이다.\n CPU 쿨러 높이 제한은 55 mm이다.\n 하단 패널을 분리해 케이블 정리와 조립에 접근할 수 있다. 2.5인치 SSD 1개를 지원한다.\n 전면 I/O에는 USB Type-A, Type-C, 마이크 및 오디오 단자가 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        },
+        {
+          "id": 7,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/2/상세",
+          "text": "프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n 모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "input": {
+      "question": "판매 글에는 ‘G.Skill Z5i’, 위키에는 ‘G.Skill Z5i Mini-ITX’라고 나오는데 같은 케이스야?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            18,
+            19,
+            9,
+            1,
+            2
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "Z5i Mini-ITX 케이스는 미니어처 form factor을 지원하는 compact 케이스로, Mini-ITX 메인보드와 호환되며 3x PCIe 슬롯, 최대 GPU 길이 330mm, 최대 CPU 쿨러 높이 70mm, 2.5인치 드라이브 베이에 2개, 2.5/3.5인치 변환 베이에 1개, 앞면 USB 3.0 포트 2개와 USB 3.1 Type‑C 포트 1개, 4mm 템pered glass 사이드 패널, ARGB 라이트닝을 지원합니다. [18]",
+      "evidence": [
+        {
+          "id": 18,
+          "title": "G.Skill Z5i Mini-ITX",
+          "revision": 925,
+          "locator": "section/1/개요",
+          "text": "Z5i Mini-ITX 케이스는 미니어처 form factor을 지원하는 compact 케이스로, Mini-ITX 메인보드와 호환되며 3x PCIe 슬롯, 최대 GPU 길이 330mm, 최대 CPU 쿨러 높이 70mm, 2.5인치 드라이브 베이에 2개, 2.5/3.5인치 변환 베이에 1개, 앞면 USB 3.0 포트 2개와 USB 3.1 Type‑C 포트 1개, 4mm 템pered glass 사이드 패널, ARGB 라이트닝을 지원합니다.",
+          "url": "https://sffwiki.org/index.php?oldid=925"
+        }
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "input": {
+      "question": "중고로 `LIAN LI A4-H2O`를 사려고 해. 버전별로 뭐가 다르고, 판매자에게 무엇을 확인하면 내 버전을 구별할 수 있어?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            9,
+            13,
+            12,
+            11,
+            10
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "A4-H2O는 동일한 제품 이름으로 서로 다른 PCIe 라이저 케이블 구성으로 판매됐다. 2022년 출시 제품에는 PCIe 3.0 또는 4.0 라이저가 동봉됐고, 현행 LIAN LI 제품 사양에는 PCIe 5.0 라이저를 포함한 X5·A5 모델이 명시돼 있다. 아래 세대는 제품에 동봉된 라이저 케이블 사양을 뜻한다. [11]\n구매 시에는 케이스 이름만으로 라이저 세대를 판단하지 말고 정확한 모델 번호와 실제 포함된 케이블을 확인해야 한다. [11]\n라이저  검정 모델 번호  은색 모델 번호  출처 PCIe 3.0  A4-H2OX3 BLACK  A4-H2OA3 SILVER  2022년 출시 보도 PCIe 4.0  A4-H2OX4 BLACK  A4-H2OA4 SILVER  2022년 출시 보도 PCIe 5.0  A4 H2OX5 BLACK  A4 H2OA5 SILVER  LIAN LI 공식 사양 [11]",
+      "evidence": [
+        {
+          "id": 11,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/3/라이저 버전 구분",
+          "text": "A4-H2O는 동일한 제품 이름으로 서로 다른 PCIe 라이저 케이블 구성으로 판매됐다. 2022년 출시 제품에는 PCIe 3.0 또는 4.0 라이저가 동봉됐고, 현행 LIAN LI 제품 사양에는 PCIe 5.0 라이저를 포함한 X5·A5 모델이 명시돼 있다. 아래 세대는 제품에 동봉된 라이저 케이블 사양을 뜻한다.\n\n 라이저  검정 모델 번호  은색 모델 번호  출처 PCIe 3.0  A4-H2OX3 BLACK  A4-H2OA3 SILVER  2022년 출시 보도 PCIe 4.0  A4-H2OX4 BLACK  A4-H2OA4 SILVER  2022년 출시 보도 PCIe 5.0  A4 H2OX5 BLACK  A4 H2OA5 SILVER  LIAN LI 공식 사양\n\nX5·A5 제품은 제조사 공식 유통사 제품 안내에서도 PCIe 5.0 라이저 구성으로 기재돼 있다. 구매 시에는 케이스 이름만으로 라이저 세대를 판단하지 말고 정확한 모델 번호와 실제 포함된 케이블을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "input": {
+      "question": "15L 이하 케이스 중 320 mm 그래픽카드와 SFX-L 파워를 동시에 쓸 수 있는 모델을 작은 순서로 보여줘."
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            17,
+            10,
+            3,
+            8,
+            11
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다. [10]",
+      "evidence": [
+        {
+          "id": 10,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/2/주요 특징",
+          "text": "322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다.\n 상단에는 120 mm 팬 2개 또는 240 mm 라디에이터를 장착한다. 라디에이터와 팬의 합계 두께는 최대 55 mm이다.\n CPU 쿨러 높이 제한은 55 mm이다.\n 하단 패널을 분리해 케이블 정리와 조립에 접근할 수 있다. 2.5인치 SSD 1개를 지원한다.\n 전면 I/O에는 USB Type-A, Type-C, 마이크 및 오디오 단자가 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "input": {
+      "question": "그래픽카드가 두꺼워지면 CPU 쿨러 자리가 줄어드는 케이스가 있어? 실제 모델 하나로 어떻게 달라지는지 설명해줘."
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            11,
+            17,
+            8,
+            9,
+            16
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다. [17]",
+      "evidence": [
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 7,
+    "input": {
+      "question": "케이스 팬 자리가 가로·세로 120 mm이고 두께는 25 mm까지야. 위키에 있는 팬 중 들어가는 모델을 찾아줘."
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            6,
+            8,
+            11,
+            7,
+            12
+          ]
+        }
+      ],
+      "generation": "abstained",
+      "status": "insufficient_evidence",
+      "answer": "검색한 문서에서 질문에 직접 답하는 구절을 확인하지 못했습니다.",
+      "evidence": [
+        {
+          "id": 6,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/1/개요",
+          "text": "Phanteks T30-120은 120 × 120 mm 규격에 30 mm 두께를 사용하는 PWM 냉각 팬이다. 일반적인 25 mm 두께의 120 mm 팬보다 프레임이 두꺼우며, 케이스 흡배기와 라디에이터 냉각을 모두 고려한 제품이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 8,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/3/판매 구성",
+          "text": "제조사는 T30-120을 단품(모델 번호 PH-F120T30_BG)과 3개들이 패키지(PH-F120T30_BG_3P)로 판매한다. 팬의 하드웨어 사양은 같으며 패키지에 포함된 팬 수가 다르다. Phanteks 공식 모델 번호 표를 참조한다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 11,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/3/라이저 버전 구분",
+          "text": "A4-H2O는 동일한 제품 이름으로 서로 다른 PCIe 라이저 케이블 구성으로 판매됐다. 2022년 출시 제품에는 PCIe 3.0 또는 4.0 라이저가 동봉됐고, 현행 LIAN LI 제품 사양에는 PCIe 5.0 라이저를 포함한 X5·A5 모델이 명시돼 있다. 아래 세대는 제품에 동봉된 라이저 케이블 사양을 뜻한다.\n\n 라이저  검정 모델 번호  은색 모델 번호  출처 PCIe 3.0  A4-H2OX3 BLACK  A4-H2OA3 SILVER  2022년 출시 보도 PCIe 4.0  A4-H2OX4 BLACK  A4-H2OA4 SILVER  2022년 출시 보도 PCIe 5.0  A4 H2OX5 BLACK  A4 H2OA5 SILVER  LIAN LI 공식 사양\n\nX5·A5 제품은 제조사 공식 유통사 제품 안내에서도 PCIe 5.0 라이저 구성으로 기재돼 있다. 구매 시에는 케이스 이름만으로 라이저 세대를 판단하지 말고 정확한 모델 번호와 실제 포함된 케이블을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        },
+        {
+          "id": 7,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/2/상세",
+          "text": "프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n 모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 12,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/4/조립 시 확인 사항",
+          "text": "수냉 펌프·튜브와 파워 케이블의 간섭을 확인한다. Phanteks T30-120은 두께가 30 mm이므로 라디에이터와의 합계 두께 제한을 먼저 계산한다. 예를 들어 27 mm 라디에이터와 30 mm 팬의 합계 57 mm는 공식 제한을 초과한다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "id": 8,
+    "input": {
+      "question": "2TB SSD를 찾고 있어. 같은 제품이라도 용량에 따라 쓰기 속도가 다르면 2TB 버전의 값으로만 비교해줘."
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2,
+            17,
+            16,
+            10
+          ]
+        }
+      ],
+      "generation": "abstained",
+      "status": "insufficient_evidence",
+      "answer": "검색한 문서에서 질문에 직접 답하는 구절을 확인하지 못했습니다.",
+      "evidence": [
+        {
+          "id": 2,
+          "title": "Noctua NH-L9i-17xx",
+          "revision": 806,
+          "locator": "section/2/특징",
+          "text": "37 mm 높이: 히트싱크 23 mm와 슬림 팬 14 mm를 합쳐 총 37 mm다. 쿨러 높이 여유가 40 mm 안팎인 케이스에서도 선택할 수 있다.\n 95 × 95 mm 풋프린트: 인텔 LGA1700 / LGA1851 소켓의 keep-out zone과 정확히 일치하는 크기다. 메모리 슬롯을 침범하지 않아 방열판이 높은 메모리와도 100% 호환되고, VRM 히트싱크와 간섭하지 않으며 소켓 주변 커넥터에 접근하기 쉽다. Mini-ITX 보드처럼 부품이 밀집된 환경에서 유리한 특성이다.\n NF-A9x14 HS-PWM 팬: 92 × 92 × 14 mm 슬림 팬을 사용하며 PWM 4핀으로 자동 속도 제어를 지원한다. 최대 소음은 23.6 dB(A)다. 흡입면에 Flow Acceleration Channels를 적용해 날개 외곽부의 유속을 높이고 와류 소음을 줄였다.\n SecuFirm2 마운팅: LGA1700 계열 전용으로 설계된 SecuFirm2 마운팅 시스템이 기본 제공된다. 구성품으로 NA-RC7 저소음 어댑터(L.N.A.), NT-H1 서멀 컴파운드, 92 × 92 × 25 mm 팬용 나사가 포함된다.\n NSPR 59: Noctua는 이 쿨러의 성능을 자체 지표인 NSPR(Noctua Standardised Performance Rating) 59로 표기한다. 제조사는 발열이 큰 CPU나 오버클럭 용도로는 적합하지 않다고 명시하고 있으므로, 구매 전에 CPU 호환성 목록을 확인해야 한다.\n 색상과 보증: 표준 모델은 Noctua 특유의 브라운 색상이며, 전면 블랙 처리된 chromax.black 버전이 별도로 판매된다. 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=806"
+        },
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 16,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/1/개요",
+          "text": "SSUPD Meshlicious는 SSUPD의 수직형 소형 PC 케이스로, 메인보드와 그래픽카드를 격벽으로 구분해 배치한다. 풀메시 패널과 메시·강화유리 패널 조합을 선택할 수 있으며, 판매 구성에 따라 PCIe 3.0 또는 PCIe 4.0 라이저를 제공한다. 검정색과 흰색 옵션이 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 10,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/2/주요 특징",
+          "text": "322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다.\n 상단에는 120 mm 팬 2개 또는 240 mm 라디에이터를 장착한다. 라디에이터와 팬의 합계 두께는 최대 55 mm이다.\n CPU 쿨러 높이 제한은 55 mm이다.\n 하단 패널을 분리해 케이블 정리와 조립에 접근할 수 있다. 2.5인치 SSD 1개를 지원한다.\n 전면 I/O에는 USB Type-A, Type-C, 마이크 및 오디오 단자가 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "id": 9,
+    "input": {
+      "question": "Meshlicious에 길이 334 mm 그래픽카드와 높이 70 mm CPU 쿨러를 같이 넣을 수 있어? 배플은 쓰지 않을 거야."
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            17,
+            14,
+            15,
+            16,
+            18
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. [17]\n3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. [17]",
+      "evidence": [
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 10,
+    "input": {
+      "question": "9번 조합에서 그래픽카드는 그대로 두고 쿨러만 바꾼다면, 몇 mm 이하를 사야 하고 케이스는 몇 슬롯 모드로 설정해야 해?",
+      "previous_question": "Meshlicious에 길이 334 mm 그래픽카드와 높이 70 mm CPU 쿨러를 같이 넣을 수 있어? 배플은 쓰지 않을 거야."
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            13,
+            16,
+            2,
+            17,
+            18
+          ]
+        }
+      ],
+      "generation": "abstained",
+      "status": "insufficient_evidence",
+      "answer": "검색한 문서에서 질문에 직접 답하는 구절을 확인하지 못했습니다.",
+      "evidence": [
+        {
+          "id": 13,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/5/SFF 갤러리에서의 언급",
+          "text": "갤러리 용어사전에는 '단물'이 A4-H2O로 정리되어 있다. 2026년 9월에는 T30 장착 사례도 공유되었으나, 특정 조합의 성공 사례가 모든 라디에이터의 호환을 보장하지는 않는다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        },
+        {
+          "id": 16,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/1/개요",
+          "text": "SSUPD Meshlicious는 SSUPD의 수직형 소형 PC 케이스로, 메인보드와 그래픽카드를 격벽으로 구분해 배치한다. 풀메시 패널과 메시·강화유리 패널 조합을 선택할 수 있으며, 판매 구성에 따라 PCIe 3.0 또는 PCIe 4.0 라이저를 제공한다. 검정색과 흰색 옵션이 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 2,
+          "title": "Noctua NH-L9i-17xx",
+          "revision": 806,
+          "locator": "section/2/특징",
+          "text": "37 mm 높이: 히트싱크 23 mm와 슬림 팬 14 mm를 합쳐 총 37 mm다. 쿨러 높이 여유가 40 mm 안팎인 케이스에서도 선택할 수 있다.\n 95 × 95 mm 풋프린트: 인텔 LGA1700 / LGA1851 소켓의 keep-out zone과 정확히 일치하는 크기다. 메모리 슬롯을 침범하지 않아 방열판이 높은 메모리와도 100% 호환되고, VRM 히트싱크와 간섭하지 않으며 소켓 주변 커넥터에 접근하기 쉽다. Mini-ITX 보드처럼 부품이 밀집된 환경에서 유리한 특성이다.\n NF-A9x14 HS-PWM 팬: 92 × 92 × 14 mm 슬림 팬을 사용하며 PWM 4핀으로 자동 속도 제어를 지원한다. 최대 소음은 23.6 dB(A)다. 흡입면에 Flow Acceleration Channels를 적용해 날개 외곽부의 유속을 높이고 와류 소음을 줄였다.\n SecuFirm2 마운팅: LGA1700 계열 전용으로 설계된 SecuFirm2 마운팅 시스템이 기본 제공된다. 구성품으로 NA-RC7 저소음 어댑터(L.N.A.), NT-H1 서멀 컴파운드, 92 × 92 × 25 mm 팬용 나사가 포함된다.\n NSPR 59: Noctua는 이 쿨러의 성능을 자체 지표인 NSPR(Noctua Standardised Performance Rating) 59로 표기한다. 제조사는 발열이 큰 CPU나 오버클럭 용도로는 적합하지 않다고 명시하고 있으므로, 구매 전에 CPU 호환성 목록을 확인해야 한다.\n 색상과 보증: 표준 모델은 Noctua 특유의 브라운 색상이며, 전면 블랙 처리된 chromax.black 버전이 별도로 판매된다. 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=806"
+        },
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 18,
+          "title": "G.Skill Z5i Mini-ITX",
+          "revision": 925,
+          "locator": "section/1/개요",
+          "text": "Z5i Mini-ITX 케이스는 미니어처 form factor을 지원하는 compact 케이스로, Mini-ITX 메인보드와 호환되며 3x PCIe 슬롯, 최대 GPU 길이 330mm, 최대 CPU 쿨러 높이 70mm, 2.5인치 드라이브 베이에 2개, 2.5/3.5인치 변환 베이에 1개, 앞면 USB 3.0 포트 2개와 USB 3.1 Type‑C 포트 1개, 4mm 템pered glass 사이드 패널, ARGB 라이트닝을 지원합니다.",
+          "url": "https://sffwiki.org/index.php?oldid=925"
+        }
+      ]
+    }
+  },
+  {
+    "id": 11,
+    "input": {
+      "question": "Meshlicious에 Noctua NH-L9i-17xx를 달면 3슬롯 모드와 4슬롯 모드에서 각각 높이가 얼마나 남아?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            4,
+            3,
+            1,
+            15,
+            14
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm [14]\n4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm [15]\nNoctua NH-L9i-17xx는 전체 높이 37 mm의 저프로파일 탑플로우 CPU 쿨러다. [1]",
+      "evidence": [
+        {
+          "id": 1,
+          "title": "Noctua NH-L9i-17xx",
+          "revision": 806,
+          "locator": "section/1/개요",
+          "text": "Noctua NH-L9i-17xx는 전체 높이 37 mm의 저프로파일 탑플로우 CPU 쿨러다. 인텔 LGA1700 계열 소켓 전용으로 설계되었으며, 슬림 케이스와 HTPC, Mini-ITX 시스템을 대상으로 한다.\n\n높이가 37 mm에 불과해 CPU 쿨러 높이 제한이 엄격한 SFF 케이스에 쓸 수 있다. 23 mm 두께의 히트싱크에 14 mm 두께의 NF-A9x14 팬을 올려 이 높이를 맞췄다.",
+          "url": "https://sffwiki.org/index.php?oldid=806"
+        },
+        {
+          "id": 15,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/1",
+          "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 14,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/0",
+          "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 12,
+    "input": {
+      "question": "RTX A4000 D6 16GB를 Meshlicious에 옮기려고 해. 길이·높이·두께 중 위키 사양으로 확인되는 항목과 직접 재봐야 하는 항목은 뭐야?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            5,
+            17,
+            14,
+            15,
+            16
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "Active Thermal Solution이 장착되어 있다. [5]\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. [17]",
+      "evidence": [
+        {
+          "id": 5,
+          "title": "NVIDIA RTX A4000 D6 16GB",
+          "revision": 821,
+          "locator": "section/0/개요",
+          "text": "NVIDIA Ampere 기반 GPU는 6144 CUDA 코어, 192 Tensor 코어, 48 RT 코어를 탑재하고 16 GB GDDR6 메모리(ECC)와 256‑bit 메모리 버스, 448 GB/초 대역폭을 제공한다. Single Precision 연산 성능은 19.2 TFLOPS이며 RT 코어 성능은 37.4 TFLOPS, Tensor 코어 성능은 153.4 TFLOPS에 달한다. Ampere 아키텍처 기반으로, 160 W 보드 전력와 1×6‑핀 전원 커넥터, 4× DisplayPort 1.4a 인터페이스를 지원한다. 최대 5K 해상도(4×4096×2160 @120 Hz)까지의 다중 디스플레이를 지원하며, NVENC/NVDEC 엔진을 통해 1× 인코딩·1× 디코딩(±AV1) 기능을 제공한다. PCI Express 4.0 ×16 시스템 인터페이스를 통해 고속 데이터 전송이 가능하며, Active Thermal Solution이 장착되어 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=821"
+        },
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 13,
+    "input": {
+      "question": "Ryzen 7 7800X3D에 NH-L9i-17xx를 달고 Meshlicious에 넣으려고 해. CPU 소켓과 케이스 공간을 모두 고려하면 이 조합을 쓸 수 있어?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            3,
+            4,
+            1,
+            16,
+            17
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "Noctua NH-L9i-17xx는 전체 높이 37 mm의 저프로파일 탑플로우 CPU 쿨러다. 인텔 LGA1700 계열 소켓 전용으로 설계되었으며, 슬림 케이스와 HTPC, Mini-ITX 시스템을 대상으로 한다. [1]\n3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. [17]",
+      "evidence": [
+        {
+          "id": 1,
+          "title": "Noctua NH-L9i-17xx",
+          "revision": 806,
+          "locator": "section/1/개요",
+          "text": "Noctua NH-L9i-17xx는 전체 높이 37 mm의 저프로파일 탑플로우 CPU 쿨러다. 인텔 LGA1700 계열 소켓 전용으로 설계되었으며, 슬림 케이스와 HTPC, Mini-ITX 시스템을 대상으로 한다.\n\n높이가 37 mm에 불과해 CPU 쿨러 높이 제한이 엄격한 SFF 케이스에 쓸 수 있다. 23 mm 두께의 히트싱크에 14 mm 두께의 NF-A9x14 팬을 올려 이 높이를 맞췄다.",
+          "url": "https://sffwiki.org/index.php?oldid=806"
+        },
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 14,
+    "input": {
+      "question": "Ryzen 5 7600에서 Ryzen 7 7800X3D로 바꾸려는데, 두 CPU의 소켓과 TDP는 어떻게 달라? 지금 메인보드와 쿨러를 계속 쓰려면 어떤 정보가 더 필요해?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            17,
+            18,
+            19,
+            3,
+            14
+          ]
+        }
+      ],
+      "generation": "abstained",
+      "status": "insufficient_evidence",
+      "answer": "검색한 문서에서 질문에 직접 답하는 구절을 확인하지 못했습니다.",
+      "evidence": [
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 18,
+          "title": "G.Skill Z5i Mini-ITX",
+          "revision": 925,
+          "locator": "section/1/개요",
+          "text": "Z5i Mini-ITX 케이스는 미니어처 form factor을 지원하는 compact 케이스로, Mini-ITX 메인보드와 호환되며 3x PCIe 슬롯, 최대 GPU 길이 330mm, 최대 CPU 쿨러 높이 70mm, 2.5인치 드라이브 베이에 2개, 2.5/3.5인치 변환 베이에 1개, 앞면 USB 3.0 포트 2개와 USB 3.1 Type‑C 포트 1개, 4mm 템pered glass 사이드 패널, ARGB 라이트닝을 지원합니다.",
+          "url": "https://sffwiki.org/index.php?oldid=925"
+        },
+        {
+          "id": 19,
+          "title": "G.Skill Z5i Mini-ITX",
+          "revision": 925,
+          "locator": "section/2/특징",
+          "text": "Mini-ITX form factor 및 Mini-ITX 메인보드 호환\n 3x PCIe 슬롯, 최대 GPU 길이 330mm (HDD 장착 시 230mm)\n 최대 CPU 쿨러 높이 70mm\n 앞면 2x USB 3.0, 1x USB 3.1 Type‑C 포트\n 4mm 템pered glass 사이드 패널\n ARGB 라이트닝 (3‑pin 5V RGB 커넥터)\n 중량 5.8kg, 차원 307.5 x 190 x 417.5mm\n 2년 보증",
+          "url": "https://sffwiki.org/index.php?oldid=925"
+        },
+        {
+          "id": 3,
+          "title": "Noctua NH-L9i-17xx",
+          "revision": 806,
+          "locator": "section/3/같이 보기",
+          "text": "Fractal Terra — CPU 쿨러 최대 높이 48 mm(GPU 최대 구성) / 77 mm(쿨러 최대 구성)\n DAN C4-SFX",
+          "url": "https://sffwiki.org/index.php?oldid=806"
+        },
+        {
+          "id": 14,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/0",
+          "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 15,
+    "input": {
+      "question": "Meshlicious와 A4-H2O 중 내 320 mm 그래픽카드에 길이 여유가 더 큰 케이스는 어느 쪽이야? 장착 모드에 따라 결과가 바뀌면 같이 알려줘."
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            17,
+            16,
+            14,
+            15,
+            10
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm [14]\n4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm [15]\n322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다. [10]",
+      "evidence": [
+        {
+          "id": 14,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/0",
+          "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 15,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/1",
+          "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 10,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/2/주요 특징",
+          "text": "322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다.\n 상단에는 120 mm 팬 2개 또는 240 mm 라디에이터를 장착한다. 라디에이터와 팬의 합계 두께는 최대 55 mm이다.\n CPU 쿨러 높이 제한은 55 mm이다.\n 하단 패널을 분리해 케이블 정리와 조립에 접근할 수 있다. 2.5인치 SSD 1개를 지원한다.\n 전면 I/O에는 USB Type-A, Type-C, 마이크 및 오디오 단자가 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "id": 16,
+    "input": {
+      "question": "지금 쓰는 25 mm 두께 팬을 Phanteks T30-120으로 바꾸고 싶어. 라디에이터와 팬을 합쳐 55 mm까지 들어가는 케이스라면 라디에이터 두께는 최대 얼마여야 해?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            6,
+            10,
+            12,
+            7,
+            8
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "Phanteks T30-120은 120 × 120 mm 규격에 30 mm 두께를 사용하는 PWM 냉각 팬이다. [6]\n라디에이터와 팬의 합계 두께는 최대 55 mm이다. [10]",
+      "evidence": [
+        {
+          "id": 6,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/1/개요",
+          "text": "Phanteks T30-120은 120 × 120 mm 규격에 30 mm 두께를 사용하는 PWM 냉각 팬이다. 일반적인 25 mm 두께의 120 mm 팬보다 프레임이 두꺼우며, 케이스 흡배기와 라디에이터 냉각을 모두 고려한 제품이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 10,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/2/주요 특징",
+          "text": "322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다.\n 상단에는 120 mm 팬 2개 또는 240 mm 라디에이터를 장착한다. 라디에이터와 팬의 합계 두께는 최대 55 mm이다.\n CPU 쿨러 높이 제한은 55 mm이다.\n 하단 패널을 분리해 케이블 정리와 조립에 접근할 수 있다. 2.5인치 SSD 1개를 지원한다.\n 전면 I/O에는 USB Type-A, Type-C, 마이크 및 오디오 단자가 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "id": 17,
+    "input": {
+      "question": "내 그래픽카드가 ‘RTX 4070’이라는 것만 알아. Meshlicious에 들어가는지 확인하려면 카드의 어느 표기나 치수를 알려줘야 해?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            9,
+            17,
+            5,
+            16,
+            14
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. [17]\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. [17]",
+      "evidence": [
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 18,
+    "input": {
+      "question": "Meshlicious의 GPU 길이 제한이 어떤 글에는 332 mm, 다른 글에는 336 mm라고 나와. 같은 장착 조건을 말하는 거야? 내 조립에 적용할 값과 근거를 보여줘."
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            17,
+            14,
+            15,
+            10,
+            16
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. [17]\n3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm [14]\n4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm [15]",
+      "evidence": [
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 14,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/0",
+          "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 15,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/1",
+          "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 19,
+    "input": {
+      "question": "판매자가 “A4-H2O는 3슬롯 그래픽카드까지 된다”고 했어. 내 카드는 두께가 61 mm인데, 슬롯 수만으로 판단할 수 있어? 위키에 근거가 부족하면 제조사 매뉴얼에서 무엇을 확인해야 해?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            17,
+            10,
+            11,
+            9,
+            12
+          ]
+        }
+      ],
+      "generation": "unavailable_or_invalid",
+      "status": "partial",
+      "answer": "모델 응답을 검증하지 못했습니다. 아래는 검색된 근거 후보입니다.",
+      "evidence": [
+        {
+          "id": 17,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 10,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/2/주요 특징",
+          "text": "322 mm 길이의 3슬롯 그래픽카드와 SFX·SFX-L 파워를 지원한다.\n 상단에는 120 mm 팬 2개 또는 240 mm 라디에이터를 장착한다. 라디에이터와 팬의 합계 두께는 최대 55 mm이다.\n CPU 쿨러 높이 제한은 55 mm이다.\n 하단 패널을 분리해 케이블 정리와 조립에 접근할 수 있다. 2.5인치 SSD 1개를 지원한다.\n 전면 I/O에는 USB Type-A, Type-C, 마이크 및 오디오 단자가 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        },
+        {
+          "id": 11,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/3/라이저 버전 구분",
+          "text": "A4-H2O는 동일한 제품 이름으로 서로 다른 PCIe 라이저 케이블 구성으로 판매됐다. 2022년 출시 제품에는 PCIe 3.0 또는 4.0 라이저가 동봉됐고, 현행 LIAN LI 제품 사양에는 PCIe 5.0 라이저를 포함한 X5·A5 모델이 명시돼 있다. 아래 세대는 제품에 동봉된 라이저 케이블 사양을 뜻한다.\n\n 라이저  검정 모델 번호  은색 모델 번호  출처 PCIe 3.0  A4-H2OX3 BLACK  A4-H2OA3 SILVER  2022년 출시 보도 PCIe 4.0  A4-H2OX4 BLACK  A4-H2OA4 SILVER  2022년 출시 보도 PCIe 5.0  A4 H2OX5 BLACK  A4 H2OA5 SILVER  LIAN LI 공식 사양\n\nX5·A5 제품은 제조사 공식 유통사 제품 안내에서도 PCIe 5.0 라이저 구성으로 기재돼 있다. 구매 시에는 케이스 이름만으로 라이저 세대를 판단하지 말고 정확한 모델 번호와 실제 포함된 케이블을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        },
+        {
+          "id": 9,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/1/개요",
+          "text": "A4-H2O는 DAN Cases와 LIAN LI가 협업한 11 L급 Mini-ITX 케이스다. 그래픽카드와 메인보드를 분리하는 샌드위치 구조이며 상단 240 mm 수냉 라디에이터를 지원한다. SFF 갤러리에서는 '단물'이라는 별칭을 사용한다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        },
+        {
+          "id": 12,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "section/4/조립 시 확인 사항",
+          "text": "수냉 펌프·튜브와 파워 케이블의 간섭을 확인한다. Phanteks T30-120은 두께가 30 mm이므로 라디에이터와의 합계 두께 제한을 먼저 계산한다. 예를 들어 27 mm 라디에이터와 30 mm 팬의 합계 57 mm는 공식 제한을 초과한다.",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "id": 20,
+    "input": {
+      "question": "Phanteks T30-120을 달면 책상에 앉은 내 위치에서 몇 dBA가 나올까? 위키에 나온 소음 수치로 어디까지 알 수 있어?"
+    },
+    "output": {
+      "index_version": "aca8ddf38b21b38e634a9953152ac2a8e6943e8dcef870d6ec0e2222f6e48dca",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            7,
+            6,
+            8,
+            12,
+            4
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W [7]",
+      "evidence": [
+        {
+          "id": 7,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/2/상세",
+          "text": "프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n 모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  }
+]

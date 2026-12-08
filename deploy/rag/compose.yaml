@@ -1,0 +1,87 @@
+name: sffwiki-rag
+
+x-runtime: &runtime
+  image: sffwiki-rag:local
+  build:
+    context: ../..
+    dockerfile: deploy/rag/Dockerfile
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+  pids_limit: 128
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: '3'
+
+services:
+  api:
+    <<: *runtime
+    command:
+      - python
+      - -m
+      - uvicorn
+      - sffwiki_rag.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8000'
+      - --no-proxy-headers
+      - --workers
+      - '1'
+      - --timeout-graceful-shutdown
+      - '65'
+    stop_grace_period: 75s
+    ports:
+      - '127.0.0.1:${RAG_HOST_PORT:-8768}:8000'
+    cpus: 2
+    mem_limit: 768m
+    environment:
+      RAG_STORE: ${RAG_CONTAINER_INDEX_DIR:-/srv/rag/index}
+      RAG_USAGE_DB: /srv/rag/usage/provider.sqlite
+      RAG_RATE_LIMIT_DB: /srv/rag/usage/request-rate.sqlite
+      RAG_QUERY_REQUESTS_PER_MINUTE: ${RAG_QUERY_REQUESTS_PER_MINUTE:-20}
+      RAG_SESSION_CREATES_PER_MINUTE: ${RAG_SESSION_CREATES_PER_MINUTE:-5}
+      RAG_DAILY_PROVIDER_CALLS: ${RAG_DAILY_PROVIDER_CALLS:-1000}
+      RAG_MONTHLY_PROVIDER_TOKENS: ${RAG_MONTHLY_PROVIDER_TOKENS:-2000000}
+      RAG_SESSION_DB: /srv/rag/sessions/sessions.sqlite
+      RAG_VISIBILITY_MAX_AGE_SECONDS: ${RAG_VISIBILITY_MAX_AGE_SECONDS:-300}
+      RAG_SESSION_TTL_SECONDS: ${RAG_SESSION_TTL_SECONDS:-1800}
+      RAG_QUERY_TIMEOUT_SECONDS: ${RAG_QUERY_TIMEOUT_SECONDS:-60}
+      RAG_MAX_PROVIDER_CALLS: ${RAG_MAX_PROVIDER_CALLS:-6}
+      RAG_MAX_CONCURRENT_QUERIES: ${RAG_MAX_CONCURRENT_QUERIES:-4}
+      RAG_MAX_CONCURRENT_QUERIES_PER_CLIENT: ${RAG_MAX_CONCURRENT_QUERIES_PER_CLIENT:-2}
+      RAG_RETRIEVAL_MODE: ${RAG_RETRIEVAL_MODE:-lexical}
+    volumes:
+      - index:/srv/rag/index:ro
+      - sessions:/srv/rag/sessions
+      - usage:/srv/rag/usage
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 120s
+
+  indexer:
+    <<: *runtime
+    command: [python, -m, sffwiki_rag.sync, '${RAG_CONTAINER_INDEX_DIR:-/srv/rag/index}', --interval, '${RAG_POLL_SECONDS:-60}']
+    stop_grace_period: 30s
+    cpus: 1
+    mem_limit: 768m
+    environment:
+      RAG_VISIBILITY_MAX_AGE_SECONDS: ${RAG_VISIBILITY_MAX_AGE_SECONDS:-300}
+      RAG_FULL_RECONCILE_SECONDS: ${RAG_FULL_RECONCILE_SECONDS:-}
+    volumes:
+      - index:/srv/rag/index
+
+volumes:
+  index:
+  sessions:
+  usage:

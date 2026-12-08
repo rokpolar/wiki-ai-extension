@@ -1,0 +1,1744 @@
+[
+  {
+    "id": 1,
+    "sent_at": "2026-12-02T11:12:00.299144+00:00",
+    "input": {
+      "question": "MSI MPG B760I EDGE WIFI DDR4 보드에 CMK32GX5M2B5200C38 램 키트를 그대로 꽂을 수 있어? 같은 용량이면 된다는 말을 들었어."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            586,
+            1460
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 28,
+              "revision": 586
+            }
+          ],
+          "sku_ids": [
+            3822
+          ],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            3822,
+            439,
+            440,
+            443,
+            441,
+            442,
+            3816,
+            3818,
+            3823,
+            3819,
+            3820,
+            3821,
+            3824,
+            3825,
+            3817
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 5590,
+            "completion_tokens": 181,
+            "total_tokens": 5771
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2472.16
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "439:memory_type",
+              "value": "DDR4",
+              "unit": ""
+            },
+            {
+              "fact_id": "3822:capacity_gb",
+              "value": 32,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3816:memory_type",
+              "value": "DDR5",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3816",
+            "3822",
+            "439"
+          ],
+          "selected_ids": [
+            "3816",
+            "3822",
+            "439"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 729,
+            "completion_tokens": 18,
+            "total_tokens": 747
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1627.5
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "b0152878-1a33-44ea-9329-f52a2414a56f",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 4099.66,
+        "tokens": {
+          "prompt_tokens": 6319,
+          "completion_tokens": 199,
+          "total_tokens": 6518
+        },
+        "latency_ms": 4785.81
+      },
+      "status": "answered",
+      "answer": "아니요. 용량이 같아도 그대로 꽂을 수 없습니다. 이 보드는 DDR4 메모리를 지원하지만, CMK32GX5M2B5200C38은 DDR5 키트이므로 메모리 규격이 맞지 않습니다. DDR4 규격의 메모리를 선택하세요. [439][3822][3816]",
+      "evidence": [
+        {
+          "id": 3822,
+          "title": "CORSAIR VENGEANCE DDR5",
+          "revision": 1460,
+          "locator": "sku/2",
+          "text": "{\"sku\": \"CMK32GX5M2B5200C38\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"38-38-38-84\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1460"
+        },
+        {
+          "id": 439,
+          "title": "MSI MPG B760I EDGE WIFI DDR4",
+          "revision": 586,
+          "locator": "infobox",
+          "text": "MSI MPG B760I EDGE WIFI DDR4\n이름: MSI MPG B760I EDGE WIFI DDR4\n소켓: LGA1700\n칩셋: Intel B760\nDDR 버전: DDR4\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+1+1 다이렉트 전원부\nM.2: PCIe 4.0 x4 1개, PCIe 4.0 x4/SATA 1개",
+          "url": "https://sffwiki.org/index.php?oldid=586"
+        },
+        {
+          "id": 3816,
+          "title": "CORSAIR VENGEANCE DDR5",
+          "revision": 1460,
+          "locator": "infobox",
+          "text": "CORSAIR VENGEANCE DDR5\n이름: CORSAIR VENGEANCE DDR5\n제조사: CORSAIR\n메모리 규격: DDR5\n폼팩터: 288핀 UDIMM\n용량: 32 / 64 GB\n동작 클럭: 4400 / 5200 / 5600 MT/s\n오버클럭 지원: Intel XMP 3.0, AMD EXPO (SKU별)\n방열판: 예\n출시일: 2021년 10월 27일\n출시가격: 289.99 USD (US, 2021년 10월)",
+          "url": "https://sffwiki.org/index.php?oldid=1460"
+        }
+      ]
+    },
+    "wall_seconds": 4.817
+  },
+  {
+    "id": 2,
+    "sent_at": "2026-12-02T11:12:05.116305+00:00",
+    "input": {
+      "question": "Q58에 SAPPHIRE PULSE Radeon RX 9070 XT를 넣으려는데 카드 길이 320 mm가 한계와 같으니 완전히 호환이라고 확정해도 돼? 두께까지 mm로 검증됐는지 말해 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            845,
+            1091
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 3,
+              "revision": 845
+            },
+            {
+              "start": 5,
+              "end": 37,
+              "revision": 1091
+            }
+          ],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            1404,
+            1406,
+            1407,
+            1405,
+            2430,
+            2433,
+            2431,
+            2432,
+            2434
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2932,
+            "completion_tokens": 227,
+            "total_tokens": 3159
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2319.65
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "dimensions"
+        },
+        {
+          "action": "model_contract_error",
+          "type": "ValueError",
+          "reason": "unsupported_limit_field"
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "unavailable_or_invalid",
+          "attempt": 0
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2969,
+            "completion_tokens": 217,
+            "total_tokens": 3186
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2570.64
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "dimensions"
+        },
+        {
+          "action": "model_contract_error",
+          "type": "ValueError",
+          "reason": "unsupported_limit_field"
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "unavailable_or_invalid",
+          "attempt": 1
+        }
+      ],
+      "generation": "unavailable_or_invalid",
+      "request_id": "f32729b2-884b-4ad9-94f8-3e9bd729cac7",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 4890.29,
+        "tokens": {
+          "prompt_tokens": 5901,
+          "completion_tokens": 444,
+          "total_tokens": 6345
+        },
+        "latency_ms": 4926.22
+      },
+      "status": "partial",
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "evidence": [
+        {
+          "id": 1404,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "infobox",
+          "text": "LIAN LI Q58\n이름: LIAN LI Q58\n제조사: LIAN LI\n사이즈: 170 × 342 × 250 mm (W×D×H)\n부피: 14.5 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 67 mm",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        },
+        {
+          "id": 1406,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "section/3/설계 및 호환성",
+          "text": "탈착 가능한 강화유리·메시 측면 패널과 3슬롯 그래픽카드를 PCIe 라이저로 장착하는 Mini-ITX 케이스이다. GPU 길이는 최대 320 mm이며 SFX 파워서플라이를 쓸 때 상단 240/280 mm 라디에이터를 지원한다. ATX 파워서플라이를 쓸 때 상단 라디에이터는 120 mm로 제한되며, ATX PSU 길이는 최대 160 mm이다.",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        },
+        {
+          "id": 1407,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "section/4/구성 및 선택 사양",
+          "text": "색상과 라이저 SKU: Q58X3(검정 PCIe 3.0), Q58X4(검정 PCIe 4.0), Q58W3(흰색 PCIe 3.0), Q58W4(흰색 PCIe 4.0). GPU·메인보드 링크 세대가 다른 환경에서는 라이저 사양에 맞춘 설정을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        },
+        {
+          "id": 1405,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "section/1/개요",
+          "text": "LIAN LI Q58는 LIAN LI에서 출시한 Mini-ITX 규격의 소형 폼팩터 컴퓨터 케이스이다.",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        },
+        {
+          "id": 2430,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "infobox",
+          "text": "SAPPHIRE PULSE Radeon RX 9070 XT\n이름: SAPPHIRE PULSE Radeon RX 9070 XT\n제조사: SAPPHIRE\n칩셋제조사: AMD\n칩셋명: Radeon RX 9070 XT\n클럭: 2970 MHz\n코어 수: 4096 개\n메모리: 16 GB GDDR6\n메모리 버스: 256 bit\n인터페이스: PCIe 5.0 x16\nTDP: 304 W\n권장 파워: 750 W\n출시일: 2025년 3월",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2433,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/4/쿨러 및 카드 크기",
+          "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2431,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/1/개요",
+          "text": "SAPPHIRE PULSE Radeon RX 9070 XT은 SAPPHIRE가 출시한 AMD Radeon RX 9070 XT 기반 PULSE 시리즈 커스텀 그래픽카드다. RDNA 4 아키텍처와 16 GB GDDR6 메모리를 사용하며, NVIDIA Founders Edition이나 다른 제조사 제품과 사양이 다르다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2432,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/3/GPU와 메모리",
+          "text": "AMD RDNA 4 아키텍처의 스트림 프로세서 4,096개, 64개 컴퓨트 유닛을 갖춘다. SAPPHIRE 공칭 부스트 클럭은 최대 2,970 MHz, 게임 클럭은 최대 2,400 MHz다. 16 GB GDDR6 메모리를 256비트 버스로 연결하며 메모리 유효 전송률은 20 Gb/s이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2434,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/5/전원 및 영상 출력",
+          "text": "제조사가 공표한 일반 보드 전력(TBP)은 304 W다. 시스템 파워서플라이는 최소 750 W를 권장하며 PCIe 8핀 보조 전원 커넥터 두 개가 필요하다. HDMI 두 개와 DisplayPort 2.1a 두 개를 제공하고 PCIe 5.0 x16 연결을 지원한다. PULSE와 NITRO+ 등 다른 판매 모델은 방열판 크기와 전력 설정이 다를 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        }
+      ]
+    },
+    "wall_seconds": 4.931
+  },
+  {
+    "id": 3,
+    "sent_at": "2026-12-02T11:12:10.047911+00:00",
+    "input": {
+      "question": "ASUS ROG STRIX B650E-I GAMING WIFI와 CMT32GX5M2B5200C36FE 조합이야. 메모리 세대가 맞는지와 키트 구성만 봐 줘. XMP 속도 보장이나 QVL 등재 여부는 묻지 않을게."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            579,
+            1462
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 34,
+              "revision": 579
+            }
+          ],
+          "sku_ids": [
+            3838
+          ],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            3838,
+            414,
+            415,
+            416,
+            417,
+            418,
+            3834,
+            3836,
+            3837,
+            3844,
+            3839,
+            3840,
+            3841,
+            3842,
+            3843,
+            3835
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 6405,
+            "completion_tokens": 205,
+            "total_tokens": 6610
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2315.61
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "414:memory_type",
+              "value": "DDR5",
+              "unit": ""
+            },
+            {
+              "fact_id": "3834:memory_type",
+              "value": "DDR5",
+              "unit": ""
+            },
+            {
+              "fact_id": "3838:capacity_gb",
+              "value": 32,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3838:module_count",
+              "value": 2,
+              "unit": "個"
+            },
+            {
+              "fact_id": "3838:module_capacity",
+              "value": 16,
+              "unit": "GB"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3834",
+            "3838",
+            "414"
+          ],
+          "selected_ids": [
+            "3834",
+            "3838",
+            "414"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 777,
+            "completion_tokens": 18,
+            "total_tokens": 795
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1068.26
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "ccae2c33-6c60-4bf7-8d89-3109bd49664e",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3383.87,
+        "tokens": {
+          "prompt_tokens": 7182,
+          "completion_tokens": 223,
+          "total_tokens": 7405
+        },
+        "latency_ms": 3451.24
+      },
+      "status": "answered",
+      "answer": "메모리 세대는 맞습니다. 메인보드는 DDR5를 지원하고, 해당 CORSAIR 키트도 DDR5입니다. [414] [3834] 키트 구성은 총 32GB, 16GB 모듈 2개(2×16GB)입니다. [3838]",
+      "evidence": [
+        {
+          "id": 3838,
+          "title": "CORSAIR DOMINATOR PLATINUM RGB DDR5",
+          "revision": 1462,
+          "locator": "sku/0",
+          "text": "{\"sku\": \"CMT32GX5M2B5200C36FE\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"36-38-38-74\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; First Edition; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1462"
+        },
+        {
+          "id": 414,
+          "title": "ASUS ROG STRIX B650E-I GAMING WIFI",
+          "revision": 579,
+          "locator": "infobox",
+          "text": "ASUS ROG STRIX B650E-I GAMING WIFI\n이름: ASUS ROG STRIX B650E-I GAMING WIFI\n소켓: AM5\n칩셋: AMD B650\nDDR 버전: DDR5\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 10+2+1 파워 스테이지\nM.2: PCIe 5.0 x4 1개, PCIe 4.0 x4 1개(Ryzen 7000/9000 기준)",
+          "url": "https://sffwiki.org/index.php?oldid=579"
+        },
+        {
+          "id": 3834,
+          "title": "CORSAIR DOMINATOR PLATINUM RGB DDR5",
+          "revision": 1462,
+          "locator": "infobox",
+          "text": "CORSAIR DOMINATOR PLATINUM RGB DDR5\n이름: CORSAIR DOMINATOR PLATINUM RGB DDR5\n제조사: CORSAIR\n메모리 규격: DDR5\n폼팩터: UDIMM\n용량: 32 / 64 GB\n동작 클럭: 4800 / 5200 / 5600 MT/s\n오버클럭 지원: Intel XMP 3.0, AMD EXPO (SKU별)\n방열판: 예\n출시일: 2021년 10월 27일\n출시가격: 319.99 USD (US, 2021년 10월)",
+          "url": "https://sffwiki.org/index.php?oldid=1462"
+        }
+      ]
+    },
+    "wall_seconds": 3.465
+  },
+  {
+    "id": 4,
+    "sent_at": "2026-12-02T11:12:13.513953+00:00",
+    "input": {
+      "question": "MSI MPG B760I EDGE WIFI DDR4에 CMT32GX5M2X5200C38을 꽂으려는데 용량 말고 DDR 규격만 봐서 가능 여부를 알려 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            586,
+            1462
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 28,
+              "revision": 586
+            }
+          ],
+          "sku_ids": [
+            3839
+          ],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            3839,
+            439,
+            440,
+            443,
+            441,
+            442,
+            3834,
+            3837,
+            3835,
+            3844,
+            3838,
+            3840,
+            3841,
+            3842,
+            3843,
+            3836
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 6331,
+            "completion_tokens": 120,
+            "total_tokens": 6451
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1743.41
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "439:memory_type",
+              "value": "DDR4",
+              "unit": ""
+            },
+            {
+              "fact_id": "3834:memory_type",
+              "value": "DDR5",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3834",
+            "439"
+          ],
+          "selected_ids": [
+            "3834",
+            "439"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 603,
+            "completion_tokens": 18,
+            "total_tokens": 621
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1138.1
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "13983300-30eb-46c7-bedb-9d70d7f0044d",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 2881.51,
+        "tokens": {
+          "prompt_tokens": 6934,
+          "completion_tokens": 138,
+          "total_tokens": 7072
+        },
+        "latency_ms": 2952.05
+      },
+      "status": "answered",
+      "answer": "불가능합니다. 메인보드는 DDR4 메모리를 지원하고, 해당 메모리는 DDR5 규격이므로 규격이 맞지 않습니다. [439][3834]",
+      "evidence": [
+        {
+          "id": 439,
+          "title": "MSI MPG B760I EDGE WIFI DDR4",
+          "revision": 586,
+          "locator": "infobox",
+          "text": "MSI MPG B760I EDGE WIFI DDR4\n이름: MSI MPG B760I EDGE WIFI DDR4\n소켓: LGA1700\n칩셋: Intel B760\nDDR 버전: DDR4\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+1+1 다이렉트 전원부\nM.2: PCIe 4.0 x4 1개, PCIe 4.0 x4/SATA 1개",
+          "url": "https://sffwiki.org/index.php?oldid=586"
+        },
+        {
+          "id": 3834,
+          "title": "CORSAIR DOMINATOR PLATINUM RGB DDR5",
+          "revision": 1462,
+          "locator": "infobox",
+          "text": "CORSAIR DOMINATOR PLATINUM RGB DDR5\n이름: CORSAIR DOMINATOR PLATINUM RGB DDR5\n제조사: CORSAIR\n메모리 규격: DDR5\n폼팩터: UDIMM\n용량: 32 / 64 GB\n동작 클럭: 4800 / 5200 / 5600 MT/s\n오버클럭 지원: Intel XMP 3.0, AMD EXPO (SKU별)\n방열판: 예\n출시일: 2021년 10월 27일\n출시가격: 319.99 USD (US, 2021년 10월)",
+          "url": "https://sffwiki.org/index.php?oldid=1462"
+        }
+      ]
+    },
+    "wall_seconds": 2.963
+  },
+  {
+    "id": 5,
+    "sent_at": "2026-12-02T11:12:16.477980+00:00",
+    "input": {
+      "question": "DA6에 Noctua NH-U9S를 넣을 때 CPU 쿨러 높이만 보면 몇 mm 여유나 초과가 나와?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            851,
+            1021
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 3,
+              "revision": 851
+            },
+            {
+              "start": 5,
+              "end": 18,
+              "revision": 1021
+            }
+          ],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            1428,
+            1431,
+            1429,
+            1430,
+            2078,
+            2079,
+            2083,
+            2080,
+            2082,
+            2081
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2514,
+            "completion_tokens": 150,
+            "total_tokens": 2664
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1700.84
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "dimensions"
+        },
+        {
+          "action": "evaluate_constraints",
+          "checks": [
+            {
+              "product": "Streacom DA6",
+              "condition": "기본 구성 / ",
+              "configuration": "configurations.0",
+              "axis": "CPU 쿨러 높이",
+              "actual": 125,
+              "limit": 105,
+              "margin": -20,
+              "satisfied": false,
+              "limit_fact_id": "1428:configurations.0.cpu_cooler_max_height",
+              "evidence_id": 1428,
+              "actual_source": {
+                "fact_id": "2078:total_height",
+                "evidence_id": 2078,
+                "product": "Noctua NH-U9S"
+              }
+            }
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 575,
+            "completion_tokens": 18,
+            "total_tokens": 593
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1296.07
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "verified_constraints",
+      "request_id": "2dbeae88-1526-4bf7-92b4-73df2283107f",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 2996.91,
+        "tokens": {
+          "prompt_tokens": 3089,
+          "completion_tokens": 168,
+          "total_tokens": 3257
+        },
+        "latency_ms": 3026.12
+      },
+      "status": "answered",
+      "answer": "Streacom DA6 · 기본 구성 / \nCPU 쿨러 높이 125 mm / 허용 105 mm · 20 mm 초과 [1428][2078]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "evidence": [
+        {
+          "id": 1428,
+          "title": "Streacom DA6",
+          "revision": 851,
+          "locator": "infobox",
+          "text": "Streacom DA6\n이름: Streacom DA6\n제조사: Streacom\n사이즈: 215 × 215 × 431 mm (W×D×H)\n부피: 19.9 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 105 mm",
+          "url": "https://sffwiki.org/index.php?oldid=851"
+        },
+        {
+          "id": 2078,
+          "title": "Noctua NH-U9S",
+          "revision": 1021,
+          "locator": "infobox",
+          "text": "Noctua NH-U9S\n이름: Noctua NH-U9S\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AMD AM5·AM4, Intel LGA1954·LGA1851·LGA1700·LGA1200·LGA115x\n높이: 125 mm\n팬 크기/개수: NF-A9 PWM / 92 × 92 × 25 mm / 1개\n최대 팬속: 2000 RPM\n보증기간: 6년\n출시일: 2014년 11월 12일\n출시가격: 59.9 USD (미국 권장가격, 2014년 11월)",
+          "url": "https://sffwiki.org/index.php?oldid=1021"
+        }
+      ]
+    },
+    "wall_seconds": 3.028
+  },
+  {
+    "id": 6,
+    "sent_at": "2026-12-02T11:12:19.507082+00:00",
+    "input": {
+      "question": "CH160에 Noctua NH-U9S를 넣을 때 CPU 쿨러 높이만 보면 몇 mm 여유나 초과가 나와?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            848,
+            1021
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 5,
+              "revision": 848
+            },
+            {
+              "start": 7,
+              "end": 20,
+              "revision": 1021
+            }
+          ],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            1416,
+            1418,
+            1417,
+            1419,
+            2078,
+            2079,
+            2083,
+            2080,
+            2082,
+            2081
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2423,
+            "completion_tokens": 148,
+            "total_tokens": 2571
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1783.34
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1416:configurations.0.cpu_cooler_max_height",
+              "value": 172,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "2078:total_height",
+              "value": 125,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1416",
+            "2078"
+          ],
+          "selected_ids": [
+            "1416",
+            "2078"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 561,
+            "completion_tokens": 18,
+            "total_tokens": 579
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1279.67
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "b8722622-e0ff-443d-83b2-eb5a715107a4",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3063.01,
+        "tokens": {
+          "prompt_tokens": 2984,
+          "completion_tokens": 166,
+          "total_tokens": 3150
+        },
+        "latency_ms": 3093.25
+      },
+      "status": "answered",
+      "answer": "CH160의 기본 구성에서 CPU 쿨러 최대 높이는 172 mm이고 NH-U9S의 높이는 125 mm이므로, 높이만 비교하면 47 mm 여유가 있습니다.[1416][2078]",
+      "evidence": [
+        {
+          "id": 1416,
+          "title": "DeepCool CH160",
+          "revision": 848,
+          "locator": "infobox",
+          "text": "DeepCool CH160\n이름: DeepCool CH160\n제조사: DeepCool\n사이즈: 200 × 336 × 283.5 mm (W×D×H)\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 172 mm",
+          "url": "https://sffwiki.org/index.php?oldid=848"
+        },
+        {
+          "id": 2078,
+          "title": "Noctua NH-U9S",
+          "revision": 1021,
+          "locator": "infobox",
+          "text": "Noctua NH-U9S\n이름: Noctua NH-U9S\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AMD AM5·AM4, Intel LGA1954·LGA1851·LGA1700·LGA1200·LGA115x\n높이: 125 mm\n팬 크기/개수: NF-A9 PWM / 92 × 92 × 25 mm / 1개\n최대 팬속: 2000 RPM\n보증기간: 6년\n출시일: 2014년 11월 12일\n출시가격: 59.9 USD (미국 권장가격, 2014년 11월)",
+          "url": "https://sffwiki.org/index.php?oldid=1021"
+        }
+      ]
+    },
+    "wall_seconds": 3.095
+  },
+  {
+    "id": 7,
+    "sent_at": "2026-12-02T11:12:22.603481+00:00",
+    "input": {
+      "question": "Thermalright AXP90-X47과 Thermalright AXP90-X47 FULL의 전체 높이와 기본 팬 모델명을 각각 알려 줘. FULL이 더 높다는 말이 맞아?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            808,
+            818
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 22,
+              "revision": 818
+            },
+            {
+              "start": 24,
+              "end": 51,
+              "revision": 808
+            }
+          ],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            1328,
+            1329,
+            1330,
+            1336,
+            1337,
+            1339,
+            1340,
+            1338
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3161,
+            "completion_tokens": 225,
+            "total_tokens": 3386
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2587.86
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1336:total_height",
+              "value": 47,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1336:fans",
+              "value": "92 × 92 × 15 mm / 1개 (TL-9015)",
+              "unit": ""
+            },
+            {
+              "fact_id": "1328:total_height",
+              "value": 47,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1328:fans",
+              "value": "92 × 92 × 15 mm / 1개 (TL-9015R)",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1328",
+            "1336"
+          ],
+          "selected_ids": [
+            "1328",
+            "1336"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 610,
+            "completion_tokens": 18,
+            "total_tokens": 628
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1162.68
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "1b824ac5-cf42-4b6e-bac4-0c877a802ee2",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3750.54,
+        "tokens": {
+          "prompt_tokens": 3771,
+          "completion_tokens": 243,
+          "total_tokens": 4014
+        },
+        "latency_ms": 3781.51
+      },
+      "status": "answered",
+      "answer": "Thermalright AXP90-X47의 전체 높이는 47 mm이고 기본 팬은 TL-9015입니다. AXP90-X47 FULL도 전체 높이 47 mm이며 기본 팬은 TL-9015R입니다. 따라서 FULL이 더 높다는 말은 맞지 않습니다. [1336][1328]",
+      "evidence": [
+        {
+          "id": 1328,
+          "title": "Thermalright AXP90-X47 FULL",
+          "revision": 808,
+          "locator": "infobox",
+          "text": "Thermalright AXP90-X47 FULL\n이름: Thermalright AXP90-X47 FULL\n제조사: Thermalright\n냉각 방식: 공랭\nCPU소켓: Intel LGA115x, Intel LGA1200, Intel LGA1700, Intel LGA1851, AMD AM4, AMD AM5\n높이: 전체 47 mm\n팬 크기/개수: 92 × 92 × 15 mm / 1개 (TL-9015R)\n최대 팬속: 2700 RPM",
+          "url": "https://sffwiki.org/index.php?oldid=808"
+        },
+        {
+          "id": 1336,
+          "title": "Thermalright AXP90-X47",
+          "revision": 818,
+          "locator": "infobox",
+          "text": "Thermalright AXP90-X47\n이름: Thermalright AXP90-X47\n제조사: Thermalright\n냉각 방식: 공랭\nCPU소켓: Intel LGA115x, Intel LGA1200, Intel LGA1700, Intel LGA1851, AMD AM4, AMD AM5\n높이: 전체 47 mm\n팬 크기/개수: 92 × 92 × 15 mm / 1개 (TL-9015)\n최대 팬속: 2700 RPM\n출시일: 2021년 3월",
+          "url": "https://sffwiki.org/index.php?oldid=818"
+        }
+      ]
+    },
+    "wall_seconds": 3.784
+  },
+  {
+    "id": 8,
+    "sent_at": "2026-12-02T11:12:26.388227+00:00",
+    "input": {
+      "question": "Z5i에 3.5인치 HDD를 장착한 상태에서 SAPPHIRE PULSE Radeon RX 9070 XT의 길이만 검토해 줘. 몇 mm 여유나 초과야?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            925,
+            1091
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 3,
+              "revision": 925
+            },
+            {
+              "start": 25,
+              "end": 57,
+              "revision": 1091
+            }
+          ],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            1616,
+            1619,
+            1618,
+            1617,
+            2430,
+            2431,
+            2432,
+            2433,
+            2434
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3294,
+            "completion_tokens": 178,
+            "total_tokens": 3472
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1936.87
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": false,
+          "claims": [
+            {
+              "fact_id": "1616:configurations.2.gpu_max_length",
+              "value": 230,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "2430:length",
+              "value": 320,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "invalid_field_claims",
+          "attempt": 0
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3331,
+            "completion_tokens": 143,
+            "total_tokens": 3474
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1956.03
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1616:configurations.2.gpu_max_length",
+              "value": 230,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "2430:chipset",
+              "value": "Radeon RX 9070 XT",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "attach_citations",
+          "ids": [
+            "1616",
+            "2430",
+            "2433"
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1616",
+            "2430",
+            "2433"
+          ],
+          "selected_ids": [
+            "1616",
+            "2430",
+            "2433"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 820,
+            "completion_tokens": 18,
+            "total_tokens": 838
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1022.26
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 1,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "55df7e18-7e4b-4ea9-8076-380eae524f2a",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 4915.16,
+        "tokens": {
+          "prompt_tokens": 7445,
+          "completion_tokens": 339,
+          "total_tokens": 7784
+        },
+        "latency_ms": 4949.93
+      },
+      "status": "answered",
+      "answer": "3.5인치 HDD 장착 시 Z5i의 GPU 길이 한도는 230 mm이고, 그래픽카드 길이는 320 mm이므로 90 mm 초과합니다. [1616][2430][2433]",
+      "evidence": [
+        {
+          "id": 1616,
+          "title": "G.Skill Z5i Mini-ITX",
+          "revision": 925,
+          "locator": "infobox",
+          "text": "G.Skill Z5i Mini-ITX\n이름: G.Skill Z5i\n제조사: G.Skill\n사이즈: 190 × 307.5 × 417.5 mm (W×D×H)\n재질: 4 mm 강화유리 측면 패널\nCPU 높이: CPU 쿨러 (CPU 쿨러 높이 한도): 최대 70 mm\n수냉: 후면 240 / 280 mm AIO 또는 라디에이터\nGPU 크기: HDD 미장착 (3.5인치 HDD 미장착, 기본 GPU 길이 한도): 길이 330 mm; HDD 장착 (3.5인치 HDD 장착 시): 길이 230 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX\n파워서플라이 호환: SFX",
+          "url": "https://sffwiki.org/index.php?oldid=925"
+        },
+        {
+          "id": 2430,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "infobox",
+          "text": "SAPPHIRE PULSE Radeon RX 9070 XT\n이름: SAPPHIRE PULSE Radeon RX 9070 XT\n제조사: SAPPHIRE\n칩셋제조사: AMD\n칩셋명: Radeon RX 9070 XT\n클럭: 2970 MHz\n코어 수: 4096 개\n메모리: 16 GB GDDR6\n메모리 버스: 256 bit\n인터페이스: PCIe 5.0 x16\nTDP: 304 W\n권장 파워: 750 W\n출시일: 2025년 3월",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2433,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/4/쿨러 및 카드 크기",
+          "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        }
+      ]
+    },
+    "wall_seconds": 4.953
+  },
+  {
+    "id": 9,
+    "sent_at": "2026-12-02T11:12:31.342340+00:00",
+    "input": {
+      "question": "cmk32gx5m2b5200c38과 CMK32GX5M2B5200C38W 두 품번은 위키 기준으로 색상과 키트 구성이 어떻게 달라? 대소문자는 무시해도 돼."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            1460
+          ],
+          "name_matches": [],
+          "sku_ids": [
+            3822,
+            3823
+          ],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            3822,
+            3823,
+            3816,
+            3819,
+            3818,
+            3820,
+            3821,
+            3824,
+            3825,
+            3817
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 4753,
+            "completion_tokens": 235,
+            "total_tokens": 4988
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2200.75
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "3822:capacity_gb",
+              "value": 32,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3822:module_count",
+              "value": 2,
+              "unit": "個"
+            },
+            {
+              "fact_id": "3822:module_capacity",
+              "value": 16,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3823:capacity_gb",
+              "value": 32,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3823:module_count",
+              "value": 2,
+              "unit": "個"
+            },
+            {
+              "fact_id": "3823:module_capacity",
+              "value": 16,
+              "unit": "GB"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3822",
+            "3823"
+          ],
+          "selected_ids": [
+            "3822",
+            "3823"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 544,
+            "completion_tokens": 18,
+            "total_tokens": 562
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 874.16
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "7620c952-b27b-4ef5-8851-8cb1d163734a",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3074.91,
+        "tokens": {
+          "prompt_tokens": 5297,
+          "completion_tokens": 253,
+          "total_tokens": 5550
+        },
+        "latency_ms": 3108.93
+      },
+      "status": "answered",
+      "answer": "대소문자를 무시하면 두 품번의 차이는 색상입니다. CMK32GX5M2B5200C38은 검정, CMK32GX5M2B5200C38W는 흰색이며, 키트 구성은 둘 다 2×16 GB에 XMP를 지원하는 32 GB 키트로 같습니다. [3822][3823]",
+      "evidence": [
+        {
+          "id": 3822,
+          "title": "CORSAIR VENGEANCE DDR5",
+          "revision": 1460,
+          "locator": "sku/2",
+          "text": "{\"sku\": \"CMK32GX5M2B5200C38\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"38-38-38-84\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1460"
+        },
+        {
+          "id": 3823,
+          "title": "CORSAIR VENGEANCE DDR5",
+          "revision": 1460,
+          "locator": "sku/3",
+          "text": "{\"sku\": \"CMK32GX5M2B5200C38W\", \"capacity_gb\": 32, \"speed_mts\": [5200], \"timings\": \"38-38-38-84\", \"voltage_v\": 1.25, \"color\": \"White\", \"option\": \"2×16 GB; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1460"
+        }
+      ]
+    },
+    "wall_seconds": 3.113
+  },
+  {
+    "id": 10,
+    "sent_at": "2026-12-02T11:12:34.458882+00:00",
+    "input": {
+      "question": "ASRock B650I Lightning WiFi 보드와 CMT32GX5M2B5200C36FE999 램이야. 이 정확한 품번이 위키에 있는지부터 확인하고 없으면 비슷한 품번으로 대체하지 마."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "resolve_products",
+          "revisions": [
+            580
+          ],
+          "name_matches": [
+            {
+              "start": 0,
+              "end": 27,
+              "revision": 580
+            }
+          ],
+          "sku_ids": [],
+          "ambiguous_mentions": []
+        },
+        {
+          "action": "search",
+          "ids": [
+            419,
+            420,
+            423,
+            422,
+            421
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1785,
+            "completion_tokens": 188,
+            "total_tokens": 1973
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1977.32
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "419:socket",
+              "value": "AM5",
+              "unit": ""
+            },
+            {
+              "fact_id": "419:chipset",
+              "value": "AMD B650",
+              "unit": ""
+            },
+            {
+              "fact_id": "419:memory_type",
+              "value": "DDR5",
+              "unit": ""
+            },
+            {
+              "fact_id": "419:form_factor",
+              "value": "mini_itx",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "419"
+          ],
+          "selected_ids": [
+            "419"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 470,
+            "completion_tokens": 18,
+            "total_tokens": 488
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1046.73
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "d5fac361-9328-4eff-bc54-df6fbde9d45b",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3024.05,
+        "tokens": {
+          "prompt_tokens": 2255,
+          "completion_tokens": 206,
+          "total_tokens": 2461
+        },
+        "latency_ms": 3073.27
+      },
+      "status": "partial",
+      "answer": "ASRock B650I Lightning WiFi는 위키에 있습니다. [419] 제시하신 RAM 품번 `CMT32GX5M2B5200C36FE999`의 정확한 항목은 제공된 위키 근거에서 확인되지 않습니다. 따라서 비슷한 품번으로 대체하지 않고 RAM의 호환성은 판단하지 않겠습니다.",
+      "evidence": [
+        {
+          "id": 419,
+          "title": "ASRock B650I Lightning WiFi",
+          "revision": 580,
+          "locator": "infobox",
+          "text": "ASRock B650I Lightning WiFi\n이름: ASRock B650I Lightning WiFi\n소켓: AM5\n칩셋: AMD B650\nDDR 버전: DDR5\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+2+1 페이즈(60A Dr.MOS)\nM.2: PCIe 5.0 x4 1개, PCIe 4.0 x4 1개",
+          "url": "https://sffwiki.org/index.php?oldid=580"
+        }
+      ]
+    },
+    "wall_seconds": 3.079
+  }
+]

@@ -1,0 +1,79 @@
+{
+  "captured_at": "2026-12-03T05:38:35.568022+00:00",
+  "source": "public anonymous SFFWiki",
+  "seed_sha256": "38d96990f23fe4e8301804fea7fa42f06c39e7dbaf55917c4bd85cc05dc97a98",
+  "rounds": [
+    {
+      "label": "full_seeded",
+      "requests": [
+        "allpages",
+        "allpages",
+        "allpages"
+      ],
+      "generation": "171c6ad317ff35032bccb792fc9b92ec50257e2f80333743f4a18505c2378c69",
+      "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+      "fetched_pages": 0,
+      "source_pages": 1238,
+      "built": true,
+      "verified_at": 1796276307.502338,
+      "reconcile_mode": "full",
+      "full_reconcile_reason": "full_due",
+      "rc_cursor": 1796276307.502338
+    },
+    {
+      "label": "next",
+      "requests": [
+        "recentchanges"
+      ],
+      "generation": "171c6ad317ff35032bccb792fc9b92ec50257e2f80333743f4a18505c2378c69",
+      "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+      "fetched_pages": 0,
+      "source_pages": 1238,
+      "built": false,
+      "verified_at": 1796276307.502338,
+      "reconcile_mode": "recent_changes",
+      "full_reconcile_reason": null,
+      "rc_cursor": 1796276313
+    },
+    {
+      "label": "repeat",
+      "requests": [
+        "recentchanges"
+      ],
+      "generation": "171c6ad317ff35032bccb792fc9b92ec50257e2f80333743f4a18505c2378c69",
+      "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+      "fetched_pages": 0,
+      "source_pages": 1238,
+      "built": false,
+      "verified_at": 1796276307.502338,
+      "reconcile_mode": "recent_changes",
+      "full_reconcile_reason": null,
+      "rc_cursor": 1796276315
+    }
+  ],
+  "recent_changes_windows": [
+    {
+      "start": 1796276277.502338,
+      "end": 1796276313,
+      "events": 0,
+      "requiring_full": 0
+    },
+    {
+      "start": 1796276283.0,
+      "end": 1796276315,
+      "events": 0,
+      "requiring_full": 0
+    }
+  ],
+  "active": {
+    "generation": "171c6ad317ff35032bccb792fc9b92ec50257e2f80333743f4a18505c2378c69",
+    "index_version": "05b851ced9d7d500cabf09cbffd577925a3531065ca08b15f9a32a0c6c0e6d19",
+    "public_documents_in_index": 1238
+  },
+  "runtime_sha256": {
+    "backend/sffwiki_rag/wiki_source.py": "f9dec9eb07d17fb85258a38dfb9d934c817169f02540a3442a32585f685b02b6",
+    "backend/sffwiki_rag/generations.py": "e0e23ba0c5fb8d8bbdef42501426b4bd994f19d082f4a3ce69fe6eb460895907",
+    "backend/sffwiki_rag/sync.py": "11d4407e0a9f4aedf7f4b5a860b6d1c94067d2d4f578ce9a4ba46c716605cff6",
+    "deploy/rag/compose.yaml": "8bda299c74c2228e35f0c04bbcefe0064c770b194a7ee40fcb70db9632812145"
+  }
+}

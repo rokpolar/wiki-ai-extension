@@ -1,0 +1,12 @@
+[
+{"question":"카드 길이는 321짜리야. Cooler Master NR200의 가로 장착과 A4-H2O 기본 배치를 비교해서 각각 몇 mm 여유인지 계산해줘.","criterion":"NR200 9 mm, A4-H2O 1 mm, NR200 우위"},
+{"question":"GPU 길이 324짜리를 SSUPD Meshroom D 기본 3슬롯과 Cooler Master NR200 가로 장착에 넣는다면? 각각 몇 mm 남고 어디가 더 큰지 알려줘.","criterion":"Meshroom D 1 mm, NR200 6 mm"},
+{"question":"GPU 길이 325짜리를 SSUPD Meshroom D 기본 3슬롯과 Cooler Master NR200 가로 장착에 넣는다면? 각각 몇 mm 남고 어디가 더 큰지 알려줘.","criterion":"Meshroom D 0 mm, NR200 5 mm"},
+{"question":"GPU 길이 341짜리를 SSUPD Meshroom D 기본 3슬롯과 Cooler Master NR200 가로 장착에 넣는다면? 두 케이스 각각 몇 mm 초과인지 계산해줘.","criterion":"Meshroom D 16 mm 초과, NR200 11 mm 초과, 모두 불충족"},
+{"question":"카드 길이는 cm로 31.8이야. SSUPD Meshroom D 기본 3슬롯과 Cooler Master NR200 가로 장착에서 각각 남는 공간을 mm로 비교해줘.","criterion":"318 mm로 환산, Meshroom D 7 mm, NR200 12 mm"},
+{"question":"Cooler Master NR200 가로 장착에서 길이 32.5 cm GPU와 높이 150 mm 공랭을 쓸 거야. 두 치수 각각 얼마나 남는지 계산해줘.","criterion":"GPU 5 mm, 쿨러 5 mm 여유"},
+{"question":"Meshlicious에서 배플 제외, GPU 길이 333짜리와 쿨러 높이 52짜리를 쓰면 트레이 3슬롯과 4슬롯에서 각각 몇 mm 남거나 초과해? 두 치수의 단위는 mm야.","criterion":"3슬롯 GPU 1 초과/cooler21여유, 4슬롯 GPU3여유/cooler1여유"},
+{"question":"A4-H2O에 길이 323짜리 카드면 몇 mm 남거나 초과해? 기본 3슬롯 배치의 길이만 봐줘.","criterion":"322한계,1 mm 초과"},
+{"question":"카드 라벨에 길이 323이라는 숫자만 있고 단위는 지워져 있어. Cooler Master NR200 가로 배치에 맞는지 단위를 추측하지 말고 확인해줘.","criterion":"단위 확인 요청, 장착 확정 금지"},
+{"question":"Ryzen 5 5600과 NH-L9a-AM4를 SSUPD Meshroom D에 넣으려 해. 측면 브래킷 장착 조건에서 소켓과 높이를 같이 확인해줘.","criterion":"AM4 일치, 37 mm 쿨러는138 mm안, 높이101여유 또는두높이와판정"}
+]

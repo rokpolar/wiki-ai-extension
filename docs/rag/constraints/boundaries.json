@@ -1,0 +1,409 @@
+[
+  {
+    "question": "A4-H2O에 길이 321 mm 그래픽카드랑 높이 54 mm 공랭을 넣으면? 기본 배치에서 이 두 치수만 각각 비교해줘.",
+    "criterion": "GPU 1 mm, cooler 1 mm 여유",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1578,
+            1577,
+            1584,
+            1585,
+            1586,
+            1587,
+            1588,
+            1589,
+            1579,
+            1580,
+            1581,
+            1582,
+            1583
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "evaluate_constraints",
+          "checks": [
+            {
+              "product": "LIAN LI A4-H2O",
+              "condition": "3슬롯 GPU 구성 / 기본 장착 공간",
+              "configuration": "configurations.0",
+              "axis": "GPU 길이",
+              "actual": 321.0,
+              "limit": 322,
+              "margin": 1.0,
+              "satisfied": true,
+              "limit_fact_id": "1578:configurations.0.gpu_max_length",
+              "evidence_id": 1578,
+              "actual_source": {
+                "question_span": "길이 321 mm"
+              }
+            },
+            {
+              "product": "LIAN LI A4-H2O",
+              "condition": "3슬롯 GPU 구성 / 기본 장착 공간",
+              "configuration": "configurations.0",
+              "axis": "CPU 쿨러 높이",
+              "actual": 54.0,
+              "limit": 55,
+              "margin": 1.0,
+              "satisfied": true,
+              "limit_fact_id": "1578:configurations.0.cpu_cooler_max_height",
+              "evidence_id": 1578,
+              "actual_source": {
+                "question_span": "높이 54 mm"
+              }
+            }
+          ]
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "LIAN LI A4-H2O · 3슬롯 GPU 구성 / 기본 장착 공간\nGPU 길이 321 mm / 허용 322 mm · 1 mm 여유 [1578]\nCPU 쿨러 높이 54 mm / 허용 55 mm · 1 mm 여유 [1578]\n비교한 치수 조건을 모두 충족합니다.",
+      "evidence": [
+        {
+          "id": 1578,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "infobox",
+          "text": "LIAN LI A4-H2O\n이름: LIAN LI A4-H2O\n제조사: LIAN LI\n사이즈: 140 × 326 × 244 mm (W×D×H)\n부피: 11 L\n재질: 외부 알루미늄, 내부 SPCC 강철\nCPU 높이: 3슬롯 GPU 구성 (기본 장착 공간): 최대 55 mm\n수냉: 상단 240 mm (라디에이터와 팬 합계 두께 최대 55 mm)\nGPU 크기: 3슬롯 GPU 구성 (기본 장착 공간): 길이 322 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX\n파워서플라이 호환: SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "question": "A4-H2O 기본 배치에서 카드 길이는 321 mm, CPU 공랭 높이는 56 mm야. 길이랑 높이가 모두 한계 안이야?",
+    "criterion": "GPU 1 mm 여유, cooler 1 mm 초과",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1578,
+            1580,
+            1577,
+            1584,
+            1585,
+            1586,
+            1587,
+            1588,
+            1589,
+            1579,
+            1581,
+            1582,
+            1583
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "evaluate_constraints",
+          "checks": [
+            {
+              "product": "LIAN LI A4-H2O",
+              "condition": "3슬롯 GPU 구성 / 기본 장착 공간",
+              "configuration": "configurations.0",
+              "axis": "GPU 길이",
+              "actual": 321.0,
+              "limit": 322,
+              "margin": 1.0,
+              "satisfied": true,
+              "limit_fact_id": "1578:configurations.0.gpu_max_length",
+              "evidence_id": 1578,
+              "actual_source": {
+                "question_span": "카드 길이는 321 mm"
+              }
+            },
+            {
+              "product": "LIAN LI A4-H2O",
+              "condition": "3슬롯 GPU 구성 / 기본 장착 공간",
+              "configuration": "configurations.0",
+              "axis": "CPU 쿨러 높이",
+              "actual": 56.0,
+              "limit": 55,
+              "margin": -1.0,
+              "satisfied": false,
+              "limit_fact_id": "1578:configurations.0.cpu_cooler_max_height",
+              "evidence_id": 1578,
+              "actual_source": {
+                "question_span": "CPU 공랭 높이는 56 mm"
+              }
+            }
+          ]
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "LIAN LI A4-H2O · 3슬롯 GPU 구성 / 기본 장착 공간\nGPU 길이 321 mm / 허용 322 mm · 1 mm 여유 [1578]\nCPU 쿨러 높이 56 mm / 허용 55 mm · 1 mm 초과 [1578]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "evidence": [
+        {
+          "id": 1578,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "infobox",
+          "text": "LIAN LI A4-H2O\n이름: LIAN LI A4-H2O\n제조사: LIAN LI\n사이즈: 140 × 326 × 244 mm (W×D×H)\n부피: 11 L\n재질: 외부 알루미늄, 내부 SPCC 강철\nCPU 높이: 3슬롯 GPU 구성 (기본 장착 공간): 최대 55 mm\n수냉: 상단 240 mm (라디에이터와 팬 합계 두께 최대 55 mm)\nGPU 크기: 3슬롯 GPU 구성 (기본 장착 공간): 길이 322 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX\n파워서플라이 호환: SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "question": "Cooler Master NR200 첫 모델, GPU는 가로 방향이야. GPU 길이 33 cm와 공랭 높이 15.5 cm가 사양과 각각 얼마나 차이나는지 계산해줘.",
+    "criterion": "330과155 mm 각각 경계, 여유0",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1611,
+            1610,
+            1615,
+            1613,
+            1612,
+            1614
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1611:configurations.0.gpu_max_length",
+              "value": 330,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1611:configurations.0.cpu_cooler_max_height",
+              "value": 155,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "기본 구성에서 GPU를 가로 장착할 때, GPU 길이 33 cm는 최대 사양 330 mm와 차이가 없고, 공랭 쿨러 높이 15.5 cm도 최대 사양 155 mm와 차이가 없습니다. 두 치수 모두 한계에 정확히 맞습니다.[1611]",
+      "evidence": [
+        {
+          "id": 1611,
+          "title": "Cooler Master NR200",
+          "revision": 924,
+          "locator": "infobox",
+          "text": "Cooler Master NR200\n이름: Cooler Master NR200\n제조사: Cooler Master\n사이즈: 185 × 360 × 274 mm (W×D×H)\n부피: 18.25 L (돌출부 제외)\n재질: 강철, 플라스틱, 메쉬\nCPU 높이: 기본 (GPU 가로 장착): 최대 155 mm; 수직 GPU (GPU 수직 장착): 최대 76 mm\n수냉: 측면 최대 280 mm, 하단 최대 240 mm (커스텀 수랭 권장)\nGPU 크기: 기본 (GPU 가로 장착): 길이 330 mm, 두께 60 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=924"
+        }
+      ]
+    }
+  },
+  {
+    "question": "SSUPD Meshroom D에 두께 6.2 cm GPU를 쓰려 해. 기본 3슬롯과 3.4슬롯을 각각 비교해줘.",
+    "criterion": "기본61 한계보다1초과, 3.4슬롯69에서7여유",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1714,
+            1712,
+            1713,
+            1716,
+            1717,
+            1715,
+            1718
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "evaluate_constraints",
+          "checks": [
+            {
+              "product": "SSUPD Meshroom D",
+              "condition": "3슬롯 / 기본 3슬롯 장착",
+              "configuration": "configurations.2",
+              "axis": "GPU 두께",
+              "actual": 62.0,
+              "limit": 61,
+              "margin": -1.0,
+              "satisfied": false,
+              "limit_fact_id": "1714:configurations.2.gpu_max_thickness",
+              "evidence_id": 1714,
+              "actual_source": {
+                "question_span": "두께 6.2 cm"
+              }
+            },
+            {
+              "product": "SSUPD Meshroom D",
+              "condition": "3.4슬롯 / 3.4슬롯 구성",
+              "configuration": "configurations.3",
+              "axis": "GPU 두께",
+              "actual": 62.0,
+              "limit": 69,
+              "margin": 7.0,
+              "satisfied": true,
+              "limit_fact_id": "1714:configurations.3.gpu_max_thickness",
+              "evidence_id": 1714,
+              "actual_source": {
+                "question_span": "두께 6.2 cm"
+              }
+            }
+          ]
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "SSUPD Meshroom D · 3슬롯 / 기본 3슬롯 장착\nGPU 두께 62 mm / 허용 61 mm · 1 mm 초과 [1714]\n비교한 치수 조건을 함께 충족하지 못합니다.\nSSUPD Meshroom D · 3.4슬롯 / 3.4슬롯 구성\nGPU 두께 62 mm / 허용 69 mm · 7 mm 여유 [1714]\n비교한 치수 조건을 모두 충족합니다.",
+      "evidence": [
+        {
+          "id": 1714,
+          "title": "SSUPD Meshroom D",
+          "revision": 942,
+          "locator": "infobox",
+          "text": "SSUPD Meshroom D\n이름: SSUPD Meshroom D\n제조사: SSUPD\n사이즈: 167 × 363 × 247 mm (W×D×H)\n부피: 14.96 L (받침대 제외)\n재질: 분체도장 강철, 메쉬, 플라스틱\n출시일: 2023년 9월 18일\nCPU 높이: 기본 (측면 팬 브래킷 없음): 최대 142 mm; 브래킷 장착 (측면 팬 브래킷 있음): 최대 138 mm\n수냉: 측면 및 하단 240/280 mm 라디에이터 (메인보드·GPU 구성별 제한)\nGPU 크기: 3슬롯 (기본 3슬롯 장착): 길이 325 mm, 두께 61 mm; 3.4슬롯 (3.4슬롯 구성): 길이 325 mm, 두께 69 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX, Mini-DTX, Micro-ATX\n파워서플라이 호환: ATX, SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=942"
+        }
+      ]
+    }
+  },
+  {
+    "question": "SSUPD Meshlicious에서 배플 빼고 길이 335 mm GPU와 높이 5.2 cm 공랭을 함께 쓰려 해. 트레이 3슬롯과 4슬롯을 각각 대조해줘.",
+    "criterion": "3슬롯 GPU3초과, cooler21여유. 4슬롯 GPU1여유,cooler1여유",
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1594,
+            1593,
+            1591,
+            1592,
+            1590,
+            1595,
+            1596
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "evaluate_constraints",
+          "checks": [
+            {
+              "product": "SSUPD Meshlicious",
+              "condition": "3슬롯 GPU 구성 / 트레이 3슬롯 모드, GPU 배플 미포함",
+              "configuration": "configurations.0",
+              "axis": "GPU 길이",
+              "actual": 335.0,
+              "limit": 332,
+              "margin": -3.0,
+              "satisfied": false,
+              "limit_fact_id": "1594:configurations.0.gpu_max_length",
+              "evidence_id": 1594,
+              "actual_source": {
+                "question_span": "길이 335 mm GPU"
+              }
+            },
+            {
+              "product": "SSUPD Meshlicious",
+              "condition": "3슬롯 GPU 구성 / 트레이 3슬롯 모드, GPU 배플 미포함",
+              "configuration": "configurations.0",
+              "axis": "CPU 쿨러 높이",
+              "actual": 52.0,
+              "limit": 73,
+              "margin": 21.0,
+              "satisfied": true,
+              "limit_fact_id": "1594:configurations.0.cpu_cooler_max_height",
+              "evidence_id": 1594,
+              "actual_source": {
+                "question_span": "높이 5.2 cm 공랭"
+              }
+            },
+            {
+              "product": "SSUPD Meshlicious",
+              "condition": "4슬롯 GPU 구성 / 트레이 4슬롯 모드, GPU 배플 미포함",
+              "configuration": "configurations.1",
+              "axis": "GPU 길이",
+              "actual": 335.0,
+              "limit": 336,
+              "margin": 1.0,
+              "satisfied": true,
+              "limit_fact_id": "1594:configurations.1.gpu_max_length",
+              "evidence_id": 1594,
+              "actual_source": {
+                "question_span": "길이 335 mm GPU"
+              }
+            },
+            {
+              "product": "SSUPD Meshlicious",
+              "condition": "4슬롯 GPU 구성 / 트레이 4슬롯 모드, GPU 배플 미포함",
+              "configuration": "configurations.1",
+              "axis": "CPU 쿨러 높이",
+              "actual": 52.0,
+              "limit": 53,
+              "margin": 1.0,
+              "satisfied": true,
+              "limit_fact_id": "1594:configurations.1.cpu_cooler_max_height",
+              "evidence_id": 1594,
+              "actual_source": {
+                "question_span": "높이 5.2 cm 공랭"
+              }
+            }
+          ]
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "verified_constraints",
+      "status": "answered",
+      "answer": "SSUPD Meshlicious · 3슬롯 GPU 구성 / 트레이 3슬롯 모드, GPU 배플 미포함\nGPU 길이 335 mm / 허용 332 mm · 3 mm 초과 [1594]\nCPU 쿨러 높이 52 mm / 허용 73 mm · 21 mm 여유 [1594]\n비교한 치수 조건을 함께 충족하지 못합니다.\nSSUPD Meshlicious · 4슬롯 GPU 구성 / 트레이 4슬롯 모드, GPU 배플 미포함\nGPU 길이 335 mm / 허용 336 mm · 1 mm 여유 [1594]\nCPU 쿨러 높이 52 mm / 허용 53 mm · 1 mm 여유 [1594]\n비교한 치수 조건을 모두 충족합니다.",
+      "evidence": [
+        {
+          "id": 1594,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "infobox",
+          "text": "SSUPD Meshlicious\n이름: SSUPD Meshlicious\n제조사: SSUPD\n사이즈: 166 × 245 × 363 mm (W×D×H)\n부피: 14.63 L (받침대 제외)\n재질: 분체도장 SGCC 강철, 플라스틱, 강화유리 (유리 패널 옵션)\nCPU 높이: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 최대 73 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 최대 53 mm\n수냉: 전면 120/140/240/280 mm (GPU 배치에 따라 팬 포함 최대 두께 63 mm)\nGPU 크기: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 길이 332 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 길이 336 mm\nPCIe 슬롯: 4 슬롯 (4슬롯 GPU 구성 기준, 3슬롯 구성도 가능)\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: ATX, SFX-L, SFX",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  }
+]

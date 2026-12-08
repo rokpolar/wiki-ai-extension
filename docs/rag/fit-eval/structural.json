@@ -1,0 +1,313 @@
+{
+  "status_counts": {
+    "answered": 20
+  },
+  "generation_counts": {
+    "verified_constraints": 19,
+    "grounded_answer": 1
+  },
+  "structured_checks": {
+    "passed": 19,
+    "failed": 0,
+    "not_structured": 1
+  },
+  "first_search_has_marked_sources": 20,
+  "returned_marked_sources": 20,
+  "inline_marked_sources": 20,
+  "per_case": [
+    {
+      "id": 1,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1984,
+        2101
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 2,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1984,
+        2181
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 3,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1984
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 4,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1984,
+        2001
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 5,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1621,
+        2181
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 6,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1621,
+        2506
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 7,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1621
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 8,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1621
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 9,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        3356,
+        4762
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 10,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        3149,
+        4762
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 11,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        4762
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 12,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        4762
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 13,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1979,
+        3149
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 14,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1979,
+        3383
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 15,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        1979
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 16,
+      "status": "answered",
+      "generation": "grounded_answer",
+      "http_status": 200,
+      "structured_check_pass": null,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        2293
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 17,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        5510,
+        5513
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 18,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        5510,
+        5513
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 19,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        5510,
+        5513
+      ],
+      "provider_calls": 2
+    },
+    {
+      "id": 20,
+      "status": "answered",
+      "generation": "verified_constraints",
+      "http_status": 200,
+      "structured_check_pass": true,
+      "first_search_has_marked_sources": true,
+      "returned_marked_sources": true,
+      "inline_marked_sources": true,
+      "cited_ids": [
+        3134,
+        5510,
+        5513
+      ],
+      "provider_calls": 2
+    }
+  ]
+}

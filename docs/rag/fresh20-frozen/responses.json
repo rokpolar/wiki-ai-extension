@@ -1,0 +1,3158 @@
+[
+  {
+    "id": 1,
+    "sent_at": "2026-12-02T11:03:25.488130+00:00",
+    "input": {
+      "question": "NF-A9x14 PWM을 두께 1.3 cm인 틈에 끼우려 해. 팬 본체 두께만 놓고 몇 밀리 모자라는지 알려 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1798,
+            1799,
+            1802,
+            1800,
+            1803,
+            1801
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2176,
+            "completion_tokens": 91,
+            "total_tokens": 2267
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 3959.0
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1800:dimensions.0.thickness",
+              "value": 14.0,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "attach_citations",
+          "ids": [
+            "1799",
+            "1800"
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1799",
+            "1800"
+          ],
+          "selected_ids": [
+            "1799",
+            "1800"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 463,
+            "completion_tokens": 18,
+            "total_tokens": 481
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1337.38
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "029b0638-ad0e-489c-9c69-2839c16c4258",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 5296.38,
+        "tokens": {
+          "prompt_tokens": 2639,
+          "completion_tokens": 109,
+          "total_tokens": 2748
+        },
+        "latency_ms": 6113.52
+      },
+      "status": "answered",
+      "answer": "팬 본체 두께 기준으로 1 mm 모자랍니다. [1799][1800]",
+      "evidence": [
+        {
+          "id": 1799,
+          "title": "Noctua NF-A9x14 PWM",
+          "revision": 959,
+          "locator": "section/1/개요",
+          "text": "Noctua NF-A9x14 PWM은 저상형 CPU 쿨러와 공간이 좁은 HTPC 등에 사용할 수 있도록 두께를 14 mm로 줄인 92 mm 팬이다.",
+          "url": "https://sffwiki.org/index.php?oldid=959"
+        },
+        {
+          "id": 1800,
+          "title": "Noctua NF-A9x14 PWM",
+          "revision": 959,
+          "locator": "section/3/설계와 장착",
+          "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=959"
+        }
+      ]
+    },
+    "wall_seconds": 6.118
+  },
+  {
+    "id": 2,
+    "sent_at": "2026-12-02T11:03:31.605866+00:00",
+    "input": {
+      "question": "CMK64GX5M2B5600C40이라는 코드야. 총용량, 메모리 몇 장인지, 한 장 용량, 설정 프로필과 전송률을 풀어서 설명해 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 4208,
+            "completion_tokens": 18,
+            "total_tokens": 4226
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1838.76
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            5377,
+            3819,
+            3877,
+            4980,
+            3848,
+            3802,
+            4450,
+            4462,
+            3855,
+            4456,
+            3829,
+            3862,
+            4468,
+            4116,
+            4090,
+            3825,
+            3869,
+            2333,
+            4085,
+            4091
+          ],
+          "ids": [
+            3825,
+            3819
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            5377,
+            3819,
+            3877,
+            4980,
+            3848,
+            3802,
+            4450,
+            4462,
+            3855,
+            4456,
+            3829,
+            3862,
+            4468,
+            4116,
+            4090,
+            3825,
+            3869,
+            2333,
+            4085,
+            4091
+          ],
+          "dense_ids": [],
+          "ids": [
+            3825,
+            3819
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            3825,
+            3819
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1765,
+            "completion_tokens": 175,
+            "total_tokens": 1940
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2180.37
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": false,
+          "claims": [
+            {
+              "fact_id": "3825:capacity_gb",
+              "value": 64,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3825:module_count",
+              "value": 2,
+              "unit": "개"
+            },
+            {
+              "fact_id": "3825:module_capacity",
+              "value": 32,
+              "unit": "GB"
+            }
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "invalid_field_claims",
+          "attempt": 0
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1802,
+            "completion_tokens": 157,
+            "total_tokens": 1959
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1860.2
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "3825:capacity_gb",
+              "value": 64,
+              "unit": "GB"
+            },
+            {
+              "fact_id": "3825:module_count",
+              "value": 2,
+              "unit": "個"
+            },
+            {
+              "fact_id": "3825:module_capacity",
+              "value": 32,
+              "unit": "GB"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "3825"
+          ],
+          "selected_ids": [
+            "3819",
+            "3825"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 734,
+            "completion_tokens": 18,
+            "total_tokens": 752
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2312.83
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 1,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "25106f56-4b5a-48ba-91ec-264d8bf8bd20",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 4,
+        "usage_reported_calls": 4,
+        "usage_complete": true,
+        "model_latency_ms": 8192.16,
+        "tokens": {
+          "prompt_tokens": 8509,
+          "completion_tokens": 368,
+          "total_tokens": 8877
+        },
+        "latency_ms": 9036.79
+      },
+      "status": "answered",
+      "answer": "CMK64GX5M2B5600C40은 총 64GB이며, 메모리 2장으로 구성되고 한 장당 32GB입니다. 설정 프로필은 XMP, 전송률은 5600MT/s입니다. [3825]",
+      "evidence": [
+        {
+          "id": 3825,
+          "title": "CORSAIR VENGEANCE DDR5",
+          "revision": 1460,
+          "locator": "sku/5",
+          "text": "{\"sku\": \"CMK64GX5M2B5600C40\", \"capacity_gb\": 64, \"speed_mts\": [5600], \"timings\": \"CL40\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×32 GB; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1460"
+        },
+        {
+          "id": 3819,
+          "title": "CORSAIR VENGEANCE DDR5",
+          "revision": 1460,
+          "locator": "section/4/SKU별 사양",
+          "text": "아래 표와 인포박스의 용량·전송률은 확인한 부품 번호의 조합을 나타낸다. 제품군 전체 SKU 목록은 아니며, 프로필별 전송률과 전압은 SPD 기본 설정과 구분한다.\n 부품 번호  구성  전송률 (MT/s)  타이밍  전압 (V)  프로필 CMK64GX5M2A4400C36  2×32 GB  4400  36-36-36-72  1.1  XMP CMK32GX5M2X5200C38  2×16 GB  5200  38-38-38-84  1.25  XMP CMK32GX5M2B5200C38  2×16 GB  5200  38-38-38-84  1.25  XMP CMK32GX5M2B5200C38W  2×16 GB  5200  38-38-38-84  1.25  XMP CMK32GX5M2B5600C36  2×16 GB  5600  CL36  1.25  XMP CMK64GX5M2B5600C40  2×32 GB  5600  CL40  1.25  XMP",
+          "url": "https://sffwiki.org/index.php?oldid=1460"
+        }
+      ]
+    },
+    "wall_seconds": 9.041
+  },
+  {
+    "id": 3,
+    "sent_at": "2026-12-02T11:03:40.648617+00:00",
+    "input": {
+      "question": "120×120×16 mm 공간에 Noctua NF-A12x15 PWM, NF-A9x14 PWM, ARCTIC P14 Max 중 치수가 맞는 것만 남겨 줘. 얇아도 가로세로가 다르면 제외해."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1793,
+            1794,
+            1795,
+            1797,
+            1796,
+            1798,
+            1799,
+            1803,
+            1802,
+            1800,
+            1801,
+            1825,
+            1826,
+            1830,
+            1829,
+            1828,
+            1827
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 4232,
+            "completion_tokens": 340,
+            "total_tokens": 4572
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2840.28
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1795:dimensions.0.width",
+              "value": 120.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1795:dimensions.0.height",
+              "value": 120.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1795:dimensions.0.thickness",
+              "value": 15.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1800:dimensions.0.width",
+              "value": 92.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1800:dimensions.0.height",
+              "value": 92.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1800:dimensions.0.thickness",
+              "value": 14.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1827:dimensions.0.width",
+              "value": 140.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1827:dimensions.0.height",
+              "value": 140.0,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1827:dimensions.0.thickness",
+              "value": 27.0,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "attach_citations",
+          "ids": [
+            "1795",
+            "1800",
+            "1827"
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1795",
+            "1800",
+            "1827"
+          ],
+          "selected_ids": [
+            "1795",
+            "1800",
+            "1827"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 699,
+            "completion_tokens": 18,
+            "total_tokens": 717
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1450.59
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "e961a8cb-0a38-4f54-a1a8-6b068b7de7ab",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 4290.87,
+        "tokens": {
+          "prompt_tokens": 4931,
+          "completion_tokens": 358,
+          "total_tokens": 5289
+        },
+        "latency_ms": 5142.12
+      },
+      "status": "answered",
+      "answer": "남길 제품은 **Noctua NF-A12x15 PWM**뿐입니다. 공간의 120 × 120 mm 가로·세로와 16 mm 두께 안에 들어갑니다. NF-A9x14 PWM은 두께는 맞지만 가로·세로가 92 × 92 mm라 제외하고, ARCTIC P14 Max는 140 × 140 mm라 가로·세로가 맞지 않아 제외합니다. [1795][1800][1827]",
+      "evidence": [
+        {
+          "id": 1795,
+          "title": "Noctua NF-A12x15 PWM",
+          "revision": 958,
+          "locator": "section/3/구조와 호환성",
+          "text": "팬 본체 크기는 120 × 120 × 15 mm로, SSO2 베어링을 사용한다. 제조사는 얇은 구조에서도 회전부의 강성을 확보하기 위해 강철 보강 모터 허브와 황동 축 고정부를 채택했다고 밝혔다. 일반 두께의 팬과 교체할 때에는 장착 나사의 길이 및 인접 부품 간격을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=958"
+        },
+        {
+          "id": 1800,
+          "title": "Noctua NF-A9x14 PWM",
+          "revision": 959,
+          "locator": "section/3/설계와 장착",
+          "text": "92 × 92 × 14 mm 규격으로 일반적인 25 mm 두께의 92 mm 팬보다 얇다. 블레이드의 Flow Acceleration Channels와 진동 방지 패드가 포함된 AAO 프레임을 채택했다. 장착 구멍 간격은 82.5 mm이며, 다른 두께의 팬과 교체할 때 나사 길이 및 쿨러와의 간섭을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=959"
+        },
+        {
+          "id": 1827,
+          "title": "ARCTIC P14 Max",
+          "revision": 967,
+          "locator": "section/3/구조와 장착",
+          "text": "본체 크기는 140 × 140 × 27 mm이며 무게는 약 245 g이다. Fluid Dynamic Bearing과 모서리 방진 구조를 사용한다. 정격 최대 회전속도가 높으므로 설치 시 프레임 간격과 진동 전달 가능성을 함께 확인할 필요가 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=967"
+        }
+      ]
+    },
+    "wall_seconds": 5.15
+  },
+  {
+    "id": 4,
+    "sent_at": "2026-12-02T11:03:45.800126+00:00",
+    "input": {
+      "question": "Samsung 990 PRO와 SK hynix Platinum P41을 각각 2TB로 살 거야. 공칭 순차 쓰기가 빠른 쪽과 두 제품의 TBW를 같이 비교해 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2322,
+            2328,
+            2324,
+            2327,
+            2329,
+            2326,
+            2323,
+            2325,
+            2339,
+            2346,
+            2341,
+            2344,
+            2345,
+            2340,
+            2342,
+            2343
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3177,
+            "completion_tokens": 175,
+            "total_tokens": 3352
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2377.04
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "2322:interface",
+              "value": "PCIe 4.0 x4",
+              "unit": ""
+            },
+            {
+              "fact_id": "2339:interface",
+              "value": "PCIe 4.0 x4",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "2328",
+            "2346"
+          ],
+          "selected_ids": [
+            "2322",
+            "2328",
+            "2339",
+            "2346"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 710,
+            "completion_tokens": 18,
+            "total_tokens": 728
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1136.1
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "3d44d7c6-8f38-48f4-95b3-b8a17b08ccb2",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3513.14,
+        "tokens": {
+          "prompt_tokens": 3887,
+          "completion_tokens": 193,
+          "total_tokens": 4080
+        },
+        "latency_ms": 4352.44
+      },
+      "status": "answered",
+      "answer": "2TB 기준 공칭 최대 순차 쓰기는 Samsung 990 PRO가 6,900 MB/s, SK hynix Platinum P41이 6,500 MB/s로, 990 PRO가 400 MB/s 빠릅니다. 두 제품의 TBW는 모두 1,200 TBW입니다. [2328][2346]",
+      "evidence": [
+        {
+          "id": 2322,
+          "title": "Samsung 990 PRO",
+          "revision": 1073,
+          "locator": "infobox",
+          "text": "Samsung 990 PRO\n이름: Samsung 990 PRO\n제조사: Samsung\n폼팩터: M.2 2280\n인터페이스: PCIe 4.0 x4\n프로토콜: NVMe 2.0\n컨트롤러: Samsung 자체 설계 컨트롤러\nDRAM 여부: 예\n보증기간: 5년\n출시일: 2022년 10월",
+          "url": "https://sffwiki.org/index.php?oldid=1073"
+        },
+        {
+          "id": 2328,
+          "title": "Samsung 990 PRO",
+          "revision": 1073,
+          "locator": "table/0/4",
+          "text": "{\"용량\": \"2TB\", \"DRAM\": \"2 GB\", \"순차 읽기 상한 (MB/s)\": \"7,450\", \"순차 쓰기 상한 (MB/s)\": \"6,900\", \"쓰기 내구성 (TBW)\": \"1,200\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1073"
+        },
+        {
+          "id": 2339,
+          "title": "SK hynix Platinum P41",
+          "revision": 1075,
+          "locator": "infobox",
+          "text": "SK hynix Platinum P41\n이름: SK hynix Platinum P41\n제조사: SK hynix\n폼팩터: M.2 2280\n인터페이스: PCIe 4.0 x4\n프로토콜: NVMe\n보증기간: 5년",
+          "url": "https://sffwiki.org/index.php?oldid=1075"
+        },
+        {
+          "id": 2346,
+          "title": "SK hynix Platinum P41",
+          "revision": 1075,
+          "locator": "table/0/6",
+          "text": "{\"용량\": \"2TB\", \"최대 순차 읽기 (MB/s)\": \"7,000\", \"최대 순차 쓰기 (MB/s)\": \"6,500\", \"최대 무작위 읽기/쓰기 (IOPS)\": \"1,400K / 1,300K\", \"내구성 (TBW)\": \"1,200\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1075"
+        }
+      ]
+    },
+    "wall_seconds": 4.359
+  },
+  {
+    "id": 5,
+    "sent_at": "2026-12-02T11:03:50.161176+00:00",
+    "input": {
+      "question": "LIAN LI Q58에 팬을 아래에 둔 Noctua NH-L12S를 넣으려고 해. 다른 간섭은 빼고 높이만 따지면 얼마만큼 넘치거나 남아?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1404,
+            1407,
+            1405,
+            1406,
+            1724,
+            1726,
+            1725,
+            1728,
+            1727
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2399,
+            "completion_tokens": 164,
+            "total_tokens": 2563
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1934.45
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "dimensions"
+        },
+        {
+          "action": "evaluate_constraints",
+          "checks": [
+            {
+              "product": "LIAN LI Q58",
+              "condition": "기본 구성 / ",
+              "configuration": "configurations.0",
+              "axis": "CPU 쿨러 높이",
+              "actual": 70,
+              "limit": 67,
+              "margin": -3,
+              "satisfied": false,
+              "limit_fact_id": "1404:configurations.0.cpu_cooler_max_height",
+              "evidence_id": 1404,
+              "actual_source": {
+                "fact_id": "1724:total_height",
+                "evidence_id": 1724,
+                "product": "Noctua NH-L12S"
+              }
+            }
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 593,
+            "completion_tokens": 18,
+            "total_tokens": 611
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1654.03
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "verified_constraints",
+      "request_id": "29b86aa5-7d49-4e67-acb8-b268b0b8c9e8",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3588.48,
+        "tokens": {
+          "prompt_tokens": 2992,
+          "completion_tokens": 182,
+          "total_tokens": 3174
+        },
+        "latency_ms": 4423.66
+      },
+      "status": "answered",
+      "answer": "LIAN LI Q58 · 기본 구성 / \nCPU 쿨러 높이 70 mm / 허용 67 mm · 3 mm 초과 [1404][1724]\n비교한 치수 조건을 함께 충족하지 못합니다.",
+      "evidence": [
+        {
+          "id": 1404,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "infobox",
+          "text": "LIAN LI Q58\n이름: LIAN LI Q58\n제조사: LIAN LI\n사이즈: 170 × 342 × 250 mm (W×D×H)\n부피: 14.5 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 67 mm",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        },
+        {
+          "id": 1724,
+          "title": "Noctua NH-L12S",
+          "revision": 944,
+          "locator": "infobox",
+          "text": "Noctua NH-L12S\n이름: Noctua NH-L12S\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AMD AM4 / AM5, Intel LGA115x / LGA1200 / LGA1700 / LGA1851\n높이: 70 mm (팬 하단 장착)\n팬 크기/개수: NF-A12x15 PWM / 120 × 120 × 15 mm / 1개\n최대 팬속: 1850 RPM\n보증기간: 6년 (제조사)\n출시일: 2017년 9월 20일\n출시가격: 49 USD (US, 2017년 9월)",
+          "url": "https://sffwiki.org/index.php?oldid=944"
+        }
+      ]
+    },
+    "wall_seconds": 4.431
+  },
+  {
+    "id": 6,
+    "sent_at": "2026-12-02T11:03:54.594352+00:00",
+    "input": {
+      "question": "그 쿨러 대신 Thermalright AXP90-X47 FULL로 바꾸면 같은 케이스에서 높이 여유가 얼마야?",
+      "previous_question": "LIAN LI Q58에 팬을 아래에 둔 Noctua NH-L12S를 넣으려고 해. 다른 간섭은 빼고 높이만 따지면 얼마만큼 넘치거나 남아?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1328,
+            1329,
+            1330,
+            1404,
+            1405,
+            1407,
+            1406,
+            1724,
+            1726,
+            1725,
+            1728,
+            1727
+          ],
+          "previous_question_used": true
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3527,
+            "completion_tokens": 152,
+            "total_tokens": 3679
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2288.9
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1404:configurations.0.cpu_cooler_max_height",
+              "value": 67,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1328:total_height",
+              "value": 47,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1328",
+            "1404"
+          ],
+          "selected_ids": [
+            "1328",
+            "1404"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 586,
+            "completion_tokens": 18,
+            "total_tokens": 604
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1035.42
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "1962295b-1e7a-445a-9cc8-9f187d2af095",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3324.32,
+        "tokens": {
+          "prompt_tokens": 4113,
+          "completion_tokens": 170,
+          "total_tokens": 4283
+        },
+        "latency_ms": 4172.64
+      },
+      "status": "answered",
+      "answer": "LIAN LI Q58 기본 구성에서 CPU 쿨러 높이 한계 67 mm와 AXP90-X47 FULL 전체 높이 47 mm를 비교하면, 높이 여유는 20 mm입니다. [1404][1328]",
+      "evidence": [
+        {
+          "id": 1328,
+          "title": "Thermalright AXP90-X47 FULL",
+          "revision": 808,
+          "locator": "infobox",
+          "text": "Thermalright AXP90-X47 FULL\n이름: Thermalright AXP90-X47 FULL\n제조사: Thermalright\n냉각 방식: 공랭\nCPU소켓: Intel LGA115x, Intel LGA1200, Intel LGA1700, Intel LGA1851, AMD AM4, AMD AM5\n높이: 전체 47 mm\n팬 크기/개수: 92 × 92 × 15 mm / 1개 (TL-9015R)\n최대 팬속: 2700 RPM",
+          "url": "https://sffwiki.org/index.php?oldid=808"
+        },
+        {
+          "id": 1404,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "infobox",
+          "text": "LIAN LI Q58\n이름: LIAN LI Q58\n제조사: LIAN LI\n사이즈: 170 × 342 × 250 mm (W×D×H)\n부피: 14.5 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 67 mm",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        }
+      ]
+    },
+    "wall_seconds": 4.179
+  },
+  {
+    "id": 7,
+    "sent_at": "2026-12-02T11:03:58.776088+00:00",
+    "input": {
+      "question": "Intel Core i5-12400에 Noctua NH-L9a-AM5를 달아서 Velkase Velka 3 rev 3.0에 넣겠대. 37 mm 높이가 딱 맞는다는 이유로 이 조합을 써도 될까?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            6,
+            7,
+            9,
+            10,
+            8,
+            1394,
+            1395,
+            1396,
+            1398,
+            1397,
+            1432,
+            1434,
+            1435,
+            1433
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3479,
+            "completion_tokens": 237,
+            "total_tokens": 3716
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2827.13
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "6:socket",
+              "value": "LGA1700",
+              "unit": ""
+            },
+            {
+              "fact_id": "1394:total_height",
+              "value": 37,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1432:configurations.0.cpu_cooler_max_height",
+              "value": 37,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "attach_citations",
+          "ids": [
+            "6",
+            "1394",
+            "1396",
+            "1432"
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1394",
+            "1396",
+            "1432",
+            "6"
+          ],
+          "selected_ids": [
+            "1394",
+            "1396",
+            "1432",
+            "6"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 948,
+            "completion_tokens": 18,
+            "total_tokens": 966
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1063.23
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "705d5d66-95df-4a73-a5c1-8d829255553b",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3890.36,
+        "tokens": {
+          "prompt_tokens": 4427,
+          "completion_tokens": 255,
+          "total_tokens": 4682
+        },
+        "latency_ms": 4732.13
+      },
+      "status": "answered",
+      "answer": "높이가 케이스 한계와 같아 여유가 없고, 더 중요한 점은 NH-L9a-AM5가 AMD AM5 전용인 반면 i5-12400은 LGA1700 소켓을 사용하므로 이 조합은 그대로 사용할 수 없습니다. 37 mm 높이만으로 호환된다고 판단하지 마세요. LGA1700용 장착 방식이 명시된 쿨러를 선택하고, 실제 메인보드 구성과 케이스 여유도 확인해야 합니다. [6][1394][1396][1432]",
+      "evidence": [
+        {
+          "id": 6,
+          "title": "Intel Core i5-12400",
+          "revision": 384,
+          "locator": "infobox",
+          "text": "Intel Core i5-12400\n이름: Intel Core i5-12400\n제조사: Intel\n소켓 규격: LGA1700\n코어/스레드: 6코어 / 12스레드\n기본클럭: 2.5 GHz\n최대클럭: 4.4 GHz\nL3캐시: 18 MB\nTDP: 65 W\n공정: Intel 7\n내장그래픽: Intel UHD Graphics 730\n메모리 호환: DDR5-4800 / DDR4-3200\n출시일: 2022",
+          "url": "https://sffwiki.org/index.php?oldid=384"
+        },
+        {
+          "id": 1394,
+          "title": "Noctua NH-L9a-AM5",
+          "revision": 843,
+          "locator": "infobox",
+          "text": "Noctua NH-L9a-AM5\n이름: Noctua NH-L9a-AM5\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AMD AM5\n높이: 37 mm\n팬 크기/개수: 92 × 92 × 14 mm / 1개\n최대 팬속: 2500 RPM\n보증기간: 6년",
+          "url": "https://sffwiki.org/index.php?oldid=843"
+        },
+        {
+          "id": 1396,
+          "title": "Noctua NH-L9a-AM5",
+          "revision": 843,
+          "locator": "section/3/구조 및 호환성",
+          "text": "방열판은 팬을 제외하면 높이 23 mm이며, 팬을 장착한 전체 크기는 114 × 92 × 37 mm이다. 방열판은 구리 베이스와 히트파이프, 알루미늄 핀을 사용하며 히트파이프 2개가 적용된다. 팬 장착 기준 무게는 465 g이다.\n\nAMD AM5 소켓 전용 장착 키트를 제공한다. 방열판과 팬이 메모리 슬롯 및 PCIe 슬롯의 간섭 영역을 침범하지 않도록 설계되었지만, 실제 케이스의 CPU 쿨러 높이 제한과 메인보드 구성은 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=843"
+        },
+        {
+          "id": 1432,
+          "title": "Velkase Velka 3",
+          "revision": 852,
+          "locator": "infobox",
+          "text": "Velkase Velka 3\n이름: Velkase Velka 3\n제조사: Velkase\n사이즈: 99 × 184 × 219 mm (W×D×H)\n부피: 3.99 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 37 mm",
+          "url": "https://sffwiki.org/index.php?oldid=852"
+        }
+      ]
+    },
+    "wall_seconds": 4.74
+  },
+  {
+    "id": 8,
+    "sent_at": "2026-12-02T11:04:03.520184+00:00",
+    "input": {
+      "question": "라디와 팬에 쓸 수 있는 총 두께가 4.8센티미터야. Noctua NF-A12x15 PWM 한 장을 쓰면 라디에이터 자체에는 몇 mm까지 쓸 수 있어?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1793,
+            1794,
+            1795,
+            1797,
+            1796
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2169,
+            "completion_tokens": 105,
+            "total_tokens": 2274
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1801.38
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1795:dimensions.0.thickness",
+              "value": 15.0,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "attach_citations",
+          "ids": [
+            "1795"
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1795"
+          ],
+          "selected_ids": [
+            "1795"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 408,
+            "completion_tokens": 18,
+            "total_tokens": 426
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 992.62
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "51736201-783d-4cd5-a572-c9cc820b5747",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 2794.0,
+        "tokens": {
+          "prompt_tokens": 2577,
+          "completion_tokens": 123,
+          "total_tokens": 2700
+        },
+        "latency_ms": 3635.81
+      },
+      "status": "answered",
+      "answer": "총 두께 48 mm에서 팬 두께 15 mm를 빼면, 라디에이터 자체에는 최대 33 mm까지 사용할 수 있습니다. [1795]",
+      "evidence": [
+        {
+          "id": 1795,
+          "title": "Noctua NF-A12x15 PWM",
+          "revision": 958,
+          "locator": "section/3/구조와 호환성",
+          "text": "팬 본체 크기는 120 × 120 × 15 mm로, SSO2 베어링을 사용한다. 제조사는 얇은 구조에서도 회전부의 강성을 확보하기 위해 강철 보강 모터 허브와 황동 축 고정부를 채택했다고 밝혔다. 일반 두께의 팬과 교체할 때에는 장착 나사의 길이 및 인접 부품 간격을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=958"
+        }
+      ]
+    },
+    "wall_seconds": 3.643
+  },
+  {
+    "id": 9,
+    "sent_at": "2026-12-02T11:04:07.166149+00:00",
+    "input": {
+      "question": "높이 48 mm인 공랭 쿨러를 그대로 쓸 거야. Velkase Velka 3 rev 3.0과 Fractal Design Node 202 중 높이만 보면 어느 쪽에 들어가며 각각 몇 mm 차이야?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1432,
+            1434,
+            1435,
+            1433,
+            1440,
+            1441,
+            1442,
+            1443
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2029,
+            "completion_tokens": 260,
+            "total_tokens": 2289
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2199.16
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "dimensions"
+        },
+        {
+          "action": "evaluate_constraints",
+          "checks": [
+            {
+              "product": "Velkase Velka 3",
+              "condition": "기본 구성 / ",
+              "configuration": "configurations.0",
+              "axis": "CPU 쿨러 높이",
+              "actual": 48.0,
+              "limit": 37,
+              "margin": -11.0,
+              "satisfied": false,
+              "limit_fact_id": "1432:configurations.0.cpu_cooler_max_height",
+              "evidence_id": 1432,
+              "actual_source": {
+                "question_span": "48 mm",
+                "unit_span": ""
+              }
+            },
+            {
+              "product": "Fractal Design Node 202",
+              "condition": "기본 구성 / ",
+              "configuration": "configurations.0",
+              "axis": "CPU 쿨러 높이",
+              "actual": 48.0,
+              "limit": 56,
+              "margin": 8.0,
+              "satisfied": true,
+              "limit_fact_id": "1440:configurations.0.cpu_cooler_max_height",
+              "evidence_id": 1440,
+              "actual_source": {
+                "question_span": "48 mm",
+                "unit_span": ""
+              }
+            }
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 598,
+            "completion_tokens": 18,
+            "total_tokens": 616
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1013.66
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "verified_constraints",
+      "request_id": "c4bf7260-9997-4757-94dc-a16a4151463c",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3212.82,
+        "tokens": {
+          "prompt_tokens": 2627,
+          "completion_tokens": 278,
+          "total_tokens": 2905
+        },
+        "latency_ms": 4063.58
+      },
+      "status": "answered",
+      "answer": "Velkase Velka 3 · 기본 구성 / \nCPU 쿨러 높이 48 mm / 허용 37 mm · 11 mm 초과 [1432]\n비교한 치수 조건을 함께 충족하지 못합니다.\nFractal Design Node 202 · 기본 구성 / \nCPU 쿨러 높이 48 mm / 허용 56 mm · 8 mm 여유 [1440]\n비교한 치수 조건을 모두 충족합니다.\n비교한 구성 중 CPU 쿨러 높이 여유가 가장 큰 제품은 Fractal Design Node 202이며 여유는 8 mm입니다.",
+      "evidence": [
+        {
+          "id": 1432,
+          "title": "Velkase Velka 3",
+          "revision": 852,
+          "locator": "infobox",
+          "text": "Velkase Velka 3\n이름: Velkase Velka 3\n제조사: Velkase\n사이즈: 99 × 184 × 219 mm (W×D×H)\n부피: 3.99 L\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 37 mm",
+          "url": "https://sffwiki.org/index.php?oldid=852"
+        },
+        {
+          "id": 1440,
+          "title": "Fractal Design Node 202",
+          "revision": 872,
+          "locator": "infobox",
+          "text": "Fractal Design Node 202\n이름: Fractal Design Node 202\n제조사: Fractal Design\n사이즈: 377 × 330 × 82 mm (W×D×H)\n메인보드 호환: Mini-ITX\nCPU 높이: 기본 구성: 최대 56 mm",
+          "url": "https://sffwiki.org/index.php?oldid=872"
+        }
+      ]
+    },
+    "wall_seconds": 4.07
+  },
+  {
+    "id": 10,
+    "sent_at": "2026-12-02T11:04:11.239208+00:00",
+    "input": {
+      "question": "Q58W3와 Q58X4는 색상만 다른 거야? LIAN LI Q58 문서 기준으로 라이저 세대까지 구분해 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1404,
+            1407,
+            1405,
+            1406
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1472,
+            "completion_tokens": 109,
+            "total_tokens": 1581
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1750.88
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1407"
+          ],
+          "selected_ids": [
+            "1407"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 421,
+            "completion_tokens": 18,
+            "total_tokens": 439
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 882.95
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "6bfb017a-a159-4890-a90d-18baf3baa8b9",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 2633.83,
+        "tokens": {
+          "prompt_tokens": 1893,
+          "completion_tokens": 127,
+          "total_tokens": 2020
+        },
+        "latency_ms": 3461.86
+      },
+      "status": "answered",
+      "answer": "아니요. 색상만 다른 것이 아니라 라이저 세대도 다릅니다. Q58W3는 흰색·PCIe 3.0, Q58X4는 검정·PCIe 4.0입니다. 따라서 색상과 라이저 세대가 모두 다릅니다.[1407]",
+      "evidence": [
+        {
+          "id": 1407,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "section/4/구성 및 선택 사양",
+          "text": "색상과 라이저 SKU: Q58X3(검정 PCIe 3.0), Q58X4(검정 PCIe 4.0), Q58W3(흰색 PCIe 3.0), Q58W4(흰색 PCIe 4.0). GPU·메인보드 링크 세대가 다른 환경에서는 라이저 사양에 맞춘 설정을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        }
+      ]
+    },
+    "wall_seconds": 3.467
+  },
+  {
+    "id": 11,
+    "sent_at": "2026-12-02T11:04:14.709233+00:00",
+    "input": {
+      "question": "LIAN LI Q58에서 길이 160 mm ATX 파워와 상단 280 mm 라디에이터를 같이 쓰려는데, 각각 지원한다고 조합도 되는 거야?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1404,
+            1406,
+            1405,
+            1407
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1645,
+            "completion_tokens": 123,
+            "total_tokens": 1768
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1707.1
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1406"
+          ],
+          "selected_ids": [
+            "1406"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 459,
+            "completion_tokens": 18,
+            "total_tokens": 477
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 903.81
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "4807db63-0679-442f-8571-9e26d94b9229",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 2610.91,
+        "tokens": {
+          "prompt_tokens": 2104,
+          "completion_tokens": 141,
+          "total_tokens": 2245
+        },
+        "latency_ms": 3463.27
+      },
+      "status": "answered",
+      "answer": "아니요. 길이 160 mm ATX 파워는 최대 길이 조건에 맞지만, ATX 파워를 사용하면 상단 라디에이터는 120 mm로 제한되므로 280 mm 라디에이터와는 함께 지원되지 않습니다. 280 mm 상단 라디에이터를 쓰려면 SFX 파워 구성이어야 합니다.[1406]",
+      "evidence": [
+        {
+          "id": 1406,
+          "title": "LIAN LI Q58",
+          "revision": 845,
+          "locator": "section/3/설계 및 호환성",
+          "text": "탈착 가능한 강화유리·메시 측면 패널과 3슬롯 그래픽카드를 PCIe 라이저로 장착하는 Mini-ITX 케이스이다. GPU 길이는 최대 320 mm이며 SFX 파워서플라이를 쓸 때 상단 240/280 mm 라디에이터를 지원한다. ATX 파워서플라이를 쓸 때 상단 라디에이터는 120 mm로 제한되며, ATX PSU 길이는 최대 160 mm이다.",
+          "url": "https://sffwiki.org/index.php?oldid=845"
+        }
+      ]
+    },
+    "wall_seconds": 3.469
+  },
+  {
+    "id": 12,
+    "sent_at": "2026-12-02T11:04:18.181623+00:00",
+    "input": {
+      "question": "중고 Velka 3인데 리비전은 몰라. 판매자가 최신판이 175 mm GPU까지라니 구형도 그 수치로 판단하래. 그대로 믿고 주문해도 될까?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1432,
+            1434,
+            1433,
+            1435
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1573,
+            "completion_tokens": 163,
+            "total_tokens": 1736
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1937.67
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1434",
+            "1435"
+          ],
+          "selected_ids": [
+            "1434",
+            "1435"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 600,
+            "completion_tokens": 18,
+            "total_tokens": 618
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1176.93
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "bf057e91-7b51-42ca-962b-1e883d3c501c",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3114.6,
+        "tokens": {
+          "prompt_tokens": 2173,
+          "completion_tokens": 181,
+          "total_tokens": 2354
+        },
+        "latency_ms": 3954.29
+      },
+      "status": "answered",
+      "answer": "그대로 믿고 주문하는 것은 권하기 어렵습니다. 175 mm는 최신 rev 3.0의 듀얼 슬롯 그래픽카드 길이 한계이며, 자료는 이전 rev 2.0/2.1과 부품 위치·라이저 옵션이 다르므로 최신 규격과 혼합하지 말라고 명시합니다. 중고 제품의 리비전을 모른다면 판매자에게 리비전 확인과 해당 케이스의 실제 GPU 장착 가능 길이를 확인한 뒤 주문하세요. [1434][1435]",
+      "evidence": [
+        {
+          "id": 1434,
+          "title": "Velkase Velka 3",
+          "revision": 852,
+          "locator": "section/3/설계 및 호환성",
+          "text": "작은 ITX 그래픽카드와 내부 Flex ATX 파워서플라이를 사용하는 초소형 샌드위치형 케이스이다. 제조사 기준 최신 rev 3.0의 외부 부피는 3.99 L이며, CPU 쿨러 높이는 최대 37 mm, 그래픽카드 길이는 최대 175 mm의 듀얼 슬롯 구성이다. SATA 2.5인치 드라이브 1개를 장착할 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=852"
+        },
+        {
+          "id": 1435,
+          "title": "Velkase Velka 3",
+          "revision": 852,
+          "locator": "section/4/구성 및 버전",
+          "text": "rev 3.0은 파워서플라이의 아래쪽 배치, 강철 외장 구조 및 메인보드 장착 호환성을 개선했다. 이전 rev 2.0/2.1 등은 부품 위치와 라이저 옵션이 다르므로 최신 모델의 규격과 혼합하지 않는다. PCIe 라이저는 기본 동봉되지 않는다.",
+          "url": "https://sffwiki.org/index.php?oldid=852"
+        }
+      ]
+    },
+    "wall_seconds": 3.961
+  },
+  {
+    "id": 13,
+    "sent_at": "2026-12-02T11:04:22.146722+00:00",
+    "input": {
+      "question": "MSI MPG B760I EDGE WIFI DDR4 보드에 CMK32GX5M2B5200C38 램 키트를 그대로 꽂을 수 있어? 같은 용량이면 된다는 말을 들었어."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            439,
+            440,
+            443,
+            441,
+            442
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1804,
+            "completion_tokens": 140,
+            "total_tokens": 1944
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1829.75
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "439:memory_type",
+              "value": "DDR4",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "439"
+          ],
+          "selected_ids": [
+            "439"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 469,
+            "completion_tokens": 108,
+            "total_tokens": 577
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1960.49
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": false,
+          "complete": false,
+          "issues": [
+            "근거에는 보드가 DDR4라는 정보만 있고, CMK32GX5M2B5200C38이 DDR5 키트라는 정보는 없습니다. 모델명만으로 메모리 세대를 단정할 수 없어 핵심 호환성 판단이 근거로 뒷받침되지 않습니다.",
+            "키트의 정확한 DDR 세대와 DIMM 규격을 제품 사양으로 확인해야 합니다."
+          ]
+        },
+        {
+          "action": "retrieve_product_details",
+          "reason": "answer_not_supported_or_incomplete",
+          "ids": [
+            439,
+            440,
+            443,
+            441,
+            442
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1908,
+            "completion_tokens": 163,
+            "total_tokens": 2071
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2231.81
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "439:memory_type",
+              "value": "DDR4",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "439",
+            "441"
+          ],
+          "selected_ids": [
+            "439",
+            "441"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 617,
+            "completion_tokens": 117,
+            "total_tokens": 734
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1872.68
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 1,
+          "supported": false,
+          "complete": true,
+          "issues": [
+            "보드가 DDR4만 지원한다는 근거는 있지만, 근거 자료에 CMK32GX5M2B5200C38 키트의 DDR 세대가 확인되지 않습니다. 답변도 이를 확인해야 한다고 밝혔으므로 해당 키트가 DDR5라면 장착할 수 없다는 결론은 조건부로만 뒷받침됩니다. 키트의 공식 사양이나 라벨에서 DDR 세대를 확인해야 합니다."
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "4db85189-b9c0-4e0a-b3cd-6bdf7496d394",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 4,
+        "usage_reported_calls": 4,
+        "usage_complete": true,
+        "model_latency_ms": 7894.73,
+        "tokens": {
+          "prompt_tokens": 4798,
+          "completion_tokens": 528,
+          "total_tokens": 5326
+        },
+        "latency_ms": 8822.88
+      },
+      "status": "partial",
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "evidence": [
+        {
+          "id": 439,
+          "title": "MSI MPG B760I EDGE WIFI DDR4",
+          "revision": 586,
+          "locator": "infobox",
+          "text": "MSI MPG B760I EDGE WIFI DDR4\n이름: MSI MPG B760I EDGE WIFI DDR4\n소켓: LGA1700\n칩셋: Intel B760\nDDR 버전: DDR4\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+1+1 다이렉트 전원부\nM.2: PCIe 4.0 x4 1개, PCIe 4.0 x4/SATA 1개",
+          "url": "https://sffwiki.org/index.php?oldid=586"
+        },
+        {
+          "id": 440,
+          "title": "MSI MPG B760I EDGE WIFI DDR4",
+          "revision": 586,
+          "locator": "section/1/개요",
+          "text": "MSI MPG B760I EDGE WIFI DDR4는 MSI가 판매하는 Intel B760 칩셋 기반 Mini-ITX 메인보드이다. LGA1700 소켓과 DDR4 메모리를 지원한다.",
+          "url": "https://sffwiki.org/index.php?oldid=586"
+        },
+        {
+          "id": 443,
+          "title": "MSI MPG B760I EDGE WIFI DDR4",
+          "revision": 586,
+          "locator": "section/5/전원부 및 조립",
+          "text": "전원부는 8+1+1 다이렉트 전원부으로 구성된다. 보드 규격은 Mini-ITX(170 × 170 mm)이다. M.2 방열판과 메인보드 주변 부품은 케이스 내부 공간에 영향을 줄 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=586"
+        },
+        {
+          "id": 441,
+          "title": "MSI MPG B760I EDGE WIFI DDR4",
+          "revision": 586,
+          "locator": "section/3/프로세서 및 메모리",
+          "text": "Intel Core 12·13·14세대를 지원하며 PCIe 5.0 x16 그래픽 슬롯 1개를 탑재한다. DDR5 모델과 달리 DDR4 DIMM 슬롯을 채택했다. DDR4 DIMM 슬롯 2개를 탑재하고, 최대 64GB 메모리를 지원한다. 메모리 오버클럭 속도와 확장 슬롯 대역폭은 사용 프로세서 및 구성에 따라 달라질 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=586"
+        },
+        {
+          "id": 442,
+          "title": "MSI MPG B760I EDGE WIFI DDR4",
+          "revision": 586,
+          "locator": "section/4/저장장치 및 통신",
+          "text": "M.2 저장장치 슬롯은 PCIe 4.0 x4 1개, PCIe 4.0 x4/SATA 1개 구성이며, SATA 6Gb/s 포트는 4개다. 유선망은 Realtek RTL8125BG 2.5GbE, 무선망은 Intel Wi-Fi 6E를 지원한다. 주요 입출력은 후면 USB 10Gbps Type-C, HDMI 및 DisplayPort다.",
+          "url": "https://sffwiki.org/index.php?oldid=586"
+        }
+      ]
+    },
+    "wall_seconds": 8.83
+  },
+  {
+    "id": 14,
+    "sent_at": "2026-12-02T11:04:30.980249+00:00",
+    "input": {
+      "question": "ASRock B650I Lightning WiFi에서 PCIe 5.0 SSD를 쓰면 그래픽카드 슬롯도 5.0으로 동작하는 거지? 저장장치와 GPU 슬롯을 구분해 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            419,
+            422,
+            421,
+            420,
+            423
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1777,
+            "completion_tokens": 219,
+            "total_tokens": 1996
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2595.74
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "419:socket",
+              "value": "AM5",
+              "unit": ""
+            },
+            {
+              "fact_id": "419:chipset",
+              "value": "AMD B650",
+              "unit": ""
+            },
+            {
+              "fact_id": "419:form_factor",
+              "value": "mini_itx",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "419",
+            "421",
+            "422"
+          ],
+          "selected_ids": [
+            "419",
+            "421",
+            "422"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 733,
+            "completion_tokens": 18,
+            "total_tokens": 751
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 938.33
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "801cb4f6-0963-4294-9bb4-c56800eae3d2",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3534.07,
+        "tokens": {
+          "prompt_tokens": 2510,
+          "completion_tokens": 237,
+          "total_tokens": 2747
+        },
+        "latency_ms": 4367.69
+      },
+      "status": "answered",
+      "answer": "아니요. PCIe 5.0 SSD 지원은 저장장치용 M.2 슬롯에 해당하며, 그래픽카드 슬롯은 별도로 PCIe 4.0 x16입니다. 이 보드에는 PCIe 5.0 x4 M.2 슬롯 1개와 PCIe 4.0 x4 M.2 슬롯 1개가 있습니다. 따라서 PCIe 5.0 SSD를 사용해도 그래픽카드 슬롯이 PCIe 5.0으로 바뀌지는 않습니다.[419][421][422]",
+      "evidence": [
+        {
+          "id": 419,
+          "title": "ASRock B650I Lightning WiFi",
+          "revision": 580,
+          "locator": "infobox",
+          "text": "ASRock B650I Lightning WiFi\n이름: ASRock B650I Lightning WiFi\n소켓: AM5\n칩셋: AMD B650\nDDR 버전: DDR5\n사이즈: Mini-ITX (170 × 170 mm)\n전원부: 8+2+1 페이즈(60A Dr.MOS)\nM.2: PCIe 5.0 x4 1개, PCIe 4.0 x4 1개",
+          "url": "https://sffwiki.org/index.php?oldid=580"
+        },
+        {
+          "id": 422,
+          "title": "ASRock B650I Lightning WiFi",
+          "revision": 580,
+          "locator": "section/4/저장장치 및 네트워크",
+          "text": "M.2 저장장치 슬롯은 PCIe 5.0 x4 1개, PCIe 4.0 x4 1개 구성이다. SATA 6Gb/s 연결은 2개다. 네트워크는 유선 Phantom Gaming 2.5GbE와 무선 Wi-Fi 6E를 제공한다.",
+          "url": "https://sffwiki.org/index.php?oldid=580"
+        },
+        {
+          "id": 421,
+          "title": "ASRock B650I Lightning WiFi",
+          "revision": 580,
+          "locator": "section/3/CPU와 메모리",
+          "text": "AMD Ryzen 7000·8000·9000 시리즈를 지원한다. PCIe 그래픽 슬롯은 5.0이 아니라 4.0 x16 규격이며, PCIe 5.0은 CPU 직결 M.2 저장장치에 제공한다. 메모리 슬롯은 DDR5 DIMM 2개이며 제조사 공식 자료의 최대 지원 용량은 128GB이다. 메모리의 오버클럭 지원 범위는 CPU와 DIMM 구성에 따라 달라질 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=580"
+        }
+      ]
+    },
+    "wall_seconds": 4.372
+  },
+  {
+    "id": 15,
+    "sent_at": "2026-12-02T11:04:35.356993+00:00",
+    "input": {
+      "question": "Samsung 990 PRO 2TB의 표에 6900 MB/s라고 나오니까, 내 PC에서 300GB 파일을 계속 복사해도 반드시 그 속도를 유지한다고 답해도 돼?"
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2322,
+            2328,
+            2324,
+            2326,
+            2327,
+            2329,
+            2323,
+            2325
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2095,
+            "completion_tokens": 174,
+            "total_tokens": 2269
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2424.51
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "2322:interface",
+              "value": "PCIe 4.0 x4",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "2324",
+            "2326"
+          ],
+          "selected_ids": [
+            "2322",
+            "2324",
+            "2326"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 752,
+            "completion_tokens": 18,
+            "total_tokens": 770
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1008.85
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "4aec05f7-5717-4ca3-876d-ffbedbe4f9c3",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3433.36,
+        "tokens": {
+          "prompt_tokens": 2847,
+          "completion_tokens": 192,
+          "total_tokens": 3039
+        },
+        "latency_ms": 4254.88
+      },
+      "status": "answered",
+      "answer": "아니요. 2TB 모델의 6,900 MB/s는 제조사 공칭 순차 쓰기 상한이지, 300GB를 계속 복사할 때 반드시 유지되는 속도는 아닙니다. 실제 속도는 시스템 조건에 따라 달라지고, 최대 속도도 제조사 측정 조건에 따른 값입니다. 따라서 지속 복사 성능을 단정하려면 해당 PC와 복사 조건에서의 측정이 필요합니다.[2324][2326]",
+      "evidence": [
+        {
+          "id": 2322,
+          "title": "Samsung 990 PRO",
+          "revision": 1073,
+          "locator": "infobox",
+          "text": "Samsung 990 PRO\n이름: Samsung 990 PRO\n제조사: Samsung\n폼팩터: M.2 2280\n인터페이스: PCIe 4.0 x4\n프로토콜: NVMe 2.0\n컨트롤러: Samsung 자체 설계 컨트롤러\nDRAM 여부: 예\n보증기간: 5년\n출시일: 2022년 10월",
+          "url": "https://sffwiki.org/index.php?oldid=1073"
+        },
+        {
+          "id": 2324,
+          "title": "Samsung 990 PRO",
+          "revision": 1073,
+          "locator": "section/3/용량 및 SKU별 사양",
+          "text": "용량  DRAM  순차 읽기 상한 (MB/s)  순차 쓰기 상한 (MB/s)  쓰기 내구성 (TBW) 1TB  1 GB  7,450  6,900  600 2TB  2 GB  7,450  6,900  1,200 4TB  4 GB  7,450  6,900  2,400\n위 수치는 용량·옵션별 제조사 공칭값이며 실제 속도는 시스템 조건에 따라 달라질 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=1073"
+        },
+        {
+          "id": 2326,
+          "title": "Samsung 990 PRO",
+          "revision": 1073,
+          "locator": "section/5/성능과 보증",
+          "text": "제조사 자료에 기재된 최대 순차 읽기·쓰기 속도는 각각 7,450 MB/s, 6,900 MB/s다. PCIe 4.0×4 연결을 사용하며 PCIe 3.0 환경에서는 인터페이스 대역폭으로 인해 최대 성능이 제한된다. 제조사의 제한 보증은 구매 후 5년 또는 각 용량의 TBW 한도에 먼저 도달하는 시점까지 적용된다. 최대 속도는 제조사 측정 조건에 따른 값이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1073"
+        }
+      ]
+    },
+    "wall_seconds": 4.26
+  },
+  {
+    "id": 16,
+    "sent_at": "2026-12-02T11:04:39.622450+00:00",
+    "input": {
+      "question": "ARCTIC P14 Max의 최대 소음도를 dBA로 정확히 하나만 적어 줘. 풍압이나 RPM을 소음으로 바꾸지는 말고, 위키에 없으면 없다고 해."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1825,
+            1828,
+            1826,
+            1830,
+            1829,
+            1827
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1909,
+            "completion_tokens": 53,
+            "total_tokens": 1962
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1308.59
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "attach_citations",
+          "ids": [
+            "1828"
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1828"
+          ],
+          "selected_ids": [
+            "1828"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 410,
+            "completion_tokens": 18,
+            "total_tokens": 428
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 916.3
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "bf70bbfa-9638-4c19-9fc5-523cc1a96880",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 2224.89,
+        "tokens": {
+          "prompt_tokens": 2319,
+          "completion_tokens": 71,
+          "total_tokens": 2390
+        },
+        "latency_ms": 3089.34
+      },
+      "status": "answered",
+      "answer": "위키에 최대 소음도(dBA)가 없습니다. [1828]",
+      "evidence": [
+        {
+          "id": 1828,
+          "title": "ARCTIC P14 Max",
+          "revision": 967,
+          "locator": "section/4/풍량과 회전 제어",
+          "text": "PWM 제어 범위는 400~2800 RPM이다. 제조사 사양 기준 최대 풍량은 95 CFM이며 최대 정압은 4.18 mmH2O이다. PWM 듀티 3% 미만에서는 0 RPM으로 정지하는 모드를 지원한다. 제조사 기술 사양에서 dBA 단위 최대 소음도를 확인하지 못했으므로 해당 인포박스 값은 공란으로 남겼다. 제조사 정격 수치는 실제 케이스에서 측정한 냉각성능과 다르다.",
+          "url": "https://sffwiki.org/index.php?oldid=967"
+        }
+      ]
+    },
+    "wall_seconds": 3.096
+  },
+  {
+    "id": 17,
+    "sent_at": "2026-12-02T11:04:42.722419+00:00",
+    "input": {
+      "question": "SAPPHIRE PULSE Radeon RX 9070 XT를 Cooler Master NR200 기본 가로 장착에 넣을 거야. 길이와 두께만 놓고 각각 판정해 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1611,
+            1610,
+            1612,
+            1615,
+            1613,
+            1614,
+            2430,
+            2431,
+            2433,
+            2432,
+            2434
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3624,
+            "completion_tokens": 241,
+            "total_tokens": 3865
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2231.14
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "2430:chipset",
+              "value": "Radeon RX 9070 XT",
+              "unit": ""
+            },
+            {
+              "fact_id": "2430:release_date",
+              "value": "2025-03",
+              "unit": ""
+            },
+            {
+              "fact_id": "1611:configurations.0.gpu_max_length",
+              "value": 330,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "1611:configurations.0.gpu_max_thickness",
+              "value": 60,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "attach_citations",
+          "ids": [
+            "1611",
+            "2430",
+            "2433"
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1611",
+            "2430",
+            "2433"
+          ],
+          "selected_ids": [
+            "1611",
+            "2430",
+            "2433"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 857,
+            "completion_tokens": 18,
+            "total_tokens": 875
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 961.33
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "eaedc833-ba7f-4ce3-8195-5d2e2c884202",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3192.47,
+        "tokens": {
+          "prompt_tokens": 4481,
+          "completion_tokens": 259,
+          "total_tokens": 4740
+        },
+        "latency_ms": 4025.49
+      },
+      "status": "answered",
+      "answer": "길이: 장착 가능 — 카드 320 mm로 NR200 기본 가로 장착 한도 330 mm보다 10 mm 짧습니다. 두께: 한도 초과 — 카드 61.6 mm로 60 mm 한도보다 1.6 mm 두껍습니다. 따라서 길이는 맞지만, 두께 기준으로는 기본 가로 장착 조건을 충족하지 않습니다. [1611][2430][2433]",
+      "evidence": [
+        {
+          "id": 1611,
+          "title": "Cooler Master NR200",
+          "revision": 924,
+          "locator": "infobox",
+          "text": "Cooler Master NR200\n이름: Cooler Master NR200\n제조사: Cooler Master\n사이즈: 185 × 360 × 274 mm (W×D×H)\n부피: 18.25 L (돌출부 제외)\n재질: 강철, 플라스틱, 메쉬\nCPU 높이: 기본 (GPU 가로 장착): 최대 155 mm; 수직 GPU (GPU 수직 장착): 최대 76 mm\n수냉: 측면 최대 280 mm, 하단 최대 240 mm (커스텀 수랭 권장)\nGPU 크기: 기본 (GPU 가로 장착): 길이 330 mm, 두께 60 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=924"
+        },
+        {
+          "id": 2430,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "infobox",
+          "text": "SAPPHIRE PULSE Radeon RX 9070 XT\n이름: SAPPHIRE PULSE Radeon RX 9070 XT\n제조사: SAPPHIRE\n칩셋제조사: AMD\n칩셋명: Radeon RX 9070 XT\n클럭: 2970 MHz\n코어 수: 4096 개\n메모리: 16 GB GDDR6\n메모리 버스: 256 bit\n인터페이스: PCIe 5.0 x16\nTDP: 304 W\n권장 파워: 750 W\n출시일: 2025년 3월",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2433,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/4/쿨러 및 카드 크기",
+          "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        }
+      ]
+    },
+    "wall_seconds": 4.031
+  },
+  {
+    "id": 18,
+    "sent_at": "2026-12-02T11:04:46.759387+00:00",
+    "input": {
+      "question": "LIAN LI SP750과 Seasonic FOCUS SGX (2021) 750W를 문서에 적힌 정격 출력과 보증기간만 비교해 줘. 출력이 같으면 보증이 긴 쪽을 알려 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1109,
+            1110,
+            1111,
+            1115,
+            1116,
+            1117
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2271,
+            "completion_tokens": 168,
+            "total_tokens": 2439
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2102.64
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "1109:rated_output",
+              "value": 750,
+              "unit": "W"
+            },
+            {
+              "fact_id": "1115:rated_output",
+              "value": 750,
+              "unit": "W"
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1109",
+            "1115"
+          ],
+          "selected_ids": [
+            "1109",
+            "1115"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 614,
+            "completion_tokens": 18,
+            "total_tokens": 632
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 899.46
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "403924d8-b300-4ce1-829b-65ad98095362",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 2,
+        "usage_reported_calls": 2,
+        "usage_complete": true,
+        "model_latency_ms": 3002.1,
+        "tokens": {
+          "prompt_tokens": 2885,
+          "completion_tokens": 186,
+          "total_tokens": 3071
+        },
+        "latency_ms": 3831.06
+      },
+      "status": "answered",
+      "answer": "두 제품의 문서상 정격 출력은 모두 750 W로 같습니다. [1109] [1115] 보증기간은 Seasonic FOCUS SGX (2021) 750W가 10년, LIAN LI SP750이 5년이므로 Seasonic 제품이 5년 더 깁니다. [1109] [1115]",
+      "evidence": [
+        {
+          "id": 1109,
+          "title": "Seasonic FOCUS SGX (2021) 750W",
+          "revision": 733,
+          "locator": "infobox",
+          "text": "Seasonic FOCUS SGX (2021) 750W\n이름: Seasonic FOCUS SGX (2021) 750W\n제조사: Seasonic\n정격 출력: 750 W\n폼팩터: SFX\n크기: 125 × 100 × 63.5 mm (W×D×H)\n80PLUS: Gold\n케이블 방식: 풀 모듈러\n냉각팬/베어링: 92 mm FDB, 하이브리드 팬 제어\n보증기간: 10년",
+          "url": "https://sffwiki.org/index.php?oldid=733"
+        },
+        {
+          "id": 1115,
+          "title": "LIAN LI SP750",
+          "revision": 735,
+          "locator": "infobox",
+          "text": "LIAN LI SP750\n이름: LIAN LI SP750\n제조사: LIAN LI\n정격 출력: 750 W\n폼팩터: SFX\n크기: 125 × 100 × 63.5 mm (W×D×H)\n80PLUS: Gold\n케이블 방식: 풀 모듈러\n냉각팬/베어링: 92 mm 유체 동압 베어링, Zero RPM 모드\n보증기간: 5년",
+          "url": "https://sffwiki.org/index.php?oldid=735"
+        }
+      ]
+    },
+    "wall_seconds": 3.838
+  },
+  {
+    "id": 19,
+    "sent_at": "2026-12-02T11:04:50.603042+00:00",
+    "input": {
+      "question": "Q58에 SAPPHIRE PULSE Radeon RX 9070 XT를 넣으려는데 카드 길이 320 mm가 한계와 같으니 완전히 호환이라고 확정해도 돼? 두께까지 mm로 검증됐는지 말해 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2430,
+            2433,
+            2431,
+            2432,
+            2434
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2406,
+            "completion_tokens": 176,
+            "total_tokens": 2582
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 3296.22
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": [
+            {
+              "fact_id": "2430:chipset",
+              "value": "Radeon RX 9070 XT",
+              "unit": ""
+            }
+          ]
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "2433"
+          ],
+          "selected_ids": [
+            "2430",
+            "2433"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 664,
+            "completion_tokens": 174,
+            "total_tokens": 838
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2266.22
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": false,
+          "complete": true,
+          "issues": [
+            "근거에는 그래픽카드 길이 320 mm와 두께 61.6 mm(3슬롯)만 명시되어 있고, Q58의 길이 한계가 320 mm라는 정보는 없습니다. 따라서 여유가 0 mm라는 계산은 질문에 제시된 조건에 따른 것이지만, Q58의 정확한 설치 조건으로 확인되지는 않습니다.",
+            "Q58의 두께 허용 한계와 전원 케이블·측면 패널 간격에 관한 근거도 없어 실제 호환 여부를 확정할 수 없습니다. 완전 호환이라고 단정하지 않은 답변은 적절하지만, 정확한 검증에는 Q58의 해당 공간 제한과 설치 조건을 확인해야 합니다."
+          ]
+        },
+        {
+          "action": "retrieve_product_details",
+          "reason": "answer_not_supported_or_incomplete",
+          "ids": [
+            2430,
+            2433,
+            2431,
+            2432,
+            2434
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 2576,
+            "completion_tokens": 184,
+            "total_tokens": 2760
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2985.43
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": false,
+          "claims": [
+            {
+              "fact_id": "2433:length",
+              "value": 320,
+              "unit": "mm"
+            },
+            {
+              "fact_id": "2433:thickness",
+              "value": 61.6,
+              "unit": "mm"
+            }
+          ]
+        },
+        {
+          "action": "generation_rejected",
+          "reason": "invalid_field_claims",
+          "attempt": 1
+        }
+      ],
+      "generation": "invalid_field_claims",
+      "request_id": "d244c592-bd7c-449b-98a3-663e781a999b",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 8547.87,
+        "tokens": {
+          "prompt_tokens": 5646,
+          "completion_tokens": 534,
+          "total_tokens": 6180
+        },
+        "latency_ms": 9385.34
+      },
+      "status": "partial",
+      "answer": "질문 전체에 대한 답변을 근거와 대조해 확인하지 못했습니다. 아래 자료를 확인해 주세요.",
+      "evidence": [
+        {
+          "id": 2430,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "infobox",
+          "text": "SAPPHIRE PULSE Radeon RX 9070 XT\n이름: SAPPHIRE PULSE Radeon RX 9070 XT\n제조사: SAPPHIRE\n칩셋제조사: AMD\n칩셋명: Radeon RX 9070 XT\n클럭: 2970 MHz\n코어 수: 4096 개\n메모리: 16 GB GDDR6\n메모리 버스: 256 bit\n인터페이스: PCIe 5.0 x16\nTDP: 304 W\n권장 파워: 750 W\n출시일: 2025년 3월",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2433,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/4/쿨러 및 카드 크기",
+          "text": "Tri-X 3팬 냉각 구조와 2볼 베어링 팬, Honeywell PTM7950 열 인터페이스 재료를 사용한다. 제조사가 표시한 외형 치수는 길이 320 mm, 폭 120.25 mm, 두께 61.6 mm이며 3슬롯 구성이다. 소형 케이스에서는 카드 길이뿐 아니라 두께, 전원 케이블 및 측면 패널 간격도 고려해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2431,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/1/개요",
+          "text": "SAPPHIRE PULSE Radeon RX 9070 XT은 SAPPHIRE가 출시한 AMD Radeon RX 9070 XT 기반 PULSE 시리즈 커스텀 그래픽카드다. RDNA 4 아키텍처와 16 GB GDDR6 메모리를 사용하며, NVIDIA Founders Edition이나 다른 제조사 제품과 사양이 다르다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2432,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/3/GPU와 메모리",
+          "text": "AMD RDNA 4 아키텍처의 스트림 프로세서 4,096개, 64개 컴퓨트 유닛을 갖춘다. SAPPHIRE 공칭 부스트 클럭은 최대 2,970 MHz, 게임 클럭은 최대 2,400 MHz다. 16 GB GDDR6 메모리를 256비트 버스로 연결하며 메모리 유효 전송률은 20 Gb/s이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        },
+        {
+          "id": 2434,
+          "title": "SAPPHIRE PULSE Radeon RX 9070 XT",
+          "revision": 1091,
+          "locator": "section/5/전원 및 영상 출력",
+          "text": "제조사가 공표한 일반 보드 전력(TBP)은 304 W다. 시스템 파워서플라이는 최소 750 W를 권장하며 PCIe 8핀 보조 전원 커넥터 두 개가 필요하다. HDMI 두 개와 DisplayPort 2.1a 두 개를 제공하고 PCIe 5.0 x16 연결을 지원한다. PULSE와 NITRO+ 등 다른 판매 모델은 방열판 크기와 전력 설정이 다를 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=1091"
+        }
+      ]
+    },
+    "wall_seconds": 9.392
+  },
+  {
+    "id": 20,
+    "sent_at": "2026-12-02T11:05:00.000579+00:00",
+    "input": {
+      "question": "92×92 mm에 두께 14 mm인 Noctua PWM 팬을 찾고 있어. 모델명과 기본 최대 회전수, 저소음 어댑터를 쓸 때의 최대 회전수를 구분해 줘."
+    },
+    "http_status": 200,
+    "response": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "model_call",
+          "stage": "rerank",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 3346,
+            "completion_tokens": 21,
+            "total_tokens": 3367
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 1168.65
+        },
+        {
+          "action": "rerank",
+          "candidate_ids": [
+            1397,
+            2494,
+            2277,
+            4711,
+            1799,
+            3397,
+            1800,
+            1757,
+            2219,
+            1801,
+            1797,
+            5461,
+            1808,
+            5467,
+            1791,
+            1802,
+            4714,
+            1796,
+            1814,
+            1813
+          ],
+          "ids": [
+            1801,
+            1799,
+            1802
+          ]
+        },
+        {
+          "action": "hybrid_search",
+          "mode": "lexical_rerank",
+          "lexical_ids": [
+            1397,
+            2494,
+            2277,
+            4711,
+            1799,
+            3397,
+            1800,
+            1757,
+            2219,
+            1801,
+            1797,
+            5461,
+            1808,
+            5467,
+            1791,
+            1802,
+            4714,
+            1796,
+            1814,
+            1813
+          ],
+          "dense_ids": [],
+          "ids": [
+            1801,
+            1799,
+            1802
+          ]
+        },
+        {
+          "action": "search",
+          "ids": [
+            1801,
+            1799,
+            1802
+          ],
+          "previous_question_used": false
+        },
+        {
+          "action": "model_call",
+          "stage": "generation",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 1445,
+            "completion_tokens": 122,
+            "total_tokens": 1567
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 2262.87
+        },
+        {
+          "action": "select_answer_mode",
+          "mode": "explanation"
+        },
+        {
+          "action": "validate_field_claims",
+          "valid": true,
+          "claims": []
+        },
+        {
+          "action": "validate_citations",
+          "valid": true,
+          "cited_ids": [
+            "1799",
+            "1801"
+          ],
+          "selected_ids": [
+            "1799",
+            "1801"
+          ]
+        },
+        {
+          "action": "model_call",
+          "stage": "review",
+          "model": "gpt-6-luna",
+          "usage_reported": true,
+          "http_status": 200,
+          "served_model": "gpt-6-luna",
+          "tokens": {
+            "prompt_tokens": 562,
+            "completion_tokens": 18,
+            "total_tokens": 580
+          },
+          "finish_reason": "stop",
+          "refused": false,
+          "latency_ms": 934.15
+        },
+        {
+          "action": "verify_answer",
+          "attempt": 0,
+          "supported": true,
+          "complete": true,
+          "issues": []
+        }
+      ],
+      "generation": "grounded_answer",
+      "request_id": "57c88277-3ff9-4bab-8b9b-2b32c9d241b9",
+      "metrics": {
+        "embedding_calls": 0,
+        "embedding_usage_complete": true,
+        "embedding_tokens": 0,
+        "model_calls": 3,
+        "usage_reported_calls": 3,
+        "usage_complete": true,
+        "model_latency_ms": 4365.67,
+        "tokens": {
+          "prompt_tokens": 5353,
+          "completion_tokens": 161,
+          "total_tokens": 5514
+        },
+        "latency_ms": 5206.16
+      },
+      "status": "answered",
+      "answer": "찾으시는 모델은 **Noctua NF-A9x14 PWM**입니다. 92 mm 팬에 두께 14 mm인 제품이며, 기본 최대 회전수는 **2,200 RPM**, 동봉된 저소음 어댑터(L.N.A.) 사용 시 최대 **1,700 RPM**입니다. [1799][1801]",
+      "evidence": [
+        {
+          "id": 1801,
+          "title": "Noctua NF-A9x14 PWM",
+          "revision": 959,
+          "locator": "section/4/회전속도와 성능",
+          "text": "제조사 정격 기준 최대 회전속도는 2200 RPM, 최대 풍량은 29.72 CFM, 최대 정압은 1.64 mmH2O, 최대 소음도는 19.9 dBA이다. 동봉된 저소음 어댑터(L.N.A.) 사용 시에는 각각 최대 1700 RPM, 22.42 CFM, 0.92 mmH2O, 13.5 dBA로 바뀐다. 이는 제조사 사양표의 서로 다른 작동 조건으로, 실제 시스템에 장착한 상태에서 측정된 값은 아니다.",
+          "url": "https://sffwiki.org/index.php?oldid=959"
+        },
+        {
+          "id": 1799,
+          "title": "Noctua NF-A9x14 PWM",
+          "revision": 959,
+          "locator": "section/1/개요",
+          "text": "Noctua NF-A9x14 PWM은 저상형 CPU 쿨러와 공간이 좁은 HTPC 등에 사용할 수 있도록 두께를 14 mm로 줄인 92 mm 팬이다.",
+          "url": "https://sffwiki.org/index.php?oldid=959"
+        }
+      ]
+    },
+    "wall_seconds": 5.213
+  }
+]

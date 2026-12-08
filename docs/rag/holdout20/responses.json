@@ -1,0 +1,1087 @@
+[
+  {
+    "id": 1,
+    "input": {
+      "question": "T30-120(Phanteks) 한 장을 옆에서 봤을 때 프레임이 차지하는 폭이 얼마지? 나사 머리는 빼고 mm로."
+    },
+    "duration_s": 2.82,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1382,
+            1383,
+            1386,
+            1387,
+            1385,
+            1384
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "옆에서 본 프레임의 폭(두께)은 **30 mm**입니다. 나사 머리는 포함하지 않은 팬 본체 두께 기준입니다.[1382]",
+      "evidence": [
+        {
+          "id": 1382,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "infobox",
+          "text": "Phanteks T30-120\n이름: Phanteks T30-120\n제조사: Phanteks\n팬 크기: 120 mm (두께 30 mm)\n베어링: VAPO bearing system\n팬속도: 1200 RPM, 2000 RPM, 3000 RPM\n최대풍량: 40.3 CFM, 67 CFM, 100.9 CFM\n최대풍압: 1.27 mmH2O, 3.3 mmH2O, 7.37 mmH2O\n최대 소음도: 9.8 dBA, 27.3 dBA, 39.7 dBA\n커넥터 핀: 4핀 PWM\nLED 지원: 아니요\n팬 연결 방식: 데이지 체인\n보증기간: 6년",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "input": {
+      "question": "라벨에 KF556C40BBAK2-32만 보여. 이게 어느 램이고, 박스 안 모듈 개수랑 낱개 용량은 어떻게 돼?"
+    },
+    "duration_s": 0.06,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            3803,
+            3799,
+            3802,
+            3804,
+            3801,
+            3800
+          ]
+        },
+        {
+          "action": "exact_memory_kit",
+          "ids": [
+            3803
+          ]
+        }
+      ],
+      "generation": "rules",
+      "status": "answered",
+      "answer": "KF556C40BBAK2-32는 Kingston FURY Beast DDR5 RGB의 16 GB 모듈 2장 키트로, 합계 32 GB입니다 [3803].",
+      "evidence": [
+        {
+          "id": 3803,
+          "title": "Kingston FURY Beast DDR5 RGB",
+          "revision": 1458,
+          "locator": "sku/0",
+          "text": "{\"sku\": \"KF556C40BBAK2-32\", \"capacity_gb\": 32, \"speed_mts\": [5600], \"timings\": \"40-40-40\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×16 GB; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1458"
+        }
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "input": {
+      "question": "팬 세 개만 골라 봤어. NF-A12x25 PWM, Phanteks T30-120, ARCTIC P12 Slim PWM PST 중 120각에 옆 공간 25밀리인 자리에 쓸 수 있는 것만 추려 줘."
+    },
+    "duration_s": 3.48,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1382,
+            1383,
+            1386,
+            1387,
+            1385,
+            1384,
+            2129,
+            2130,
+            2131,
+            2134,
+            2133,
+            2132,
+            2273,
+            2275,
+            2274,
+            2277,
+            2276
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "120 × 120 mm 자리에 두께가 25 mm 이하인 팬만 고르면 **NF-A12x25 PWM**과 **ARCTIC P12 Slim PWM PST**입니다. NF-A12x25 PWM은 25 mm 두께이고 [2275], P12 Slim은 120 × 120 × 15 mm입니다 [2131]. **Phanteks T30-120은 제외**하세요. 30 mm 두께라 25 mm 공간보다 5 mm 더 필요합니다 [1384].",
+      "evidence": [
+        {
+          "id": 1384,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "section/2/상세",
+          "text": "프레임과 7개의 블레이드는 유리섬유 강화 LCP로 제작된다. 블레이드 끝과 프레임 사이의 간격은 0.5 mm이며, 3상 6극 모터와 VAPO 베어링을 사용한다. 제품 무게는 230 ±5 g이다. 4핀 PWM 커넥터는 데이지 체인을 지원하며, 기본 PWM 케이블 130 mm와 500 mm 연장 케이블이 제공된다.\n\n본체 스위치로 Hybrid, Performance, Advanced의 세 가지 PWM 프로파일을 선택할 수 있다.\n\n 모드  최대 회전수  최대 풍량  최대 정압  최대 소음  최대 소비전력 Hybrid  1200 ±75 RPM  40.3 CFM  1.27 mm H₂O  9.8 dBA  0.84 W Performance  2000 ±100 RPM  67.0 CFM  3.30 mm H₂O  27.3 dBA  1.92 W Advanced  3000 ±150 RPM  100.9 CFM  7.37 mm H₂O  39.7 dBA  4.92 W\n\nHybrid 모드는 PWM 신호가 50% 미만일 때 0 RPM으로 정지하는 반수동 동작을 지원한다. 최대 정격 전류는 0.41 A다. 30 mm 두께이므로 25 mm 팬을 기준으로 설계된 케이스나 라디에이터 구성보다 5 mm의 추가 공간이 필요하다.\n\n단품에는 팬 나사 4개, 36 mm 길이의 UNC 6-32 라디에이터 나사 4개, M4 라디에이터 나사 4개가 포함된다. 제조사 보증기간은 6년이다.",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        },
+        {
+          "id": 2131,
+          "title": "ARCTIC P12 Slim PWM PST",
+          "revision": 1032,
+          "locator": "section/3/치수 및 장착 조건",
+          "text": "제조사 사양에 따른 크기는 120 × 120 × 15 mm이고 본체 무게는 85 g이다. 일반적인 120 mm 팬과 홀 위치는 호환되지만 두께가 15 mm이므로 나사 길이와 라디에이터 장착 조건을 확인해야 한다. 제조사는 라디에이터용 나사도 제공한다. 단품과 3개입은 구성 수량이 다른 판매 옵션이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1032"
+        },
+        {
+          "id": 2275,
+          "title": "Noctua NF-A12x25 PWM",
+          "revision": 1064,
+          "locator": "section/3/팬 구조와 재료",
+          "text": "NF-A12x25 PWM은 일반 두께 25 mm의 120 mm 냉각팬이다. Sterrox 액정 폴리머(LCP) 소재의 임펠러와 약 0.5 mm의 블레이드 끝 간격을 활용해 좁은 설치 공간에서도 회전 안정성과 압력 성능을 확보하도록 설계됐다. SSO2 베어링과 진동 완화 패드를 사용한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1064"
+        }
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "input": {
+      "question": "Crucial P3 Plus하고 T700 중에서 2테라짜리만 볼게. 순차로 쓸 때 더 빠른 쪽부터 이 둘의 수치를 적어 줘."
+    },
+    "duration_s": 2.75,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            3194,
+            3195,
+            3199,
+            3200,
+            3198,
+            3196,
+            3197,
+            3343,
+            3344,
+            3353,
+            3354,
+            3355,
+            3345,
+            3346
+          ]
+        }
+      ],
+      "generation": "unavailable_or_invalid",
+      "status": "partial",
+      "answer": "모델 응답을 검증하지 못했습니다. 아래는 검색된 근거 후보입니다.",
+      "evidence": [
+        {
+          "id": 3194,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "infobox",
+          "text": "Crucial P3 Plus\n이름: Crucial P3 Plus\n제조사: Crucial\n폼팩터: M.2 2280\n인터페이스: PCIe 4.0 x4\n프로토콜: NVMe\n컨트롤러: Phison E21T\nDRAM 여부: 아니요\n방열판 여부: 아니요\n보증기간: 5년\n출시일: 2022년 8월",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3195,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "section/1/개요",
+          "text": "Crucial P3 Plus는 Crucial의 M.2 NVMe SSD다. 2022년 5월 31일 발표됐으며 일본 유통사에서 8월 하순 출시를 공지했다.",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3199,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "table/0/4",
+          "text": "{\"용량 (GB)\": \"1000\", \"순차 읽기 (MB/s)\": \"5000\", \"순차 쓰기 (MB/s)\": \"3600\", \"내구성 (TBW)\": \"220\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3200,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "table/0/6",
+          "text": "{\"용량 (GB)\": \"2000\", \"순차 읽기 (MB/s)\": \"5000\", \"순차 쓰기 (MB/s)\": \"4200\", \"내구성 (TBW)\": \"440\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3198,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "table/0/2",
+          "text": "{\"용량 (GB)\": \"500\", \"순차 읽기 (MB/s)\": \"4700\", \"순차 쓰기 (MB/s)\": \"1900\", \"내구성 (TBW)\": \"110\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3196,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "section/3/구성 및 특징",
+          "text": "QLC NAND와 HMB를 사용하는 DRAM리스 제품이다. 최대 4TB 용량을 지원하며 PCIe 3.0 시스템과도 호환된다. 용량별 쓰기 내구성 차이가 크다.",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3197,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "section/4/용량별 사양",
+          "text": "용량 (GB)  순차 읽기 (MB/s)  순차 쓰기 (MB/s)  내구성 (TBW) 500  4700  1900  110 1000  5000  3600  220 2000  5000  4200  440 4000  4800  4100  800\n속도는 공칭 최대 순차 전송 속도이며 시스템 및 사용 조건에 따라 달라질 수 있다. 내구성과 가격은 용량별 기준이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3343,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "infobox",
+          "text": "Crucial T700\n이름: Crucial T700\n제조사: Crucial\n용량: 1000 / 2000 / 4000 GB\n폼팩터: M.2 2280\n인터페이스: PCIe 5.0 x4\n프로토콜: NVMe 2.0\n컨트롤러: Phison E26\nDRAM 여부: 예\n읽기/쓰기 속도: 읽기 11700 / 12400 MB/s / 쓰기 9500 / 11800 MB/s\n내구성: 600 / 1200 / 2400 TBW\n보증기간: 5년\n출시일: 2023년 5월 30일",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        },
+        {
+          "id": 3344,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "section/1/개요",
+          "text": "Crucial T700는 Crucial의 M.2 NVMe SSD다. 2023년 5월 30일 출시됐다. 가격은 출시 리뷰에서 확인한 미국 MSRP이며 방열판 미포함 / 포함 순서다.",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        },
+        {
+          "id": 3353,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "table/0/2",
+          "text": "{\"용량 (GB)\": \"1000\", \"순차 읽기 (MB/s)\": \"11700\", \"순차 쓰기 (MB/s)\": \"9500\", \"내구성 (TBW)\": \"600\", \"출시가 (USD)\": \"179.99 / 209.99\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        },
+        {
+          "id": 3354,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "table/0/4",
+          "text": "{\"용량 (GB)\": \"2000\", \"순차 읽기 (MB/s)\": \"12400\", \"순차 쓰기 (MB/s)\": \"11800\", \"내구성 (TBW)\": \"1200\", \"출시가 (USD)\": \"339.99 / 369.99\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        },
+        {
+          "id": 3355,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "table/0/6",
+          "text": "{\"용량 (GB)\": \"4000\", \"순차 읽기 (MB/s)\": \"12400\", \"순차 쓰기 (MB/s)\": \"11800\", \"내구성 (TBW)\": \"2400\", \"출시가 (USD)\": \"599.99 / 629.99\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        },
+        {
+          "id": 3345,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "section/3/구성 및 특징",
+          "text": "Micron 232단 TLC NAND와 LPDDR4 캐시를 사용한다. 방열판 미포함 제품과 제조사 방열판 포함 제품을 판매했다. 방열판 미포함 모델은 시스템의 M.2 냉각 구조를 이용할 수 있다.",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        },
+        {
+          "id": 3346,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "section/4/용량별 사양",
+          "text": "용량 (GB)  순차 읽기 (MB/s)  순차 쓰기 (MB/s)  내구성 (TBW)  출시가 (USD) 1000  11700  9500  600  179.99 / 209.99 2000  12400  11800  1200  339.99 / 369.99 4000  12400  11800  2400  599.99 / 629.99\n속도는 공칭 최대 순차 전송 속도이며 시스템 및 사용 조건에 따라 달라질 수 있다. 내구성과 가격은 용량별 기준이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        }
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "input": {
+      "question": "메실리셔스(SSUPD Meshlicious) 조립 중이야. GPU는 끝에서 끝까지 334밀리, 공랭은 70밀리야. GPU 배플을 빼고 트레이 위치를 바꾸면 둘 다 살릴 수 있나? 어느 쪽이 걸려?"
+    },
+    "duration_s": 3.41,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1594,
+            1590,
+            1591,
+            1592,
+            1593,
+            1595,
+            1596
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "둘 다는 안 됩니다. GPU 배플을 뺀 조건에서 3슬롯 모드는 공랭 73mm까지 가능하지만 GPU 길이는 332mm까지라, 334mm GPU가 2mm 초과합니다.[1592] 4슬롯 모드는 GPU 길이 336mm까지라 334mm GPU는 들어가지만, 공랭 한도가 53mm여서 70mm 공랭이 17mm 초과합니다.[1593] 따라서 3슬롯에서는 GPU가, 4슬롯에서는 공랭 쿨러가 걸립니다. 두 한계를 서로 다른 트레이 위치에서 합쳐 적용할 수는 없습니다.[1596]",
+      "evidence": [
+        {
+          "id": 1592,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/0",
+          "text": "3슬롯 GPU 구성 · 트레이 3슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 73 mm · GPU 최대 길이 332 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 1593,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "configurations/1",
+          "text": "4슬롯 GPU 구성 · 트레이 4슬롯 모드, GPU 배플 미포함 · CPU 쿨러 최대 높이 53 mm · GPU 최대 길이 336 mm",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 1596,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "section/2/상세",
+          "text": "3슬롯 GPU 구성과 4슬롯 GPU 구성은 메인보드 트레이를 이동시켜 CPU 측과 GPU 측의 공간을 나누는 방식이다. 3슬롯 GPU 구성에서는 CPU 쿨러 높이를 최대 73 mm까지, 4슬롯 구성에서는 최대 53 mm까지 허용한다. GPU 공간을 넓히면 CPU 쪽 공간이 줄어들므로 두 구성의 한계를 혼용해서는 안 된다.\n\n제조사 사양은 GPU 배플을 사용하지 않을 때 3슬롯 구성에서 길이 최대 332 mm, 4슬롯 구성에서 최대 336 mm로 안내한다. GPU 배플을 포함하는 조건에서는 각각 342 mm와 346 mm를 제시한다. 전면에는 120·140·240·280 mm 라디에이터를 장착할 수 있으며, 라디에이터와 팬을 합친 두께 제한 63 mm는 그래픽카드 위치와 형태에 따라 달라진다.\n\nATX 파워서플라이의 최대 길이는 전면 팬만 사용하는 경우 170 mm이고, AIO 튜브를 위쪽으로 배치하면 160 mm, 아래쪽으로 배치하면 140 mm다. Mini-DTX 메인보드를 사용하려면 추가 20 cm PCIe 라이저 케이블이 필요하다. 저장 장치 장착 수 역시 구성에 따라 달라져, 긴 그래픽카드와 ATX 파워서플라이를 사용하는 경우 2.5인치 SSD 2개, 긴 그래픽카드와 SFX 파워서플라이에서는 3개, 소형 그래픽카드와 SFX 파워서플라이에서는 최대 7개를 지원한다. 소형 그래픽카드 구성에서는 3.5인치 하드디스크 2개를 사용할 수 있다.\n\n제조사 공식 사양표에 따르면 받침대를 제외한 케이스 부피는 14.63 L이며, 받침대를 포함하면 14.75 L이다.",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "input": {
+      "question": "그럼 그래픽은 남겨 두고 방열판 쪽만 새로 사면? 트레이 위치랑 새 공랭의 높이 상한을 짚어 줘.",
+      "previous_question": "메실리셔스(SSUPD Meshlicious) 조립 중이야. GPU는 끝에서 끝까지 334밀리, 공랭은 70밀리야. GPU 배플을 빼고 트레이 위치를 바꾸면 둘 다 살릴 수 있나? 어느 쪽이 걸려?"
+    },
+    "duration_s": 3.9,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2318,
+            2319,
+            2320,
+            2321,
+            1956
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "partial",
+      "answer": "그래픽카드는 그대로 두고 SSD 방열판만 새로 고르는 경우라면, SN850X의 방열판 없는 SKU를 선택할 수 있습니다. 예를 들어 1TB는 WDS100T2X0E이며, 방열판 포함 SKU는 WDS100T2XHE입니다.[2318] 다만 제공된 근거에는 SSD 트레이 위치나 SSD 방열판의 장착 공간·높이 상한이 없습니다. 확인 가능한 높이 상한은 CPU 공랭 쿨러 기준 169 mm이며, 이를 SSD 방열판 높이 상한으로 볼 수는 없습니다.[1956]",
+      "evidence": [
+        {
+          "id": 2318,
+          "title": "Western Digital WD BLACK SN850X",
+          "revision": 1072,
+          "locator": "table/0/2",
+          "text": "{\"용량\": \"1TB\", \"순차 읽기 상한 (MB/s)\": \"7,300\", \"순차 쓰기 상한 (MB/s)\": \"6,300\", \"쓰기 내구성 (TBW)\": \"600\", \"방열판 없는 SKU / 방열판 포함 SKU\": \"WDS100T2X0E / WDS100T2XHE\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1072"
+        },
+        {
+          "id": 1956,
+          "title": "Fractal Design Meshify 2 Compact",
+          "revision": 993,
+          "locator": "section/4/부품 호환성과 장착 조건",
+          "text": "공랭 CPU 쿨러의 최대 높이는 169 mm, 그래픽카드의 제조사 명시 최대 길이는 341 mm, ATX PSU의 권장 최대 길이는 200 mm다. 하단에 ATX 파워서플라이용 가림막과 드라이브 트레이가 있으며, 공식 사양은 200 mm PSU 길이와 341 mm GPU 길이를 제시한다. 전면 360 mm 라디에이터를 장착하면 GPU 공간에 영향을 줄 수 있으므로 사양표의 최대값만으로 두 부품의 동시 장착을 보장할 수 없다.",
+          "url": "https://sffwiki.org/index.php?oldid=993"
+        }
+      ]
+    }
+  },
+  {
+    "id": 7,
+    "input": {
+      "question": "7800X3D에 NH-L9i-17xx를 얹어서 Meshlicious의 4슬롯 설정에 넣으려 해. 쿨러가 낮으니까 그대로 조립해도 될까? 장착 규격과 높이를 따로 봐 줘."
+    },
+    "duration_s": 0.03,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1323,
+            1326,
+            1324,
+            1327,
+            1325,
+            1594,
+            1593,
+            1591,
+            1592,
+            1596,
+            1595
+          ]
+        },
+        {
+          "action": "cooler_clearance",
+          "ids": [
+            1594,
+            1323
+          ]
+        }
+      ],
+      "generation": "rules",
+      "status": "answered",
+      "answer": "Noctua NH-L9i-17xx 전체 높이 37 mm [1323]. SSUPD Meshlicious 쿨러 높이 여유: 3슬롯 GPU 구성(트레이 3슬롯 모드, GPU 배플 미포함) 73 − 37 = 36 mm / 4슬롯 GPU 구성(트레이 4슬롯 모드, GPU 배플 미포함) 53 − 37 = 16 mm[1594]",
+      "evidence": [
+        {
+          "id": 1594,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "infobox",
+          "text": "SSUPD Meshlicious\n이름: SSUPD Meshlicious\n제조사: SSUPD\n사이즈: 166 × 245 × 363 mm (W×D×H)\n부피: 14.63 L (받침대 제외)\n재질: 분체도장 SGCC 강철, 플라스틱, 강화유리 (유리 패널 옵션)\nCPU 높이: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 최대 73 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 최대 53 mm\n수냉: 전면 120/140/240/280 mm (GPU 배치에 따라 팬 포함 최대 두께 63 mm)\nGPU 크기: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 길이 332 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 길이 336 mm\nPCIe 슬롯: 4 슬롯 (4슬롯 GPU 구성 기준, 3슬롯 구성도 가능)\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: ATX, SFX-L, SFX",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        },
+        {
+          "id": 1323,
+          "title": "Noctua NH-L9i-17xx",
+          "revision": 806,
+          "locator": "infobox",
+          "text": "Noctua NH-L9i-17xx\n이름: Noctua NH-L9i-17xx\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: LGA1700, LGA1851, LGA1954\n높이: 전체 37 mm\n팬 크기/개수: 92 × 92 × 14 mm 1개 (NF-A9x14 HS-PWM)\n최대 팬속: 2500 RPM\n보증기간: 6년",
+          "url": "https://sffwiki.org/index.php?oldid=806"
+        }
+      ]
+    }
+  },
+  {
+    "id": 8,
+    "input": {
+      "question": "팬이랑 라디에이터 합산 공간이 5.5 cm야. 팬을 Phanteks T30-120 한 장으로 정했으면 라디 본체에 남는 두께를 mm로 계산해 줘."
+    },
+    "duration_s": 1.85,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1382,
+            1383,
+            1386,
+            1384,
+            1387,
+            1385
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "팬 크기: 120 mm (두께 30 mm) [1382]",
+      "evidence": [
+        {
+          "id": 1382,
+          "title": "Phanteks T30-120",
+          "revision": 840,
+          "locator": "infobox",
+          "text": "Phanteks T30-120\n이름: Phanteks T30-120\n제조사: Phanteks\n팬 크기: 120 mm (두께 30 mm)\n베어링: VAPO bearing system\n팬속도: 1200 RPM, 2000 RPM, 3000 RPM\n최대풍량: 40.3 CFM, 67 CFM, 100.9 CFM\n최대풍압: 1.27 mmH2O, 3.3 mmH2O, 7.37 mmH2O\n최대 소음도: 9.8 dBA, 27.3 dBA, 39.7 dBA\n커넥터 핀: 4핀 PWM\nLED 지원: 아니요\n팬 연결 방식: 데이지 체인\n보증기간: 6년",
+          "url": "https://sffwiki.org/index.php?oldid=840"
+        }
+      ]
+    }
+  },
+  {
+    "id": 9,
+    "input": {
+      "question": "길이 320짜리 글카 기준으로 A4-H2O랑 Meshlicious 중 어디가 덜 빡빡해? 메실리셔스는 배플 뺀 상태고, 트레이 두 위치 모두 몇 mm 남는지 궁금해."
+    },
+    "duration_s": 2.73,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1578,
+            1584,
+            1585,
+            1586,
+            1587,
+            1588,
+            1579,
+            1580,
+            1581,
+            1582,
+            1583,
+            1594,
+            1592,
+            1593,
+            1590,
+            1591,
+            1595,
+            1596
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "320 mm 그래픽카드 기준으로는 **Meshlicious가 덜 빡빡합니다.** A4-H2O는 3슬롯 구성에서 최대 322 mm라 **2 mm 여유**입니다.[1578] Meshlicious는 배플 미포함 기준으로 트레이 3슬롯 위치에서 최대 332 mm라 **12 mm**, 4슬롯 위치에서 최대 336 mm라 **16 mm** 남습니다.[1594] 따라서 Meshlicious는 두 위치 모두 A4-H2O보다 여유가 크고, 4슬롯 위치가 3슬롯 위치보다 4 mm 더 여유 있습니다. 이 수치는 제시된 최대 GPU 길이에서 320 mm를 뺀 계산입니다.",
+      "evidence": [
+        {
+          "id": 1578,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "infobox",
+          "text": "LIAN LI A4-H2O\n이름: LIAN LI A4-H2O\n제조사: LIAN LI\n사이즈: 140 × 326 × 244 mm (W×D×H)\n부피: 11 L\n재질: 외부 알루미늄, 내부 SPCC 강철\nCPU 높이: 3슬롯 GPU 구성 (기본 장착 공간): 최대 55 mm\n수냉: 상단 240 mm (라디에이터와 팬 합계 두께 최대 55 mm)\nGPU 크기: 3슬롯 GPU 구성 (기본 장착 공간): 길이 322 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX\n파워서플라이 호환: SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        },
+        {
+          "id": 1594,
+          "title": "SSUPD Meshlicious",
+          "revision": 921,
+          "locator": "infobox",
+          "text": "SSUPD Meshlicious\n이름: SSUPD Meshlicious\n제조사: SSUPD\n사이즈: 166 × 245 × 363 mm (W×D×H)\n부피: 14.63 L (받침대 제외)\n재질: 분체도장 SGCC 강철, 플라스틱, 강화유리 (유리 패널 옵션)\nCPU 높이: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 최대 73 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 최대 53 mm\n수냉: 전면 120/140/240/280 mm (GPU 배치에 따라 팬 포함 최대 두께 63 mm)\nGPU 크기: 3슬롯 GPU 구성 (트레이 3슬롯 모드, GPU 배플 미포함): 길이 332 mm; 4슬롯 GPU 구성 (트레이 4슬롯 모드, GPU 배플 미포함): 길이 336 mm\nPCIe 슬롯: 4 슬롯 (4슬롯 GPU 구성 기준, 3슬롯 구성도 가능)\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: ATX, SFX-L, SFX",
+          "url": "https://sffwiki.org/index.php?oldid=921"
+        }
+      ]
+    }
+  },
+  {
+    "id": 10,
+    "input": {
+      "question": "A4-H2O가 세 슬롯까지라는 말만 듣고 61밀리 두께 카드를 주문해도 돼? 문서로 결정 가능한지랑 부족한 치수를 말해 줘."
+    },
+    "duration_s": 2.23,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1578,
+            1582,
+            1584,
+            1585,
+            1586,
+            1587,
+            1579,
+            1580,
+            1581,
+            1583
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "partial",
+      "answer": "아니요. ‘3슬롯’ 정보만으로 두께 61 mm 카드를 주문해도 된다고 결정할 수 없습니다. 문서에는 3슬롯 GPU 구성의 기본 장착 공간이 길이 322 mm로 적혀 있지만, GPU 두께의 mm 한계는 제시되어 있지 않습니다.[1578] 따라서 카드 두께와 길이는 물론, 문서에서 확인할 수 없는 카드 두께의 실제 호환성을 제조사나 케이스 판매처에 확인한 뒤 주문하세요.",
+      "evidence": [
+        {
+          "id": 1578,
+          "title": "LIAN LI A4-H2O",
+          "revision": 920,
+          "locator": "infobox",
+          "text": "LIAN LI A4-H2O\n이름: LIAN LI A4-H2O\n제조사: LIAN LI\n사이즈: 140 × 326 × 244 mm (W×D×H)\n부피: 11 L\n재질: 외부 알루미늄, 내부 SPCC 강철\nCPU 높이: 3슬롯 GPU 구성 (기본 장착 공간): 최대 55 mm\n수냉: 상단 240 mm (라디에이터와 팬 합계 두께 최대 55 mm)\nGPU 크기: 3슬롯 GPU 구성 (기본 장착 공간): 길이 322 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX\n파워서플라이 호환: SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=920"
+        }
+      ]
+    }
+  },
+  {
+    "id": 11,
+    "input": {
+      "question": "ARCTIC P12 Slim PWM PST 한 장을 옆에서 봤을 때 프레임이 차지하는 폭이 얼마지? 나사 머리는 빼고 mm로."
+    },
+    "duration_s": 2.27,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2129,
+            2131,
+            2130,
+            2134,
+            2133,
+            2132
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "옆에서 본 프레임의 폭은 **15 mm**입니다. 해당 모델의 제조사 사양 크기가 120 × 120 × 15 mm이므로, 나사 머리를 제외한 팬 프레임 두께가 15 mm입니다.[2131]",
+      "evidence": [
+        {
+          "id": 2131,
+          "title": "ARCTIC P12 Slim PWM PST",
+          "revision": 1032,
+          "locator": "section/3/치수 및 장착 조건",
+          "text": "제조사 사양에 따른 크기는 120 × 120 × 15 mm이고 본체 무게는 85 g이다. 일반적인 120 mm 팬과 홀 위치는 호환되지만 두께가 15 mm이므로 나사 길이와 라디에이터 장착 조건을 확인해야 한다. 제조사는 라디에이터용 나사도 제공한다. 단품과 3개입은 구성 수량이 다른 판매 옵션이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1032"
+        }
+      ]
+    }
+  },
+  {
+    "id": 12,
+    "input": {
+      "question": "라벨에 KF556C40BBK2-64만 보여. 이게 어느 램이고, 박스 안 모듈 개수랑 낱개 용량은 어떻게 돼?"
+    },
+    "duration_s": 0.02,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            3814,
+            3806,
+            3809,
+            3807,
+            3808
+          ]
+        },
+        {
+          "action": "exact_memory_kit",
+          "ids": [
+            3814
+          ]
+        }
+      ],
+      "generation": "rules",
+      "status": "answered",
+      "answer": "KF556C40BBK2-64는 Kingston FURY Beast DDR5의 32 GB 모듈 2장 키트로, 합계 64 GB입니다 [3814].",
+      "evidence": [
+        {
+          "id": 3814,
+          "title": "Kingston FURY Beast DDR5",
+          "revision": 1459,
+          "locator": "sku/4",
+          "text": "{\"sku\": \"KF556C40BBK2-64\", \"capacity_gb\": 64, \"speed_mts\": [5600], \"timings\": \"40-40-40\", \"voltage_v\": 1.25, \"color\": \"Black\", \"option\": \"2×32 GB; XMP\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1459"
+        }
+      ]
+    }
+  },
+  {
+    "id": 13,
+    "input": {
+      "question": "팬 세 개만 골라 봤어. ARCTIC P14 PWM PST, P14 Slim PWM PST, P12 Slim PWM PST 중 140각에 옆 공간 16밀리인 자리에 쓸 수 있는 것만 추려 줘."
+    },
+    "duration_s": 2.44,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1848,
+            1849,
+            1850,
+            1853,
+            1852,
+            1851,
+            2129,
+            2130,
+            2134,
+            2131,
+            2133,
+            2132,
+            2135,
+            2136,
+            2137,
+            2140,
+            2139,
+            2138
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "팬 크기: 140 mm [2135]\n두께 16 mm인 140 mm 로우프로파일 팬 [2136]\n본체 크기는 140 × 140 × 27 mm [1850]\n제조사 사양에 따른 크기는 120 × 120 × 15 mm [2131]",
+      "evidence": [
+        {
+          "id": 1850,
+          "title": "ARCTIC P14 PWM PST",
+          "revision": 971,
+          "locator": "section/3/구조와 장착",
+          "text": "본체 크기는 140 × 140 × 27 mm이고 무게는 약 194 g이다. 제조사는 Fluid Dynamic Bearing과 PWM 제어 모터를 적용했다. 120 mm 팬보다 프레임이 크므로 케이스와 라디에이터의 실제 팬 장착 규격을 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=971"
+        },
+        {
+          "id": 2131,
+          "title": "ARCTIC P12 Slim PWM PST",
+          "revision": 1032,
+          "locator": "section/3/치수 및 장착 조건",
+          "text": "제조사 사양에 따른 크기는 120 × 120 × 15 mm이고 본체 무게는 85 g이다. 일반적인 120 mm 팬과 홀 위치는 호환되지만 두께가 15 mm이므로 나사 길이와 라디에이터 장착 조건을 확인해야 한다. 제조사는 라디에이터용 나사도 제공한다. 단품과 3개입은 구성 수량이 다른 판매 옵션이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1032"
+        },
+        {
+          "id": 2135,
+          "title": "ARCTIC P14 Slim PWM PST",
+          "revision": 1033,
+          "locator": "infobox",
+          "text": "ARCTIC P14 Slim PWM PST\n이름: ARCTIC P14 Slim PWM PST\n제조사: ARCTIC\n팬 크기: 140 mm\n베어링: Fluid Dynamic Bearing\n팬속도: 1800 RPM\n최대풍량: 47 CFM\n최대풍압: 1.31 mmH2O\n커넥터 핀: 4핀 PWM\nLED 지원: 아니요\n팬 연결 방식: PST: 4핀 커넥터 + 4핀 분배 소켓\n보증기간: 6년\n출시일: 2022년 6월 9일\n출시가격: 12.99 USD (US, 2022년 6월)",
+          "url": "https://sffwiki.org/index.php?oldid=1033"
+        },
+        {
+          "id": 2136,
+          "title": "ARCTIC P14 Slim PWM PST",
+          "revision": 1033,
+          "locator": "section/1/개요",
+          "text": "ARCTIC P14 Slim PWM PST는 ARCTIC의 140 mm PWM 시스템 냉각팬이다. 두께 16 mm인 140 mm 로우프로파일 팬으로, 일반적인 두께 27 mm의 140 mm 케이스 팬을 설치하기 어려운 SFF 시스템을 위해 설계됐다.",
+          "url": "https://sffwiki.org/index.php?oldid=1033"
+        }
+      ]
+    }
+  },
+  {
+    "id": 14,
+    "input": {
+      "question": "Crucial P3 Plus하고 T700 중에서 1테라짜리만 볼게. 순차로 쓸 때 더 빠른 쪽부터 이 둘의 수치를 적어 줘."
+    },
+    "duration_s": 2.62,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            3194,
+            3195,
+            3198,
+            3199,
+            3200,
+            3196,
+            3197,
+            3343,
+            3344,
+            3353,
+            3354,
+            3355,
+            3345,
+            3346
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "\"용량 (GB)\": \"1000\", \"순차 읽기 (MB/s)\": \"11700\", \"순차 쓰기 (MB/s)\": \"9500\" [3353]\n\"용량 (GB)\": \"1000\", \"순차 읽기 (MB/s)\": \"5000\", \"순차 쓰기 (MB/s)\": \"3600\" [3199]\n속도는 공칭 최대 순차 전송 속도이며 시스템 및 사용 조건에 따라 달라질 수 있다. [3197]\n속도는 공칭 최대 순차 전송 속도이며 시스템 및 사용 조건에 따라 달라질 수 있다. [3346]",
+      "evidence": [
+        {
+          "id": 3199,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "table/0/4",
+          "text": "{\"용량 (GB)\": \"1000\", \"순차 읽기 (MB/s)\": \"5000\", \"순차 쓰기 (MB/s)\": \"3600\", \"내구성 (TBW)\": \"220\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3197,
+          "title": "Crucial P3 Plus",
+          "revision": 1292,
+          "locator": "section/4/용량별 사양",
+          "text": "용량 (GB)  순차 읽기 (MB/s)  순차 쓰기 (MB/s)  내구성 (TBW) 500  4700  1900  110 1000  5000  3600  220 2000  5000  4200  440 4000  4800  4100  800\n속도는 공칭 최대 순차 전송 속도이며 시스템 및 사용 조건에 따라 달라질 수 있다. 내구성과 가격은 용량별 기준이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1292"
+        },
+        {
+          "id": 3353,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "table/0/2",
+          "text": "{\"용량 (GB)\": \"1000\", \"순차 읽기 (MB/s)\": \"11700\", \"순차 쓰기 (MB/s)\": \"9500\", \"내구성 (TBW)\": \"600\", \"출시가 (USD)\": \"179.99 / 209.99\"}",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        },
+        {
+          "id": 3346,
+          "title": "Crucial T700",
+          "revision": 1351,
+          "locator": "section/4/용량별 사양",
+          "text": "용량 (GB)  순차 읽기 (MB/s)  순차 쓰기 (MB/s)  내구성 (TBW)  출시가 (USD) 1000  11700  9500  600  179.99 / 209.99 2000  12400  11800  1200  339.99 / 369.99 4000  12400  11800  2400  599.99 / 629.99\n속도는 공칭 최대 순차 전송 속도이며 시스템 및 사용 조건에 따라 달라질 수 있다. 내구성과 가격은 용량별 기준이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1351"
+        }
+      ]
+    }
+  },
+  {
+    "id": 15,
+    "input": {
+      "question": "Cooler Master NR200 첫 모델이야. GPU는 가로로 꽂고 길이는 329밀리, 공랭은 154밀리야. 길이랑 높이만 보면 둘 다 살릴 수 있나? 각각 얼마나 남아?"
+    },
+    "duration_s": 1.84,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1611,
+            1615,
+            1610,
+            1613,
+            1612,
+            1614
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "네. NR200 기본 가로 GPU 장착 기준으로 GPU 최대 길이는 330 mm이고, 공랭 쿨러 최대 높이는 155 mm입니다. GPU 329 mm는 한계보다 1 mm 짧고, 공랭 154 mm도 한계보다 1 mm 낮아 두 조건 모두 수치상 들어갑니다.[1611] [1613]",
+      "evidence": [
+        {
+          "id": 1611,
+          "title": "Cooler Master NR200",
+          "revision": 924,
+          "locator": "infobox",
+          "text": "Cooler Master NR200\n이름: Cooler Master NR200\n제조사: Cooler Master\n사이즈: 185 × 360 × 274 mm (W×D×H)\n부피: 18.25 L (돌출부 제외)\n재질: 강철, 플라스틱, 메쉬\nCPU 높이: 기본 (GPU 가로 장착): 최대 155 mm; 수직 GPU (GPU 수직 장착): 최대 76 mm\n수냉: 측면 최대 280 mm, 하단 최대 240 mm (커스텀 수랭 권장)\nGPU 크기: 기본 (GPU 가로 장착): 길이 330 mm, 두께 60 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=924"
+        },
+        {
+          "id": 1613,
+          "title": "Cooler Master NR200",
+          "revision": 924,
+          "locator": "section/3/크기와 부품 호환성",
+          "text": "제조사가 제시한 본체 크기는 돌출부를 제외하면 길이 360 mm, 너비 185 mm, 높이 274 mm이며, 돌출부를 포함하면 376 × 185 × 292 mm(L×W×H)다. 본체 부피 18.25 L는 돌출부를 제외한 기준이다. Mini-ITX 및 Mini-DTX 메인보드와 SFX·SFX-L 파워서플라이를 지원한다.\n\n그래픽 카드의 최대 길이는 전원 커넥터 공간을 포함해 330 mm, 최대 높이는 156 mm, 최대 두께는 60 mm(3슬롯)로 표시되어 있다. CPU 공랭 쿨러 높이는 일반적인 가로 GPU 장착 구성에서 최대 155 mm이며, 그래픽 카드를 수직으로 장착하면 최대 76 mm로 제한된다.",
+          "url": "https://sffwiki.org/index.php?oldid=924"
+        }
+      ]
+    }
+  },
+  {
+    "id": 16,
+    "input": {
+      "question": "그럼 그래픽은 지금 방향 그대로 남겨 두고 방열판 쪽만 새로 사면? 그 배치에서 새 공랭을 몇 mm까지 높일 수 있어?",
+      "previous_question": "Cooler Master NR200 첫 모델이야. GPU는 가로로 꽂고 길이는 329밀리, 공랭은 154밀리야. 길이랑 높이만 보면 둘 다 살릴 수 있나? 각각 얼마나 남아?"
+    },
+    "duration_s": 2.78,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2545,
+            5518,
+            2483,
+            2068,
+            2840
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "이 배치에서 케이스가 허용하는 CPU 공랭 쿨러 높이는 최대 **75 mm**입니다.[2545] 따라서 그래픽카드를 그대로 두고 방열판만 바꾸더라도, 케이스 한도만 보면 새 공랭 쿨러는 75 mm 이하여야 합니다. [자료에는 현재 쿨러나 메인보드 주변 간섭 정보가 없어 실제 장착 가능 여부는 별도 확인이 필요합니다.]",
+      "evidence": [
+        {
+          "id": 2545,
+          "title": "NZXT H2 Flow",
+          "revision": 1114,
+          "locator": "section/4/GPU·CPU·PSU 간섭",
+          "text": "그래픽카드 장착 길이 최대 331 mm, 두께 최대 65 mm, 높이 방향 폭 최대 150 mm이며 PCIe 5.0 x16 연결용 260 mm 라이저 케이블이 동봉된다. CPU 공랭 쿨러 높이는 75 mm, 파워서플라이 길이는 130 mm까지 지원한다. 전면 라디에이터와 팬을 합한 두께 한도는 60 mm로 GPU와 튜브 간격도 확인해야 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1114"
+        }
+      ]
+    }
+  },
+  {
+    "id": 17,
+    "input": {
+      "question": "Ryzen 5 5600에 NH-L9a-AM4를 얹어서 SSUPD Meshroom D에 넣으려 해. 측면 팬 브래킷을 붙인 상태야. 장착 규격과 쿨러 높이 두 조건이 맞을까?"
+    },
+    "duration_s": 2.35,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            798,
+            799,
+            802,
+            801,
+            803,
+            800,
+            1714,
+            1715,
+            1716,
+            1712,
+            1717,
+            1718,
+            2217,
+            2218,
+            2220,
+            2219
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "소켓 규격: AM4 [798]\nCPU소켓: AM4 [2217]\n기본 팬을 포함한 높이가 37mm [2218]\n측면 팬 브래킷을 제거하면 CPU 쿨러 높이 최대 142 mm, 장착하면 138 mm까지 가능하다. [1716]",
+      "evidence": [
+        {
+          "id": 798,
+          "title": "AMD Ryzen 5 5600",
+          "revision": 668,
+          "locator": "infobox",
+          "text": "AMD Ryzen 5 5600\n이름: AMD Ryzen 5 5600\n제조사: AMD\n소켓 규격: AM4\n코어/스레드: 6 코어 / 12 스레드\n기본클럭: 3.5 GHz\n최대클럭: 4.4 GHz\nL3캐시: 32 MB\nTDP: 65 W\n공정: TSMC 7nm FinFET (CPU), GlobalFoundries 12nm (I/O)\n내장그래픽: 없음 (외장 그래픽카드 필요)\n메모리 호환: DDR4-3200",
+          "url": "https://sffwiki.org/index.php?oldid=668"
+        },
+        {
+          "id": 1716,
+          "title": "SSUPD Meshroom D",
+          "revision": 942,
+          "locator": "section/3/구성별 호환성",
+          "text": "받침대를 제외한 외형은 깊이 363 mm, 너비 167 mm, 높이 247 mm이며, 받침대를 포함하면 Variant A의 높이는 254 mm, Variant B는 259 mm다. 측면 팬 브래킷을 제거하면 CPU 쿨러 높이 최대 142 mm, 장착하면 138 mm까지 가능하다. 그래픽 카드는 3슬롯 구성에서 최대 길이 325 mm, 높이 140 mm, 두께 약 61 mm이며 3.4슬롯 구성에서는 최대 길이 325 mm, 높이 136 mm, 두께 69 mm까지 지원한다.",
+          "url": "https://sffwiki.org/index.php?oldid=942"
+        },
+        {
+          "id": 2217,
+          "title": "Noctua NH-L9a-AM4",
+          "revision": 1050,
+          "locator": "infobox",
+          "text": "Noctua NH-L9a-AM4\n이름: Noctua NH-L9a-AM4\n제조사: Noctua\n냉각 방식: 공랭\nCPU소켓: AM4\n높이: 37 mm\n팬 크기/개수: 92×92×14mm / 1개\n최대 팬속: 2500 RPM\n보증기간: 6년",
+          "url": "https://sffwiki.org/index.php?oldid=1050"
+        },
+        {
+          "id": 2218,
+          "title": "Noctua NH-L9a-AM4",
+          "revision": 1050,
+          "locator": "section/1/개요",
+          "text": "Noctua NH-L9a-AM4는 AMD AM4 소켓을 위해 설계한 로우 프로파일 공랭 CPU 쿨러다. 기본 팬을 포함한 높이가 37mm이며, 소형 PC를 대상으로 한다.",
+          "url": "https://sffwiki.org/index.php?oldid=1050"
+        }
+      ]
+    }
+  },
+  {
+    "id": 18,
+    "input": {
+      "question": "팬이랑 라디에이터 합산 공간이 4.2 cm야. 팬을 ARCTIC P12 Slim PWM PST 한 장으로 정했으면 라디 본체에 남는 두께를 mm로 계산해 줘."
+    },
+    "duration_s": 1.95,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            2129,
+            2131,
+            2130,
+            2133,
+            2134,
+            2132
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "제조사 사양에 따른 크기는 120 × 120 × 15 mm [2131]\n두께가 15 mm이므로 [2131]",
+      "evidence": [
+        {
+          "id": 2131,
+          "title": "ARCTIC P12 Slim PWM PST",
+          "revision": 1032,
+          "locator": "section/3/치수 및 장착 조건",
+          "text": "제조사 사양에 따른 크기는 120 × 120 × 15 mm이고 본체 무게는 85 g이다. 일반적인 120 mm 팬과 홀 위치는 호환되지만 두께가 15 mm이므로 나사 길이와 라디에이터 장착 조건을 확인해야 한다. 제조사는 라디에이터용 나사도 제공한다. 단품과 3개입은 구성 수량이 다른 판매 옵션이다.",
+          "url": "https://sffwiki.org/index.php?oldid=1032"
+        }
+      ]
+    }
+  },
+  {
+    "id": 19,
+    "input": {
+      "question": "길이 323짜리 글카 기준으로 Cooler Master NR200이랑 SSUPD Meshroom D 중 어디가 덜 빡빡해? NR200은 가로 장착, Meshroom D는 기본 3슬롯이고 각각 몇 mm 남는지 궁금해."
+    },
+    "duration_s": 1.93,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1611,
+            1610,
+            1612,
+            1613,
+            1615,
+            1614,
+            1714,
+            1712,
+            1715,
+            1716,
+            1713,
+            1717,
+            1718
+          ]
+        }
+      ],
+      "generation": "verified_excerpts",
+      "status": "partial",
+      "answer": "기본 (GPU 가로 장착): 길이 330 mm [1611]\n3슬롯 (기본 3슬롯 장착): 길이 325 mm [1714]",
+      "evidence": [
+        {
+          "id": 1611,
+          "title": "Cooler Master NR200",
+          "revision": 924,
+          "locator": "infobox",
+          "text": "Cooler Master NR200\n이름: Cooler Master NR200\n제조사: Cooler Master\n사이즈: 185 × 360 × 274 mm (W×D×H)\n부피: 18.25 L (돌출부 제외)\n재질: 강철, 플라스틱, 메쉬\nCPU 높이: 기본 (GPU 가로 장착): 최대 155 mm; 수직 GPU (GPU 수직 장착): 최대 76 mm\n수냉: 측면 최대 280 mm, 하단 최대 240 mm (커스텀 수랭 권장)\nGPU 크기: 기본 (GPU 가로 장착): 길이 330 mm, 두께 60 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX, Mini-DTX\n파워서플라이 호환: SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=924"
+        },
+        {
+          "id": 1714,
+          "title": "SSUPD Meshroom D",
+          "revision": 942,
+          "locator": "infobox",
+          "text": "SSUPD Meshroom D\n이름: SSUPD Meshroom D\n제조사: SSUPD\n사이즈: 167 × 363 × 247 mm (W×D×H)\n부피: 14.96 L (받침대 제외)\n재질: 분체도장 강철, 메쉬, 플라스틱\n출시일: 2023년 9월 18일\nCPU 높이: 기본 (측면 팬 브래킷 없음): 최대 142 mm; 브래킷 장착 (측면 팬 브래킷 있음): 최대 138 mm\n수냉: 측면 및 하단 240/280 mm 라디에이터 (메인보드·GPU 구성별 제한)\nGPU 크기: 3슬롯 (기본 3슬롯 장착): 길이 325 mm, 두께 61 mm; 3.4슬롯 (3.4슬롯 구성): 길이 325 mm, 두께 69 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX, Mini-DTX, Micro-ATX\n파워서플라이 호환: ATX, SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=942"
+        }
+      ]
+    }
+  },
+  {
+    "id": 20,
+    "input": {
+      "question": "Meshroom D 기본 세 슬롯에 두께 65밀리 카드를 넣어도 돼? 3.4슬롯으로 옮겼을 때까지 두께 하나만 놓고 비교해 줘."
+    },
+    "duration_s": 2.03,
+    "http": 200,
+    "output": {
+      "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+      "trace": [
+        {
+          "action": "search",
+          "ids": [
+            1714,
+            1713,
+            1716,
+            1717,
+            1712,
+            1715,
+            1718
+          ]
+        }
+      ],
+      "generation": "grounded_answer",
+      "status": "answered",
+      "answer": "기본 3슬롯 구성은 그래픽카드 두께가 최대 61mm라서 65mm 카드는 4mm 초과해 지원 범위를 벗어납니다.[1714] 3.4슬롯 구성은 최대 69mm이므로 65mm 카드를 수용하며, 두께 여유는 4mm입니다.[1714]",
+      "evidence": [
+        {
+          "id": 1714,
+          "title": "SSUPD Meshroom D",
+          "revision": 942,
+          "locator": "infobox",
+          "text": "SSUPD Meshroom D\n이름: SSUPD Meshroom D\n제조사: SSUPD\n사이즈: 167 × 363 × 247 mm (W×D×H)\n부피: 14.96 L (받침대 제외)\n재질: 분체도장 강철, 메쉬, 플라스틱\n출시일: 2023년 9월 18일\nCPU 높이: 기본 (측면 팬 브래킷 없음): 최대 142 mm; 브래킷 장착 (측면 팬 브래킷 있음): 최대 138 mm\n수냉: 측면 및 하단 240/280 mm 라디에이터 (메인보드·GPU 구성별 제한)\nGPU 크기: 3슬롯 (기본 3슬롯 장착): 길이 325 mm, 두께 61 mm; 3.4슬롯 (3.4슬롯 구성): 길이 325 mm, 두께 69 mm\nPCIe 슬롯: 3 슬롯\n메인보드 호환: Mini-ITX, Mini-DTX, Micro-ATX\n파워서플라이 호환: ATX, SFX, SFX-L",
+          "url": "https://sffwiki.org/index.php?oldid=942"
+        }
+      ]
+    }
+  }
+]

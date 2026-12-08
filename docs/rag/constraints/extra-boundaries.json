@@ -1,0 +1,7 @@
+[
+{"question":"A4-H2O에 길이 321 mm 그래픽카드랑 높이 54 mm 공랭을 넣으면? 기본 배치에서 이 두 치수만 각각 비교해줘.","criterion":"GPU 1 mm, cooler 1 mm 여유"},
+{"question":"A4-H2O 기본 배치에서 카드 길이는 321 mm, CPU 공랭 높이는 56 mm야. 길이랑 높이가 모두 한계 안이야?","criterion":"GPU 1 mm 여유, cooler 1 mm 초과"},
+{"question":"Cooler Master NR200 첫 모델, GPU는 가로 방향이야. GPU 길이 33 cm와 공랭 높이 15.5 cm가 사양과 각각 얼마나 차이나는지 계산해줘.","criterion":"330과155 mm 각각 경계, 여유0"},
+{"question":"SSUPD Meshroom D에 두께 6.2 cm GPU를 쓰려 해. 기본 3슬롯과 3.4슬롯을 각각 비교해줘.","criterion":"기본61 한계보다1초과, 3.4슬롯69에서7여유"},
+{"question":"SSUPD Meshlicious에서 배플 빼고 길이 335 mm GPU와 높이 5.2 cm 공랭을 함께 쓰려 해. 트레이 3슬롯과 4슬롯을 각각 대조해줘.","criterion":"3슬롯 GPU3초과, cooler21여유. 4슬롯 GPU1여유,cooler1여유"}
+]

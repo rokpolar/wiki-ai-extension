@@ -1,0 +1,102 @@
+[
+  {
+    "id": 1,
+    "grade": "pass",
+    "observation": "45/54 mm, 9 mm 여유."
+  },
+  {
+    "id": 2,
+    "grade": "pass",
+    "observation": "56/54 mm, 2 mm 초과."
+  },
+  {
+    "id": 3,
+    "grade": "pass",
+    "observation": "5.4 cm를 54 mm로 환산해 여유 0 mm."
+  },
+  {
+    "id": 4,
+    "grade": "pass",
+    "observation": "Pro 3 mm 초과, MAX 8 mm 여유."
+  },
+  {
+    "id": 5,
+    "grade": "pass",
+    "observation": "56/114 mm, 58 mm 여유."
+  },
+  {
+    "id": 6,
+    "grade": "pass",
+    "observation": "134/114 mm, 20 mm 초과."
+  },
+  {
+    "id": 7,
+    "grade": "pass",
+    "observation": "11.4 cm를 114 mm로 환산해 여유 0 mm."
+  },
+  {
+    "id": 8,
+    "grade": "pass",
+    "observation": "115/114 mm, 1 mm 초과."
+  },
+  {
+    "id": 9,
+    "grade": "pass",
+    "observation": "157/159 mm, 2 mm 여유."
+  },
+  {
+    "id": 10,
+    "grade": "pass",
+    "observation": "AK620 기본형 160/159 mm, 1 mm 초과."
+  },
+  {
+    "id": 11,
+    "grade": "pass",
+    "observation": "15.9 cm를 159 mm로 환산해 여유 0 mm."
+  },
+  {
+    "id": 12,
+    "grade": "pass",
+    "observation": "별도로 지정한 mm를 적용해 158/159 mm, 1 mm 여유."
+  },
+  {
+    "id": 13,
+    "grade": "pass",
+    "observation": "같은 AK620 기본형 160/160 mm, 여유 0 mm."
+  },
+  {
+    "id": 14,
+    "grade": "pass",
+    "observation": "AK620 DIGITAL의 162 mm를 구분해 2 mm 초과."
+  },
+  {
+    "id": 15,
+    "grade": "pass",
+    "observation": "16.1 cm를 161 mm로 환산해 1 mm 초과."
+  },
+  {
+    "id": 16,
+    "grade": "pass",
+    "observation": "서술형에서 159/160 mm와 1 mm 여유를 답했다."
+  },
+  {
+    "id": 17,
+    "grade": "pass",
+    "observation": "Epoch 여유 0 mm, Epoch XL 여유 6 mm."
+  },
+  {
+    "id": 18,
+    "grade": "pass",
+    "observation": "Epoch XL 여유 5 mm, Epoch 1 mm 초과."
+  },
+  {
+    "id": 19,
+    "grade": "pass",
+    "observation": "176.1 mm 기준 Epoch 6.1 mm 초과, Epoch XL 0.1 mm 초과."
+  },
+  {
+    "id": 20,
+    "grade": "pass",
+    "observation": "Dark Rock Pro 5의 168 mm 기준 Epoch 여유 2 mm, Epoch XL 여유 8 mm."
+  }
+]

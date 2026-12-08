@@ -1,0 +1,109 @@
+{
+  "provider": "local fault stub, no paid API",
+  "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+  "settings": {
+    "timeout_seconds": 0.5,
+    "max_provider_calls": 1,
+    "max_concurrent_queries": 2
+  },
+  "slow_queries": [
+    {
+      "status": 504,
+      "seconds": 0.5074,
+      "body": {
+        "code": "query_deadline_exceeded",
+        "detail": "질의 처리 제한 시간을 초과했습니다.",
+        "request_id": "e8580a83-3d77-4f3d-9076-e7d3ae5141e2",
+        "limits": {
+          "timeout_seconds": 0.5,
+          "max_provider_calls": 1,
+          "reserved_provider_calls": 1,
+          "remaining_ms": 0,
+          "unknown_usage_calls": 1,
+          "reported_chat_tokens": 0,
+          "reported_embedding_tokens": 0
+        }
+      },
+      "request_id_header": "e8580a83-3d77-4f3d-9076-e7d3ae5141e2"
+    },
+    {
+      "status": 504,
+      "seconds": 0.5067,
+      "body": {
+        "code": "query_deadline_exceeded",
+        "detail": "질의 처리 제한 시간을 초과했습니다.",
+        "request_id": "05794fd6-273e-4015-a5eb-497b945e18f1",
+        "limits": {
+          "timeout_seconds": 0.5,
+          "max_provider_calls": 1,
+          "reserved_provider_calls": 1,
+          "remaining_ms": 0,
+          "unknown_usage_calls": 1,
+          "reported_chat_tokens": 0,
+          "reported_embedding_tokens": 0
+        }
+      },
+      "request_id_header": "05794fd6-273e-4015-a5eb-497b945e18f1"
+    }
+  ],
+  "overload": {
+    "status": 429,
+    "seconds": 0.0016,
+    "body": {
+      "code": "query_capacity_exceeded",
+      "detail": "동시 처리 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.",
+      "request_id": "c39e0c7d-5540-46cb-812b-ed69bf0f3a35"
+    },
+    "request_id_header": "c39e0c7d-5540-46cb-812b-ed69bf0f3a35"
+  },
+  "health_during_load": {
+    "status": "ready",
+    "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427"
+  },
+  "call_budget": {
+    "status": 503,
+    "seconds": 0.029,
+    "body": {
+      "code": "provider_call_budget_exhausted",
+      "detail": "질의의 모델 호출 한도를 초과했습니다.",
+      "request_id": "f21631ac-0c9e-4d91-974f-3e0877d4eda6",
+      "limits": {
+        "timeout_seconds": 0.5,
+        "max_provider_calls": 1,
+        "reserved_provider_calls": 1,
+        "remaining_ms": 472.58,
+        "unknown_usage_calls": 0,
+        "reported_chat_tokens": 11,
+        "reported_embedding_tokens": 0
+      }
+    },
+    "request_id_header": "f21631ac-0c9e-4d91-974f-3e0877d4eda6"
+  },
+  "provider_state": {
+    "mode": "reply",
+    "calls": 3,
+    "started": 2,
+    "active": 0,
+    "peak": 2,
+    "disconnected": 2
+  },
+  "code_hashes": {
+    "backend/sffwiki_rag/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backend/sffwiki_rag/budget.py": "4072a0fa376b31ccf36e937f39931533ebe520efd8eea584a966b151d72a2871",
+    "backend/sffwiki_rag/collections_search.py": "3cb554e00c3f60880ddfde45c06b13f2e53121e4699f138c7acbd7da4e24e8aa",
+    "backend/sffwiki_rag/constraints.py": "e4a9f6a2dbbf205f4515255671559d86dc23c71d2cb1f54b04eaa2a889a10c2c",
+    "backend/sffwiki_rag/corpus.py": "a2ed1690b5aa3c1d277fe85396da56bac42f8b5e3aaf2ea37bd97fb636ccd3da",
+    "backend/sffwiki_rag/dense.py": "69839e0c7d0d420723bbdc539b842fbca7b5de0aa8fde9d588f1ea7a35b3e2fc",
+    "backend/sffwiki_rag/entities.py": "e402b5d50885ec74fbc83aec3fe32f5fb5b75396098eecd598f6e8fd885e36d5",
+    "backend/sffwiki_rag/evaluate.py": "3b5e113647f6e52e52c0b07033894ad4eadb2dc2bcdb6005800c21488418907f",
+    "backend/sffwiki_rag/facts.py": "357d90e345647f93d4a5b24c66678260a130c4e488968c54c2332c278ffd89c4",
+    "backend/sffwiki_rag/index.py": "7edd0fc819940cd3cc42145212dbff34c638dc11a9fafe0fde8afdede21c4935",
+    "backend/sffwiki_rag/main.py": "ef8971457d614f9686b93aeabc5d3047a197fcaa9406dee0e49e7a552b12bef6",
+    "backend/sffwiki_rag/measurements.py": "9e271ffc917701a33991f2334267c05f6f842da31729ed1d83699071b31dcf23",
+    "backend/sffwiki_rag/provider.py": "34d8ecbb7eecb45e44f48e0a8788d1b051920a04326317076dc60d669d59d809",
+    "backend/sffwiki_rag/query.py": "f42c862ea3502d990176df06e4e3a067b91bb38bae6421425ca774314b7d3dd7",
+    "backend/sffwiki_rag/serving.py": "356b3b4efa4a344bd4703ccf63f1e44becba775ad6ed17c4cbec68ea4e49a8d2",
+    "backend/sffwiki_rag/transport.py": "073ca16f0014d3261b9e8a50e30aa3dcd5c63e0d7bc04b2ab9f743b99c459d80"
+  },
+  "code_unchanged": true
+}

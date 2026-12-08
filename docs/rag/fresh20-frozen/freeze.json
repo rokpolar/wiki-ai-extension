@@ -1,0 +1,79 @@
+{
+  "created_at": "2026-12-02T11:03:05.251901+00:00",
+  "before": {
+    "files": {
+      "backend/sffwiki_rag/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "backend/sffwiki_rag/collections_search.py": "3cb554e00c3f60880ddfde45c06b13f2e53121e4699f138c7acbd7da4e24e8aa",
+      "backend/sffwiki_rag/constraints.py": "6f13f67ed5c626946c9b284f929441c9e384dbf2a6570d3634475c5422c19be6",
+      "backend/sffwiki_rag/corpus.py": "a2ed1690b5aa3c1d277fe85396da56bac42f8b5e3aaf2ea37bd97fb636ccd3da",
+      "backend/sffwiki_rag/dense.py": "e848df1261130192c74a4a3876fbbc3cbd7c4b7208cfe1948da7d3cdc6b313b0",
+      "backend/sffwiki_rag/evaluate.py": "3b5e113647f6e52e52c0b07033894ad4eadb2dc2bcdb6005800c21488418907f",
+      "backend/sffwiki_rag/facts.py": "357d90e345647f93d4a5b24c66678260a130c4e488968c54c2332c278ffd89c4",
+      "backend/sffwiki_rag/index.py": "7edd0fc819940cd3cc42145212dbff34c638dc11a9fafe0fde8afdede21c4935",
+      "backend/sffwiki_rag/main.py": "a6d9d2561d7c5f66d8582ac75a3854c88867525db87e33bd2e164210ff11579c",
+      "backend/sffwiki_rag/measurements.py": "9e271ffc917701a33991f2334267c05f6f842da31729ed1d83699071b31dcf23",
+      "backend/sffwiki_rag/provider.py": "d90852ef3dca3e1e467adc59387776570a7ec21f94d125cb3687b1815c0b62e6",
+      "backend/sffwiki_rag/query.py": "27227885359dd97bf14d25ae14f00643738688080d65ec90bc6431dc71ca6b6a",
+      "backend/sffwiki_rag/index.html": "80a051078f169617159db078fe01bb78d8d1cb599203f1ecf99360f52092d246"
+    },
+    "index_sha256": "8c0173dc0d834364d7a5f59904843576793c40748b25328a098140c306bcaf01",
+    "vectors_sha256": "f5be1dfa1b527e4a95a52fe5b7d94710339fc8a1d027169b457e66a93d89d839",
+    "provider_env_sha256": "debf27c117ab793a4bf6b794aeb7be71badd6e771b4a15478b7dc991729360cb"
+  },
+  "cases_sha256": "6ad5589df935663031ecef9baa7074f4c331316532daf967d17a6c77d7a4a0fc",
+  "endpoint": "http://127.0.0.1:8765/v1/queries",
+  "attempts_per_case": 1,
+  "grader": "manual, predefined criteria, no external LLM grader",
+  "note": "Previously developed system; new evaluator-authored questions are not blind independent test data.",
+  "after": {
+    "files": {
+      "backend/sffwiki_rag/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "backend/sffwiki_rag/collections_search.py": "3cb554e00c3f60880ddfde45c06b13f2e53121e4699f138c7acbd7da4e24e8aa",
+      "backend/sffwiki_rag/constraints.py": "6f13f67ed5c626946c9b284f929441c9e384dbf2a6570d3634475c5422c19be6",
+      "backend/sffwiki_rag/corpus.py": "a2ed1690b5aa3c1d277fe85396da56bac42f8b5e3aaf2ea37bd97fb636ccd3da",
+      "backend/sffwiki_rag/dense.py": "e848df1261130192c74a4a3876fbbc3cbd7c4b7208cfe1948da7d3cdc6b313b0",
+      "backend/sffwiki_rag/evaluate.py": "3b5e113647f6e52e52c0b07033894ad4eadb2dc2bcdb6005800c21488418907f",
+      "backend/sffwiki_rag/facts.py": "357d90e345647f93d4a5b24c66678260a130c4e488968c54c2332c278ffd89c4",
+      "backend/sffwiki_rag/index.py": "7edd0fc819940cd3cc42145212dbff34c638dc11a9fafe0fde8afdede21c4935",
+      "backend/sffwiki_rag/main.py": "a6d9d2561d7c5f66d8582ac75a3854c88867525db87e33bd2e164210ff11579c",
+      "backend/sffwiki_rag/measurements.py": "9e271ffc917701a33991f2334267c05f6f842da31729ed1d83699071b31dcf23",
+      "backend/sffwiki_rag/provider.py": "d90852ef3dca3e1e467adc59387776570a7ec21f94d125cb3687b1815c0b62e6",
+      "backend/sffwiki_rag/query.py": "27227885359dd97bf14d25ae14f00643738688080d65ec90bc6431dc71ca6b6a",
+      "backend/sffwiki_rag/index.html": "80a051078f169617159db078fe01bb78d8d1cb599203f1ecf99360f52092d246"
+    },
+    "index_sha256": "8c0173dc0d834364d7a5f59904843576793c40748b25328a098140c306bcaf01",
+    "vectors_sha256": "f5be1dfa1b527e4a95a52fe5b7d94710339fc8a1d027169b457e66a93d89d839",
+    "provider_env_sha256": "debf27c117ab793a4bf6b794aeb7be71badd6e771b4a15478b7dc991729360cb"
+  },
+  "unchanged": true,
+  "cases_unchanged": true,
+  "finished_at": "2026-12-02T11:05:05.260995+00:00",
+  "responses_sha256": "26122ade39acf04f31084df0a28a0e72b1ab5474f7e01318b0035b4129d6d26f",
+  "server_process": {
+    "pid": 27713,
+    "started_at": "2026-12-02T19:30:55+09:00",
+    "restarted_for_evaluation": false,
+    "resident_code_hash_verified": false,
+    "note": "Disk code frozen before and after; dense.py mtime was after server start. No runtime code hash endpoint exists."
+  },
+  "after_reporting": {
+    "files": {
+      "backend/sffwiki_rag/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "backend/sffwiki_rag/collections_search.py": "3cb554e00c3f60880ddfde45c06b13f2e53121e4699f138c7acbd7da4e24e8aa",
+      "backend/sffwiki_rag/constraints.py": "6f13f67ed5c626946c9b284f929441c9e384dbf2a6570d3634475c5422c19be6",
+      "backend/sffwiki_rag/corpus.py": "a2ed1690b5aa3c1d277fe85396da56bac42f8b5e3aaf2ea37bd97fb636ccd3da",
+      "backend/sffwiki_rag/dense.py": "e848df1261130192c74a4a3876fbbc3cbd7c4b7208cfe1948da7d3cdc6b313b0",
+      "backend/sffwiki_rag/evaluate.py": "3b5e113647f6e52e52c0b07033894ad4eadb2dc2bcdb6005800c21488418907f",
+      "backend/sffwiki_rag/facts.py": "357d90e345647f93d4a5b24c66678260a130c4e488968c54c2332c278ffd89c4",
+      "backend/sffwiki_rag/index.py": "7edd0fc819940cd3cc42145212dbff34c638dc11a9fafe0fde8afdede21c4935",
+      "backend/sffwiki_rag/main.py": "a6d9d2561d7c5f66d8582ac75a3854c88867525db87e33bd2e164210ff11579c",
+      "backend/sffwiki_rag/measurements.py": "9e271ffc917701a33991f2334267c05f6f842da31729ed1d83699071b31dcf23",
+      "backend/sffwiki_rag/provider.py": "d90852ef3dca3e1e467adc59387776570a7ec21f94d125cb3687b1815c0b62e6",
+      "backend/sffwiki_rag/query.py": "27227885359dd97bf14d25ae14f00643738688080d65ec90bc6431dc71ca6b6a",
+      "backend/sffwiki_rag/index.html": "80a051078f169617159db078fe01bb78d8d1cb599203f1ecf99360f52092d246"
+    },
+    "index_sha256": "8c0173dc0d834364d7a5f59904843576793c40748b25328a098140c306bcaf01",
+    "vectors_sha256": "f5be1dfa1b527e4a95a52fe5b7d94710339fc8a1d027169b457e66a93d89d839",
+    "provider_env_sha256": "debf27c117ab793a4bf6b794aeb7be71badd6e771b4a15478b7dc991729360cb"
+  }
+}

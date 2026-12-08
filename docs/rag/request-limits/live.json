@@ -1,0 +1,118 @@
+{
+  "captured_at": "2026-12-03T05:08:14.466008+00:00",
+  "provider_calls": 0,
+  "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+  "evidence_scope": "Actual Uvicorn TCP listeners. Worker concurrency uses a controlled answer function.",
+  "source_sha256": {
+    "backend/sffwiki_rag/ingress.py": "520d32c5c30f1a69108a393cf43e3de82a93c316d12def32b68cc9aec7151677",
+    "backend/sffwiki_rag/main.py": "16f943af7ce735d44e48806d2e95e9ca65a2a51fecb62e58fd530be2b5f65612",
+    "backend/sffwiki_rag/serving.py": "d1b86cd665de7307485df49d78ff79db38b068ca7cb06595f49c056321ae8255",
+    "deploy/rag/compose.yaml": "3f9819312757c2ba990288be0feb0fcd2825277a3a606e44055655c351909867"
+  },
+  "checks": {
+    "shared-query-1": {
+      "status": 200,
+      "elapsed_ms": 18.96
+    },
+    "shared-query-2": {
+      "status": 200,
+      "elapsed_ms": 10.62
+    },
+    "shared-query-3": {
+      "status": 200,
+      "elapsed_ms": 8.05
+    },
+    "shared-query-denied": {
+      "status": 429,
+      "elapsed_ms": 0.95,
+      "retry_after": 55,
+      "code": "request_rate_limited"
+    },
+    "untrusted-header": {
+      "status": 429,
+      "elapsed_ms": 0.84,
+      "retry_after": 55,
+      "code": "request_rate_limited"
+    },
+    "different-peer-v6": {
+      "status": 200,
+      "elapsed_ms": 10.58
+    },
+    "shared-session-1": {
+      "status": 201,
+      "elapsed_ms": 2.28
+    },
+    "shared-session-2": {
+      "status": 201,
+      "elapsed_ms": 2.12
+    },
+    "shared-session-denied": {
+      "status": 429,
+      "elapsed_ms": 0.82,
+      "retry_after": 55,
+      "code": "request_rate_limited"
+    },
+    "still-denied-after-process-restart": {
+      "status": 429,
+      "elapsed_ms": 0.98,
+      "retry_after": 55,
+      "code": "request_rate_limited"
+    },
+    "ledger-absent": {
+      "status": 503,
+      "elapsed_ms": 0.75,
+      "code": "request_rate_limit_unavailable"
+    },
+    "ledger-absent-readiness": {
+      "status": 503,
+      "elapsed_ms": 0.87,
+      "code": "request_rate_limit_unavailable"
+    },
+    "declared-body-overflow": {
+      "status": 413,
+      "elapsed_ms": 1.2,
+      "code": "request_body_too_large"
+    },
+    "streamed-body-overflow": {
+      "status": 413,
+      "elapsed_ms": 1.17,
+      "code": "request_body_too_large"
+    },
+    "stalled-body": {
+      "status": 408,
+      "code": "request_body_timeout",
+      "elapsed_ms": 8002.16
+    },
+    "same-peer-concurrency-denied": {
+      "status": 429,
+      "elapsed_ms": 1.76,
+      "retry_after": 1,
+      "code": "client_query_capacity_exceeded"
+    },
+    "different-peer-while-first-active": {
+      "status": 200,
+      "elapsed_ms": 1.57
+    },
+    "held-query": {
+      "status": 200,
+      "elapsed_ms": 39.77
+    },
+    "same-peer-after-release": {
+      "status": 200,
+      "elapsed_ms": 1.28
+    }
+  },
+  "local_openai": {
+    "request_id": "e055cdf8-5f33-4769-af54-7a7b789f332d",
+    "status": "answered",
+    "index_version": "024896259e68e07b92a54f5f217dce3daecf9f989a30e880c6a4b95a47f9c427",
+    "answer": "Kingston KC600의 SKC600MS/512G는 mSATA 장착 규격이며 저장 용량은 512 GB입니다. mSATA 단자가 있는 장치에 장착해야 합니다.[5273][5267]",
+    "ids": [
+      5273,
+      5264,
+      5267
+    ],
+    "model_calls": 2,
+    "reported_tokens": 5153
+  }
+}

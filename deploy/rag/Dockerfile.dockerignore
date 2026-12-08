@@ -1,0 +1,14 @@
+**
+!backend/
+!backend/requirements.txt
+!backend/requirements-lock.txt
+!backend/app/
+!backend/app/**
+!backend/sffwiki_rag/
+!backend/sffwiki_rag/**
+!shared/
+!shared/**
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

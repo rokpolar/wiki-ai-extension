@@ -13,8 +13,10 @@ from app.mcp_server import context
 from app.products.catalog import catalog as product_catalog
 from app.products.catalog import category_statistics
 from app.products.catalog import search as catalog_search
+from app.products.infobox import category_for_template
 from app.products.schema import CATEGORIES
 from app.products.wiki_inputs import allowed_template
+from app.wiki.infobox_normalize import template_param_hints
 from app.wiki.pages import HIDDEN_PARAMS, get_page_for_edit
 
 _NO_PHOTO_PARAM_NOTE = (
@@ -47,11 +49,19 @@ def product_templates() -> list[dict]:
 def template_detail(template_name: str) -> dict:
     name = allowed_template(template_name)
     data = get_template_data(name) or {}
+    category = category_for_template(name)
+    hints = template_param_hints(category) if category else {}
     params = {
-        key: {k: v for k, v in spec.items() if v not in ("", [], None, False)}
+        key: {
+            **{k: v for k, v in spec.items() if v not in ("", [], None, False)},
+            **hints.get(key, {}),
+        }
         for key, spec in (data.get("params") or {}).items()
         if key not in HIDDEN_PARAMS
     }
+    for key, hint in hints.items():
+        if key not in params and key not in HIDDEN_PARAMS:
+            params[key] = dict(hint)
     photo_param = template_image_param(data) if data else "사진"
     return {
         "template_name": name,
@@ -138,10 +148,12 @@ def register_tools(mcp):
     @mcp.tool(title="Get SFFWiki infobox template", annotations=context.READ_ONLY)
     async def get_wiki_template(template_name: str = "") -> dict:
         """Without template_name: list the product infobox templates (category, template_name,
-        has_photo_param). With template_name: its TemplateData parameters and photo_param.
+        has_photo_param). With template_name: its TemplateData parameters, format hints
+        (unit, allowed_values, format_hint) and photo_param.
 
-        Fill every sourced parameter. photo_param=null means the template has no photo field;
-        save_wiki_page then places the photo as a thumbnail under the infobox.
+        Fill every sourced parameter following the format hints when possible so the server
+        can structure specs for search/RAG. photo_param=null means the template has no photo
+        field; save_wiki_page then places the photo as a thumbnail under the infobox.
         """
         await run_sync(context._session)
         if not template_name.strip():

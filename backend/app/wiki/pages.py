@@ -39,6 +39,7 @@ from app.products.page_identity import strip_maker
 from app.products.revision_boxes import name_key
 from app.products.rows import plain
 from app.products.search import product_title_index
+from app.wiki.infobox_normalize import normalize_product_infoboxes
 from app.wikitext.patches import section_spans
 
 HIDDEN_PARAMS = ("정규화 사양", "SKU 사양")
@@ -435,11 +436,13 @@ def changes(old: str, new: str) -> dict:
         for title, key in titles.items()
         if key in before_sections and Counter(before_sections[key]) != Counter(after_sections[key])
     ]
+    visible_old, _ = strip_hidden_params(old)
+    visible_new, _ = strip_hidden_params(new)
     return {
         "changed_infobox_fields": sorted(changed),
         "sections_added": added,
         "sections_changed": altered,
-        "char_delta": len(new or "") - len(old or ""),
+        "char_delta": len(visible_new) - len(visible_old),
     }
 
 
@@ -661,7 +664,7 @@ def _compose(
         warnings.append(
             {
                 "code": "hidden_params_ignored",
-                "message": "서버가 관리하는 숨은 칸은 새로 쓰지 않습니다. 해당 칸을 뺐습니다.",
+                "message": "서버가 관리하는 숨은 칸은 직접 쓰지 않습니다. 서버가 자동 생성·관리합니다.",
                 "items": ignored,
             }
         )
@@ -678,10 +681,14 @@ def _compose(
                     "filename": photo["filename"],
                 }
             )
+    normalized = normalize_product_infoboxes(new, old=old, page_title=title, mode=mode)
+    new = normalized["wikitext"]
+    warnings.extend(normalized["warnings"])
     return {
         "wikitext": new,
         "warnings": warnings,
         "hidden_params_preserved": restored,
+        "projection_updated": normalized["projection_updated"],
         "photo": photo,
         "template_name": tname,
         "templatedata": templatedata,
@@ -908,6 +915,7 @@ def _save_page(
         "warnings": warnings,
         "similar_pages": similar,
         "hidden_params_preserved": built["hidden_params_preserved"],
+        **({"projection_updated": True} if built["projection_updated"] else {}),
         "photo": photo,
     }
     if errors or dry_run:

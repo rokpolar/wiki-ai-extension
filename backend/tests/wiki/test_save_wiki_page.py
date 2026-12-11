@@ -49,18 +49,22 @@ def existing(wiki, text=PAGE, title=TITLE, user="Alice"):
 def test_create_publishes_with_change_summary(wiki):
     result = save(wikitext=INFOBOX + BODY, summary="새 문서")
     assert result["saved"] and result["published"] and result["created"]
+    assert result["projection_updated"] is True
     assert result["revision_id"] == wiki.latest(TITLE)
     assert result["url"].startswith("https://wiki.test/")
     assert wiki.edits()[0]["createonly"] == 1 and wiki.edits()[0]["summary"] == "새 문서"
     assert result["changes"]["sections_added"] == ["개요", "특징", "냉각", "각주"]
-    assert result["changes"]["char_delta"] == len(INFOBOX + BODY)
+    assert result["changes"]["char_delta"] == len(INFOBOX.replace("|사진=\n", "") + BODY)
     assert "부피" in result["changes"]["changed_infobox_fields"]
+    assert "|정규화 사양=<nowiki>" in wiki.text(TITLE)
 
 
-def test_create_never_writes_new_hidden_data(wiki):
+def test_create_ignores_model_written_hidden_data_and_generates_projection(wiki):
     result = save(wikitext=HIDDEN_INFOBOX + BODY)
     assert result["saved"]
-    assert "정규화 사양" not in wiki.text(TITLE) and "SKU 사양" not in wiki.text(TITLE)
+    assert "SKU 사양" not in wiki.text(TITLE)
+    assert PROJECTION not in wiki.text(TITLE)
+    assert "|정규화 사양=<nowiki>" in wiki.text(TITLE)
     ignored = next(w for w in result["warnings"] if w["code"] == "hidden_params_ignored")
     assert ignored["items"] == ["SKU 사양", "정규화 사양"]
 
@@ -159,7 +163,17 @@ def test_articleexists_from_our_own_save_is_already_applied(wiki, monkeypatch):
     """A stale read says missing, the create hits articleexists, and the latest revision
     is the connected account's identical text.
     """
-    wiki.put(TITLE, INFOBOX + BODY, "Alice")
+    built = pages._compose(
+        "",
+        None,
+        title=TITLE,
+        mode="full",
+        wikitext=INFOBOX + BODY,
+        section_title="",
+        append_title="",
+        photo_filename="",
+    )["wikitext"]
+    wiki.put(TITLE, built, "Alice")
     real = pages.get_page_snapshot
     calls = []
 
@@ -278,7 +292,7 @@ def test_identical_edit_retry_is_already_applied(wiki):
 # Hidden fields.
 
 
-def test_read_omits_hidden_fields_and_save_restores_them(wiki):
+def test_read_omits_hidden_fields_and_save_refreshes_projection(wiki):
     existing(wiki)
     read = get_page_for_edit(TITLE, wiki_cookies={})
     assert read["hidden_params_omitted"] == ["정규화 사양", "SKU 사양"]
@@ -286,10 +300,11 @@ def test_read_omits_hidden_fields_and_save_restores_them(wiki):
     assert read["wikitext"] == INFOBOX + BODY
     edited = read["wikitext"].replace("|부피=10.4 L", "|부피=10.5 L")
     result = save(wikitext=edited, base_revision_id=read["revision_id"])
-    assert result["saved"]
+    assert result["saved"] and result["projection_updated"] is True
     assert result["hidden_params_preserved"] == ["SKU 사양", "정규화 사양"]
     saved = wiki.text(TITLE)
-    assert f"|정규화 사양={PROJECTION}" in saved and f"|SKU 사양={SKUS}" in saved
+    assert f"|SKU 사양={SKUS}" in saved
+    assert "|정규화 사양=<nowiki>" in saved and '"value":10.5' in saved
     assert "|부피=10.5 L" in saved
     assert result["changes"]["changed_infobox_fields"] == ["부피"]
 
@@ -301,7 +316,8 @@ def test_hidden_fields_survive_section_edits_and_cannot_be_overwritten(wiki):
     tampered = HIDDEN_INFOBOX.replace(PROJECTION, '<nowiki>{"made":"up"}</nowiki>') + BODY
     result = save(wikitext=tampered, base_revision_id=wiki.latest(TITLE))
     assert '{"made":"up"}' not in wiki.text(TITLE)
-    assert f"|정규화 사양={PROJECTION}" in wiki.text(TITLE)
+    assert "|정규화 사양=<nowiki>" in wiki.text(TITLE)
+    assert f"|SKU 사양={SKUS}" in wiki.text(TITLE)
 
 
 REVISIONS = (
@@ -440,8 +456,10 @@ def test_dry_run_checks_without_saving(wiki):
 
 
 def test_no_change_is_reported(wiki):
-    base = existing(wiki)
-    result = save(wikitext=INFOBOX + BODY, base_revision_id=base)
+    first = save(wikitext=INFOBOX + BODY)
+    assert first["saved"]
+    read = get_page_for_edit(TITLE, wiki_cookies={})
+    result = save(wikitext=read["wikitext"], base_revision_id=read["revision_id"])
     assert result["error_code"] == "no_change"
 
 
@@ -454,7 +472,8 @@ def test_photo_only_fills_an_empty_photo_field(wiki):
     result = save(photo_filename="File:Terra.jpg", base_revision_id=base)
     assert result["saved"] and result["mode"] == "photo_only"
     assert result["photo"] == {"filename": "Terra.jpg", "applied": True, "placement": "infobox"}
-    assert wiki.text(TITLE) == PAGE.replace("|사진=\n", "|사진=Terra.jpg\n")
+    assert "|사진=Terra.jpg\n" in wiki.text(TITLE)
+    assert result["projection_updated"] is True
     assert result["changes"]["changed_infobox_fields"] == ["사진"]
     assert wiki.edits()[0]["summary"] == "ChatGPT 대표 사진 추가"
 
@@ -481,7 +500,9 @@ def test_template_without_photo_field_gets_a_thumbnail(wiki):
     wiki.files.add("Pad.jpg")
     result = save(page_title="Noctua NA-SAV2", wikitext=ACCESSORY, photo_filename="Pad.jpg")
     assert result["saved"] and result["photo"]["placement"] == "thumbnail"
-    assert wiki.text("Noctua NA-SAV2") == (
+    assert "[[파일:Pad.jpg|섬네일|Noctua NA-SAV2]]\n\n본문.\n" in wiki.text("Noctua NA-SAV2")
+    clean = get_page_for_edit("Noctua NA-SAV2", wiki_cookies={})["wikitext"]
+    assert clean == (
         "{{잡템\n|이름=Noctua NA-SAV2\n|제조사=Noctua\n|종류=방진 패드\n}}\n"
         "[[파일:Pad.jpg|섬네일|Noctua NA-SAV2]]\n\n본문.\n"
     )

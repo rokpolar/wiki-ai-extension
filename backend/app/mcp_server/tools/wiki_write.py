@@ -36,7 +36,8 @@ def register_tools(mcp):
         각주/같이 보기/외부 링크. photo_filename (from upload_wiki_image) fills an empty
         infobox photo field or adds a thumbnail when the template has none; alone, without
         wikitext, it inserts only the photo. Existing photos are never replaced.
-        Hidden fields (정규화 사양, SKU 사양) are restored by the server. Removing existing
+        The server auto-normalizes product infoboxes and maintains 정규화 사양/SKU 사양
+        (unparsed values warn with infobox_format_hint without blocking). Removing existing
         sections, <ref>, categories or files is refused unless the user asked for it and
         allow_section_delete=true. dry_run=true checks and returns the result without saving.
         Success is saved=true with revision_id and url; already_applied=true means an

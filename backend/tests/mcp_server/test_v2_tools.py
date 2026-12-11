@@ -99,7 +99,7 @@ def test_contract_snapshots_cover_exactly_the_v2_tools():
 def test_instructions_are_short_and_name_only_served_tools():
     assert len(INSTRUCTIONS.splitlines()) <= 40
     assert "save_wiki_page" in INSTRUCTIONS and "get_profile" not in INSTRUCTIONS
-    assert SERVER_VERSION == "2.0.0"
+    assert SERVER_VERSION == "2.1.0"
 
 
 # Reads.
@@ -204,7 +204,7 @@ def test_get_profile_reports_account_and_contract(monkeypatch):
     assert result["username"] == "alice"
     assert result["groups"] == ["*", "user", "editor"]
     assert result["can_write"] is True and result["is_admin"] is False
-    assert result["server_version"] == "2.0.0"
+    assert result["server_version"] == "2.1.0"
     assert result["tools"] == sorted(V2_TOOLS)
     assert len(result["tool_contract_hash"]) == 64
 
@@ -230,7 +230,9 @@ def test_save_wiki_page_tool_saves_as_the_connected_account(monkeypatch):
     result = call("save_wiki_page", page_title="SilverStone SG13", wikitext=text)
     assert result["saved"] and result["published"]
     assert wiki.edits()[0]["assertuser"] == "alice"
-    assert wiki.text("SilverStone SG13") == text
+    saved = wiki.text("SilverStone SG13")
+    assert "|이름=SilverStone SG13\n|제조사=SilverStone\n|정규화 사양=<nowiki>" in saved
+    assert "== 개요 ==\n작다.\n" in saved
 
 
 def test_write_tools_need_the_write_scope(monkeypatch):

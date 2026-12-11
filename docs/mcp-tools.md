@@ -1,12 +1,12 @@
 # MCP 도구와 통합 계약 (V2)
 
-V2(2.0.0)는 11개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
+V2(2.1.0)는 11개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
 
 | 도구 | 종류 | 하는 일 |
 |---|---|---|
 | `search_wiki` | 조회 | 제목 검색(`query`만). 목록 요청일 때만 `category`·`manufacturer`·날짜·`sort`·`cursor` 필터, `stats_only=true`면 카테고리별 문서 수와 최근 `recent_days`일 생성·수정 현황 |
 | `get_wiki_page` | 조회 | 최신 리비전의 깔끔한 `wikitext`, `revision_id`, `sections`, `templates`, `has_photo`/`photo_filename`. 숨은 칸(`정규화 사양`, `SKU 사양`)은 빼고 `hidden_params_omitted`에 표시 |
-| `get_wiki_template` | 조회 | 인자 없이 제품 인포박스 목록(`category`, `template_name`, `has_photo_param`), 이름을 주면 TemplateData 칸과 `photo_param`(사진 칸이 없으면 `null`) |
+| `get_wiki_template` | 조회 | 인자 없이 제품 인포박스 목록(`category`, `template_name`, `has_photo_param`), 이름을 주면 TemplateData 칸·형식 힌트(`unit`, `allowed_values`, `format_hint`)와 `photo_param`(사진 칸이 없으면 `null`) |
 | `save_wiki_page` | 쓰기(게시) | 문서 작성·수정의 단일 경로. 아래 참고 |
 | `submit_review` | 쓰기 | 사용자가 준 후기를 `제품/후기/<연결 계정>`으로 게시(첨부 사진 포함) |
 | `move_wiki_page` | 쓰기 | 명시적 요청이 있을 때 문서 이동. 기본 `dry_run=true` |
@@ -38,7 +38,7 @@ V2(2.0.0)는 11개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_
 - 리비전 원문을 읽지 못하면 빈 문서로 다루지 않고 `incomplete_revision`으로 멈춥니다.
 - 새 제품 문서(제품 인포박스가 있는 문서): 공백·대소문자를 무시한 전체 제목이 같거나, 제조사를 뗀 모델명(4자 이상)이 같은 문서가 있으면 `duplicate_page`. 더 짧은 모델명(`Air`, `S1`)이 같거나 비슷한 제목은 `similar_pages` 경고. 제목 색인을 끝까지 읽지 못하면 막지 않고 `duplicate_check_incomplete` 경고. 제품 인포박스가 없는 일반 문서는 같은 제목만 막습니다.
 - 기존 문서: `base_revision_id` 필수. 최신 리비전과 다르면 `edit_conflict`(같은 계정의 자기 충돌 포함). `update_page`가 저장 직전에 리비전을 다시 비교합니다.
-- 숨은 칸 보존: 최신 리비전 인포박스의 `정규화 사양`·`SKU 사양`을 같은 `버전`(없으면 같은 순서)의 인포박스에 서버가 다시 넣습니다. 모델이 새로 쓴 숨은 칸은 빼고 `hidden_params_ignored` 경고를 남깁니다.
+- 인포박스 자동 정규화 및 `정규화 사양` 유지: 제품 인포박스가 있는 문서의 `full` 저장 시 서버가 표준 표기·칸 순서를 자동 정리하고(`infobox_auto_formatted`), 보이는 값을 파싱해 최신 `display_hash`가 일치하는 `정규화 사양`을 생성·갱신합니다(`photo_only`로 `|사진=`이 추가된 경우에도 갱신). 수정 시 기존 `product_id`·`aliases`·`sources`·`SKU 사양`을 유지합니다. 파싱하지 못한 값은 저장을 막지 않고 기대 형식 예시를 담은 `infobox_format_hint` 경고로 반환합니다. 섹션 편집(`section_title`, `append_section`)에서는 인포박스를 건드리지 않습니다. 모델이 직접 쓴 숨은 칸은 무시하고 `hidden_params_ignored` 경고를 남깁니다.
 - 기존 콘텐츠 보호: 사라진 섹션·`<ref>`·분류·파일, 버전별 인포박스 삭제는 `validation_failed`. 사용자가 삭제를 요청했을 때만 `allow_section_delete=true`. `{{후기 목록}}`은 지울 수 없습니다.
 - 원자료 지시문(`injected_instruction`)은 차단, TemplateData에 없는 칸은 `unknown_params` 경고, 인포박스 `|이름=`에 제조사가 빠진 같은 모델은 제목으로 자동 정규화(`infobox_name_normalized` 경고).
 - `photo_filename`과 새로 넣은 파일 참조는 위키에 실제 파일이 있어야 합니다(`photo_not_found`, `file_not_found`).

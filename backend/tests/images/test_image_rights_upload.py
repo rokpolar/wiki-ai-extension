@@ -25,7 +25,6 @@ from app.integrations.mediawiki import uploads
 from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server import context as tools
-from app.mcp_server.main import mcp
 from tests.image_samples import png
 from tests.support.image_rights_upload import (
     FIXTURES,
@@ -36,6 +35,7 @@ from tests.support.image_rights_upload import (
     _source,
     _upload,
 )
+from tests.support.legacy_mcp import mcp
 from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import _stub_tool_auth
 from tests.support.plugin_images import _candidate_kwargs, _Ctx, _verified

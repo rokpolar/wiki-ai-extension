@@ -11,10 +11,10 @@ from app.images.authority import record_review
 from app.images.jobs import selection_for_hash
 from app.images.management import list_jobs
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.mcp_server.main import mcp
 from app.storage.db import connect
 from app.storage.schema import initialize_group
 from tests.support.image_upload_e2e import ADMIN, HTML, SOURCE, P
+from tests.support.legacy_mcp import mcp
 from tests.support.mcp_tools import tool_definition, tool_registry
 from tests.support.plugin import _stub_tool_auth
 from tests.support.record_contract import case_record

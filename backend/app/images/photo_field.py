@@ -62,7 +62,9 @@ def apply_photo_field(wikitext, filename, *, replace_missing=False, image_param=
     if current is None:
         target.add(image_param or "사진", filename)
     else:
-        current.value = filename
+        # Keep the field's own line break so the next field stays on its own line.
+        raw = str(current.value)
+        current.value = filename + raw[len(raw.rstrip()) :]
     updated = str(code)
     if not same_non_photo(wikitext, updated):
         raise AppError("article_body_not_preserved")

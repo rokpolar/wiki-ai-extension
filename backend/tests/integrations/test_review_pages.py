@@ -9,11 +9,11 @@ from app.documents import pipeline
 from app.integrations.mediawiki import deletions, moves, revisions
 from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.mcp_server.main import mcp
 from app.mcp_server.tools import direct as direct_tools
 from app.products import search
 from app.products.projection import public_product_document
 from app.publication import engine as publication_engine
+from tests.support.legacy_mcp import mcp
 from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import _stub_tool_auth
 from tests.support.web_documents import BODY, PRINCIPAL, USER_DATA

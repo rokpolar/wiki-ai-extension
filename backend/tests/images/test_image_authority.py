@@ -154,8 +154,8 @@ def test_new_upload_proceeds_without_admin_review_unless_revoked(monkeypatch):
     import asyncio
 
     from app.images import flow as photo_flow
-    from app.mcp_server.main import mcp
     from tests.support.image_rights_upload import _register, _verified
+    from tests.support.legacy_mcp import mcp
     from tests.support.plugin import _stub_tool_auth
 
     _stub_tool_auth(monkeypatch)

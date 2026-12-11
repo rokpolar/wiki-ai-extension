@@ -121,7 +121,7 @@ def test_a_failed_validation_is_reported_with_its_errors(monkeypatch):
 
 
 def test_the_schema_tool_can_leave_out_the_record_json_schema(monkeypatch):
-    from app.mcp_server.main import mcp
+    from tests.support.legacy_mcp import mcp
     from tests.support.mcp_tools import tool_definition
     from tests.support.plugin import _stub_tool_auth
 

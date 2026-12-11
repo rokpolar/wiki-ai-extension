@@ -241,7 +241,7 @@ def test_registered_tool_scope_annotations_defaults_and_no_local_db_writes(api, 
             "기존 제품", True, 70, None, TEXT, "https://wiki.test/old", 10, 0
         ),
     )
-    current = tool_definition(server, "get_wiki_page").fn("기존 제품")
+    current = asyncio.run(tool_definition(server, "get_wiki_page").fn("기존 제품"))
     assert current["page_id"] == 10 and current["namespace"] == 0
     kwargs = dict(
         page_title="기존 제품",

@@ -420,7 +420,7 @@ def test_no_elicitation_support_keeps_the_conversation_question(wiki, monkeypatc
 def test_get_document_run_is_a_read_only_tool(monkeypatch, wiki):  # noqa: F811
     ask(wiki)
     mcp = MCPServer("run")
-    _deps_mcp_server_tools.register_tools(mcp)
+    _deps_mcp_server_tools.register_legacy_tools(mcp)
     tool = tool_definition(mcp, "get_document_run")
     assert tool.annotations.read_only_hint is True
     assert tool.fn(run_key="run")["counts"] == {"awaiting_user": 1}

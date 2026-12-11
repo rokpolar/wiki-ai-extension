@@ -159,8 +159,8 @@ def test_the_catalog_is_reused_for_five_minutes(monkeypatch):
 
 
 def test_the_search_tool_keeps_plain_title_search_and_adds_product_filters(monkeypatch):
-    from app.mcp_server.main import mcp
     from app.mcp_server.tools import wiki_read
+    from tests.support.legacy_mcp import mcp
     from tests.support.mcp_tools import tool_definition
     from tests.support.plugin import _stub_tool_auth
 

@@ -83,6 +83,7 @@ class WikiSession(BaseModel):
     username: str
     wiki_cookies: dict[str, Any]
     is_admin: bool = False
+    groups: list[str] = Field(default_factory=list)
 
 
 class ConnectedProfile(BaseModel):
@@ -119,6 +120,7 @@ def _session(required_scope: str = READ_SCOPE) -> WikiSession:
         username=session["username"],
         wiki_cookies=session["wiki_cookies"],
         is_admin=is_admin(session["username"], groups),
+        groups=list(groups),
     )
 
 

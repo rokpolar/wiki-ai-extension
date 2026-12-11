@@ -10,8 +10,8 @@ from app.images import flow as photo_flow
 from app.integrations.http import FetchResult
 from app.integrations.mediawiki import fileinfo
 from app.mcp_server import context
-from app.mcp_server.main import mcp
 from tests.image_samples import png
+from tests.support.legacy_mcp import mcp
 from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import _stub_tool_auth
 from tests.support.web_documents import prepare, setup_document_wiki, validate

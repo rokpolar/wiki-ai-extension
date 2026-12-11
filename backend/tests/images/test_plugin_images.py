@@ -13,9 +13,9 @@ from app.integrations import http
 from app.integrations.http import FetchError, FetchResult
 from app.integrations.mediawiki import fileinfo
 from app.integrations.mediawiki.fileinfo import infobox_references_file, normalize_file_name
-from app.mcp_server.main import mcp
 from app.wikitext.image_check import inspect_image
 from tests.image_samples import gif, jpeg, png
+from tests.support.legacy_mcp import mcp
 from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import _stub_tool_auth
 from tests.support.plugin_images import (

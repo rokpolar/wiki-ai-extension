@@ -67,7 +67,7 @@ def test_other_models_and_versions_stay_distinct(other):
 
 
 def test_bad_batch_row_fails_alone(monkeypatch):
-    from app.mcp_server.main import mcp
+    from tests.support.legacy_mcp import mcp
 
     patch_tool_dependency(monkeypatch, "_session", lambda *a: SimpleNamespace(wiki_cookies={}))
     patch_tool_dependency(monkeypatch, "_draft_principal", lambda *a: PRINCIPAL)
@@ -104,7 +104,7 @@ def test_bad_batch_row_fails_alone(monkeypatch):
 
 
 def test_lookup_exception_in_one_row_does_not_end_the_batch(monkeypatch):
-    from app.mcp_server.main import mcp
+    from tests.support.legacy_mcp import mcp
 
     patch_tool_dependency(monkeypatch, "_session", lambda *a: SimpleNamespace(wiki_cookies={}))
     patch_tool_dependency(monkeypatch, "_draft_principal", lambda *a: PRINCIPAL)

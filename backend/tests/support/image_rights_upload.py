@@ -17,9 +17,9 @@ from app.integrations.http import FetchResult
 from app.integrations.mediawiki import uploads
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server import context as tools
-from app.mcp_server.main import mcp
 from app.storage.db import connect
 from tests.image_samples import png
+from tests.support.legacy_mcp import mcp
 from tests.support.mcp_tools import tool_definition
 from tests.support.photo_dependencies import patch_photo_dependency
 from tests.support.plugin import _stub_tool_auth

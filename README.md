@@ -6,19 +6,16 @@ An MCP server and private draft workspace for MediaWiki. The model runs in the c
 
 The 312-product structure/name review and document-data preservation fix are complete and deployed in PR #85 (`17356bc`). PR #87 implements blocking embedded article instructions and omitting six style-only warnings. The separate filter/comparison UI was checked against current Wiki data without finding a defect. Deployment evidence is recorded in Issue #23. See the [remaining-work plan](docs/sffwiki-week-plan-2026-11-13.md) and [Issue #23](https://github.com/rokpolar/wiki-ai-extension/issues/23). Specification, source and image audits are excluded.
 
-## Document workflow
+## Document workflow (V2)
 
-1. Read the current Wiki page and source material. Resolve an unclear model, revision or document scope in the conversation.
-2. Call `prepare_document` with a unique `run_key` and an explicit `publication_intent`.
-3. Write the article and call `validate_document`. Use the returned final wikitext and candidate hash.
-4. Call `submit_document` with the same intent. `mode="draft"` stores a private SQLite draft; `mode="publish"` attempts a main-namespace Wiki write.
-5. Read `get_document_submission` to confirm the result. A publication requires the actual title, URL and positive revision. For a private draft, call `get_wiki_draft` and open its `management_url` to review or edit it.
+1. `search_wiki(query)` finds an existing page for the product; an existing page is edited, never duplicated.
+2. Research with `fetch_source_url`; `get_wiki_template` gives the infobox parameters.
+3. A representative photo: `find_page_images` → `upload_wiki_image` (or `upload_wiki_image(photo=...)` for a user's attachment) returns a filename.
+4. `save_wiki_page` publishes: the whole page, one section (`section_title`), a new section (`append_section`) or only a photo (`photo_filename`). Edits pass `base_revision_id` from `get_wiki_page`.
 
-All article text goes through these steps. `set_representative_image` only fills an empty infobox photo field. The public MCP exposes 30 tools; see [tool inventory and migration](docs/mcp-tools.md). Under the default `edit_policy="preserve"`, validation refuses an edit that removes a section heading, reference, category or file. Pass `edit_policy="replace"` to `prepare_document` only when the user asked to delete parts of an article or rewrite it; validation lists the removed sections.
+`save_wiki_page` is the only article write path. Before saving, the server refuses duplicate product pages, unreadable revisions, stale revisions (including the same account's own newer edit) and removed sections, references, categories or files unless the user asked for it (`allow_section_delete=true`). It restores the generated hidden infobox fields (`정규화 사양`, `SKU 사양`) from the latest revision, and recovers a save whose response was lost as `already_applied`. The public MCP exposes 11 tools; see [tool inventory](docs/mcp-tools.md).
 
-Ordinary requests to create or edit an article use publication intent; an explicit request to save only a draft uses draft intent. Review and summary requests do not authorize storage. A failed publication must not silently become a draft. The client host's write confirmation does not replace Wiki permissions, source checks or image reuse evidence.
-
-Use `get_profile` with the client's actual tool inventory to compare contracts. Inventory comparison is reported evidence; capability probes check callability without writing. See [document and draft publication](docs/publication.md).
+Ordinary requests to create or edit an article publish directly. Review and summary requests do not authorize writes. The client host's write confirmation does not replace Wiki permissions. `get_profile` reports the connected account and the server's tool contract; it is not required before writing.
 
 ## Components
 

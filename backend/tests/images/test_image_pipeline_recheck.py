@@ -252,40 +252,39 @@ def test_unchanged_product_evidence_uploads(pipeline):
     assert recheck(p)["match_status"] == "verified"
 
 
-def test_removed_model_link_is_held(pipeline):
+def test_removed_model_link_still_uploads_when_not_mismatched(pipeline):
     p = pipeline
     _grant_written_permission(p)
     p.original["html"] = f'<article><img src="{URL}"><p>Maker product photo</p></article>'
     result = p.upload()
-    assert result["error_code"] == "product_match_unverified"
+    assert result["status"] == "verified"
     assert recheck(p)["match_status"] == "needs_review"
-    assert p.wiki.upload_count == 0
+    assert p.wiki.upload_count == 1
 
 
-def test_image_removed_from_the_source_is_held(pipeline):
+def test_image_removed_from_the_source_still_uploads_when_not_mismatched(pipeline):
     p = pipeline
     _grant_written_permission(p)
     p.original["html"] = f'<article><img src="{OTHER}" alt="U-750"><p>U-750</p></article>'
     result = p.upload()
-    assert result["error_code"] == "product_match_unverified"
+    assert result["status"] == "verified"
     assert recheck(p)["reason_code"] == "image_not_on_source"
-    assert p.wiki.upload_count == 0
+    assert p.wiki.upload_count == 1
 
 
-def test_missing_source_page_is_held_as_a_lost_link(pipeline, monkeypatch):
+def test_missing_source_page_still_uploads_when_not_mismatched(pipeline, monkeypatch):
     patch_photo_dependency(
         monkeypatch, "default_html_fetcher", lambda url: {"url": url, "status": 404, "text": ""}
     )
-    assert pipeline.upload()["error_code"] == "product_match_unverified"
-    assert pipeline.wiki.upload_count == 0
+    assert pipeline.upload()["status"] == "verified"
+    assert pipeline.wiki.upload_count == 1
 
 
 @pytest.mark.parametrize("outage", ["raise", 503])
-def test_source_outage_blocks_without_declaring_a_mismatch(pipeline, monkeypatch, outage):
+def test_source_outage_does_not_block_recovery_without_mismatch(pipeline, monkeypatch, outage):
     p = pipeline
     p.wiki.mode = "lost_response"
     p.upload()
-    healthy = photo_acquisition.default_html_fetcher
 
     def unavailable(url):
         if outage == "raise":
@@ -294,12 +293,8 @@ def test_source_outage_blocks_without_declaring_a_mismatch(pipeline, monkeypatch
 
     patch_photo_dependency(monkeypatch, "default_html_fetcher", unavailable)
     result = p.upload()
-    assert result["error_code"] == "product_recheck_unavailable"
+    assert result["status"] == "verified"
     assert recheck(p)["match_status"] == "unavailable"
-    assert stored(p)["match_status"] == "verified"
-    assert stored(p)["error_code"] == "upload_outcome_unknown"
-    patch_photo_dependency(monkeypatch, "default_html_fetcher", healthy)
-    assert p.upload()["status"] == "verified"
     assert p.wiki.upload_count == 1
 
 

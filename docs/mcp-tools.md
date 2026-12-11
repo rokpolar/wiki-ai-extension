@@ -1,6 +1,6 @@
 # MCP 도구와 통합 계약
 
-일반 MCP는 30개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`에 있습니다.
+일반 MCP는 32개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`에 있습니다.
 
 | 변경 전 | 현재 인터페이스 |
 |---|---|
@@ -14,7 +14,7 @@
 
 현재 조회는 원문을 유지합니다. 제품 정보는 선택적 `product` 필드, 추출 실패는 `product_error`로 반환합니다. 제품 분류를 생략하면 인포박스에서 추론합니다. 출처 추출값은 기존 최상위 필드에 남고 틀 매핑 제안은 `template_mapping`에만 들어갑니다.
 
-`validate_document`는 제품 인포박스의 칸 순서, `|이름=값` 한 줄 형식, 빈 칸 제거를 직접 정합니다. 반환된 `wikitext`를 그대로 `candidate_hash`와 함께 `submit_document`에 넘깁니다. 결과의 `coverage`는 아직 비어 있는 적용 가능한 핵심(`core`)·권장(`recommended`) 칸을 칸 이름으로 알려 줍니다. 게시 후 감사가 보고할 칸과 같으며, 제출을 막지 않습니다. 제품에 해당할 수 없는 칸(공랭 쿨러의 라디에이터, SATA SSD의 프로토콜 등)은 목록에 나오지 않습니다. `user_provided`가 아닌 출처에는 실제로 읽은 표·절·문단을 `locator`로 적어야 하며, 비었거나 `본문 근거`이면 `source_locator_required`가 됩니다.
+`validate_document`는 제품 인포박스의 칸 순서, `|이름=값` 한 줄 형식, 빈 칸 제거를 직접 정합니다. 반환된 `wikitext`를 그대로 `candidate_hash`와 함께 `submit_document`에 넘깁니다. 결과의 `coverage`는 아직 비어 있는 적용 가능한 핵심(`core`)·권장(`recommended`) 칸을 칸 이름으로 알려 줍니다. 게시 후 감사가 보고할 칸과 같으며, 제출을 막지 않습니다. 제품에 해당할 수 없는 칸(공랭 쿨러의 라디에이터, SATA SSD의 프로토콜 등)은 목록에 나오지 않습니다. 웹 출처의 `locator`와 문단별 본문 근거 연결은 권장 사항이며 비었거나 누락돼도 경고(`source_locator_recommended`, `body_evidence_recommended`)만 남기고 게시를 막지 않습니다.
 
 ## 출처 검증
 
@@ -50,7 +50,7 @@
 
 한 모델에 출처가 명시한 하드웨어 리비전이 여럿이면 문서 하나에 리비전마다 `버전`을 붙인 인포박스를 하나씩 씁니다(같은 `이름`·`제조사`, 모든 인포박스에 그 리비전의 사양 전부). `validate_document`는 모든 리비전에 같은 사양을 공통으로 한 번만, 나머지는 그 리비전에만 저장하고, `sources[].targets`의 `infobox:<칸>@<버전>`은 그 리비전의 인포박스에만 근거를 연결합니다. 인포박스를 고치지 않은 편집은 기존 Record를 그대로 두고 새로 붙인 칸 근거는 그 칸에만 연결하지만, 인포박스를 하나라도 고치면 모든 칸을 다시 읽으므로 칸마다 근거를 다시 붙여야 합니다(빠진 칸은 `missing_source`가 붙일 대상 `infobox:<칸>@<버전>`을 알려 줍니다). `get_wiki_page(include_product=true)`는 모든 인포박스를 읽어 `infoboxes`와 `revision_views`를 돌려주고, `find_matching_product_pages`는 페이지의 `revisions`(각 `revision_id`, 페이지를 읽을 때와 같은 값)를 보여 주며 리비전 이름이 든 질의를 그 페이지에 연결합니다. 서로 다른 제품의 인포박스는 계속 `ambiguous_product_infobox` 질문입니다. 자세한 규칙은 [infoboxes.md](infoboxes.md#hardware-revisions)에 있습니다.
 
-이미지 탐색과 직접 등록은 같은 후보 저장소와 `candidate_id`를 사용합니다. `acquire_representative_image`는 업로드하지 않습니다. 권리·제품 일치·파일 검증과 기존 관리자 검토 조건을 충족한 후보를 `upload_image_candidate`에 전달합니다. 업로드 결과는 연결된 이미지 작업에도 기록되어 다음 문서 검증에 반영됩니다. 파일명이나 근거가 바뀌면 `validate_document`를 다시 호출합니다. 기존 파일은 `check_wiki_file`로 확인합니다.
+이미지 탐색(`acquire_representative_image`)과 URL 등록(`register_external_image`)은 같은 후보 저장소와 `candidate_id`를 사용합니다. `acquire_representative_image`는 업로드하지 않으며, 바이트 검증을 통과한 제조사 공식 제품 페이지·프레스·유통사·리뷰 이미지(`product_source`)나 사용자가 제공·승인한 URL(`user_approved`)은 `upload_image_candidate`로 바로 업로드할 수 있습니다(다른 제품으로 명시 거부된 이미지와 관리자 거부/취소 이미지는 차단). 업로드 시 `File:` 설명 페이지에 원본 출처 URL과 해시를 기록하며, `preparation_id` 또는 `acquisition_job_id`로 연결된 문서의 다음 `validate_document`에 대표 사진이 자동 반영됩니다. 사용자가 ChatGPT 대화에 직접 첨부한 사진은 `upload_user_image`로 바로 업로드하고 문서에 연결할 수 있습니다. 기존 파일은 `check_wiki_file`로 확인합니다.
 
 권리 보완은 후보의 계정·위키·이미지 URL·제품을 바꾸지 않습니다. `rights_evidence`는 rights_holder, reuse_basis, reuse_basis_type, license_name, license_url, attribution_text만 받습니다. 선택적 elicitation이 불가능하면 같은 인자로 대화에서 받은 근거를 전달합니다. 사용자 답은 업로드 승인이나 권리 검증 결과가 아닙니다.
 

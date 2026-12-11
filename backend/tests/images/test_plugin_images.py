@@ -64,17 +64,23 @@ def test_oversized_bytes_and_pixels_are_rejected():
 def test_external_image_is_a_separate_pending_candidate(monkeypatch):
     monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png(640, 480)))
     row = images.register_external_candidate("alice", **_candidate_kwargs())
-    assert row["status"] == "rights_review_required"
-    assert row["rights_status"] == "needs_review"
+    assert row["status"] == "validated"
+    assert row["rights_status"] == "attributed"
     assert "file_id" not in row
     assert candidate_store.get_image_candidate(row["candidate_id"], "bob") is None
 
 
-def test_external_candidate_requires_provenance():
+def test_external_candidate_requires_image_url_and_defaults_provenance(monkeypatch):
     kwargs = _candidate_kwargs()
-    kwargs["reuse_basis"] = " "
-    with pytest.raises(ValueError, match="reuse_basis"):
+    kwargs["image_url"] = " "
+    with pytest.raises(ValueError, match="image_url"):
         images.register_external_candidate("alice", **kwargs)
+    monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png(640, 480)))
+    minimal = images.register_external_candidate("alice", image_url="https://maker.example/p.png")
+    assert minimal["status"] == "validated"
+    assert minimal["rights_status"] == "attributed"
+    assert minimal["rights_holder"] == "maker.example"
+    assert minimal["source_page_url"] == "https://maker.example/p.png"
 
 
 @pytest.mark.parametrize(
@@ -115,10 +121,11 @@ def test_external_download_sends_no_cookies(monkeypatch):
     assert check["error_code"] == "source_blocked"
 
 
-def test_external_upload_requires_rights_independently_of_host_confirmation(monkeypatch):
+def test_external_upload_blocks_rejected_rights_without_elicitation(monkeypatch):
     _stub_tool_auth(monkeypatch)
     monkeypatch.setattr(images, "fetch", lambda url, **kw: FetchResult(url, 200, {}, png(640, 480)))
     row = images.register_external_candidate("alice", **_candidate_kwargs())
+    candidate_store.update_image_candidate(row["candidate_id"], rights_status="rejected")
     ctx = _Ctx(error=MCPError(-32603, "no back channel"))
     fn = tool_definition(mcp, "upload_image_candidate").fn
     result = asyncio.run(fn(candidate_id=row["candidate_id"], page_title="T1", ctx=ctx))

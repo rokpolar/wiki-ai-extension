@@ -69,6 +69,7 @@ PROVENANCE_ERRORS = {
     "failed": "provenance_write_failed",
     "review_required": "provenance_review_required",
 }
+UPLOADABLE_RIGHTS_STATUSES = frozenset({"verified", "attributed"})
 
 
 class UploadRejected(Exception):
@@ -333,7 +334,7 @@ def upload_representative_image(
     comment = f"AI extension 대표 이미지 [{wiki_username or '?'}] (task={task_id})"
     description = None
     if provenance is not None:
-        if provenance.get("rights_status") != "verified" or any(
+        if provenance.get("rights_status") not in UPLOADABLE_RIGHTS_STATUSES or any(
             not provenance.get(key)
             for key in (
                 "source_page_url",
@@ -343,7 +344,7 @@ def upload_representative_image(
                 "reuse_basis_type",
             )
         ):
-            raise WikiPermissionError("외부 이미지 재사용 권리가 확인되지 않았습니다.")
+            raise WikiPermissionError("외부 이미지 출처 또는 권리 정보가 부족합니다.")
         description = provenance_wikitext(page_title, provenance, content)
     try:
         upload_state = {}

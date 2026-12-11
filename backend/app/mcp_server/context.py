@@ -63,6 +63,8 @@ class ImageRightsDetails(BaseModel):
         "public_domain",
         "manufacturer_media_kit",
         "explicit_permission",
+        "product_source",
+        "user_approved",
         "user_owned",
         "unknown",
     ]

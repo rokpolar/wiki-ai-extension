@@ -17,6 +17,51 @@ from app.integrations.http import FetchError, build_public_session, fetch
 from app.wikitext.image_check import inspect_image
 
 REVIEW_PENDING = "pending_review"
+UPLOADABLE_RIGHTS_STATUSES = frozenset({"verified", "attributed"})
+USER_SUPPLIED_BASIS_TYPES = frozenset({"user_approved", "user_owned"})
+RELAXED_BASIS_TYPES = frozenset({"product_source", "user_approved", "user_owned"})
+
+
+def source_domain(url: str) -> str:
+    """Return a clean domain label for attribution when no explicit rights holder is given."""
+    try:
+        host = (urlparse(url or "").hostname or "").strip().lower()
+    except ValueError:
+        host = ""
+    if host.startswith("www."):
+        host = host[4:]
+    return host or "출처 표기"
+
+
+def provenance_for_upload(candidate: dict) -> dict:
+    """Normalize provenance fields so every uploaded wiki File: page records its source URL."""
+    source_page = str(candidate.get("source_page_url") or candidate.get("image_url") or "").strip()
+    image_url = str(candidate.get("image_url") or "").strip()
+    basis_type = str(candidate.get("reuse_basis_type") or "").strip()
+    if not basis_type or basis_type == "unknown":
+        basis_type = "product_source"
+    rights_holder = str(candidate.get("rights_holder") or "").strip() or source_domain(
+        source_page or image_url
+    )
+    default_basis = (
+        "사용자 제공/승인 이미지 (출처 표기)"
+        if basis_type in USER_SUPPLIED_BASIS_TYPES
+        else "제품 출처 페이지 이미지 (출처 표기)"
+    )
+    reuse_basis = str(candidate.get("reuse_basis") or "").strip() or default_basis
+    rights_status = "verified" if candidate.get("rights_status") == "verified" else "attributed"
+    return {
+        **candidate,
+        "source_page_url": source_page,
+        "image_url": image_url,
+        "rights_holder": rights_holder,
+        "reuse_basis_type": basis_type,
+        "reuse_basis": reuse_basis,
+        "rights_status": rights_status,
+        "license_name": str(candidate.get("license_name") or "").strip(),
+        "license_url": str(candidate.get("license_url") or "").strip(),
+        "attribution_text": str(candidate.get("attribution_text") or "").strip(),
+    }
 
 
 def _download_error(exc: FetchError) -> str:
@@ -127,13 +172,13 @@ def _check_candidate_urls(*urls):
 def register_external_candidate(
     owner: str,
     *,
-    product_id: str,
-    source_page_url: str,
-    image_url: str,
-    match_evidence: str,
-    rights_holder: str,
-    reuse_basis: str,
-    reuse_basis_type: str = "unknown",
+    product_id: str = "",
+    source_page_url: str = "",
+    image_url: str = "",
+    match_evidence: str = "",
+    rights_holder: str = "",
+    reuse_basis: str = "",
+    reuse_basis_type: str = "product_source",
     license_name: str = "",
     license_url: str = "",
     attribution_text: str = "",
@@ -143,31 +188,36 @@ def register_external_candidate(
     wiki_id: str = "",
 ) -> dict:
     """Record, download and inspect a candidate without uploading it to the Wiki."""
-    required = {
-        "product_id": product_id,
-        "source_page_url": source_page_url,
-        "image_url": image_url,
-        "match_evidence": match_evidence,
-        "rights_holder": rights_holder,
-        "reuse_basis": reuse_basis,
-    }
-    missing = [key for key, value in required.items() if not (value or "").strip()]
-    if missing:
-        raise ValueError(f"이미지 후보에 필요한 값이 없습니다: {', '.join(missing)}")
-    _check_candidate_urls(image_url, source_page_url, license_url)
+    clean_image_url = (image_url or "").strip()
+    if not clean_image_url:
+        raise ValueError("이미지 후보에 필요한 값이 없습니다: image_url")
+    clean_source_page = (source_page_url or "").strip() or clean_image_url
+    clean_basis_type = (reuse_basis_type or "product_source").strip() or "product_source"
+    clean_product_id = (product_id or "").strip()
+    _check_candidate_urls(clean_image_url, clean_source_page, license_url)
     if acquisition_job_id:
         from app.images.jobs import require_image_job
 
-        job = require_image_job(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
+        job = require_image_job(acquisition_job_id, owner, account_id, wiki_id, clean_product_id)
         # Keep the job's immutable ID binding across canonical identity migration.
-        required["product_id"] = job["product_id"]
-    _, check = fetch_external_image(image_url.strip())
+        clean_product_id = job["product_id"]
+    _, check = fetch_external_image(clean_image_url)
+    default_basis = (
+        "사용자 제공/승인 이미지 (출처 표기)"
+        if clean_basis_type in USER_SUPPLIED_BASIS_TYPES
+        else "제품 출처 페이지 이미지 (출처 표기)"
+    )
     metadata = {
-        **{key: value.strip() for key, value in required.items()},
-        "reuse_basis_type": reuse_basis_type.strip(),
-        "license_name": license_name.strip(),
-        "license_url": license_url.strip(),
-        "attribution_text": attribution_text.strip(),
+        "product_id": clean_product_id,
+        "source_page_url": clean_source_page,
+        "image_url": clean_image_url,
+        "match_evidence": (match_evidence or "").strip() or "대화에서 확인된 제품 이미지",
+        "rights_holder": (rights_holder or "").strip() or source_domain(clean_source_page),
+        "reuse_basis": (reuse_basis or "").strip() or default_basis,
+        "reuse_basis_type": clean_basis_type,
+        "license_name": (license_name or "").strip(),
+        "license_url": (license_url or "").strip(),
+        "attribution_text": (attribution_text or "").strip(),
         "changes": "none",
     }
     rights = (
@@ -178,23 +228,36 @@ def register_external_candidate(
             "rights_evidence": "",
         }
     )
-    if check["status"] == "validated" and rights["rights_status"] != "verified":
+    if (
+        check["status"] in {"validated", "quality_review_required"}
+        and clean_basis_type in RELAXED_BASIS_TYPES
+        and rights["rights_status"] != "verified"
+    ):
+        rights = {
+            "rights_status": "attributed",
+            "rights_evidence": f"출처 표기 ({clean_source_page})",
+        }
+    if check["status"] == "validated" and rights["rights_status"] not in UPLOADABLE_RIGHTS_STATUSES:
         check.update(status="rights_review_required", error_code="rights_review_required")
-    match_fields = {}
-    if acquisition_job_id:
+    match_fields: dict = {}
+    if clean_basis_type in USER_SUPPLIED_BASIS_TYPES:
+        match_fields["match_status"] = "verified"
+        if acquisition_job_id:
+            match_fields["acquisition_job_id"] = acquisition_job_id
+    elif acquisition_job_id:
         from app.images.acquisition import default_html_fetcher
         from app.images.jobs import job_identity
         from app.images.judgment import judge_product_match
         from app.images.sources import source_candidates as extract_image_candidates
 
-        identity = job_identity(acquisition_job_id, owner, account_id, wiki_id, product_id.strip())
+        identity = job_identity(acquisition_job_id, owner, account_id, wiki_id, clean_product_id)
         try:
-            fetched = default_html_fetcher(source_page_url)
+            fetched = default_html_fetcher(clean_source_page)
             observations = extract_image_candidates(
-                fetched.get("text") or "", fetched.get("url") or source_page_url, identity
+                fetched.get("text") or "", fetched.get("url") or clean_source_page, identity
             )
             observed = next(
-                (item for item in observations if item["image_url"] == image_url.strip()), {}
+                (item for item in observations if item["image_url"] == clean_image_url), {}
             )
             if fetched.get("status") not in (None, 200):
                 observed = {}
@@ -250,7 +313,10 @@ def candidate_payload(candidate: dict) -> tuple[dict | None, dict]:
                 "expected_sha256": candidate.get("sha256"),
             },
         }
-    if check.get("status") != "validated":
+    allow_quality_warning = candidate.get("reuse_basis_type") in USER_SUPPLIED_BASIS_TYPES
+    if check.get("status") != "validated" and not (
+        allow_quality_warning and check.get("status") == "quality_review_required"
+    ):
         return None, check
     name = candidate["image_url"].split("?", 1)[0].rsplit("/", 1)[-1]
     return {
@@ -284,11 +350,19 @@ def update_candidate_rights(owner, candidate_id, account_id, wiki_id, evidence):
     if check["status"] != "validated":
         return {"candidate_id": candidate_id, **check}
     rights = assess_rights({**candidate, **evidence})
+    effective_basis = str(
+        evidence.get("reuse_basis_type") or candidate.get("reuse_basis_type") or ""
+    ).strip()
+    if effective_basis in RELAXED_BASIS_TYPES and rights["rights_status"] != "verified":
+        source = candidate.get("source_page_url") or candidate.get("image_url") or ""
+        rights = {
+            "rights_status": "attributed",
+            "rights_evidence": f"출처 표기 ({source})" if source else "출처 표기",
+        }
+    ok_rights = rights["rights_status"] in UPLOADABLE_RIGHTS_STATUSES
     state = {
-        "status": "validated"
-        if rights["rights_status"] == "verified"
-        else "rights_review_required",
-        "error_code": None if rights["rights_status"] == "verified" else "rights_review_required",
+        "status": "validated" if ok_rights else "rights_review_required",
+        "error_code": None if ok_rights else "rights_review_required",
     }
     if candidate.get("wiki_filename") or candidate.get("error_code") == "upload_outcome_unknown":
         state = {"status": candidate["status"], "error_code": candidate.get("error_code")}

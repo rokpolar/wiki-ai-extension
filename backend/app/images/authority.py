@@ -215,6 +215,22 @@ def current_review(principal, candidate):
         return _evaluate(row, document, stored, candidate)
 
 
+def latest_decision(principal, candidate) -> str:
+    """Return the latest admin review decision for this candidate, or empty string if none."""
+    candidate_id = candidate.get("candidate_id") or ""
+    if not candidate_id:
+        return ""
+    with query_only_connection() as conn:
+        if not _has_authority_events(conn):
+            return ""
+        row = conn.execute(
+            """SELECT decision FROM image_authority_events WHERE owner=? AND account_id=?
+            AND wiki_id=? AND candidate_id=? ORDER BY sequence DESC LIMIT 1""",
+            (principal.username, principal.account_id, principal.wiki_id, candidate_id),
+        ).fetchone()
+    return str(row["decision"]) if row else ""
+
+
 def require_approved(principal, candidate):
     review = current_review(principal, candidate)
     if not review:

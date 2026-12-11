@@ -331,7 +331,7 @@ def test_withdrawn_written_permission_clears_stored_rights(pipeline, decision):
     assert stored["rights_status"] == "needs_review"
     assert stored["status"] == "rights_review_required"
     assert pipeline_metrics(P)["rights_verified"]["count"] == 0
-    assert p.upload()["error_code"] == "rights_review_required"
+    assert p.upload()["error_code"] == "image_admin_approval_required"
     assert p.wiki.upload_count == 0
 
 

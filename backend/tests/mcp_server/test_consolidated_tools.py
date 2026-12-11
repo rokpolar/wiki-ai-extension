@@ -27,7 +27,8 @@ def fn(name):
 def test_public_inventory_has_no_retired_or_operator_tools():
     from tests.ops.test_retired_tool_references import RETIRED_TOOLS
 
-    assert len(tool_registry(mcp)) == 31
+    assert len(tool_registry(mcp)) == 32
+    assert "upload_user_image" in tool_registry(mcp)
     assert not RETIRED_TOOLS & tool_registry(mcp).keys()
     photo = tool_definition(mcp, "set_representative_image").parameters
     assert set(photo["properties"]) == {

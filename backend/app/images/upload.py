@@ -22,10 +22,12 @@ from app.integrations.mediawiki.uploads import (
 )
 
 
-def default_uploader(session, page_title):
+def default_uploader(session, page_title, *, require_authority: bool = True):
     def authorize(selected):
         _image_runtime.assert_active_lease()
-        return _image_authority.validate_use(_draft_principal(session), selected)
+        if require_authority:
+            return _image_authority.validate_use(_draft_principal(session), selected)
+        return None
 
     def upload(selected):
         if (
@@ -96,7 +98,9 @@ def default_uploader(session, page_title):
         _image_backfill_manifest.assert_apply_lease()
         authorize(intent)
         record = provenance_wikitext(
-            intent.get("page_title") or page_title, intent, sha256=intent.get("sha256") or ""
+            intent.get("page_title") or page_title,
+            _image_candidates.provenance_for_upload(intent),
+            sha256=intent.get("sha256") or "",
         )
         try:
             written = _ensure_provenance(

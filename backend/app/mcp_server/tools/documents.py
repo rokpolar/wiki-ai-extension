@@ -129,14 +129,14 @@ def register_tools(mcp):
         sources: list[dict] | None = None,
         capability_probe: bool = False,
     ) -> dict:
-        """Continue image search from URLs the caller actually fetched. Does not trust caller verdicts.
+        """Continue image search from URLs the caller opened (official product pages, press kits,
+        retailers, reviews, or Wikimedia Commons).
 
-        sources=[{url, kind: official_page|official_media|commons_external}]. The server fetches each URL
-        again, separates file existence from product match and rights, and never treats an official page
-        as permission. Returns persistent candidate_ids shared with register_external_image and
-        upload_image_candidate. This tool never uploads. Upload the selected verified candidate with
-        upload_image_candidate before validate_document. A time limit or skipped stage is not a
-        completed search.
+        sources=[{url, kind: official_page|official_media|commons_external}]. The server fetches each
+        URL, extracts product photos, validates image bytes/resolution, and returns candidate_ids
+        shared with register_external_image and upload_image_candidate. This tool never uploads.
+        Pick the best candidate_id (or show candidate URLs to the user if unsure) and upload with
+        upload_image_candidate before validate_document.
         """
 
         try:
@@ -186,9 +186,12 @@ def register_tools(mcp):
         Web writing must validate here before submit_document. For review-only omit preparation_id;
         supply the current base_revision_id for an existing page (None for a new page). No save follows.
         Input is the complete candidate wikitext, including its infobox. No separate Product Record.
-        sources=[{source_id,kind,evidence,targets,locator,url?,read_status?,applies_to?}]; locator names the table, section or paragraph read (not needed for user_provided). Targets are
-        document (whole supplied material), body, section:<heading>, infobox:<parameter> (every
-        infobox), infobox:<parameter>@<버전> (only that revision's infobox; set applies_to.hardware_revision).
+        sources=[{source_id,kind,url?,evidence?,targets?,locator?,read_status?,applies_to?}];
+        for web sources, source_id, kind and url are enough (targets defaults to ["document"],
+        locator defaults to "본문 근거", read_status defaults to "client_reported"). Targets can be
+        document, body, section:<heading>, infobox:<parameter>, or infobox:<parameter>@<버전>
+        (for multi-revision infobox pages; set applies_to.hardware_revision). Prose sections without
+        explicit source links emit a non-blocking warning instead of blocking publication.
         A page with several infoboxes of one model, each with its own 버전, is one record: specs every
         infobox states identically are common, the rest belong to that revision only. An edit
         that changes no infobox keeps the page's record, and a source it adds for a row backs only

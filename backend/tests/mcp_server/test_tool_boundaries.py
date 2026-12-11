@@ -18,12 +18,12 @@ from tests.support.tool_dependencies import patch_tool_dependency
 def test_single_document_default_and_direct_compatibility_are_not_conflicting():
     from app.mcp_server.main import INSTRUCTIONS
 
-    assert "Web conversational article writing" in INSTRUCTIONS
+    assert "Web article writing workflow" in INSTRUCTIONS
     assert "Frozen batch/Work/Codex/Firefox automation path" not in INSTRUCTIONS
-    assert "Private draft review:" in INSTRUCTIONS
+    assert "Representative photo" in INSTRUCTIONS
     assert "Direct page operations:" in INSTRUCTIONS
+    assert "upload_user_image" in INSTRUCTIONS
     assert "set_representative_image" in INSTRUCTIONS
-    assert "Sharing a source alone authorizes neither publication nor draft storage" in INSTRUCTIONS
     assert "that subject and edit it; create one only when none exists" not in INSTRUCTIONS
 
 

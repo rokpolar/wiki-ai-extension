@@ -14,16 +14,18 @@ Model evidence must apply to that image and the exact manufacturer, SKU/MPN, col
 
 ## Reuse rights and authority
 
-`register_external_image` records a candidate; registration success is not permission. `register_external_image(candidate_id=..., rights_evidence={...})` supplements that same candidate and rechecks bytes and rights; `use_elicitation=true` optionally requests missing information. `upload_image_candidate` checks scope, current verdicts, byte identity, grants, expiry and revocation again. Caller-provided administrator flags or confirmation booleans are not accepted as authority.
+`register_external_image` records a candidate without uploading yet; pass `preparation_id` (or `acquisition_job_id`) to bind it to an article in progress. Under SFFWiki's personal/community wiki policy, product photos from official pages, press kits, retailers, or reviews (`product_source`) and URLs supplied or approved by the user in chat (`user_approved` / `user_owned`) can be uploaded through `upload_image_candidate` once image bytes are verified, recording their source URL and SHA-256 on `File:<filename>`. Direct user-attached photos from ChatGPT upload through `upload_user_image`. Formal CC/public-domain/written-permission checks remain available when specified, and explicitly rejected rights, explicit wrong-product mismatches (`model_mismatch`), corrupt/SSRF files, and administrator revocations remain blocked.
 
-| Basis | Evidence the automatic verifier needs |
+| Basis | Behavior |
 |---|---|
-| `creative_commons` | Image-specific source block, rights holder, supported license name/link and attribution |
-| `public_domain` | Image-specific provider, public-domain/CC0 statement and corresponding link |
+| `product_source` | Default for official product pages, press kits, retailers, and reviews; uploads with source attribution recorded on `File:` |
+| `user_approved` | User-supplied or user-approved public URL in chat; uploads with source attribution recorded on `File:` |
+| `user_owned` | User-owned image (URL or ChatGPT attachment via `upload_user_image`); uploads with uploader attribution recorded on `File:` |
+| `creative_commons` | Image-specific source block, rights holder, supported license name/link and attribution checked automatically |
+| `public_domain` | Image-specific provider, public-domain/CC0 statement and corresponding link checked automatically |
 | `manufacturer_media_kit` | Explicit terms permitting that image's Wiki reuse/redistribution |
 | `explicit_permission` | Applicable permission evidence and redistribution scope for that image |
-| `user_owned` | Supported direct user declaration/authority flow; a model assertion about a URL is insufficient |
-| `unknown` | Remains under review |
+| `unknown` | No formal license asserted; falls back to `product_source` attribution on upload unless explicitly rejected |
 
 The existing HTML verifier supports its explicit Creative Commons patterns, including unchanged BY-ND originals; Commons API handling applies separate source/review restrictions. Never infer that every license accepted by one path is accepted by another. NC restrictions, ambiguous footer licenses, unavailable sources and unsupported terms remain review cases. This is a lack of automated evidence, not a legal determination that reuse is forbidden.
 

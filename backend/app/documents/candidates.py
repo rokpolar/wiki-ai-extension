@@ -100,7 +100,7 @@ def product_boxes(code):
 
 
 def _sources(inputs, product, evidence_date=None):
-    sources, errors = [], []
+    sources, errors, warnings = [], [], []
     seen = set()
     for raw in inputs:
         if not isinstance(raw, dict):
@@ -117,20 +117,10 @@ def _sources(inputs, product, evidence_date=None):
             errors.append(issue("invalid_source", "고유 source_id와 지원되는 kind가 필요합니다."))
             continue
         seen.add(sid)
-        if not isinstance(source.get("evidence"), str) or not source["evidence"].strip():
-            errors.append(
-                issue(
-                    "missing_evidence",
-                    "실제로 읽은 근거 또는 사용자 제공 내용을 연결하세요.",
-                    source_ids=[sid],
-                )
-            )
-        targets = source.get("targets", [])
-        if (
-            not isinstance(targets, list)
-            or not targets
-            or any(not isinstance(t, str) or not t for t in targets)
-        ):
+        targets = source.get("targets")
+        if targets is None or targets == []:
+            source["targets"] = ["document"]
+        elif not isinstance(targets, list) or any(not isinstance(t, str) or not t for t in targets):
             errors.append(
                 issue(
                     "source_targets_required",
@@ -139,6 +129,7 @@ def _sources(inputs, product, evidence_date=None):
                 )
             )
             source["targets"] = []
+        source.setdefault("read_status", "client_reported")
         if kind not in {"user_provided", "user_decision"}:
             try:
                 url = urlsplit(source.get("url", ""))
@@ -158,6 +149,17 @@ def _sources(inputs, product, evidence_date=None):
                         source_ids=[sid],
                     )
                 )
+        if not isinstance(source.get("evidence"), str) or not source["evidence"].strip():
+            if kind in {"user_provided", "user_decision"}:
+                errors.append(
+                    issue(
+                        "missing_evidence",
+                        "실제로 읽은 근거 또는 사용자 제공 내용을 연결하세요.",
+                        source_ids=[sid],
+                    )
+                )
+            else:
+                source["evidence"] = str(source.get("locator") or source.get("url") or "출처 참조")
         if product and kind == "user_decision":
             errors.append(
                 issue(
@@ -172,19 +174,18 @@ def _sources(inputs, product, evidence_date=None):
         elif kind == "user_decision":
             source.setdefault("locator", "사용자 결정")
         elif str(source.get("locator") or "").strip() in PLACEHOLDER_LOCATORS:
-            errors.append(
+            warnings.append(
                 issue(
-                    "source_locator_required",
-                    "출처의 어느 표·절·문단이 근거인지 locator에 적으세요. 예: Specifications 표",
+                    "source_locator_recommended",
+                    "가능하면 출처의 어느 표·절·문단인지 locator에 적어 두면 좋습니다.",
                     source_ids=[sid],
                 )
             )
             source["locator"] = "본문 근거"
-        source.setdefault("read_status", "client_reported")
         if product:
             source.setdefault("applies_to", {"model": product["model"]})
         sources.append(source)
-    return sources, errors
+    return sources, errors, warnings
 
 
 def _reach(source, boxes):
@@ -1159,10 +1160,8 @@ def _title_resolution(
     return resolution
 
 
-def _prose_evidence(text, snapshot, evidence, errors):
-    """Changed prose requires observed evidence or trusted user data. Unchanged old text is
-    not reasserted.
-    """
+def _prose_evidence(text, snapshot, evidence, warnings):
+    """Advise when changed prose has no linked or cited source; never blocks publication."""
     prose = mwparserfromhell.parse(text or "")
     for node in list(prose.filter_templates(recursive=False)):
         prose.remove(node)
@@ -1185,10 +1184,10 @@ def _prose_evidence(text, snapshot, evidence, errors):
             )
         )
         if not ids:
-            errors.append(
+            warnings.append(
                 issue(
-                    "body_evidence_required",
-                    "변경한 본문에 실제 자료 또는 사용자 제공 근거를 연결하세요.",
+                    "body_evidence_recommended",
+                    "변경한 본문에 참고 출처를 연결하면 독자가 확인하기 좋습니다.",
                     field="section:" + heading,
                 )
             )
@@ -1283,10 +1282,11 @@ def validate(
     _scope_questions(code, page, old_boxes, product, errors, questions)
     is_product = bool(boxes or old_boxes or product)
     identity = product or {}
-    evidence, source_errors = _sources(
+    evidence, source_errors, source_warnings = _sources(
         sources or [], identity if is_product and identity else None, evidence_date
     )
     errors.extend(source_errors)
+    warnings.extend(source_warnings)
     source_check = _verify_sources(
         evidence, boxes, identity if is_product else {}, conflicts, snapshot_pins
     )
@@ -1349,7 +1349,7 @@ def validate(
         identity_resolution = _title_resolution(
             title, record, snapshot, before, category, owner, title_decision, warnings, questions
         )
-    _prose_evidence(text, snapshot, evidence, errors)
+    _prose_evidence(text, snapshot, evidence, warnings)
     if not text.strip():
         errors.append(issue("empty_document", "빈 문서는 게시할 수 없습니다."))
     structural = validate_draft(

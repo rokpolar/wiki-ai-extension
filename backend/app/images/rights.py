@@ -31,6 +31,8 @@ BASIS_TYPES = frozenset(
         "public_domain",
         "manufacturer_media_kit",
         "explicit_permission",
+        "product_source",
+        "user_approved",
         "user_owned",
         "unknown",
     }
@@ -228,6 +230,12 @@ def evaluate_document(record: dict, soup, source_url: str) -> dict:
     kind = record.get("reuse_basis_type", "unknown")
     if kind not in BASIS_TYPES:
         raise ValueError("지원하지 않는 reuse_basis_type입니다.")
+    if kind in {"product_source", "user_approved"}:
+        source = record.get("source_page_url") or record.get("image_url") or ""
+        return {
+            "rights_status": "attributed",
+            "rights_evidence": f"출처 표기 ({source})" if source else "출처 표기",
+        }
     if kind in {"unknown", "user_owned"}:
         return pending
     if _commons_file_page(record.get("source_page_url", "")):
@@ -335,6 +343,12 @@ def assess_rights(record: dict) -> dict:
     kind = record.get("reuse_basis_type", "unknown")
     if kind not in BASIS_TYPES:
         raise ValueError("지원하지 않는 reuse_basis_type입니다.")
+    if kind in {"product_source", "user_approved"}:
+        source = record.get("source_page_url") or record.get("image_url") or ""
+        return {
+            "rights_status": "attributed",
+            "rights_evidence": f"출처 표기 ({source})" if source else "출처 표기",
+        }
     if kind in {"unknown", "user_owned"}:
         return pending
     if _commons_file_page(record.get("source_page_url", "")):

@@ -10,7 +10,11 @@ from app.core.async_io import run_sync
 from app.core.errors import ApiError, AppError, error_result
 from app.core.versions import WEB_DOCUMENT_CONTRACT_VERSION
 from app.documents import pipeline
-from app.documents.compact import compact_preparation, compact_validation
+from app.documents.compact import (
+    compact_image_acquisition,
+    compact_preparation,
+    compact_validation,
+)
 from app.integrations.mediawiki.errors import WikiApiError
 from app.mcp_server import context
 from app.mcp_server.auth.provider import WRITE_SCOPE
@@ -79,7 +83,7 @@ def register_tools(mcp):
         product: dict | None = None,
         capability_probe: bool = False,
         edit_policy: Literal["preserve", "replace"] = "preserve",
-        compact: bool = False,
+        compact: bool = True,
     ) -> dict:
         """Start Web article writing in main namespace (0), without creating a Draft or Work item.
 
@@ -88,20 +92,14 @@ def register_tools(mcp):
         Do NOT call for review, summary, source sharing, code changes or prompt-writing requests.
         Resolve unclear targets/model ranges in the current conversation before preparing each article.
         product={category,manufacturer,model,hardware_revision?,variant?} identifies a product;
-        omit it for general articles. For a model with several named hardware revisions give the
-        model alone and write one infobox per revision (same 이름/제조사, own 버전) in one page.
-        Recognized product infoboxes still require product validation.
-        Intent, account/wiki and target remain fixed on resume. Reuse run_key for exact preparation retries;
-        a revision conflict needs a new run_key after reading/reconciling the latest article.
-        Draft requests store private versions in SQLite and return their web management URL.
-        Publish requests use an internal submission ledger and do not create a review draft.
-        capability_probe checks actual callability with empty title/run_key and performs no storage.
+        omit it for general articles. Returns expected_infobox_name for |이름= and the category's
+        infobox_research targets.
         edit_policy=preserve (default) keeps existing section headings, references, categories and files.
-        Use edit_policy=replace ONLY when the user asked to delete parts of the article or rewrite it;
-        validate_document then lists the removed sections so you can tell the user what goes away.
-        compact=true leaves out the editorial policy (policy_version stays) and the record JSON
-        Schema, keeping the category's fields and infobox_research; use it after the first
-        document of a run. Call get_editorial_policy if policy_version changes.
+        Use edit_policy=replace ONLY when the user asked to delete parts of the article or rewrite it.
+        compact=true (default) leaves out the verbose editorial policy body and record JSON Schema
+        while keeping fields, configurations, infobox_research, policy_version and expected_infobox_name.
+        Pass compact=false or call get_editorial_policy / get_product_schema(category) if full reference
+        details are needed.
         """
         try:
             session = context._session(WRITE_SCOPE)
@@ -128,15 +126,18 @@ def register_tools(mcp):
         preparation_id: str,
         sources: list[dict] | None = None,
         capability_probe: bool = False,
+        compact: bool = True,
+        limit: int = 5,
     ) -> dict:
-        """Continue image search from URLs the caller opened (official product pages, press kits,
-        retailers, reviews, or Wikimedia Commons).
+        """Extract and validate product image candidates from URLs you opened (official product
+        pages, press kits, retailers, reviews, or Wikimedia Commons).
 
         sources=[{url, kind: official_page|official_media|commons_external}]. The server fetches each
-        URL, extracts product photos, validates image bytes/resolution, and returns candidate_ids
-        shared with register_external_image and upload_image_candidate. This tool never uploads.
-        Pick the best candidate_id (or show candidate URLs to the user if unsure) and upload with
-        upload_image_candidate before validate_document.
+        URL, extracts product photos, validates image bytes/resolution, and deduplicates resized
+        variants. compact=true (default) returns the top `limit` (default 5) unique candidates with
+        uploadable=true/false. Pass any uploadable=true candidate_id directly to
+        upload_image_candidate(candidate_id, page_title, preparation_id=...) without calling
+        register_external_image again. This tool never uploads.
         """
 
         try:
@@ -152,13 +153,16 @@ def register_tools(mcp):
                 identity["manufacturer"] = str(prepared["product"].get("manufacturer") or "")
             if not prepared.get("image_job_id"):
                 raise AppError("image_job_not_found")
-            return photo_acquisition.acquire(
+            result = photo_acquisition.acquire(
                 prepared["image_job_id"],
                 sources or [],
                 fetcher=photo_acquisition.default_html_fetcher,
                 identity=identity,
                 file_lookup=photo_upload.default_file_lookup,
             )
+            if compact:
+                return compact_image_acquisition(result, limit=limit)
+            return result
         except ERRORS as exc:
             return failure(exc)
 
@@ -175,7 +179,7 @@ def register_tools(mcp):
         use_elicitation: bool = False,
         capability_probe: bool = False,
         mode: Literal["publish", "draft"] = "publish",
-        compact: bool = False,
+        compact: bool = True,
         ctx: context.Context | None = None,
     ) -> dict:
         """Render/compare and validate the candidate WITHOUT saving its text, Record, Draft or Work state.

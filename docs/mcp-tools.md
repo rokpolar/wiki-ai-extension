@@ -42,7 +42,7 @@
 
 `prepare_document`는 정책과 제품 스키마를 함께 반환합니다. 작성 중에는 이를 사용하고, 독립적인 검토나 조회에만 `get_editorial_policy`와 `get_product_schema`를 호출합니다.
 
-여러 문서를 쓸 때는 첫 문서 다음부터 `prepare_document(compact=true)`를 씁니다. 편집 정책(`policy_version`만 남김)과 Product Record의 JSON Schema를 빼고, 그 카테고리의 `fields`·`configurations`·`infobox_research`만 돌려주므로 응답이 4분의 1 이하로 줄어듭니다(case 약 8만 자 → 약 6천 자). `policy_version`이 바뀌면 `get_editorial_policy`, 전체 스키마가 필요하면 `get_product_schema(category)`를 부릅니다. `get_product_schema(category, include_json_schema=false)`도 JSON Schema만 뺍니다. `validate_document(compact=true)`는 미리보기 HTML(`rendered_html`, `diff_html`)과 전체 diff를 빼고 `diff_summary`(바뀐 줄 수)를 줍니다. 오류·질문·경고·`coverage`·`render_check`·`removed_sections`·해시와 제출할 `wikitext`는 그대로입니다.
+`prepare_document`, `validate_document`, `acquire_representative_image`는 기본값으로 `compact=true`를 반환합니다. `prepare_document`는 편집 정책 본문과 Product Record JSON Schema를 빼고 `expected_infobox_name`·카테고리 `fields`·`configurations`·`infobox_research`만 돌려주며(`compact=false` 또는 `get_editorial_policy` / `get_product_schema(category)`로 전체 조회 가능), `validate_document`는 미리보기 HTML과 전체 diff 대신 `diff_summary`와 검증 결과·`wikitext`·해시를 돌려줍니다. `acquire_representative_image`는 리사이즈 중복 후보를 묶고 상위 `limit`(기본 5)개와 `uploadable` 여부를 반환합니다.
 
 `get_document_run`은 문서마다 마지막 `validate_document` 결과의 요약(`last_validation`: 준비 여부, 남은 오류 코드와 칸, 열린 질문 수, 경고 코드, 확인 시각)과 그때 비어 있던 적용 가능한 핵심·권장 칸(`missing`)을 함께 돌려줍니다. 검증한 적이 없으면 둘 다 `null`입니다. 요약은 준비 기록과 따로 `document_validations` 표에 저장하며 문서 본문은 저장하지 않습니다. `missing`은 비어 있는 칸일 뿐 조사 여부를 뜻하지 않습니다.
 

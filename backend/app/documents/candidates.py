@@ -19,8 +19,9 @@ from app.core.titles import same_title
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.documents.evidence import verify as verify_evidence
 from app.images.photo_field import reflect_empty_photo
-from app.integrations.mediawiki import find_representative_image_param, get_template_data
+from app.integrations.mediawiki import get_template_data
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
+from app.integrations.mediawiki.uploads import template_image_param
 from app.policy.validate import removed_sections, validate_draft
 from app.products import page_identity
 from app.products.applicability import coverage
@@ -560,6 +561,39 @@ def _keep_retained(category, params, fields, retained_fields):
     return kept
 
 
+def _normalize_infobox_name(
+    nodes, params_list, identity, questions, warnings, *, key_fn=identity_key
+):
+    """Auto-prefix manufacturer when `이름` gives the exact model alone; ask only on real mismatch."""
+    title_name = page_identity.full_name(identity)
+    model_only = page_identity.full_name(identity, with_manufacturer=False)
+    actual = plain(params_list[0].get("이름", ""))
+    if key_fn(actual) == key_fn(title_name):
+        return
+    maker = plain(params_list[0].get("제조사", ""))
+    same_maker = not maker or identity_key(maker) == identity_key(identity.get("manufacturer", ""))
+    if actual and same_maker and key_fn(actual) == key_fn(model_only):
+        for node, params in zip(nodes, params_list, strict=True):
+            node.add("이름", title_name)
+            params["이름"] = title_name
+        warnings.append(
+            issue(
+                "infobox_name_normalized",
+                f"인포박스 이름 '{actual}'을 '{title_name}'으로 자동 정규화했습니다.",
+                field="이름",
+            )
+        )
+        return
+    questions.append(
+        ask(
+            "product_identity_conflict",
+            "인포박스 이름과 대상 모델이 다릅니다.",
+            "어느 모델이 실제 작성 대상인지 확인해 주세요.",
+            field="이름",
+        )
+    )
+
+
 def _product(code, node, category, identity, sources, conflicts, baseline=None, old_params=None):
     errors: list[dict[str, Any]] = []
     questions: list[dict[str, Any]] = []
@@ -598,16 +632,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
         )
         return None, errors, questions, warnings
     preserved_id = _preserved_product_id(baseline, identity, errors)
-    title_name = page_identity.full_name(identity)
-    if identity_key(plain(params.get("이름", ""))) != identity_key(title_name):
-        questions.append(
-            ask(
-                "product_identity_conflict",
-                "인포박스 이름과 대상 모델이 다릅니다.",
-                "어느 모델이 실제 작성 대상인지 확인해 주세요.",
-                field="이름",
-            )
-        )
+    _normalize_infobox_name([node], [params], identity, questions, warnings)
     fields, configs, normalized_conflicts = read_rows(
         node, category, params, sources, conflicts, errors, questions, warnings
     )
@@ -799,17 +824,14 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
         )
         return None, errors, questions, warnings
     preserved_id = _preserved_product_id(baseline, identity, errors)
-    if name_key(plain(page.boxes[0].params.get("이름", ""))) != name_key(
-        page_identity.full_name(identity)
-    ):
-        questions.append(
-            ask(
-                "product_identity_conflict",
-                "인포박스 이름과 대상 모델이 다릅니다.",
-                "어느 모델이 실제 작성 대상인지 확인해 주세요.",
-                field="이름",
-            )
-        )
+    _normalize_infobox_name(
+        [box.node for box in page.boxes],
+        [box.params for box in page.boxes],
+        identity,
+        questions,
+        warnings,
+        key_fn=name_key,
+    )
     own = retained if preserve_projection else None
     compared = baseline or own
     candidate = load_projection(page.boxes[0].params.get(PARAMETER), None)
@@ -1269,8 +1291,15 @@ def validate(
 ):
     mainspace(snapshot, title)
     text = text or ""
-    if all(_plain_names(node) for node, _ in product_boxes(mwparserfromhell.parse(text))):
-        text = reflect_empty_photo(text, image_selection)
+    initial_boxes = product_boxes(mwparserfromhell.parse(text))
+    initial_templatedata = (
+        get_template_data(CATEGORIES[initial_boxes[0][1]]["template"]) if initial_boxes else None
+    )
+    initial_image_param = template_image_param(initial_templatedata) if initial_boxes else None
+    if not initial_boxes or all(_plain_names(node) for node, _ in initial_boxes):
+        text = reflect_empty_photo(
+            text, image_selection, image_param=initial_image_param, caption=title
+        )
     code = mwparserfromhell.parse(text)
     before = mwparserfromhell.parse(snapshot.wikitext or "")
     boxes, old_boxes = product_boxes(code), product_boxes(before)
@@ -1297,8 +1326,12 @@ def validate(
     if page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS}:
         node, category = boxes[0]
         template = CATEGORIES[category]["template"]
-        templatedata = get_template_data(template)
-        image_param = find_representative_image_param(templatedata)
+        templatedata = (
+            initial_templatedata
+            if initial_boxes and initial_boxes[0][1] == category
+            else get_template_data(template)
+        )
+        image_param = template_image_param(templatedata)
         old_usable = old_page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS}
         baseline = (
             _baseline_for(

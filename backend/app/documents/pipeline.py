@@ -173,6 +173,8 @@ def prepare(
     )
     if product and product.get("category"):
         result["schema"] = schema_document(product["category"])
+    if isinstance(product, dict) and product.get("manufacturer") and product.get("model"):
+        result["expected_infobox_name"] = page_identity.full_name(product)
     result["image_acquisition"] = image_job
     if warning:
         result["warnings"] = [warning]

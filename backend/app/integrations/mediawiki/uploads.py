@@ -82,6 +82,22 @@ class ProvenanceConflict(Exception):
     """
 
 
+def template_image_param(templatedata: dict | None) -> str | None:
+    """Return the template's representative image parameter, or None when TemplateData defines
+    params without any image parameter. Falls back to DEFAULT_IMAGE_PARAM only when TemplateData
+    is missing."""
+    params = (templatedata or {}).get("params") or {}
+    if not params:
+        return DEFAULT_IMAGE_PARAM
+    for name in REPRESENTATIVE_IMAGE_PARAM_CANDIDATES:
+        if name in params:
+            return name
+    for name in params:
+        if "사진" in name or name.casefold() in {"image", "photo", "thumbnail"}:
+            return name
+    return None
+
+
 def find_representative_image_param(templatedata: dict | None) -> str:
     """Find the representative image parameter in TemplateData; default to the localized photo
     parameter.
@@ -303,6 +319,10 @@ def _ensure_provenance(
     return provenance_state(description, saved.wikitext) == "present"
 
 
+def _name_tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9가-힣]+", (text or "").casefold()) if len(t) >= 2}
+
+
 def upload_representative_image(
     image: dict,
     *,
@@ -322,8 +342,18 @@ def upload_representative_image(
     original = image.get("filename")
     if provenance is not None:
         model = _safe_filename_part(page_title)
-        if not original or model.casefold() not in _safe_filename_part(original).casefold():
-            original = f"{model}_{original or 'image'}"
+        if not original:
+            original = model
+        else:
+            orig_stem = original.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].rsplit(".", 1)[0]
+            model_tokens = _name_tokens(page_title)
+            orig_tokens = _name_tokens(orig_stem)
+            if model.casefold() in _safe_filename_part(orig_stem).casefold():
+                pass
+            elif model_tokens and len(model_tokens & orig_tokens) * 2 >= len(model_tokens):
+                original = model
+            else:
+                original = f"{model}_{original}"
     filename = sanitize_upload_filename(
         page_title,
         image.get("mime", "image/jpeg"),

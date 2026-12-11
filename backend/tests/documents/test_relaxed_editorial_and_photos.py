@@ -278,3 +278,201 @@ def test_upload_user_image_rejects_corrupt_bytes(monkeypatch):
     )
     assert result["status"] == "failed"
     assert result["error_code"] == "invalid_image"
+
+
+def test_infobox_name_omitting_manufacturer_auto_normalizes_without_user_question(monkeypatch):
+    wiki = setup_document_wiki(monkeypatch)
+    prepared = prepare(
+        wiki,
+        title="Noctua NA-IS1-12 Sx2",
+        product={"category": "accessory", "manufacturer": "Noctua", "model": "NA-IS1-12 Sx2"},
+    )
+    assert prepared["expected_infobox_name"] == "Noctua NA-IS1-12 Sx2"
+    wikitext = """{{잡템
+|이름=NA-IS1-12 Sx2
+|제조사=Noctua
+|종류=흡기용 팬 스페이서
+}}
+== 개요 ==
+Noctua의 120 mm 흡기용 팬 스페이서 세트다.
+"""
+    checked = validate(
+        prepared,
+        wikitext,
+        sources=[
+            {"source_id": "s1", "kind": "official", "url": "https://noctua.example/na-is1-12"}
+        ],
+    )
+    assert checked["ready"] is True, checked
+    assert checked["questions"] == []
+    assert "|이름=Noctua NA-IS1-12 Sx2" in checked["wikitext"]
+    assert "infobox_name_normalized" in {w["code"] for w in checked["warnings"]}
+
+    # A genuinely different model still asks for user confirmation.
+    wrong_model = wikitext.replace("NA-IS1-12 Sx2", "NA-IS1-14 Sx2")
+    conflict = validate(
+        prepared,
+        wrong_model,
+        sources=[
+            {"source_id": "s1", "kind": "official", "url": "https://noctua.example/na-is1-12"}
+        ],
+    )
+    assert conflict["outcome"] == "needs_user_input"
+    assert conflict["questions"][0]["code"] == "product_identity_conflict"
+
+
+def test_template_without_photo_param_inserts_body_thumbnail_instead_of_unsupported_field(
+    monkeypatch,
+):
+    from app.documents import candidates as doc_candidates
+
+    wiki = setup_document_wiki(monkeypatch)
+    prepared = prepare(
+        wiki,
+        title="Noctua NA-IS1-12 Sx2",
+        product={"category": "accessory", "manufacturer": "Noctua", "model": "NA-IS1-12 Sx2"},
+    )
+    monkeypatch.setattr(
+        doc_candidates,
+        "get_template_data",
+        lambda name: {
+            "params": {
+                k: {}
+                for k in (
+                    "이름",
+                    "버전",
+                    "제조사",
+                    "종류",
+                    "구매처",
+                    "설명1",
+                    "설명2",
+                    "설명3",
+                    "정규화 사양",
+                    "문서 상태",
+                )
+            }
+        },
+    )
+    verified_info = {
+        "status": "verified",
+        "filename": "Noctua_NA-IS1-12_Sx2_e2a64f489d2a.jpg",
+        "mime": "image/jpeg",
+        "width": 1320,
+        "height": 650,
+        "url": "https://wiki.test/images/Noctua_NA-IS1-12_Sx2_e2a64f489d2a.jpg",
+    }
+    monkeypatch.setattr("app.documents.candidates.verify_wiki_file", lambda name: verified_info)
+    monkeypatch.setattr(
+        "app.documents.pipeline.selection_for_hash",
+        lambda job_id: {
+            "filename": "Noctua_NA-IS1-12_Sx2_e2a64f489d2a.jpg",
+            "evidence_digest": "abc",
+        },
+    )
+    wikitext = """{{잡템
+|이름=Noctua NA-IS1-12 Sx2
+|제조사=Noctua
+|종류=흡기용 팬 스페이서
+}}
+== 개요 ==
+Noctua의 120 mm 흡기용 팬 스페이서 세트다.
+"""
+    checked = validate(
+        prepared,
+        wikitext,
+        sources=[
+            {"source_id": "s1", "kind": "official", "url": "https://noctua.example/na-is1-12"}
+        ],
+    )
+    assert checked["ready"] is True, checked["errors"]
+    assert "|사진=" not in checked["wikitext"]
+    assert (
+        "[[파일:Noctua_NA-IS1-12_Sx2_e2a64f489d2a.jpg|섬네일|Noctua NA-IS1-12 Sx2]]"
+        in checked["wikitext"]
+    )
+    assert "unsupported_field" not in {w["code"] for w in checked["warnings"]}
+
+
+def test_compact_image_acquisition_deduplicates_resized_variants_and_marks_uploadable():
+    from app.documents.compact import compact_image_acquisition
+
+    raw = {
+        "job_id": "imgjob_1",
+        "product_id": "accessory:noctua:nais112sx2",
+        "page_title": "Noctua NA-IS1-12 Sx2",
+        "processing_status": "needs_review",
+        "wiki_filename": "",
+        "last_failure_reason": "rights_unverified",
+        "search": {
+            "stage_failures": {
+                "official_page": [{"url": "https://noctua.at", "reason": "http_429"}]
+            }
+        },
+        "candidates": [
+            {
+                "candidate_id": "discovered_small",
+                "image_url": "https://i0.wp.com/review.example/noctua-na-is1-12-s2x-300x148.jpg?w=300&ssl=1",
+                "source_page_url": "https://review.example/post",
+                "file_status": "ready",
+                "match_status": "verified",
+                "rights_status": "needs_review",
+                "quality_score": 50.0,
+                "file_validation": {"width": 300, "height": 148, "mime": "image/jpeg"},
+            },
+            {
+                "candidate_id": "discovered_large",
+                "image_url": "https://i0.wp.com/review.example/noctua-na-is1-12-s2x.jpg?w=1320&ssl=1",
+                "source_page_url": "https://review.example/post",
+                "file_status": "ready",
+                "match_status": "verified",
+                "rights_status": "needs_review",
+                "quality_score": 68.5,
+                "file_validation": {"width": 1320, "height": 650, "mime": "image/jpeg"},
+            },
+        ],
+    }
+    slim = compact_image_acquisition(raw, limit=5)
+    assert slim["total_candidates"] == 2
+    assert slim["unique_candidates"] == 1
+    assert len(slim["candidates"]) == 1
+    top = slim["candidates"][0]
+    assert top["candidate_id"] == "discovered_large"
+    assert top["width"] == 1320 and top["height"] == 650
+    assert top["rights_status"] == "attributed"
+    assert top["uploadable"] is True
+    assert slim["stage_failures"]["official_page"][0]["reason"] == "http_429"
+
+
+def test_upload_filename_avoids_duplicating_product_name(monkeypatch):
+    import base64
+    from unittest.mock import MagicMock
+
+    from app.integrations.mediawiki import uploads
+
+    content = png(640, 480)
+    site = MagicMock()
+    site.upload.return_value = {"result": "Success", "filename": "Noctua_NA-IS1-12_Sx2_hash.png"}
+    monkeypatch.setattr(uploads, "user_site", lambda cookies: site)
+    monkeypatch.setattr(uploads, "_ensure_provenance", lambda *a, **kw: True)
+    uploads.upload_representative_image(
+        {
+            "base64": base64.b64encode(content).decode(),
+            "mime": "image/png",
+            "filename": "noctua-na-is1-12-s2x.png",
+        },
+        page_title="Noctua NA-IS1-12 Sx2",
+        task_id="t",
+        wiki_cookies={"s": "x"},
+        wiki_username="alice",
+        provenance={
+            "source_page_url": "https://review.example/post",
+            "image_url": "https://review.example/noctua-na-is1-12-s2x.png",
+            "rights_holder": "review.example",
+            "reuse_basis_type": "product_source",
+            "reuse_basis": "출처 표기",
+            "rights_status": "attributed",
+        },
+    )
+    uploaded_name = site.upload.call_args.kwargs["filename"]
+    assert uploaded_name.startswith("Noctua_NA-IS1-12_Sx2_")
+    assert "s2x" not in uploaded_name

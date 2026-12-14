@@ -471,6 +471,7 @@ function createATrousDenoiseMaterial(params: {
       tColor: { value: null as THREE.Texture | null },
       tGBuffer: { value: null as THREE.Texture | null },
       stepSize: { value: 1.0 },
+      liftPaper: { value: false },
       sigmaColor: { value: 0.125 },
       enableFireflyFilter: { value: 0.0 },
     },
@@ -485,6 +486,7 @@ function createATrousDenoiseMaterial(params: {
       uniform sampler2D tColor;
       uniform sampler2D tGBuffer;
       uniform float stepSize;
+      uniform bool liftPaper;
       uniform float sigmaColor;
       uniform float enableFireflyFilter;
       varying vec2 vUv;
@@ -513,6 +515,10 @@ function createATrousDenoiseMaterial(params: {
         vec3 cNorm = cGeo.xyz;
         float cDepth = cGeo.w;
         bool cHasGeo = cDepth > 0.0005;
+        if (stepSize > 7.0 && cHasGeo) {
+          gl_FragColor = cCol;
+          return;
+        }
 
         // Pass 0: G-buffer-aware 4-neighbor relative spike/dropout filter (preserves genuine HDR highlights, M5)
         if (enableFireflyFilter > 0.5) {
@@ -558,7 +564,10 @@ function createATrousDenoiseMaterial(params: {
         }
 
         vec3 cPerc = toPerceptual(cCol.rgb);
-        float invTwoSigmaCSq = 0.5 / max(sigmaColor * sigmaColor, 1e-5);
+        // In RGB the squared distance counts an achromatic fluctuation three times.
+        // Use a broad first pass for noisy irradiance, then tighten around contact shadows.
+        float sigma = cHasGeo ? sigmaColor : (stepSize < 1.5 ? 0.48 : 0.17);
+        float invTwoSigmaCSq = 0.5 / max(sigma * sigma, 1e-5);
         float depthSigma = max(cDepth * 0.028 * stepSize, 0.0035);
 
         // 5x5 B3-spline A-Trous wavelet kernel weights
@@ -600,6 +609,7 @@ function createATrousDenoiseMaterial(params: {
 
             vec3 dP = toPerceptual(sCol.rgb) - cPerc;
             float wColor = exp(-dot(dP, dP) * invTwoSigmaCSq);
+            if (abs(cCol.a - sCol.a) > 0.1) wColor = 0.0;
             float w = kSpatial * wGeo * wColor;
 
             acc += sCol * w;
@@ -614,6 +624,8 @@ function createATrousDenoiseMaterial(params: {
             ? /* glsl */ `
         float a = clamp(result.a, 0.0, 1.0);
         vec3 straightRgb = a > 1e-4 ? (result.rgb / a) : vec3(0.0);
+        // Lift the paper by half a stop while keeping the contact shadow anchored.
+        if (!cHasGeo && liftPaper) straightRgb *= 1.0 + 0.414 * smoothstep(0.12, 0.85, dot(straightRgb, vec3(0.2126, 0.7152, 0.0722)));
         gl_FragColor = vec4(straightRgb, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -626,6 +638,39 @@ function createATrousDenoiseMaterial(params: {
       }
     `,
   });
+}
+
+// Blend the overlapping strips in premultiplied alpha. Assemble columns into
+// a row first so crossing seams get the same weights in both directions.
+function joinView(
+  dest: CanvasRenderingContext2D, src: HTMLCanvasElement,
+  x: number, y: number, overlap: number, vertical: boolean
+): void {
+  const w = Math.min(src.width, dest.canvas.width - x);
+  const h = Math.min(src.height, dest.canvas.height - y);
+  if (!overlap) {
+    dest.drawImage(src, x, y);
+    return;
+  }
+  const sw = vertical ? w : overlap;
+  const sh = vertical ? overlap : h;
+  const prev = dest.getImageData(x, y, sw, sh);
+  dest.clearRect(x, y, w, h);
+  dest.drawImage(src, x, y);
+  const next = dest.getImageData(x, y, sw, sh);
+  const a = prev.data;
+  const b = next.data;
+  for (let i = 0; i < b.length; i += 4) {
+    const d = vertical ? Math.floor(i / 4 / sw) : (i / 4) % sw;
+    const t = (d + 0.5) / overlap;
+    const wa = (1 - t) * a[i + 3];
+    const wb = t * b[i + 3];
+    if (wa + wb > 0) {
+      for (let c = i; c < i + 3; c++) b[c] = (wa * a[c] + wb * b[c]) / (wa + wb);
+    }
+    b[i + 3] = wa + wb;
+  }
+  dest.putImageData(next, x, y);
 }
 
 const TILE_SUBDIVISION_LADDER: ReadonlyArray<readonly [number, number]> = [
@@ -665,9 +710,20 @@ export async function capturePathtracedSnapshot(
   const targetSamples = options.pathtraceSamples ?? (isMobile ? 24 : 48);
 
   const maxLongEdge = isMobile ? 960 : gpuProfile.recommendedPtMaxLongEdge;
-  const scale = Math.min(1, maxLongEdge / Math.max(width, height));
-  const ptW = Math.max(256, Math.round((width * scale) / 2) * 2);
-  const ptH = Math.max(256, Math.round((height * scale) / 2) * 2);
+  // The wavelet kernel reaches 2*(1+2+4+8) pixels plus the outlier filter.
+  // Render overlapping off-axis views at output pixel pitch, sharing one BVH.
+  const feather = 32;
+  const border = 32 + feather;
+  const cols = Math.ceil(width / (maxLongEdge - 2 * border));
+  const rows = Math.ceil(height / (maxLongEdge - 2 * border));
+  const padX = cols > 1 ? border : 0;
+  const padY = rows > 1 ? border : 0;
+  const coreW = Math.ceil(width / cols);
+  const coreH = Math.ceil(height / rows);
+  const ptW = coreW + 2 * padX;
+  const ptH = coreH + 2 * padY;
+  const viewCount = cols * rows;
+  const whiteSweep = config.preset === 'white-studio' && !effectiveTransparent;
 
   // Save renderer & scene state to restore 100% cleanly in finally
   const prevSize = new THREE.Vector2();
@@ -725,11 +781,23 @@ export async function capturePathtracedSnapshot(
   overheadArea.lookAt(target);
   ptLightGroup.add(overheadArea);
 
+  if (config.preset === 'white-studio') {
+    // A narrow rear strip defines the lip of the machined panels. Keep the
+    // ceiling diffusion weaker than the key so adjacent faces stay distinct.
+    const strip = new ShapedAreaLight(new THREE.Color('#fff6e9').multiply(tint), 8, 0.18, 0.84);
+    strip.position.set(0.48, 0.46, -0.31);
+    strip.lookAt(target);
+    ptLightGroup.add(strip);
+    keyArea.width = 0.92;
+    keyArea.height = 1.18;
+    keyArea.intensity = 6.4;
+    overheadArea.intensity = 0.85;
+  }
   scene.add(ptLightGroup);
 
   const studioHdr = createStudioHdrEquirect(config.preset, config.colorTempK);
   scene.environment = studioHdr;
-  scene.environmentIntensity = preset.envIntensity * 1.16;
+  scene.environmentIntensity = preset.envIntensity * (config.preset === 'white-studio' ? 0.72 : 1.16);
   scene.background = effectiveTransparent ? null : studioHdr;
 
   const ptCam = options.enableDof
@@ -802,9 +870,11 @@ export async function capturePathtracedSnapshot(
     if (tileLadderIdx < 0) tileLadderIdx = 1;
     let [tileCols, tileRows] = TILE_SUBDIVISION_LADDER[tileLadderIdx];
 
+    // Reset the stratified sequence on camera changes (missing in upstream typings).
+    (tracer as WebGLPathTracer & { stableNoise: boolean }).stableNoise = true;
     tracer.pausePathTracing = false;
     tracer.bounces = isMobile ? 2 : 3;
-    tracer.transmissiveBounces = 2;
+    tracer.transmissiveBounces = 6;
     tracer.multipleImportanceSampling = true;
     tracer.filterGlossyFactor = 0.5;
     tracer.renderDelay = 0;
@@ -839,6 +909,13 @@ export async function capturePathtracedSnapshot(
 
     if (signal?.aborted) throw new DOMException('스냅샷 촬영을 취소했습니다.', 'AbortError');
 
+    const outCtx = out.getContext('2d', { willReadFrequently: true });
+    if (!outCtx) throw new Error('Could not create 2D output canvas');
+    const row = document.createElement('canvas');
+    row.width = width;
+    row.height = coreH + (padY ? 2 * feather : 0);
+    const rowCtx = row.getContext('2d', { willReadFrequently: true });
+    if (!rowCtx) throw new Error('Could not create snapshot row');
     let lastProgress = performance.now();
     const checkCapture = () => {
       if (signal?.aborted) throw new DOMException('스냅샷 촬영을 취소했습니다.', 'AbortError');
@@ -848,289 +925,318 @@ export async function capturePathtracedSnapshot(
       }
     };
 
-    // Adaptive GPU Pacing state (always start at 1 tile/batch until real GPU speed is measured, L1)
-    const targetUtil = gpuMode === 'fast' ? 0.90 : 0.70;
-    let tilesPerBatch = 1;
-    let emaTileMs = 0;
-    let completedDispatches = 0;
-    let tdrSubdivisions = 0;
-    let reported = 0;
-    const modeLabel = gpuMode === 'fast' ? '빠른 모드' : '쾌적 모드';
+    for (let view = 0; view < viewCount; view++) {
+      const x = (view % cols) * coreW;
+      const y = Math.floor(view / cols) * coreH;
+      ptCam.setViewOffset(width, height, x - padX, y - padY, ptW, ptH);
+      tracer.updateCamera();
+      // Adaptive GPU Pacing state (always start at 1 tile/batch until real GPU speed is measured, L1)
+      const targetUtil = gpuMode === 'fast' ? 0.90 : 0.70;
+      let tilesPerBatch = 1;
+      let emaTileMs = 0;
+      let completedDispatches = 0;
+      let tdrSubdivisions = 0;
+      let reported = 0;
+      const modeLabel = gpuMode === 'fast' ? '빠른 모드' : '쾌적 모드';
 
-    while (tracer.samples < targetSamples) {
-      checkCapture();
-      const before = tracer.samples;
-      const totalTilesPerSample = tileCols * tileRows;
-      const remainingSamples = Math.max(0, targetSamples - tracer.samples);
-      const remainingTiles = Math.max(1, Math.ceil(remainingSamples * totalTilesPerSample));
-      const dispatchCount = Math.min(tilesPerBatch, remainingTiles);
-
-      const batchStart = performance.now();
-      for (let b = 0; b < dispatchCount; b++) {
-        tracer.renderSample();
-      }
-      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      if (!fence) {
+      while (tracer.samples < targetSamples) {
         checkCapture();
-        throw new Error('GPU 동기화를 시작할 수 없습니다.');
-      }
-      try {
-        gl.flush();
-        const pollMs = emaTileMs > 0 && emaTileMs < 12 ? 1 : 3;
-        let status: number;
-        do {
-          await new Promise<void>((resolve) => setTimeout(resolve, pollMs));
+        const before = tracer.samples;
+        const totalTilesPerSample = tileCols * tileRows;
+        const remainingSamples = Math.max(0, targetSamples - tracer.samples);
+        const remainingTiles = Math.max(1, Math.ceil(remainingSamples * totalTilesPerSample));
+        const dispatchCount = Math.min(tilesPerBatch, remainingTiles);
+
+        const batchStart = performance.now();
+        for (let b = 0; b < dispatchCount; b++) {
+          tracer.renderSample();
+        }
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (!fence) {
           checkCapture();
-          status = gl.clientWaitSync(fence, 0, 0);
-        } while (status === gl.TIMEOUT_EXPIRED);
-        if (status === gl.WAIT_FAILED) throw new Error('GPU 작업 완료 확인에 실패했습니다.');
-      } finally {
-        gl.deleteSync(fence);
-      }
-
-      const batchGpuMs = Math.max(1, performance.now() - batchStart);
-      const measuredTileMs = batchGpuMs / dispatchCount;
-      completedDispatches++;
-      if (completedDispatches > 2) {
-        emaTileMs = emaTileMs === 0 ? measuredTileMs : emaTileMs * 0.65 + measuredTileMs * 0.35;
-      }
-
-      if (
-        completedDispatches >= 4 &&
-        tracer.samples < 1.5 &&
-        emaTileMs > 180 &&
-        tdrSubdivisions < 2 &&
-        tileLadderIdx < TILE_SUBDIVISION_LADDER.length - 1
-      ) {
-        tileLadderIdx++;
-        [tileCols, tileRows] = TILE_SUBDIVISION_LADDER[tileLadderIdx];
-        tilesPerBatch = 1;
-        tdrSubdivisions++;
-        tracer.tiles.set(tileCols, tileRows);
-        tracer.reset();
-        emaTileMs = 0;
-        completedDispatches = 0;
-        lastProgress = performance.now();
-        onProgress?.({
-          phase: 'rendering',
-          percent: 23,
-          detail: `GPU 부하 보호: 타일 자동 세분화 (${tileCols}×${tileRows})…`,
-        });
-        await new Promise<void>((resolve) => setTimeout(resolve, 16));
-        continue;
-      }
-
-      if (emaTileMs > 0 && emaTileMs < 12) {
-        const targetBurstMs = gpuMode === 'fast' ? 36 : 22;
-        tilesPerBatch = Math.max(1, Math.min(6, Math.floor(targetBurstMs / Math.max(2, emaTileMs))));
-      } else if (emaTileMs > 40) {
-        tilesPerBatch = 1;
-      } else if (emaTileMs > 0) {
-        tilesPerBatch = gpuMode === 'fast' ? 2 : 1;
-      }
-
-      if (tracer.samples > before) lastProgress = performance.now();
-      const doneSamples = Math.floor(tracer.samples);
-      if (doneSamples !== reported) {
-        reported = doneSamples;
-        onProgress?.({
-          phase: 'rendering',
-          percent: Math.round(24 + (doneSamples / targetSamples) * 66),
-          detail: `GPU 패스트레이싱 누적 중 (${doneSamples} / ${targetSamples} 샘플 · ${ptW}×${ptH} · ${modeLabel})`,
-        });
-      }
-
-      const desiredRestMs = batchGpuMs * ((1 - targetUtil) / targetUtil);
-      const cooldownMs =
-        gpuMode === 'fast'
-          ? Math.round(Math.min(10, Math.max(2, desiredRestMs)))
-          : Math.round(Math.min(28, Math.max(6, desiredRestMs)));
-      await new Promise<void>((resolve) => setTimeout(resolve, cooldownMs));
-    }
-    checkCapture();
-
-    onProgress?.({
-      phase: 'finishing',
-      percent: 92,
-      detail: 'G-Buffer 기반 A-Trous 노이즈 제거 및 AgX 톤매핑 중…',
-    });
-    await nextFrame();
-
-    // -------------------------------------------------------------------------
-    // 1-frame Alpha-Aware Raster G-Buffer (View Normal + Linear Depth) +
-    // 3-Pass A-Trous Wavelet Joint Bilateral Denoiser (Unity 6 HDRP / SVGF-style)
-    // -------------------------------------------------------------------------
-    const gBufferRT = new THREE.WebGLRenderTarget(ptW, ptH, {
-      type: THREE.HalfFloatType,
-      format: THREE.RGBAFormat,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthBuffer: true,
-      stencilBuffer: false,
-    });
-    const pingRT = new THREE.WebGLRenderTarget(ptW, ptH, {
-      type: THREE.HalfFloatType,
-      format: THREE.RGBAFormat,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      depthBuffer: false,
-      stencilBuffer: false,
-    });
-    const pongRT = new THREE.WebGLRenderTarget(ptW, ptH, {
-      type: THREE.HalfFloatType,
-      format: THREE.RGBAFormat,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      depthBuffer: false,
-      stencilBuffer: false,
-    });
-
-    const opaqueGBufferMat = createGBufferMaterial();
-    const alphaGBufferMatCache = new Map<string, THREE.ShaderMaterial>();
-    const hdrPassMat = createATrousDenoiseMaterial({
-      finalOutput: false,
-      transparent: false,
-    });
-    const finalPassMat = createATrousDenoiseMaterial({
-      finalOutput: true,
-      transparent: effectiveTransparent,
-    });
-    const hdrQuad = new FullScreenQuad(hdrPassMat);
-    const finalQuad = new FullScreenQuad(finalPassMat);
-
-    const getGBufferMatForSource = (srcMat: THREE.Material): THREE.ShaderMaterial => {
-      if (
-        (srcMat instanceof THREE.MeshStandardMaterial ||
-          srcMat instanceof THREE.MeshPhysicalMaterial) &&
-        srcMat.alphaMap &&
-        srcMat.alphaTest > 0
-      ) {
-        srcMat.alphaMap.updateMatrix();
-        const cacheKey = `${srcMat.alphaMap.uuid}:${srcMat.alphaTest.toFixed(3)}`;
-        let mat = alphaGBufferMatCache.get(cacheKey);
-        if (!mat) {
-          mat = createGBufferMaterial({
-            alphaMap: srcMat.alphaMap,
-            alphaTest: srcMat.alphaTest,
-            uvTransform: srcMat.alphaMap.matrix,
-          });
-          alphaGBufferMatCache.set(cacheKey, mat);
+          throw new Error('GPU 동기화를 시작할 수 없습니다.');
         }
-        return mat;
-      }
-      return opaqueGBufferMat;
-    };
+        try {
+          gl.flush();
+          const pollMs = emaTileMs > 0 && emaTileMs < 12 ? 1 : 3;
+          let status: number;
+          do {
+            await new Promise<void>((resolve) => setTimeout(resolve, pollMs));
+            checkCapture();
+            status = gl.clientWaitSync(fence, 0, 0);
+          } while (status === gl.TIMEOUT_EXPIRED);
+          if (status === gl.WAIT_FAILED) throw new Error('GPU 작업 완료 확인에 실패했습니다.');
+        } finally {
+          gl.deleteSync(fence);
+        }
 
-    // Swap materials per regular Mesh (supporting alpha-tested perforations) and temporarily hide
-    // glass meshes, InstancedMesh, Lines, and Points during the 1-frame G-Buffer pass (audit M3).
-    const gBufHiddenObjs: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
-    const gBufSwappedMats: Array<{ mesh: THREE.Mesh; mat: THREE.Material | THREE.Material[] }> = [];
-    const glassSet = new Set<THREE.Object3D>(glassMeshes);
+        const batchGpuMs = Math.max(1, performance.now() - batchStart);
+        const measuredTileMs = batchGpuMs / dispatchCount;
+        completedDispatches++;
+        if (completedDispatches > 2) {
+          emaTileMs = emaTileMs === 0 ? measuredTileMs : emaTileMs * 0.65 + measuredTileMs * 0.35;
+        }
 
-    try {
-      scene.traverseVisible((obj) => {
         if (
-          glassSet.has(obj) ||
-          obj instanceof THREE.InstancedMesh ||
-          obj instanceof THREE.Line ||
-          obj instanceof THREE.Points
+          completedDispatches >= 4 &&
+          tracer.samples < 1.5 &&
+          emaTileMs > 180 &&
+          tdrSubdivisions < 2 &&
+          tileLadderIdx < TILE_SUBDIVISION_LADDER.length - 1
         ) {
-          gBufHiddenObjs.push({ obj, vis: obj.visible });
-          obj.visible = false;
-          return;
+          tileLadderIdx++;
+          [tileCols, tileRows] = TILE_SUBDIVISION_LADDER[tileLadderIdx];
+          tilesPerBatch = 1;
+          tdrSubdivisions++;
+          tracer.tiles.set(tileCols, tileRows);
+          tracer.reset();
+          emaTileMs = 0;
+          completedDispatches = 0;
+          lastProgress = performance.now();
+          onProgress?.({
+            phase: 'rendering',
+            percent: Math.round(24 + (view / viewCount) * 66),
+            detail: `GPU 부하 보호: 타일 자동 세분화 (${tileCols}×${tileRows})…`,
+          });
+          await new Promise<void>((resolve) => setTimeout(resolve, 16));
+          continue;
         }
-        if (obj instanceof THREE.Mesh) {
-          gBufSwappedMats.push({ mesh: obj, mat: obj.material });
-          obj.material = Array.isArray(obj.material)
-            ? obj.material.map((m) => getGBufferMatForSource(m))
-            : getGBufferMatForSource(obj.material);
+
+        if (emaTileMs > 0 && emaTileMs < 12) {
+          const targetBurstMs = gpuMode === 'fast' ? 36 : 22;
+          tilesPerBatch = Math.max(1, Math.min(6, Math.floor(targetBurstMs / Math.max(2, emaTileMs))));
+        } else if (emaTileMs > 40) {
+          tilesPerBatch = 1;
+        } else if (emaTileMs > 0) {
+          tilesPerBatch = gpuMode === 'fast' ? 2 : 1;
         }
+
+        if (tracer.samples > before) lastProgress = performance.now();
+        const doneSamples = Math.floor(tracer.samples);
+        if (doneSamples !== reported) {
+          reported = doneSamples;
+          onProgress?.({
+            phase: 'rendering',
+            percent: Math.round(24 + ((view + doneSamples / targetSamples) / viewCount) * 66),
+            detail: `GPU 패스트레이싱 누적 중 (${view + 1}/${viewCount} 구역 · ${doneSamples} / ${targetSamples} 샘플 · ${ptW}×${ptH} · ${modeLabel})`,
+          });
+        }
+
+        const desiredRestMs = batchGpuMs * ((1 - targetUtil) / targetUtil);
+        const cooldownMs =
+          gpuMode === 'fast'
+            ? Math.round(Math.min(10, Math.max(2, desiredRestMs)))
+            : Math.round(Math.min(28, Math.max(6, desiredRestMs)));
+        await new Promise<void>((resolve) => setTimeout(resolve, cooldownMs));
+      }
+      checkCapture();
+
+      onProgress?.({
+        phase: 'finishing',
+        percent: Math.round(24 + ((view + 1) / viewCount) * 66),
+        detail: 'G-Buffer 기반 A-Trous 노이즈 제거 및 AgX 톤매핑 중…',
+      });
+      await nextFrame();
+
+      // -------------------------------------------------------------------------
+      // 1-frame Alpha-Aware Raster G-Buffer (View Normal + Linear Depth) +
+      // 3-Pass A-Trous Wavelet Joint Bilateral Denoiser (Unity 6 HDRP / SVGF-style)
+      // -------------------------------------------------------------------------
+      const gBufferRT = new THREE.WebGLRenderTarget(ptW, ptH, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+      const pingRT = new THREE.WebGLRenderTarget(ptW, ptH, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+      });
+      const pongRT = new THREE.WebGLRenderTarget(ptW, ptH, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
       });
 
-      const prevSceneBgForGBuf = scene.background;
-      scene.background = null;
+      const opaqueGBufferMat = createGBufferMaterial();
+      const alphaGBufferMatCache = new Map<string, THREE.ShaderMaterial>();
+      const hdrPassMat = createATrousDenoiseMaterial({
+        finalOutput: false,
+        transparent: false,
+      });
+      const finalPassMat = createATrousDenoiseMaterial({
+        finalOutput: true,
+        transparent: effectiveTransparent,
+      });
+      const hdrQuad = new FullScreenQuad(hdrPassMat);
+      const finalQuad = new FullScreenQuad(finalPassMat);
+
+      const getGBufferMatForSource = (srcMat: THREE.Material): THREE.ShaderMaterial => {
+        if (
+          (srcMat instanceof THREE.MeshStandardMaterial ||
+            srcMat instanceof THREE.MeshPhysicalMaterial) &&
+          srcMat.alphaMap &&
+          srcMat.alphaTest > 0
+        ) {
+          srcMat.alphaMap.updateMatrix();
+          const cacheKey = `${srcMat.alphaMap.uuid}:${srcMat.alphaTest.toFixed(3)}`;
+          let mat = alphaGBufferMatCache.get(cacheKey);
+          if (!mat) {
+            mat = createGBufferMaterial({
+              alphaMap: srcMat.alphaMap,
+              alphaTest: srcMat.alphaTest,
+              uvTransform: srcMat.alphaMap.matrix,
+            });
+            alphaGBufferMatCache.set(cacheKey, mat);
+          }
+          return mat;
+        }
+        return opaqueGBufferMat;
+      };
+
+      // Swap materials per regular Mesh (supporting alpha-tested perforations) and temporarily hide
+      // glass meshes, InstancedMesh, Lines, and Points during the 1-frame G-Buffer pass (audit M3).
+      const gBufHiddenObjs: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
+      const gBufSwappedMats: Array<{ mesh: THREE.Mesh; mat: THREE.Material | THREE.Material[] }> = [];
+      const glassSet = new Set<THREE.Object3D>(glassMeshes);
+
       try {
-        renderer.setRenderTarget(gBufferRT);
+        // Leave the seamless sweep at depth zero so it can be filtered independently.
+        if (whiteSweep) {
+          gBufHiddenObjs.push({ obj: roomRoot, vis: roomRoot.visible });
+          roomRoot.visible = false;
+        }
+        scene.traverseVisible((obj) => {
+          if (
+            glassSet.has(obj) ||
+            obj instanceof THREE.InstancedMesh ||
+            obj instanceof THREE.Line ||
+            obj instanceof THREE.Points
+          ) {
+            gBufHiddenObjs.push({ obj, vis: obj.visible });
+            obj.visible = false;
+            return;
+          }
+          if (obj instanceof THREE.Mesh) {
+            gBufSwappedMats.push({ mesh: obj, mat: obj.material });
+            obj.material = Array.isArray(obj.material)
+              ? obj.material.map((m) => getGBufferMatForSource(m))
+              : getGBufferMatForSource(obj.material);
+          }
+        });
+
+        const prevSceneBgForGBuf: THREE.Scene["background"] = scene.background;
+        scene.background = null;
+        try {
+          renderer.setRenderTarget(gBufferRT);
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, ptW, ptH);
+          renderer.autoClear = true;
+          renderer.setClearColor(0x000000, 0);
+          renderer.clear(true, true, true);
+          renderer.render(scene, ptCam);
+        } finally {
+          scene.background = prevSceneBgForGBuf;
+        }
+      } finally {
+        for (const item of gBufSwappedMats) {
+          item.mesh.material = item.mat;
+        }
+        for (const item of gBufHiddenObjs) {
+          item.obj.visible = item.vis;
+        }
+      }
+
+      try {
+        // Tighter perceptual sigma prevents coplanar two-tone seam bleed while keeping studio sweep smooth (M2)
+        const baseSigmaC = targetSamples >= 96 ? 0.095 : targetSamples >= 48 ? 0.125 : 0.145;
+        const step2 = targetSamples <= 24 ? 3.0 : 4.0;
+
+        // Pass 0 (stepSize = 1) + Relative firefly & 0-dropout filter -> pingRT
+        hdrPassMat.uniforms.tColor.value = tracer.target.texture;
+        hdrPassMat.uniforms.tGBuffer.value = gBufferRT.texture;
+        hdrPassMat.uniforms.stepSize.value = 1.0;
+        hdrPassMat.uniforms.sigmaColor.value = baseSigmaC;
+        hdrPassMat.uniforms.enableFireflyFilter.value = 1.0;
+        renderer.setRenderTarget(pingRT);
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, ptW, ptH);
+        hdrQuad.render(renderer);
+
+        // Pass 1 (stepSize = 2) -> pongRT
+        hdrPassMat.uniforms.tColor.value = pingRT.texture;
+        hdrPassMat.uniforms.stepSize.value = 2.0;
+        hdrPassMat.uniforms.sigmaColor.value = baseSigmaC * 0.88;
+        hdrPassMat.uniforms.enableFireflyFilter.value = 0.0;
+        renderer.setRenderTarget(pongRT);
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, ptW, ptH);
+        hdrQuad.render(renderer);
+
+        // One extra wide pass for the sweep only. Never diffuse through the case silhouette.
+        if (whiteSweep) {
+          hdrPassMat.uniforms.tColor.value = pongRT.texture;
+          hdrPassMat.uniforms.stepSize.value = 8;
+          renderer.setRenderTarget(pingRT);
+          hdrQuad.render(renderer);
+        }
+        // Final detail pass and tone mapping.
+        finalPassMat.uniforms.liftPaper.value = whiteSweep;
+        finalPassMat.uniforms.tColor.value = whiteSweep ? pingRT.texture : pongRT.texture;
+        finalPassMat.uniforms.tGBuffer.value = gBufferRT.texture;
+        finalPassMat.uniforms.stepSize.value = step2;
+        finalPassMat.uniforms.sigmaColor.value = baseSigmaC * 0.78;
+        finalPassMat.uniforms.enableFireflyFilter.value = 0.0;
+        renderer.setRenderTarget(null);
         renderer.setScissorTest(false);
         renderer.setViewport(0, 0, ptW, ptH);
         renderer.autoClear = true;
-        renderer.setClearColor(0x000000, 0);
+        if (effectiveTransparent) {
+          renderer.setClearColor(0x000000, 0);
+        }
         renderer.clear(true, true, true);
-        renderer.render(scene, ptCam);
+        finalQuad.render(renderer);
       } finally {
-        scene.background = prevSceneBgForGBuf;
+        renderer.setRenderTarget(null);
+        hdrQuad.dispose();
+        finalQuad.dispose();
+        hdrPassMat.dispose();
+        finalPassMat.dispose();
+        opaqueGBufferMat.dispose();
+        for (const m of alphaGBufferMatCache.values()) {
+          m.dispose();
+        }
+        gBufferRT.dispose();
+        pingRT.dispose();
+        pongRT.dispose();
       }
-    } finally {
-      for (const item of gBufSwappedMats) {
-        item.mesh.material = item.mat;
+
+      if (x === 0) rowCtx.clearRect(0, 0, row.width, row.height);
+      const left = x ? feather : 0;
+      const top = y ? feather : 0;
+      // Crop the outer filter radius before blending. Copy WebGL synchronously.
+      const tile = document.createElement('canvas');
+      tile.width = coreW + left + (padX ? feather : 0);
+      tile.height = coreH + top + (padY ? feather : 0);
+      const tileCtx = tile.getContext('2d', { willReadFrequently: true });
+      if (!tileCtx) throw new Error('Could not create snapshot tile');
+      tileCtx.drawImage(renderer.domElement, left - padX, top - padY);
+      joinView(rowCtx, tile, x - left, 0, left * 2, false);
+      tile.width = tile.height = 0;
+      if ((view + 1) % cols === 0) {
+        joinView(outCtx, row, 0, y - top, top * 2, true);
       }
-      for (const item of gBufHiddenObjs) {
-        item.obj.visible = item.vis;
-      }
+      checkCapture();
     }
-
-    try {
-      // Tighter perceptual sigma prevents coplanar two-tone seam bleed while keeping studio sweep smooth (M2)
-      const baseSigmaC = targetSamples >= 96 ? 0.095 : targetSamples >= 48 ? 0.125 : 0.145;
-      const step2 = targetSamples <= 24 ? 3.0 : 4.0;
-
-      // Pass 0 (stepSize = 1) + Relative firefly & 0-dropout filter -> pingRT
-      hdrPassMat.uniforms.tColor.value = tracer.target.texture;
-      hdrPassMat.uniforms.tGBuffer.value = gBufferRT.texture;
-      hdrPassMat.uniforms.stepSize.value = 1.0;
-      hdrPassMat.uniforms.sigmaColor.value = baseSigmaC;
-      hdrPassMat.uniforms.enableFireflyFilter.value = 1.0;
-      renderer.setRenderTarget(pingRT);
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, ptW, ptH);
-      hdrQuad.render(renderer);
-
-      // Pass 1 (stepSize = 2) -> pongRT
-      hdrPassMat.uniforms.tColor.value = pingRT.texture;
-      hdrPassMat.uniforms.stepSize.value = 2.0;
-      hdrPassMat.uniforms.sigmaColor.value = baseSigmaC * 0.88;
-      hdrPassMat.uniforms.enableFireflyFilter.value = 0.0;
-      renderer.setRenderTarget(pongRT);
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, ptW, ptH);
-      hdrQuad.render(renderer);
-
-      // Pass 2 (stepSize = 3..4) + Unpremultiplied AgX Tone Mapping + sRGB -> Default Framebuffer
-      finalPassMat.uniforms.tColor.value = pongRT.texture;
-      finalPassMat.uniforms.tGBuffer.value = gBufferRT.texture;
-      finalPassMat.uniforms.stepSize.value = step2;
-      finalPassMat.uniforms.sigmaColor.value = baseSigmaC * 0.78;
-      finalPassMat.uniforms.enableFireflyFilter.value = 0.0;
-      renderer.setRenderTarget(null);
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, ptW, ptH);
-      renderer.autoClear = true;
-      if (effectiveTransparent) {
-        renderer.setClearColor(0x000000, 0);
-      }
-      renderer.clear(true, true, true);
-      finalQuad.render(renderer);
-    } finally {
-      renderer.setRenderTarget(null);
-      hdrQuad.dispose();
-      finalQuad.dispose();
-      hdrPassMat.dispose();
-      finalPassMat.dispose();
-      opaqueGBufferMat.dispose();
-      for (const m of alphaGBufferMatCache.values()) {
-        m.dispose();
-      }
-      gBufferRT.dispose();
-      pingRT.dispose();
-      pongRT.dispose();
-    }
-
-    const outCtx = out.getContext('2d', { willReadFrequently: true });
-    if (!outCtx) throw new Error('Could not create 2D output canvas');
-    outCtx.imageSmoothingEnabled = true;
-    outCtx.imageSmoothingQuality = 'high';
-    outCtx.clearRect(0, 0, width, height);
-    outCtx.drawImage(renderer.domElement, 0, 0, ptW, ptH, 0, 0, width, height);
 
     onProgress?.({
       phase: 'finishing',
@@ -1149,7 +1255,7 @@ export async function capturePathtracedSnapshot(
     onProgress?.({
       phase: 'finishing',
       percent: 100,
-      detail: `패스트레이싱 촬영 완료 (${targetSamples} 샘플 · ${ptW}×${ptH})`,
+      detail: `패스트레이싱 촬영 완료 (${targetSamples} 샘플 · ${width}×${height})`,
     });
 
     checkCapture();

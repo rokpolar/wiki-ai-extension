@@ -21,6 +21,9 @@ class StudioSettings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     SFFWIKI_FILTER_API_URL: Optional[str] = None
     SFFWIKI_CACHE_TTL_SEC: int = 300
+    STUDIO_APPEARANCE_LLM_ENABLED: bool = False
+    STUDIO_APPEARANCE_LLM_MODEL: str = "gemini-2.5-flash-lite"
+    GEMINI_API_KEY: Optional[str] = None
     STUDIO_BUILD_RATE_LIMIT_PER_MIN: int = 30
     STUDIO_LIKE_RATE_LIMIT_PER_MIN: int = 40
     STUDIO_MAX_PAYLOAD_BYTES: int = 65536

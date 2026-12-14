@@ -17,7 +17,40 @@ export type PartFinishId =
   | 'anodized-silver'
   | 'copper-edition';
 
-export type CaseFinishId = 'obsidian' | 'silver' | 'titanium' | 'champagne-dark' | 'two-tone';
+export type KnownCaseFinishId =
+  | 'obsidian'
+  | 'silver'
+  | 'titanium'
+  | 'e-white'
+  | 'champagne-dark'
+  | 'two-tone';
+
+export type CaseFinishId = KnownCaseFinishId | (string & {});
+
+export interface CaseFinishSpec {
+  id: CaseFinishId;
+  label: string;
+  swatchHex: string;
+  albedoHex: string;
+  secondaryHex: string;
+  railHex: string;
+  metalness: number;
+  roughness: number;
+  isTwoTone?: boolean;
+}
+
+export interface CaseFixedPartSpec {
+  role: string;
+  label?: string;
+  hex: string;
+  materialMatch?: string[];
+}
+
+export interface LedProfileSpec {
+  zone: string;
+  hex: string;
+  mode: 'fixed' | 'argb' | 'off';
+}
 
 export type CameraAngleId =
   | 'hero'
@@ -90,6 +123,7 @@ export interface CaseSpecSummary {
   maxRadiatorStackMm?: number;
   psuFormFactors: string[];
   supportsSpine: boolean;
+  wikiTitle?: string;
 }
 
 export interface CasePartInfo {
@@ -171,7 +205,10 @@ export interface HardwareCatalogItem {
   formFactor?: string;
   tdpW?: number;
   recommendedPsuW?: number;
+  wikiTitle?: string;
+  wikiAliases?: string[];
   wikiUrl?: string;
+  defaultLed?: LedProfileSpec;
   fanCount?: number;
   specs: {
     lengthMm?: number;

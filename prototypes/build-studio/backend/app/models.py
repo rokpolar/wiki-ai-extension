@@ -23,6 +23,41 @@ class SpineModeLimits(BaseModel):
     maxGpuSlots: float
 
 
+class CaseFinishSpec(BaseModel):
+    id: str
+    label: str
+    swatchHex: str
+    albedoHex: str
+    secondaryHex: str
+    railHex: str
+    metalness: float = 0.8
+    roughness: float = 0.3
+    isTwoTone: bool = False
+
+
+class CaseFixedPartSpec(BaseModel):
+    role: str
+    label: Optional[str] = None
+    hex: str
+    materialMatch: list[str] = Field(default_factory=list)
+
+
+class LedProfileSpec(BaseModel):
+    zone: str
+    hex: str
+    mode: Literal["fixed", "argb", "off"] = "fixed"
+
+
+class CaseAppearanceProfile(BaseModel):
+    caseId: str
+    wikiTitle: Optional[str] = None
+    source: Literal["seed", "wiki-rules", "wiki-llm"] = "seed"
+    finishes: list[CaseFinishSpec] = Field(default_factory=list)
+    fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
+    defaultLed: Optional[LedProfileSpec] = None
+    notes: Optional[str] = None
+
+
 class CaseSpec(BaseModel):
     id: str
     name: str
@@ -37,11 +72,18 @@ class CaseSpec(BaseModel):
     supportedPsuFormFactors: list[str]
     supportedCategories: list[PartCategory]
     defaultFinish: str
+    finishes: list[CaseFinishSpec] = Field(default_factory=list)
+    fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
+    defaultLed: Optional[LedProfileSpec] = None
+    appearanceSource: Literal["seed", "wiki-rules", "wiki-llm"] = "seed"
     defaultSelection: dict[str, Optional[str]]
     spineModes: Optional[list[SpineModeLimits]] = None
     defaultSpineSlot: Optional[SpineSlotMode] = None
     radSupportMm: list[int] = Field(default_factory=list)
     maxRadiatorStackMm: Optional[float] = None
+    glbUrl: Optional[str] = None
+    wikiTitle: Optional[str] = None
+    wikiAliases: list[str] = Field(default_factory=list)
     wikiUrl: Optional[str] = None
 
 
@@ -73,11 +115,32 @@ class HardwarePartSpec(BaseModel):
     socketId: str
     specs: PartSpecs = Field(default_factory=PartSpecs)
     accentColor: Optional[str] = None
+    wikiTitle: Optional[str] = None
+    wikiAliases: list[str] = Field(default_factory=list)
     wikiUrl: Optional[str] = None
     glbUrl: Optional[str] = None
     glbTransform: Optional[dict[str, Any]] = None
     radiatorGlbUrl: Optional[str] = None
     radiatorGlbTransform: Optional[dict[str, Any]] = None
+    defaultLed: Optional[LedProfileSpec] = None
+
+
+class AssetLookupResponse(BaseModel):
+    found: bool
+    kind: Optional[Literal["case", "part"]] = None
+    id: Optional[str] = None
+    name: Optional[str] = None
+    brand: Optional[str] = None
+    category: Optional[str] = None
+    wikiTitle: Optional[str] = None
+    wikiUrl: Optional[str] = None
+    glbUrl: Optional[str] = None
+    radiatorGlbUrl: Optional[str] = None
+    dimensionsMm: Optional[list[float]] = None
+    finishes: list[CaseFinishSpec] = Field(default_factory=list)
+    fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
+    embedUrl: Optional[str] = None
+    studioUrl: Optional[str] = None
 
 
 class CatalogResponse(BaseModel):

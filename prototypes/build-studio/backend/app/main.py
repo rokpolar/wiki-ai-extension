@@ -11,7 +11,8 @@ from pydantic import ValidationError
 
 from . import compatibility
 from .config import StudioSettings, get_settings
-from .models import (BuildLikeResponse, BuildListResponse, CaseId,
+from .models import (AssetLookupResponse, BuildLikeResponse,
+                     BuildListResponse, CaseAppearanceProfile, CaseId,
                      CatalogResponse, CompatibilityRequest,
                      CompatibilityResponse, GallerySort, SavedBuildPayload,
                      SavedBuildRecord)
@@ -95,6 +96,25 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
             parts = [p for p in parts
                      if needle in f"{p.id} {p.brand} {p.name} {p.subtitle}".lower()]
         return CatalogResponse(source=cat.source, cases=cases, parts=parts)
+
+    @app.get("/api/studio/asset-by-page", response_model=AssetLookupResponse)
+    def asset_by_page(title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:
+        return adapter.lookup_asset_by_page(title)
+
+    @app.get("/api/studio/cases/{case_id}/appearance", response_model=CaseAppearanceProfile)
+    def case_appearance(case_id: str) -> CaseAppearanceProfile:
+        cat = adapter.get_catalog()
+        case = next((c for c in cat.cases if c.id == case_id), None)
+        if case is None:
+            raise HTTPException(404, f"unknown caseId: {case_id}")
+        return CaseAppearanceProfile(
+            caseId=case.id,
+            wikiTitle=case.wikiTitle,
+            source=case.appearanceSource,
+            finishes=case.finishes,
+            fixedParts=case.fixedParts,
+            defaultLed=case.defaultLed,
+        )
 
     @app.post("/api/studio/compatibility", response_model=CompatibilityResponse)
     def check_compat(req: CompatibilityRequest) -> CompatibilityResponse:

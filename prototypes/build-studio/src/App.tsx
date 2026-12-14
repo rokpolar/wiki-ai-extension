@@ -29,7 +29,6 @@ import {
 } from 'lucide-react';
 import {
   CAMERA_PRESETS,
-  CASE_FINISHES,
   DEFAULT_STUDIO_CONFIG,
   STUDIO_PRESETS,
 } from './engine/presets';
@@ -37,7 +36,10 @@ import {
   CASE_REGISTRY,
   SPINE_MODES,
   getCaseDefinition,
+  getCaseFinishes,
+  getCaseFixedParts,
   getCaseSpineLimits,
+  setRuntimeCaseAppearance,
 } from './engine/caseRegistry';
 import {
   CATEGORY_LABELS,
@@ -183,12 +185,17 @@ function parseInitialStateFromUrl(): {
       ? 'mobile'
       : DEFAULT_STUDIO_CONFIG.qualityTier;
 
+  const allowedFinishes = getCaseFinishes(caseId);
+  const validInitialFinish =
+    finishParam && allowedFinishes.some((f) => f.id === finishParam)
+      ? finishParam
+      : caseDef.defaultFinish;
+
   const config: StudioConfig = {
     ...DEFAULT_STUDIO_CONFIG,
     qualityTier,
     caseId,
-    caseFinish:
-      finishParam && finishParam in CASE_FINISHES ? finishParam : caseDef.defaultFinish,
+    caseFinish: validInitialFinish,
     spineSlotMode,
     sidePanelOpen: isAirflowMode ? false : openParam,
     ...(isAirflowMode ? { viewMode: 'airflow' as ViewMode, caseOpacity: 0.36 } : {}),
@@ -381,6 +388,9 @@ export default function App() {
       const catPromise = fetchCatalog()
         .then((cat) => {
           if (cancelled) return null;
+          for (const rc of cat.cases) {
+            setRuntimeCaseAppearance(rc.id, rc.finishes, rc.fixedParts);
+          }
           setCatalogParts(cat.parts);
           setRemoteCases(cat.cases);
           setCatalogSource(cat.source);
@@ -1088,29 +1098,33 @@ export default function App() {
             )}
 
             <div className="swatch-row">
-              {(Object.keys(CASE_FINISHES) as CaseFinishId[]).map((id) => (
+              {getCaseFinishes(config.caseId).map((finish) => (
                 <button
-                  key={id}
+                  key={finish.id}
                   disabled={capturing}
-                  className={`swatch-btn ${config.caseFinish === id ? 'active' : ''}`}
-                  title={CASE_FINISHES[id].label}
-                  onClick={() => patchConfig({ caseFinish: id })}
+                  className={`swatch-btn ${config.caseFinish === finish.id ? 'active' : ''}`}
+                  title={finish.label}
+                  onClick={() => patchConfig({ caseFinish: finish.id })}
                 >
                   <span
                     className="swatch-dot"
                     style={{
-                      background:
-                        id === 'two-tone'
-                          ? `linear-gradient(135deg, ${CASE_FINISHES[id].albedoHex} 50%, ${CASE_FINISHES[id].secondaryHex} 50%)`
-                          : CASE_FINISHES[id].swatchHex,
+                      background: finish.isTwoTone
+                        ? `linear-gradient(135deg, ${finish.albedoHex} 50%, ${finish.secondaryHex} 50%)`
+                        : finish.swatchHex,
                     }}
                   />
                   <span>
-                    {id === 'two-tone' ? '투톤' : CASE_FINISHES[id].label.split(' ').pop()}
+                    {finish.isTwoTone ? '투톤' : finish.label.split(' ').pop()}
                   </span>
                 </button>
               ))}
             </div>
+            {getCaseFixedParts(config.caseId).length > 0 && (
+              <div className="hint-line" style={{ marginTop: 6, fontSize: 11, opacity: 0.78 }}>
+                고정 파츠: {getCaseFixedParts(config.caseId).map((fp) => fp.label ?? fp.role).join(' · ')}
+              </div>
+            )}
           </div>
 
           <div className="panel-section">
@@ -1803,7 +1817,7 @@ export default function App() {
                     ? `${gpuProfile?.label ?? '모바일'} 환경에서는 스튜디오 SSAA로 자동 폴백됩니다 (데스크톱 standard/high에서 실사 PT 활성화)`
                     : gpuProfile?.isMajorPerformanceCaveat
                       ? '저성능/제한 GPU 감지 · 실사 PT 속도가 느릴 수 있어 쾌적 모드 또는 스튜디오 SSAA를 권장합니다'
-                      : `${gpuProfile?.label ?? 'GPU'} 패스트레이싱 · 내부 최대 ${gpuProfile?.recommendedPtMaxLongEdge ?? 1920}p + G-Buffer A-Trous 디노이저 (서버 부담 0%)`
+                      : `${gpuProfile?.label ?? 'GPU'} 패스트레이싱 · 원본 해상도 분할 촬영 · 4K는 FHD보다 약 4배 오래 걸립니다`
                   : snapshotOpts.qualityMode === 'ultra'
                     ? '시점 정지 · 12× 선형 소프트박스 누적 · 2× SSAA · 광학 마감'
                     : snapshotOpts.qualityMode === 'studio'

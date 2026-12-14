@@ -1,9 +1,12 @@
-import { LP_P8_SOCKETS, type SocketFallbackDef } from './presets';
+import { CASE_FINISHES, LP_P8_SOCKETS, type SocketFallbackDef } from './presets';
 import type {
   BuildSelection,
   CaseFinishId,
+  CaseFinishSpec,
+  CaseFixedPartSpec,
   CaseId,
   CaseSpecSummary,
+  LedProfileSpec,
   PartCategory,
   SocketId,
   SpineModeLimits,
@@ -73,6 +76,11 @@ export interface CaseDefinition {
   cameraInteriorTarget?: [number, number, number];
   cameraDistanceScale: number;
   defaultFinish: CaseFinishId;
+  /** Official retail colorways available for this case */
+  finishes: CaseFinishSpec[];
+  /** Case parts whose color/material stays fixed regardless of finish selection (e.g. T1 black side mesh) */
+  fixedParts: CaseFixedPartSpec[];
+  defaultLed?: LedProfileSpec;
   supportedCategories: PartCategory[];
   defaultSelection: BuildSelection;
   summary: CaseSpecSummary;
@@ -185,6 +193,30 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     sidePanelTravelM: 0.145,
     cameraDistanceScale: 1,
     defaultFinish: 'obsidian',
+    finishes: [
+      {
+        id: 'obsidian',
+        label: 'Anodized Black',
+        swatchHex: '#252932',
+        albedoHex: '#2a2f38',
+        secondaryHex: '#20242b',
+        railHex: '#3f4550',
+        metalness: 0.76,
+        roughness: 0.31,
+      },
+      {
+        id: 'silver',
+        label: 'Anodized Silver',
+        swatchHex: '#c9cfd8',
+        albedoHex: '#cfd5de',
+        secondaryHex: '#b9c0ca',
+        railHex: '#a5adb8',
+        metalness: 0.84,
+        roughness: 0.26,
+      },
+    ],
+    fixedParts: [],
+    defaultLed: { zone: 'power', hex: '#ff5a2a', mode: 'fixed' },
     supportedCategories: ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'],
     defaultSelection: {
       mobo: 'rog-b850i',
@@ -239,6 +271,67 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     cameraInteriorTarget: [0, 0.115, -0.03],
     cameraDistanceScale: 1.22,
     defaultFinish: 'two-tone',
+    finishes: [
+      {
+        id: 'obsidian',
+        label: 'Black',
+        swatchHex: '#232730',
+        albedoHex: '#282d36',
+        secondaryHex: '#1e2229',
+        railHex: '#383e48',
+        metalness: 0.78,
+        roughness: 0.31,
+      },
+      {
+        id: 'silver',
+        label: 'Silver',
+        swatchHex: '#cfd4dc',
+        albedoHex: '#d3d8e0',
+        secondaryHex: '#bcc3cd',
+        railHex: '#9fa8b5',
+        metalness: 0.85,
+        roughness: 0.26,
+      },
+      {
+        id: 'titanium',
+        label: 'Titanium',
+        swatchHex: '#7d828c',
+        albedoHex: '#828791',
+        secondaryHex: '#6d727c',
+        railHex: '#595f6a',
+        metalness: 0.83,
+        roughness: 0.29,
+      },
+      {
+        id: 'e-white',
+        label: 'E-White',
+        swatchHex: '#eceef2',
+        albedoHex: '#e7eaef',
+        secondaryHex: '#d7dce3',
+        railHex: '#b7bec8',
+        metalness: 0.14,
+        roughness: 0.36,
+      },
+      {
+        id: 'two-tone',
+        label: 'Two-Tone (Silver/Black)',
+        swatchHex: '#dfe4eb',
+        albedoHex: '#dfe4eb',
+        secondaryHex: '#242931',
+        railHex: '#373d47',
+        metalness: 0.8,
+        roughness: 0.29,
+        isTwoTone: true,
+      },
+    ],
+    fixedParts: [
+      {
+        role: 'side_mesh',
+        label: '측면 블랙 메쉬 패널 (전 색상 고정)',
+        hex: '#181b20',
+        materialMatch: ['T1 Perf Side', 'SFF_Case_Fixed_Mesh'],
+      },
+    ],
     supportedCategories: ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top'],
     defaultSelection: {
       mobo: 'rog-b850i',
@@ -264,6 +357,40 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     },
   },
 };
+
+const runtimeCaseFinishes = new Map<CaseId, CaseFinishSpec[]>();
+const runtimeCaseFixedParts = new Map<CaseId, CaseFixedPartSpec[]>();
+
+/** Apply backend-provided (Wiki/LLM-extracted) official finishes & fixed parts for a case */
+export function setRuntimeCaseAppearance(
+  caseId: CaseId,
+  finishes?: CaseFinishSpec[] | null,
+  fixedParts?: CaseFixedPartSpec[] | null
+): void {
+  if (finishes && finishes.length > 0) {
+    runtimeCaseFinishes.set(caseId, finishes);
+  }
+  if (fixedParts) {
+    runtimeCaseFixedParts.set(caseId, fixedParts);
+  }
+}
+
+export function getCaseFinishes(id: CaseId): CaseFinishSpec[] {
+  return runtimeCaseFinishes.get(id) ?? getCaseDefinition(id).finishes;
+}
+
+export function getCaseFixedParts(id: CaseId): CaseFixedPartSpec[] {
+  return runtimeCaseFixedParts.get(id) ?? getCaseDefinition(id).fixedParts;
+}
+
+export function resolveCaseFinish(id: CaseId, finishId: CaseFinishId): CaseFinishSpec {
+  const list = getCaseFinishes(id);
+  const found = list.find((f) => f.id === finishId);
+  if (found) return found;
+  const fallbackPreset = CASE_FINISHES[finishId];
+  if (fallbackPreset) return fallbackPreset;
+  return list[0] ?? CASE_FINISHES.obsidian;
+}
 
 export function getCaseDefinition(id: CaseId): CaseDefinition {
   return CASE_REGISTRY[id] ?? CASE_REGISTRY['lp-p8'];

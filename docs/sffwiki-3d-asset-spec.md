@@ -56,15 +56,26 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 
 | 표준 재질명 프리픽스 | 용도 | 권장 Base Color | Metalness | Roughness | 비고 |
 |---|---|---|---:|---:|---|
-| `SFF_Alu_Anodized_*` | CNC 알루미늄 프레임·패널 | `#1c2026` / `#c8cdd4` / `#8b9099` | `0.85 ~ 0.95` | `0.24 ~ 0.38` | 엔진 미세 브러시드 노멀 자동 부여 |
+| `SFF_Case_Primary` | 케이스 메인 외장 바디 (색상 변경 반응) | 케이스 기본색 | `0.76 ~ 0.90` | `0.24 ~ 0.36` | 출시 색상(`finishes[]`) 선택 시 자동 변경 + 미세 아노다이징 결 적용 |
+| `SFF_Case_Secondary` | 투톤 보조 외장 패널 (색상 변경 반응) | 보조색 | `0.76 ~ 0.90` | `0.26 ~ 0.38` | 투톤 마감 시 `secondaryHex` 반영 |
+| `SFF_Case_Fixed_*` | **고정 색상 파츠** (T1 측면 블랙 메쉬, 원목 전면, 내부 섀시·나사·고무발) | 실물 고유색 | 실물 기준 | 실물 기준 | **색상 변경에 반응하지 않고 실물 그대로 고정** |
+| `SFF_Alu_Anodized_*` | CNC 알루미늄 프레임·패널·방열판 | `#1c2026` / `#c8cdd4` / `#8b9099` | `0.85 ~ 0.95` | `0.24 ~ 0.38` | 엔진 미세 브러시드 노멀 자동 부여 |
 | `SFF_Steel_Powder_*` | 분체도장 강판·내부 레일 | `#181a1e` / `#e8ebef` | `0.15 ~ 0.30` | `0.48 ~ 0.65` | 과도한 광택 금지 |
 | `SFF_Heatsink_Fin_*` | 쿨러·GPU 알루미늄/니켈 핀 | `#b8bec7` / `#22252b` | `0.88 ~ 0.96` | `0.20 ~ 0.34` | |
 | `SFF_Copper_Pipe` | 구리 히트파이프 | `#c77c52` | `0.95` | `0.22 ~ 0.30` | |
 | `SFF_PCB_Matte` | 메인보드·GPU 기판 | `#16191f` | `0.05` | `0.55 ~ 0.72` | |
 | `SFF_Plastic_Matte_*` | 팬 프레임·슈라우드·커넥터 | `#1b1d21` / `#4f3a2e` | `0.0` | `0.45 ~ 0.68` | |
 | `SFF_Glass_Smoke` | 스모크 강화유리 | `#9fb4c4` | `0.0` | `0.05` | 투명도 `0.14~0.18`, 엔진 유리 재질로 자동 업그레이드 |
-| `SFF_Perf_Mesh` | 타공 메쉬 패널 | 케이스 색상 | `0.6 ~ 0.85` | `0.35 ~ 0.50` | **실제 구멍 지오메트리 금지** — 2트라이 평면 + UV 타공 알파맵 사용 |
-| `SFF_LED_RGB_*` | RGB 디퓨저·로고 발광부 | 발광색 지정 | `0.0` | `0.20` | 반드시 0이 아닌 `emissive` 지정 (엔진 RGB 토글 연동) |
+| `SFF_Perf_Mesh` | 타공 메쉬 패널 (색상 변경 가능) | 케이스 색상 | `0.6 ~ 0.85` | `0.35 ~ 0.50` | **실제 구멍 지오메트리 금지** — 2트라이 평면 + UV 타공 알파맵 사용 (고정색 메쉬는 `SFF_Case_Fixed_Mesh` 사용) |
+| `SFF_LED_Fixed_*` | **고정 단색 LED** (ROG 로고, RTX FE 로고, 전원 LED 등) | 출고 고유 발광색 | `0.0` | `0.20` | 출고 기본 색상 고정 보존 (`rgbEnabled` 토글 연동) |
+| `SFF_LED_ARGB` / `SFF_LED_RGB_*` | 주소지정 RGB 디퓨저·팬·워터블록 | 발광색 지정 | `0.0` | `0.20` | 반드시 0이 아닌 `emissive` 지정 (엔진 RGB 토글 및 프로필 연동) |
+
+### 3.1 엔진 Material Normalizer (재질 자동 정규화 레이어)
+기여자·AI 툴 간 재질 편차를 제거하기 위해 `StudioEngine` 로드 시 모든 실물 GLB 재질에 아래 정규화를 자동 적용합니다.
+1. **순수 검정 클램프**: Base Color가 `#14161a` 미만인 완전 검정은 AgX 톤매핑 하에서 입체감이 사라지므로 `#14161a` 이상으로 자동 보정
+2. **환경 반사·포그 통일**: 모든 하드웨어 재질 `fog = false`, 표준 `envMapIntensity` 정규화
+3. **표준 프리픽스 강화**: `SFF_Alu_*` / `SFF_Case_Primary`에는 공통 미세 아노다이징 알루미늄 그레인(`aluGrain`) 자동 적용, `SFF_Case_Fixed_*`는 어떤 케이스 색상을 선택해도 고유 색상을 유지
+4. **LED 계층 분리**: `SFF_LED_Fixed_*`는 제품 고유의 출고 단색 발광을 보존하고, `SFF_LED_ARGB` / `SFF_LED_RGB_*`는 스튜디오 RGB 토글·프로필에 연동
 
 > **금지 사항**: `Roughness < 0.04` 완전 거울(유리 제외), `Base Color = #000000` 순수 검정(최소 `#14161a` 이상 권장 — AgX 하에서 디테일 유지), `Unlit` 재질 남용.
 
@@ -100,7 +111,7 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 1. 단위: Blender에서 mm 치수를 미터(×0.001)로 변환해 정확한 실제 크기로 모델링한다.
 2. Export: 스크립트 마지막에 `bpy.ops.export_scene.gltf(filepath=..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True)`로 `.glb`를 저장한다.
 3. 절대 음수 스케일을 남기지 말고, 모든 메시의 노멀은 바깥쪽을 향해야 한다.
-4. 재질명 프리픽스: 반드시 `SFF_Alu_Anodized_*`, `SFF_Steel_Powder_*`, `SFF_Heatsink_Fin_*`, `SFF_Copper_Pipe`, `SFF_PCB_Matte`, `SFF_Plastic_Matte_*`, `SFF_Glass_Smoke`, `SFF_Perf_Mesh`, `SFF_LED_RGB_*` 중 하나를 사용한다. 순수 검정(#000000) 대신 #16181d 이상을 사용한다.
+4. 재질명 프리픽스: 반드시 `SFF_Case_Primary`, `SFF_Case_Secondary`, `SFF_Case_Fixed_*`, `SFF_Alu_Anodized_*`, `SFF_Steel_Powder_*`, `SFF_Heatsink_Fin_*`, `SFF_Copper_Pipe`, `SFF_PCB_Matte`, `SFF_Plastic_Matte_*`, `SFF_Glass_Smoke`, `SFF_Perf_Mesh`, `SFF_LED_Fixed_*`, `SFF_LED_ARGB` 중 하나를 사용한다. 순수 검정(#000000) 대신 #16181d 이상을 사용한다.
 5. 폴리곤 절약: 미세 타공·벌집 그릴은 실제 불리언 구멍 대신 평면 메시(`SFF_Perf_Mesh`)로 두고, 보이지 않는 내부 부품은 생략한다. 베벨 세그먼트는 1~2단 이하로 제한한다.
 ```
 
@@ -180,16 +191,31 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 
 ---
 
-## 6. 커뮤니티 업로드 & 자동 검수 파이프라인 (Phase 3 구현 계획)
+## 6. 커뮤니티 웹 직접 업로드 · 최소 검수 · 위키 통합 아키텍처
 
-기여자가 모델을 제출할 때 서버에 바로 올리지 않고 **2단계 자동 검증**을 거칩니다.
+기여자가 모델을 올릴 때 **자동 파이프라인이 95%를 처리하고 관리자는 5초 육안 확인만** 수행하는 B안(웹 직접 업로드 + 최소 검수) 구조를 채택합니다.
 
-1. **브라우저 검수 샌드박스 (`/build-studio/?mode=submit` 또는 전용 검수 모달)**:
-   - 기여자가 `.glb` 파일을 드래그&드롭
-   - **자동 체크리스트 (Pass / Warn / Fail)**:
-     - 바운딩 박스(W × H × D mm) 측정 vs SFFWiki DB 스펙 오차 검증 (`±5mm` 이내 Pass)
-     - 필수 `socket_*` / `mate_*` Empty 존재 여부 및 축 방향 화살표 시각화
-     - 삼각형 수·파일 용량·음수 스케일·재질명 프리픽스 검사
-   - **기준 케이스 임시 장착 프리뷰**: 업로드 전 LP-P8 / FormD T1 내부에 임시 장착해 방향·결착 위치·간섭을 기여자 본인이 육안 확인
-2. **승인 & R2 자동 배포**:
-   - 검수 통과 시 제출(PR 또는 관리자 승인 큐) → CI/스크립트에서 `optimize-hardware.mjs`(Meshopt + WebP) & `verify-models.mjs` 실행 → Cloudflare R2 버전 경로에 업로드 → 카탈로그 DB 등록
+### 6.1 3단계 업로드 & 자동 배포 파이프라인
+1. **브라우저 사전 검수 (`glbValidator.ts` / `/build-studio/?mode=submit`)**:
+   - 기여자가 `.glb` 파일을 드래그&드롭 → 매직바이트·외부 URI 차단·치수(SFFWiki DB `±5mm`)·음수 스케일·필수 `socket_*`/`mate_*`/`port_*`·폴리곤/용량 예산·`SFF_*` 재질 프리픽스를 즉시 자동 검사
+   - 기준 케이스(LP-P8 / FormD T1) 임시 장착 프리뷰로 결착 위치·방향을 기여자가 직접 육안 확인
+2. **서버 자동 후처리 (`studio_extension_api`)**:
+   - 통과한 파일 업로드 수신 → 서버 측 GLB 구조 검증 → 자동 Meshopt 압축(`gltfpack -cc -kn -km -ke`) + 정적 WebP 프리뷰 생성 → Cloudflare R2 `pending/` 저장
+3. **최소 검수 (1클릭 승인 큐)**:
+   - 관리자는 자동 생성된 프리뷰·검수 리포트를 3~5초 확인 후 `[승인]` 1클릭 → R2 `releases/` 승격 및 에셋 레지스트리 반영
+   - 신뢰 기여자(위키 편집자 등급)는 추후 자동 통과 + 1클릭 롤백 확장 가능
+
+### 6.2 위키 문서 양방향 연동 (`wikiTitle`) & 케이스 외관 자동 추출
+- **양방향 매핑 키 (`wikiTitle`)**: 모든 실물 3D 에셋(케이스/부품)은 SFFWiki 문서 제목(`wikiTitle`)을 1:1 매핑 키로 보유합니다.
+  - 스튜디오 카탈로그 병합 시 라이브 SFFWiki DB 항목과 실물 GLB 에셋이 중복 없이 자동 통합됩니다.
+  - `GET /api/studio/asset-by-page?title=<문서명>`으로 임의의 위키 문서에 연결된 3D 모델 정보를 O(1) 조회합니다.
+- **케이스별 공식 출시 색상(`finishes[]`) & 고정 파츠(`fixedParts[]`) 자동 추출**:
+  - 전역 공통 색상 팔레트 대신 **케이스별 실제 출시 색상만** 노출합니다.
+  - SFFWiki 케이스 문서/필터 데이터에서 **1차 규칙 파싱 + 2차 경량 LLM 1회 분석(SQLite 캐싱)** 하이브리드 파이프라인으로 출시 색상·고정 파츠(예: FormD T1 측면 블랙 메쉬, 전면 원목 등)·기본 LED 정보를 JSON으로 추출·저장합니다.
+
+### 6.3 위키 문서 스마트 자동 3D 턴테이블 임베드
+- **경량 단일 부품 뷰어 (`?embed=part&title=<문서명>`)**: 스튜디오와 동일한 AgX 조명·Material Normalizer를 유지하면서 UI 없이 360° 턴테이블 + 실측 치수 + `[3D 빌드 스튜디오에서 조립해보기 ↗]` 링크만 제공
+- **Zero-Egress & 데이터 보호 가드**:
+  1. `IntersectionObserver`로 뷰포트 진입 시에만 R2에서 GLB 1개 로드, 화면 이탈 시 렌더 루프 정지(GPU 0%)
+  2. 로딩 중 정적 WebP 프리뷰(~30KB) 선표시로 레이아웃 시프트 방지
+  3. 브라우저 데이터 절약 모드(`navigator.connection.saveData`) 또는 모바일에서 **2.5MB 초과 대형 모델**인 경우에만 클릭 투 로드(`[3D 보기 · X.XMB]`)로 자동 전환

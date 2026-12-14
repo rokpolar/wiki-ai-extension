@@ -146,7 +146,7 @@ def test_adapter_merges_live_with_seed_and_caches(tmp_path):
     assert parts["brand-new-gpu-9000"].modelTier == "parametric" and parts["brand-new-gpu-9000"].specs.lengthMm == 290
     assert parts["rtx-5090-fe"].specs.lengthMm == 304 and parts["rtx-5090-fe"].glbTransform["mirrorHorizontalGpuY"]
     n = len(calls)
-    assert n == 6 and ad.get_catalog() is cat and len(calls) == n  # cached
+    assert n == 7 and ad.get_catalog() is cat and len(calls) == n  # cached (Case + 6 part templates)
     now[0] = 301
     ad.get_catalog()
     assert len(calls) == 2 * n  # TTL expired
@@ -656,3 +656,137 @@ def test_aio_missing_specs_emits_info_not_false_warn():
     warns = [n.message for n in res.notices if n.level == "warn"]
     assert "펌프 높이 스펙 미상" in infos and "라디에이터 규격 스펙 미상" in infos
     assert not warns
+
+
+# ---------- Step 1: Official Case Finishes, Fixed Parts, Wiki Extractor & wikiTitle ----------
+
+def test_seed_cases_expose_official_finishes_and_t1_fixed_side_mesh(client):
+    cat = client.get("/api/studio/catalog").json()
+    by_id = {c["id"]: c for c in cat["cases"]}
+
+    lp = by_id["lp-p8"]
+    assert [f["id"] for f in lp["finishes"]] == ["obsidian", "silver"]
+    assert lp["wikiTitle"] == "LAOPENG LP-P8"
+    assert lp["defaultLed"]["hex"] == "#ff5a2a"
+
+    t1 = by_id["formd-t1"]
+    t1_finish_ids = [f["id"] for f in t1["finishes"]]
+    assert t1_finish_ids == ["obsidian", "silver", "titanium", "e-white", "two-tone"]
+    assert any(fp["role"] == "side_mesh" and fp["hex"] == "#181b20" for fp in t1["fixedParts"])
+    assert "T1 Perf Side" in t1["fixedParts"][0]["materialMatch"]
+
+    # Dedicated appearance endpoint
+    app_res = client.get("/api/studio/cases/formd-t1/appearance")
+    assert app_res.status_code == 200
+    body = app_res.json()
+    assert body["caseId"] == "formd-t1"
+    assert len(body["finishes"]) == 5
+    assert body["fixedParts"][0]["role"] == "side_mesh"
+
+
+def test_asset_by_page_lookup_for_cases_and_real_glb_parts(client):
+    # Case lookup by wikiTitle and alias
+    res_case = client.get("/api/studio/asset-by-page", params={"title": "FormD T1 V2.1"})
+    assert res_case.status_code == 200
+    c = res_case.json()
+    assert c["found"] is True and c["kind"] == "case" and c["id"] == "formd-t1"
+    assert c["glbUrl"] == "/models/T1.glb"
+
+    res_alias = client.get("/api/studio/asset-by-page", params={"title": "FormD T1"})
+    assert res_alias.json()["found"] is True and res_alias.json()["id"] == "formd-t1"
+
+    # Real GLB part lookup by wikiTitle
+    res_part = client.get("/api/studio/asset-by-page", params={"title": "Corsair SF1000 (2024)"})
+    assert res_part.status_code == 200
+    p = res_part.json()
+    assert p["found"] is True and p["kind"] == "part" and p["id"] == "sf1000"
+    assert p["glbUrl"] == "/models/SF1000.glb"
+
+    # Non-existent or parametric-only page returns found=False (HTTP 200 for clean Common.js)
+    res_miss = client.get("/api/studio/asset-by-page", params={"title": "Nonexistent Part XYZ"})
+    assert res_miss.status_code == 200
+    assert res_miss.json()["found"] is False
+
+
+def test_wiki_case_appearance_rule_and_cached_llm_extractor(tmp_path):
+    from app.case_appearance import CaseAppearanceExtractor, extract_appearance_rules
+
+    # 1) Rule-based extraction
+    rules = extract_appearance_rules(
+        case_id="formd-t1",
+        wiki_title="FormD T1 V2.1",
+        color_text="블랙, 실버, 티타늄, E-화이트, 투톤",
+        description_text="모든 색상에서 측면 메쉬 패널은 블랙 고정입니다.",
+    )
+    assert rules.source == "wiki-rules"
+    assert [f.id for f in rules.finishes] == ["two-tone", "e-white", "titanium", "silver", "obsidian"]
+    assert any(fp.role == "side_mesh" and fp.hex == "#181b20" for fp in rules.fixedParts)
+
+    # 2) Cached lightweight LLM extraction (invoked once per content hash)
+    calls = {"n": 0}
+
+    def fake_llm(_prompt: str) -> str:
+        calls["n"] += 1
+        return json.dumps({
+            "finishes": [
+                {"id": "obsidian", "label": "Graphite Black", "swatchHex": "#22252b",
+                 "albedoHex": "#262a31", "secondaryHex": "#1c1f25", "railHex": "#343942"},
+                {"id": "jade", "label": "Jade", "swatchHex": "#4d675c",
+                 "albedoHex": "#506b60", "secondaryHex": "#3c5249", "railHex": "#34463f"},
+            ],
+            "fixedParts": [
+                {"role": "wood_front", "label": "전면 월넛 우드", "hex": "#6f4a2e",
+                 "materialMatch": ["SFF_Case_Fixed_Wood"]},
+            ],
+            "defaultLed": {"zone": "power", "hex": "#ffffff", "mode": "fixed"},
+        })
+
+    extractor = CaseAppearanceExtractor(db_path=tmp_path / "app.db", llm_callable=fake_llm)
+    p1 = extractor.extract("fractal-terra", "Fractal Terra", "Graphite, Jade", "전면 월넛 우드 고정")
+    p2 = extractor.extract("fractal-terra", "Fractal Terra", "Graphite, Jade", "전면 월넛 우드 고정")
+    assert calls["n"] == 1  # second call served directly from SQLite cache
+    assert p1.source == "wiki-llm" and p2.source == "wiki-llm"
+    assert [f.id for f in p2.finishes] == ["obsidian", "jade"]
+    assert p2.fixedParts[0].role == "wood_front"
+
+
+def test_live_wiki_case_and_part_merge_by_wikititle(tmp_path):
+    def getter(url: str):
+        if url.endswith("/Case"):
+            return [
+                {
+                    "title": "FormD T1 V2.1",
+                    "url": "https://sffwiki.org/wiki/FormD_T1_V2.1",
+                    "display": {
+                        "제조사": "FormD",
+                        "색상": "블랙, 실버, 티타늄, 투톤",
+                        "특징": "측면 메쉬 패널은 블랙 고정",
+                    },
+                }
+            ]
+        if url.endswith("/PSU"):
+            return [
+                {
+                    "title": "Corsair SF1000 (2024)",
+                    "url": "https://sffwiki.org/wiki/Corsair_SF1000_(2024)",
+                    "display": {"제조사": "Corsair", "폼팩터": "SFX", "정격 출력": "1000W"},
+                    "num": {"정격 출력": 1000},
+                }
+            ]
+        return []
+
+    cat = _live_adapter(tmp_path, getter).get_catalog()
+    assert cat.source == "sffwiki+seed"
+
+    # Live SF1000 merged into seed GLB part via wikiTitle (no duplicate created)
+    sf1000_matches = [p for p in cat.parts if "sf1000" in p.id.lower()]
+    assert len(sf1000_matches) == 1
+    assert sf1000_matches[0].modelTier == "glb"
+    assert sf1000_matches[0].wikiUrl == "https://sffwiki.org/wiki/Corsair_SF1000_(2024)"
+
+    # Live Case colors applied to FormD T1
+    t1 = next(c for c in cat.cases if c.id == "formd-t1")
+    assert t1.wikiUrl == "https://sffwiki.org/wiki/FormD_T1_V2.1"
+    assert t1.appearanceSource == "wiki-rules"
+    assert set(f.id for f in t1.finishes) == {"obsidian", "silver", "titanium", "two-tone"}
+    assert any(fp.role == "side_mesh" for fp in t1.fixedParts)

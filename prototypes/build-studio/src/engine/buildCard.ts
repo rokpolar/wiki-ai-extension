@@ -1,9 +1,11 @@
 import { assertSnapshotVisible } from './snapshotPostProcess';
 import { CASE_FINISHES } from './presets';
+import { getCaseFinishes } from './caseRegistry';
 import { CATEGORY_LABELS, getCatalogItem } from './hardwareCatalog';
 import type {
   BuildSelection,
   CaseFinishId,
+  CaseId,
   CompatibilityNotice,
   PartCategory,
   SnapshotAspect,
@@ -62,6 +64,7 @@ export async function exportSnapshotBlob(
   renderCanvas: HTMLCanvasElement,
   options: SnapshotOptions,
   context: {
+    caseId?: CaseId;
     caseName: string;
     caseFinish: CaseFinishId;
     selection: BuildSelection;
@@ -142,7 +145,12 @@ export async function exportSnapshotBlob(
       ctx.stroke();
 
       // Case title + finish
-      const finishLabel = CASE_FINISHES[context.caseFinish].label;
+      const finishLabel =
+        (context.caseId
+          ? getCaseFinishes(context.caseId).find((f) => f.id === context.caseFinish)?.label
+          : undefined) ??
+        CASE_FINISHES[context.caseFinish]?.label ??
+        context.caseFinish;
       ctx.fillStyle = '#ffffff';
       ctx.font = `700 ${Math.round(26 * scale)}px -apple-system, BlinkMacSystemFont, sans-serif`;
       ctx.fillText(

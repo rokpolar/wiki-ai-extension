@@ -54,6 +54,9 @@ const GLB_MAGIC_LE = 0x46546c67; // 'glTF'
 const GLB_JSON_CHUNK_TYPE = 0x4e4f534a; // 'JSON'
 
 const STANDARD_MAT_PREFIXES = [
+  'SFF_Case_Primary',
+  'SFF_Case_Secondary',
+  'SFF_Case_Fixed_',
   'SFF_Alu_Anodized_',
   'SFF_Steel_Powder_',
   'SFF_Heatsink_Fin_',
@@ -62,6 +65,8 @@ const STANDARD_MAT_PREFIXES = [
   'SFF_Plastic_Matte_',
   'SFF_Glass_Smoke',
   'SFF_Perf_Mesh',
+  'SFF_LED_Fixed_',
+  'SFF_LED_ARGB',
   'SFF_LED_RGB_',
 ] as const;
 
@@ -857,7 +862,7 @@ export function getAiPromptTemplate(category: SandboxAssetCategory): string {
 1. 단위: Blender mm 치수를 미터(×0.001)로 변환해 정확한 실제 크기로 모델링한다.
 2. Export: bpy.ops.export_scene.gltf(filepath=..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True)로 .glb 저장 (조명·카메라 제외).
 3. 음수 스케일 금지, 모든 메시 노멀 바깥쪽(CCW) 유지.
-4. 재질명 프리픽스: SFF_Alu_Anodized_*, SFF_Steel_Powder_*, SFF_Heatsink_Fin_*, SFF_Copper_Pipe, SFF_PCB_Matte, SFF_Plastic_Matte_*, SFF_Glass_Smoke, SFF_Perf_Mesh, SFF_LED_RGB_* 사용 (순수 검정 #000000 금지, #16181d 이상).
+4. 재질명 프리픽스: SFF_Case_Primary, SFF_Case_Secondary, SFF_Case_Fixed_*, SFF_Alu_Anodized_*, SFF_Steel_Powder_*, SFF_Heatsink_Fin_*, SFF_Copper_Pipe, SFF_PCB_Matte, SFF_Plastic_Matte_*, SFF_Glass_Smoke, SFF_Perf_Mesh, SFF_LED_Fixed_*, SFF_LED_ARGB 사용 (순수 검정 #000000 금지, #16181d 이상).
 5. 미세 타공·그릴은 2트라이 평면(SFF_Perf_Mesh)으로 두고 베벨은 1~2단 이하로 제한.`;
 
   if (category === 'case') {

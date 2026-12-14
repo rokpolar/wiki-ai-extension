@@ -197,9 +197,10 @@ export interface CaseFinishDef {
   railHex: string;
   /** Secondary body color (T1 'Carbon' panels). Mono finishes use a close tonal variant. */
   secondaryHex: string;
+  isTwoTone?: boolean;
 }
 
-export const CASE_FINISHES: Record<CaseFinishId, CaseFinishDef> = {
+export const CASE_FINISHES: Record<string, CaseFinishDef> = {
   obsidian: {
     id: 'obsidian',
     label: '6061 Obsidian',
@@ -230,6 +231,16 @@ export const CASE_FINISHES: Record<CaseFinishId, CaseFinishDef> = {
     railHex: '#595f6a',
     secondaryHex: '#6f747e',
   },
+  'e-white': {
+    id: 'e-white',
+    label: 'E-White',
+    swatchHex: '#eceef2',
+    albedoHex: '#e7eaef',
+    metalness: 0.14,
+    roughness: 0.36,
+    railHex: '#b7bec8',
+    secondaryHex: '#d7dce3',
+  },
   'champagne-dark': {
     id: 'champagne-dark',
     label: 'Gunmetal Bronze',
@@ -249,6 +260,7 @@ export const CASE_FINISHES: Record<CaseFinishId, CaseFinishDef> = {
     metalness: 0.78,
     roughness: 0.3,
     railHex: '#373d47',
+    isTwoTone: true,
   },
 };
 

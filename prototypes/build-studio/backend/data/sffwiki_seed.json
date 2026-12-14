@@ -40,6 +40,42 @@
         "cooler": "pa120-mini",
         "fan_top": "nf-a12x25-black",
         "fan_rear": "nf-a9x14-black"
+      },
+      "glbUrl": "/models/LP-P8.glb",
+      "wikiTitle": "LAOPENG LP-P8",
+      "wikiAliases": [
+        "LP-P8",
+        "LAOPENG P8"
+      ],
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Anodized Black",
+          "swatchHex": "#252932",
+          "albedoHex": "#2a2f38",
+          "secondaryHex": "#20242b",
+          "railHex": "#3f4550",
+          "metalness": 0.76,
+          "roughness": 0.31,
+          "isTwoTone": false
+        },
+        {
+          "id": "silver",
+          "label": "Anodized Silver",
+          "swatchHex": "#c9cfd8",
+          "albedoHex": "#cfd5de",
+          "secondaryHex": "#b9c0ca",
+          "railHex": "#a5adb8",
+          "metalness": 0.84,
+          "roughness": 0.26,
+          "isTwoTone": false
+        }
+      ],
+      "fixedParts": [],
+      "defaultLed": {
+        "zone": "power",
+        "hex": "#ff5a2a",
+        "mode": "fixed"
       }
     },
     {
@@ -121,7 +157,84 @@
         "cooler": "nh-l9a-am5",
         "fan_top": "nf-a12x25-black",
         "fan_rear": null
-      }
+      },
+      "glbUrl": "/models/T1.glb",
+      "wikiTitle": "FormD T1 V2.1",
+      "wikiAliases": [
+        "FormD T1",
+        "FormD T1 v2.1",
+        "FormD T1 V2.1 TwoTone",
+        "NCASE T1"
+      ],
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Black",
+          "swatchHex": "#232730",
+          "albedoHex": "#282d36",
+          "secondaryHex": "#1e2229",
+          "railHex": "#383e48",
+          "metalness": 0.78,
+          "roughness": 0.31,
+          "isTwoTone": false
+        },
+        {
+          "id": "silver",
+          "label": "Silver",
+          "swatchHex": "#cfd4dc",
+          "albedoHex": "#d3d8e0",
+          "secondaryHex": "#bcc3cd",
+          "railHex": "#9fa8b5",
+          "metalness": 0.85,
+          "roughness": 0.26,
+          "isTwoTone": false
+        },
+        {
+          "id": "titanium",
+          "label": "Titanium",
+          "swatchHex": "#7d828c",
+          "albedoHex": "#828791",
+          "secondaryHex": "#6d727c",
+          "railHex": "#595f6a",
+          "metalness": 0.83,
+          "roughness": 0.29,
+          "isTwoTone": false
+        },
+        {
+          "id": "e-white",
+          "label": "E-White",
+          "swatchHex": "#eceef2",
+          "albedoHex": "#e7eaef",
+          "secondaryHex": "#d7dce3",
+          "railHex": "#b7bec8",
+          "metalness": 0.14,
+          "roughness": 0.36,
+          "isTwoTone": false
+        },
+        {
+          "id": "two-tone",
+          "label": "Two-Tone (Silver/Black)",
+          "swatchHex": "#dfe4eb",
+          "albedoHex": "#dfe4eb",
+          "secondaryHex": "#242931",
+          "railHex": "#373d47",
+          "metalness": 0.8,
+          "roughness": 0.29,
+          "isTwoTone": true
+        }
+      ],
+      "fixedParts": [
+        {
+          "role": "side_mesh",
+          "label": "측면 블랙 메쉬 패널 (전 색상 고정)",
+          "hex": "#181b20",
+          "materialMatch": [
+            "T1 Perf Side",
+            "SFF_Case_Fixed_Mesh"
+          ]
+        }
+      ],
+      "defaultLed": null
     }
   ],
   "parts": [
@@ -158,6 +271,16 @@
             0
           ]
         ]
+      },
+      "wikiTitle": "ASUS ROG STRIX B850-I GAMING WIFI",
+      "wikiAliases": [
+        "ROG STRIX B850-I Gaming WiFi",
+        "ASUS ROG STRIX B850-I"
+      ],
+      "defaultLed": {
+        "zone": "logo",
+        "hex": "#38bdf8",
+        "mode": "argb"
       }
     },
     {
@@ -237,6 +360,16 @@
             -1
           ]
         ]
+      },
+      "wikiTitle": "G.SKILL Trident Z5 RGB DDR5",
+      "wikiAliases": [
+        "Trident Z5 RGB",
+        "G.SKILL Trident Z5 RGB"
+      ],
+      "defaultLed": {
+        "zone": "diffuser",
+        "hex": "#38bdf8",
+        "mode": "argb"
       }
     },
     {
@@ -255,12 +388,33 @@
       "glbUrl": "/models/TCreate-Black.glb",
       "glbTransform": {
         "basis": [
-          [0, -1, 0],
-          [0, 0, 1],
-          [1, 0, 0]
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            0
+          ]
         ],
-        "position": [0, 0, 0.005]
-      }
+        "position": [
+          0,
+          0,
+          0.005
+        ]
+      },
+      "wikiTitle": "TeamGroup T-CREATE EXPERT DDR5",
+      "wikiAliases": [
+        "T-CREATE EXPERT DDR5 Black",
+        "T-CREATE EXPERT"
+      ]
     },
     {
       "id": "tcreate-expert-white",
@@ -278,12 +432,32 @@
       "glbUrl": "/models/TCreate-White.glb",
       "glbTransform": {
         "basis": [
-          [0, -1, 0],
-          [0, 0, 1],
-          [1, 0, 0]
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            0
+          ]
         ],
-        "position": [0, 0, 0.005]
-      }
+        "position": [
+          0,
+          0,
+          0.005
+        ]
+      },
+      "wikiTitle": "TeamGroup T-CREATE EXPERT DDR5 White",
+      "wikiAliases": [
+        "T-CREATE EXPERT DDR5 White"
+      ]
     },
     {
       "id": "ripjaws-s5-lp",
@@ -360,6 +534,17 @@
             0
           ]
         ]
+      },
+      "wikiTitle": "NVIDIA GeForce RTX 5090 Founders Edition",
+      "wikiAliases": [
+        "RTX 5090 Founders Edition",
+        "RTX 5090 FE",
+        "GeForce RTX 5090 FE"
+      ],
+      "defaultLed": {
+        "zone": "logo",
+        "hex": "#f8fafc",
+        "mode": "fixed"
       }
     },
     {
@@ -487,7 +672,13 @@
             0
           ]
         ]
-      }
+      },
+      "wikiTitle": "Corsair SF1000 (2024)",
+      "wikiAliases": [
+        "Corsair SF1000 Platinum",
+        "SF1000 Platinum (2024)",
+        "Corsair SF1000"
+      ]
     },
     {
       "id": "sf850",
@@ -542,11 +733,38 @@
       "glbUrl": "/models/ROG-Loki-1000W.glb",
       "glbTransform": {
         "basis": [
-          [0, -1, 0],
-          [-1, 0, 0],
-          [0, 0, -1]
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ]
         ],
-        "position": [-0.03175, 0, 0]
+        "position": [
+          -0.03175,
+          0,
+          0
+        ]
+      },
+      "wikiTitle": "ASUS ROG LOKI SFX-L 1000W Platinum",
+      "wikiAliases": [
+        "ASUS ROG Loki 1000W",
+        "ROG Loki SFX-L 1000W Platinum",
+        "ROG LOKI 1000W"
+      ],
+      "defaultLed": {
+        "zone": "fan",
+        "hex": "#12eafb",
+        "mode": "argb"
       }
     },
     {
@@ -583,7 +801,13 @@
             1
           ]
         ]
-      }
+      },
+      "wikiTitle": "Thermalright Peerless Assassin 120 MINI",
+      "wikiAliases": [
+        "Peerless Assassin 120 Mini",
+        "PA120 Mini",
+        "PA120 Mini Black"
+      ]
     },
     {
       "id": "nh-l9a-am5",
@@ -612,9 +836,21 @@
       "glbUrl": "/models/AXP90-X47.glb",
       "glbTransform": {
         "basis": [
-          [0, 1, 0],
-          [-1, 0, 0],
-          [0, 0, 1]
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
         ]
       },
       "specs": {
@@ -623,7 +859,13 @@
         "heightMm": 47,
         "coolerStyle": "low-profile"
       },
-      "accentColor": "#c87242"
+      "accentColor": "#c87242",
+      "wikiTitle": "Thermalright AXP90-X47 FULL",
+      "wikiAliases": [
+        "AXP90-X47 Full Copper",
+        "Thermalright AXP90-X47 Full Copper",
+        "AXP90-X47 FULL"
+      ]
     },
     {
       "id": "axp90-x53-black",
@@ -694,18 +936,52 @@
       "glbUrl": "/models/Atmos240-Block-Black.glb",
       "glbTransform": {
         "basis": [
-          [0, 0, 1],
-          [-1, 0, 0],
-          [0, -1, 0]
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ]
         ]
       },
       "radiatorGlbUrl": "/models/Atmos240-Rad-Black.glb",
       "radiatorGlbTransform": {
         "basis": [
-          [0, 0, 1],
-          [0, -1, 0],
-          [1, 0, 0]
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
         ]
+      },
+      "wikiTitle": "Cooler Master MasterLiquid 240 Atmos",
+      "wikiAliases": [
+        "MasterLiquid 240 Atmos",
+        "MasterLiquid 240 Atmos Black"
+      ],
+      "defaultLed": {
+        "zone": "pump",
+        "hex": "#38bdf8",
+        "mode": "argb"
       }
     },
     {
@@ -729,18 +1005,51 @@
       "glbUrl": "/models/Atmos240-Block-White.glb",
       "glbTransform": {
         "basis": [
-          [0, 0, 1],
-          [-1, 0, 0],
-          [0, -1, 0]
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ]
         ]
       },
       "radiatorGlbUrl": "/models/Atmos240-Rad-White.glb",
       "radiatorGlbTransform": {
         "basis": [
-          [0, 0, 1],
-          [0, -1, 0],
-          [1, 0, 0]
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
         ]
+      },
+      "wikiTitle": "Cooler Master MasterLiquid 240 Atmos White",
+      "wikiAliases": [
+        "MasterLiquid 240 Atmos White"
+      ],
+      "defaultLed": {
+        "zone": "pump",
+        "hex": "#38bdf8",
+        "mode": "argb"
       }
     },
     {
@@ -830,12 +1139,33 @@
       "glbUrl": "/models/NF-A12x25.glb",
       "glbTransform": {
         "basis": [
-          [1, 0, 0],
-          [0, -1, 0],
-          [0, 0, -1]
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ]
         ],
-        "position": [0, -0.0135, 0]
-      }
+        "position": [
+          0,
+          -0.0135,
+          0
+        ]
+      },
+      "wikiTitle": "Noctua NF-A12x25 PWM",
+      "wikiAliases": [
+        "NF-A12x25 PWM",
+        "NF-A12x25"
+      ]
     },
     {
       "id": "nf-a12x15-slim",

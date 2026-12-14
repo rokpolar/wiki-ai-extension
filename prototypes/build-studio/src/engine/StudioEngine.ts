@@ -8,7 +8,6 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {
   CAMERA_PRESETS,
-  CASE_FINISHES,
   DEFAULT_BUILD_SELECTION,
   DEFAULT_STUDIO_CONFIG,
   STUDIO_PRESETS,
@@ -48,7 +47,9 @@ import { HARDWARE_CATALOG, getCatalogItem, setRuntimeCatalog } from './hardwareC
 import {
   CASE_REGISTRY,
   getCaseDefinition,
+  getCaseFixedParts,
   getSpineDeltaX,
+  resolveCaseFinish,
   type CaseDefinition,
 } from './caseRegistry';
 import {
@@ -79,7 +80,7 @@ import type {
   StudioConfig,
 } from './types';
 
-type MaterialRole = 'alu' | 'rail' | 'glass' | 'frost' | 'carbon' | 'other';
+type MaterialRole = 'alu' | 'rail' | 'glass' | 'frost' | 'carbon' | 'fixed' | 'other';
 type OpacityBucket = 'outer' | 'chassis';
 
 interface MaterialRegistryEntry {
@@ -680,6 +681,19 @@ export class StudioEngine {
         }
       });
 
+      const fixedParts = getCaseFixedParts(resolvedId);
+      const matchFixedPart = (matName: string) => {
+        if (matName.startsWith('SFF_Case_Fixed_')) {
+          return { hex: null as string | null };
+        }
+        for (const fp of fixedParts) {
+          if (fp.materialMatch?.some((m) => matName === m || matName.startsWith(m))) {
+            return { hex: fp.hex };
+          }
+        }
+        return null;
+      };
+
       const clonedByKey = new Map<string, MaterialRegistryEntry>();
       const registerMaterial = (
         src: THREE.Material,
@@ -687,23 +701,30 @@ export class StudioEngine {
       ): THREE.Material => {
         const name = src.name || '';
         const lower = name.toLowerCase();
-        const isPerf = name.startsWith('T1 Perf');
+        const isPerf = name.startsWith('T1 Perf') || name === 'SFF_Perf_Mesh' || name.startsWith('SFF_Case_Fixed_Mesh');
         const isT1 = resolvedId === 'formd-t1';
-        const role: MaterialRole = lower.includes('glass')
+        const fixedMatch = matchFixedPart(name);
+        const role: MaterialRole = lower.includes('glass') || name === 'SFF_Glass_Smoke'
           ? 'glass'
-          : isPerf
-            ? name.includes('Top')
-              ? 'frost'
-              : 'carbon'
-            : name.includes('6061')
+          : fixedMatch
+            ? 'fixed'
+            : name === 'SFF_Case_Primary'
               ? 'alu'
-              : name.includes('Satin graphite')
-                ? 'rail'
-                : name.startsWith('Frost')
-                  ? 'frost'
-                  : isT1 && name === 'Carbon'
-                    ? 'carbon'
-                    : 'other';
+              : name === 'SFF_Case_Secondary'
+                ? 'carbon'
+                : isPerf
+                  ? name.includes('Top')
+                    ? 'frost'
+                    : 'carbon'
+                  : name.includes('6061')
+                    ? 'alu'
+                    : name.includes('Satin graphite')
+                      ? 'rail'
+                      : name.startsWith('Frost')
+                        ? 'frost'
+                        : isT1 && name === 'Carbon'
+                          ? 'carbon'
+                          : 'other';
         const bucket: OpacityBucket = partGroup >= 7 ? 'chassis' : 'outer';
         const key = `${src.uuid}:${bucket}`;
 
@@ -744,6 +765,15 @@ export class StudioEngine {
               targetMat.transparent = false;
               targetMat.side = THREE.DoubleSide;
               targetMat.fog = false;
+              if (role === 'fixed' && fixedMatch?.hex) {
+                targetMat.color.set(fixedMatch.hex);
+                targetMat.metalness = 0.52;
+                targetMat.roughness = 0.42;
+              }
+            } else if (role === 'fixed') {
+              if (fixedMatch?.hex) {
+                targetMat.color.set(fixedMatch.hex);
+              }
             } else if (role === 'alu' || role === 'rail' || role === 'frost') {
               // Apply micro bead-blasted anodized aluminum grain maps
               targetMat.roughnessMap = this.aluGrain.roughnessMap;
@@ -1077,17 +1107,41 @@ export class StudioEngine {
         m.fog = false;
         m.envMapIntensity = 1.15;
 
-        const lowerMat = (m.name || '').toLowerCase();
+        const matName = m.name || '';
+        const lowerMat = matName.toLowerCase();
+        const isFixedLed = matName.startsWith('SFF_LED_Fixed_');
+        const isStandardArgb =
+          matName === 'SFF_LED_ARGB' || matName.startsWith('SFF_LED_RGB_');
         const rgbWordRe = /\b(rgb|led|diffuser)\b/i;
         // Black emissive never glows (a map or a name hit cannot light it), so it is never registered as RGB
         const emissiveLit = !isNearBlack(m.emissive) && m.emissiveIntensity > 0;
-        const named = rgbWordRe.test(lowerNode) || rgbWordRe.test(lowerMat);
+        const named = isFixedLed || isStandardArgb || rgbWordRe.test(lowerNode) || rgbWordRe.test(lowerMat);
         const hasEmissive = emissiveLit;
         if (named) m.userData.rgbNamed = true;
+
+        // Material Normalizer Layer: unify tone across community/AI-authored GLBs
+        if (!hasEmissive && !m.map && m.color.r < 0.008 && m.color.g < 0.009 && m.color.b < 0.011) {
+          // Lift pure #000000 black to #16181d so AgX preserves edge highlights and depth
+          m.color.set('#16181d');
+        }
+        if (
+          (matName.startsWith('SFF_Alu_Anodized_') || matName.startsWith('SFF_Heatsink_Fin_')) &&
+          !m.roughnessMap &&
+          !m.bumpMap
+        ) {
+          m.roughnessMap = this.aluGrain.roughnessMap;
+          m.bumpMap = this.aluGrain.bumpMap;
+          m.bumpScale = 0.00024;
+          m.roughness = THREE.MathUtils.clamp(m.roughness, 0.2, 0.42);
+        } else if (matName.startsWith('SFF_Plastic_Matte_')) {
+          m.metalness = Math.min(m.metalness, 0.08);
+          m.roughness = THREE.MathUtils.clamp(m.roughness, 0.45, 0.72);
+        }
 
         if (hasEmissive && !m.userData._rgbRegistered) {
           m.userData._rgbRegistered = true;
           m.userData.isRgb = true;
+          m.userData.isFixedLed = isFixedLed;
           m.userData.rgbColor = `#${m.color.getHexString()}`;
           m.userData.rgbEmissiveHex = `#${m.emissive.getHexString()}`;
           m.userData.rgbIntensity = m.emissiveIntensity > 0 ? m.emissiveIntensity : 1.8;
@@ -2540,21 +2594,22 @@ export class StudioEngine {
   }
 
   private applyCaseFinish(finishId: StudioConfig['caseFinish']): void {
-    const finish = CASE_FINISHES[finishId];
+    const finish = resolveCaseFinish(this.caseDef.id, finishId);
     for (const entry of this.materialRegistry) {
       if (!(entry.material instanceof THREE.MeshStandardMaterial)) continue;
+      if (entry.role === 'fixed') continue;
       if (entry.role === 'alu' || entry.role === 'frost') {
-        // Frost / primary body (also T1 Perf Top)
+        // Primary body (also T1 Perf Top)
         entry.material.color.set(finish.albedoHex);
         entry.material.metalness = finish.metalness;
         entry.material.roughness = finish.roughness;
       } else if (entry.role === 'carbon') {
-        // Carbon / secondary body (also T1 Perf Side + Bottom); two-tone vs tonal mono finishes
+        // Secondary body (also T1 Perf Bottom; T1 Perf Side is 'fixed' black)
         entry.material.color.set(finish.secondaryHex);
-        if (entry.perf) {
-          entry.material.metalness = Math.min(finish.metalness, 0.7);
-          entry.material.roughness = finish.roughness;
-        }
+        entry.material.metalness = entry.perf
+          ? Math.min(finish.metalness, 0.7)
+          : finish.metalness;
+        entry.material.roughness = finish.roughness;
       } else if (entry.role === 'rail') {
         entry.material.color.set(finish.railHex);
       }

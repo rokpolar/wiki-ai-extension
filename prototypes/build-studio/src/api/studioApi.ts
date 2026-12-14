@@ -3,9 +3,12 @@ import type {
   AirflowConfig,
   BuildSelection,
   CameraPose,
+  CaseFinishSpec,
+  CaseFixedPartSpec,
   CaseId,
   CompatibilityNotice,
   HardwareCatalogItem,
+  LedProfileSpec,
   PartCategory,
   PartFinishId,
   SpineSlotMode,
@@ -33,11 +36,18 @@ export interface RemoteCaseSpec {
   supportedPsuFormFactors: string[];
   supportedCategories: PartCategory[];
   defaultFinish: StudioConfig['caseFinish'];
+  finishes?: CaseFinishSpec[];
+  fixedParts?: CaseFixedPartSpec[];
+  defaultLed?: LedProfileSpec | null;
+  appearanceSource?: 'seed' | 'wiki-rules' | 'wiki-llm';
   defaultSelection: BuildSelection;
   spineModes?: RemoteCaseSpineLimits[];
   defaultSpineSlot?: SpineSlotMode;
   radSupportMm?: number[];
   maxRadiatorStackMm?: number | null;
+  glbUrl?: string;
+  wikiTitle?: string;
+  wikiAliases?: string[];
   wikiUrl?: string;
 }
 

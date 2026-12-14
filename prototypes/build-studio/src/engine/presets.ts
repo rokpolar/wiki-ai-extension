@@ -420,14 +420,16 @@ export const DEFAULT_BUILD_SELECTION: BuildSelection = {
 
 /** Full-frame 35mm sensor height = 24mm */
 export function focalLengthToVerticalFovDeg(focalLengthMm: FocalLengthMm): number {
-  return (2 * Math.atan(24 / (2 * focalLengthMm)) * 180) / Math.PI;
+  const safeFocal = Number.isFinite(focalLengthMm) && focalLengthMm > 0 ? Math.max(12, focalLengthMm) : 50;
+  return (2 * Math.atan(24 / (2 * safeFocal)) * 180) / Math.PI;
 }
 
 /**
  * Approximate Kelvin (3200K–7500K) to RGB tint multiplier (5500K = neutral white)
  */
 export function kelvinToTintRgb(kelvin: number): [number, number, number] {
-  const k = Math.max(3200, Math.min(7500, kelvin));
+  const safeK = Number.isFinite(kelvin) ? kelvin : 5500;
+  const k = Math.max(3200, Math.min(7500, safeK));
   const t = (k - 5500) / 2000;
   if (t < 0) {
     const w = Math.min(1, -t);

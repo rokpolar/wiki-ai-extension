@@ -1,5 +1,6 @@
 import { AirflowFrameCache } from './AirflowFrameCache';
 import { assetUrl } from './assetUrl';
+import { disposeObject3D } from './disposeThree';
 import { detectGpuOsProfile, type GpuOsProfile } from './gpuProfile';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -133,49 +134,6 @@ export interface StudioEngineCallbacks {
 /** Convert Blender Z-up mm vector to glTF/Three.js Y-up meters */
 export function blenderMmToThree(xMm: number, yMm: number, zMm: number): THREE.Vector3 {
   return new THREE.Vector3(xMm * 0.001, zMm * 0.001, -yMm * 0.001);
-}
-
-const TEXTURE_MAP_KEYS = [
-  'map',
-  'alphaMap',
-  'aoMap',
-  'bumpMap',
-  'emissiveMap',
-  'envMap',
-  'lightMap',
-  'metalnessMap',
-  'normalMap',
-  'roughnessMap',
-] as const;
-
-function disposeObject3D(
-  root: THREE.Object3D,
-  sharedTextures?: ReadonlySet<THREE.Texture>
-): void {
-  const geometries = new Set<THREE.BufferGeometry>();
-  const materials = new Set<THREE.Material>();
-  const textures = new Set<THREE.Texture>();
-
-  root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
-      if (obj.geometry) geometries.add(obj.geometry);
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const m of mats) {
-        if (!m) continue;
-        materials.add(m);
-        for (const key of TEXTURE_MAP_KEYS) {
-          const tex = (m as unknown as Record<string, unknown>)[key];
-          if (tex instanceof THREE.Texture && !sharedTextures?.has(tex)) {
-            textures.add(tex);
-          }
-        }
-      }
-    }
-  });
-
-  for (const g of geometries) g.dispose();
-  for (const t of textures) t.dispose();
-  for (const m of materials) m.dispose();
 }
 
 function isNearBlack(c: THREE.Color): boolean {
@@ -655,7 +613,10 @@ export class StudioEngine {
       if (this.disposed || loadVersion !== this.caseLoadVersion) return;
 
       const gltf = await this.gltfLoader.parseAsync(buffer, '');
-      if (this.disposed || loadVersion !== this.caseLoadVersion) return;
+      if (this.disposed || loadVersion !== this.caseLoadVersion) {
+        disposeObject3D(gltf.scene, this.sharedEngineTextures);
+        return;
+      }
 
       this.caseDef = getCaseDefinition(resolvedId);
       this.config = { ...this.config, caseId: resolvedId };
@@ -893,6 +854,7 @@ export class StudioEngine {
       if (loadVersion !== this.caseLoadVersion) return;
       const error = err instanceof Error ? err : new Error(String(err));
       this.callbacks.onError?.(error);
+      throw error;
     }
   }
 
@@ -1749,25 +1711,29 @@ export class StudioEngine {
 
   public updateConfig(patch: Partial<StudioConfig>): void {
     const prev = this.config;
-    this.config = { ...this.config, ...patch };
+    const safePatch: Partial<StudioConfig> = { ...patch };
+    if (safePatch.preset !== undefined && !(safePatch.preset in STUDIO_PRESETS)) {
+      delete safePatch.preset;
+    }
+    this.config = { ...this.config, ...safePatch };
 
-    if (patch.cameraLocked !== undefined) {
+    if (safePatch.cameraLocked !== undefined) {
       this.controls.enabled = !this.config.cameraLocked && !this.isCapturing;
       if (this.config.cameraLocked) {
         this.activeCameraLerp = null;
       }
     }
-    if (patch.qualityTier && patch.qualityTier !== prev.qualityTier) {
-      this.applyQualityTier(patch.qualityTier);
+    if (safePatch.qualityTier && safePatch.qualityTier !== prev.qualityTier) {
+      this.applyQualityTier(safePatch.qualityTier);
     }
-    if (patch.preset && patch.preset !== prev.preset) {
-      this.applyPreset(patch.preset);
+    if (safePatch.preset && safePatch.preset !== prev.preset) {
+      this.applyPreset(safePatch.preset);
     }
-    if (patch.caseFinish && patch.caseFinish !== prev.caseFinish) {
-      this.applyCaseFinish(patch.caseFinish);
+    if (safePatch.caseFinish && safePatch.caseFinish !== prev.caseFinish) {
+      this.applyCaseFinish(safePatch.caseFinish);
     }
-    if (patch.caseId && patch.caseId !== this.caseDef.id) {
-      void this.loadCaseById(patch.caseId);
+    if (safePatch.caseId && safePatch.caseId !== this.caseDef.id) {
+      void this.loadCaseById(safePatch.caseId).catch(() => {});
     }
     if (patch.spineSlotMode !== undefined && patch.spineSlotMode !== prev.spineSlotMode) {
       this.setSpineSlotMode(patch.spineSlotMode);
@@ -2520,15 +2486,17 @@ export class StudioEngine {
 
   private applyPreset(presetId: StudioConfig['preset']): void {
     const preset = STUDIO_PRESETS[presetId];
+    if (!preset) return;
 
     // Photographic cyclorama dome with studio spotlight pools
-    this.backdropTex?.dispose();
-    this.backdropTex = createBackdropGradientTexture(
+    const nextBackdropTex = createBackdropGradientTexture(
       preset.backdropTopHex,
       preset.backdropMidHex,
       preset.backdropBottomHex,
       preset.backdropSpotHex
     );
+    this.backdropTex?.dispose();
+    this.backdropTex = nextBackdropTex;
     this.backdropMat.map = this.backdropTex;
     this.backdropMat.needsUpdate = true;
 

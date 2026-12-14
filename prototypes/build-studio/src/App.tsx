@@ -420,6 +420,9 @@ export default function App() {
           return;
         } catch (err) {
           if (!cancelled) {
+            // Reset any partially mutated config before falling back to the default scene
+            engine.updateConfig({ ...DEFAULT_STUDIO_CONFIG, caseId: undefined });
+            setConfig(init.config);
             const msg = err instanceof Error ? err.message : String(err);
             showToast(`빌드 #${init.buildId} 로드 실패 (${msg}) · 기본 구성 사용`);
           }
@@ -430,7 +433,12 @@ export default function App() {
       if (cancelled) return;
       engine.setBuildSelection(init.selection);
       engine.setAirflowConfig(init.airflow);
-      await engine.loadCaseById(init.config.caseId);
+      try {
+        await engine.loadCaseById(init.config.caseId);
+      } catch {
+        // onError callback already updates UI error banner
+        return;
+      }
       if (cancelled) return;
       if (init.angle) {
         engine.setCameraAngle(init.angle, false);
@@ -502,6 +510,10 @@ export default function App() {
       remoteMeta?.defaultSpineSlot ?? localDef.spine?.defaultMode ?? 3.0;
 
     const seq = ++loadSeqRef.current;
+    const prevConfig = config;
+    const prevSelection = selection;
+    const prevAirflow = airflow;
+
     setLoading(true);
     setError(null);
     setSandboxPreviewActive(false);
@@ -537,6 +549,16 @@ export default function App() {
       await engine.loadCaseById(nextCaseId);
       if (seq !== loadSeqRef.current) return;
       engine.setCameraAngle('hero', false);
+    } catch (err) {
+      if (seq !== loadSeqRef.current) return;
+      setConfig(prevConfig);
+      setSelection(prevSelection);
+      setAirflow(prevAirflow);
+      engine.updateConfig({ ...prevConfig, caseId: undefined });
+      engine.setAirflowConfig(prevAirflow);
+      engine.setBuildSelection(prevSelection);
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`케이스 전환 실패: ${msg}`);
     } finally {
       if (seq === loadSeqRef.current) {
         setLoading(false);
@@ -619,6 +641,52 @@ export default function App() {
     }
   };
 
+  const sanitizeRestoredStudioConfig = (
+    raw: Record<string, unknown> | undefined,
+    caseId: CaseId
+  ): Partial<StudioConfig> => {
+    if (!raw || typeof raw !== 'object') return {};
+    const out: Partial<StudioConfig> = {};
+    if (typeof raw.preset === 'string' && raw.preset in STUDIO_PRESETS) {
+      out.preset = raw.preset as StudioPresetId;
+    }
+    if (typeof raw.caseFinish === 'string' && raw.caseFinish.length > 0 && raw.caseFinish.length <= 48) {
+      const allowed = getCaseFinishes(caseId);
+      out.caseFinish = allowed.some((f) => f.id === raw.caseFinish)
+        ? (raw.caseFinish as CaseFinishId)
+        : getCaseDefinition(caseId).defaultFinish;
+    }
+    const numClamp = (v: unknown, lo: number, hi: number): number | undefined =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined;
+    const exp = numClamp(raw.exposure, 0.6, 1.8);
+    if (exp !== undefined) out.exposure = exp;
+    const temp = numClamp(raw.colorTempK, 3200, 7500);
+    if (temp !== undefined) out.colorTempK = temp;
+    const op = numClamp(raw.caseOpacity, 0.15, 1.0);
+    if (op !== undefined) out.caseOpacity = op;
+    const explode = numClamp(raw.explodeAmount, 0, 1);
+    if (explode !== undefined) out.explodeAmount = explode;
+    if (raw.focalLengthMm === 35 || raw.focalLengthMm === 50 || raw.focalLengthMm === 85 || raw.focalLengthMm === 135) {
+      out.focalLengthMm = raw.focalLengthMm;
+    }
+    if (raw.qualityTier === 'high' || raw.qualityTier === 'standard' || raw.qualityTier === 'mobile') {
+      out.qualityTier = raw.qualityTier;
+    }
+    if (raw.viewMode === 'assemble' || raw.viewMode === 'studio' || raw.viewMode === 'airflow' || raw.viewMode === 'explode') {
+      out.viewMode = raw.viewMode;
+    }
+    if (raw.cableStyle === 'carbon-black' || raw.cableStyle === 'titanium-grey' || raw.cableStyle === 'black-vermilion') {
+      out.cableStyle = raw.cableStyle;
+    }
+    if (typeof raw.shadowsEnabled === 'boolean') out.shadowsEnabled = raw.shadowsEnabled;
+    if (typeof raw.rgbEnabled === 'boolean') out.rgbEnabled = raw.rgbEnabled;
+    if (typeof raw.sidePanelOpen === 'boolean') out.sidePanelOpen = raw.sidePanelOpen;
+    if (typeof raw.cameraLocked === 'boolean') out.cameraLocked = raw.cameraLocked;
+    if (typeof raw.showMatePoints === 'boolean') out.showMatePoints = raw.showMatePoints;
+    if (typeof raw.showPowerCables === 'boolean') out.showPowerCables = raw.showPowerCables;
+    return out;
+  };
+
   const applySavedBuildRecord = async (
     engine: StudioEngine,
     rec: SavedBuildRecord,
@@ -629,7 +697,7 @@ export default function App() {
     const nextCaseDef = getCaseDefinition(p.caseId);
     const restoredConfig: StudioConfig = {
       ...DEFAULT_STUDIO_CONFIG,
-      ...(p.studioConfig as Partial<StudioConfig>),
+      ...sanitizeRestoredStudioConfig(p.studioConfig as unknown as Record<string, unknown>, p.caseId),
       caseId: p.caseId,
       spineSlotMode: p.spineSlotMode ?? nextCaseDef.spine?.defaultMode ?? 3.0,
       partFinishes: p.partFinishes ?? {},

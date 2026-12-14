@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import math
 import re
 from typing import Any, Literal, Optional
 
@@ -177,6 +178,27 @@ class CameraPose(BaseModel):
     focalLengthMm: Optional[int] = None
 
 
+_ALLOWED_PRESETS = frozenset({"white-studio", "black-studio", "warm-desk", "dark-gaming", "product-rim"})
+_ALLOWED_QUALITY_TIERS = frozenset({"high", "standard", "mobile"})
+_ALLOWED_VIEW_MODES = frozenset({"assemble", "studio", "airflow", "explode"})
+_ALLOWED_CABLE_STYLES = frozenset({"carbon-black", "titanium-grey", "black-vermilion"})
+_ALLOWED_FOCAL_LENGTHS = frozenset({35, 50, 85, 135})
+_STUDIO_NUMERIC_BOUNDS: dict[str, tuple[float, float]] = {
+    "exposure": (0.6, 1.8),
+    "colorTempK": (3200.0, 7500.0),
+    "caseOpacity": (0.15, 1.0),
+    "explodeAmount": (0.0, 1.0),
+}
+_STUDIO_BOOL_KEYS = frozenset({
+    "shadowsEnabled",
+    "rgbEnabled",
+    "sidePanelOpen",
+    "cameraLocked",
+    "showMatePoints",
+    "showPowerCables",
+})
+
+
 class SavedBuildPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -192,6 +214,44 @@ class SavedBuildPayload(BaseModel):
     studioConfig: dict[str, Any]
     airflow: dict[str, Any]
     cameraPose: Optional[CameraPose] = None
+
+    @field_validator("studioConfig")
+    @classmethod
+    def _validate_studio_config(cls, v: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(v, dict):
+            raise ValueError("studioConfig must be an object")
+        cleaned = dict(v)
+        if "preset" in cleaned:
+            if not isinstance(cleaned["preset"], str) or cleaned["preset"] not in _ALLOWED_PRESETS:
+                raise ValueError(f"invalid studioConfig.preset: {cleaned['preset']!r}")
+        if "qualityTier" in cleaned:
+            if not isinstance(cleaned["qualityTier"], str) or cleaned["qualityTier"] not in _ALLOWED_QUALITY_TIERS:
+                raise ValueError("invalid studioConfig.qualityTier")
+        if "viewMode" in cleaned:
+            if not isinstance(cleaned["viewMode"], str) or cleaned["viewMode"] not in _ALLOWED_VIEW_MODES:
+                raise ValueError("invalid studioConfig.viewMode")
+        if "cableStyle" in cleaned:
+            if not isinstance(cleaned["cableStyle"], str) or cleaned["cableStyle"] not in _ALLOWED_CABLE_STYLES:
+                raise ValueError("invalid studioConfig.cableStyle")
+        if "focalLengthMm" in cleaned:
+            fl = cleaned["focalLengthMm"]
+            if isinstance(fl, bool) or not isinstance(fl, (int, float)) or not math.isfinite(fl) or int(fl) not in _ALLOWED_FOCAL_LENGTHS:
+                raise ValueError("invalid studioConfig.focalLengthMm")
+            cleaned["focalLengthMm"] = int(fl)
+        if "caseFinish" in cleaned:
+            cf = cleaned["caseFinish"]
+            if not isinstance(cf, str) or not (1 <= len(cf) <= 48):
+                raise ValueError("invalid studioConfig.caseFinish")
+        for key, (lo, hi) in _STUDIO_NUMERIC_BOUNDS.items():
+            if key in cleaned:
+                raw_num = cleaned[key]
+                if isinstance(raw_num, bool) or not isinstance(raw_num, (int, float)) or not math.isfinite(raw_num):
+                    raise ValueError(f"invalid studioConfig.{key}")
+                cleaned[key] = max(lo, min(hi, float(raw_num)))
+        for bkey in _STUDIO_BOOL_KEYS:
+            if bkey in cleaned and not isinstance(cleaned[bkey], bool):
+                raise ValueError(f"invalid studioConfig.{bkey}")
+        return cleaned
 
     @field_validator("thumbnail")
     @classmethod

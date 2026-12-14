@@ -414,11 +414,6 @@ def merge_live_cases(
             continue
         match = by_key.get(n)
         if match is None:
-            match = next(
-                (c for c in cases if n in _norm(c["name"]) or (c.get("wikiTitle") and _norm(c["wikiTitle"]) in n)),
-                None,
-            )
-        if match is None:
             continue
         if rec.get("wikiUrl") and not match.get("wikiUrl"):
             match["wikiUrl"] = rec["wikiUrl"]
@@ -436,7 +431,7 @@ def merge_live_cases(
                 color_text=color_text,
                 description_text=desc_text,
             )
-            if profile.finishes:
+            if color_text.strip() and profile.finishes:
                 match["finishes"] = [f.model_dump() for f in profile.finishes]
                 valid_ids = {f.id for f in profile.finishes}
                 if match.get("defaultFinish") not in valid_ids:
@@ -467,6 +462,7 @@ def merge_live_parts(seed: dict, live: list[dict]) -> tuple[list[dict], bool]:
     by_key: dict[str, dict] = {}
     for p in parts:
         by_key[p["id"]] = p
+        by_key[_norm(p["id"])] = p
         by_key[_norm(p["name"].replace("★", ""))] = p
         if p.get("wikiTitle"):
             by_key[_norm(p["wikiTitle"])] = p
@@ -478,9 +474,6 @@ def merge_live_parts(seed: dict, live: list[dict]) -> tuple[list[dict], bool]:
             continue
         title = rec["title"]
         match = by_key.get(slugify(title)) or by_key.get(_norm(title))
-        if match is None:  # loose containment match against curated names
-            n = _norm(title)
-            match = next((p for p in parts if n and (n in _norm(p["name"]) or _norm(p["id"]) == n)), None)
         specs = {k: v for k, v in rec["specs"].items() if v is not None}
         if match is not None:
             for k, v in specs.items():
@@ -709,6 +702,14 @@ class SffwikiAdapter:
                 )
         return AssetLookupResponse(found=False)
 
+    def _seed_catalog(self) -> CatalogResponse:
+        seed = load_seed()
+        return CatalogResponse(
+            source="seed",
+            cases=[CaseSpec.model_validate(c) for c in seed["cases"]],
+            parts=[HardwarePartSpec.model_validate(p) for p in seed["parts"]],
+        )
+
     def get_catalog(self) -> CatalogResponse:
         now = self._clock()
         with self._lock:
@@ -720,7 +721,12 @@ class SffwikiAdapter:
             with self._lock:
                 if self._cache and self._cache[0] > now:
                     return self._cache[1]
-            resp, ok = self._build()
+            try:
+                resp, ok = self._build()
+            except Exception as exc:
+                log.exception("Catalog build failed; serving fallback catalog: %s", exc)
+                resp = self._last_good_live if self._last_good_live is not None else self._seed_catalog()
+                ok = False
             ttl = self._settings.SFFWIKI_CACHE_TTL_SEC if ok else self.FAILURE_TTL_SEC
             with self._lock:
                 self._cache = (self._clock() + ttl, resp)

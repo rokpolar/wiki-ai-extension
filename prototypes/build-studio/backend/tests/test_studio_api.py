@@ -809,3 +809,73 @@ def test_asset_by_page_reports_file_size_and_part_studio_url(client):
     assert body_part["kind"] == "part"
     assert isinstance(body_part["fileSizeBytes"], int) and body_part["fileSizeBytes"] > 100_000
     assert body_part["studioUrl"] == f"/build-studio/?part={body_part['id']}"
+
+
+def test_p0_substring_case_title_does_not_overwrite_seed_finishes(tmp_path):
+    """P0-3: Unrelated live Case titles containing seed names must not hijack curated finishes."""
+    def getter(url: str):
+        if url.endswith("/Case"):
+            return [
+                {
+                    "title": "FormD T1 V2.1 Clone Edition",
+                    "url": "https://sffwiki.org/wiki/FormD_T1_V2.1_Clone_Edition",
+                    "display": {"제조사": "Other", "색상": "화이트"},
+                },
+                {
+                    "title": "T1",
+                    "url": "https://sffwiki.org/wiki/T1",
+                    "display": {"제조사": "Other", "색상": "실버"},
+                },
+            ]
+        return []
+
+    cat = _live_adapter(tmp_path, getter).get_catalog()
+    t1 = next(c for c in cat.cases if c.id == "formd-t1")
+    # Seed 5 official finishes must remain intact
+    assert [f.id for f in t1.finishes] == ["obsidian", "silver", "titanium", "e-white", "two-tone"]
+    assert t1.wikiUrl is None
+
+
+def test_p0_catalog_build_exception_falls_back_and_caches(tmp_path):
+    """P0-3: Unexpected exception inside _build() must fall back to seed/last-good instead of 500."""
+    adapter = _live_adapter(tmp_path, lambda _url: [])
+    calls = {"n": 0}
+
+    def broken_build():
+        calls["n"] += 1
+        raise RuntimeError("unexpected schema boom")
+
+    adapter._build = broken_build  # type: ignore[method-assign]
+    c1 = adapter.get_catalog()
+    c2 = adapter.get_catalog()
+    assert c1.source == "seed"
+    assert len(c1.cases) == 2
+    assert calls["n"] == 1  # failure cached for FAILURE_TTL_SEC
+    assert c2.source == "seed"
+
+
+def test_p0_saved_build_rejects_invalid_studio_config(client):
+    """P0-4: Public POST /builds must reject unknown presets and zero focalLengthMm."""
+    base_payload = {
+        "schemaVersion": 1,
+        "title": "Bad Preset Test",
+        "caseId": "lp-p8",
+        "selection": {"mobo": "b850i-strix", "gpu": "rtx-5090-fe"},
+        "studioConfig": {"preset": "not-a-real-preset", "exposure": 1.0},
+        "airflow": {"top": "exhaust", "rear": "exhaust", "fanRpm": 1200},
+    }
+    res_preset = client.post("/api/studio/builds", json=base_payload)
+    assert res_preset.status_code == 422
+
+    bad_focal = {**base_payload, "studioConfig": {"preset": "white-studio", "focalLengthMm": 0}}
+    res_focal = client.post("/api/studio/builds", json=bad_focal)
+    assert res_focal.status_code == 422
+
+    # Valid payload with out-of-range numeric is clamped safely and saved
+    ok_payload = {
+        **base_payload,
+        "studioConfig": {"preset": "white-studio", "exposure": 9.9, "focalLengthMm": 50},
+    }
+    res_ok = client.post("/api/studio/builds", json=ok_payload)
+    assert res_ok.status_code == 201
+    assert res_ok.json()["payload"]["studioConfig"]["exposure"] == 1.8

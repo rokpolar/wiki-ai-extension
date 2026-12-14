@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+
+export const TEXTURE_MAP_KEYS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'aoMap',
+  'emissiveMap',
+  'alphaMap',
+  'bumpMap',
+  'clearcoatMap',
+  'clearcoatRoughnessMap',
+  'clearcoatNormalMap',
+  'specularIntensityMap',
+  'specularColorMap',
+  'sheenColorMap',
+  'sheenRoughnessMap',
+  'transmissionMap',
+  'thicknessMap',
+  'envMap',
+] as const;
+
+export function disposeMaterialTextures(
+  material: THREE.Material,
+  sharedTextures?: ReadonlySet<THREE.Texture>
+): void {
+  for (const key of TEXTURE_MAP_KEYS) {
+    const tex = (material as unknown as Record<string, unknown>)[key];
+    if (tex instanceof THREE.Texture && !sharedTextures?.has(tex)) {
+      tex.dispose();
+    }
+  }
+}
+
+export function disposeObject3D(
+  root: THREE.Object3D,
+  sharedTextures?: ReadonlySet<THREE.Texture>
+): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (obj.geometry) geometries.add(obj.geometry);
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!m) continue;
+        materials.add(m);
+        for (const key of TEXTURE_MAP_KEYS) {
+          const tex = (m as unknown as Record<string, unknown>)[key];
+          if (tex instanceof THREE.Texture && !sharedTextures?.has(tex)) {
+            textures.add(tex);
+          }
+        }
+      }
+    }
+  });
+
+  for (const g of geometries) g.dispose();
+  for (const t of textures) t.dispose();
+  for (const m of materials) m.dispose();
+}

@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assetUrl } from './assetUrl';
+import { disposeMaterialTextures, disposeObject3D } from './disposeThree';
 import {
   createAnodizedAluminumGrain,
   createPerforatedMeshTextures,
@@ -60,6 +61,7 @@ export class EmbedEngine {
   private readonly gltfLoader: GLTFLoader;
   private readonly aluGrain: AluminumGrainSet;
   private readonly perfTex: PerforatedMeshTextureSet;
+  private readonly sharedTextures = new Set<THREE.Texture>();
   private readonly contactShadow: THREE.Mesh;
   private readonly rootGroup: THREE.Group;
   private readonly resizeObserver: ResizeObserver;
@@ -78,6 +80,7 @@ export class EmbedEngine {
   private disposed = false;
   private autoRotate = true;
   private lastTickMs = 0;
+  private assetLoadVersion = 0;
 
   constructor(
     container: HTMLElement,
@@ -171,6 +174,11 @@ export class EmbedEngine {
     const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8);
     this.aluGrain = createAnodizedAluminumGrain(maxAniso);
     this.perfTex = createPerforatedMeshTextures('fine-hex', maxAniso);
+    this.sharedTextures.add(this.aluGrain.roughnessMap);
+    this.sharedTextures.add(this.aluGrain.bumpMap);
+    this.sharedTextures.add(this.perfTex.alphaMap);
+    this.sharedTextures.add(this.perfTex.normalMap);
+    this.sharedTextures.add(this.perfTex.roughnessMap);
 
     this.ktx2Loader = new KTX2Loader();
     this.ktx2Loader.setTranscoderPath(assetUrl('/basis/'));
@@ -236,21 +244,33 @@ export class EmbedEngine {
   }
 
   public async loadAsset(spec: EmbedLoadSpec): Promise<void> {
+    const loadVersion = ++this.assetLoadVersion;
     this.clearCurrentModel();
 
     const mainScene = await this.loadGlb(spec.glbUrl, (p) => {
-      this.callbacks.onProgress?.(spec.radiatorGlbUrl ? p * 0.65 : p);
+      if (loadVersion === this.assetLoadVersion) {
+        this.callbacks.onProgress?.(spec.radiatorGlbUrl ? p * 0.65 : p);
+      }
     });
-    if (this.disposed) return;
+    if (this.disposed || loadVersion !== this.assetLoadVersion) {
+      disposeObject3D(mainScene, this.sharedTextures);
+      return;
+    }
 
     const containerGroup = new THREE.Group();
     containerGroup.add(mainScene);
 
     if (spec.radiatorGlbUrl) {
       const radScene = await this.loadGlb(spec.radiatorGlbUrl, (p) => {
-        this.callbacks.onProgress?.(0.65 + p * 0.35);
+        if (loadVersion === this.assetLoadVersion) {
+          this.callbacks.onProgress?.(0.65 + p * 0.35);
+        }
       });
-      if (this.disposed) return;
+      if (this.disposed || loadVersion !== this.assetLoadVersion) {
+        disposeObject3D(mainScene, this.sharedTextures);
+        disposeObject3D(radScene, this.sharedTextures);
+        return;
+      }
       // Place radiator cleanly beside the waterblock for full AIO inspection
       const mainBox = new THREE.Box3().setFromObject(mainScene);
       const radBox = new THREE.Box3().setFromObject(radScene);
@@ -377,6 +397,7 @@ export class EmbedEngine {
       return null;
     };
 
+    const replacedOriginals = new Map<THREE.Material, boolean>();
     root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       obj.castShadow = true;
@@ -428,6 +449,7 @@ export class EmbedEngine {
             depthWrite: false,
           });
           this.caseMaterials.push({ material: glass, role, perf: false });
+          if (!replacedOriginals.has(src)) replacedOriginals.set(src, true);
           return glass;
         }
 
@@ -435,6 +457,8 @@ export class EmbedEngine {
           src instanceof THREE.MeshStandardMaterial
             ? src.clone()
             : new THREE.MeshStandardMaterial({ name, color: '#2a2f38', roughness: 0.35 });
+        // Cloned material shares source textures; non-standard replacement discards source textures
+        replacedOriginals.set(src, !(src instanceof THREE.MeshStandardMaterial));
         std.fog = false;
         std.envMapIntensity = 1.18;
 
@@ -469,6 +493,12 @@ export class EmbedEngine {
       });
       obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
     });
+    for (const [origMat, disposeTex] of replacedOriginals) {
+      if (disposeTex) {
+        disposeMaterialTextures(origMat, this.sharedTextures);
+      }
+      origMat.dispose();
+    }
   }
 
   private preparePartMaterials(root: THREE.Object3D): void {
@@ -510,13 +540,7 @@ export class EmbedEngine {
     while (this.rootGroup.children.length > 0) {
       const child = this.rootGroup.children[0];
       this.rootGroup.remove(child);
-      child.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry?.dispose();
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const m of mats) m?.dispose();
-        }
-      });
+      disposeObject3D(child, this.sharedTextures);
     }
   }
 
@@ -552,6 +576,7 @@ export class EmbedEngine {
 
   public dispose(): void {
     this.disposed = true;
+    this.assetLoadVersion++;
     this.setPaused(true);
     this.resizeObserver.disconnect();
     this.clearCurrentModel();
@@ -563,10 +588,14 @@ export class EmbedEngine {
     this.aluGrain.bumpMap.dispose();
     this.perfTex.alphaMap.dispose();
     this.perfTex.normalMap.dispose();
+    this.perfTex.roughnessMap.dispose();
+    this.sharedTextures.clear();
     this.contactShadow.geometry.dispose();
     (this.contactShadow.material as THREE.MeshBasicMaterial).map?.dispose();
     (this.contactShadow.material as THREE.MeshBasicMaterial).dispose();
+    this.keyLight.shadow.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);
     }

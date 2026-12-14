@@ -225,9 +225,9 @@ flowchart LR
 ### Phase 3: 고도화 및 생태계 확장
 
 #### 1순위 (핵심 방향 — 웹 실사 스튜디오 + 무트래픽 아키텍처)
-- **Cloudflare R2 에셋/HDRI 오프로딩 (`VITE_MODEL_BASE_URL`) — 배포 파이프라인 준비 완료**:
-  - `assetUrl.ts`의 `VITE_MODEL_BASE_URL` 분기, `deploy/r2-cors.json` CORS 정책, `scripts/publish-r2.mjs` 버전별 `immutable` 업로드·체크섬 매니페스트 자동화 완료 (실제 R2 버킷/커스텀 도메인 연결 시 즉시 전환 가능)
-  - Oracle Cloud Free Tier(월 10TB 제한) 서버의 3D 에셋 직접 송신량을 **사실상 0**으로 유지하면서 대용량 고품질 텍스처/HDRI 확장 여력 확보
+- **Cloudflare R2 에셋/HDRI 오프로딩 (`VITE_MODEL_BASE_URL`) ✅ 운영 전환 완료**:
+  - 버킷 `sffwiki-studio-assets` · 커스텀 도메인 `https://models.sffwiki.org/releases/v1` 연결 및 18개 에셋(22.23 MB, `Cache-Control: public, max-age=31536000, immutable`, `https://sffwiki.org` CORS) 배포 완료
+  - 실운영 Chrome 네트워크 검증: 3D 모델 요청 **100% Cloudflare R2 직결**, Oracle 서버 3D 송신량 **0 bytes** 확인
 - **브라우저 GPU 패스트레이싱 스냅샷 (`three-gpu-pathtracer`) ✅ 완료**:
   - 평소 조작(회전·조립·에어플로우)은 경량 실시간 WebGL2 뷰포트 유지, 초기 번들 증가 0KB (`pathtracerSnapshot-*.js` ~63KB gzip 지연 로드)
   - **[실사 PT]** 모드 선택 시 방문자 GPU에서 Meshopt 정점 자동 디퀀타이즈 + `CENTER` BVH + 스튜디오 HDR Equirectangular 환경맵(천정 극점 MIS NaN 가드) + `ShapedAreaLight` + `PhysicalCamera`(매크로 f/8 DoF) + **건축용 다크 틴트 강화유리 오버라이드** + **1프레임 알파 타공 지원 G-Buffer 기반 3-패스 A-Trous Wavelet GPU 디노이저**(AgX 톤매핑 + sRGB 일괄 출력)로 실사 스냅샷 생성 (`24 / 48 / 96` 샘플 선택)

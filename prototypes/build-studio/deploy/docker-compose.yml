@@ -1,0 +1,28 @@
+services:
+  studio_api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: studio_extension_api
+    # Loopback only; public access goes through nginx /build-studio/
+    ports:
+      - "127.0.0.1:49221:8000"
+    volumes:
+      - ./data:/data
+    environment:
+      - STUDIO_STORAGE_BACKEND=sqlite
+      - STUDIO_CORS_ORIGINS=https://sffwiki.org
+      - STUDIO_BUILD_RATE_LIMIT_PER_MIN=20
+      - STUDIO_LIKE_RATE_LIMIT_PER_MIN=40
+      - STUDIO_MAX_PAYLOAD_BYTES=65536
+      - SFFWIKI_FILTER_API_URL=http://filter_extension_api:8000
+      - SFFWIKI_CACHE_TTL_SEC=300
+    networks:
+      - default
+      - sffwiki_docker_default
+    mem_limit: 512m
+    restart: unless-stopped
+
+networks:
+  sffwiki_docker_default:
+    external: true

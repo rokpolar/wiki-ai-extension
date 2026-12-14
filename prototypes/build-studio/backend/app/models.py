@@ -1,0 +1,189 @@
+"""Pydantic v2 schemas. Field names mirror src/engine/types.ts (camelCase)."""
+from __future__ import annotations
+
+import base64
+import re
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+CaseId = Literal["lp-p8", "formd-t1"]
+SpineSlotMode = Literal[2.0, 2.25, 2.5, 2.75, 3.0, 3.25]
+PartCategory = Literal["mobo", "ram", "gpu", "psu", "cooler", "fan_top", "fan_rear"]
+GallerySort = Literal["latest", "popular"]
+
+_THUMBNAIL_RE = re.compile(r"^data:image/(webp|jpeg);base64,([A-Za-z0-9+/]+=*)$")
+MAX_THUMBNAIL_CHARS = 36_000
+
+
+class SpineModeLimits(BaseModel):
+    spineSlot: SpineSlotMode
+    maxCoolerHeightMm: float
+    maxGpuThicknessMm: float
+    maxGpuSlots: float
+
+
+class CaseSpec(BaseModel):
+    id: str
+    name: str
+    brand: str
+    subtitle: str
+    layout: Literal["direct", "sandwich"]
+    volumeL: float
+    dimensionsMm: list[float]
+    maxGpuLengthMm: float
+    maxGpuSlots: float
+    maxCoolerHeightMm: float
+    supportedPsuFormFactors: list[str]
+    supportedCategories: list[PartCategory]
+    defaultFinish: str
+    defaultSelection: dict[str, Optional[str]]
+    spineModes: Optional[list[SpineModeLimits]] = None
+    defaultSpineSlot: Optional[SpineSlotMode] = None
+    radSupportMm: list[int] = Field(default_factory=list)
+    maxRadiatorStackMm: Optional[float] = None
+    wikiUrl: Optional[str] = None
+
+
+class PartSpecs(BaseModel):
+    lengthMm: Optional[float] = None
+    widthMm: Optional[float] = None
+    heightMm: Optional[float] = None
+    slots: Optional[float] = None
+    wattage: Optional[float] = None
+    fanSizeMm: Optional[float] = None
+    fanThicknessMm: Optional[float] = None
+    airflowCfm: Optional[float] = None
+    radiatorSizeMm: Optional[float] = None
+    radiatorThicknessMm: Optional[float] = None
+    tdpW: Optional[float] = None
+    recommendedPsuW: Optional[float] = None
+    formFactor: Optional[str] = None
+    coolerStyle: Optional[str] = None
+
+
+class HardwarePartSpec(BaseModel):
+    id: str
+    category: PartCategory
+    brand: str
+    name: str
+    subtitle: str
+    modelTier: Literal["glb", "parametric"]
+    source: Literal["seed", "sffwiki"] = "seed"
+    socketId: str
+    specs: PartSpecs = Field(default_factory=PartSpecs)
+    accentColor: Optional[str] = None
+    wikiUrl: Optional[str] = None
+    glbUrl: Optional[str] = None
+    glbTransform: Optional[dict[str, Any]] = None
+    radiatorGlbUrl: Optional[str] = None
+    radiatorGlbTransform: Optional[dict[str, Any]] = None
+
+
+class CatalogResponse(BaseModel):
+    source: Literal["seed", "sffwiki+seed"]
+    cases: list[CaseSpec]
+    parts: list[HardwarePartSpec]
+
+
+class CompatibilityRequest(BaseModel):
+    caseId: CaseId
+    spineSlotMode: Optional[SpineSlotMode] = None
+    selection: dict[PartCategory, Optional[str]]
+
+
+class CompatibilityNotice(BaseModel):
+    level: Literal["ok", "warn", "info"]
+    message: str
+
+
+class CompatibilityResponse(BaseModel):
+    caseId: CaseId
+    spineSlotMode: Optional[SpineSlotMode] = None
+    effectiveMaxCoolerMm: float
+    effectiveMaxGpuSlots: float
+    notices: list[CompatibilityNotice]
+    disclaimer: str
+
+
+class CameraPose(BaseModel):
+    position: tuple[float, float, float]
+    target: tuple[float, float, float]
+    focalLengthMm: Optional[int] = None
+
+
+class SavedBuildPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    schemaVersion: Literal[1] = 1
+    title: str = Field(default="", max_length=120)
+    author: str = Field(default="", max_length=32)
+    note: str = Field(default="", max_length=200)
+    thumbnail: Optional[str] = Field(default=None, max_length=MAX_THUMBNAIL_CHARS)
+    caseId: CaseId
+    spineSlotMode: Optional[SpineSlotMode] = None
+    selection: dict[PartCategory, Optional[str]]
+    partFinishes: dict[str, str] = Field(default_factory=dict)
+    studioConfig: dict[str, Any]
+    airflow: dict[str, Any]
+    cameraPose: Optional[CameraPose] = None
+
+    @field_validator("thumbnail")
+    @classmethod
+    def _validate_thumbnail(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "":
+            return None
+        if len(v) > MAX_THUMBNAIL_CHARS:
+            raise ValueError("thumbnail exceeds max length")
+        m = _THUMBNAIL_RE.fullmatch(v)
+        if not m:
+            raise ValueError("thumbnail must be a small base64 data:image/webp or data:image/jpeg URI")
+        fmt, b64 = m.group(1), m.group(2)
+        try:
+            raw = base64.b64decode(b64, validate=True)
+        except Exception as exc:
+            raise ValueError("thumbnail contains invalid base64") from exc
+        if fmt == "webp":
+            if len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP":
+                raise ValueError("thumbnail webp magic header invalid")
+        elif fmt == "jpeg":
+            if len(raw) < 3 or raw[:3] != b"\xff\xd8\xff":
+                raise ValueError("thumbnail jpeg magic header invalid")
+        return v
+
+
+class SavedBuildRecord(BaseModel):
+    id: str
+    createdAt: str
+    views: int = 0
+    likes: int = 0
+    payload: SavedBuildPayload
+
+
+class SavedBuildSummary(BaseModel):
+    id: str
+    createdAt: str
+    title: str
+    author: str = ""
+    note: str = ""
+    caseId: CaseId
+    spineSlotMode: Optional[SpineSlotMode] = None
+    caseFinish: Optional[str] = None
+    preset: Optional[str] = None
+    selection: dict[PartCategory, Optional[str]]
+    thumbnail: Optional[str] = None
+    views: int = 0
+    likes: int = 0
+
+
+class BuildListResponse(BaseModel):
+    items: list[SavedBuildSummary]
+    total: int
+    limit: int
+    offset: int
+
+
+class BuildLikeResponse(BaseModel):
+    id: str
+    likes: int
+    alreadyLiked: bool = False

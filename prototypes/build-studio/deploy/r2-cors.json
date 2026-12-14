@@ -1,0 +1,13 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://sffwiki.org",
+      "http://localhost:5178",
+      "http://127.0.0.1:5178"
+    ],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Range", "If-None-Match", "If-Modified-Since"],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Type"],
+    "MaxAgeSeconds": 86400
+  }
+]

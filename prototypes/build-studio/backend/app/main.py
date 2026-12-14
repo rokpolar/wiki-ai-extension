@@ -1,0 +1,165 @@
+"""SFFWiki Build Studio API.  Run: uvicorn app.main:app (from backend/)."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
+
+from . import compatibility
+from .config import StudioSettings, get_settings
+from .models import (BuildLikeResponse, BuildListResponse, CaseId,
+                     CatalogResponse, CompatibilityRequest,
+                     CompatibilityResponse, GallerySort, SavedBuildPayload,
+                     SavedBuildRecord)
+from .sffwiki_adapter import SffwikiAdapter
+from .storage import (BuildStore, InvalidBuildId, RateLimiter, RedisBuildStore,
+                      SqliteBuildStore)
+
+
+def _make_store(settings: StudioSettings) -> BuildStore:
+    if settings.STUDIO_STORAGE_BACKEND == "redis":
+        return RedisBuildStore.from_url(settings.REDIS_URL)
+    return SqliteBuildStore(settings.db_path)
+
+
+def _client_ip(request: Request) -> str:
+    # Behind nginx (loopback-only container port), nginx sets X-Real-IP to the real client IP.
+    return request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
+
+
+async def _read_bounded_body(request: Request, max_bytes: int) -> bytes:
+    """Read request body incrementally and abort with 413 as soon as max_bytes is exceeded."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > max_bytes:
+        raise HTTPException(413, "payload too large")
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(413, "payload too large")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildStore] = None,
+               adapter: Optional[SffwikiAdapter] = None,
+               limiter: Optional[RateLimiter] = None,
+               like_limiter: Optional[RateLimiter] = None,
+               list_limiter: Optional[RateLimiter] = None) -> FastAPI:
+    settings = settings or get_settings()
+    store = store or _make_store(settings)
+    adapter = adapter or SffwikiAdapter(settings)
+    limiter = limiter or RateLimiter(settings.STUDIO_BUILD_RATE_LIMIT_PER_MIN)
+    like_limiter = like_limiter or RateLimiter(settings.STUDIO_LIKE_RATE_LIMIT_PER_MIN)
+    list_limiter = list_limiter or RateLimiter(120)
+
+    app = FastAPI(title="SFFWiki Build Studio API")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/api/studio/health")
+    def health() -> dict:
+        cat = adapter.get_catalog()
+        return {
+            "status": "ok",
+            "storageBackend": settings.STUDIO_STORAGE_BACKEND,
+            "catalogSource": cat.source,
+            "cases": len(cat.cases),
+            "parts": len(cat.parts),
+            "savedBuilds": store.count(),
+        }
+
+    @app.get("/api/studio/catalog", response_model=CatalogResponse)
+    def catalog(caseId: Optional[str] = None, category: Optional[str] = None,
+                q: Optional[str] = Query(None, max_length=100)) -> CatalogResponse:
+        cat = adapter.get_catalog()
+        cases, parts = cat.cases, cat.parts
+        if caseId:
+            cases = [c for c in cases if c.id == caseId]
+            if not cases:
+                raise HTTPException(404, f"unknown caseId: {caseId}")
+            parts = [p for p in parts if p.category in cases[0].supportedCategories]
+        if category:
+            parts = [p for p in parts if p.category == category]
+        if q and q.strip():
+            needle = q.strip().lower()
+            parts = [p for p in parts
+                     if needle in f"{p.id} {p.brand} {p.name} {p.subtitle}".lower()]
+        return CatalogResponse(source=cat.source, cases=cases, parts=parts)
+
+    @app.post("/api/studio/compatibility", response_model=CompatibilityResponse)
+    def check_compat(req: CompatibilityRequest) -> CompatibilityResponse:
+        cat = adapter.get_catalog()
+        case = next(c for c in cat.cases if c.id == req.caseId)
+        return compatibility.evaluate(req, case, {p.id: p for p in cat.parts})
+
+    @app.get("/api/studio/builds", response_model=BuildListResponse)
+    def list_builds(
+        request: Request,
+        caseId: Optional[CaseId] = None,
+        q: Optional[str] = Query(None, max_length=80),
+        sort: GallerySort = "latest",
+        limit: int = Query(20, ge=1, le=50),
+        offset: int = Query(0, ge=0, le=1000),
+    ) -> BuildListResponse:
+        retry = list_limiter.check(_client_ip(request))
+        if retry is not None:
+            raise HTTPException(429, "too many requests", headers={"Retry-After": str(retry)})
+        items, total = store.list_builds(case_id=caseId, q=q, sort=sort, limit=limit, offset=offset)
+        return BuildListResponse(items=items, total=total, limit=limit, offset=offset)
+
+    @app.post("/api/studio/builds", response_model=SavedBuildRecord, status_code=201)
+    async def create_build(request: Request) -> SavedBuildRecord:
+        retry = limiter.check(_client_ip(request))
+        if retry is not None:
+            raise HTTPException(429, "too many requests", headers={"Retry-After": str(retry)})
+        raw = await _read_bounded_body(request, settings.STUDIO_MAX_PAYLOAD_BYTES)
+        try:
+            payload = SavedBuildPayload.model_validate_json(raw)
+        except ValidationError as exc:
+            raise HTTPException(422, exc.errors(include_url=False, include_context=False, include_input=False))
+        return store.create(payload)
+
+    @app.get("/api/studio/builds/{build_id}", response_model=SavedBuildRecord)
+    def get_build(build_id: str, countView: bool = False) -> SavedBuildRecord:
+        try:
+            rec = store.get(build_id, increment_view=countView)
+        except InvalidBuildId:
+            raise HTTPException(422, "invalid build id")
+        if rec is None:
+            raise HTTPException(404, "build not found")
+        return rec
+
+    @app.post("/api/studio/builds/{build_id}/like", response_model=BuildLikeResponse)
+    def like_build(build_id: str, request: Request) -> BuildLikeResponse:
+        ip = _client_ip(request)
+        retry = like_limiter.check(ip)
+        if retry is not None:
+            raise HTTPException(429, "too many requests", headers={"Retry-After": str(retry)})
+        try:
+            res = store.like(build_id, voter_key=ip)
+        except InvalidBuildId:
+            raise HTTPException(422, "invalid build id")
+        if res is None:
+            raise HTTPException(404, "build not found")
+        likes, already_liked = res
+        return BuildLikeResponse(id=build_id, likes=likes, alreadyLiked=already_liked)
+
+    # Optionally serve the built frontend (STUDIO_STATIC_DIR) so one container hosts API + UI
+    static_dir = settings.STUDIO_STATIC_DIR
+    if static_dir and Path(static_dir).is_dir():
+        app.mount("/", StaticFiles(directory=static_dir, html=True), name="studio-ui")
+
+    return app
+
+
+app = create_app()

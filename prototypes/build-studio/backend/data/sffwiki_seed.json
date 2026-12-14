@@ -1,0 +1,911 @@
+{
+  "cases": [
+    {
+      "id": "lp-p8",
+      "name": "LAOPENG LP-P8",
+      "brand": "LAOPENG",
+      "subtitle": "다이렉트 레이아웃 · 14.7L · SFX",
+      "layout": "direct",
+      "volumeL": 14.7,
+      "dimensionsMm": [
+        170,
+        330,
+        262
+      ],
+      "maxGpuLengthMm": 310,
+      "maxGpuSlots": 2.5,
+      "maxCoolerHeightMm": 137,
+      "radSupportMm": [
+        120
+      ],
+      "maxRadiatorStackMm": 52,
+      "supportedPsuFormFactors": [
+        "SFX"
+      ],
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultFinish": "obsidian",
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "sf1000",
+        "cooler": "pa120-mini",
+        "fan_top": "nf-a12x25-black",
+        "fan_rear": "nf-a9x14-black"
+      }
+    },
+    {
+      "id": "formd-t1",
+      "name": "FormD T1 V2.1 TwoTone",
+      "brand": "FormD",
+      "subtitle": "샌드위치 레이아웃 · 9.95L · 스파인 2.0~3.25슬롯",
+      "layout": "sandwich",
+      "volumeL": 9.95,
+      "dimensionsMm": [
+        135,
+        335,
+        220
+      ],
+      "maxGpuLengthMm": 325,
+      "maxGpuSlots": 3.25,
+      "maxCoolerHeightMm": 73,
+      "radSupportMm": [
+        240
+      ],
+      "maxRadiatorStackMm": 46,
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top"
+      ],
+      "defaultFinish": "two-tone",
+      "defaultSpineSlot": 3.0,
+      "spineModes": [
+        {
+          "spineSlot": 2.0,
+          "maxCoolerHeightMm": 73,
+          "maxGpuThicknessMm": 40,
+          "maxGpuSlots": 2.0
+        },
+        {
+          "spineSlot": 2.25,
+          "maxCoolerHeightMm": 68,
+          "maxGpuThicknessMm": 45,
+          "maxGpuSlots": 2.25
+        },
+        {
+          "spineSlot": 2.5,
+          "maxCoolerHeightMm": 63,
+          "maxGpuThicknessMm": 50,
+          "maxGpuSlots": 2.5
+        },
+        {
+          "spineSlot": 2.75,
+          "maxCoolerHeightMm": 58,
+          "maxGpuThicknessMm": 55,
+          "maxGpuSlots": 2.75
+        },
+        {
+          "spineSlot": 3.0,
+          "maxCoolerHeightMm": 53,
+          "maxGpuThicknessMm": 60,
+          "maxGpuSlots": 3.0
+        },
+        {
+          "spineSlot": 3.25,
+          "maxCoolerHeightMm": 48,
+          "maxGpuThicknessMm": 65,
+          "maxGpuSlots": 3.25
+        }
+      ],
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "sf1000",
+        "cooler": "nh-l9a-am5",
+        "fan_top": "nf-a12x25-black",
+        "fan_rear": null
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "rog-b850i",
+      "category": "mobo",
+      "brand": "ASUS",
+      "name": "ROG STRIX B850-I Gaming WiFi ★",
+      "subtitle": "실물 3D GLB · Mini-ITX · AM5 · ROG 프리즘 히트싱크",
+      "modelTier": "glb",
+      "socketId": "socket_mobo_itx",
+      "specs": {
+        "widthMm": 170,
+        "heightMm": 170,
+        "formFactor": "Mini-ITX"
+      },
+      "accentColor": "#38bdf8",
+      "glbUrl": "/models/B850-I.glb",
+      "glbTransform": {
+        "basis": [
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "asrock-b850i",
+      "category": "mobo",
+      "brand": "ASRock",
+      "name": "B850I Lightning WiFi (간이)",
+      "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_mobo_itx",
+      "specs": {
+        "widthMm": 170,
+        "heightMm": 170,
+        "formFactor": "Mini-ITX"
+      },
+      "accentColor": "#a855f7"
+    },
+    {
+      "id": "msi-b650i-edge",
+      "category": "mobo",
+      "brand": "MSI",
+      "name": "MPG B650I Edge WiFi (간이)",
+      "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_mobo_itx",
+      "specs": {
+        "widthMm": 170,
+        "heightMm": 170,
+        "formFactor": "Mini-ITX"
+      },
+      "accentColor": "#ef4444"
+    },
+    {
+      "id": "gigabyte-b850i-aorus",
+      "category": "mobo",
+      "brand": "GIGABYTE",
+      "name": "B850I AORUS Pro (간이)",
+      "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_mobo_itx",
+      "specs": {
+        "widthMm": 170,
+        "heightMm": 170,
+        "formFactor": "Mini-ITX"
+      },
+      "accentColor": "#f97316"
+    },
+    {
+      "id": "trident-z5-rgb",
+      "category": "ram",
+      "brand": "G.SKILL",
+      "name": "Trident Z5 RGB DDR5 (16GB×2) ★",
+      "subtitle": "실물 3D GLB · 높이 44mm · 블랙 아노다이징 RGB",
+      "modelTier": "glb",
+      "socketId": "socket_ram_ddr5",
+      "specs": {
+        "lengthMm": 133.4,
+        "heightMm": 44
+      },
+      "accentColor": "#38bdf8",
+      "glbUrl": "/models/TridentZ5.glb",
+      "glbTransform": {
+        "basis": [
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "tcreate-expert-black",
+      "category": "ram",
+      "brand": "TeamGroup",
+      "name": "T-CREATE EXPERT DDR5 Black (16GB×2) ★",
+      "subtitle": "실물 3D GLB · 높이 32mm · 초저상 아노다이징 블랙 방열판",
+      "modelTier": "glb",
+      "socketId": "socket_ram_ddr5",
+      "specs": {
+        "lengthMm": 133,
+        "heightMm": 32
+      },
+      "accentColor": "#d4b886",
+      "glbUrl": "/models/TCreate-Black.glb",
+      "glbTransform": {
+        "basis": [
+          [0, -1, 0],
+          [0, 0, 1],
+          [1, 0, 0]
+        ],
+        "position": [0, 0, 0.005]
+      }
+    },
+    {
+      "id": "tcreate-expert-white",
+      "category": "ram",
+      "brand": "TeamGroup",
+      "name": "T-CREATE EXPERT DDR5 White (16GB×2) ★",
+      "subtitle": "실물 3D GLB · 높이 32mm · 초저상 아노다이징 화이트 방열판",
+      "modelTier": "glb",
+      "socketId": "socket_ram_ddr5",
+      "specs": {
+        "lengthMm": 133,
+        "heightMm": 32
+      },
+      "accentColor": "#e2e8f0",
+      "glbUrl": "/models/TCreate-White.glb",
+      "glbTransform": {
+        "basis": [
+          [0, -1, 0],
+          [0, 0, 1],
+          [1, 0, 0]
+        ],
+        "position": [0, 0, 0.005]
+      }
+    },
+    {
+      "id": "ripjaws-s5-lp",
+      "category": "ram",
+      "brand": "G.SKILL",
+      "name": "Ripjaws S5 DDR5 (32GB×2) 로우프로파일",
+      "subtitle": "높이 33mm · 로우프로파일 · 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_ram_ddr5",
+      "specs": {
+        "lengthMm": 133.4,
+        "heightMm": 33
+      },
+      "accentColor": "#64748b"
+    },
+    {
+      "id": "vengeance-ddr5-white",
+      "category": "ram",
+      "brand": "Corsair",
+      "name": "Vengeance DDR5 White (32GB×2)",
+      "subtitle": "높이 35mm · 화이트 · 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_ram_ddr5",
+      "specs": {
+        "lengthMm": 133.4,
+        "heightMm": 35
+      },
+      "accentColor": "#e5e7eb"
+    },
+    {
+      "id": "rtx-5090-fe",
+      "category": "gpu",
+      "brand": "NVIDIA",
+      "name": "GeForce RTX 5090 Founders Edition ★",
+      "subtitle": "실물 3D GLB · 304mm · 2.0슬롯 · PCIe 5.0 슬롯 직결",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 304,
+        "widthMm": 137,
+        "heightMm": 40,
+        "slots": 2.0,
+        "tdpW": 575,
+        "recommendedPsuW": 1000
+      },
+      "accentColor": "#e2e8f0",
+      "glbUrl": "/models/RTX5090FE.glb",
+      "glbTransform": {
+        "mirrorHorizontalGpuY": true,
+        "plugLocal": [
+          -0.068,
+          0.0091,
+          -0.069
+        ],
+        "position": [
+          0.0073,
+          0,
+          0
+        ],
+        "basis": [
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            -1,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "rtx-5080-fe",
+      "category": "gpu",
+      "brand": "NVIDIA",
+      "name": "GeForce RTX 5080 Founders Edition",
+      "subtitle": "304mm · 2.0슬롯 · 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 304,
+        "widthMm": 137,
+        "heightMm": 40,
+        "slots": 2.0,
+        "tdpW": 360,
+        "recommendedPsuW": 850
+      },
+      "accentColor": "#cbd5e1"
+    },
+    {
+      "id": "proart-4080s",
+      "category": "gpu",
+      "brand": "ASUS",
+      "name": "ProArt RTX 4080 SUPER OC (간이)",
+      "subtitle": "300mm · 2.5슬롯 · 파라미터 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 300,
+        "widthMm": 120,
+        "heightMm": 50,
+        "slots": 2.5,
+        "tdpW": 320,
+        "recommendedPsuW": 750
+      },
+      "accentColor": "#d4a359"
+    },
+    {
+      "id": "inno3d-5070ti-x3",
+      "category": "gpu",
+      "brand": "INNO3D",
+      "name": "RTX 5070 Ti X3 (간이)",
+      "subtitle": "300mm · 2.0슬롯 · 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 300,
+        "widthMm": 120,
+        "heightMm": 40,
+        "slots": 2.0,
+        "tdpW": 300,
+        "recommendedPsuW": 750
+      },
+      "accentColor": "#22c55e"
+    },
+    {
+      "id": "custom-5080-320",
+      "category": "gpu",
+      "brand": "Custom AIB",
+      "name": "RTX 5080 Gaming OC (320mm 경고 테스트)",
+      "subtitle": "320mm · 3.0슬롯 · 길이 초과 경고 테스트용",
+      "modelTier": "parametric",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 320,
+        "widthMm": 136,
+        "heightMm": 60,
+        "slots": 3.0,
+        "tdpW": 360,
+        "recommendedPsuW": 850
+      },
+      "accentColor": "#f97316"
+    },
+    {
+      "id": "rog-astral-5090",
+      "category": "gpu",
+      "brand": "ASUS",
+      "name": "ROG Astral RTX 5090 OC (간이)",
+      "subtitle": "358mm · 3.8슬롯 · 초대형 AIB 경고 테스트용",
+      "modelTier": "parametric",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 358,
+        "widthMm": 150,
+        "heightMm": 76,
+        "slots": 3.8,
+        "tdpW": 575,
+        "recommendedPsuW": 1000
+      },
+      "accentColor": "#f43f5e"
+    },
+    {
+      "id": "sf1000",
+      "category": "psu",
+      "brand": "Corsair",
+      "name": "SF1000 Platinum (2024) ★",
+      "subtitle": "실물 3D GLB · SFX · 1000W · 삼각 타공 그릴",
+      "modelTier": "glb",
+      "socketId": "socket_psu_sfx",
+      "specs": {
+        "lengthMm": 100,
+        "widthMm": 125,
+        "heightMm": 63.5,
+        "wattage": 1000,
+        "formFactor": "SFX"
+      },
+      "accentColor": "#facc15",
+      "glbUrl": "/models/SF1000.glb",
+      "glbTransform": {
+        "basis": [
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sf850",
+      "category": "psu",
+      "brand": "Corsair",
+      "name": "SF850 Platinum (간이)",
+      "subtitle": "SFX · 850W · 파라미터 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_psu_sfx",
+      "specs": {
+        "lengthMm": 100,
+        "widthMm": 125,
+        "heightMm": 63.5,
+        "wattage": 850,
+        "formFactor": "SFX"
+      },
+      "accentColor": "#fbbf24"
+    },
+    {
+      "id": "sf750-silver",
+      "category": "psu",
+      "brand": "Corsair",
+      "name": "SF750 Platinum Special (간이)",
+      "subtitle": "SFX · 750W · 파라미터 간이 모델",
+      "modelTier": "parametric",
+      "socketId": "socket_psu_sfx",
+      "specs": {
+        "lengthMm": 100,
+        "widthMm": 125,
+        "heightMm": 63.5,
+        "wattage": 750,
+        "formFactor": "SFX"
+      },
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "loki-1000-sfxl",
+      "category": "psu",
+      "brand": "ASUS",
+      "name": "ROG Loki SFX-L 1000W Platinum ★",
+      "subtitle": "실물 3D GLB · SFX-L · 1000W · 125mm · ARGB 팬 & 브러시드 그릴",
+      "modelTier": "glb",
+      "socketId": "socket_psu_sfx",
+      "specs": {
+        "lengthMm": 125,
+        "widthMm": 125,
+        "heightMm": 63.5,
+        "wattage": 1000,
+        "formFactor": "SFX-L"
+      },
+      "accentColor": "#12eafb",
+      "glbUrl": "/models/ROG-Loki-1000W.glb",
+      "glbTransform": {
+        "basis": [
+          [0, -1, 0],
+          [-1, 0, 0],
+          [0, 0, -1]
+        ],
+        "position": [-0.03175, 0, 0]
+      }
+    },
+    {
+      "id": "pa120-mini",
+      "category": "cooler",
+      "brand": "Thermalright",
+      "name": "Peerless Assassin 120 Mini Black ★",
+      "subtitle": "실물 3D GLB · 높이 135mm · 듀얼 타워 6히트파이프",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 125,
+        "lengthMm": 110,
+        "heightMm": 135,
+        "coolerStyle": "tower"
+      },
+      "accentColor": "#1e242d",
+      "glbUrl": "/models/PA120.glb",
+      "glbTransform": {
+        "basis": [
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "nh-l9a-am5",
+      "category": "cooler",
+      "brand": "Noctua",
+      "name": "NH-L9a-AM5 chromax.black",
+      "subtitle": "높이 37mm · 로우프로파일",
+      "modelTier": "parametric",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 92,
+        "lengthMm": 92,
+        "heightMm": 37,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#1f242c"
+    },
+    {
+      "id": "axp90-x47-cu",
+      "category": "cooler",
+      "brand": "Thermalright",
+      "name": "AXP90-X47 Full Copper ★",
+      "subtitle": "실물 3D GLB · 높이 47mm · 풀구리 54핀 로우프로파일",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "glbUrl": "/models/AXP90-X47.glb",
+      "glbTransform": {
+        "basis": [
+          [0, 1, 0],
+          [-1, 0, 0],
+          [0, 0, 1]
+        ]
+      },
+      "specs": {
+        "widthMm": 95,
+        "lengthMm": 94.5,
+        "heightMm": 47,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#c87242"
+    },
+    {
+      "id": "axp90-x53-black",
+      "category": "cooler",
+      "brand": "Thermalright",
+      "name": "AXP90-X53 Black",
+      "subtitle": "높이 53mm · 로우프로파일",
+      "modelTier": "parametric",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 95,
+        "lengthMm": 94.5,
+        "heightMm": 53,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#111827"
+    },
+    {
+      "id": "nh-l12s",
+      "category": "cooler",
+      "brand": "Noctua",
+      "name": "NH-L12S",
+      "subtitle": "높이 70mm · 로우프로파일 (T1 스파인 2.0 전용급)",
+      "modelTier": "parametric",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 128,
+        "lengthMm": 128,
+        "heightMm": 70,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#a16207"
+    },
+    {
+      "id": "nh-d12l",
+      "category": "cooler",
+      "brand": "Noctua",
+      "name": "NH-D12L chromax.black (145mm 테스트)",
+      "subtitle": "높이 145mm · 높이 초과 경고 테스트용",
+      "modelTier": "parametric",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 125,
+        "lengthMm": 113,
+        "heightMm": 145,
+        "coolerStyle": "tower"
+      },
+      "accentColor": "#7c5338"
+    },
+    {
+      "id": "cm-atmos-240",
+      "category": "cooler",
+      "brand": "Cooler Master",
+      "name": "MasterLiquid 240 Atmos Black (AIO) ★",
+      "subtitle": "실물 3D GLB · 240mm 수랭 · 펌프 53mm · SickleFlow ARGB (T1 3.0슬롯 최적화)",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 85,
+        "lengthMm": 81,
+        "heightMm": 53,
+        "radiatorSizeMm": 240,
+        "radiatorThicknessMm": 27,
+        "tdpW": 250,
+        "coolerStyle": "aio"
+      },
+      "accentColor": "#38bdf8",
+      "glbUrl": "/models/Atmos240-Block-Black.glb",
+      "glbTransform": {
+        "basis": [
+          [0, 0, 1],
+          [-1, 0, 0],
+          [0, -1, 0]
+        ]
+      },
+      "radiatorGlbUrl": "/models/Atmos240-Rad-Black.glb",
+      "radiatorGlbTransform": {
+        "basis": [
+          [0, 0, 1],
+          [0, -1, 0],
+          [1, 0, 0]
+        ]
+      }
+    },
+    {
+      "id": "cm-atmos-240-white",
+      "category": "cooler",
+      "brand": "Cooler Master",
+      "name": "MasterLiquid 240 Atmos White (AIO) ★",
+      "subtitle": "실물 3D GLB · 240mm 화이트 수랭 · 펌프 53mm · SickleFlow ARGB",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 85,
+        "lengthMm": 81,
+        "heightMm": 53,
+        "radiatorSizeMm": 240,
+        "radiatorThicknessMm": 27,
+        "tdpW": 250,
+        "coolerStyle": "aio"
+      },
+      "accentColor": "#e2e8f0",
+      "glbUrl": "/models/Atmos240-Block-White.glb",
+      "glbTransform": {
+        "basis": [
+          [0, 0, 1],
+          [-1, 0, 0],
+          [0, -1, 0]
+        ]
+      },
+      "radiatorGlbUrl": "/models/Atmos240-Rad-White.glb",
+      "radiatorGlbTransform": {
+        "basis": [
+          [0, 0, 1],
+          [0, -1, 0],
+          [1, 0, 0]
+        ]
+      }
+    },
+    {
+      "id": "phanteks-glacier-240",
+      "category": "cooler",
+      "brand": "Phanteks",
+      "name": "Glacier One 240M25 (초저상 펌프 AIO)",
+      "subtitle": "240mm 일체형 수랭 · 펌프 41mm · 라디 27mm (T1 3.25슬롯 가능)",
+      "modelTier": "parametric",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 78,
+        "lengthMm": 78,
+        "heightMm": 41,
+        "radiatorSizeMm": 240,
+        "radiatorThicknessMm": 27,
+        "tdpW": 240,
+        "coolerStyle": "aio"
+      },
+      "accentColor": "#94a3b8"
+    },
+    {
+      "id": "arctic-lf3-240",
+      "category": "cooler",
+      "brand": "ARCTIC",
+      "name": "Liquid Freezer III 240 (38mm 두꺼운 라디 테스트)",
+      "subtitle": "240mm 일체형 수랭 · 펌프 68.5mm · 라디 38mm (스택 초과 테스트)",
+      "modelTier": "parametric",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 91,
+        "lengthMm": 91,
+        "heightMm": 68.5,
+        "radiatorSizeMm": 240,
+        "radiatorThicknessMm": 38,
+        "tdpW": 280,
+        "coolerStyle": "aio"
+      },
+      "accentColor": "#60a5fa"
+    },
+    {
+      "id": "ek-nucleus-120",
+      "category": "cooler",
+      "brand": "EKWB",
+      "name": "EK-Nucleus AIO CR120 (120mm AIO)",
+      "subtitle": "120mm 일체형 수랭 · 펌프 52mm · 라디 27mm (LP-P8 상단 호환)",
+      "modelTier": "parametric",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 82,
+        "lengthMm": 82,
+        "heightMm": 52,
+        "radiatorSizeMm": 120,
+        "radiatorThicknessMm": 27,
+        "tdpW": 180,
+        "coolerStyle": "aio"
+      },
+      "accentColor": "#f97316"
+    },
+    {
+      "id": "nf-a12x25-black",
+      "category": "fan_top",
+      "brand": "Noctua",
+      "name": "NF-A12x25 PWM chromax.black",
+      "subtitle": "120×25mm · 상단 배기/흡기",
+      "modelTier": "parametric",
+      "socketId": "socket_fan_top_1",
+      "specs": {
+        "fanSizeMm": 120,
+        "heightMm": 25
+      },
+      "accentColor": "#1f242c"
+    },
+    {
+      "id": "nf-a12x25-brown",
+      "category": "fan_top",
+      "brand": "Noctua",
+      "name": "NF-A12x25 PWM (Classic Brown) ★",
+      "subtitle": "실물 3D GLB · 120×25mm · 녹투아 브라운 스테록스 9블레이드",
+      "modelTier": "glb",
+      "socketId": "socket_fan_top_1",
+      "specs": {
+        "fanSizeMm": 120,
+        "heightMm": 25
+      },
+      "accentColor": "#784830",
+      "glbUrl": "/models/NF-A12x25.glb",
+      "glbTransform": {
+        "basis": [
+          [1, 0, 0],
+          [0, -1, 0],
+          [0, 0, -1]
+        ],
+        "position": [0, -0.0135, 0]
+      }
+    },
+    {
+      "id": "nf-a12x15-slim",
+      "category": "fan_top",
+      "brand": "Noctua",
+      "name": "NF-A12x15 PWM chromax.black (슬림)",
+      "subtitle": "120×15mm · 슬림",
+      "modelTier": "parametric",
+      "socketId": "socket_fan_top_1",
+      "specs": {
+        "fanSizeMm": 120,
+        "heightMm": 15
+      },
+      "accentColor": "#1f242c"
+    },
+    {
+      "id": "phanteks-t30",
+      "category": "fan_top",
+      "brand": "Phanteks",
+      "name": "T30-120 (120×30mm)",
+      "subtitle": "120×30mm · 고정압 · 두께 주의",
+      "modelTier": "parametric",
+      "socketId": "socket_fan_top_1",
+      "specs": {
+        "fanSizeMm": 120,
+        "heightMm": 30
+      },
+      "accentColor": "#374151"
+    },
+    {
+      "id": "nf-a14x25",
+      "category": "fan_top",
+      "brand": "Noctua",
+      "name": "NF-A14x25 G2 (140mm)",
+      "subtitle": "140×25mm · 보드 상단 여유 확인 필요",
+      "modelTier": "parametric",
+      "socketId": "socket_fan_top_1",
+      "specs": {
+        "fanSizeMm": 140,
+        "heightMm": 25
+      },
+      "accentColor": "#784830"
+    },
+    {
+      "id": "nf-a9x14-black",
+      "category": "fan_rear",
+      "brand": "Noctua",
+      "name": "NF-A9x14 HS-PWM chromax.black",
+      "subtitle": "92×14mm 슬림 · 후면 하단 1개 장착",
+      "modelTier": "parametric",
+      "socketId": "socket_fan_rear_1",
+      "specs": {
+        "fanSizeMm": 92,
+        "heightMm": 14
+      },
+      "accentColor": "#1f242c"
+    },
+    {
+      "id": "dual-nf-a9x25",
+      "category": "fan_rear",
+      "brand": "Noctua",
+      "name": "Dual NF-A9x25 PWM (92×25mm ×2)",
+      "subtitle": "92×25mm 듀얼 · 상단 레일 간섭 경고 테스트",
+      "modelTier": "parametric",
+      "socketId": "socket_fan_rear_1",
+      "specs": {
+        "fanSizeMm": 92,
+        "heightMm": 25
+      },
+      "accentColor": "#784830"
+    }
+  ]
+}

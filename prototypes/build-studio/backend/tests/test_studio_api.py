@@ -1,0 +1,658 @@
+import json
+
+import fakeredis
+import pytest
+from fastapi.testclient import TestClient
+
+from app.compatibility import DISCLAIMER
+from app.config import STUDIO_ROOT, StudioSettings
+from app.main import create_app
+from app.sffwiki_adapter import SffwikiAdapter, parse_sffwiki_group_payload
+from app.storage import (InvalidBuildId, RateLimiter, RedisBuildStore,
+                         SqliteBuildStore)
+
+SEL = {"mobo": "rog-b850i", "ram": "trident-z5-rgb", "gpu": "rtx-5090-fe", "psu": "sf1000",
+       "cooler": "pa120-mini", "fan_top": "nf-a12x25-black", "fan_rear": "nf-a9x14-black"}
+
+
+def build_payload(**over):
+    p = {"caseId": "lp-p8", "selection": SEL, "studioConfig": {"preset": "white-studio"},
+         "airflow": {"top": "exhaust"}, "title": "t"}
+    p.update(over)
+    return p
+
+
+def mk_client(tmp_path, **kw):
+    settings = StudioSettings(STUDIO_DB_PATH=str(tmp_path / "b.db"), **kw)
+    return TestClient(create_app(settings)), settings
+
+
+@pytest.fixture
+def client(tmp_path):
+    return mk_client(tmp_path)[0]
+
+
+def compat(client, case, selection, spine=None):
+    body = {"caseId": case, "selection": {**SEL, **selection}}
+    if spine is not None:
+        body["spineSlotMode"] = spine
+    r = client.post("/api/studio/compatibility", json=body)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def msgs(data, level=None):
+    return [n["message"] for n in data["notices"] if level is None or n["level"] == level]
+
+
+# ---------- config / health / catalog
+def test_relative_db_path_resolves_against_studio_root(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    s = StudioSettings()
+    assert s.db_path == STUDIO_ROOT / "backend/data/studio_builds.db"
+    assert StudioSettings(STUDIO_DB_PATH="/abs/x.db").db_path.as_posix() == "/abs/x.db"
+
+
+def test_health(client):
+    d = client.get("/api/studio/health").json()
+    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 2 and d["parts"] >= 28
+
+
+def test_catalog_full_and_glb_bindings(client):
+    d = client.get("/api/studio/catalog").json()
+    assert d["source"] == "seed" and len(d["cases"]) == 2
+    parts = {p["id"]: p for p in d["parts"]}
+    gpu = parts["rtx-5090-fe"]
+    assert gpu["modelTier"] == "glb" and gpu["glbUrl"] == "/models/RTX5090FE.glb"
+    t = gpu["glbTransform"]
+    assert t["mirrorHorizontalGpuY"] is True and t["position"] == [0.0073, 0, 0]
+    assert t["plugLocal"] == [-0.068, 0.0091, -0.069] and t["basis"] == [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]
+    assert {p["id"] for p in d["parts"] if p["modelTier"] == "glb"} == {
+        "rog-b850i", "trident-z5-rgb", "tcreate-expert-black", "tcreate-expert-white",
+        "rtx-5090-fe", "sf1000", "loki-1000-sfxl",
+        "pa120-mini", "axp90-x47-cu", "cm-atmos-240", "cm-atmos-240-white",
+        "nf-a12x25-brown",
+    }
+    assert parts["cm-atmos-240"]["radiatorGlbUrl"] == "/models/Atmos240-Rad-Black.glb"
+    assert parts["cm-atmos-240-white"]["radiatorGlbUrl"] == "/models/Atmos240-Rad-White.glb"
+    t1 = next(c for c in d["cases"] if c["id"] == "formd-t1")
+    assert [m["spineSlot"] for m in t1["spineModes"]] == [2.0, 2.25, 2.5, 2.75, 3.0, 3.25]
+
+
+def test_catalog_filters(client):
+    g = client.get("/api/studio/catalog", params={"category": "gpu"}).json()
+    assert len(g["parts"]) == 6 and {p["category"] for p in g["parts"]} == {"gpu"}
+    t1 = client.get("/api/studio/catalog", params={"caseId": "formd-t1"}).json()
+    assert [c["id"] for c in t1["cases"]] == ["formd-t1"]
+    assert "fan_rear" not in {p["category"] for p in t1["parts"]}
+    q = client.get("/api/studio/catalog", params={"q": "NOCTUA", "category": "cooler"}).json()
+    assert {p["id"] for p in q["parts"]} == {"nh-l9a-am5", "nh-l12s", "nh-d12l"}
+    assert client.get("/api/studio/catalog", params={"caseId": "nope"}).status_code == 404
+
+
+# ---------- adapter
+def test_parse_korean_payloads():
+    case = parse_sffwiki_group_payload("Case", {"items": [{"title": "X", "fields": {
+        "사이즈": "170 × 330 × 262 mm", "부피": "14.7L", "CPU 높이": "137mm",
+        "GPU 크기": "310 mm", "PCIe 슬롯": "2.5슬롯"}}]})[0]
+    assert case["dimensionsMm"] == [170, 330, 262] and case["volumeL"] == 14.7
+    assert case["maxCoolerHeightMm"] == 137 and case["maxGpuLengthMm"] == 310 and case["maxGpuSlots"] == 2.5
+
+    gpu = parse_sffwiki_group_payload("GPU", [{"name": "G", "크기": "304 x 137 x 40 mm", "TDP": "575W",
+                                               "권장 파워": "1,000W"}])[0]
+    assert gpu["category"] == "gpu" and gpu["specs"] == {
+        "lengthMm": 304, "widthMm": 137, "heightMm": 40, "slots": 2.0, "tdpW": 575, "recommendedPsuW": 1000}
+
+    cooler = parse_sffwiki_group_payload("CPU쿨러", [{"title": "C", "높이": "70mm", "냉각 방식": "로우프로파일 공랭"}])[0]
+    assert cooler["specs"] == {"heightMm": 70, "coolerStyle": "low-profile"}
+    tower = parse_sffwiki_group_payload("CPU쿨러", [{"title": "C", "높이": "135mm", "냉각 방식": "공랭 타워"}])[0]
+    assert tower["specs"]["coolerStyle"] == "tower"
+
+    mobo = parse_sffwiki_group_payload("Motherboard", [{"title": "M", "소켓": "AM5", "칩셋": "B850", "사이즈": "Mini-ITX"}])[0]
+    assert mobo["socket"] == "AM5" and mobo["chipset"] == "B850" and mobo["specs"]["formFactor"] == "Mini-ITX"
+
+    psu = parse_sffwiki_group_payload("PSU", [{"title": "P", "정격 출력": "1000W", "폼팩터": "SFX-L", "크기": "125mm"}])[0]
+    assert psu["specs"] == {"wattage": 1000, "formFactor": "SFX-L", "lengthMm": 125}
+
+    dram = parse_sffwiki_group_payload("DRAM", [{"title": "D", "메모리 규격": "DDR5", "방열판": "있음"}])[0]
+    assert dram["memoryStandard"] == "DDR5" and dram["heatsink"] == "있음"
+
+    fans = parse_sffwiki_group_payload("Fan", [{"title": "A", "팬 크기": "92mm"}, {"title": "B", "팬 크기": "120mm"}])
+    assert [f["category"] for f in fans] == ["fan_rear", "fan_top"]
+    assert parse_sffwiki_group_payload("GPU", "garbage") == []
+    assert parse_sffwiki_group_payload("Unknown", [{"title": "x"}]) == []
+
+
+def _live_adapter(tmp_path, getter, clock=None):
+    s = StudioSettings(STUDIO_DB_PATH=str(tmp_path / "x.db"), SFFWIKI_FILTER_API_URL="http://wiki.test")
+    return SffwikiAdapter(s, http_get=getter, **({"clock": clock} if clock else {}))
+
+
+def test_adapter_merges_live_with_seed_and_caches(tmp_path):
+    calls = []
+
+    def getter(url):
+        calls.append(url)
+        if url.endswith("/GPU"):
+            return [{"title": "Brand New GPU 9000", "크기": "290mm", "TDP": "250W", "권장 파워": "650W"},
+                    {"title": "rtx-5090-fe", "크기": "999mm", "TDP": "575W"}]
+        return []
+
+    now = [0.0]
+    ad = _live_adapter(tmp_path, getter, clock=lambda: now[0])
+    cat = ad.get_catalog()
+    assert cat.source == "sffwiki+seed"
+    parts = {p.id: p for p in cat.parts}
+    assert parts["brand-new-gpu-9000"].modelTier == "parametric" and parts["brand-new-gpu-9000"].specs.lengthMm == 290
+    assert parts["rtx-5090-fe"].specs.lengthMm == 304 and parts["rtx-5090-fe"].glbTransform["mirrorHorizontalGpuY"]
+    n = len(calls)
+    assert n == 6 and ad.get_catalog() is cat and len(calls) == n  # cached
+    now[0] = 301
+    ad.get_catalog()
+    assert len(calls) == 2 * n  # TTL expired
+
+
+def test_adapter_falls_back_to_seed(tmp_path):
+    def boom(url):
+        raise RuntimeError("down")
+
+    cat = _live_adapter(tmp_path, boom).get_catalog()
+    assert cat.source == "seed" and len(cat.parts) >= 28
+    unconfigured = SffwikiAdapter(StudioSettings(STUDIO_DB_PATH=str(tmp_path / "y.db")))
+    assert unconfigured.get_catalog().source == "seed"
+
+
+# ---------- compatibility
+def test_lp_p8_defaults_ok(client):
+    d = compat(client, "lp-p8", {})
+    assert d["spineSlotMode"] is None and d["effectiveMaxCoolerMm"] == 137 and d["effectiveMaxGpuSlots"] == 2.5
+    assert d["disclaimer"] == DISCLAIMER
+    assert not msgs(d, "warn")
+
+
+def test_lp_p8_warnings(client):
+    d = compat(client, "lp-p8", {"gpu": "custom-5080-320", "cooler": "nh-d12l", "fan_top": "nf-a14x25",
+                                 "fan_rear": "dual-nf-a9x25", "psu": "loki-1000-sfxl"})
+    w = " | ".join(msgs(d, "warn"))
+    for needle in ("GPU 길이 10mm 초과", "GPU 두께", "CPU 쿨러 높이 8mm 초과", "140mm", "S04", "SFX-L", "지원되지 않습니다"):
+        assert needle in w, needle
+
+
+def test_psu_wattage_vs_recommended(client):
+    d = compat(client, "lp-p8", {"psu": "sf750-silver"})
+    assert any("750W < GPU 권장 1000W" in m for m in msgs(d, "warn"))
+    assert any("≥ GPU 권장" in m for m in msgs(compat(client, "lp-p8", {"gpu": "rtx-5080-fe", "psu": "sf850"}), "ok"))
+
+
+@pytest.mark.parametrize("spine,cooler,slots", [(2.0, 73, 2.0), (2.25, 68, 2.25), (2.5, 63, 2.5),
+                                                 (2.75, 58, 2.75), (3.0, 53, 3.0), (3.25, 48, 3.25)])
+def test_t1_spine_matrix(client, spine, cooler, slots):
+    d = compat(client, "formd-t1", {"cooler": "nh-l9a-am5", "gpu": "rtx-5080-fe", "psu": "sf1000"}, spine)
+    assert (d["spineSlotMode"], d["effectiveMaxCoolerMm"], d["effectiveMaxGpuSlots"]) == (spine, cooler, slots)
+    assert not msgs(d, "warn")
+
+
+def test_t1_default_spine_is_3(client):
+    d = compat(client, "formd-t1", {"cooler": "nh-l9a-am5"})
+    assert d["spineSlotMode"] == 3.0 and d["effectiveMaxCoolerMm"] == 53
+    assert compat(client, "formd-t1", {})["spineSlotMode"] == 3.0
+
+
+def test_t1_suggests_spine_shift_for_tall_cooler(client):
+    d = compat(client, "formd-t1", {"cooler": "nh-l12s", "gpu": "rtx-5080-fe", "psu": "sf850"}, 3.0)
+    warn = next(m for m in msgs(d, "warn") if "CPU 쿨러" in m)
+    assert "17mm 초과" in warn and "2.0슬롯으로 변경" in warn
+
+
+def test_t1_thick_gpu_suggestion_and_impossible_combo(client):
+    d = compat(client, "formd-t1", {"gpu": "custom-5080-320", "cooler": "nh-l9a-am5"}, 2.0)
+    assert any("GPU 두께" in m and "3.0슬롯으로 변경" in m for m in msgs(d, "warn"))
+    both = compat(client, "formd-t1", {"cooler": "nh-l12s", "gpu": "custom-5080-320"}, 3.0)
+    assert any("장착 불가" in m for m in msgs(both, "warn"))
+
+
+def test_t1_gpu_length_sfxl_and_t30(client):
+    d = compat(client, "formd-t1", {"gpu": "rog-astral-5090", "psu": "loki-1000-sfxl", "fan_top": "phanteks-t30",
+                                    "fan_rear": "nf-a9x14-black"})
+    w = " | ".join(msgs(d, "warn"))
+    assert "GPU 길이 33mm 초과" in w and "SFX-L" in w and "T30" in w and "지원되지 않습니다" not in w
+    assert any("fan_rear" in m for m in msgs(d, "info"))
+
+
+def test_compat_validation_errors(client):
+    assert client.post("/api/studio/compatibility", json={"caseId": "x", "selection": {}}).status_code == 422
+    assert client.post("/api/studio/compatibility",
+                       json={"caseId": "lp-p8", "spineSlotMode": 4.0, "selection": {}}).status_code == 422
+    d = compat(client, "lp-p8", {"gpu": "does-not-exist"})
+    assert any("알 수 없는 부품" in m for m in msgs(d, "warn"))
+    d = compat(client, "lp-p8", {"gpu": "sf1000"})
+    assert any("카테고리" in m for m in msgs(d, "warn"))
+
+
+# ---------- storage
+def _roundtrip(store):
+    from app.models import SavedBuildPayload
+    p = SavedBuildPayload.model_validate(build_payload(spineSlotMode=None, cameraPose={
+        "position": [1, 2, 3], "target": [0, 0, 0]}))
+    rec = store.create(p)
+    assert len(rec.id) >= 6
+    got = store.get(rec.id)
+    assert got == rec and got.payload.cameraPose.position == (1, 2, 3)
+    assert store.get("missing_id1") is None
+    assert store.create(p).id != rec.id
+    for bad in ("short", "has space!", "a" * 25, "../etc/passwd", "ab;drop"):
+        with pytest.raises(InvalidBuildId):
+            store.get(bad)
+
+
+def test_sqlite_store(tmp_path):
+    import sqlite3
+    path = tmp_path / "nested" / "s.db"
+    store = SqliteBuildStore(path)
+    _roundtrip(store)
+    assert sqlite3.connect(path).execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    SqliteBuildStore(":memory:")  # constructs lazily
+
+
+def test_redis_store_fakeredis():
+    r = fakeredis.FakeRedis(decode_responses=True)
+    store = RedisBuildStore(r)
+    _roundtrip(store)
+    key = next(iter(r.scan_iter("studio:v1:build:*")))
+    assert json.loads(r.get(key))["payload"]["caseId"] == "lp-p8"
+    _roundtrip(RedisBuildStore(fakeredis.FakeRedis()))  # bytes client
+
+
+# ---------- builds API
+def test_builds_api_roundtrip(client):
+    r = client.post("/api/studio/builds", json=build_payload())
+    assert r.status_code == 201
+    rec = r.json()
+    assert rec["payload"]["schemaVersion"] == 1 and rec["payload"]["partFinishes"] == {}
+    assert client.get(f"/api/studio/builds/{rec['id']}").json() == rec
+    assert client.get("/api/studio/builds/abcdef123").status_code == 404
+    assert client.get("/api/studio/builds/bad!id").status_code == 422
+    assert client.get("/api/studio/builds/abc").status_code == 422
+
+
+def test_builds_validation_422(client):
+    assert client.post("/api/studio/builds", json=build_payload(caseId="bogus")).status_code == 422
+    assert client.post("/api/studio/builds", content=b"{not json").status_code == 422
+    assert client.post("/api/studio/builds", json=build_payload(spineSlotMode=3)).status_code == 201
+
+
+def test_builds_with_redis_backend():
+    s = StudioSettings(STUDIO_STORAGE_BACKEND="redis")
+    c = TestClient(create_app(s, store=RedisBuildStore(fakeredis.FakeRedis(decode_responses=True))))
+    assert c.get("/api/studio/health").json()["storageBackend"] == "redis"
+    rec = c.post("/api/studio/builds", json=build_payload()).json()
+    assert c.get(f"/api/studio/builds/{rec['id']}").json() == rec
+
+
+def test_payload_too_large_413(tmp_path):
+    c, s = mk_client(tmp_path, STUDIO_MAX_PAYLOAD_BYTES=512)
+    big = build_payload(studioConfig={"blob": "x" * 2000})
+    assert c.post("/api/studio/builds", json=big).status_code == 413
+    # chunked / no content-length path
+    assert c.post("/api/studio/builds", content=iter([json.dumps(big).encode()])).status_code == 413
+    assert c.post("/api/studio/builds", json=build_payload()).status_code == 201
+
+
+def test_rate_limit_429(tmp_path):
+    c, _ = mk_client(tmp_path, STUDIO_BUILD_RATE_LIMIT_PER_MIN=3)
+    for _ in range(3):
+        assert c.post("/api/studio/builds", json=build_payload()).status_code == 201
+    r = c.post("/api/studio/builds", json=build_payload())
+    assert r.status_code == 429 and int(r.headers["Retry-After"]) >= 1
+    assert c.get("/api/studio/health").status_code == 200  # only POST builds is limited
+
+
+def test_rate_limiter_window():
+    t = [0.0]
+    rl = RateLimiter(2, clock=lambda: t[0])
+    assert rl.check("a") is None and rl.check("a") is None and rl.check("a") is not None
+    assert rl.check("b") is None
+    t[0] = 61
+    assert rl.check("a") is None
+
+
+def test_parse_sffwiki_v3_filter_format():
+    v3_gpu = {
+        "template": "GPU",
+        "items": [
+            {
+                "title": "RX 9070 XT Pulse",
+                "url": "https://sffwiki.org/wiki/RX_9070_XT_Pulse",
+                "display": {"크기": "320 × 128 × 50 mm", "TDP": "304W", "권장 파워": "750W"},
+                "num": {},
+                "tags": {"칩셋제조사": ["AMD"]},
+            }
+        ],
+    }
+    parsed = parse_sffwiki_group_payload("GPU", v3_gpu)
+    assert len(parsed) == 1
+    assert parsed[0]["wikiUrl"] == "https://sffwiki.org/wiki/RX_9070_XT_Pulse"
+    assert parsed[0]["specs"] == {
+        "lengthMm": 320.0,
+        "widthMm": 128.0,
+        "heightMm": 50.0,
+        "slots": 2.5,
+        "tdpW": 304.0,
+        "recommendedPsuW": 750.0,
+    }
+
+
+def test_camera_pose_focal_length_roundtrip(client):
+    payload = build_payload(
+        caseId="formd-t1",
+        spineSlotMode=2.0,
+        cameraPose={"position": [-0.7, 0.45, 0.72], "target": [0, 0.11, 0], "focalLengthMm": 85},
+    )
+    rec = client.post("/api/studio/builds", json=payload).json()
+    fetched = client.get(f"/api/studio/builds/{rec['id']}").json()
+    assert fetched["payload"]["cameraPose"] == payload["cameraPose"]
+
+
+def test_gpu_warning_uses_height_when_slots_missing():
+    from app.compatibility import evaluate
+    from app.models import CaseSpec, CompatibilityRequest, HardwarePartSpec, SpineModeLimits
+
+    case = CaseSpec(
+        id="lp-p8",
+        name="LP-P8",
+        brand="LAOPENG",
+        subtitle="",
+        layout="direct",
+        volumeL=14.7,
+        dimensionsMm=[170, 330, 262],
+        maxGpuLengthMm=310,
+        maxGpuSlots=2.5,
+        maxCoolerHeightMm=137,
+        supportedPsuFormFactors=["SFX"],
+        supportedCategories=["gpu"],
+        defaultFinish="obsidian",
+        defaultSelection={},
+    )
+    gpu_no_slots = HardwarePartSpec(
+        id="height-only-gpu",
+        category="gpu",
+        brand="Test",
+        name="Height Only GPU",
+        subtitle="",
+        modelTier="parametric",
+        socketId="socket_gpu_pcie",
+        specs={"lengthMm": 300, "heightMm": 60},
+    )
+    t1_case = case.model_copy(update={
+        "id": "formd-t1",
+        "spineModes": [SpineModeLimits(spineSlot=2.0, maxCoolerHeightMm=73, maxGpuThicknessMm=40, maxGpuSlots=2.0)],
+    })
+    res = evaluate(
+        CompatibilityRequest(caseId="formd-t1", spineSlotMode=2.0, selection={"gpu": "height-only-gpu"}),
+        t1_case,
+        {"height-only-gpu": gpu_no_slots},
+    )
+    warns = [n.message for n in res.notices if n.level == "warn"]
+    assert any("3.0슬롯" in w for w in warns)
+    assert not any("0.0슬롯" in w for w in warns)
+
+
+# ---------- Phase 3-A: live v3 schema parsing, gallery listing, likes, thumbnails, SQLite migration
+def test_parse_live_v3_num_fields_and_filters():
+    gpu_payload = {
+        "items": [
+            {
+                "title": "AMD Radeon PRO W6800",
+                "url": "https://sffwiki.org/index.php?title=AMD_Radeon_PRO_W6800",
+                "display": {"제조사": "AMD", "크기": "길이 267 mm, 2슬롯", "TDP": "250 W", "권장 파워": "650 W"},
+                "num": {"크기.length": 267.0, "@slot_width": 2.0, "TDP": 250, "권장 파워": 650},
+            }
+        ]
+    }
+    parsed_gpu = parse_sffwiki_group_payload("GPU", gpu_payload)[0]
+    assert parsed_gpu["brand"] == "AMD"
+    assert parsed_gpu["specs"] == {"lengthMm": 267.0, "slots": 2.0, "tdpW": 250.0, "recommendedPsuW": 650.0}
+
+    psu_payload = {
+        "items": [
+            {
+                "title": "ASRock PG-1000PSF",
+                "display": {"제조사": "ASRock", "크기": "125 × 100 × 63.5 mm (W×D×H)", "폼팩터": "SFX", "정격 출력": "1000 W"},
+                "num": {"정격 출력": 1000, "크기.D": 100.0, "크기.W": 125.0, "크기.H": 63.5},
+            }
+        ]
+    }
+    parsed_psu = parse_sffwiki_group_payload("PSU", psu_payload)[0]
+    assert parsed_psu["specs"] == {"wattage": 1000.0, "formFactor": "SFX", "lengthMm": 100.0}
+
+    cooler_payload = {
+        "items": [
+            {"title": "Low Air 55", "display": {"냉각 방식": "공랭", "높이": "55 mm"}, "num": {"높이": 55}},
+            {"title": "NZXT Kraken 240", "display": {"냉각 방식": "일체형 수랭"}, "num": {"라디에이터크기": 240}},
+        ]
+    }
+    parsed_coolers = parse_sffwiki_group_payload("CPU쿨러", cooler_payload)
+    assert parsed_coolers[0]["specs"]["coolerStyle"] == "low-profile"
+    assert parsed_coolers[1]["specs"]["coolerStyle"] == "aio"
+    assert parsed_coolers[1]["specs"]["radiatorSizeMm"] == 240.0
+
+    fan_payload = {
+        "items": [
+            {"title": "ARCTIC P12 Max", "display": {"팬 크기": "120 mm (두께 30 mm)"}, "num": {"팬 크기": 120, "최대풍량": 81.04}},
+        ]
+    }
+    parsed_fan = parse_sffwiki_group_payload("Fan", fan_payload)[0]
+    assert parsed_fan["specs"] == {"fanSizeMm": 120.0, "airflowCfm": 81.04, "fanThicknessMm": 30.0}
+
+
+def test_live_adapter_partial_resilience_and_sff_filtering(tmp_path):
+    def getter(url):
+        if url.endswith("/GPU"):
+            return [{"title": "Live Test GPU", "display": {"제조사": "TestBrand", "크기": "길이 260 mm, 2슬롯"}, "num": {"크기.length": 260, "@slot_width": 2}}]
+        if url.endswith("/Motherboard"):
+            return [
+                {"title": "ATX Big Board", "display": {"사이즈": "Micro-ATX"}},
+                {"title": "ITX Tiny Board", "display": {"사이즈": "Mini-ITX (170 × 170 mm)", "소켓": "AM5"}},
+            ]
+        if url.endswith("/PSU"):
+            return [
+                {"title": "Huge ATX PSU", "display": {"폼팩터": "ATX", "정격 출력": "1000 W"}},
+                {"title": "SFF SFX PSU", "display": {"폼팩터": "SFX", "정격 출력": "850 W"}, "num": {"정격 출력": 850, "크기.D": 100}},
+            ]
+        if "CPU" in url:
+            raise RuntimeError("transient error on one template")
+        return []
+
+    cat = _live_adapter(tmp_path, getter).get_catalog()
+    assert cat.source == "sffwiki+seed"
+    ids = {p.id for p in cat.parts}
+    assert "live-test-gpu" in ids
+    assert "itx-tiny-board" in ids and "atx-big-board" not in ids
+    assert "sff-sfx-psu" in ids and "huge-atx-psu" not in ids
+    live_gpu = next(p for p in cat.parts if p.id == "live-test-gpu")
+    assert live_gpu.source == "sffwiki" and live_gpu.brand == "TestBrand"
+
+
+def test_gallery_list_search_sort_like_and_views(client):
+    thumb = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD="
+    b1 = client.post("/api/studio/builds", json=build_payload(title="LP-P8 화이트 스튜디오", author="alice", thumbnail=thumb)).json()
+    b2 = client.post("/api/studio/builds", json=build_payload(caseId="formd-t1", spineSlotMode=2.5, title="FormD T1 투톤", author="bob", note="저소음 세팅")).json()
+    b3 = client.post("/api/studio/builds", json=build_payload(caseId="formd-t1", spineSlotMode=3.0, title="FormD T1 5090 FE", author="carol")).json()
+
+    # Default latest listing
+    res = client.get("/api/studio/builds").json()
+    assert res["total"] == 3 and [x["id"] for x in res["items"]] == [b3["id"], b2["id"], b1["id"]]
+    assert res["items"][2]["thumbnail"] == thumb
+    assert res["items"][1]["author"] == "bob" and res["items"][1]["note"] == "저소음 세팅"
+
+    # Case filter
+    t1_res = client.get("/api/studio/builds", params={"caseId": "formd-t1"}).json()
+    assert t1_res["total"] == 2 and all(x["caseId"] == "formd-t1" for x in t1_res["items"])
+
+    # Search filter
+    q_res = client.get("/api/studio/builds", params={"q": "저소음"}).json()
+    assert q_res["total"] == 1 and q_res["items"][0]["id"] == b2["id"]
+
+    # Pagination
+    p_res = client.get("/api/studio/builds", params={"limit": 1, "offset": 1}).json()
+    assert p_res["total"] == 3 and len(p_res["items"]) == 1 and p_res["items"][0]["id"] == b2["id"]
+
+    # Likes & popular sort (deduped per IP!)
+    l1 = client.post(f"/api/studio/builds/{b1['id']}/like", headers={"X-Real-IP": "1.2.3.4"})
+    assert l1.status_code == 200 and l1.json() == {"id": b1["id"], "likes": 1, "alreadyLiked": False}
+    l1_dup = client.post(f"/api/studio/builds/{b1['id']}/like", headers={"X-Real-IP": "1.2.3.4"})
+    assert l1_dup.status_code == 200 and l1_dup.json() == {"id": b1["id"], "likes": 1, "alreadyLiked": True}
+    l2 = client.post(f"/api/studio/builds/{b1['id']}/like", headers={"X-Real-IP": "5.6.7.8"})
+    assert l2.json() == {"id": b1["id"], "likes": 2, "alreadyLiked": False}
+    pop = client.get("/api/studio/builds", params={"sort": "popular"}).json()
+    assert pop["items"][0]["id"] == b1["id"] and pop["items"][0]["likes"] == 2
+
+    # View counting opt-in
+    g1 = client.get(f"/api/studio/builds/{b2['id']}").json()
+    assert g1["views"] == 0
+    g2 = client.get(f"/api/studio/builds/{b2['id']}", params={"countView": "true"}).json()
+    assert g2["views"] == 1
+
+    # Invalid/missing like
+    assert client.post("/api/studio/builds/bad!id/like").status_code == 422
+    assert client.post("/api/studio/builds/missing_123/like").status_code == 404
+
+    # Health includes savedBuilds & catalogSource
+    h = client.get("/api/studio/health").json()
+    assert h["savedBuilds"] == 3 and h["catalogSource"] == "seed"
+
+
+def test_thumbnail_validation_blocks_svg_bad_magic_and_oversized(client):
+    assert client.post("/api/studio/builds", json=build_payload(thumbnail="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).status_code == 422
+    assert client.post("/api/studio/builds", json=build_payload(thumbnail="javascript:alert(1)")).status_code == 422
+    assert client.post("/api/studio/builds", json=build_payload(thumbnail="data:image/webp;base64," + "A" * 40000)).status_code == 422
+    # Fake magic bytes rejected
+    assert client.post("/api/studio/builds", json=build_payload(thumbnail="data:image/webp;base64,AAAAAAAAAAAAAAAA")).status_code == 422
+    assert client.post("/api/studio/builds", json=build_payload(thumbnail="data:image/jpeg;base64,AAAAAAAAAAAAAAAA")).status_code == 422
+    # Valid RIFF....WEBP header accepted
+    assert client.post("/api/studio/builds", json=build_payload(thumbnail="data:image/webp;base64,UklGRh4AAABXRUJQ")).status_code == 201
+
+
+def test_zero_value_and_wiki_url_sanitization():
+    gpu = parse_sffwiki_group_payload("GPU", {
+        "items": [{
+            "title": "Passive Zero GPU",
+            "url": "https://evil.example/phish",
+            "display": {"TDP": "999 W"},
+            "num": {"TDP": 0},
+        }, {
+            "title": "Relative Wiki GPU",
+            "url": "/index.php?title=Test_GPU",
+            "num": {"크기.length": 200},
+        }]
+    })
+    assert gpu[0]["specs"]["tdpW"] == 0.0
+    assert gpu[0]["wikiUrl"] is None
+    assert gpu[1]["wikiUrl"] == "https://sffwiki.org/index.php?title=Test_GPU"
+
+
+def test_sqlite_v1_schema_migration(tmp_path):
+    import sqlite3
+    db = tmp_path / "legacy.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE studio_builds (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, payload TEXT NOT NULL)")
+    conn.execute(
+        "INSERT INTO studio_builds VALUES (?, ?, ?)",
+        ("legacy_01", "2026-12-13T00:00:00+00:00", json.dumps(build_payload(caseId="formd-t1", title="구버전 빌드"))),
+    )
+    conn.commit()
+    conn.close()
+
+    store = SqliteBuildStore(db)
+    items, total = store.list_builds(case_id="formd-t1", q="구버전")
+    assert total == 1 and items[0].id == "legacy_01" and items[0].title == "구버전 빌드"
+    assert store.like("legacy_01", voter_key="ip1") == (1, False)
+    assert store.like("legacy_01", voter_key="ip1") == (1, True)
+
+
+def test_redis_gallery_and_like():
+    r = fakeredis.FakeRedis(decode_responses=True)
+    store = RedisBuildStore(r)
+    from app.models import SavedBuildPayload
+    r1 = store.create(SavedBuildPayload.model_validate(build_payload(title="R1", caseId="lp-p8")))
+    r2 = store.create(SavedBuildPayload.model_validate(build_payload(title="R2", caseId="formd-t1")))
+    assert store.like(r1.id, voter_key="ip1") == (1, False)
+    assert store.like(r1.id, voter_key="ip1") == (1, True)
+    assert store.like(r1.id, voter_key="ip2") == (2, False)
+    items, total = store.list_builds(sort="popular")
+    assert total == 2 and items[0].id == r1.id and items[0].likes == 2
+    t1_items, t1_total = store.list_builds(case_id="formd-t1")
+    assert t1_total == 1 and t1_items[0].id == r2.id
+    assert store.count() == 2
+
+
+# ---------- Phase 3-B: AIO dual compatibility & live AIO sync
+def test_aio_t1_dual_compatibility(client):
+    # Atmos 240 (pump 53mm, rad 27mm) + slim 15mm fan = 42mm <= 46mm, pump 53mm <= 53mm (3.0 spine) -> all OK!
+    ok_res = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.0)
+    assert not msgs(ok_res, "warn"), msgs(ok_res, "warn")
+    assert any("240mm 라디에이터" in m for m in msgs(ok_res, "ok"))
+    assert any("스택 여유 4mm" in m for m in msgs(ok_res, "ok"))
+
+    # Atmos 240 + 25mm fan = 52mm > 46mm -> warns slim fan!
+    thick_fan = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x25-black"}, 3.0)
+    assert any("총 두께 6mm 초과" in m and "15mm 슬림 팬" in m for m in msgs(thick_fan, "warn"))
+
+    # Atmos 240 at 3.25 spine (48mm limit) -> pump 53mm exceeds by 5mm + suggests 3.0 spine!
+    tight_spine = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.25)
+    assert any("AIO 펌프 높이 5mm 초과" in m and "2.0슬롯" in m for m in msgs(tight_spine, "warn"))
+
+    # Arctic LF3 240 (rad 38mm + slim 15mm = 53mm > 46mm, pump 68.5mm > 53mm) -> both warnings!
+    lf3 = compat(client, "formd-t1", {"cooler": "arctic-lf3-240", "fan_top": "nf-a12x15-slim"}, 3.0)
+    warns = " | ".join(msgs(lf3, "warn"))
+    assert "AIO 펌프 높이 15.5mm 초과" in warns and "총 두께 7mm 초과" in warns
+
+
+def test_aio_lp_p8_radiator_support(client):
+    # 120mm AIO fits LP-P8 top 120mm bay (27 + 25 = 52mm <= 52mm)
+    ok_120 = compat(client, "lp-p8", {"cooler": "ek-nucleus-120", "fan_top": "nf-a12x25-black"})
+    assert not msgs(ok_120, "warn"), msgs(ok_120, "warn")
+
+    # 240mm AIO on LP-P8 -> warns unsupported radiator size
+    bad_240 = compat(client, "lp-p8", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x25-black"})
+    assert any("240mm 라디에이터는 LAOPENG LP-P8에서 미지원" in m for m in msgs(bad_240, "warn"))
+
+
+def test_live_adapter_unlocks_aio_coolers(tmp_path):
+    def getter(url):
+        if "CPU" in url:
+            return [
+                {"title": "NZXT Kraken Elite 240", "display": {"냉각 방식": "일체형 수랭", "높이": "55 mm"}, "num": {"높이": 55}},
+            ]
+        return []
+
+    cat = _live_adapter(tmp_path, getter).get_catalog()
+    aio = next((p for p in cat.parts if p.id == "nzxt-kraken-elite-240"), None)
+    assert aio is not None
+    assert aio.specs.coolerStyle == "aio" and aio.specs.radiatorSizeMm == 240.0 and aio.specs.heightMm == 55.0
+
+
+def test_aio_missing_specs_emits_info_not_false_warn():
+    from app.compatibility import evaluate
+    from app.models import CaseSpec, CompatibilityRequest, HardwarePartSpec
+
+    case = CaseSpec(
+        id="lp-p8", name="LP-P8", brand="LAOPENG", subtitle="", layout="direct",
+        volumeL=14.7, dimensionsMm=[170, 330, 262], maxGpuLengthMm=310, maxGpuSlots=2.5,
+        maxCoolerHeightMm=137, radSupportMm=[120], maxRadiatorStackMm=52,
+        supportedPsuFormFactors=["SFX"], supportedCategories=["cooler"],
+        defaultFinish="obsidian", defaultSelection={},
+    )
+    sparse_aio = HardwarePartSpec(
+        id="sparse-aio", category="cooler", brand="Test", name="Sparse AIO", subtitle="",
+        modelTier="parametric", socketId="socket_cooler_cpu", specs={"coolerStyle": "aio"},
+    )
+    res = evaluate(
+        CompatibilityRequest(caseId="lp-p8", selection={"cooler": "sparse-aio"}),
+        case,
+        {"sparse-aio": sparse_aio},
+    )
+    infos = " | ".join(n.message for n in res.notices if n.level == "info")
+    warns = [n.message for n in res.notices if n.level == "warn"]
+    assert "펌프 높이 스펙 미상" in infos and "라디에이터 규격 스펙 미상" in infos
+    assert not warns

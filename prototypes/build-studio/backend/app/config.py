@@ -1,0 +1,49 @@
+"""Runtime settings for the Build Studio backend."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal, Optional
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent  # prototypes/build-studio/backend
+STUDIO_ROOT = BACKEND_DIR.parent  # prototypes/build-studio
+SEED_PATH = BACKEND_DIR / "data" / "sffwiki_seed.json"
+
+
+class StudioSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
+
+    STUDIO_STORAGE_BACKEND: Literal["sqlite", "redis"] = "sqlite"
+    # Relative paths resolve against prototypes/build-studio/ (NOT the cwd).
+    STUDIO_DB_PATH: str = "backend/data/studio_builds.db"
+    REDIS_URL: str = "redis://localhost:6379/0"
+    SFFWIKI_FILTER_API_URL: Optional[str] = None
+    SFFWIKI_CACHE_TTL_SEC: int = 300
+    STUDIO_BUILD_RATE_LIMIT_PER_MIN: int = 30
+    STUDIO_LIKE_RATE_LIMIT_PER_MIN: int = 40
+    STUDIO_MAX_PAYLOAD_BYTES: int = 65536
+    # Directory of the built frontend (vite dist). Unset = API only.
+    STUDIO_STATIC_DIR: Optional[str] = None
+    STUDIO_CORS_ORIGINS: str = (
+        "http://127.0.0.1:5178,http://localhost:5178,"
+        "http://127.0.0.1:4178,http://localhost:4178"
+    )
+
+    @property
+    def cors_origins(self) -> list[str]:
+        raw = self.STUDIO_CORS_ORIGINS.strip()
+        if raw == "*":
+            return ["*"]
+        return [o.strip() for o in raw.split(",") if o.strip()]
+
+    @property
+    def db_path(self) -> Path:
+        p = Path(self.STUDIO_DB_PATH).expanduser()
+        return p if p.is_absolute() else (STUDIO_ROOT / p)
+
+
+@lru_cache
+def get_settings() -> StudioSettings:
+    return StudioSettings()

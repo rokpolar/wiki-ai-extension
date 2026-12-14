@@ -5,7 +5,7 @@
  *   mw.loader.load('/build-studio/embed-loader.js');
  *
  * - Runs only on main-namespace article view pages (wgNamespaceNumber === 0).
- * - Queries /build-studio/api/studio/asset-by-page?title=<wgTitle> once.
+ * - Looks up the current article once per content container.
  * - Zero DOM changes when the article has no registered 3D GLB asset.
  * - Uses IntersectionObserver lazy mount + offscreen GPU pause postMessage.
  * - Applies Save-Data and mobile >2.5MB click-to-load guard.
@@ -17,6 +17,7 @@
   window.__sffStudioEmbedLoaded = true;
 
   var STUDIO_BASE = '/build-studio';
+  var mounts = new Map();
   var MOBILE_SIZE_GUARD_BYTES = 2.5 * 1024 * 1024;
 
   function getArticleContext() {
@@ -36,20 +37,18 @@
   }
 
   function detectTheme() {
-    var root = document.documentElement;
-    if (
-      root.classList.contains('skin-theme-clientpref-night') ||
-      root.classList.contains('theme-dark') ||
-      root.getAttribute('data-theme') === 'dark'
-    ) {
-      return 'dark';
-    }
-    if (
-      root.classList.contains('skin-theme-clientpref-day') ||
-      root.classList.contains('theme-light') ||
-      root.getAttribute('data-theme') === 'light'
-    ) {
-      return 'light';
+    var roots = [document.documentElement, document.body];
+    for (var i = 0; i < roots.length; i++) {
+      var root = roots[i];
+      if (!root) continue;
+      if (root.classList.contains('skin-theme-clientpref-night') ||
+          root.classList.contains('theme-dark') || root.getAttribute('data-theme') === 'dark') {
+        return 'dark';
+      }
+      if (root.classList.contains('skin-theme-clientpref-day') ||
+          root.classList.contains('theme-light') || root.getAttribute('data-theme') === 'light') {
+        return 'light';
+      }
     }
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       return 'dark';
@@ -84,11 +83,17 @@
     return el && el.parentElement === container ? el : null;
   }
 
-  function findMountTarget() {
-    var explicit = document.querySelector('[data-sff-3d-embed]');
+  function findWithin(scope, selector) {
+    return scope.matches?.(selector) ? scope : scope.querySelector(selector);
+  }
+
+  function findMountTarget(content) {
+    var scope = content && content.querySelector ? content : document;
+    var explicit = findWithin(scope, '[data-sff-3d-embed]') || document.querySelector('[data-sff-3d-embed]');
     if (explicit) return { mode: 'replace', el: explicit, infobox: null };
 
-    var parserOut = document.querySelector('#mw-content-text .mw-parser-output');
+    var parserOut = findWithin(scope, '#mw-content-text .mw-parser-output') ||
+      scope.closest?.('#mw-content-text .mw-parser-output');
     if (!parserOut) return null;
 
     var infobox = parserOut.querySelector(
@@ -170,16 +175,44 @@
     document.head.appendChild(style);
   }
 
-  function buildEmbedUrl(asset, theme, autoload) {
-    var base = asset.embedUrl || STUDIO_BASE + '/?embed=part&title=' + encodeURIComponent(asset.wikiTitle || asset.name || '');
-    var sep = base.indexOf('?') >= 0 ? '&' : '?';
-    return base + sep + 'theme=' + encodeURIComponent(theme) + (autoload ? '&autoload=1' : '');
+  function safeUrl(value, relativeBase, forCss) {
+    if (typeof value !== 'string' || /[\u0000-\u0020\u007f\\]/.test(value) ||
+        (forCss && /["'()]/.test(value))) return null;
+    var relative = value.startsWith('/') && !value.startsWith('//');
+    var absolute = /^https?:\/\/[^/?#]+([^?#]*)/i.exec(value);
+    if (!relative && !absolute) return null;
+    try {
+      var path = decodeURIComponent(relative ? value.split(/[?#]/, 1)[0] : absolute[1]);
+      if (/(?:^|\/)\.{1,2}(?:\/|$)|[\u0000-\u001f\u007f"'()\\]|%[\da-f]{2}/i.test(path) ||
+          path.startsWith('//')) return null;
+      var url = new URL(relative ? relativeBase + value : value, window.location.href);
+      if (url.username || url.password) return null;
+      if (!relative) {
+        var sameOrigin = url.origin === window.location.origin;
+        var wikiHost = url.hostname === 'sffwiki.org' || url.hostname.endsWith('.sffwiki.org');
+        var localFrame = !forCss && sameOrigin && url.protocol === 'http:' &&
+          (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+        if (!localFrame && !(url.protocol === 'https:' && (sameOrigin || wikiHost))) return null;
+      }
+      return url;
+    } catch {
+      return null;
+    }
   }
 
-  function mountWidget(asset) {
-    var target = findMountTarget();
-    if (!target) return;
+  function buildEmbedUrl(asset, theme, autoload) {
+    var url = safeUrl(asset.embedUrl, '');
+    if (!url) {
+      url = new URL(STUDIO_BASE + '/', window.location.href);
+      url.searchParams.set('embed', asset.kind === 'case' ? 'case' : 'part');
+      url.searchParams.set('title', asset.wikiTitle || asset.name || '');
+    }
+    url.searchParams.set('theme', theme);
+    if (autoload) url.searchParams.set('autoload', '1');
+    return url;
+  }
 
+  function mountWidget(asset, target) {
     ensureStyles();
 
     var theme = detectTheme();
@@ -190,10 +223,30 @@
       'sffwiki-3d-embed-card ' +
       (target.infobox ? 'sffwiki-3d-embed--beside-infobox' : 'sffwiki-3d-embed--standalone');
     wrapper.setAttribute('aria-label', (asset.wikiTitle || asset.name || '3D 모델') + ' 3D 뷰어');
-    wrapper.style.cssText = [
-      'border:1px solid ' + (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)'),
-      'background:' + (isDark ? '#0f131a' : '#eef1f6'),
-    ].join(';');
+    wrapper.setAttribute('data-sff-3d-mounted', '');
+    var fitObs, updateFit, mountObs, visObs, themeObs;
+    var iframe = null;
+    var iframeOrigin = null;
+    var lastVisible = null;
+    var placeholder = null;
+    var previewUrl = safeUrl(asset.previewUrl, STUDIO_BASE, true);
+
+    function applyTheme() {
+      wrapper.style.border = '1px solid ' + (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)');
+      wrapper.style.background = isDark ? '#0f131a' : '#eef1f6';
+      if (placeholder && !previewUrl) placeholder.style.color = isDark ? '#e8edf5' : '#141923';
+    }
+
+    function updateTheme() {
+      var next = detectTheme();
+      if (theme === next) return;
+      theme = next;
+      isDark = theme === 'dark';
+      applyTheme();
+      sendTheme();
+    }
+
+    applyTheme();
 
     if (target.mode === 'replace') {
       target.el.innerHTML = '';
@@ -209,7 +262,7 @@
     if (target.infobox) {
       var infobox = target.infobox;
       var container = wrapper.parentElement;
-      var updateFit = function () {
+      updateFit = function () {
         var parentCss = window.getComputedStyle(container);
         var infoCss = window.getComputedStyle(infobox);
         var contentWidth = container.clientWidth -
@@ -223,16 +276,30 @@
       };
       updateFit();
       if (typeof ResizeObserver !== 'undefined') {
-        var fitObs = new ResizeObserver(updateFit);
+        fitObs = new ResizeObserver(updateFit);
         fitObs.observe(container);
         fitObs.observe(infobox);
       }
       window.addEventListener('resize', updateFit);
     }
 
-    var iframe = null;
-    var iframeOrigin = null;
-    var lastVisible = null;
+    if (typeof MutationObserver !== 'undefined') {
+      themeObs = new MutationObserver(updateTheme);
+      var themeAttributes = { attributes: true, attributeFilter: ['class', 'data-theme'] };
+      themeObs.observe(document.documentElement, themeAttributes);
+      if (document.body) themeObs.observe(document.body, themeAttributes);
+    }
+
+    function sendTheme() {
+      if (iframe?.contentWindow) {
+        iframe.contentWindow.postMessage({ type: 'sff-embed-theme', theme: theme }, iframeOrigin);
+      }
+    }
+
+    function syncViewer() {
+      sendVisibility();
+      sendTheme();
+    }
 
     function sendVisibility() {
       if (lastVisible === null || !iframe || !iframe.contentWindow) return;
@@ -247,16 +314,18 @@
     function onViewerReady(event) {
       if (event.source !== iframe.contentWindow || event.origin !== iframeOrigin ||
           !event.data || event.data.type !== 'sff-embed-visibility-ready') return;
-      sendVisibility();
+      syncViewer();
     }
 
     function createIframe(autoload) {
       if (iframe) return;
       wrapper.innerHTML = '';
+      placeholder = null;
       iframe = document.createElement('iframe');
-      iframe.src = buildEmbedUrl(asset, theme, autoload);
-      iframeOrigin = new URL(iframe.src, window.location.href).origin;
-      iframe.addEventListener('load', sendVisibility);
+      var url = buildEmbedUrl(asset, theme, autoload);
+      iframe.src = url.href;
+      iframeOrigin = url.origin;
+      iframe.addEventListener('load', syncViewer);
       window.addEventListener('message', onViewerReady);
       iframe.title = (asset.wikiTitle || asset.name || 'SFFWiki') + ' 3D 턴테이블';
       iframe.loading = 'lazy';
@@ -268,6 +337,7 @@
     function renderPlaceholder(isGuarded) {
       var sizeText = formatBytes(asset.fileSizeBytes);
       var box = document.createElement('div');
+      placeholder = box;
       box.style.cssText = [
         'position:absolute',
         'inset:0',
@@ -281,11 +351,10 @@
         'color:' + (isDark ? '#e8edf5' : '#141923'),
         'font-family:-apple-system,BlinkMacSystemFont,Pretendard,Segoe UI,Roboto,sans-serif',
       ].join(';');
-      if (asset.previewUrl) {
+      if (previewUrl) {
         box.style.background =
           'linear-gradient(rgba(15,19,26,0.45), rgba(15,19,26,0.62)), url("' +
-          STUDIO_BASE +
-          asset.previewUrl +
+          previewUrl.href +
           '") center/contain no-repeat';
         box.style.color = '#ffffff';
       }
@@ -337,7 +406,7 @@
     if (typeof IntersectionObserver !== 'undefined') {
       // Lazy-mount when approaching viewport (if not click-guarded)
       if (!guardReason) {
-        var mountObs = new IntersectionObserver(
+        mountObs = new IntersectionObserver(
           function (entries) {
             if (entries[0] && entries[0].isIntersecting) {
               mountObs.disconnect();
@@ -350,7 +419,7 @@
       }
 
       // Pause/resume iframe WebGL render loop on scroll out/in (0% GPU offscreen)
-      var visObs = new IntersectionObserver(
+      visObs = new IntersectionObserver(
         function (entries) {
           var entry = entries[entries.length - 1];
           if (!entry) return;
@@ -363,34 +432,73 @@
     } else if (!guardReason) {
       createIframe(false);
     }
+    return {
+      wrapper: wrapper,
+      dispose: function () {
+        fitObs?.disconnect();
+        mountObs?.disconnect();
+        visObs?.disconnect();
+        themeObs?.disconnect();
+        if (updateFit) window.removeEventListener('resize', updateFit);
+        window.removeEventListener('message', onViewerReady);
+        iframe?.removeEventListener('load', syncViewer);
+        wrapper.remove();
+      },
+    };
   }
 
-  function boot() {
+  function boot(content) {
     var ctx = getArticleContext();
+    mounts.forEach(function (entry, container) {
+      if (!container.isConnected || !entry.target.isConnected || !ctx || entry.title !== ctx.title ||
+          (entry.widget && !entry.widget.wrapper.isConnected)) {
+        entry.widget?.dispose();
+        mounts.delete(container);
+      }
+    });
     if (!ctx) return;
 
-    var url =
-      STUDIO_BASE +
-      '/api/studio/asset-by-page?title=' +
-      encodeURIComponent(ctx.title);
+    var target = findMountTarget(content);
+    if (!target) return;
+    var container = target.el.closest('#mw-content-text .mw-parser-output') ||
+      (target.mode === 'before' || target.mode === 'after' ? target.el.parentElement : target.el);
+    if (!container || !container.isConnected || mounts.has(container)) return;
+
+    var entry = { title: ctx.title, target: target.el, widget: null };
+    mounts.set(container, entry);
+    var url = STUDIO_BASE + '/api/studio/asset-by-page?title=' + encodeURIComponent(ctx.title);
 
     fetch(url, { credentials: 'omit' })
       .then(function (res) {
-        return res.ok ? res.json() : null;
+        if (!res.ok) {
+          if (mounts.get(container) === entry) mounts.delete(container);
+          return null;
+        }
+        return res.json();
       })
       .then(function (data) {
-        if (data && data.found && data.glbUrl) {
-          mountWidget(data);
+        if (mounts.get(container) !== entry || !container.isConnected) return;
+        var current = getArticleContext();
+        if (!current || current.title !== entry.title || !target.el.isConnected) {
+          mounts.delete(container);
+          return;
         }
+        if (data && data.found && data.glbUrl) entry.widget = mountWidget(data, target);
       })
       .catch(function () {
-        // Silent fail: never disrupt wiki article reading
+        if (mounts.get(container) === entry) mounts.delete(container);
       });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot, { once: true });
+    document.addEventListener('DOMContentLoaded', function () { boot(); }, { once: true });
   } else {
     boot();
+  }
+
+  if (typeof window.mw?.hook === 'function') {
+    window.mw.hook('wikipage.content').add(function (content) {
+      boot(content?.[0] || content);
+    });
   }
 })();

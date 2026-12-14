@@ -80,17 +80,22 @@ export class EmbedEngine {
   private paused = false;
   private disposed = false;
   private autoRotate = true;
-  private lastTickMs = 0;
+  private lastTickMs: number | null = null;
+  private theme: EmbedTheme | null = null;
+  private readonly framePosition = new THREE.Vector3();
+  private readonly frameRotation = new THREE.Quaternion();
+  private shadowSize = 1024;
   private assetLoadVersion = 0;
 
   constructor(
     container: HTMLElement,
-    options: { theme?: EmbedTheme; autoRotate?: boolean } = {},
+    options: { theme?: EmbedTheme; autoRotate?: boolean; paused?: boolean } = {},
     callbacks: EmbedEngineCallbacks = {}
   ) {
     this.container = container;
     this.callbacks = callbacks;
     this.autoRotate = options.autoRotate ?? true;
+    this.paused = options.paused ?? false;
 
     const width = Math.max(container.clientWidth, 300);
     const height = Math.max(container.clientHeight, 240);
@@ -100,7 +105,8 @@ export class EmbedEngine {
       alpha: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const constrained = this.hasResourceConstraints();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, constrained ? 1.25 : 2));
     this.renderer.setSize(width, height, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.AgXToneMapping;
@@ -128,10 +134,11 @@ export class EmbedEngine {
     this.controls.autoRotateSpeed = 1.45;
     this.controls.target.copy(this.defaultTarget);
     this.controls.addEventListener('start', () => {
-      if (this.autoRotate) {
-        this.setAutoRotate(false);
-      }
+      if (this.autoRotate) this.setAutoRotate(false);
+      this.requestFrame();
     });
+    this.controls.addEventListener('change', this.requestFrame);
+    this.controls.addEventListener('end', this.requestFrame);
 
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.pmrem.compileEquirectangularShader();
@@ -142,7 +149,8 @@ export class EmbedEngine {
     this.keyLight = new THREE.DirectionalLight('#fff8ee', 2.2);
     this.keyLight.position.set(1.2, 1.8, 1.3);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.shadowSize = constrained ? 512 : 1024;
+    this.keyLight.shadow.mapSize.set(this.shadowSize, this.shadowSize);
     this.keyLight.shadow.camera.near = 0.2;
     this.keyLight.shadow.camera.far = 6;
     this.keyLight.shadow.camera.left = -0.5;
@@ -189,13 +197,14 @@ export class EmbedEngine {
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
-
-    this.startLoop();
   }
 
   public setTheme(theme: EmbedTheme): void {
+    if (this.disposed || this.theme === theme) return;
     const preset =
       theme === 'light' ? STUDIO_PRESETS['white-studio'] : STUDIO_PRESETS['black-studio'];
+    const envTarget = buildStudioEnvMap(this.pmrem, preset, theme === 'light' ? 5600 : 5400);
+    this.theme = theme;
     this.scene.background = new THREE.Color(theme === 'light' ? '#eef1f6' : '#0f131a');
     this.hemiLight.color.set(preset.hemiSky);
     this.hemiLight.groundColor.set(preset.hemiGround);
@@ -206,15 +215,17 @@ export class EmbedEngine {
       theme === 'light' ? 0.42 : 0.75;
 
     const prev = this.envTarget;
-    this.envTarget = buildStudioEnvMap(this.pmrem, preset, theme === 'light' ? 5600 : 5400);
+    this.envTarget = envTarget;
     this.scene.environment = this.envTarget.texture;
-    if (prev) prev.dispose();
+    prev?.dispose();
+    this.requestFrame();
   }
 
   public setAutoRotate(enabled: boolean): void {
     this.autoRotate = enabled;
     this.controls.autoRotate = enabled;
     this.callbacks.onAutoRotateChange?.(enabled);
+    this.requestFrame();
   }
 
   public setPaused(paused: boolean): void {
@@ -225,9 +236,9 @@ export class EmbedEngine {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
-    } else if (!this.disposed) {
-      this.lastTickMs = performance.now();
-      this.startLoop();
+      this.lastTickMs = null;
+    } else {
+      this.requestFrame();
     }
   }
 
@@ -235,9 +246,7 @@ export class EmbedEngine {
     this.camera.position.copy(this.defaultCameraPos);
     this.controls.target.copy(this.defaultTarget);
     this.controls.update();
-    if (!this.paused) {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.requestFrame();
   }
 
   public async loadAsset(spec: EmbedLoadSpec): Promise<void> {
@@ -258,11 +267,17 @@ export class EmbedEngine {
     containerGroup.add(mainScene);
 
     if (spec.radiatorGlbUrl) {
-      const radScene = await this.loadGlb(spec.radiatorGlbUrl, (p) => {
-        if (loadVersion === this.assetLoadVersion) {
-          this.callbacks.onProgress?.(0.65 + p * 0.35);
-        }
-      });
+      let radScene: THREE.Group;
+      try {
+        radScene = await this.loadGlb(spec.radiatorGlbUrl, (p) => {
+          if (loadVersion === this.assetLoadVersion) {
+            this.callbacks.onProgress?.(0.65 + p * 0.35);
+          }
+        });
+      } catch (err) {
+        disposeObject3D(mainScene, this.sharedTextures);
+        throw err;
+      }
       if (this.disposed || loadVersion !== this.assetLoadVersion) {
         disposeObject3D(mainScene, this.sharedTextures);
         disposeObject3D(radScene, this.sharedTextures);
@@ -344,9 +359,7 @@ export class EmbedEngine {
 
   public applyCaseFinish(finish: CaseFinishSpec): void {
     applyCaseFinish(this.caseMaterials?.entries ?? [], finish);
-    if (!this.paused) {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.requestFrame();
   }
 
   private loadGlb(url: string, onProgress?: (ratio: number) => void): Promise<THREE.Group> {
@@ -418,35 +431,65 @@ export class EmbedEngine {
     this.caseMaterials = null;
   }
 
+  private hasResourceConstraints(): boolean {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    return Boolean(connection?.saveData || window.innerWidth <= 768 ||
+      window.matchMedia?.('(pointer: coarse)').matches);
+  }
+
   private handleResize(): void {
     if (this.disposed) return;
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
+    const constrained = this.hasResourceConstraints();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, constrained ? 1.25 : 2);
+    if (this.renderer.getPixelRatio() !== pixelRatio) this.renderer.setPixelRatio(pixelRatio);
+    const shadowSize = constrained ? 512 : 1024;
+    if (this.shadowSize !== shadowSize) {
+      this.shadowSize = shadowSize;
+      this.keyLight.shadow.map?.dispose();
+      this.keyLight.shadow.map = null;
+      this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
+    }
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
-    if (!this.paused) {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.requestFrame();
   }
 
-  private startLoop(): void {
-    if (this.rafId !== null || this.paused || this.disposed) return;
-    this.lastTickMs = performance.now();
-    const tick = (now: number) => {
-      if (this.paused || this.disposed) {
-        this.rafId = null;
-        return;
-      }
-      this.rafId = requestAnimationFrame(tick);
-      // Cap frame rate subtly on idle spins while staying silky smooth at 60fps
-      if (now - this.lastTickMs < 14) return;
-      this.lastTickMs = now;
-      this.controls.update();
+  private requestFrame = (): void => {
+    if (this.rafId === null && !this.paused && !this.disposed) {
+      this.rafId = requestAnimationFrame(this.renderFrame);
+    }
+  };
+
+  private renderFrame = (now: number): void => {
+    if (this.paused || this.disposed) {
+      this.rafId = null;
+      return;
+    }
+    if (this.lastTickMs !== null && now - this.lastTickMs < 14) {
+      this.rafId = null;
+      this.requestFrame();
+      return;
+    }
+    // Keep rafId set during update so its synchronous change event cannot queue a second frame.
+    const elapsed = this.lastTickMs === null ? 1 / 60 : Math.min((now - this.lastTickMs) / 1000, 1 / 30);
+    this.framePosition.copy(this.camera.position);
+    this.frameRotation.copy(this.camera.quaternion);
+    let moving = false;
+    try {
+      this.controls.update(elapsed);
+      // OrbitControls' change threshold is tuned for events, not for stopping damping.
+      moving = this.framePosition.distanceToSquared(this.camera.position) > 1e-12 ||
+        1 - Math.abs(this.frameRotation.dot(this.camera.quaternion)) > 1e-12;
       this.renderer.render(this.scene, this.camera);
-    };
-    this.rafId = requestAnimationFrame(tick);
-  }
+    } finally {
+      this.rafId = null;
+    }
+    this.lastTickMs = moving || this.autoRotate ? now : null;
+    if (moving || this.autoRotate) this.requestFrame();
+  };
 
   public dispose(): void {
     this.disposed = true;

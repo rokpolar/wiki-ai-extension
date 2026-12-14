@@ -47,11 +47,15 @@ function getReferrerOrigin(): string | undefined {
   }
 }
 
-function isAllowedParentOrigin(origin: string, referrerOrigin?: string): boolean {
+export function isAllowedParentOrigin(
+  origin: string,
+  referrerOrigin?: string,
+  viewerOrigin = window.location.origin
+): boolean {
   try {
-    const { protocol, hostname } = new URL(origin);
-    if (protocol !== 'https:' && protocol !== 'http:') return false;
-    return origin === window.location.origin ||
+    const { protocol, hostname, origin: canonicalOrigin } = new URL(origin);
+    if (origin !== canonicalOrigin || (protocol !== 'https:' && protocol !== 'http:')) return false;
+    return origin === viewerOrigin ||
       origin === referrerOrigin ||
       hostname === 'sffwiki.org' ||
       hostname.endsWith('.sffwiki.org') ||
@@ -59,6 +63,15 @@ function isAllowedParentOrigin(origin: string, referrerOrigin?: string): boolean
       hostname === '127.0.0.1';
   } catch {
     return false;
+  }
+}
+
+function getPreviewUrl(path?: string | null): string | null {
+  if (!path) return null;
+  try {
+    return assetUrl(path);
+  } catch {
+    return null;
   }
 }
 
@@ -72,7 +85,7 @@ export default function EmbedViewer() {
     '';
   const finishParam = params.get('finish')?.trim() || null;
   const initialAutoRotate = params.get('autorotate') !== '0';
-  const theme: EmbedTheme = params.get('theme') === 'light' ? 'light' : 'dark';
+  const [theme, setTheme] = useState<EmbedTheme>(() => params.get('theme') === 'light' ? 'light' : 'dark');
   const forceLoadParam = params.get('autoload') === '1';
 
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -141,9 +154,11 @@ export default function EmbedViewer() {
     const onMessage = (evt: MessageEvent) => {
       if (window.parent === window || evt.source !== window.parent ||
           !isAllowedParentOrigin(evt.origin, referrerOrigin)) return;
-      const data = evt.data as { type?: string; visible?: boolean } | null;
+      const data = evt.data as { type?: string; visible?: boolean; theme?: EmbedTheme } | null;
       if (data && data.type === 'sff-embed-visibility' && typeof data.visible === 'boolean') {
         setParentVisible(data.visible);
+      } else if (data?.type === 'sff-embed-theme' && (data.theme === 'light' || data.theme === 'dark')) {
+        setTheme(data.theme);
       }
     };
     window.addEventListener('message', onMessage);
@@ -161,16 +176,21 @@ export default function EmbedViewer() {
     () => isDataSaverOrLargeMobile(asset?.fileSizeBytes),
     [asset?.fileSizeBytes]
   );
-  const shouldLoadModel = Boolean(
+  const [hasStartedLoad, setHasStartedLoad] = useState(false);
+  const shouldLoadModel = hasStartedLoad || Boolean(
     asset?.found &&
       asset.glbUrl &&
       (inViewport || userApprovedLoad) &&
       (!guard.gated || userApprovedLoad)
   );
 
-  // 3. Boot EmbedEngine lazily only once shouldLoadModel is true
+  const active = inViewport && parentVisible && docVisible;
+  const previewUrl = getPreviewUrl(asset?.previewUrl);
+
+  // Once loaded, keep the engine mounted and pause it when visibility changes.
   useEffect(() => {
     if (!shouldLoadModel || !asset?.glbUrl || !canvasHostRef.current) return;
+    setHasStartedLoad(true);
     let cancelled = false;
     setModelError(null);
     setModelReady(false);
@@ -180,7 +200,7 @@ export default function EmbedViewer() {
     try {
       engine = new EmbedEngine(
         canvasHostRef.current,
-        { theme, autoRotate: initialAutoRotate },
+        { theme, autoRotate, paused: !active },
         {
           onProgress: (r) => {
             if (!cancelled) setLoadProgress(r);
@@ -228,13 +248,16 @@ export default function EmbedViewer() {
       engineRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldLoadModel, asset?.glbUrl, asset?.radiatorGlbUrl, theme]);
+  }, [shouldLoadModel, asset?.glbUrl, asset?.radiatorGlbUrl]);
+
+  useEffect(() => {
+    engineRef.current?.setTheme(theme);
+  }, [theme]);
 
   // 4. Pause GPU render loop (0% GPU) whenever offscreen or hidden
   useEffect(() => {
-    const active = inViewport && parentVisible && docVisible;
     engineRef.current?.setPaused(!active);
-  }, [inViewport, parentVisible, docVisible]);
+  }, [active]);
 
   const handleFinishSelect = (finish: CaseFinishSpec) => {
     setSelectedFinishId(finish.id);
@@ -495,8 +518,8 @@ export default function EmbedViewer() {
             gap: 12,
             padding: 20,
             textAlign: 'center',
-            background: asset.previewUrl
-              ? `linear-gradient(rgba(15,19,26,0.58), rgba(15,19,26,0.72)), url("${assetUrl(asset.previewUrl)}") center/contain no-repeat`
+            background: previewUrl
+              ? `linear-gradient(rgba(15,19,26,0.58), rgba(15,19,26,0.72)), url(${JSON.stringify(previewUrl)}) center/contain no-repeat`
               : isLight
                 ? 'rgba(238,241,246,0.92)'
                 : 'rgba(15,19,26,0.88)',
@@ -541,8 +564,8 @@ export default function EmbedViewer() {
             justifyContent: 'center',
             gap: 10,
             pointerEvents: 'none',
-            background: asset?.previewUrl
-              ? `linear-gradient(rgba(15,19,26,0.35), rgba(15,19,26,0.5)), url("${assetUrl(asset.previewUrl)}") center/contain no-repeat`
+            background: previewUrl
+              ? `linear-gradient(rgba(15,19,26,0.35), rgba(15,19,26,0.5)), url(${JSON.stringify(previewUrl)}) center/contain no-repeat`
               : 'transparent',
           }}
         >

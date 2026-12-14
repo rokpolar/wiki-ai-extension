@@ -92,7 +92,7 @@ export function parseInitialStateFromUrl(
     spineSlotMode,
     sidePanelOpen: isAirflowMode ? false : openParam,
     ...(isAirflowMode ? { viewMode: 'airflow' as ViewMode, caseOpacity: 0.36 } : {}),
-    ...(presetParam && presetParam in STUDIO_PRESETS ? { preset: presetParam } : {}),
+    ...(presetParam && Object.hasOwn(STUDIO_PRESETS, presetParam) ? { preset: presetParam } : {}),
   };
 
   const airflow: AirflowConfig = {
@@ -119,7 +119,7 @@ export function parseInitialStateFromUrl(
     selection,
     airflow,
     angle:
-      angleParam && angleParam in CAMERA_PRESETS
+      angleParam && Object.hasOwn(CAMERA_PRESETS, angleParam)
         ? angleParam
         : isAirflowMode
           ? 'side-window'
@@ -138,7 +138,7 @@ export function sanitizeRestoredStudioConfig(
 ): Partial<StudioConfig> {
   if (!raw || typeof raw !== 'object') return {};
   const out: Partial<StudioConfig> = {};
-  if (typeof raw.preset === 'string' && raw.preset in STUDIO_PRESETS) {
+  if (typeof raw.preset === 'string' && Object.hasOwn(STUDIO_PRESETS, raw.preset)) {
     out.preset = raw.preset as StudioPresetId;
   }
   if (typeof raw.caseFinish === 'string' && raw.caseFinish.length > 0 && raw.caseFinish.length <= 48) {

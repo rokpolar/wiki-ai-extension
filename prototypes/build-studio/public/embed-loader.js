@@ -115,7 +115,13 @@
       '}',
       '.sffwiki-3d-embed-card.sffwiki-3d-embed--beside-infobox {',
       '  width: auto;',
-      '  min-width: 280px;',
+      '}',
+      '.sffwiki-3d-embed-card.sffwiki-3d-embed--stacked {',
+      '  clear: both;',
+      '  width: 100%;',
+      '  max-width: 720px;',
+      '  height: 320px;',
+      '  margin: 12px 0 16px 0;',
       '}',
       '.sffwiki-3d-embed-card.sffwiki-3d-embed--standalone {',
       '  width: 100%;',
@@ -126,7 +132,6 @@
       '  .sffwiki-3d-embed-card.sffwiki-3d-embed--beside-infobox {',
       '    clear: both;',
       '    width: 100%;',
-      '    min-width: 0;',
       '    height: 300px;',
       '    margin: 12px 0 16px 0;',
       '  }',
@@ -172,6 +177,29 @@
       target.el.parentNode.insertBefore(wrapper, target.el);
     } else {
       target.el.insertBefore(wrapper, target.el.firstChild);
+    }
+
+    // Keep side-by-side layout only when there is enough room (>= 340px) beside the floated infobox
+    if (target.besideInfobox && target.el && target.el.parentNode) {
+      var updateFit = function () {
+        var parentW = target.el.parentNode.clientWidth || 0;
+        var infoW = target.el.offsetWidth || 300;
+        var remaining = parentW - infoW - 20;
+        if (remaining < 340) {
+          wrapper.classList.remove('sffwiki-3d-embed--beside-infobox');
+          wrapper.classList.add('sffwiki-3d-embed--stacked');
+        } else {
+          wrapper.classList.remove('sffwiki-3d-embed--stacked');
+          wrapper.classList.add('sffwiki-3d-embed--beside-infobox');
+        }
+      };
+      updateFit();
+      if (typeof ResizeObserver !== 'undefined') {
+        var fitObs = new ResizeObserver(updateFit);
+        fitObs.observe(target.el.parentNode);
+      } else {
+        window.addEventListener('resize', updateFit);
+      }
     }
 
     var iframe = null;

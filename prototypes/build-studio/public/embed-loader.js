@@ -79,22 +79,63 @@
 
   function findMountTarget() {
     var explicit = document.querySelector('[data-sff-3d-embed]');
-    if (explicit) return { mode: 'replace', el: explicit };
+    if (explicit) return { mode: 'replace', el: explicit, besideInfobox: false };
 
     var parserOut = document.querySelector('#mw-content-text .mw-parser-output');
     if (!parserOut) return null;
 
-    var infobox = parserOut.querySelector('.infobox, table.infobox, .portable-infobox');
+    var infobox = parserOut.querySelector(
+      'table.sffwiki-infobox, .sffwiki-infobox, .infobox, table.infobox, .portable-infobox'
+    );
     if (infobox && infobox.parentNode) {
-      return { mode: 'after', el: infobox };
+      return { mode: 'after', el: infobox, besideInfobox: true };
     }
 
-    var firstHeading = parserOut.querySelector('h2, .mw-heading2');
+    var firstHeading = parserOut.querySelector('.mw-heading2, h2');
     if (firstHeading && firstHeading.parentNode) {
-      return { mode: 'before', el: firstHeading };
+      return { mode: 'before', el: firstHeading, besideInfobox: false };
     }
 
-    return { mode: 'prepend', el: parserOut };
+    return { mode: 'prepend', el: parserOut, besideInfobox: false };
+  }
+
+  function ensureStyles() {
+    if (document.getElementById('sffwiki-3d-embed-style')) return;
+    var style = document.createElement('style');
+    style.id = 'sffwiki-3d-embed-style';
+    style.textContent = [
+      '.sffwiki-3d-embed-card {',
+      '  position: relative;',
+      '  display: block;',
+      '  overflow: hidden;',
+      '  box-sizing: border-box;',
+      '  border-radius: 12px;',
+      '  height: 360px;',
+      '  margin: 0 0 16px 0;',
+      '}',
+      '.sffwiki-3d-embed-card.sffwiki-3d-embed--beside-infobox {',
+      '  width: auto;',
+      '  min-width: 280px;',
+      '}',
+      '.sffwiki-3d-embed-card.sffwiki-3d-embed--standalone {',
+      '  width: 100%;',
+      '  max-width: 720px;',
+      '  margin: 14px 0 18px 0;',
+      '}',
+      '@media (max-width: 820px) {',
+      '  .sffwiki-3d-embed-card.sffwiki-3d-embed--beside-infobox {',
+      '    clear: both;',
+      '    width: 100%;',
+      '    min-width: 0;',
+      '    height: 300px;',
+      '    margin: 12px 0 16px 0;',
+      '  }',
+      '  .sffwiki-3d-embed-card.sffwiki-3d-embed--standalone {',
+      '    height: 300px;',
+      '  }',
+      '}',
+    ].join('\n');
+    document.head.appendChild(style);
   }
 
   function buildEmbedUrl(asset, theme, autoload) {
@@ -107,25 +148,19 @@
     var target = findMountTarget();
     if (!target) return;
 
+    ensureStyles();
+
     var theme = detectTheme();
     var isDark = theme === 'dark';
-    var isMobile = window.innerWidth <= 640;
-    var heightPx = isMobile ? 300 : 360;
 
     var wrapper = document.createElement('section');
-    wrapper.className = 'sffwiki-3d-embed-card';
+    wrapper.className =
+      'sffwiki-3d-embed-card ' +
+      (target.besideInfobox ? 'sffwiki-3d-embed--beside-infobox' : 'sffwiki-3d-embed--standalone');
     wrapper.setAttribute('aria-label', (asset.wikiTitle || asset.name || '3D 모델') + ' 3D 뷰어');
     wrapper.style.cssText = [
-      'position:relative',
-      'width:100%',
-      'max-width:720px',
-      'height:' + heightPx + 'px',
-      'margin:14px 0 18px 0',
-      'border-radius:12px',
-      'overflow:hidden',
       'border:1px solid ' + (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)'),
       'background:' + (isDark ? '#0f131a' : '#eef1f6'),
-      'box-sizing:border-box',
     ].join(';');
 
     if (target.mode === 'replace') {

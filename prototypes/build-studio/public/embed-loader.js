@@ -77,9 +77,16 @@
     return null;
   }
 
+  function directChild(container, el) {
+    while (el && el.parentElement && el.parentElement !== container) {
+      el = el.parentElement;
+    }
+    return el && el.parentElement === container ? el : null;
+  }
+
   function findMountTarget() {
     var explicit = document.querySelector('[data-sff-3d-embed]');
-    if (explicit) return { mode: 'replace', el: explicit, besideInfobox: false };
+    if (explicit) return { mode: 'replace', el: explicit, infobox: null };
 
     var parserOut = document.querySelector('#mw-content-text .mw-parser-output');
     if (!parserOut) return null;
@@ -87,16 +94,38 @@
     var infobox = parserOut.querySelector(
       'table.sffwiki-infobox, .sffwiki-infobox, .infobox, table.infobox, .portable-infobox'
     );
-    if (infobox && infobox.parentNode) {
-      return { mode: 'after', el: infobox, besideInfobox: true };
+    var infoboxChild = directChild(parserOut, infobox);
+    if (infoboxChild) {
+      return { mode: 'after', el: infoboxChild, infobox: infobox };
     }
 
     var firstHeading = parserOut.querySelector('.mw-heading2, h2');
-    if (firstHeading && firstHeading.parentNode) {
-      return { mode: 'before', el: firstHeading, besideInfobox: false };
+    var headingChild = directChild(parserOut, firstHeading);
+    if (headingChild) {
+      return { mode: 'before', el: headingChild, infobox: null };
     }
 
-    return { mode: 'prepend', el: parserOut, besideInfobox: false };
+    return { mode: 'prepend', el: parserOut, infobox: null };
+  }
+
+  function canShareFloat(infobox, container) {
+    var float = window.getComputedStyle(infobox).float;
+    if (float === 'none' || !float || !infobox.offsetWidth) return false;
+    for (var el = infobox.parentElement; el && el.parentElement && el !== container; el = el.parentElement) {
+      var css = window.getComputedStyle(el);
+      // A float inside a separate formatting context cannot affect the sibling card.
+      if (css.display === 'contents') continue;
+      if (css.display !== 'block' || css.float !== 'none' ||
+          css.overflowX !== 'visible' || css.overflowY !== 'visible' ||
+          css.position === 'absolute' || css.position === 'fixed' ||
+          /(?:layout|paint|content|strict)/.test(css.contain) ||
+          (css.containerType && css.containerType !== 'normal')) return false;
+    }
+    return el === container;
+  }
+
+  function pixelValue(value) {
+    return parseFloat(value) || 0;
   }
 
   function ensureStyles() {
@@ -114,6 +143,7 @@
       '  margin: 0 0 16px 0;',
       '}',
       '.sffwiki-3d-embed-card.sffwiki-3d-embed--beside-infobox {',
+      '  display: flow-root;',
       '  width: auto;',
       '}',
       '.sffwiki-3d-embed-card.sffwiki-3d-embed--stacked {',
@@ -129,11 +159,8 @@
       '  margin: 14px 0 18px 0;',
       '}',
       '@media (max-width: 820px) {',
-      '  .sffwiki-3d-embed-card.sffwiki-3d-embed--beside-infobox {',
-      '    clear: both;',
-      '    width: 100%;',
+      '  .sffwiki-3d-embed-card.sffwiki-3d-embed--stacked {',
       '    height: 300px;',
-      '    margin: 12px 0 16px 0;',
       '  }',
       '  .sffwiki-3d-embed-card.sffwiki-3d-embed--standalone {',
       '    height: 300px;',
@@ -161,7 +188,7 @@
     var wrapper = document.createElement('section');
     wrapper.className =
       'sffwiki-3d-embed-card ' +
-      (target.besideInfobox ? 'sffwiki-3d-embed--beside-infobox' : 'sffwiki-3d-embed--standalone');
+      (target.infobox ? 'sffwiki-3d-embed--beside-infobox' : 'sffwiki-3d-embed--standalone');
     wrapper.setAttribute('aria-label', (asset.wikiTitle || asset.name || '3D 모델') + ' 3D 뷰어');
     wrapper.style.cssText = [
       'border:1px solid ' + (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)'),
@@ -179,37 +206,58 @@
       target.el.insertBefore(wrapper, target.el.firstChild);
     }
 
-    // Keep side-by-side layout only when there is enough room (>= 340px) beside the floated infobox
-    if (target.besideInfobox && target.el && target.el.parentNode) {
+    if (target.infobox) {
+      var infobox = target.infobox;
+      var container = wrapper.parentElement;
       var updateFit = function () {
-        var parentW = target.el.parentNode.clientWidth || 0;
-        var infoW = target.el.offsetWidth || 300;
-        var remaining = parentW - infoW - 20;
-        if (remaining < 340) {
-          wrapper.classList.remove('sffwiki-3d-embed--beside-infobox');
-          wrapper.classList.add('sffwiki-3d-embed--stacked');
-        } else {
-          wrapper.classList.remove('sffwiki-3d-embed--stacked');
-          wrapper.classList.add('sffwiki-3d-embed--beside-infobox');
-        }
+        var parentCss = window.getComputedStyle(container);
+        var infoCss = window.getComputedStyle(infobox);
+        var contentWidth = container.clientWidth -
+          pixelValue(parentCss.paddingLeft) - pixelValue(parentCss.paddingRight);
+        var occupiedWidth = infobox.offsetWidth +
+          pixelValue(infoCss.marginLeft) + pixelValue(infoCss.marginRight);
+        var side = window.innerWidth > 820 && contentWidth - occupiedWidth >= 340 &&
+          canShareFloat(infobox, container);
+        wrapper.classList.toggle('sffwiki-3d-embed--beside-infobox', side);
+        wrapper.classList.toggle('sffwiki-3d-embed--stacked', !side);
       };
       updateFit();
       if (typeof ResizeObserver !== 'undefined') {
         var fitObs = new ResizeObserver(updateFit);
-        fitObs.observe(target.el.parentNode);
-      } else {
-        window.addEventListener('resize', updateFit);
+        fitObs.observe(container);
+        fitObs.observe(infobox);
       }
+      window.addEventListener('resize', updateFit);
     }
 
     var iframe = null;
+    var iframeOrigin = null;
+    var lastVisible = null;
+
+    function sendVisibility() {
+      if (lastVisible === null || !iframe || !iframe.contentWindow) return;
+      iframe.contentWindow.postMessage(
+        { type: 'sff-embed-visibility', visible: lastVisible },
+        iframeOrigin
+      );
+    }
+
     var guardReason = shouldClickGuard(asset.fileSizeBytes);
+
+    function onViewerReady(event) {
+      if (event.source !== iframe.contentWindow || event.origin !== iframeOrigin ||
+          !event.data || event.data.type !== 'sff-embed-visibility-ready') return;
+      sendVisibility();
+    }
 
     function createIframe(autoload) {
       if (iframe) return;
       wrapper.innerHTML = '';
       iframe = document.createElement('iframe');
       iframe.src = buildEmbedUrl(asset, theme, autoload);
+      iframeOrigin = new URL(iframe.src, window.location.href).origin;
+      iframe.addEventListener('load', sendVisibility);
+      window.addEventListener('message', onViewerReady);
       iframe.title = (asset.wikiTitle || asset.name || 'SFFWiki') + ' 3D 턴테이블';
       iframe.loading = 'lazy';
       iframe.allow = 'fullscreen';
@@ -304,11 +352,10 @@
       // Pause/resume iframe WebGL render loop on scroll out/in (0% GPU offscreen)
       var visObs = new IntersectionObserver(
         function (entries) {
-          if (!iframe || !iframe.contentWindow || !entries[0]) return;
-          iframe.contentWindow.postMessage(
-            { type: 'sff-embed-visibility', visible: Boolean(entries[0].isIntersecting) },
-            window.location.origin
-          );
+          var entry = entries[entries.length - 1];
+          if (!entry) return;
+          lastVisible = Boolean(entry.isIntersecting);
+          sendVisibility();
         },
         { threshold: 0.02 }
       );

@@ -1,0 +1,156 @@
+"""Merge normalized SFFWiki records into the curated Studio seed catalog."""
+from __future__ import annotations
+
+import json
+from typing import Any, Callable, Optional
+
+from .case_appearance import AppearanceInput, CaseAppearanceExtractor
+from .sffwiki_parser import SOCKETS, _build_subtitle, _norm, slugify
+
+
+def _should_include_live_part(rec: dict[str, Any]) -> bool:
+    """Whitelist SFF-compatible form factors from live SFFWiki DB."""
+    cat = rec["category"]
+    specs = rec.get("specs") or {}
+    if cat == "mobo":
+        ff = str(specs.get("formFactor") or "")
+        if ff not in ("Mini-ITX", "Mini-DTX"):
+            return False
+    elif cat == "psu":
+        ff = str(specs.get("formFactor") or "").upper()
+        if ff not in ("SFX", "SFX-L"):
+            return False
+    elif cat in ("fan_top", "fan_rear"):
+        sz = specs.get("fanSizeMm")
+        if sz is None or sz < 80 or sz > 140:
+            return False
+    return True
+
+
+def merge_live_cases(
+    seed: dict,
+    live_cases: list[dict],
+    extractor: Optional[CaseAppearanceExtractor] = None,
+    on_llm_cache_miss: Optional[Callable[[AppearanceInput], None]] = None,
+) -> tuple[list[dict], bool]:
+    """Enrich seed cases with live SFFWiki wikiUrl and rule/LLM-extracted official finishes."""
+    cases = [json.loads(json.dumps(c)) for c in seed["cases"]]
+    if not live_cases:
+        return cases, False
+
+    by_key: dict[str, dict] = {}
+    for c in cases:
+        by_key[_norm(c["id"])] = c
+        by_key[_norm(c["name"])] = c
+        if c.get("wikiTitle"):
+            by_key[_norm(c["wikiTitle"])] = c
+        for alias in c.get("wikiAliases") or []:
+            by_key[_norm(alias)] = c
+
+    changed = False
+    for rec in live_cases:
+        title = rec.get("title") or ""
+        n = _norm(title)
+        if not n:
+            continue
+        match = by_key.get(n)
+        if match is None:
+            continue
+        if rec.get("wikiUrl") and not match.get("wikiUrl"):
+            match["wikiUrl"] = rec["wikiUrl"]
+            changed = True
+        if not match.get("wikiTitle"):
+            match["wikiTitle"] = title
+            changed = True
+
+        color_text = rec.get("colorText") or ""
+        desc_text = rec.get("descriptionText") or ""
+        if extractor and (color_text or desc_text):
+            profile = extractor.extract(
+                case_id=match["id"],
+                wiki_title=match.get("wikiTitle") or title,
+                color_text=color_text,
+                description_text=desc_text,
+                allow_llm=False,
+                on_llm_cache_miss=on_llm_cache_miss,
+            )
+            if color_text.strip() and profile.finishes:
+                match["finishes"] = [f.model_dump() for f in profile.finishes]
+                valid_ids = {f.id for f in profile.finishes}
+                if match.get("defaultFinish") not in valid_ids:
+                    match["defaultFinish"] = profile.finishes[0].id
+                match["appearanceSource"] = profile.source
+                changed = True
+            if profile.fixedParts:
+                # Merge without losing curated seed fixedParts
+                existing_roles = {fp.get("role") for fp in match.get("fixedParts") or []}
+                merged_fp = list(match.get("fixedParts") or [])
+                for fp in profile.fixedParts:
+                    if fp.role not in existing_roles:
+                        merged_fp.append(fp.model_dump())
+                match["fixedParts"] = merged_fp
+                changed = True
+            if profile.defaultLed and not match.get("defaultLed"):
+                match["defaultLed"] = profile.defaultLed.model_dump()
+                changed = True
+
+    return cases, changed
+
+
+def merge_live_parts(seed: dict, live: list[dict]) -> tuple[list[dict], bool]:
+    """Merge normalized live part records into seed parts. Returns (parts, changed)."""
+    parts = [json.loads(json.dumps(p)) for p in seed["parts"]]
+    for p in parts:
+        p.setdefault("source", "seed")
+    by_key: dict[str, dict] = {}
+    for p in parts:
+        by_key[p["id"]] = p
+        by_key[_norm(p["id"])] = p
+        by_key[_norm(p["name"].replace("★", ""))] = p
+        if p.get("wikiTitle"):
+            by_key[_norm(p["wikiTitle"])] = p
+        for alias in p.get("wikiAliases") or []:
+            by_key[_norm(alias)] = p
+    changed = False
+    for rec in live:
+        if "category" not in rec:
+            continue
+        title = rec["title"]
+        match = by_key.get(slugify(title)) or by_key.get(_norm(title))
+        specs = {k: v for k, v in rec["specs"].items() if v is not None}
+        if match is not None:
+            for k, v in specs.items():
+                if match["specs"].get(k) is None:
+                    match["specs"][k] = v
+                    changed = True
+            if rec.get("wikiUrl") and not match.get("wikiUrl"):
+                match["wikiUrl"] = rec["wikiUrl"]
+                changed = True
+            if not match.get("wikiTitle"):
+                match["wikiTitle"] = title
+                changed = True
+            continue
+        if not _should_include_live_part(rec):
+            continue
+        pid = slugify(title)
+        if not pid or pid in by_key:
+            continue
+        new = {
+            "id": pid,
+            "category": rec["category"],
+            "brand": rec.get("brand") or title.split(" ")[0],
+            "name": title,
+            "subtitle": _build_subtitle(rec["category"], specs, rec),
+            "modelTier": "parametric",
+            "source": "sffwiki",
+            "socketId": SOCKETS[rec["category"]],
+            "specs": specs,
+            "wikiTitle": title,
+        }
+        if rec.get("wikiUrl"):
+            new["wikiUrl"] = rec["wikiUrl"]
+        parts.append(new)
+        by_key[pid] = new
+        by_key[_norm(title)] = new
+        changed = True
+    return parts, changed

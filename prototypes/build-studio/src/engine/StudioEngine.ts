@@ -1,6 +1,15 @@
 import { AirflowFrameCache } from './AirflowFrameCache';
 import { assetUrl } from './assetUrl';
-import { disposeObject3D } from './disposeThree';
+import { blenderMmToThree, countTriangles, ensureBoxUVs } from './geometryUtils';
+import { disposeObject3D, stripSandboxLightsAndCameras } from './disposeThree';
+import {
+  applyCaseFinish,
+  disposeCaseModel,
+  isNearBlack,
+  prepareCaseMaterials,
+  reclassifyCaseMaterials,
+  type CaseMaterials,
+} from './caseMaterials';
 import { detectGpuOsProfile, type GpuOsProfile } from './gpuProfile';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -81,20 +90,7 @@ import type {
   StudioConfig,
 } from './types';
 
-type MaterialRole = 'alu' | 'rail' | 'glass' | 'frost' | 'carbon' | 'fixed' | 'other';
-type OpacityBucket = 'outer' | 'chassis';
-
-interface MaterialRegistryEntry {
-  material: THREE.Material;
-  role: MaterialRole;
-  /** FormD T1 alpha-tested perforated mesh material */
-  perf?: boolean;
-  bucket: OpacityBucket;
-  origTransparent: boolean;
-  origOpacity: number;
-  origDepthWrite: boolean;
-  origSinglePass: boolean;
-}
+export { blenderMmToThree } from './geometryUtils';
 
 interface TrackedNode {
   kind: 'case' | 'hardware';
@@ -129,81 +125,6 @@ export interface StudioEngineCallbacks {
   onSandboxPreviewCleared?: () => void;
   onContextLost?: (lost: boolean) => void;
   onError?: (err: Error) => void;
-}
-
-/** Convert Blender Z-up mm vector to glTF/Three.js Y-up meters */
-export function blenderMmToThree(xMm: number, yMm: number, zMm: number): THREE.Vector3 {
-  return new THREE.Vector3(xMm * 0.001, zMm * 0.001, -yMm * 0.001);
-}
-
-function isNearBlack(c: THREE.Color): boolean {
-  return c.r <= 0.02 && c.g <= 0.02 && c.b <= 0.02;
-}
-
-/**
- * Generates clean world-scale box-projected UVs on meshes that have no TEXCOORD_0
- * (such as procedural bpy meshes from LP-P8.glb), enabling micro bead-blast
- * anodized aluminum roughness & bump maps without stretching.
- */
-function ensureBoxUVs(
-  geometry: THREE.BufferGeometry,
-  metersPerTile = 0.16,
-  scale: THREE.Vector3 = new THREE.Vector3(1, 1, 1)
-): void {
-  // Explicit UVs (e.g. 'T1 Perf *' millimetre-pitched TEXCOORD_0) are preserved untouched
-  if (geometry.attributes.uv) return;
-  const pos = geometry.attributes.position;
-  if (!pos) return;
-  if (!geometry.attributes.normal) {
-    geometry.computeVertexNormals();
-  }
-  const norm = geometry.attributes.normal;
-  const uvs = new Float32Array(pos.count * 2);
-  const invScale = 1 / metersPerTile;
-
-  for (let i = 0; i < pos.count; i++) {
-    // KHR_mesh_quantization moves the real size into node.scale: apply it before tiling
-    const x = pos.getX(i) * scale.x;
-    const y = pos.getY(i) * scale.y;
-    const z = pos.getZ(i) * scale.z;
-    const ax = Math.abs(norm.getX(i));
-    const ay = Math.abs(norm.getY(i));
-    const az = Math.abs(norm.getZ(i));
-
-    let u: number;
-    let v: number;
-    if (ax >= ay && ax >= az) {
-      u = z * invScale;
-      v = y * invScale;
-    } else if (ay >= ax && ay >= az) {
-      u = x * invScale;
-      v = z * invScale;
-    } else {
-      u = x * invScale;
-      v = y * invScale;
-    }
-    uvs[i * 2] = u;
-    uvs[i * 2 + 1] = v;
-  }
-
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-}
-
-function countTriangles(root: THREE.Object3D): { triangles: number; meshes: number } {
-  let triangles = 0;
-  let meshes = 0;
-  root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
-      meshes++;
-      const geom = obj.geometry;
-      if (geom.index) {
-        triangles += geom.index.count / 3;
-      } else if (geom.attributes.position) {
-        triangles += geom.attributes.position.count / 3;
-      }
-    }
-  });
-  return { triangles: Math.round(triangles), meshes };
 }
 
 /** Halton low-discrepancy sequence for jittered sub-pixel AA & softbox area-light sampling */
@@ -334,7 +255,8 @@ export class StudioEngine {
   private glbHardwarePool = new Map<string, THREE.Group>();
   private glbLoadingPromises = new Map<string, Promise<THREE.Group>>();
   private selectionVersion = 0;
-  private materialRegistry: MaterialRegistryEntry[] = [];
+  private caseMaterials: CaseMaterials | null = null;
+  private caseAppearanceDirty = false;
   private isCurrentlyXray = false;
 
   private resizeObserver: ResizeObserver;
@@ -642,129 +564,6 @@ export class StudioEngine {
         }
       });
 
-      const fixedParts = getCaseFixedParts(resolvedId);
-      const matchFixedPart = (matName: string) => {
-        if (matName.startsWith('SFF_Case_Fixed_')) {
-          return { hex: null as string | null };
-        }
-        for (const fp of fixedParts) {
-          if (fp.materialMatch?.some((m) => matName === m || matName.startsWith(m))) {
-            return { hex: fp.hex };
-          }
-        }
-        return null;
-      };
-
-      const clonedByKey = new Map<string, MaterialRegistryEntry>();
-      const registerMaterial = (
-        src: THREE.Material,
-        partGroup: number
-      ): THREE.Material => {
-        const name = src.name || '';
-        const lower = name.toLowerCase();
-        const isPerf = name.startsWith('T1 Perf') || name === 'SFF_Perf_Mesh' || name.startsWith('SFF_Case_Fixed_Mesh');
-        const isT1 = resolvedId === 'formd-t1';
-        const fixedMatch = matchFixedPart(name);
-        const role: MaterialRole = lower.includes('glass') || name === 'SFF_Glass_Smoke'
-          ? 'glass'
-          : fixedMatch
-            ? 'fixed'
-            : name === 'SFF_Case_Primary'
-              ? 'alu'
-              : name === 'SFF_Case_Secondary'
-                ? 'carbon'
-                : isPerf
-                  ? name.includes('Top')
-                    ? 'frost'
-                    : 'carbon'
-                  : name.includes('6061')
-                    ? 'alu'
-                    : name.includes('Satin graphite')
-                      ? 'rail'
-                      : name.startsWith('Frost')
-                        ? 'frost'
-                        : isT1 && name === 'Carbon'
-                          ? 'carbon'
-                          : 'other';
-        const bucket: OpacityBucket = partGroup >= 7 ? 'chassis' : 'outer';
-        const key = `${src.uuid}:${bucket}`;
-
-        const existing = clonedByKey.get(key);
-        if (existing) return existing.material;
-
-        let targetMat: THREE.Material;
-        if (role === 'glass') {
-          targetMat = new THREE.MeshPhysicalMaterial({
-            name,
-            color: new THREE.Color('#8da2b3'),
-            metalness: 0,
-            roughness: 0.05,
-            ior: 1.5,
-            transparent: true,
-            opacity: 0.16,
-            envMapIntensity: 1.3,
-            depthWrite: false,
-            fog: false,
-          });
-        } else {
-          const needClone = Array.from(clonedByKey.keys()).some((k) =>
-            k.startsWith(`${src.uuid}:`)
-          );
-          targetMat = needClone ? src.clone() : src;
-          if (targetMat instanceof THREE.MeshStandardMaterial) {
-            targetMat.fog = false;
-            targetMat.envMapIntensity = 1.18;
-            if (isPerf) {
-              // Alpha-tested perforation (holes are real transparency, not geometry)
-              const variant: PerforatedVariant = name.includes('Side') ? 'fine-hex' : 'coarse-round';
-              const tex = this.getPerfTextures(variant);
-              targetMat.alphaMap = tex.alphaMap;
-              targetMat.normalMap = tex.normalMap;
-              targetMat.normalScale.set(1, 1);
-              targetMat.roughnessMap = tex.roughnessMap;
-              targetMat.alphaTest = 0.48;
-              targetMat.transparent = false;
-              targetMat.side = THREE.DoubleSide;
-              targetMat.fog = false;
-              if (role === 'fixed' && fixedMatch?.hex) {
-                targetMat.color.set(fixedMatch.hex);
-                targetMat.metalness = 0.52;
-                targetMat.roughness = 0.42;
-              }
-            } else if (role === 'fixed') {
-              if (fixedMatch?.hex) {
-                targetMat.color.set(fixedMatch.hex);
-              }
-            } else if (role === 'alu' || role === 'rail' || role === 'frost') {
-              // Apply micro bead-blasted anodized aluminum grain maps
-              targetMat.roughnessMap = this.aluGrain.roughnessMap;
-              targetMat.bumpMap = this.aluGrain.bumpMap;
-              targetMat.bumpScale = role === 'rail' ? 0.0002 : 0.00028;
-            } else if (name.includes('Champagne')) {
-              targetMat.metalness = 0.88;
-              targetMat.roughness = 0.24;
-            } else if (name.includes('Vermilion')) {
-              targetMat.roughness = 0.26;
-              targetMat.metalness = 0.18;
-            }
-          }
-        }
-
-        const entry: MaterialRegistryEntry = {
-          material: targetMat,
-          role,
-          perf: isPerf || undefined,
-          bucket,
-          origTransparent: targetMat.transparent,
-          origOpacity: targetMat.opacity,
-          origDepthWrite: targetMat.depthWrite,
-          origSinglePass: targetMat.forceSinglePass,
-        };
-        clonedByKey.set(key, entry);
-        this.materialRegistry.push(entry);
-        return targetMat;
-      };
-
       let triCount = 0;
       let meshCount = 0;
       const children = [...gltf.scene.children];
@@ -785,15 +584,6 @@ export class StudioEngine {
             } else if (geom.attributes.position) {
               triCount += geom.attributes.position.count / 3;
             }
-
-            const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
-            const upgraded = matList.map((m) => registerMaterial(m, partGroup));
-            obj.material = Array.isArray(obj.material) ? upgraded : upgraded[0];
-
-            const isGlass = upgraded.some((m) => m.name.toLowerCase().includes('glass'));
-            obj.userData._isGlass = isGlass;
-            obj.castShadow = !isGlass;
-            obj.receiveShadow = true;
           }
         });
 
@@ -822,6 +612,13 @@ export class StudioEngine {
         });
       }
 
+      this.caseMaterials = prepareCaseMaterials(
+        this.caseNodes,
+        resolvedId,
+        (variant) => this.getPerfTextures(variant),
+        this.sharedEngineTextures
+      );
+
       const caseBox = new THREE.Box3();
       for (const node of this.caseNodes) {
         caseBox.expandByObject(node.object);
@@ -836,8 +633,7 @@ export class StudioEngine {
       this.layoutDirty = true;
       this.setBuildSelection(this.selection);
 
-      this.applyCaseFinish(this.config.caseFinish);
-      this.applyCaseOpacity(this.config.caseOpacity, true);
+      this.applyCurrentCaseAppearance();
 
       this.metrics = {
         ...this.metrics,
@@ -1353,6 +1149,22 @@ export class StudioEngine {
     return this.ktx2Loader;
   }
 
+  public getSandboxProtectedTextures(): ReadonlySet<THREE.Texture> {
+    const textures = new Set(this.sharedEngineTextures);
+    for (const target of this.envCache.values()) textures.add(target.texture);
+    for (const { map, roughnessMap, bumpMap } of this.floorSurfaceCache.values()) {
+      textures.add(map);
+      textures.add(roughnessMap);
+      textures.add(bumpMap);
+    }
+    const { environment, background } = this.scene;
+    if (environment) textures.add(environment);
+    if (background instanceof THREE.Texture) textures.add(background);
+    if (this.backdropTex) textures.add(this.backdropTex);
+    textures.add(this.contactTex);
+    return textures;
+  }
+
   /**
    * Temporarily mounts a contributor's validated GLB scene into the matching socket
    * of the currently loaded case so they can inspect orientation and clearance live.
@@ -1386,16 +1198,13 @@ export class StudioEngine {
     const existing = this.mountedHardware.get(socketId)?.group ?? null;
     if (existing) existing.visible = false;
 
-    const toStrip: THREE.Object3D[] = [];
+    stripSandboxLightsAndCameras(sourceGroup);
     sourceGroup.traverse((obj) => {
-      if ((obj as THREE.Light).isLight || (obj as THREE.Camera).isCamera) {
-        toStrip.push(obj);
-      } else if (obj instanceof THREE.Mesh) {
+      if (obj instanceof THREE.Mesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
       }
     });
-    for (const obj of toStrip) obj.parent?.remove(obj);
 
     const wrapper = new THREE.Group();
     wrapper.name = 'sandbox_preview_wrapper';
@@ -1987,90 +1796,116 @@ export class StudioEngine {
       throw new Error('WebGL 컨텍스트가 손실되어 스냅샷을 촬영할 수 없습니다.');
     }
 
-    // Cancel any interactive loop & freeze viewpoint immediately
-    this.releaseAirflowCache();
-    this.isCapturing = true;
-    this.activeCameraLerp = null;
-    this.controls.enabled = false;
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    if (this.isCapturing) throw new Error('스냅샷 촬영이 이미 진행 중입니다.');
+    const previousLerp = this.activeCameraLerp;
+    const previousControlsEnabled = this.controls.enabled;
+    const captureStarted = performance.now();
+    const { clientWidth, clientHeight } = this.container;
+    try {
+      // Cancel any interactive loop & freeze viewpoint immediately
+      this.isCapturing = true;
+      this.releaseAirflowCache();
+      this.activeCameraLerp = null;
+      this.controls.enabled = false;
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
 
-    // Optional GPU Path-Tracing branch (lazy-loaded so default bundle size stays 0KB larger)
-    if (options.qualityMode === 'pathtrace' && !this.gpuProfile.pathtraceSupported) {
-      onProgress?.({
-        phase: 'preparing',
-        percent: 5,
-        detail: `${this.gpuProfile.label} 감지 · 스튜디오 SSAA 모드로 자동 촬영합니다…`,
-      });
-    }
-    if (
-      options.qualityMode === 'pathtrace' &&
-      this.config.qualityTier !== 'mobile' &&
-      this.gpuProfile.pathtraceSupported
-    ) {
-      let fellBackToRaster = false;
-      try {
-        this.activeRoom?.updateForCamera(this.camera.position);
-        const mod = this.pathtracerModule ?? (await import('./pathtracerSnapshot'));
-        this.pathtracerModule = mod;
-        const canvas = await mod.capturePathtracedSnapshot(
-          {
-            renderer: this.renderer,
-            scene: this.scene,
-            camera: this.camera,
-            target: this.controls.target,
-            config: this.config,
-            gpuProfile: this.gpuProfile,
-            hideObjects: [
-              this.backdropDome,
-              this.contactShadowMesh,
-              this.mateMarkerRoot,
-              this.airflowRoot,
-            ],
-            rasterLights: [this.hemiLight, this.keyLight, this.fillLight, this.rimLight],
-            roomRoot: this.roomRoot,
-          },
-          width,
-          height,
-          options,
-          onProgress,
-          signal
-        );
-        return canvas;
-      } catch (err) {
-        // Never fall back to raster SSAA on user cancel or lost WebGL context (M1)
-        if (
-          (err instanceof DOMException && err.name === 'AbortError') ||
-          this.renderer.getContext().isContextLost() ||
-          (err instanceof Error && err.name === 'PathTraceContextLostError')
-        ) {
-          throw err;
-        }
-        fellBackToRaster = true;
-        console.warn('[StudioEngine] GPU path tracer failed, falling back to Studio SSAA:', err);
+      // Optional GPU Path-Tracing branch (lazy-loaded so default bundle size stays 0KB larger)
+      if (options.qualityMode === 'pathtrace' && !this.gpuProfile.pathtraceSupported) {
         onProgress?.({
           phase: 'preparing',
           percent: 5,
-          detail: 'GPU 패스트레이싱 불가 · 스튜디오 SSAA 모드로 자동 전환합니다…',
+          detail: `${this.gpuProfile.label} 감지 · 스튜디오 SSAA 모드로 자동 촬영합니다…`,
         });
-      } finally {
-        if (!fellBackToRaster) {
-          this.isCapturing = false;
-          this.controls.enabled = !this.config.cameraLocked;
+      }
+      if (
+        options.qualityMode === 'pathtrace' &&
+        this.config.qualityTier !== 'mobile' &&
+        this.gpuProfile.pathtraceSupported
+      ) {
+        try {
           this.activeRoom?.updateForCamera(this.camera.position);
-          this.markShadowDirty();
-          this.invalidate();
+          const mod = this.pathtracerModule ?? (await import('./pathtracerSnapshot'));
+          this.pathtracerModule = mod;
+          const canvas = await mod.capturePathtracedSnapshot(
+            {
+              renderer: this.renderer,
+              scene: this.scene,
+              camera: this.camera,
+              target: this.controls.target,
+              config: this.config,
+              gpuProfile: this.gpuProfile,
+              hideObjects: [
+                this.backdropDome,
+                this.contactShadowMesh,
+                this.mateMarkerRoot,
+                this.airflowRoot,
+              ],
+              rasterLights: [this.hemiLight, this.keyLight, this.fillLight, this.rimLight],
+              roomRoot: this.roomRoot,
+            },
+            width,
+            height,
+            options,
+            onProgress,
+            signal
+          );
+          return canvas;
+        } catch (err) {
+          // Never fall back to raster SSAA on user cancel or lost WebGL context (M1)
+          if (
+            (err instanceof DOMException && err.name === 'AbortError') ||
+            this.renderer.getContext().isContextLost() ||
+            (err instanceof Error && err.name === 'PathTraceContextLostError')
+          ) {
+            throw err;
+          }
+          console.warn('[StudioEngine] GPU path tracer failed, falling back to Studio SSAA:', err);
+          onProgress?.({
+            phase: 'preparing',
+            percent: 5,
+            detail: 'GPU 패스트레이싱 불가 · 스튜디오 SSAA 모드로 자동 전환합니다…',
+          });
         }
       }
-    }
 
+      return await this.captureRasterSnapshot(width, height, options, onProgress, signal);
+    } finally {
+      this.isCapturing = false;
+      if (!this.disposed) {
+        this.controls.enabled = previousControlsEnabled && !this.config.cameraLocked;
+        if (previousLerp && !this.activeCameraLerp && !this.config.cameraLocked) {
+          previousLerp.startTime += performance.now() - captureStarted;
+          this.activeCameraLerp = previousLerp;
+        }
+        this.activeRoom?.updateForCamera(this.camera.position);
+        if (this.caseAppearanceDirty) this.refreshCaseAppearance();
+        this.markShadowDirty();
+        if (clientWidth !== this.container.clientWidth || clientHeight !== this.container.clientHeight) {
+          this.handleResize();
+        }
+        this.invalidate();
+      }
+    }
+  }
+
+  private async captureRasterSnapshot(
+    width: number,
+    height: number,
+    options: SnapshotOptions,
+    onProgress?: (progress: SnapshotProgress) => void,
+    signal?: AbortSignal
+  ): Promise<HTMLCanvasElement> {
     const prevSize = new THREE.Vector2();
     this.renderer.getSize(prevSize);
     const prevScissorTest = this.renderer.getScissorTest();
+    const prevViewport = this.renderer.getViewport(new THREE.Vector4());
+    const prevScissor = this.renderer.getScissor(new THREE.Vector4());
     const prevPixelRatio = this.renderer.getPixelRatio();
     const prevAspect = this.camera.aspect;
+    const prevView = this.camera.view ? { ...this.camera.view } : null;
     const prevPos = this.camera.position.clone();
     const prevQuat = this.camera.quaternion.clone();
     const prevKeyPos = this.keyLight.position.clone();
@@ -2124,8 +1959,6 @@ export class StudioEngine {
     out.height = height;
     const outCtx = out.getContext('2d', { willReadFrequently: true });
     if (!outCtx) {
-      this.isCapturing = false;
-      this.controls.enabled = !this.config.cameraLocked;
       throw new Error('Could not create 2D snapshot canvas');
     }
     outCtx.imageSmoothingEnabled = true;
@@ -2397,7 +2230,7 @@ export class StudioEngine {
       }
       this.renderer.shadowMap.needsUpdate = true;
 
-      this.camera.clearViewOffset();
+      this.camera.view = prevView;
       this.camera.aspect = prevAspect;
       this.camera.position.copy(prevPos);
       this.camera.quaternion.copy(prevQuat);
@@ -2407,17 +2240,12 @@ export class StudioEngine {
       this.roomRoot.visible = prevRoomVis;
       this.contactShadowMesh.visible = prevContactVis;
       this.mateMarkerRoot.visible = prevMateVis;
-      this.activeRoom?.updateForCamera(prevPos);
       this.renderer.setClearColor(prevClearColor, prevClearAlpha);
       this.renderer.setPixelRatio(prevPixelRatio);
       this.renderer.setScissorTest(prevScissorTest);
       this.renderer.setSize(prevSize.x, prevSize.y, false);
-
-      this.isCapturing = false;
-      this.controls.enabled = !this.config.cameraLocked;
-      // Re-read current container dimensions in case window resized during capture (Opus audit M1)
-      this.handleResize();
-      this.invalidate();
+      this.renderer.setViewport(prevViewport);
+      this.renderer.setScissor(prevScissor);
     }
   }
 
@@ -2561,27 +2389,27 @@ export class StudioEngine {
     this.controls.update();
   }
 
-  private applyCaseFinish(finishId: StudioConfig['caseFinish']): void {
-    const finish = resolveCaseFinish(this.caseDef.id, finishId);
-    for (const entry of this.materialRegistry) {
-      if (!(entry.material instanceof THREE.MeshStandardMaterial)) continue;
-      if (entry.role === 'fixed') continue;
-      if (entry.role === 'alu' || entry.role === 'frost') {
-        // Primary body (also T1 Perf Top)
-        entry.material.color.set(finish.albedoHex);
-        entry.material.metalness = finish.metalness;
-        entry.material.roughness = finish.roughness;
-      } else if (entry.role === 'carbon') {
-        // Secondary body (also T1 Perf Bottom; T1 Perf Side is 'fixed' black)
-        entry.material.color.set(finish.secondaryHex);
-        entry.material.metalness = entry.perf
-          ? Math.min(finish.metalness, 0.7)
-          : finish.metalness;
-        entry.material.roughness = finish.roughness;
-      } else if (entry.role === 'rail') {
-        entry.material.color.set(finish.railHex);
-      }
+  public refreshCaseAppearance(): void {
+    if (this.disposed) return;
+    if (this.isCapturing) {
+      this.caseAppearanceDirty = true;
+      return;
     }
+    this.applyCurrentCaseAppearance();
+    this.markShadowDirty();
+    this.invalidate();
+  }
+
+  private applyCurrentCaseAppearance(): void {
+    this.caseAppearanceDirty = false;
+    if (!this.caseMaterials) return;
+    reclassifyCaseMaterials(this.caseMaterials.entries, getCaseFixedParts(this.caseDef.id), this.aluGrain);
+    this.applyCaseFinish(this.config.caseFinish);
+    this.applyCaseOpacity(this.config.caseOpacity, true);
+  }
+
+  private applyCaseFinish(finishId: StudioConfig['caseFinish']): void {
+    applyCaseFinish(this.caseMaterials?.entries ?? [], resolveCaseFinish(this.caseDef.id, finishId));
   }
 
   private applyCaseOpacity(opacity: number, forceShaderUpdate: boolean): void {
@@ -2589,7 +2417,7 @@ export class StudioEngine {
     const crossedThreshold = forceShaderUpdate || nextIsXray !== this.isCurrentlyXray;
     this.isCurrentlyXray = nextIsXray;
 
-    for (const entry of this.materialRegistry) {
+    for (const entry of this.caseMaterials?.entries ?? []) {
       if (entry.role === 'glass') continue;
       const mat = entry.material;
       // Avoid Three's separate back/front transparent draws on the X-ray shell.
@@ -2903,12 +2731,11 @@ export class StudioEngine {
   };
 
   private clearCaseNodes(): void {
-    for (const node of this.caseNodes) {
-      this.caseRoot.remove(node.object);
-      disposeObject3D(node.object, this.sharedEngineTextures);
-    }
+    const retiredCase = new THREE.Group();
+    for (const node of this.caseNodes) retiredCase.add(node.object);
+    disposeCaseModel(retiredCase, this.caseMaterials, this.sharedEngineTextures);
     this.caseNodes = [];
-    this.materialRegistry = [];
+    this.caseMaterials = null;
   }
 
   public dispose(): void {

@@ -98,15 +98,20 @@ export interface CameraPose {
   focalLengthMm: FocalLengthMm;
 }
 
-/** Per-spine-mode envelope (derived estimates, see caseRegistry.ts) */
-export interface SpineModeLimits {
+/** Per-position fit limits published by the catalog API and seed. */
+export interface CaseSpineModeSpec {
+  spineSlot: SpineSlotMode;
+  maxGpuThicknessMm: number;
+  maxGpuSlots: number;
+  maxCoolerHeightMm: number;
+}
+
+/** Case fit limits with local UI labels and geometry estimates. */
+export interface SpineModeLimits extends Omit<CaseSpineModeSpec, 'spineSlot'> {
   mode: SpineSlotMode;
   label: string;
   /** Spine shift relative to the default 3.0 mode (negative = toward -X / GPU side) */
   deltaXMm: number;
-  maxGpuThicknessMm: number;
-  maxGpuSlots: number;
-  maxCoolerHeightMm: number;
   maxRamHeightMm: number;
 }
 

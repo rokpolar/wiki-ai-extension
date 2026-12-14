@@ -1,3 +1,4 @@
+import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
 import { CASE_FINISHES, LP_P8_SOCKETS, type SocketFallbackDef } from './presets';
 import type {
   BuildSelection,
@@ -6,6 +7,7 @@ import type {
   CaseFixedPartSpec,
   CaseId,
   CaseSpecSummary,
+  CaseSpineModeSpec,
   LedProfileSpec,
   PartCategory,
   SocketId,
@@ -13,11 +15,20 @@ import type {
   SpineSlotMode,
 } from './types';
 
+function getSeedCase(id: CaseId) {
+  const seedCase = seedCases.find((entry) => entry.id === id);
+  if (!seedCase) throw new Error(`Missing Build Studio seed case: ${id}`);
+  return seedCase;
+}
+
+const lpP8Seed = getSeedCase('lp-p8');
+const formdT1Seed = getSeedCase('formd-t1');
+
 /** LP-P8 spec limits from parameters.json & build.py review (single fixed envelope) */
 export const LP_P8_LIMITS = {
-  maxGpuLengthMm: 310,
-  maxGpuSlots: 2.5,
-  maxCoolerHeightMm: 137,
+  maxGpuLengthMm: lpP8Seed.maxGpuLengthMm,
+  maxGpuSlots: lpP8Seed.maxGpuSlots,
+  maxCoolerHeightMm: lpP8Seed.maxCoolerHeightMm,
   psuFormFactor: 'SFX',
 };
 
@@ -36,9 +47,9 @@ export const FORMD_T1_LIMITS = {
   mmPerSlot: 20,
   /** Spine travel per 1/4 slot, meters (4 quarters = 1 slot = 20mm) */
   stepMetersPerQuarterSlot: 0.005,
-  defaultSpineMode: 3.0 as SpineSlotMode,
+  defaultSpineMode: formdT1Seed.defaultSpineSlot as SpineSlotMode,
   /** estimate: Z span 335mm minus front/rear panel thickness, from the 5090 FE fit */
-  maxGpuLengthMm: 325,
+  maxGpuLengthMm: formdT1Seed.maxGpuLengthMm,
   /** estimate: card height available between E02 riser (Y~62) and the top panel */
   maxGpuHeightMm: 150,
   maxTopFanThicknessMm: 25,
@@ -150,37 +161,26 @@ export const FORMD_T1_SOCKETS: Partial<Record<SocketId, SocketFallbackDef>> = {
   },
 };
 
-/**
- * Official FormD T1 V2.1 DB spec spine envelope per slot mode (matching backend sffwiki_seed.json 1:1).
- */
-const OFFICIAL_T1_SPECS: Record<
-  SpineSlotMode,
-  { coolerMm: number; gpuMm: number; ramMm: number }
-> = {
-  2.0: { coolerMm: 73, gpuMm: 40, ramMm: 62 },
-  2.25: { coolerMm: 68, gpuMm: 45, ramMm: 57 },
-  2.5: { coolerMm: 63, gpuMm: 50, ramMm: 52 },
-  2.75: { coolerMm: 58, gpuMm: 55, ramMm: 47 },
-  3.0: { coolerMm: 53, gpuMm: 60, ramMm: 44 },
-  3.25: { coolerMm: 48, gpuMm: 65, ramMm: 42 },
+// RAM clearance is a local geometry estimate. The seed/API publish GPU and CPU limits.
+const T1_RAM_CLEARANCE_MM: Record<SpineSlotMode, number> = {
+  2.0: 62,
+  2.25: 57,
+  2.5: 52,
+  2.75: 47,
+  3.0: 44,
+  3.25: 42,
 };
 
-export const SPINE_MODES: SpineModeLimits[] = ([2.0, 2.25, 2.5, 2.75, 3.0, 3.25] as SpineSlotMode[]).map(
-  (mode) => {
-    const L = FORMD_T1_LIMITS;
-    const spec = OFFICIAL_T1_SPECS[mode];
-    const deltaMm = (mode - L.defaultSpineMode) * 4 * L.stepMetersPerQuarterSlot * 1000;
-    return {
-      mode,
-      label: `${mode.toFixed(2).replace(/0$/, '')}슬롯`,
-      deltaXMm: deltaMm,
-      maxGpuThicknessMm: spec.gpuMm,
-      maxGpuSlots: mode,
-      maxCoolerHeightMm: spec.coolerMm,
-      maxRamHeightMm: spec.ramMm,
-    };
-  }
-);
+function toSpineModeLimits(caseId: CaseId, spec: CaseSpineModeSpec): SpineModeLimits {
+  const { spineSlot: mode, ...limits } = spec;
+  return {
+    ...limits,
+    mode,
+    label: `${mode.toFixed(2).replace(/0$/, '')}슬롯`,
+    deltaXMm: getSpineDeltaX(caseId, mode) * 1000,
+    maxRamHeightMm: caseId === 'formd-t1' ? T1_RAM_CLEARANCE_MM[mode] : 60,
+  };
+}
 
 export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
   'lp-p8': {
@@ -192,31 +192,10 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     sidePanelGroups: [{ group: 4, dirX: -1 }],
     sidePanelTravelM: 0.145,
     cameraDistanceScale: 1,
-    defaultFinish: 'obsidian',
-    finishes: [
-      {
-        id: 'obsidian',
-        label: 'Anodized Black',
-        swatchHex: '#252932',
-        albedoHex: '#2a2f38',
-        secondaryHex: '#20242b',
-        railHex: '#3f4550',
-        metalness: 0.76,
-        roughness: 0.31,
-      },
-      {
-        id: 'silver',
-        label: 'Anodized Silver',
-        swatchHex: '#c9cfd8',
-        albedoHex: '#cfd5de',
-        secondaryHex: '#b9c0ca',
-        railHex: '#a5adb8',
-        metalness: 0.84,
-        roughness: 0.26,
-      },
-    ],
-    fixedParts: [],
-    defaultLed: { zone: 'power', hex: '#ff5a2a', mode: 'fixed' },
+    defaultFinish: lpP8Seed.defaultFinish,
+    finishes: lpP8Seed.finishes,
+    fixedParts: lpP8Seed.fixedParts,
+    defaultLed: (lpP8Seed.defaultLed ?? undefined) as LedProfileSpec | undefined,
     supportedCategories: ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'],
     defaultSelection: {
       mobo: 'rog-b850i',
@@ -231,7 +210,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       id: 'lp-p8',
       name: 'LAOPENG LP-P8',
       glbUrl: '/models/LP-P8.glb',
-      dimensionsMm: [170, 330, 262],
+      dimensionsMm: lpP8Seed.dimensionsMm as [number, number, number],
       maxGpuLengthMm: LP_P8_LIMITS.maxGpuLengthMm,
       maxGpuSlots: LP_P8_LIMITS.maxGpuSlots,
       maxCoolerHeightMm: LP_P8_LIMITS.maxCoolerHeightMm,
@@ -270,68 +249,10 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     cameraTarget: [0, 0.11, 0],
     cameraInteriorTarget: [0, 0.115, -0.03],
     cameraDistanceScale: 1.22,
-    defaultFinish: 'two-tone',
-    finishes: [
-      {
-        id: 'obsidian',
-        label: 'Black',
-        swatchHex: '#232730',
-        albedoHex: '#282d36',
-        secondaryHex: '#1e2229',
-        railHex: '#383e48',
-        metalness: 0.78,
-        roughness: 0.31,
-      },
-      {
-        id: 'silver',
-        label: 'Silver',
-        swatchHex: '#cfd4dc',
-        albedoHex: '#d3d8e0',
-        secondaryHex: '#bcc3cd',
-        railHex: '#9fa8b5',
-        metalness: 0.85,
-        roughness: 0.26,
-      },
-      {
-        id: 'titanium',
-        label: 'Titanium',
-        swatchHex: '#7d828c',
-        albedoHex: '#828791',
-        secondaryHex: '#6d727c',
-        railHex: '#595f6a',
-        metalness: 0.83,
-        roughness: 0.29,
-      },
-      {
-        id: 'e-white',
-        label: 'E-White',
-        swatchHex: '#eceef2',
-        albedoHex: '#e7eaef',
-        secondaryHex: '#d7dce3',
-        railHex: '#b7bec8',
-        metalness: 0.14,
-        roughness: 0.36,
-      },
-      {
-        id: 'two-tone',
-        label: 'Two-Tone (Silver/Black)',
-        swatchHex: '#dfe4eb',
-        albedoHex: '#dfe4eb',
-        secondaryHex: '#242931',
-        railHex: '#373d47',
-        metalness: 0.8,
-        roughness: 0.29,
-        isTwoTone: true,
-      },
-    ],
-    fixedParts: [
-      {
-        role: 'side_mesh',
-        label: '측면 블랙 메쉬 패널 (전 색상 고정)',
-        hex: '#181b20',
-        materialMatch: ['T1 Perf Side', 'SFF_Case_Fixed_Mesh'],
-      },
-    ],
+    defaultFinish: formdT1Seed.defaultFinish,
+    finishes: formdT1Seed.finishes,
+    fixedParts: formdT1Seed.fixedParts,
+    defaultLed: (formdT1Seed.defaultLed ?? undefined) as LedProfileSpec | undefined,
     supportedCategories: ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top'],
     defaultSelection: {
       mobo: 'rog-b850i',
@@ -346,10 +267,10 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       id: 'formd-t1',
       name: 'FormD T1 V2.1 TwoTone',
       glbUrl: '/models/T1.glb',
-      dimensionsMm: [135, 335, 220],
+      dimensionsMm: formdT1Seed.dimensionsMm as [number, number, number],
       maxGpuLengthMm: FORMD_T1_LIMITS.maxGpuLengthMm,
-      maxGpuSlots: 3.25,
-      maxCoolerHeightMm: 73,
+      maxGpuSlots: formdT1Seed.maxGpuSlots,
+      maxCoolerHeightMm: formdT1Seed.maxCoolerHeightMm,
       radSupportMm: [240],
       maxRadiatorStackMm: 46,
       psuFormFactors: ['SFX', 'SFX-L'],
@@ -357,6 +278,36 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     },
   },
 };
+
+export const SPINE_MODES: SpineModeLimits[] = (formdT1Seed.spineModes ?? []).map(
+  (spec) => toSpineModeLimits('formd-t1', { ...spec, spineSlot: spec.spineSlot as SpineSlotMode })
+);
+
+const runtimeCaseSpines = new Map<CaseId, { modes: SpineModeLimits[]; defaultMode?: SpineSlotMode }>();
+
+export function setRuntimeCaseSpineModes(
+  caseId: CaseId,
+  spineModes?: readonly CaseSpineModeSpec[] | null,
+  defaultMode?: SpineSlotMode | null
+): void {
+  if (!spineModes) {
+    runtimeCaseSpines.delete(caseId);
+    return;
+  }
+  const modes = spineModes.map((spec) => toSpineModeLimits(caseId, spec))
+    .sort((a, b) => a.mode - b.mode);
+  runtimeCaseSpines.set(caseId, { modes, defaultMode: defaultMode ?? undefined });
+}
+
+export function getCaseSpineModes(id: CaseId): readonly SpineModeLimits[] {
+  return runtimeCaseSpines.get(id)?.modes ?? (id === 'formd-t1' ? SPINE_MODES : []);
+}
+
+export function getCaseDefaultSpineMode(id: CaseId): SpineSlotMode | undefined {
+  const modes = getCaseSpineModes(id);
+  const defaultMode = runtimeCaseSpines.get(id)?.defaultMode ?? getCaseDefinition(id).spine?.defaultMode;
+  return modes.find((limits) => limits.mode === defaultMode)?.mode ?? modes[0]?.mode;
+}
 
 const runtimeCaseFinishes = new Map<CaseId, CaseFinishSpec[]>();
 const runtimeCaseFixedParts = new Map<CaseId, CaseFixedPartSpec[]>();
@@ -369,6 +320,8 @@ export function setRuntimeCaseAppearance(
 ): void {
   if (finishes && finishes.length > 0) {
     runtimeCaseFinishes.set(caseId, finishes);
+  } else if (finishes) {
+    runtimeCaseFinishes.delete(caseId);
   }
   if (fixedParts) {
     runtimeCaseFixedParts.set(caseId, fixedParts);
@@ -405,16 +358,19 @@ export function getSpineDeltaX(id: CaseId, mode: SpineSlotMode): number {
 
 /** Envelope for a case at a given spine mode. LP-P8 has no spine: one fixed envelope. */
 export function getCaseSpineLimits(id: CaseId, mode: SpineSlotMode): SpineModeLimits {
-  if (id === 'formd-t1') {
-    return SPINE_MODES.find((m) => m.mode === mode) ?? SPINE_MODES.find((m) => m.mode === 3.0)!;
-  }
+  const modes = getCaseSpineModes(id);
+  const defaultMode = getCaseDefaultSpineMode(id);
+  const limits = modes.find((entry) => entry.mode === mode)
+    ?? modes.find((entry) => entry.mode === defaultMode);
+  if (limits) return limits;
+  const summary = getCaseDefinition(id).summary;
   return {
     mode,
     label: 'fixed',
     deltaXMm: 0,
-    maxGpuThicknessMm: LP_P8_LIMITS.maxGpuSlots * FORMD_T1_LIMITS.mmPerSlot,
-    maxGpuSlots: LP_P8_LIMITS.maxGpuSlots,
-    maxCoolerHeightMm: LP_P8_LIMITS.maxCoolerHeightMm,
+    maxGpuThicknessMm: summary.maxGpuSlots * FORMD_T1_LIMITS.mmPerSlot,
+    maxGpuSlots: summary.maxGpuSlots,
+    maxCoolerHeightMm: summary.maxCoolerHeightMm,
     maxRamHeightMm: 60,
   };
 }

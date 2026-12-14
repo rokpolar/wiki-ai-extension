@@ -14,6 +14,9 @@ export const TEXTURE_MAP_KEYS = [
   'clearcoatNormalMap',
   'specularIntensityMap',
   'specularColorMap',
+  'anisotropyMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
   'sheenColorMap',
   'sheenRoughnessMap',
   'transmissionMap',
@@ -61,4 +64,16 @@ export function disposeObject3D(
   for (const g of geometries) g.dispose();
   for (const t of textures) t.dispose();
   for (const m of materials) m.dispose();
+}
+
+export function stripSandboxLightsAndCameras(root: THREE.Object3D): number {
+  const stripped: Array<THREE.Light | THREE.Camera> = [];
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Light || obj instanceof THREE.Camera) stripped.push(obj);
+  });
+  for (const obj of stripped) {
+    obj.removeFromParent();
+    if (obj instanceof THREE.Light) obj.dispose();
+  }
+  return stripped.length;
 }

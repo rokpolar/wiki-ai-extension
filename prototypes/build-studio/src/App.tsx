@@ -34,12 +34,14 @@ import {
 } from './engine/presets';
 import {
   CASE_REGISTRY,
-  SPINE_MODES,
   getCaseDefinition,
+  getCaseDefaultSpineMode,
   getCaseFinishes,
   getCaseFixedParts,
   getCaseSpineLimits,
+  getCaseSpineModes,
   setRuntimeCaseAppearance,
+  setRuntimeCaseSpineModes,
 } from './engine/caseRegistry';
 import {
   CATEGORY_LABELS,
@@ -55,7 +57,13 @@ import {
 import { CABLE_STYLES } from './engine/powerCables';
 import { isAioCooler } from './engine/aioBuilder';
 import { analyzeAirflow } from './engine/airflowAnalyzer';
-import { detectOsAndMobile, type GpuOsProfile } from './engine/gpuProfile';
+import type { GpuOsProfile } from './engine/gpuProfile';
+import {
+  isLikelyMobileViewport,
+  isSafeHttpUrl,
+  parseInitialStateFromUrl,
+  sanitizeRestoredStudioConfig,
+} from './utils/studioConfig';
 import { StudioEngine } from './engine/StudioEngine';
 import {
   type RemoteCaseSpec,
@@ -90,7 +98,6 @@ import type {
   SnapshotProgress,
   SnapshotQualityMode,
   SnapshotResolution,
-  SpineSlotMode,
   StudioConfig,
   StudioPresetId,
   ViewMode,
@@ -123,126 +130,11 @@ const PART_COLOR_TARGETS: Array<{ id: 'cooler' | 'gpu' | 'psu' | 'fan_top' | 'al
   { id: 'all', label: '전체' },
 ];
 
-function isSafeHttpUrl(url?: string | null): url is string {
-  if (!url) return false;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
-
-function isLikelyMobileViewport(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (detectOsAndMobile().isMobileOrTablet) return true;
-  return (
-    window.innerWidth <= 768 ||
-    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024)
-  );
-}
-
-function parseInitialStateFromUrl(): {
-  config: StudioConfig;
-  selection: BuildSelection;
-  airflow: AirflowConfig;
-  angle: CameraAngleId | null;
-  buildId: string | null;
-  openGallery: boolean;
-  openSandbox: boolean;
-  hasExplicitTier: boolean;
-} {
-  const params = new URLSearchParams(window.location.search);
-  const caseParam = params.get('case');
-  const caseId: CaseId = caseParam === 'formd-t1' || caseParam === 'lp-p8' ? caseParam : 'lp-p8';
-  const caseDef = getCaseDefinition(caseId);
-
-  const spineRaw = Number(params.get('spine'));
-  const validSpines: SpineSlotMode[] = [2.0, 2.25, 2.5, 2.75, 3.0, 3.25];
-  const spineSlotMode: SpineSlotMode = validSpines.includes(spineRaw as SpineSlotMode)
-    ? (spineRaw as SpineSlotMode)
-    : caseDef.spine?.defaultMode ?? 3.0;
-
-  const presetParam = params.get('preset') as StudioPresetId | null;
-  const finishParam = params.get('finish') as CaseFinishId | null;
-  const angleParam = params.get('angle') as CameraAngleId | null;
-  const modeParam = params.get('mode');
-  const isAirflowMode = modeParam === 'airflow';
-  const rpmParam = Number(params.get('rpm'));
-  const fanRpm = Number.isFinite(rpmParam) && rpmParam > 0
-    ? Math.max(600, Math.min(2400, Math.round(rpmParam)))
-    : 1200;
-  const openParam = params.get('open') === '1';
-  const buildId = params.get('build');
-  const openGallery = params.get('gallery') === '1';
-  const openSandbox = modeParam === 'submit';
-  const tierParam = params.get('tier');
-  const hasExplicitTier =
-    tierParam === 'high' || tierParam === 'standard' || tierParam === 'mobile';
-  const qualityTier: QualityTier = hasExplicitTier
-    ? tierParam
-    : isLikelyMobileViewport()
-      ? 'mobile'
-      : DEFAULT_STUDIO_CONFIG.qualityTier;
-
-  const allowedFinishes = getCaseFinishes(caseId);
-  const validInitialFinish =
-    finishParam && allowedFinishes.some((f) => f.id === finishParam)
-      ? finishParam
-      : caseDef.defaultFinish;
-
-  const config: StudioConfig = {
-    ...DEFAULT_STUDIO_CONFIG,
-    qualityTier,
-    caseId,
-    caseFinish: validInitialFinish,
-    spineSlotMode,
-    sidePanelOpen: isAirflowMode ? false : openParam,
-    ...(isAirflowMode ? { viewMode: 'airflow' as ViewMode, caseOpacity: 0.36 } : {}),
-    ...(presetParam && presetParam in STUDIO_PRESETS ? { preset: presetParam } : {}),
-  };
-
-  const airflow: AirflowConfig = {
-    top: 'exhaust',
-    rear: 'exhaust',
-    showArrows: isAirflowMode,
-    showParticles: isAirflowMode,
-    fanRpm,
-  };
-
-  const coolerParam = params.get('cooler')?.trim() || null;
-  const partParam = params.get('part')?.trim() || null;
-  const matchedPart = partParam
-    ? HARDWARE_CATALOG.find((p) => p.id === partParam)
-    : undefined;
-  const selection: BuildSelection = {
-    ...caseDef.defaultSelection,
-    ...(matchedPart ? { [matchedPart.category]: matchedPart.id } : {}),
-    ...(coolerParam ? { cooler: coolerParam } : {}),
-  };
-
-  return {
-    config,
-    selection,
-    airflow,
-    angle:
-      angleParam && angleParam in CAMERA_PRESETS
-        ? angleParam
-        : isAirflowMode
-          ? 'side-window'
-          : null,
-    buildId: buildId?.trim() || null,
-    openGallery,
-    openSandbox,
-    hasExplicitTier,
-  };
-}
-
 export default function App() {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<StudioEngine | null>(null);
   const captureAbortRef = useRef<AbortController | null>(null);
-  const initialUrlRef = useRef(parseInitialStateFromUrl());
+  const initialUrlRef = useRef(parseInitialStateFromUrl(window.location.search));
   const compatReqSeqRef = useRef(0);
   const loadSeqRef = useRef(0);
 
@@ -321,14 +213,13 @@ export default function App() {
     () => remoteCases?.find((c) => c.id === config.caseId) ?? null,
     [remoteCases, config.caseId]
   );
-  const activeSpineLimits = useMemo(
-    () => getCaseSpineLimits(config.caseId, config.spineSlotMode),
-    [config.caseId, config.spineSlotMode]
-  );
+  const spineModes = getCaseSpineModes(config.caseId);
+  const activeSpineLimits = getCaseSpineLimits(config.caseId, config.spineSlotMode);
+  const activeSpineSlot = spineModes.length ? activeSpineLimits.mode : undefined;
 
   const localNotices = useMemo(
-    () => evaluateCompatibility(selection, config.caseId, config.spineSlotMode),
-    [selection, config.caseId, config.spineSlotMode]
+    () => evaluateCompatibility(selection, config.caseId, activeSpineSlot ?? config.spineSlotMode),
+    [selection, config.caseId, activeSpineSlot, config.spineSlotMode, activeRemoteCase]
   );
   const notices = remoteNotices ?? localNotices;
 
@@ -395,7 +286,9 @@ export default function App() {
           if (cancelled) return null;
           for (const rc of cat.cases) {
             setRuntimeCaseAppearance(rc.id, rc.finishes, rc.fixedParts);
+            setRuntimeCaseSpineModes(rc.id, rc.spineModes, rc.defaultSpineSlot);
           }
+          engine.refreshCaseAppearance();
           setCatalogParts(cat.parts);
           setRemoteCases(cat.cases);
           setCatalogSource(cat.source);
@@ -456,12 +349,18 @@ export default function App() {
       unmountedRef.current = true;
       captureAbortRef.current?.abort();
       engine.clearSandboxPreview(false);
-      sandboxReportRef.current?.dispose();
+      sandboxReportRef.current?.dispose(engine.getSandboxProtectedTextures());
       sandboxReportRef.current = null;
       engine.dispose();
       engineRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (capturing || activeSpineSlot === undefined || activeSpineSlot === config.spineSlotMode) return;
+    setConfig((prev) => ({ ...prev, spineSlotMode: activeSpineSlot }));
+    engineRef.current?.setSpineSlotMode(activeSpineSlot);
+  }, [activeSpineSlot, capturing, config.spineSlotMode]);
 
   // Debounced remote compatibility check when API is online
   useEffect(() => {
@@ -474,7 +373,7 @@ export default function App() {
     const timer = window.setTimeout(() => {
       void evaluateCompatibilityRemote({
         caseId: config.caseId,
-        spineSlotMode: config.caseId === 'formd-t1' ? config.spineSlotMode : undefined,
+        spineSlotMode: activeSpineSlot,
         selection,
       })
         .then((res) => {
@@ -488,7 +387,7 @@ export default function App() {
         });
     }, 100);
     return () => window.clearTimeout(timer);
-  }, [apiConnected, config.caseId, config.spineSlotMode, selection]);
+  }, [apiConnected, config.caseId, activeRemoteCase, activeSpineSlot, selection]);
 
   const patchConfig = (patch: Partial<StudioConfig>) => {
     setConfig((prev) => ({ ...prev, ...patch }));
@@ -506,8 +405,7 @@ export default function App() {
       ...localDef.defaultSelection,
       ...(remoteMeta?.defaultSelection ?? {}),
     };
-    const nextSpine: SpineSlotMode =
-      remoteMeta?.defaultSpineSlot ?? localDef.spine?.defaultMode ?? 3.0;
+    const nextSpine = getCaseDefaultSpineMode(nextCaseId) ?? 3.0;
 
     const seq = ++loadSeqRef.current;
     const prevConfig = config;
@@ -641,52 +539,6 @@ export default function App() {
     }
   };
 
-  const sanitizeRestoredStudioConfig = (
-    raw: Record<string, unknown> | undefined,
-    caseId: CaseId
-  ): Partial<StudioConfig> => {
-    if (!raw || typeof raw !== 'object') return {};
-    const out: Partial<StudioConfig> = {};
-    if (typeof raw.preset === 'string' && raw.preset in STUDIO_PRESETS) {
-      out.preset = raw.preset as StudioPresetId;
-    }
-    if (typeof raw.caseFinish === 'string' && raw.caseFinish.length > 0 && raw.caseFinish.length <= 48) {
-      const allowed = getCaseFinishes(caseId);
-      out.caseFinish = allowed.some((f) => f.id === raw.caseFinish)
-        ? (raw.caseFinish as CaseFinishId)
-        : getCaseDefinition(caseId).defaultFinish;
-    }
-    const numClamp = (v: unknown, lo: number, hi: number): number | undefined =>
-      typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined;
-    const exp = numClamp(raw.exposure, 0.6, 1.8);
-    if (exp !== undefined) out.exposure = exp;
-    const temp = numClamp(raw.colorTempK, 3200, 7500);
-    if (temp !== undefined) out.colorTempK = temp;
-    const op = numClamp(raw.caseOpacity, 0.15, 1.0);
-    if (op !== undefined) out.caseOpacity = op;
-    const explode = numClamp(raw.explodeAmount, 0, 1);
-    if (explode !== undefined) out.explodeAmount = explode;
-    if (raw.focalLengthMm === 35 || raw.focalLengthMm === 50 || raw.focalLengthMm === 85 || raw.focalLengthMm === 135) {
-      out.focalLengthMm = raw.focalLengthMm;
-    }
-    if (raw.qualityTier === 'high' || raw.qualityTier === 'standard' || raw.qualityTier === 'mobile') {
-      out.qualityTier = raw.qualityTier;
-    }
-    if (raw.viewMode === 'assemble' || raw.viewMode === 'studio' || raw.viewMode === 'airflow' || raw.viewMode === 'explode') {
-      out.viewMode = raw.viewMode;
-    }
-    if (raw.cableStyle === 'carbon-black' || raw.cableStyle === 'titanium-grey' || raw.cableStyle === 'black-vermilion') {
-      out.cableStyle = raw.cableStyle;
-    }
-    if (typeof raw.shadowsEnabled === 'boolean') out.shadowsEnabled = raw.shadowsEnabled;
-    if (typeof raw.rgbEnabled === 'boolean') out.rgbEnabled = raw.rgbEnabled;
-    if (typeof raw.sidePanelOpen === 'boolean') out.sidePanelOpen = raw.sidePanelOpen;
-    if (typeof raw.cameraLocked === 'boolean') out.cameraLocked = raw.cameraLocked;
-    if (typeof raw.showMatePoints === 'boolean') out.showMatePoints = raw.showMatePoints;
-    if (typeof raw.showPowerCables === 'boolean') out.showPowerCables = raw.showPowerCables;
-    return out;
-  };
-
   const applySavedBuildRecord = async (
     engine: StudioEngine,
     rec: SavedBuildRecord,
@@ -695,11 +547,12 @@ export default function App() {
     const seq = ++loadSeqRef.current;
     const p = rec.payload;
     const nextCaseDef = getCaseDefinition(p.caseId);
+    const requestedSpine = p.spineSlotMode ?? getCaseDefaultSpineMode(p.caseId) ?? 3.0;
     const restoredConfig: StudioConfig = {
       ...DEFAULT_STUDIO_CONFIG,
       ...sanitizeRestoredStudioConfig(p.studioConfig as unknown as Record<string, unknown>, p.caseId),
       caseId: p.caseId,
-      spineSlotMode: p.spineSlotMode ?? nextCaseDef.spine?.defaultMode ?? 3.0,
+      spineSlotMode: getCaseSpineLimits(p.caseId, requestedSpine).mode,
       partFinishes: p.partFinishes ?? {},
       ...(opts?.preserveMobileTier ? { qualityTier: 'mobile' as QualityTier } : {}),
     };
@@ -778,7 +631,7 @@ export default function App() {
         note: draft.note,
         thumbnail: savePreviewThumb,
         caseId: config.caseId,
-        spineSlotMode: config.caseId === 'formd-t1' ? config.spineSlotMode : undefined,
+        spineSlotMode: activeSpineSlot,
         selection,
         partFinishes: config.partFinishes,
         studioConfig: config,
@@ -877,7 +730,7 @@ export default function App() {
         caseFinish: config.caseFinish,
         selection,
         notices,
-        spineSlotMode: config.caseId === 'formd-t1' ? config.spineSlotMode : undefined,
+        spineSlotMode: activeSpineSlot,
         shareUrl: shareUrl ?? undefined,
       });
       const tag = opts.includeBuildCard ? 'build-card' : 'snapshot';
@@ -912,7 +765,7 @@ export default function App() {
     const engine = engineRef.current;
     engine?.clearSandboxPreview(false);
     setSandboxPreviewActive(false);
-    sandboxReportRef.current?.dispose();
+    sandboxReportRef.current?.dispose(engine?.getSandboxProtectedTextures());
     sandboxReportRef.current = next;
     setSandboxReport(next);
     setSandboxRotDeg([0, 0, 0]);
@@ -1145,7 +998,7 @@ export default function App() {
               })}
             </div>
 
-            {config.caseId === 'formd-t1' && (
+            {spineModes.length > 0 && (
               <div className="spine-box">
                 <div className="spine-header">
                   <span>스파인 슬롯 오프셋</span>
@@ -1155,11 +1008,11 @@ export default function App() {
                   </span>
                 </div>
                 <div className="spine-pills">
-                  {SPINE_MODES.map((m) => (
+                  {spineModes.map((m) => (
                     <button
                       key={m.mode}
                       disabled={capturing}
-                      className={`spine-pill ${config.spineSlotMode === m.mode ? 'active' : ''}`}
+                      className={`spine-pill ${activeSpineSlot === m.mode ? 'active' : ''}`}
                       title={`CPU 쿨러 최대 ${m.maxCoolerHeightMm}mm / GPU 최대 ${m.maxGpuThicknessMm}mm`}
                       onClick={() => patchConfig({ spineSlotMode: m.mode })}
                     >

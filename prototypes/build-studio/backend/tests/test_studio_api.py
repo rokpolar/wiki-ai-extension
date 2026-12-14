@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.compatibility import DISCLAIMER
 from app.config import STUDIO_ROOT, StudioSettings
 from app.main import create_app
-from app.sffwiki_adapter import SffwikiAdapter, parse_sffwiki_group_payload
+from app.sffwiki_adapter import TEMPLATE_CATEGORY, SffwikiAdapter, parse_sffwiki_group_payload
 from app.storage import (InvalidBuildId, RateLimiter, RedisBuildStore,
                          SqliteBuildStore)
 
@@ -24,7 +24,7 @@ def build_payload(**over):
 
 def mk_client(tmp_path, **kw):
     settings = StudioSettings(STUDIO_DB_PATH=str(tmp_path / "b.db"), **kw)
-    return TestClient(create_app(settings)), settings
+    return TestClient(create_app(settings), client=("127.0.0.1", 50000)), settings
 
 
 @pytest.fixture
@@ -879,3 +879,218 @@ def test_p0_saved_build_rejects_invalid_studio_config(client):
     res_ok = client.post("/api/studio/builds", json=ok_payload)
     assert res_ok.status_code == 201
     assert res_ok.json()["payload"]["studioConfig"]["exposure"] == 1.8
+
+
+def test_llm_appearance_parser_bounds_and_filters_malformed_values():
+    from app.case_appearance import KNOWN_FINISH_PRESETS, _parse_llm_json
+
+    profile = _parse_llm_json(json.dumps({
+        "finishes": [
+            {"id": "obsidian", "metalness": "bad", "roughness": float("nan")},
+            *({"id": f"custom-{i}"} for i in range(20)),
+        ],
+        "fixedParts": [
+            {"role": "panel", "materialMatch": ["", "  ", "Valid"]},
+            {"role": "trim", "materialMatch": [f"Trim{i}" for i in range(25)]},
+            {"role": "feet", "materialMatch": "Invalid"},
+            *({"role": f"part-{i}"} for i in range(12)),
+        ],
+    }), "formd-t1", None)
+    assert profile is not None
+    assert len(profile.finishes) == 12
+    assert len(profile.fixedParts) == 8
+    assert profile.finishes[0].metalness == KNOWN_FINISH_PRESETS["obsidian"]["metalness"]
+    assert profile.finishes[0].roughness == KNOWN_FINISH_PRESETS["obsidian"]["roughness"]
+    assert profile.fixedParts[0].materialMatch == ["Valid"]
+    assert profile.fixedParts[1].materialMatch == [f"Trim{i}" for i in range(16)]
+    assert profile.fixedParts[2].materialMatch == []
+    assert _parse_llm_json('{"finishes": 12, "fixedParts": {"role": "test"}}', "formd-t1", None) is None
+
+
+def test_gemini_appearance_key_is_sent_only_in_header(tmp_path, monkeypatch):
+    import httpx
+
+    from app.case_appearance import CaseAppearanceExtractor
+
+    key = "test-api-key"
+
+    def post(url, *, json, headers, timeout):
+        request = httpx.Request("POST", url, json=json, headers=headers)
+        assert not request.url.query
+        assert key not in str(request.url)
+        assert request.headers["x-goog-api-key"] == key
+        return httpx.Response(200, request=request, json={
+            "candidates": [{"content": {"parts": [{"text": '{"finishes":[{"id":"jade"}]}'}]}}],
+        })
+
+    monkeypatch.setattr("app.case_appearance.httpx.post", post)
+    extractor = CaseAppearanceExtractor(tmp_path / "app.db", llm_enabled=True, gemini_api_key=key)
+    assert extractor.extract("formd-t1", color_text="Jade").source == "wiki-llm"
+
+
+def test_catalog_appearance_warmup_does_not_block_refresh(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from app.case_appearance import CaseAppearanceExtractor
+
+    started, release, finished = Event(), Event(), Event()
+    calls = []
+
+    def llm(prompt):
+        calls.append(prompt)
+        started.set()
+        assert release.wait(10)
+        return '{"finishes":[{"id":"jade"}]}'
+
+    clock = [0]
+    settings = StudioSettings(
+        STUDIO_DB_PATH=str(tmp_path / "app.db"),
+        SFFWIKI_FILTER_API_URL="http://wiki.test",
+    )
+    adapter = SffwikiAdapter(
+        settings, clock=lambda: clock[0], http_get=lambda _: [],
+        appearance_extractor=CaseAppearanceExtractor(settings.db_path, llm_callable=llm),
+    )
+    monkeypatch.setattr(adapter, "_fetch_live", lambda: (
+        [], [{"title": "FormD T1 V2.1", "colorText": "블랙, Jade"}], len(TEMPLATE_CATEGORY),
+    ))
+    warm = adapter._warm_appearances
+
+    def tracked_warm(pending):
+        try:
+            warm(pending)
+        finally:
+            finished.set()
+
+    monkeypatch.setattr(adapter, "_warm_appearances", tracked_warm)
+
+    def t1(catalog):
+        return next(case for case in catalog.cases if case.id == "formd-t1")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        try:
+            initial = pool.submit(adapter.get_catalog)
+            assert started.wait(5)
+            assert t1(initial.result(timeout=5)).appearanceSource == "wiki-rules"
+
+            # A cache miss while Gemini is still running must complete without a second warmup.
+            clock[0] += settings.SFFWIKI_CACHE_TTL_SEC + adapter.FAILURE_TTL_SEC + 1
+            refreshed = pool.submit(adapter.get_catalog).result(timeout=5)
+            assert t1(refreshed).appearanceSource == "wiki-rules"
+        finally:
+            release.set()
+    assert finished.wait(5)
+    enriched = t1(adapter.get_catalog())
+    assert enriched.appearanceSource == "wiki-llm"
+    assert [finish.id for finish in enriched.finishes] == ["jade"]
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("peer,trusted", [
+    ("203.0.113.10", False),
+    ("172.19.0.8", False),
+    ("127.0.0.1", True),
+    ("172.19.0.1", True),
+])
+def test_view_limit_respects_only_trusted_proxy_headers(tmp_path, peer, trusted):
+    settings = StudioSettings(STUDIO_DB_PATH=str(tmp_path / "views.db"))
+    client = TestClient(create_app(settings), client=(peer, 50000))
+    build = client.post("/api/studio/builds", json=build_payload())
+    assert build.status_code == 201
+    path = f"/api/studio/builds/{build.json()['id']}"
+    first_ip = {"X-Real-IP": "198.51.100.1"}
+    second_ip = {"X-Real-IP": "198.51.100.2"}
+
+    for _ in range(60):
+        assert client.get(path, headers=first_ip).json()["views"] == 0
+    for count in range(1, 61):
+        res = client.get(path, params={"countView": "true"}, headers=first_ip)
+        assert res.status_code == 200
+        assert res.json()["views"] == count
+
+    limited = client.get(path, params={"countView": "true"}, headers=first_ip)
+    assert limited.status_code == 200
+    assert limited.json()["views"] == 60
+    other = client.get(path, params={"countView": "true"}, headers=second_ip)
+    assert other.status_code == 200
+    assert other.json()["views"] == (61 if trusted else 60)
+
+
+def test_asset_by_page_cache_control_uses_catalog_ttl(tmp_path):
+    client, _ = mk_client(tmp_path, SFFWIKI_CACHE_TTL_SEC=123)
+    for title, found in [("FormD T1 V2.1", True), ("Unknown case", False)]:
+        response = client.get("/api/studio/asset-by-page", params={"title": title})
+        assert response.status_code == 200
+        assert response.json()["found"] is found
+        assert response.headers["Cache-Control"] == "public, max-age=123"
+
+
+def test_seed_case_defaults_reference_offered_finishes_and_spine_modes():
+    from typing import get_args
+
+    from app.config import SEED_PATH
+    from app.models import CaseId, CaseSpec
+
+    seed = json.loads(SEED_PATH.read_text(encoding="utf-8"))
+    assert sorted(case["id"] for case in seed["cases"]) == sorted(get_args(CaseId))
+
+    for raw_case in seed["cases"]:
+        case = CaseSpec.model_validate(raw_case)
+        assert case.defaultFinish in {finish.id for finish in case.finishes}, case.id
+        if case.spineModes:
+            assert case.defaultSpineSlot in {mode.spineSlot for mode in case.spineModes}, case.id
+
+
+def test_public_studio_response_field_names(client):
+    catalog = client.get("/api/studio/catalog")
+    assert catalog.status_code == 200
+    data = catalog.json()
+    assert set(data) == {"source", "cases", "parts"}
+    assert data["cases"] and data["parts"]
+
+    case_fields = {
+        "id", "name", "brand", "subtitle", "layout", "volumeL", "dimensionsMm",
+        "maxGpuLengthMm", "maxGpuSlots", "maxCoolerHeightMm", "supportedPsuFormFactors",
+        "supportedCategories", "defaultFinish", "finishes", "fixedParts", "defaultLed",
+        "appearanceSource", "defaultSelection", "spineModes", "defaultSpineSlot",
+        "radSupportMm", "maxRadiatorStackMm", "glbUrl", "wikiTitle", "wikiAliases", "wikiUrl",
+    }
+    part_fields = {
+        "id", "category", "brand", "name", "subtitle", "modelTier", "source", "socketId",
+        "specs", "accentColor", "wikiTitle", "wikiAliases", "wikiUrl", "glbUrl", "glbTransform",
+        "radiatorGlbUrl", "radiatorGlbTransform", "defaultLed",
+    }
+    spine_fields = {"spineSlot", "maxCoolerHeightMm", "maxGpuThicknessMm", "maxGpuSlots"}
+    for case in data["cases"]:
+        assert set(case) == case_fields, case["id"]
+        for mode in case["spineModes"] or []:
+            assert set(mode) == spine_fields
+    for part in data["parts"]:
+        assert set(part) == part_fields, part["id"]
+
+    asset = client.get("/api/studio/asset-by-page", params={"title": "FormD T1 V2.1"})
+    assert asset.status_code == 200
+    assert asset.json()["found"] is True
+    assert set(asset.json()) == {
+        "found", "kind", "id", "name", "brand", "category", "wikiTitle", "wikiUrl", "glbUrl",
+        "radiatorGlbUrl", "fileSizeBytes", "previewUrl", "dimensionsMm", "finishes", "fixedParts",
+        "embedUrl", "studioUrl",
+    }
+
+    appearance = client.get("/api/studio/cases/formd-t1/appearance")
+    assert appearance.status_code == 200
+    assert set(appearance.json()) == {
+        "caseId", "wikiTitle", "source", "finishes", "fixedParts", "defaultLed", "notes",
+    }
+
+    saved = client.post("/api/studio/builds", json=build_payload())
+    assert saved.status_code == 201
+    retrieved = client.get(f"/api/studio/builds/{saved.json()['id']}")
+    assert retrieved.status_code == 200
+    for record in (saved.json(), retrieved.json()):
+        assert set(record) == {"id", "createdAt", "views", "likes", "payload"}
+        assert set(record["payload"]) == {
+            "schemaVersion", "title", "author", "note", "thumbnail", "caseId", "spineSlotMode",
+            "selection", "partFinishes", "studioConfig", "airflow", "cameraPose",
+        }

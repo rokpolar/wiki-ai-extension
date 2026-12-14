@@ -6,6 +6,7 @@ import type {
   CaseFinishSpec,
   CaseFixedPartSpec,
   CaseId,
+  CaseSpineModeSpec,
   CompatibilityNotice,
   HardwareCatalogItem,
   LedProfileSpec,
@@ -15,12 +16,7 @@ import type {
   StudioConfig,
 } from '../engine/types';
 
-export interface RemoteCaseSpineLimits {
-  spineSlot: SpineSlotMode;
-  maxCoolerHeightMm: number;
-  maxGpuThicknessMm: number;
-  maxGpuSlots: number;
-}
+export interface RemoteCaseSpineLimits extends CaseSpineModeSpec {}
 
 export interface RemoteCaseSpec {
   id: CaseId;

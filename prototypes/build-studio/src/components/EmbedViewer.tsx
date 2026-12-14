@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Pause, Play, RotateCcw, Box } from 'lucide-react';
 import { lookupAssetByPage, type AssetLookupResponse } from '../api/studioApi';
 import { assetUrl } from '../engine/assetUrl';
@@ -37,6 +37,29 @@ function isDataSaverOrLargeMobile(fileSizeBytes?: number | null): {
     return { gated: true, reason: 'mobile-large' };
   }
   return { gated: false, reason: null };
+}
+
+function getReferrerOrigin(): string | undefined {
+  try {
+    return new URL(document.referrer).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function isAllowedParentOrigin(origin: string, referrerOrigin?: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(origin);
+    if (protocol !== 'https:' && protocol !== 'http:') return false;
+    return origin === window.location.origin ||
+      origin === referrerOrigin ||
+      hostname === 'sffwiki.org' ||
+      hostname.endsWith('.sffwiki.org') ||
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
 }
 
 export default function EmbedViewer() {
@@ -110,17 +133,24 @@ export default function EmbedViewer() {
     return () => obs.disconnect();
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const referrerOrigin = getReferrerOrigin();
     const onVis = () => setDocVisible(!document.hidden);
     document.addEventListener('visibilitychange', onVis);
 
     const onMessage = (evt: MessageEvent) => {
+      if (window.parent === window || evt.source !== window.parent ||
+          !isAllowedParentOrigin(evt.origin, referrerOrigin)) return;
       const data = evt.data as { type?: string; visible?: boolean } | null;
       if (data && data.type === 'sff-embed-visibility' && typeof data.visible === 'boolean') {
         setParentVisible(data.visible);
       }
     };
     window.addEventListener('message', onMessage);
+    // The lazy-loaded viewer may subscribe after the iframe load event.
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'sff-embed-visibility-ready' }, referrerOrigin ?? '*');
+    }
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('message', onMessage);

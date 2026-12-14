@@ -1,9 +1,9 @@
 import {
   FORMD_T1_LIMITS,
   LP_P8_LIMITS,
-  SPINE_MODES,
   getCaseDefinition,
   getCaseSpineLimits,
+  getCaseSpineModes,
 } from './caseRegistry';
 import type {
   BuildSelection,
@@ -11,6 +11,7 @@ import type {
   CompatibilityNotice,
   HardwareCatalogItem,
   PartCategory,
+  SpineModeLimits,
   SpineSlotMode,
 } from './types';
 
@@ -697,9 +698,9 @@ function gpuThicknessMm(item: HardwareCatalogItem): number | undefined {
 
 /** Spine modes (ascending) where `ok(limits)` holds, or [] */
 function spineModesWhere(
-  ok: (l: (typeof SPINE_MODES)[number]) => boolean
+  ok: (limits: SpineModeLimits) => boolean
 ): SpineSlotMode[] {
-  return SPINE_MODES.filter(ok).map((l) => l.mode);
+  return getCaseSpineModes('formd-t1').filter(ok).map((limits) => limits.mode);
 }
 
 function spineSuggestion(modes: SpineSlotMode[], what: string): string {

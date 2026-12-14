@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+import ipaddress
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -27,9 +28,28 @@ def _make_store(settings: StudioSettings) -> BuildStore:
     return SqliteBuildStore(settings.db_path)
 
 
+def _is_trusted_proxy(peer_host: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(peer_host)
+        if ip.is_loopback:
+            return True
+        # Host-side nginx forwarding to a loopback-mapped Docker port arrives from bridge gateway (.1)
+        if ip.version == 4 and ip in ipaddress.ip_network("172.16.0.0/12") and str(ip).endswith(".1"):
+            return True
+    except ValueError:
+        pass
+    return False
+
+
 def _client_ip(request: Request) -> str:
-    # Behind nginx (loopback-only container port), nginx sets X-Real-IP to the real client IP.
-    return request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
+    peer = request.client.host if request.client else "unknown"
+    if _is_trusted_proxy(peer):
+        forwarded = (request.headers.get("x-real-ip") or "").strip()
+        try:
+            return str(ipaddress.ip_address(forwarded))
+        except ValueError:
+            pass
+    return peer
 
 
 async def _read_bounded_body(request: Request, max_bytes: int) -> bytes:
@@ -58,6 +78,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     limiter = limiter or RateLimiter(settings.STUDIO_BUILD_RATE_LIMIT_PER_MIN)
     like_limiter = like_limiter or RateLimiter(settings.STUDIO_LIKE_RATE_LIMIT_PER_MIN)
     list_limiter = list_limiter or RateLimiter(120)
+    view_limiter = RateLimiter(60)
 
     app = FastAPI(title="SFFWiki Build Studio API")
     app.add_middleware(
@@ -98,7 +119,8 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         return CatalogResponse(source=cat.source, cases=cases, parts=parts)
 
     @app.get("/api/studio/asset-by-page", response_model=AssetLookupResponse)
-    def asset_by_page(title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:
+    def asset_by_page(response: Response, title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:
+        response.headers["Cache-Control"] = f"public, max-age={settings.SFFWIKI_CACHE_TTL_SEC}"
         return adapter.lookup_asset_by_page(title)
 
     @app.get("/api/studio/cases/{case_id}/appearance", response_model=CaseAppearanceProfile)
@@ -150,9 +172,10 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         return store.create(payload)
 
     @app.get("/api/studio/builds/{build_id}", response_model=SavedBuildRecord)
-    def get_build(build_id: str, countView: bool = False) -> SavedBuildRecord:
+    def get_build(build_id: str, request: Request, countView: bool = False) -> SavedBuildRecord:
+        should_count = countView and view_limiter.check(_client_ip(request)) is None
         try:
-            rec = store.get(build_id, increment_view=countView)
+            rec = store.get(build_id, increment_view=should_count)
         except InvalidBuildId:
             raise HTTPException(422, "invalid build id")
         if rec is None:

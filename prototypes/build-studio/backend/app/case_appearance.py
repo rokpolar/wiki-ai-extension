@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import re
 import sqlite3
 import threading
@@ -214,7 +215,36 @@ def _build_llm_prompt(case_id: str, wiki_title: str, source_text: str) -> str:
     )
 
 
+def _safe_float(val: Any, default: float, lo: float, hi: float) -> float:
+    if isinstance(val, bool) or val is None:
+        return default
+    try:
+        num = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(num):
+        return default
+    return max(lo, min(hi, num))
+
+
+AppearanceInput = tuple[str, Optional[str], str, str]
+
+
+def _bounded_list(value: Any, limit: int) -> list:
+    return value[:limit] if isinstance(value, list) else []
+
+
+def _material_matches(value: Any) -> list[str]:
+    return [
+        match.strip()[:64]
+        for match in _bounded_list(value, 16)
+        if isinstance(match, str) and match.strip()
+    ]
+
+
 def _parse_llm_json(raw: str, case_id: str, wiki_title: Optional[str]) -> Optional[CaseAppearanceProfile]:
+    if not isinstance(raw, str):
+        return None
     cleaned = raw.strip()
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.DOTALL).strip()
@@ -226,40 +256,50 @@ def _parse_llm_json(raw: str, case_id: str, wiki_title: Optional[str]) -> Option
         return None
 
     finishes: list[CaseFinishSpec] = []
-    for item in data.get("finishes") or []:
+    seen_fids: set[str] = set()
+    for item in _bounded_list(data.get("finishes"), 12):
         if not isinstance(item, dict):
             continue
-        fid = re.sub(r"[^a-z0-9\-]+", "-", str(item.get("id") or "").lower()).strip("-")
-        if not fid:
-            continue
-        preset = KNOWN_FINISH_PRESETS.get(fid, KNOWN_FINISH_PRESETS["obsidian"])
-        finishes.append(
-            CaseFinishSpec(
-                id=fid,
-                label=str(item.get("label") or preset["label"])[:48],
-                swatchHex=_valid_hex(item.get("swatchHex"), preset["swatchHex"]),
-                albedoHex=_valid_hex(item.get("albedoHex"), preset["albedoHex"]),
-                secondaryHex=_valid_hex(item.get("secondaryHex"), preset["secondaryHex"]),
-                railHex=_valid_hex(item.get("railHex"), preset["railHex"]),
-                metalness=max(0.0, min(1.0, float(item.get("metalness", preset["metalness"])))),
-                roughness=max(0.05, min(1.0, float(item.get("roughness", preset["roughness"])))),
-                isTwoTone=bool(item.get("isTwoTone", preset.get("isTwoTone", False))),
+        try:
+            fid = re.sub(r"[^a-z0-9\-]+", "-", str(item.get("id") or "").lower()).strip("-")[:32]
+            if not fid or fid in seen_fids:
+                continue
+            seen_fids.add(fid)
+            preset = KNOWN_FINISH_PRESETS.get(fid, KNOWN_FINISH_PRESETS["obsidian"])
+            finishes.append(
+                CaseFinishSpec(
+                    id=fid,
+                    label=str(item.get("label") or preset["label"])[:48],
+                    swatchHex=_valid_hex(item.get("swatchHex"), preset["swatchHex"]),
+                    albedoHex=_valid_hex(item.get("albedoHex"), preset["albedoHex"]),
+                    secondaryHex=_valid_hex(item.get("secondaryHex"), preset["secondaryHex"]),
+                    railHex=_valid_hex(item.get("railHex"), preset["railHex"]),
+                    metalness=_safe_float(item.get("metalness"), float(preset["metalness"]), 0.0, 1.0),
+                    roughness=_safe_float(item.get("roughness"), float(preset["roughness"]), 0.05, 1.0),
+                    isTwoTone=bool(item.get("isTwoTone", preset.get("isTwoTone", False))),
+                )
             )
-        )
+        except Exception:
+            continue
 
     fixed_parts: list[CaseFixedPartSpec] = []
-    for fp in data.get("fixedParts") or []:
-        if not isinstance(fp, dict) or not fp.get("role"):
+    for fp in _bounded_list(data.get("fixedParts"), 8):
+        if not isinstance(fp, dict):
             continue
-        matches = [str(m) for m in (fp.get("materialMatch") or []) if isinstance(m, str)]
-        fixed_parts.append(
-            CaseFixedPartSpec(
-                role=str(fp["role"])[:40],
-                label=str(fp.get("label") or "")[:64] or None,
-                hex=_valid_hex(fp.get("hex"), "#181b20"),
-                materialMatch=matches,
+        try:
+            role = str(fp.get("role") or "").strip()[:40]
+            if not role:
+                continue
+            fixed_parts.append(
+                CaseFixedPartSpec(
+                    role=role,
+                    label=str(fp.get("label") or "").strip()[:64] or None,
+                    hex=_valid_hex(fp.get("hex"), "#181b20"),
+                    materialMatch=_material_matches(fp.get("materialMatch")),
+                )
             )
-        )
+        except Exception:
+            continue
 
     led_obj: Optional[LedProfileSpec] = None
     raw_led = data.get("defaultLed")
@@ -335,9 +375,13 @@ class CaseAppearanceExtractor:
         if not row:
             return None
         try:
-            return CaseAppearanceProfile.model_validate_json(row[0])
+            profile = CaseAppearanceProfile.model_validate_json(row[0])
         except Exception:
             return None
+        if profile.source == "wiki-llm":
+            for part in profile.fixedParts:
+                part.materialMatch = _material_matches(part.materialMatch)
+        return profile
 
     def _put_cached(self, case_id: str, content_hash: str, profile: CaseAppearanceProfile) -> None:
         now = datetime.now(timezone.utc).isoformat()
@@ -359,14 +403,19 @@ class CaseAppearanceExtractor:
             return None
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self._gemini_model}:generateContent?key={self._gemini_api_key}"
+            f"{self._gemini_model}:generateContent"
         )
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
         }
         try:
-            resp = httpx.post(url, json=payload, timeout=12.0)
+            resp = httpx.post(
+                url,
+                json=payload,
+                headers={"x-goog-api-key": self._gemini_api_key},
+                timeout=12.0,
+            )
             resp.raise_for_status()
             body = resp.json()
             return body["candidates"][0]["content"]["parts"][0]["text"]
@@ -381,6 +430,7 @@ class CaseAppearanceExtractor:
         color_text: str = "",
         description_text: str = "",
         allow_llm: bool = True,
+        on_llm_cache_miss: Optional[Callable[[AppearanceInput], None]] = None,
     ) -> CaseAppearanceProfile:
         """Extract appearance profile with SQLite caching by content hash."""
         source_text = f"colors: {color_text.strip()}\ndesc: {description_text.strip()}".strip()
@@ -399,7 +449,11 @@ class CaseAppearanceExtractor:
 
         # Invoke lightweight LLM only when configured and we have rich natural-language text
         has_llm = self._llm_callable is not None or (self._llm_enabled and bool(self._gemini_api_key))
-        if allow_llm and has_llm and source_text:
+        if has_llm and (color_text.strip() or description_text.strip()):
+            if not allow_llm:
+                if on_llm_cache_miss is not None:
+                    on_llm_cache_miss((case_id, wiki_title, color_text, description_text))
+                return rule_profile
             raw = self._call_llm(_build_llm_prompt(case_id, wiki_title or case_id, source_text))
             if raw:
                 llm_profile = _parse_llm_json(raw, case_id, wiki_title)

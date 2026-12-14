@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stripSandboxLightsAndCameras } from './disposeThree';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -44,10 +45,13 @@ export interface GlbValidationReport {
   checks: GlbValidationCheck[];
   /** Parsed Three.js scene root for temporary mounting preview. Call dispose() when done. */
   sceneRoot: THREE.Group;
-  dispose: () => void;
+  dispose: (protectedTextures?: ReadonlySet<THREE.Texture>) => void;
 }
 
 export const MAX_SANDBOX_GLB_BYTES = 50 * 1024 * 1024; // 50 MB hard browser safety limit
+const MAX_INLINE_IMAGE_BYTES = 16 * 1024 * 1024;
+const INLINE_IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/ktx2', 'image/avif']);
+const INLINE_BUFFER_MIME_TYPES = new Set(['application/octet-stream', 'application/gltf-buffer']);
 const MAX_ACCESSOR_ELEMENTS = 5_000_000;
 
 const GLB_MAGIC_LE = 0x46546c67; // 'glTF'
@@ -189,7 +193,10 @@ export const SANDBOX_CATEGORY_BUDGETS: Record<SandboxAssetCategory, CategoryBudg
   },
 };
 
-export function disposeThreeTree(root: THREE.Object3D): void {
+export function disposeThreeTree(
+  root: THREE.Object3D,
+  protectedTextures?: ReadonlySet<THREE.Texture>
+): void {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
@@ -221,10 +228,12 @@ export function disposeThreeTree(root: THREE.Object3D): void {
     }
   });
 
+  const protectedImages = new Set(protectedTextures && Array.from(protectedTextures, (tex) => tex.image));
   for (const g of geometries) g.dispose();
   for (const t of textures) {
+    if (protectedTextures?.has(t)) continue;
     const img = t.image as { close?: () => void } | undefined;
-    if (img && typeof img.close === 'function') {
+    if (img && !protectedImages.has(img) && typeof img.close === 'function') {
       try {
         img.close();
       } catch {
@@ -268,6 +277,28 @@ function getTextureSizePx(tex: THREE.Texture): number {
   return Math.max(Number(img.width) || 0, Number(img.height) || 0);
 }
 
+function checkInlineDataUri(uri: string, kind: 'buffers' | 'images'): void {
+  const comma = uri.indexOf(',');
+  const header = comma < 0 ? '' : uri.slice(5, comma).toLowerCase();
+  const isImage = kind === 'images';
+  const allowedMimeTypes = isImage ? INLINE_IMAGE_MIME_TYPES : INLINE_BUFFER_MIME_TYPES;
+  if (!header.endsWith(';base64') || !allowedMimeTypes.has(header.slice(0, -7))) {
+    throw new Error('GLB 내장 data URI의 MIME 유형 또는 인코딩이 지원되지 않습니다.');
+  }
+
+  const maxBytes = isImage ? MAX_INLINE_IMAGE_BYTES : MAX_SANDBOX_GLB_BYTES;
+  const encodedLength = uri.length - comma - 1;
+  const padding = uri.endsWith('==') ? 2 : uri.endsWith('=') ? 1 : 0;
+  if (encodedLength > 4 * Math.ceil(maxBytes / 3) ||
+      (encodedLength / 4) * 3 - padding > maxBytes) {
+    throw new Error(`GLB 내장 data URI가 ${fmtBytes(maxBytes)} 용량 상한을 초과합니다.`);
+  }
+  if (!encodedLength || encodedLength % 4 !== 0 ||
+      /[^A-Za-z0-9+/]/.test(uri.slice(comma + 1, uri.length - padding))) {
+    throw new Error('GLB 내장 data URI의 Base64 데이터가 올바르지 않습니다.');
+  }
+}
+
 /**
  * Pre-validates GLB binary chunk 0 JSON before passing to Three.js GLTFLoader:
  * - Blocks external network URIs (images/buffers) so 100% local privacy is guaranteed.
@@ -297,11 +328,12 @@ function precheckGlbJsonChunk(buffer: ArrayBuffer): void {
     for (const entry of arr) {
       if (entry && typeof entry === 'object' && typeof (entry as { uri?: unknown }).uri === 'string') {
         const uri = ((entry as { uri: string }).uri || '').trim();
-        if (uri && !uri.toLowerCase().startsWith('data:')) {
+        if (uri && !/^data:/i.test(uri)) {
           throw new Error(
             '외부 URI를 참조하는 GLB는 보안 및 로컬 검수 정책상 허용되지 않습니다. 모든 버퍼·텍스처를 GLB 내부에 내장해 주세요.'
           );
         }
+        if (uri) checkInlineDataUri(uri, listKey);
       }
     }
   }
@@ -371,8 +403,7 @@ export async function validateGlbBuffer(
 
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((url) => {
-    const low = url.trim().toLowerCase();
-    if (low.startsWith('data:') || low.startsWith('blob:')) {
+    if (/^\s*(?:data|blob):/i.test(url)) {
       return url;
     }
     throw new Error(`외부 리소스 요청이 차단되었습니다: ${url}`);
@@ -406,15 +437,7 @@ export async function validateGlbBuffer(
   }
 
   // Strip embedded lights/cameras so contributor GLBs never alter studio or path-tracer lighting
-  const strippedLightsOrCameras: THREE.Object3D[] = [];
-  sceneRoot.traverse((obj) => {
-    if ((obj as THREE.Light).isLight || (obj as THREE.Camera).isCamera) {
-      strippedLightsOrCameras.push(obj);
-    }
-  });
-  for (const obj of strippedLightsOrCameras) {
-    obj.parent?.remove(obj);
-  }
+  const strippedLightsOrCameras = stripSandboxLightsAndCameras(sceneRoot);
 
   sceneRoot.updateMatrixWorld(true);
 
@@ -544,12 +567,12 @@ export async function validateGlbBuffer(
     maxTexturePx = Math.max(maxTexturePx, getTextureSizePx(t));
   }
 
-  if (strippedLightsOrCameras.length > 0) {
+  if (strippedLightsOrCameras > 0) {
     checks.push({
       id: 'lights-cameras',
       label: '내장 조명/카메라 제거',
       severity: 'warn',
-      detail: `GLB 내부 조명·카메라 ${strippedLightsOrCameras.length}개를 프리뷰에서 자동 제외했습니다 (Export 시 조명·카메라 제외 권장).`,
+      detail: `GLB 내부 조명·카메라 ${strippedLightsOrCameras}개를 프리뷰에서 자동 제외했습니다 (Export 시 조명·카메라 제외 권장).`,
     });
   }
 
@@ -826,7 +849,7 @@ export async function validateGlbBuffer(
     },
     checks,
     sceneRoot,
-    dispose: () => disposeThreeTree(sceneRoot),
+    dispose: (protectedTextures) => disposeThreeTree(sceneRoot, protectedTextures),
   };
 }
 

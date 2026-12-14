@@ -4,12 +4,21 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { assetUrl } from './assetUrl';
-import { disposeMaterialTextures, disposeObject3D } from './disposeThree';
+import { disposeObject3D } from './disposeThree';
+import {
+  applyCaseFinish,
+  disposeCaseModel,
+  isNearBlack,
+  prepareCaseMaterials,
+  reclassifyCaseMaterials,
+  type CaseMaterials,
+} from './caseMaterials';
 import {
   createAnodizedAluminumGrain,
   createPerforatedMeshTextures,
   type AluminumGrainSet,
   type PerforatedMeshTextureSet,
+  type PerforatedVariant,
 } from './pbrTextures';
 import { STUDIO_PRESETS } from './presets';
 import { buildStudioEnvMap, createContactShadowTexture } from './studioEnvironment';
@@ -32,15 +41,7 @@ export interface EmbedEngineCallbacks {
   onAutoRotateChange?: (enabled: boolean) => void;
 }
 
-type CaseMatRole = 'alu' | 'carbon' | 'rail' | 'frost' | 'glass' | 'fixed' | 'other';
-
-interface CaseMatEntry {
-  material: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
-  role: CaseMatRole;
-  perf: boolean;
-}
-
-function isNearBlack(color: THREE.Color): boolean {
+function isNearBlackAlbedo(color: THREE.Color): boolean {
   return color.r < 0.008 && color.g < 0.009 && color.b < 0.011;
 }
 
@@ -60,7 +61,7 @@ export class EmbedEngine {
   private readonly ktx2Loader: KTX2Loader;
   private readonly gltfLoader: GLTFLoader;
   private readonly aluGrain: AluminumGrainSet;
-  private readonly perfTex: PerforatedMeshTextureSet;
+  private readonly perfTextures = new Map<PerforatedVariant, PerforatedMeshTextureSet>();
   private readonly sharedTextures = new Set<THREE.Texture>();
   private readonly contactShadow: THREE.Mesh;
   private readonly rootGroup: THREE.Group;
@@ -71,7 +72,7 @@ export class EmbedEngine {
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
-  private caseMaterials: CaseMatEntry[] = [];
+  private caseMaterials: CaseMaterials | null = null;
   private defaultCameraPos = new THREE.Vector3(0.42, 0.28, 0.48);
   private defaultTarget = new THREE.Vector3(0, 0.14, 0);
 
@@ -173,12 +174,8 @@ export class EmbedEngine {
 
     const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8);
     this.aluGrain = createAnodizedAluminumGrain(maxAniso);
-    this.perfTex = createPerforatedMeshTextures('fine-hex', maxAniso);
     this.sharedTextures.add(this.aluGrain.roughnessMap);
     this.sharedTextures.add(this.aluGrain.bumpMap);
-    this.sharedTextures.add(this.perfTex.alphaMap);
-    this.sharedTextures.add(this.perfTex.normalMap);
-    this.sharedTextures.add(this.perfTex.roughnessMap);
 
     this.ktx2Loader = new KTX2Loader();
     this.ktx2Loader.setTranscoderPath(assetUrl('/basis/'));
@@ -284,11 +281,17 @@ export class EmbedEngine {
     }
 
     if (spec.kind === 'case') {
-      this.prepareCaseMaterials(containerGroup, spec.id, spec.fixedParts ?? []);
+      const nodes = mainScene.children
+        .filter((object) => !object.name.startsWith('socket_'))
+        .map((object) => ({ object, partGroup: Number(object.userData?.part ?? 0) }));
+      this.caseMaterials = prepareCaseMaterials(
+        nodes, spec.id, (variant) => this.getPerfTextures(variant), this.sharedTextures
+      );
+      reclassifyCaseMaterials(this.caseMaterials.entries, spec.fixedParts ?? [], this.aluGrain);
       const initialFinish =
         spec.finishes?.find((f) => f.id === spec.initialFinishId) ?? spec.finishes?.[0] ?? null;
       if (initialFinish) {
-        this.applyCaseFinish(initialFinish);
+        applyCaseFinish(this.caseMaterials.entries, initialFinish);
       }
     } else {
       this.preparePartMaterials(containerGroup);
@@ -340,23 +343,7 @@ export class EmbedEngine {
   }
 
   public applyCaseFinish(finish: CaseFinishSpec): void {
-    for (const entry of this.caseMaterials) {
-      if (entry.role === 'fixed' || entry.role === 'glass') continue;
-      if (entry.role === 'alu' || entry.role === 'frost') {
-        entry.material.color.set(finish.albedoHex);
-        entry.material.metalness = finish.metalness;
-        entry.material.roughness = finish.roughness;
-      } else if (entry.role === 'carbon') {
-        entry.material.color.set(finish.secondaryHex);
-        entry.material.metalness = entry.perf
-          ? Math.min(finish.metalness, 0.7)
-          : finish.metalness;
-        entry.material.roughness = finish.roughness;
-      } else if (entry.role === 'rail') {
-        entry.material.color.set(finish.railHex);
-      }
-      entry.material.needsUpdate = true;
-    }
+    applyCaseFinish(this.caseMaterials?.entries ?? [], finish);
     if (!this.paused) {
       this.renderer.render(this.scene, this.camera);
     }
@@ -378,127 +365,17 @@ export class EmbedEngine {
     });
   }
 
-  private prepareCaseMaterials(
-    root: THREE.Object3D,
-    caseId: string,
-    fixedParts: CaseFixedPartSpec[]
-  ): void {
-    this.caseMaterials = [];
-    const isT1 = caseId === 'formd-t1';
-    const matchFixedPart = (matName: string) => {
-      if (matName.startsWith('SFF_Case_Fixed_')) {
-        return { hex: null as string | null };
-      }
-      for (const fp of fixedParts) {
-        if (fp.materialMatch?.some((m) => matName === m || matName.startsWith(m))) {
-          return { hex: fp.hex };
-        }
-      }
-      return null;
-    };
-
-    const replacedOriginals = new Map<THREE.Material, boolean>();
-    root.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return;
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      const nextMats = mats.map((src) => {
-        if (!(src instanceof THREE.Material)) return src;
-        const name = src.name || '';
-        const lower = name.toLowerCase();
-        const isPerf =
-          name.startsWith('T1 Perf') ||
-          name === 'SFF_Perf_Mesh' ||
-          name.startsWith('SFF_Case_Fixed_Mesh');
-        const fixedMatch = matchFixedPart(name);
-        const role: CaseMatRole =
-          lower.includes('glass') || name === 'SFF_Glass_Smoke'
-            ? 'glass'
-            : fixedMatch
-              ? 'fixed'
-              : name === 'SFF_Case_Primary'
-                ? 'alu'
-                : name === 'SFF_Case_Secondary'
-                  ? 'carbon'
-                  : isPerf
-                    ? name.includes('Top')
-                      ? 'frost'
-                      : 'carbon'
-                    : name.includes('6061')
-                      ? 'alu'
-                      : name.includes('Satin graphite')
-                        ? 'rail'
-                        : name.startsWith('Frost')
-                          ? 'frost'
-                          : isT1 && name === 'Carbon'
-                            ? 'carbon'
-                            : 'other';
-
-        if (role === 'glass') {
-          const glass = new THREE.MeshPhysicalMaterial({
-            name,
-            color: new THREE.Color('#8da2b3'),
-            metalness: 0,
-            roughness: 0.05,
-            ior: 1.5,
-            transparent: true,
-            opacity: 0.16,
-            envMapIntensity: 1.3,
-            depthWrite: false,
-          });
-          this.caseMaterials.push({ material: glass, role, perf: false });
-          if (!replacedOriginals.has(src)) replacedOriginals.set(src, true);
-          return glass;
-        }
-
-        const std =
-          src instanceof THREE.MeshStandardMaterial
-            ? src.clone()
-            : new THREE.MeshStandardMaterial({ name, color: '#2a2f38', roughness: 0.35 });
-        // Cloned material shares source textures; non-standard replacement discards source textures
-        replacedOriginals.set(src, !(src instanceof THREE.MeshStandardMaterial));
-        std.fog = false;
-        std.envMapIntensity = 1.18;
-
-        if (isPerf) {
-          std.alphaMap = this.perfTex.alphaMap;
-          std.normalMap = this.perfTex.normalMap;
-          std.normalScale = new THREE.Vector2(0.55, 0.55);
-          std.alphaTest = 0.45;
-          std.side = THREE.DoubleSide;
-        } else if (role === 'alu' || role === 'frost' || role === 'carbon') {
-          if (!std.roughnessMap && !std.bumpMap) {
-            std.roughnessMap = this.aluGrain.roughnessMap;
-            std.bumpMap = this.aluGrain.bumpMap;
-            std.bumpScale = 0.00024;
-          }
-        }
-
-        if (role === 'fixed') {
-          if (fixedMatch?.hex) {
-            std.color.set(fixedMatch.hex);
-          } else if (isNearBlack(std.color)) {
-            std.color.set('#181b20');
-          }
-          std.metalness = Math.min(std.metalness || 0.65, 0.72);
-          std.roughness = THREE.MathUtils.clamp(std.roughness || 0.36, 0.28, 0.48);
-        } else if (!std.map && isNearBlack(std.color)) {
-          std.color.set('#16181d');
-        }
-
-        this.caseMaterials.push({ material: std, role, perf: isPerf });
-        return std;
-      });
-      obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
-    });
-    for (const [origMat, disposeTex] of replacedOriginals) {
-      if (disposeTex) {
-        disposeMaterialTextures(origMat, this.sharedTextures);
-      }
-      origMat.dispose();
+  private getPerfTextures(variant: PerforatedVariant): PerforatedMeshTextureSet {
+    let set = this.perfTextures.get(variant);
+    if (!set) {
+      const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8);
+      set = createPerforatedMeshTextures(variant, maxAniso);
+      this.perfTextures.set(variant, set);
+      this.sharedTextures.add(set.alphaMap);
+      this.sharedTextures.add(set.normalMap);
+      this.sharedTextures.add(set.roughnessMap);
     }
+    return set;
   }
 
   private preparePartMaterials(root: THREE.Object3D): void {
@@ -515,7 +392,7 @@ export class EmbedEngine {
 
         const matName = m.name || '';
         const emissiveLit = !isNearBlack(m.emissive) && m.emissiveIntensity > 0;
-        if (!emissiveLit && !m.map && isNearBlack(m.color)) {
+        if (!emissiveLit && !m.map && isNearBlackAlbedo(m.color)) {
           m.color.set('#16181d');
         }
         if (
@@ -536,12 +413,9 @@ export class EmbedEngine {
   }
 
   private clearCurrentModel(): void {
-    this.caseMaterials = [];
-    while (this.rootGroup.children.length > 0) {
-      const child = this.rootGroup.children[0];
-      this.rootGroup.remove(child);
-      disposeObject3D(child, this.sharedTextures);
-    }
+    disposeCaseModel(this.rootGroup, this.caseMaterials, this.sharedTextures);
+    this.rootGroup.clear();
+    this.caseMaterials = null;
   }
 
   private handleResize(): void {
@@ -586,9 +460,8 @@ export class EmbedEngine {
     this.ktx2Loader.dispose();
     this.aluGrain.roughnessMap.dispose();
     this.aluGrain.bumpMap.dispose();
-    this.perfTex.alphaMap.dispose();
-    this.perfTex.normalMap.dispose();
-    this.perfTex.roughnessMap.dispose();
+    for (const set of this.perfTextures.values()) set.dispose();
+    this.perfTextures.clear();
     this.sharedTextures.clear();
     this.contactShadow.geometry.dispose();
     (this.contactShadow.material as THREE.MeshBasicMaterial).map?.dispose();

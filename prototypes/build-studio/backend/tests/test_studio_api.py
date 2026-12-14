@@ -790,3 +790,22 @@ def test_live_wiki_case_and_part_merge_by_wikititle(tmp_path):
     assert t1.appearanceSource == "wiki-rules"
     assert set(f.id for f in t1.finishes) == {"obsidian", "silver", "titanium", "two-tone"}
     assert any(fp.role == "side_mesh" for fp in t1.fixedParts)
+
+
+def test_asset_by_page_reports_file_size_and_part_studio_url(client):
+    res_case = client.get("/api/studio/asset-by-page", params={"title": "FormD T1 V2.1"})
+    assert res_case.status_code == 200
+    body_case = res_case.json()
+    assert body_case["found"] is True
+    assert body_case["kind"] == "case"
+    assert isinstance(body_case["fileSizeBytes"], int) and body_case["fileSizeBytes"] > 100_000
+    assert body_case["embedUrl"] == "/build-studio/?embed=case&case=formd-t1"
+    assert body_case["studioUrl"] == "/build-studio/?case=formd-t1"
+
+    res_part = client.get("/api/studio/asset-by-page", params={"title": "NVIDIA GeForce RTX 5090 Founders Edition"})
+    assert res_part.status_code == 200
+    body_part = res_part.json()
+    assert body_part["found"] is True
+    assert body_part["kind"] == "part"
+    assert isinstance(body_part["fileSizeBytes"], int) and body_part["fileSizeBytes"] > 100_000
+    assert body_part["studioUrl"] == f"/build-studio/?part={body_part['id']}"

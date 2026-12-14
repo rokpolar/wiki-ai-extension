@@ -136,6 +136,8 @@ class AssetLookupResponse(BaseModel):
     wikiUrl: Optional[str] = None
     glbUrl: Optional[str] = None
     radiatorGlbUrl: Optional[str] = None
+    fileSizeBytes: Optional[int] = None
+    previewUrl: Optional[str] = None
     dimensionsMm: Optional[list[float]] = None
     finishes: list[CaseFinishSpec] = Field(default_factory=list)
     fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)

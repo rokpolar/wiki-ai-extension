@@ -10,6 +10,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
+from pathlib import Path
 import re
 import threading
 import time
@@ -538,6 +539,58 @@ class SffwikiAdapter:
         self._refresh_lock = threading.Lock()
         self._cache: Optional[tuple[float, CatalogResponse]] = None
         self._last_good_live: Optional[CatalogResponse] = None
+        self._asset_meta_cache: dict[str, tuple[Optional[int], Optional[str]]] = {}
+
+    def _asset_root_dirs(self) -> list[Path]:
+        roots: list[Path] = []
+        if self._settings.STUDIO_STATIC_DIR:
+            p = Path(self._settings.STUDIO_STATIC_DIR)
+            if p.is_dir():
+                roots.append(p)
+        # Dev fallback: prototypes/build-studio/public relative to backend/app/sffwiki_adapter.py
+        dev_public = Path(__file__).resolve().parents[2] / "public"
+        if dev_public.is_dir() and dev_public not in roots:
+            roots.append(dev_public)
+        return roots
+
+    def _resolve_asset_meta(
+        self, glb_url: Optional[str], radiator_glb_url: Optional[str] = None
+    ) -> tuple[Optional[int], Optional[str]]:
+        cache_key = f"{glb_url or ''}|{radiator_glb_url or ''}"
+        cached = self._asset_meta_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        roots = self._asset_root_dirs()
+        total_bytes = 0
+        found_any = False
+        preview_url: Optional[str] = None
+
+        for rel in (glb_url, radiator_glb_url):
+            if not rel or not rel.startswith("/"):
+                continue
+            clean_rel = rel.lstrip("/")
+            if ".." in Path(clean_rel).parts:
+                continue
+            for root in roots:
+                candidate = (root / clean_rel).resolve()
+                try:
+                    candidate.relative_to(root.resolve())
+                except ValueError:
+                    continue
+                if candidate.is_file():
+                    total_bytes += candidate.stat().st_size
+                    found_any = True
+                    if preview_url is None and rel == glb_url:
+                        stem = candidate.stem
+                        prev_rel = f"previews/{stem}.webp"
+                        if (root / prev_rel).is_file():
+                            preview_url = f"/{prev_rel}"
+                    break
+
+        result = (total_bytes if found_any else None, preview_url)
+        self._asset_meta_cache[cache_key] = result
+        return result
 
     @staticmethod
     def _default_get(url: str) -> Any:
@@ -604,6 +657,7 @@ class SffwikiAdapter:
             candidates = [c.id, c.name, c.wikiTitle or "", *c.wikiAliases]
             if any(_norm(cand) == needle for cand in candidates if cand):
                 page_title = c.wikiTitle or c.name
+                file_size, preview_url = self._resolve_asset_meta(c.glbUrl)
                 return AssetLookupResponse(
                     found=True,
                     kind="case",
@@ -614,6 +668,8 @@ class SffwikiAdapter:
                     wikiTitle=page_title,
                     wikiUrl=c.wikiUrl,
                     glbUrl=c.glbUrl,
+                    fileSizeBytes=file_size,
+                    previewUrl=preview_url,
                     dimensionsMm=c.dimensionsMm,
                     finishes=c.finishes,
                     fixedParts=c.fixedParts,
@@ -633,6 +689,7 @@ class SffwikiAdapter:
                         p.specs.widthMm or 0.0,
                         p.specs.heightMm or 0.0,
                     ]
+                file_size, preview_url = self._resolve_asset_meta(p.glbUrl, p.radiatorGlbUrl)
                 return AssetLookupResponse(
                     found=True,
                     kind="part",
@@ -644,9 +701,11 @@ class SffwikiAdapter:
                     wikiUrl=p.wikiUrl,
                     glbUrl=p.glbUrl,
                     radiatorGlbUrl=p.radiatorGlbUrl,
+                    fileSizeBytes=file_size,
+                    previewUrl=preview_url,
                     dimensionsMm=dims,
                     embedUrl=f"/build-studio/?embed=part&title={quote(page_title)}",
-                    studioUrl="/build-studio/",
+                    studioUrl=f"/build-studio/?part={quote(p.id)}",
                 )
         return AssetLookupResponse(found=False)
 

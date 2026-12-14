@@ -1,0 +1,286 @@
+/**
+ * SFFWiki Smart 3D Turntable Auto-Embed Loader
+ *
+ * Usage in MediaWiki:Common.js:
+ *   mw.loader.load('/build-studio/embed-loader.js');
+ *
+ * - Runs only on main-namespace article view pages (wgNamespaceNumber === 0).
+ * - Queries /build-studio/api/studio/asset-by-page?title=<wgTitle> once.
+ * - Zero DOM changes when the article has no registered 3D GLB asset.
+ * - Uses IntersectionObserver lazy mount + offscreen GPU pause postMessage.
+ * - Applies Save-Data and mobile >2.5MB click-to-load guard.
+ */
+(function () {
+  'use strict';
+
+  if (window.__sffStudioEmbedLoaded) return;
+  window.__sffStudioEmbedLoaded = true;
+
+  var STUDIO_BASE = '/build-studio';
+  var MOBILE_SIZE_GUARD_BYTES = 2.5 * 1024 * 1024;
+
+  function getArticleContext() {
+    if (window.mw && window.mw.config && typeof window.mw.config.get === 'function') {
+      var ns = window.mw.config.get('wgNamespaceNumber');
+      var action = window.mw.config.get('wgAction');
+      var title = window.mw.config.get('wgTitle');
+      if (ns !== 0 || action !== 'view' || !title) return null;
+      return { title: String(title) };
+    }
+    var explicit = document.querySelector('[data-sff-3d-title]');
+    if (explicit) {
+      var t = explicit.getAttribute('data-sff-3d-title');
+      if (t) return { title: t.trim() };
+    }
+    return null;
+  }
+
+  function detectTheme() {
+    var root = document.documentElement;
+    if (
+      root.classList.contains('skin-theme-clientpref-night') ||
+      root.classList.contains('theme-dark') ||
+      root.getAttribute('data-theme') === 'dark'
+    ) {
+      return 'dark';
+    }
+    if (
+      root.classList.contains('skin-theme-clientpref-day') ||
+      root.classList.contains('theme-light') ||
+      root.getAttribute('data-theme') === 'light'
+    ) {
+      return 'light';
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+    return 'light';
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return '';
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function shouldClickGuard(fileSizeBytes) {
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && conn.saveData) return 'save-data';
+    var isMobile =
+      (window.matchMedia &&
+        (window.matchMedia('(max-width: 768px)').matches ||
+          window.matchMedia('(pointer: coarse)').matches)) ||
+      window.innerWidth <= 768;
+    if (isMobile && fileSizeBytes && fileSizeBytes > MOBILE_SIZE_GUARD_BYTES) {
+      return 'mobile-large';
+    }
+    return null;
+  }
+
+  function findMountTarget() {
+    var explicit = document.querySelector('[data-sff-3d-embed]');
+    if (explicit) return { mode: 'replace', el: explicit };
+
+    var parserOut = document.querySelector('#mw-content-text .mw-parser-output');
+    if (!parserOut) return null;
+
+    var infobox = parserOut.querySelector('.infobox, table.infobox, .portable-infobox');
+    if (infobox && infobox.parentNode) {
+      return { mode: 'after', el: infobox };
+    }
+
+    var firstHeading = parserOut.querySelector('h2, .mw-heading2');
+    if (firstHeading && firstHeading.parentNode) {
+      return { mode: 'before', el: firstHeading };
+    }
+
+    return { mode: 'prepend', el: parserOut };
+  }
+
+  function buildEmbedUrl(asset, theme, autoload) {
+    var base = asset.embedUrl || STUDIO_BASE + '/?embed=part&title=' + encodeURIComponent(asset.wikiTitle || asset.name || '');
+    var sep = base.indexOf('?') >= 0 ? '&' : '?';
+    return base + sep + 'theme=' + encodeURIComponent(theme) + (autoload ? '&autoload=1' : '');
+  }
+
+  function mountWidget(asset) {
+    var target = findMountTarget();
+    if (!target) return;
+
+    var theme = detectTheme();
+    var isDark = theme === 'dark';
+    var isMobile = window.innerWidth <= 640;
+    var heightPx = isMobile ? 300 : 360;
+
+    var wrapper = document.createElement('section');
+    wrapper.className = 'sffwiki-3d-embed-card';
+    wrapper.setAttribute('aria-label', (asset.wikiTitle || asset.name || '3D 모델') + ' 3D 뷰어');
+    wrapper.style.cssText = [
+      'position:relative',
+      'width:100%',
+      'max-width:720px',
+      'height:' + heightPx + 'px',
+      'margin:14px 0 18px 0',
+      'border-radius:12px',
+      'overflow:hidden',
+      'border:1px solid ' + (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)'),
+      'background:' + (isDark ? '#0f131a' : '#eef1f6'),
+      'box-sizing:border-box',
+    ].join(';');
+
+    if (target.mode === 'replace') {
+      target.el.innerHTML = '';
+      target.el.appendChild(wrapper);
+    } else if (target.mode === 'after') {
+      target.el.parentNode.insertBefore(wrapper, target.el.nextSibling);
+    } else if (target.mode === 'before') {
+      target.el.parentNode.insertBefore(wrapper, target.el);
+    } else {
+      target.el.insertBefore(wrapper, target.el.firstChild);
+    }
+
+    var iframe = null;
+    var guardReason = shouldClickGuard(asset.fileSizeBytes);
+
+    function createIframe(autoload) {
+      if (iframe) return;
+      wrapper.innerHTML = '';
+      iframe = document.createElement('iframe');
+      iframe.src = buildEmbedUrl(asset, theme, autoload);
+      iframe.title = (asset.wikiTitle || asset.name || 'SFFWiki') + ' 3D 턴테이블';
+      iframe.loading = 'lazy';
+      iframe.allow = 'fullscreen';
+      iframe.style.cssText = 'width:100%;height:100%;border:0;display:block;';
+      wrapper.appendChild(iframe);
+    }
+
+    function renderPlaceholder(isGuarded) {
+      var sizeText = formatBytes(asset.fileSizeBytes);
+      var box = document.createElement('div');
+      box.style.cssText = [
+        'position:absolute',
+        'inset:0',
+        'display:flex',
+        'flex-direction:column',
+        'align-items:center',
+        'justify-content:center',
+        'gap:10px',
+        'padding:16px',
+        'text-align:center',
+        'color:' + (isDark ? '#e8edf5' : '#141923'),
+        'font-family:-apple-system,BlinkMacSystemFont,Pretendard,Segoe UI,Roboto,sans-serif',
+      ].join(';');
+      if (asset.previewUrl) {
+        box.style.background =
+          'linear-gradient(rgba(15,19,26,0.45), rgba(15,19,26,0.62)), url("' +
+          STUDIO_BASE +
+          asset.previewUrl +
+          '") center/contain no-repeat';
+        box.style.color = '#ffffff';
+      }
+
+      var titleEl = document.createElement('div');
+      titleEl.textContent = (asset.wikiTitle || asset.name || '3D 모델') + ' · 360° 3D 뷰어';
+      titleEl.style.cssText = 'font-size:14px;font-weight:650;';
+      box.appendChild(titleEl);
+
+      if (isGuarded) {
+        var note = document.createElement('div');
+        note.textContent =
+          guardReason === 'save-data'
+            ? '데이터 절약 모드가 활성화되어 있습니다.'
+            : '모바일 데이터 보호를 위해 클릭 시 3D 모델을 불러옵니다.';
+        note.style.cssText = 'font-size:12px;opacity:0.78;';
+        box.appendChild(note);
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '3D 보기' + (sizeText ? ' · ' + sizeText : '');
+        btn.style.cssText = [
+          'padding:9px 18px',
+          'border-radius:999px',
+          'border:none',
+          'background:#2563eb',
+          'color:#ffffff',
+          'font-size:13px',
+          'font-weight:650',
+          'cursor:pointer',
+          'box-shadow:0 6px 18px rgba(37,99,235,0.35)',
+        ].join(';');
+        btn.addEventListener('click', function () {
+          createIframe(true);
+        });
+        box.appendChild(btn);
+      } else {
+        var hint = document.createElement('div');
+        hint.textContent = '3D 뷰어 준비 중...';
+        hint.style.cssText = 'font-size:12px;opacity:0.72;';
+        box.appendChild(hint);
+      }
+
+      wrapper.appendChild(box);
+    }
+
+    renderPlaceholder(Boolean(guardReason));
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      // Lazy-mount when approaching viewport (if not click-guarded)
+      if (!guardReason) {
+        var mountObs = new IntersectionObserver(
+          function (entries) {
+            if (entries[0] && entries[0].isIntersecting) {
+              mountObs.disconnect();
+              createIframe(false);
+            }
+          },
+          { rootMargin: '200px 0px' }
+        );
+        mountObs.observe(wrapper);
+      }
+
+      // Pause/resume iframe WebGL render loop on scroll out/in (0% GPU offscreen)
+      var visObs = new IntersectionObserver(
+        function (entries) {
+          if (!iframe || !iframe.contentWindow || !entries[0]) return;
+          iframe.contentWindow.postMessage(
+            { type: 'sff-embed-visibility', visible: Boolean(entries[0].isIntersecting) },
+            window.location.origin
+          );
+        },
+        { threshold: 0.02 }
+      );
+      visObs.observe(wrapper);
+    } else if (!guardReason) {
+      createIframe(false);
+    }
+  }
+
+  function boot() {
+    var ctx = getArticleContext();
+    if (!ctx) return;
+
+    var url =
+      STUDIO_BASE +
+      '/api/studio/asset-by-page?title=' +
+      encodeURIComponent(ctx.title);
+
+    fetch(url, { credentials: 'omit' })
+      .then(function (res) {
+        return res.ok ? res.json() : null;
+      })
+      .then(function (data) {
+        if (data && data.found && data.glbUrl) {
+          mountWidget(data);
+        }
+      })
+      .catch(function () {
+        // Silent fail: never disrupt wiki article reading
+      });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot, { once: true });
+  } else {
+    boot();
+  }
+})();

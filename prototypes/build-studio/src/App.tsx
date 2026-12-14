@@ -211,8 +211,13 @@ function parseInitialStateFromUrl(): {
   };
 
   const coolerParam = params.get('cooler')?.trim() || null;
+  const partParam = params.get('part')?.trim() || null;
+  const matchedPart = partParam
+    ? HARDWARE_CATALOG.find((p) => p.id === partParam)
+    : undefined;
   const selection: BuildSelection = {
     ...caseDef.defaultSelection,
+    ...(matchedPart ? { [matchedPart.category]: matchedPart.id } : {}),
     ...(coolerParam ? { cooler: coolerParam } : {}),
   };
 

@@ -254,14 +254,15 @@ flowchart LR
 
 다수 위키 기여자가 새 케이스·부품 3D 모델을 지속적으로 올릴 수 있도록 아래 3단계로 확장합니다. 상세 재질·좌표 규약은 [sffwiki-3d-asset-spec.md](file:///Users/rokpolar/wiki-ai-extension/docs/sffwiki-3d-asset-spec.md)를 기준으로 합니다.
 
-- **Step 1 — 표준화 · 케이스 고유 디테일 · 위키 기반 외관 추출 (진행 중)**:
+- **Step 1 — 표준화 · 케이스 고유 디테일 · 위키 기반 외관 추출 ✅ 완료**:
   - **재질 정규화 & 고정 파츠 규칙**: `SFF_Case_Primary` / `SFF_Case_Secondary` / `SFF_Case_Fixed_*` (예: FormD T1 측면 블랙 메쉬 전 색상 고정) / `SFF_LED_Fixed_*` / `SFF_LED_ARGB` 규칙과 `StudioEngine` Material Normalizer(순수 검정 클램프, 공통 알루미늄 그레인, LED 계층 분리) 적용
   - **케이스별 공식 출시 색상 (`finishes[]`)**: 전역 5색 팔레트를 폐기하고 케이스별 실제 출시 색상만 선택 가능하도록 전환 (커스텀 도색은 향후 확장으로 분리)
   - **위키 문서 기반 외관 자동 추출 (`case_appearance.py`)**: SFFWiki 케이스 문서/필터 데이터에서 1차 규칙 파싱 + 2차 경량 LLM 1회 분석(SQLite 캐싱)으로 출시 색상·고정 파츠·기본 LED 프로필을 자동 추출
   - **`wikiTitle` 양방향 매핑 레지스트리**: 실물 GLB 에셋과 라이브 SFFWiki DB 문서를 `wikiTitle`로 1:1 매핑해 중복 통합 및 `GET /api/studio/asset-by-page` API 기반 마련
-- **Step 2 — 위키 문서 스마트 자동 3D 턴테이블 임베드 (예정)**:
-  - 경량 단일 부품 3D 뷰어(`?embed=part&title=<문서명>`) + MediaWiki 자동 임베드 스크립트
-  - Cloudflare R2 Zero-Egress 활용 + `IntersectionObserver` 뷰포트 지연 로드 + 정적 WebP 프리뷰 + `saveData`/모바일 2.5MB 초과 클릭 가드 적용
+- **Step 2 — 위키 문서 스마트 자동 3D 턴테이블 임베드 ✅ 완료**:
+  - 경량 단일 부품/케이스 3D 턴테이블 뷰어(`EmbedEngine.ts` · `EmbedViewer.tsx`, `?embed=part&title=<문서명>` / `?embed=case&case=<id>`) + 코드 스플리팅(`main.tsx`)으로 임베드 시 풀 스튜디오 번들 미로드
+  - MediaWiki 자동 임베드 로더(`public/embed-loader.js` → `/build-studio/embed-loader.js`) + `GET /api/studio/asset-by-page` 파일 용량(`fileSizeBytes`)·프리뷰(`previewUrl`)·스튜디오 딥링크(`?part=<id>`) 연동
+  - Cloudflare R2 Zero-Egress + `IntersectionObserver` 뷰포트 지연 로드·이탈 시 `postMessage` GPU 0% 정지 + 정적 WebP 프리뷰 폴백 + `saveData`/모바일 2.5MB 초과 클릭 가드 적용
 - **Step 3 — 커뮤니티 웹 직접 업로드 + 최소 검수 1클릭 승인 큐 (예정)**:
   - 브라우저 사전 검수(`glbValidator.ts`) 통과 파일 직접 업로드 → 서버 자동 Meshopt 압축·프리뷰 생성·R2 `pending/` 적재 → 관리자 1클릭 승인으로 R2 `releases/` 승격 및 위키·스튜디오 즉시 반영
 

@@ -126,6 +126,26 @@ export interface BuildLikeResponse {
   alreadyLiked?: boolean;
 }
 
+export interface AssetLookupResponse {
+  found: boolean;
+  kind?: 'case' | 'part' | null;
+  id?: string | null;
+  name?: string | null;
+  brand?: string | null;
+  category?: string | null;
+  wikiTitle?: string | null;
+  wikiUrl?: string | null;
+  glbUrl?: string | null;
+  radiatorGlbUrl?: string | null;
+  fileSizeBytes?: number | null;
+  previewUrl?: string | null;
+  dimensionsMm?: number[] | null;
+  finishes?: CaseFinishSpec[];
+  fixedParts?: CaseFixedPartSpec[];
+  embedUrl?: string | null;
+  studioUrl?: string | null;
+}
+
 const REQUEST_TIMEOUT_MS = 6000;
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -223,4 +243,12 @@ export async function likeBuild(buildId: string): Promise<BuildLikeResponse> {
     `/api/studio/builds/${encodeURIComponent(buildId)}/like`,
     { method: 'POST' }
   );
+}
+
+export async function lookupAssetByPage(
+  title: string,
+  signal?: AbortSignal
+): Promise<AssetLookupResponse> {
+  const qs = new URLSearchParams({ title }).toString();
+  return await fetchJson<AssetLookupResponse>(`/api/studio/asset-by-page?${qs}`, { signal });
 }

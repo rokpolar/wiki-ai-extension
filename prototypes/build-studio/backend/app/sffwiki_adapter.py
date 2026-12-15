@@ -114,6 +114,7 @@ class SffwikiAdapter:
                 if match.wikiTitle and key != _norm(match.wikiTitle) and sub.wikiTitle not in match.wikiAliases:
                     match.wikiAliases.append(sub.wikiTitle)
                 match.glbUrl = sub.publishedGlbUrl
+                match.previewUrl = sub.publishedPreviewUrl
                 match.wikiTitle = match.wikiTitle or sub.wikiTitle
                 match.wikiUrl = match.wikiUrl or sub.wikiUrl
                 if isinstance(match, HardwarePartSpec):
@@ -128,7 +129,7 @@ class SffwikiAdapter:
                     id=part_id, category=category, socketId=SOCKETS[category],
                     name=sub.wikiTitle, brand=sub.wikiTitle.split()[0], subtitle="SFFWiki Community",
                     source="community", modelTier="glb", glbUrl=sub.publishedGlbUrl,
-                    wikiTitle=sub.wikiTitle, wikiUrl=sub.wikiUrl,
+                    wikiTitle=sub.wikiTitle, wikiUrl=sub.wikiUrl, previewUrl=sub.publishedPreviewUrl,
                     specs={"coolerStyle": "aio"} if sub.category == "aio" else {},
                 ))
         return catalog
@@ -159,7 +160,12 @@ class SffwikiAdapter:
         preview_url: Optional[str] = None
 
         for rel in (glb_url, radiator_glb_url):
-            if not rel or not rel.startswith("/"):
+            if not rel:
+                continue
+            if not rel.startswith("/"):
+                if self.submission_store and (size := self.submission_store.promoted_glb_size(rel)) is not None:
+                    total_bytes += size
+                    found_any = True
                 continue
             if rel.startswith(PUBLIC_PREFIX) and self.submission_store:
                 fname = rel.removeprefix(PUBLIC_PREFIX)
@@ -287,7 +293,7 @@ class SffwikiAdapter:
                     wikiUrl=c.wikiUrl,
                     glbUrl=c.glbUrl,
                     fileSizeBytes=file_size,
-                    previewUrl=preview_url,
+                    previewUrl=c.previewUrl or preview_url,
                     dimensionsMm=c.dimensionsMm,
                     finishes=c.finishes,
                     fixedParts=c.fixedParts,
@@ -320,7 +326,7 @@ class SffwikiAdapter:
                     glbUrl=p.glbUrl,
                     radiatorGlbUrl=p.radiatorGlbUrl,
                     fileSizeBytes=file_size,
-                    previewUrl=preview_url,
+                    previewUrl=p.previewUrl or preview_url,
                     dimensionsMm=dims,
                     embedUrl=f"/build-studio/?embed=part&title={quote(page_title)}",
                     studioUrl=f"/build-studio/?part={quote(p.id)}",
@@ -352,7 +358,7 @@ class SffwikiAdapter:
                 self._last_catalog = resp
             except Exception as exc:
                 log.exception("Catalog build failed; serving fallback catalog: %s", exc)
-                resp = self._last_catalog or self._overlay(self._seed_catalog())
+                resp = self._overlay(self._last_catalog or self._seed_catalog())
                 ok = False
             ttl = self._settings.SFFWIKI_CACHE_TTL_SEC if ok else self.FAILURE_TTL_SEC
             with self._lock:

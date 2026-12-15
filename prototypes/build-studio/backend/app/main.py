@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
+from .r2 import r2_enabled
 from .submission_api import studio_router
 from .submissions import SubmissionStore
 from .wiki_verifier import WikiPageVerifier
@@ -144,6 +145,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         cat = adapter.get_catalog()
         return {
             "status": "ok",
+            "r2Enabled": r2_enabled(settings),
             "storageBackend": settings.STUDIO_STORAGE_BACKEND,
             "catalogSource": cat.source,
             "cases": len(cat.cases),
@@ -171,7 +173,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
 
     @app.get("/api/studio/asset-by-page", response_model=AssetLookupResponse)
     def asset_by_page(response: Response, title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:
-        response.headers["Cache-Control"] = f"public, max-age={settings.SFFWIKI_CACHE_TTL_SEC}"
+        response.headers["Cache-Control"] = "no-cache"
         return adapter.lookup_asset_by_page(title)
 
     @app.get("/api/studio/cases/{case_id}/appearance", response_model=CaseAppearanceProfile)

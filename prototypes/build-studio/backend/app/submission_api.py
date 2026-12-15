@@ -392,10 +392,9 @@ def studio_router(settings, adapter, store, verifier):
 
     @router.get("/assets/community/{filename}")
     def asset(filename: str):
-        path = store.get_approved_asset_path(filename)
-        url = store.object_url(filename) if path else None
+        url = store.promoted_asset_url(filename)
         if url:
-            return RedirectResponse(url, status_code=308, headers={"Cache-Control": "public, max-age=86400"})
-        return _file(path, True)
+            return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-cache"})
+        return _file(store.get_approved_asset_path(filename), True)
 
     return router

@@ -13,8 +13,10 @@ import secrets
 import sqlite3
 from tempfile import NamedTemporaryFile
 import threading
+from urllib.parse import urlsplit
 
 from .config import StudioSettings
+from . import r2
 from .models import ModelSubmission, SubmissionListResponse
 from .sffwiki_parser import _norm
 
@@ -35,8 +37,9 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def _atomic_write(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
+def _atomic_write(path, data, *, create_parent=True):
+    if create_parent:
+        path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, delete=False) as f:
         temp = Path(f.name)
         try:
@@ -91,9 +94,8 @@ class SubmissionStore:
     def _publish(self, filename, data):
         _atomic_write(self._path("approved", filename), data)
         if self.settings.STUDIO_R2_ACCOUNT or self.settings.STUDIO_R2_BUCKET:
-            from .r2 import upload
-
-            return upload(self.settings, filename, data)
+            return r2.upload(self.settings, filename, data)
+        return None
 
     def _path(self, folder, filename):
         if not ASSET_FILE_RE.fullmatch(filename):
@@ -200,25 +202,49 @@ class SubmissionStore:
         if not record or record.status == "rejected":
             return None
         if record.publishedGlbUrl:
-            return self.get_approved_asset_path(record.publishedGlbUrl.removeprefix(PUBLIC_PREFIX))
+            return self.get_approved_asset_path(Path(urlsplit(record.publishedGlbUrl).path).name)
         path = self._path("pending", submission_id + ".glb")
         return path if path.is_file() else None
 
     def get_approved_asset_path(self, filename):
-        match = re.fullmatch(r"([A-Za-z0-9_-]{8,24})_([a-f0-9]{12})\.(glb|webp|png|jpg)", filename)
-        if not match:
-            return None
-        record = self.get_submission(match[1])
-        expected_base = f"{record.id}_{record.sha256[:12]}" if record else None
-        if (
-            not record
-            or record.status != "approved"
-            or record.publishedGlbUrl != f"{PUBLIC_PREFIX}{expected_base}.glb"
-            or match[2] != record.sha256[:12]
-        ):
+        if not self._approved_asset(filename):
             return None
         path = self._path("approved", filename)
         return path if path.is_file() else None
+
+    def _approved_asset(self, filename) -> ModelSubmission | None:
+        match = re.fullmatch(r"([A-Za-z0-9_-]{8,24})_[a-f0-9]{12}\.(glb|webp|png|jpg)", filename)
+        if not match:
+            return None
+        record = self.get_submission(match[1])
+        if not record or record.status != "approved" or not record.publishedGlbUrl:
+            return None
+        glb_name = Path(urlsplit(record.publishedGlbUrl).path).name
+        if filename == glb_name:
+            return record
+        if record.publishedPreviewUrl:
+            return record if filename == Path(urlsplit(record.publishedPreviewUrl).path).name else None
+        # Older records only stored the model URL.
+        if match[2] != "glb" and Path(filename).stem == Path(glb_name).stem:
+            return record
+        return None
+
+    def promoted_glb_size(self, url: str) -> int | None:
+        record = self._approved_asset(Path(urlsplit(url).path).name)
+        if record and record.publishedGlbUrl == url:
+            return record.optimization.finalBytes if record.optimization else record.fileSizeBytes
+        return None
+
+    def promoted_asset_url(self, filename):
+        if not r2.r2_enabled(self.settings):
+            return None
+        record = self._approved_asset(filename)
+        if not record:
+            return None
+        for url in (record.publishedGlbUrl, record.publishedPreviewUrl):
+            if url and url.startswith("https://") and Path(urlsplit(url).path).name == filename:
+                return url
+        return None
 
     def get_approved_preview_url(self, glb_filename: str) -> str | None:
         if not glb_filename.endswith(".glb"):
@@ -242,21 +268,41 @@ class SubmissionStore:
             data = pending.read_bytes()
             if hashlib.sha256(data).hexdigest() != record.sha256:
                 raise SubmissionConflict("pending file changed")
-            stem = f"{record.id}_{record.sha256[:12]}"
-            files = {stem + ".glb": data}
+            from .glb_optimizer import optimize_glb
+            from .preview_generator import generate_preview
+
+            optimized, record.optimization = optimize_glb(data, record.category)
             preview = self._decode_preview(record.previewThumbnail)
+            if not preview:
+                # Blender can render the source without needing a Meshopt decoder.
+                generated = generate_preview(self.settings, data)
+                if generated:
+                    preview = ("webp", generated)
+
+            # Include both artifacts in the filename version so retries cannot
+            # replace an immutable object with different bytes.
+            version = hashlib.sha256(optimized).digest()
             if preview:
                 ext, raw_img = preview
+                version = hashlib.sha256(version + ext.encode() + raw_img).digest()
+            stem = f"{record.id}_{version.hex()[:12]}"
+            files = {f"{stem}.glb": optimized}
+            if preview:
                 files[f"{stem}.{ext}"] = raw_img
+
+            urls = {}
             try:
                 for filename, content in files.items():
                     url = self._publish(filename, content)
+                    urls[filename] = url or PUBLIC_PREFIX + filename
                     if url:
                         objects.append((filename, url))
             except ConnectionError:
                 logging.warning("Retryable upload failure for %s after %d objects", submission_id, len(objects))
                 raise
-            record.publishedGlbUrl = PUBLIC_PREFIX + stem + ".glb"
+            record.publishedGlbUrl = urls[f"{stem}.glb"]
+            if preview:
+                record.publishedPreviewUrl = urls[f"{stem}.{ext}"]
         with self._connection(True) as db:
             if self._get(db, submission_id).status != "pending":
                 raise SubmissionConflict("submission already reviewed")

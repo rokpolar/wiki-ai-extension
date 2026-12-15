@@ -3,6 +3,7 @@ import json
 import logging
 import secrets
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Literal
@@ -11,6 +12,9 @@ from pydantic import BaseModel, Field, FiniteFloat, model_validator
 
 from .models import AssetCategory
 from .submissions import _atomic_write
+
+PREVIEW_QUEUE = "approval-previews"
+WORKER_HEARTBEAT = ".renderer-heartbeat"
 
 Point = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
 
@@ -63,14 +67,20 @@ def wait_for_job(job: Path, timeout: float = 35.0) -> dict | None:
     while time.monotonic() < deadline:
         if result_file.is_file():
             return json.loads(result_file.read_text())
-        time.sleep(0.25)
+        time.sleep(min(0.25, max(0, deadline - time.monotonic())))
     return json.loads(result_file.read_text()) if result_file.is_file() else None
 
 
-def process(job: Path, executable: str = "blender") -> dict:
-    script = Path(__file__).with_name("render_model.py")
+def process(job: Path, executable: str = "blender", *, preview: bool = False) -> dict:
+    script = Path(__file__).with_name("render_glb_preview.py" if preview else "render_model.py")
     try:
-        Design.model_validate_json((job / "design.json").read_bytes())
+        timeout = 180
+        if preview:
+            timeout = min(timeout, float((job / "preview.deadline").read_text()) - time.time())
+            if timeout <= 0:
+                raise TimeoutError("preview request expired")
+        else:
+            Design.model_validate_json((job / "design.json").read_bytes())
         with (job / "render.log").open("wb") as log:
             subprocess.run(
                 [
@@ -88,15 +98,20 @@ def process(job: Path, executable: str = "blender") -> dict:
                 check=True,
                 stdout=log,
                 stderr=subprocess.STDOUT,
-                timeout=180,
+                timeout=timeout,
             )
-        if not (job / "model.glb").is_file() or not (job / "preview.webp").is_file():
+        if not (job / "preview.webp").is_file() or (not preview and not (job / "model.glb").is_file()):
             raise RuntimeError("render output missing")
         result = {"status": "ready"}
     except Exception as exc:
-        logging.exception("Render failed for %s", job.name)
+        if job.is_dir():
+            logging.warning("Render failed for %s (%s)", job.name, type(exc).__name__)
         result = {"status": "failed", "reason": str(exc) or type(exc).__name__}
-    _atomic_write(job / "result.json", json.dumps(result).encode())
+    try:
+        _atomic_write(job / "result.json", json.dumps(result).encode(), create_parent=not preview)
+    except FileNotFoundError:
+        if not preview:
+            raise
     return result
 
 
@@ -105,8 +120,18 @@ if __name__ == "__main__":
 
     root = get_settings().STUDIO_JOBS_DIR
     root.mkdir(parents=True, exist_ok=True)
+    def heartbeat():
+        while True:
+            (root / WORKER_HEARTBEAT).touch()
+            time.sleep(1)
+
+    threading.Thread(target=heartbeat, daemon=True).start()
     while True:
-        pending = [f for f in root.glob("*/design.json") if not (f.parent / "result.json").exists()]
-        for design_file in sorted(pending, key=lambda p: p.stat().st_mtime):
-            process(design_file.parent)
+        previews = (root / PREVIEW_QUEUE).glob("*/preview.deadline")
+        for request in previews:
+            if not (request.parent / "result.json").is_file():
+                process(request.parent, preview=True)
+        designs = [path for path in root.glob("*/design.json") if not (path.parent / "result.json").is_file()]
+        for request in sorted(designs, key=lambda path: path.stat().st_mtime):
+            process(request.parent)
         time.sleep(0.5)

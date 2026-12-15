@@ -1094,13 +1094,13 @@ def test_view_limit_respects_only_trusted_proxy_headers(tmp_path, peer, trusted)
     assert other.json()["views"] == (61 if trusted else 60)
 
 
-def test_asset_by_page_cache_control_uses_catalog_ttl(tmp_path):
+def test_asset_by_page_requires_cache_revalidation(tmp_path):
     client, _ = mk_client(tmp_path, SFFWIKI_CACHE_TTL_SEC=123)
     for title, found in [("FormD T1 V2.1", True), ("Unknown case", False)]:
         response = client.get("/api/studio/asset-by-page", params={"title": title})
         assert response.status_code == 200
         assert response.json()["found"] is found
-        assert response.headers["Cache-Control"] == "public, max-age=123"
+        assert response.headers["Cache-Control"] == "no-cache"
 
 
 def test_seed_case_defaults_reference_offered_finishes_and_spine_modes():
@@ -1131,12 +1131,12 @@ def test_public_studio_response_field_names(client):
         "maxGpuLengthMm", "maxGpuSlots", "maxCoolerHeightMm", "supportedPsuFormFactors",
         "supportedCategories", "mountInterface", "supportedPsuInterfaces", "defaultFinish", "finishes", "fixedParts", "defaultLed",
         "appearanceSource", "defaultSelection", "spineModes", "defaultSpineSlot",
-        "radSupportMm", "maxRadiatorStackMm", "glbUrl", "wikiTitle", "wikiAliases", "wikiUrl",
+        "radSupportMm", "maxRadiatorStackMm", "glbUrl", "wikiTitle", "wikiAliases", "wikiUrl", "previewUrl",
     }
     part_fields = {
         "id", "category", "brand", "name", "subtitle", "modelTier", "source", "socketId",
         "specs", "accentColor", "wikiTitle", "wikiAliases", "wikiUrl", "glbUrl", "mountInterface",
-        "radiatorGlbUrl", "defaultLed",
+        "radiatorGlbUrl", "defaultLed", "previewUrl",
     }
     spine_fields = {"spineSlot", "maxCoolerHeightMm", "maxGpuThicknessMm", "maxGpuSlots"}
     for case in data["cases"]:

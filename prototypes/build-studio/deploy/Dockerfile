@@ -1,7 +1,10 @@
-FROM python:3.11-slim
+FROM python:3.11-slim-trixie
 
 WORKDIR /srv/studio/backend
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends gltfpack \
+    && rm -rf /var/lib/apt/lists/*
 
 # Runtime-only dependencies (tests/fakeredis excluded)
 RUN pip install --no-cache-dir \

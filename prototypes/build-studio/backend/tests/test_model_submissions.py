@@ -2,6 +2,11 @@
 
 import json
 import struct
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -103,6 +108,7 @@ def settings(tmp_path):
     return StudioSettings(
         _env_file=None,
         STUDIO_DB_PATH=str(tmp_path / "studio.db"),
+        STUDIO_JOBS_DIR=tmp_path / "jobs",
         STUDIO_SUBMISSIONS_DIR=str(tmp_path / "uploads"),
         STUDIO_ADMIN_TOKEN="test-token",
         SFFWIKI_FILTER_API_URL=None,
@@ -565,7 +571,7 @@ def test_r2_publish_and_direct_registration(settings, monkeypatch, tmp_path):
     settings.STUDIO_JOBS_DIR = tmp_path / "jobs"
     settings.STUDIO_R2_ACCOUNT = "a" * 32
     settings.STUDIO_R2_BUCKET = "test"
-    monkeypatch.setattr(r2, "upload", lambda *args: "https://models.sffwiki.org/test.glb")
+    monkeypatch.setattr(r2, "upload", lambda settings, name, data: f"https://models.sffwiki.org/community/{name}")
 
     with TestClient(create_app(settings)) as c:
         # Direct upload + autoApprove in one request
@@ -578,8 +584,9 @@ def test_r2_publish_and_direct_registration(settings, monkeypatch, tmp_path):
         assert res.status_code == 201, res.text
         record = res.json()
         assert record["status"] == "approved" and record["publishedGlbUrl"]
-        redirect = c.get(record["publishedGlbUrl"], follow_redirects=False)
-        assert redirect.status_code == 308 and redirect.headers["location"] == "https://models.sffwiki.org/test.glb"
+        name = record["publishedGlbUrl"].rsplit("/", 1)[-1]
+        redirect = c.get(f"{API}/assets/community/{name}", follow_redirects=False)
+        assert redirect.status_code == 302 and redirect.headers["location"] == record["publishedGlbUrl"]
 
         # Minimal render enqueue + register
         payload = {
@@ -594,3 +601,228 @@ def test_r2_publish_and_direct_registration(settings, monkeypatch, tmp_path):
         (job_dir / "model.glb").write_bytes(pack(scene()))
         reg = c.post(f"{API}/render/{job['job_id']}/register", headers=ADMIN, json={"publish": True})
         assert reg.status_code == 200 and reg.json()["status"] == "approved"
+
+
+@pytest.mark.parametrize("outcome", ["smaller", "equal", "oversized", "failed", "invalid", "lost_metadata"])
+def test_glb_optimizer(monkeypatch, outcome):
+    from app import glb_optimizer
+
+    original = pack(dict(scene(), asset={"version": "2.0", "generator": "x" * 500}))
+    doc = scene()
+    doc["extensionsUsed"] = ["EXT_meshopt_compression"]
+    if outcome == "oversized":
+        doc["asset"]["generator"] = "x" * 1000
+    if outcome == "lost_metadata":
+        del doc["nodes"][1]["extras"]
+    candidate = b"invalid candidate with sufficient length" if outcome == "invalid" else pack(doc)
+    if outcome == "equal":
+        doc["asset"]["generator"] = ""
+        doc["asset"]["generator"] = "x" * (len(original) - len(pack(doc)))
+        candidate = pack(doc)
+        assert len(candidate) == len(original)
+
+    monkeypatch.setattr(glb_optimizer.shutil, "which", lambda name: "/bin/gltfpack" if name == "gltfpack" else None)
+
+    def run(command, **kwargs):
+        assert command[0:2] == ["/bin/gltfpack", "-i"]
+        assert Path(command[2]).read_bytes() == original
+        assert command[3] == "-o"
+        assert command[5:] == ["-cc", "-kn", "-km", "-ke"]
+        assert kwargs["check"] and kwargs["timeout"] > 0
+        if outcome == "failed":
+            raise subprocess.CalledProcessError(1, command)
+        Path(command[4]).write_bytes(candidate)
+
+    monkeypatch.setattr(glb_optimizer.subprocess, "run", run)
+    data, meta = glb_optimizer.optimize_glb(original, "gpu")
+    accepted = outcome in ("smaller", "equal")
+    assert data == (candidate if accepted else original)
+    assert meta.model_dump() == {
+        "optimized": accepted,
+        "method": "gltfpack" if accepted else "original",
+        "originalBytes": len(original),
+        "finalBytes": len(data),
+    }
+
+
+def test_approval_pipeline_r2(settings, client, monkeypatch):
+    from app import glb_optimizer, preview_generator
+    from app.models import GlbOptimization
+
+    raw = pack(dict(scene(), asset={"version": "2.0", "generator": "x" * 500}))
+    optimized = pack(dict(scene(), extensionsUsed=["EXT_meshopt_compression"]))
+    webp = b"RIFF\x04\x00\x00\x00WEBP"
+    optimizer = Mock(return_value=(optimized, GlbOptimization(
+        optimized=True, method="gltfpack", originalBytes=len(raw), finalBytes=len(optimized),
+    )))
+    renderer = Mock(return_value=webp)
+    monkeypatch.setattr(glb_optimizer, "optimize_glb", optimizer)
+    monkeypatch.setattr(preview_generator, "generate_preview", renderer)
+    s3 = Mock()
+    create_s3 = Mock(return_value=s3)
+    class S3Error(Exception):
+        pass
+
+    monkeypatch.setitem(sys.modules, "boto3", SimpleNamespace(client=create_s3))
+    monkeypatch.setitem(sys.modules, "botocore.config", SimpleNamespace(Config=Mock()))
+    monkeypatch.setitem(sys.modules, "botocore.exceptions",
+                        SimpleNamespace(BotoCoreError=S3Error, ClientError=S3Error))
+
+    # Warm the catalog and approve an asset before turning on R2.
+    previous = upload(client).json()
+    legacy = client.post(f"{QUEUE}/{previous['id']}/approve", headers=ADMIN).json()
+    s3.put_object.assert_not_called()
+    assert client.get(API + "/health").json()["r2Enabled"] is False
+    assert client.get(API + "/asset-by-page", params={"title": CARD}).json()["glbUrl"] == legacy["publishedGlbUrl"]
+    optimizer.reset_mock()
+    renderer.reset_mock()
+
+    settings.STUDIO_R2_ACCOUNT = "a" * 32
+    settings.STUDIO_R2_BUCKET = "studio-test"
+    settings.STUDIO_R2_PUBLIC_URL = "https://assets.test"
+    # A stale object mapping must not override the approved record's local URLs.
+    for field, body in (("publishedGlbUrl", optimized), ("publishedPreviewUrl", webp)):
+        local_url = legacy[field]
+        assert local_url.startswith(f"{API}/assets/community/")
+        filename = Path(local_url).name
+        with SubmissionStore(settings)._connection(write=True) as db:
+            db.execute(
+                "INSERT INTO studio_objects VALUES (?, ?)",
+                (filename, f"https://assets.test/community/{filename}"),
+            )
+        local_file = client.get(local_url, follow_redirects=False)
+        assert local_file.status_code == 200
+        assert local_file.content == body
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test-access")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test-secret")
+    sub = upload(client, data=raw).json()
+    approve_url = f"{QUEUE}/{sub['id']}/approve"
+    s3.put_object.side_effect = [None, S3Error("preview upload failed")]
+    assert client.post(approve_url, headers=ADMIN).status_code == 503
+    assert client.get(f"{QUEUE}/{sub['id']}").json()["status"] == "pending"
+    first_attempt = [call.kwargs["Key"] for call in s3.put_object.call_args_list]
+    for key in first_attempt:
+        assert client.get(f"{API}/assets/{key}", follow_redirects=False).status_code == 404
+    s3.put_object.reset_mock(side_effect=True)
+    optimizer.reset_mock()
+    renderer.reset_mock()
+
+    response = client.post(approve_url, headers=ADMIN)
+    assert [call.kwargs["Key"] for call in s3.put_object.call_args_list] == first_attempt
+    assert response.status_code == 200, response.text
+    approved = response.json()
+    optimizer.assert_called_once_with(raw, "gpu")
+    renderer.assert_called_once_with(settings, raw)
+    assert approved["optimization"] == optimizer.return_value[1].model_dump()
+
+    expected = [
+        (approved["publishedGlbUrl"], optimized, "model/gltf-binary"),
+        (approved["publishedPreviewUrl"], webp, "image/webp"),
+    ]
+    assert s3.put_object.call_count == len(expected)
+    names = []
+    for call, (url, body, content_type) in zip(s3.put_object.call_args_list, expected):
+        name = url.rsplit("/", 1)[-1]
+        names.append(name)
+        assert url == f"https://assets.test/community/{name}"
+        assert call.kwargs == dict(
+            Bucket="studio-test", Key=f"community/{name}", Body=body,
+            ContentType=content_type, CacheControl="public, max-age=31536000, immutable",
+        )
+        # Redirects work without the local mirror.
+        (settings.submissions_dir / "approved" / name).unlink()
+        redirect = client.get(f"{API}/assets/community/{name}", follow_redirects=False)
+        assert redirect.status_code == 302 and redirect.headers["location"] == url
+    assert Path(names[0]).stem == Path(names[1]).stem and names[1].endswith(".webp")
+    assert create_s3.call_args.kwargs["endpoint_url"] == f"https://{'a' * 32}.r2.cloudflarestorage.com"
+
+    lookup = client.get(API + "/asset-by-page", params={"title": CARD}).json()
+    assert lookup["fileSizeBytes"] == len(optimized)
+    part = next(p for p in client.get(API + "/catalog").json()["parts"] if p["id"] == "rtx-5090-fe")
+    for entry in (lookup, part):
+        assert entry["glbUrl"] == approved["publishedGlbUrl"]
+        assert entry["previewUrl"] == approved["publishedPreviewUrl"]
+    health = client.get(API + "/health")
+    assert health.json()["r2Enabled"] is True
+    assert all(secret not in health.text for secret in ("test-access", "test-secret"))
+
+
+def test_approval_without_compressor_or_renderer(settings, client, monkeypatch):
+    from app import glb_optimizer
+
+    monkeypatch.setattr(glb_optimizer.shutil, "which", lambda name: None)
+    sub = upload(client).json()
+    response = client.post(f"{QUEUE}/{sub['id']}/approve", headers=ADMIN)
+    assert response.status_code == 200
+    approved = response.json()
+    assert approved["optimization"]["optimized"] is False
+    assert approved["publishedPreviewUrl"] is None
+    assert approved["publishedGlbUrl"].startswith(API + "/assets/community/")
+    assert client.get(approved["publishedGlbUrl"]).content == pack(scene())
+    assert client.get(API + "/health").json()["r2Enabled"] is False
+
+
+@pytest.mark.parametrize("ready", [True, False])
+def test_approval_preview_job(settings, monkeypatch, ready):
+    from app import model_jobs, preview_generator
+
+    raw = pack(scene())
+    image = b"RIFF\x04\x00\x00\x00WEBP"
+    settings.STUDIO_JOBS_DIR.mkdir()
+    (settings.STUDIO_JOBS_DIR / model_jobs.WORKER_HEARTBEAT).touch()
+    settings.STUDIO_APPROVAL_PREVIEW_TIMEOUT_SEC = 2
+
+    def wait(job, timeout):
+        assert (job / "preview-input.glb").read_bytes() == raw
+        assert (job / "preview.deadline").is_file()
+        assert timeout == 2
+        if ready:
+            (job / "preview.webp").write_bytes(image)
+            return {"status": "ready"}
+        return None
+
+    monkeypatch.setattr(preview_generator, "wait_for_job", wait)
+    assert preview_generator.generate_preview(settings, raw) == (image if ready else None)
+    assert not list((settings.STUDIO_JOBS_DIR / model_jobs.PREVIEW_QUEUE).iterdir())
+
+
+def test_glb_optimizer_restores_scene_extras(monkeypatch):
+    from app import glb_optimizer
+
+    doc = scene()
+    doc["asset"]["generator"] = "x" * 500
+    scene_extras = {"datum": {"assetSpecVersion": "2.0", "mountInterface": "pcie.x16.v1"}}
+    doc["scenes"][0]["extras"] = scene_extras
+    original = pack(doc)
+    del doc["scenes"][0]["extras"]
+    del doc["asset"]["generator"]
+    doc["extensionsUsed"] = ["EXT_meshopt_compression"]
+    compressed = pack(doc)
+    monkeypatch.setattr(glb_optimizer.shutil, "which", lambda name: "/bin/gltfpack")
+    monkeypatch.setattr(glb_optimizer.subprocess, "run",
+                        lambda command, **kwargs: Path(command[4]).write_bytes(compressed))
+
+    result, metadata = glb_optimizer.optimize_glb(original, "gpu")
+    assert metadata.optimized
+    assert glb_optimizer._document(result, len(result))["scenes"][0]["extras"] == scene_extras
+
+
+def test_glb_optimizer_tries_node_after_cli_failure(monkeypatch):
+    from app import glb_optimizer
+
+    original = pack(dict(scene(), asset={"version": "2.0", "generator": "x" * 500}))
+    output = pack(dict(scene(), extensionsUsed=["EXT_meshopt_compression"]))
+    monkeypatch.setattr(glb_optimizer.shutil, "which", lambda name: f"/bin/{name}")
+
+    def run(command, **kwargs):
+        if command[0] == "/bin/gltfpack":
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+        assert command[0] == "/bin/node" and Path(command[1]).name == "optimize-glb.mjs"
+        assert Path(command[2]).read_bytes() == original
+        Path(command[3]).write_bytes(output)
+
+    process = Mock(side_effect=run)
+    monkeypatch.setattr(glb_optimizer.subprocess, "run", process)
+    result, metadata = glb_optimizer.optimize_glb(original, "gpu")
+    assert process.call_count == 2
+    assert result == output and metadata.optimized and metadata.method == "node-meshopt"

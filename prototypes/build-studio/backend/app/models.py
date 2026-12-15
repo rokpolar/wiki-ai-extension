@@ -61,6 +61,7 @@ class CaseAppearanceProfile(BaseModel):
 
 
 class WikiLinkedModel(BaseModel):
+    previewUrl: Optional[str] = None
     wikiTitle: Optional[str] = None
     wikiUrl: Optional[str] = None
     glbUrl: Optional[str] = None
@@ -438,6 +439,13 @@ class SubmissionReview(BaseModel):
     reviewNote: str = Field(default="", max_length=1000, validation_alias=AliasChoices("reviewNote", "note"))
 
 
+class GlbOptimization(BaseModel):
+    optimized: bool
+    method: str
+    originalBytes: int
+    finalBytes: int
+
+
 class ModelSubmission(BaseModel):
     id: str
     status: SubmissionStatus = "pending"
@@ -445,6 +453,8 @@ class ModelSubmission(BaseModel):
     reviewedAt: Optional[str] = None
     reviewNote: str = ""
     publishedGlbUrl: Optional[str] = None
+    publishedPreviewUrl: Optional[str] = None
+    optimization: Optional[GlbOptimization] = None
     sha256: str
     fileName: str
     fileSizeBytes: int

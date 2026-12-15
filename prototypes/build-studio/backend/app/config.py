@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Optional
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent  # prototypes/build-studio/backend
@@ -23,10 +23,12 @@ class StudioSettings(BaseSettings):
     SFFWIKI_FILTER_API_URL: Optional[str] = None
     SFFWIKI_MEDIAWIKI_API_URL: Optional[str] = None
     STUDIO_JOBS_DIR: Path = BACKEND_DIR / "data" / "jobs"
+    STUDIO_APPROVAL_PREVIEW_TIMEOUT_SEC: float = Field(default=20, ge=0, allow_inf_nan=False)
     STUDIO_SUBMISSIONS_DIR: str = "backend/data/submissions"
     STUDIO_MAX_UPLOAD_BYTES: int = 15 * 1024 * 1024
     STUDIO_UPLOAD_RATE_LIMIT_PER_MIN: int = 10
     STUDIO_R2_ACCOUNT: str = ""
+    STUDIO_R2_ENDPOINT_URL: str = ""
     STUDIO_R2_BUCKET: str = ""
     STUDIO_R2_PUBLIC_URL: str = "https://models.sffwiki.org"
     STUDIO_ADMIN_TOKEN: Optional[str] = None

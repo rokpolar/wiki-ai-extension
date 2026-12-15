@@ -4,6 +4,7 @@ import type {
   CameraAngleId,
   CaseFinishId,
   FocalLengthMm,
+  RgbConfig,
   StudioConfig,
   StudioPresetId,
 } from './types';
@@ -354,6 +355,38 @@ export function kelvinToTintRgb(kelvin: number): [number, number, number] {
   return [1 - 0.16 * c, 1 - 0.05 * c, 1];
 }
 
+export function cloneRgbConfig(rgb: RgbConfig = DEFAULT_RGB_CONFIG): RgbConfig {
+  return {
+    mode: rgb.mode,
+    effect: rgb.effect,
+    syncColor: rgb.syncColor,
+    brightness: rgb.brightness,
+    zones: {
+      case_exterior: { ...rgb.zones.case_exterior },
+      case_interior: { ...rgb.zones.case_interior },
+      ram: { ...rgb.zones.ram },
+      cooler: { ...rgb.zones.cooler },
+      gpu: { ...rgb.zones.gpu },
+      fans: { ...rgb.zones.fans },
+    },
+  };
+}
+
+export const DEFAULT_RGB_CONFIG: RgbConfig = {
+  mode: 'sync',
+  effect: 'static',
+  syncColor: '#7ee7ff',
+  brightness: 1,
+  zones: {
+    case_exterior: { enabled: true, color: '#7ee7ff' },
+    case_interior: { enabled: true, color: '#9ad7ff' },
+    ram: { enabled: true, color: '#c4b5fd' },
+    cooler: { enabled: true, color: '#7ee7ff' },
+    gpu: { enabled: true, color: '#fb7185' },
+    fans: { enabled: true, color: '#34d399' },
+  },
+};
+
 export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   mountOptions: {
     psuPosition: 'front', psuFlip: false, gpuMountMode: 'horizontal',
@@ -367,6 +400,8 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   focalLengthMm: 50,
   shadowsEnabled: true,
   rgbEnabled: true,
+  systemPowerOn: true,
+  rgbConfig: DEFAULT_RGB_CONFIG,
   sidePanelOpen: false,
   caseOpacity: 1.0,
   explodeAmount: 0,

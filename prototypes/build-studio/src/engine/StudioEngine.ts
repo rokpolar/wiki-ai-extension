@@ -45,6 +45,15 @@ import { applyPhotographicFinish } from './snapshotPostProcess';
 import { buildAirflowArrows, buildProceduralPart, buildSocketCpuMount, type ProceduralKind } from './proceduralHardware';
 import { AirflowParticleSystem } from './airflowParticles';
 import { buildPowerCables, caseLocalGeometryBounds, collectCableObstacles, type PowerCableSceneContext } from './powerCables';
+import { FanAnimator, fanHostKindFromSocket, type FanScanHost } from './fanAnimator';
+import { RgbController, type RgbDriveState, type RgbHost } from './rgbController';
+import {
+  PowerButtonController,
+  applyPowerLedMaterials,
+  collectPowerLedMaterials,
+  discoverOrAttachPowerButton,
+  objectIsPowerButton,
+} from './systemPowerAndRgb';
 import {
   AIO_PORT_BLOCK_1,
   AIO_PORT_BLOCK_2,
@@ -91,6 +100,7 @@ import type {
   QualityTier,
   SceneMetrics,
   SnapshotOptions,
+  RgbZoneId,
   SnapshotProgress,
   SocketId,
   SpineSlotMode,
@@ -154,6 +164,8 @@ export interface StudioEngineCallbacks {
   onSandboxPreviewCleared?: () => void;
   onContextLost?: (lost: boolean) => void;
   onError?: (err: Error) => void;
+  /** Fired when the 3D power button toggles chassis power. */
+  onPowerToggle?: (powerOn: boolean) => void;
 }
 
 /** Halton low-discrepancy sequence for jittered sub-pixel AA & softbox area-light sampling */
@@ -294,6 +306,13 @@ export class StudioEngine {
   private boardSocketFrames = new Map<SocketId, SocketFrame>();
   private mountWarnings: string[] = [];
   private mountedHardware = new Map<SocketId, { group: THREE.Group; pooled: boolean; plate?: THREE.Group }>();
+  private fanAnimator!: FanAnimator;
+  private rgbController!: RgbController;
+  private powerClick!: PowerButtonController;
+  private powerLedFactor = 1;
+  private powerHover = false;
+  private powerLedMaterials: THREE.MeshStandardMaterial[] = [];
+  private fallbackPowerButton: THREE.Group | null = null;
   private readonly dimmContacts: THREE.Object3D[] = [];
   private glbHardwarePool = new Map<string, THREE.Group>();
   private glbLoadingPromises = new Map<string, Promise<THREE.Group>>();
@@ -346,6 +365,15 @@ export class StudioEngine {
     this.container = container;
     this.callbacks = callbacks;
     this.config = { ...DEFAULT_STUDIO_CONFIG, ...initialConfig };
+    this.fanAnimator = new FanAnimator();
+    this.rgbController = new RgbController(this.config.systemPowerOn ? 1 : 0);
+    this.powerLedFactor = this.config.systemPowerOn ? 1 : 0;
+    this.powerClick = new PowerButtonController(this.config.systemPowerOn, (powerOn) => {
+      this.config = { ...this.config, systemPowerOn: powerOn };
+      this.paintPowerLed();
+      this.callbacks.onPowerToggle?.(powerOn);
+      this.invalidate();
+    });
     this.caseDef = getCaseDefinition(this.config.caseId);
     this.targetSpineDeltaX = getSpineDeltaX(this.config.caseId, this.config.spineSlotMode);
     this.currentSpineDeltaX = this.targetSpineDeltaX;
@@ -505,6 +533,10 @@ export class StudioEngine {
 
     // Listeners
     this.renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
+    this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.addEventListener('pointermove', this.onPointerMove);
+    this.renderer.domElement.addEventListener('pointerup', this.onPointerUp);
+    this.renderer.domElement.addEventListener('pointerleave', this.onPointerLeave);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
 
@@ -690,6 +722,7 @@ export class StudioEngine {
       this.setBuildSelection(this.selection);
 
       this.applyCurrentCaseAppearance();
+      this.installCasePowerAndAccents(caseBox);
 
       this.metrics = {
         ...this.metrics,
@@ -1178,6 +1211,7 @@ export class StudioEngine {
     }
 
     this.applyRgbToggle(this.config.rgbEnabled);
+    this.refreshMotionAndLights();
     this.rebuildPowerCables();
     this.recomputeHardwareMetrics();
     this.rebuildAirflow();
@@ -1203,6 +1237,7 @@ export class StudioEngine {
           if (group) this.mountPooledGlb(mount, group);
           else this.mountProcedural(mount);
           this.applyRgbToggle(this.config.rgbEnabled);
+          this.refreshMotionAndLights();
           this.rebuildPowerCables();
           this.recomputeHardwareMetrics();
           this.invalidate();
@@ -1221,6 +1256,7 @@ export class StudioEngine {
             }
           }
           this.applyRgbToggle(this.config.rgbEnabled);
+          this.refreshMotionAndLights();
           this.rebuildPowerCables();
           this.recomputeHardwareMetrics();
           this.invalidate();
@@ -1656,8 +1692,17 @@ export class StudioEngine {
       this.keyLight.castShadow = this.config.shadowsEnabled;
       this.renderer.shadowMap.needsUpdate = true;
     }
+    if (patch.systemPowerOn !== undefined && this.powerClick) {
+      this.powerClick.setPower(this.config.systemPowerOn);
+    }
     if (patch.rgbEnabled !== undefined && patch.rgbEnabled !== prev.rgbEnabled) {
       this.applyRgbToggle(this.config.rgbEnabled);
+    }
+    if (patch.rgbConfig || patch.systemPowerOn !== undefined || (patch.rgbEnabled !== undefined && patch.rgbEnabled === prev.rgbEnabled)) {
+      this.rgbController?.update(0, this.rgbDriveState());
+    }
+    if (patch.systemPowerOn !== undefined || patch.rgbEnabled !== undefined || patch.rgbConfig) {
+      this.paintPowerLed();
     }
     if (patch.caseOpacity !== undefined) {
       this.applyCaseOpacity(this.config.caseOpacity, false);
@@ -2529,28 +2574,103 @@ export class StudioEngine {
 
   private applyRgbToggle(enabled: boolean): void {
     this.activeRoom?.setAccentLightsEnabled(enabled);
-    for (const entry of this.mountedHardware.values()) {
-      entry.group.traverse((obj) => {
-        if (!(obj instanceof THREE.Mesh)) return;
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of mats) {
-          if (m instanceof THREE.MeshStandardMaterial && m.userData?.isRgb) {
-            const origIntensity = Number(m.userData.rgbIntensity ?? 2.0);
-            if (m.userData.isRealGlbRgb) {
-              const emissiveHex = String(m.userData.rgbEmissiveHex ?? '#ffffff');
-              m.emissive.set(enabled ? emissiveHex : '#000000');
-              m.emissiveIntensity = enabled ? origIntensity : 0;
-            } else {
-              const hex = String(m.userData.rgbColor ?? '#38bdf8');
-              m.color.set(enabled ? hex : '#3a4250');
-              m.emissive.set(enabled ? hex : '#000000');
-              m.emissiveIntensity = enabled ? origIntensity : 0;
-            }
-          }
-        }
-      });
-    }
+    this.rgbController?.update(0, this.rgbDriveState());
   }
+
+  private rgbDriveState(): RgbDriveState {
+    return {
+      powerOn: this.config.systemPowerOn,
+      rgbEnabled: this.config.rgbEnabled,
+      rgb: this.config.rgbConfig,
+    };
+  }
+
+  private rgbZoneForSocket(socketId: string): RgbZoneId | null {
+    if (socketId.includes('fan_')) return 'fans';
+    if (socketId.includes('rad') || socketId.includes('cooler')) return 'cooler';
+    if (socketId.includes('gpu')) return 'gpu';
+    if (socketId.includes('dimm') || socketId.includes('ram')) return 'ram';
+    if (socketId.includes('mobo')) return 'case_interior';
+    return null;
+  }
+
+  private refreshMotionAndLights(): void {
+    if (!this.fanAnimator || !this.rgbController) return;
+    const fanHosts: FanScanHost[] = [];
+    const rgbHosts: RgbHost[] = [];
+    for (const [socketId, entry] of this.mountedHardware) {
+      const kind = fanHostKindFromSocket(socketId);
+      if (kind) fanHosts.push({ object: entry.group, kind, socketId });
+      rgbHosts.push({ object: entry.group, zone: this.rgbZoneForSocket(socketId) });
+    }
+    this.fanAnimator.rescan(fanHosts);
+    this.rgbController.sync(rgbHosts);
+    this.rgbController.update(0, this.rgbDriveState());
+  }
+
+  private installCasePowerAndAccents(caseBox: THREE.Box3): void {
+    if (!this.rgbController) return;
+    this.fallbackPowerButton?.removeFromParent();
+    if (this.fallbackPowerButton) disposeObject3D(this.fallbackPowerButton, this.sharedEngineTextures);
+    this.fallbackPowerButton = discoverOrAttachPowerButton(this.caseRoot, caseBox);
+    this.powerLedMaterials = collectPowerLedMaterials(this.caseRoot);
+    this.rgbController.attachCaseAccents(this.caseRoot, caseBox);
+    this.refreshMotionAndLights();
+    this.paintPowerLed();
+  }
+
+  private paintPowerLed(): void {
+    const factor = this.powerLedFactor ?? (this.config.systemPowerOn ? 1 : 0);
+    applyPowerLedMaterials(this.powerLedMaterials ?? [], factor, Boolean(this.powerHover));
+  }
+
+  private pointerHitsPower(event: PointerEvent): boolean {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    this.raycaster.setFromCamera(
+      new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      ),
+      this.camera,
+    );
+    const targets: THREE.Object3D[] = [];
+    this.caseRoot.traverse((node) => {
+      if (node.userData?.isPowerButton || /^case_power_button$/i.test(node.name)) targets.push(node);
+    });
+    if (targets.length === 0) return false;
+    return this.raycaster.intersectObjects(targets, true).some((hit) => objectIsPowerButton(hit.object));
+  }
+
+  private onPointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0 || this.isCapturing) return;
+    this.powerClick?.pointerDown(event.clientX, event.clientY);
+  };
+
+  private onPointerMove = (event: PointerEvent): void => {
+    if (this.isCapturing || !this.powerClick) return;
+    const hit = this.pointerHitsPower(event);
+    if (hit === this.powerHover) return;
+    this.powerHover = hit;
+    this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
+    this.paintPowerLed();
+    this.invalidate();
+  };
+
+  private onPointerUp = (event: PointerEvent): void => {
+    if (!this.powerClick || this.isCapturing || event.button !== 0) return;
+    const toggled = this.powerClick.pointerUp(event.clientX, event.clientY, this.pointerHitsPower(event));
+    if (toggled) this.paintPowerLed();
+  };
+
+  private onPointerLeave = (): void => {
+    this.powerClick?.cancel();
+    if (!this.powerHover) return;
+    this.powerHover = false;
+    this.renderer.domElement.style.cursor = '';
+    this.paintPowerLed();
+    this.invalidate();
+  };
 
   private updateExplodeAndPanelOffsets(dtSec: number): boolean {
     const targetExplode = this.config.explodeAmount;
@@ -2654,7 +2774,7 @@ export class StudioEngine {
 
     const hits = this.raycaster
       .intersectObjects(visibleObjects, true)
-      .filter((h) => !h.object.userData?._isGlass);
+      .filter((h) => !h.object.userData?._isGlass && !objectIsPowerButton(h.object));
     if (hits.length === 0) return;
 
     let hitObj: THREE.Object3D | null = hits[0].object;
@@ -2738,6 +2858,24 @@ export class StudioEngine {
       animating = true;
     }
 
+    if (this.fanAnimator) {
+      const fansLive = this.fanAnimator.update(dtSec, this.config.systemPowerOn, this.config.mountOptions);
+      if (fansLive) animating = true;
+    }
+    if (this.rgbController) {
+      const lightsLive = this.rgbController.update(dtSec, this.rgbDriveState());
+      if (lightsLive) animating = true;
+    }
+    if (this.powerClick) {
+      const target = this.config.systemPowerOn ? 1 : 0;
+      const duration = target > this.powerLedFactor ? 0.55 : 0.8;
+      const step = dtSec / Math.max(0.05, duration);
+      if (this.powerLedFactor < target) this.powerLedFactor = Math.min(target, this.powerLedFactor + step);
+      else if (this.powerLedFactor > target) this.powerLedFactor = Math.max(target, this.powerLedFactor - step);
+      this.paintPowerLed();
+      if (Math.abs(this.powerLedFactor - target) > 0.001) animating = true;
+    }
+
     const moving = animating || this.viewChanged;
     this.viewChanged = false;
     const airflowActive = Boolean(this.airflow.showParticles && this.airflowParticleSystem);
@@ -2805,6 +2943,11 @@ export class StudioEngine {
   };
 
   private clearCaseNodes(): void {
+    this.fallbackPowerButton?.removeFromParent();
+    if (this.fallbackPowerButton) disposeObject3D(this.fallbackPowerButton, this.sharedEngineTextures);
+    this.fallbackPowerButton = null;
+    this.powerLedMaterials = [];
+    this.rgbController?.detachAccents();
     const retiredCase = new THREE.Group();
     for (const node of this.caseNodes) retiredCase.add(node.object);
     disposeCaseModel(retiredCase, this.caseMaterials, this.sharedEngineTextures);
@@ -2825,6 +2968,10 @@ export class StudioEngine {
     this.resizeObserver.disconnect();
     this.intersectionObserver.disconnect();
     this.renderer.domElement.removeEventListener('dblclick', this.onDoubleClick);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.removeEventListener('pointermove', this.onPointerMove);
+    this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
+    this.renderer.domElement.removeEventListener('pointerleave', this.onPointerLeave);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.releaseAirflowCache();

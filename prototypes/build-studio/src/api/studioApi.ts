@@ -246,6 +246,24 @@ export async function likeBuild(buildId: string): Promise<BuildLikeResponse> {
   );
 }
 
+export interface ResolvedPartHit {
+  title: string;
+  id?: string | null;
+  kind?: 'case' | 'part' | null;
+  category?: string | null;
+}
+
+export async function resolvePartsByTitles(titles: string[]): Promise<ResolvedPartHit[]> {
+  const unique = [...new Set(titles.map((title) => title.trim()).filter(Boolean))];
+  if (unique.length === 0) return [];
+  const qs = new URLSearchParams({ titles: unique.join(',') });
+  const data = await fetchJson<ResolvedPartHit[] | { items?: ResolvedPartHit[] }>(
+    `/api/studio/resolve-parts?${qs.toString()}`,
+  );
+  if (Array.isArray(data)) return data;
+  return data.items ?? [];
+}
+
 export async function lookupAssetByPage(
   title: string,
   signal?: AbortSignal

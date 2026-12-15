@@ -3,7 +3,9 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MountControls } from '../../src/components/MountControls';
-import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/presets';
+import { PartQuickLinks } from '../../src/components/PartQuickLinks';
+import { PowerRgbControls } from '../../src/components/PowerRgbControls';
+import { cloneRgbConfig, DEFAULT_STUDIO_CONFIG } from '../../src/engine/presets';
 import { SearchableSelect } from '../../src/components/SearchableSelect';
 import { CASE_REGISTRY } from '../../src/engine/caseRegistry';
 import { HARDWARE_CATALOG } from '../../src/engine/hardwareCatalog';
@@ -114,6 +116,72 @@ describe('SearchableSelect', () => {
     act(() => trigger().click());
     expect(optionLabels()).toEqual(['미장착']);
     expect(host.querySelector('[role="status"]')?.textContent).toBe('등록된 3D 모델 없음');
+  });
+});
+
+describe('power, RGB, and wiki links', () => {
+  let host: HTMLDivElement;
+  let root: ReturnType<typeof createRoot>;
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('toggles system power and switches unified RGB to per-part colors', () => {
+    const onPower = vi.fn();
+    const onRgb = vi.fn();
+    act(() => root.render(
+      <PowerRgbControls
+        powerOn
+        rgbEnabled
+        rgb={cloneRgbConfig()}
+        onPower={onPower}
+        onRgbEnabled={() => {}}
+        onRgb={onRgb}
+      />,
+    ));
+    expect(host.textContent).toContain('시스템 전원 ON');
+    expect(host.textContent).not.toContain('케이스 외부');
+    const power = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('시스템 전원'))!;
+    act(() => power.click());
+    expect(onPower).toHaveBeenCalledWith(false);
+
+    const individual = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('부품별 개별 제어'))!;
+    act(() => individual.click());
+    expect(onRgb).toHaveBeenCalledWith(expect.objectContaining({ mode: 'individual' }));
+    act(() => root.render(
+      <PowerRgbControls
+        powerOn
+        rgbEnabled
+        rgb={cloneRgbConfig({ ...cloneRgbConfig(), mode: 'individual' })}
+        onPower={onPower}
+        onRgbEnabled={() => {}}
+        onRgb={onRgb}
+      />,
+    ));
+    expect(host.textContent).toContain('통합 동기화');
+    expect(host.textContent).toContain('케이스 외부');
+    expect(host.textContent).toContain('시스템 팬');
+    expect(host.querySelector('[aria-label="RGB 밝기"]')).toBeTruthy();
+    expect(host.querySelector('[aria-label="Ice Cyan"]')).toBeTruthy();
+    expect(host.querySelector('input[type="color"]')).toBeTruthy();
+  });
+
+  it('links a selected part to SFFWiki and the filter extension', () => {
+    act(() => root.render(<PartQuickLinks wikiTitle="DAN A4-H2O" filterTemplate="sfx-air" />));
+    const links = [...host.querySelectorAll('a')];
+    expect(links.map((link) => link.textContent)).toEqual(['위키 ↗', '필터 비교 ↗']);
+    expect(links[0].getAttribute('href')).toBe('https://sffwiki.org/index.php/DAN_A4-H2O');
+    expect(links[1].getAttribute('href')).toBe('/filter-extension/?group=sfx-air');
   });
 });
 

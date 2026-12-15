@@ -1,18 +1,21 @@
 import { SPINE_MODES, getCaseDefinition, getCaseFinishes } from '../engine/caseRegistry';
 import { detectOsAndMobile } from '../engine/gpuProfile';
 import { HARDWARE_CATALOG } from '../engine/hardwareCatalog';
-import { CAMERA_PRESETS, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/presets';
+import { CAMERA_PRESETS, cloneRgbConfig, DEFAULT_RGB_CONFIG, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/presets';
 import type {
   BuildSelection,
   CameraAngleId,
   CaseFinishId,
   CaseId,
   QualityTier,
+  RgbConfig,
+  RgbEffectId,
   SpineSlotMode,
   StudioConfig,
   StudioPresetId,
   HardwareCatalogItem,
 } from '../engine/types';
+import { RGB_ZONE_IDS } from '../engine/types';
 
 export function isSafeHttpUrl(url?: string | null): url is string {
   if (!url) return false;
@@ -91,6 +94,7 @@ export function parseInitialStateFromUrl(
     spineSlotMode,
     sidePanelOpen: openParam,
     viewMode: 'assemble',
+    rgbConfig: cloneRgbConfig(DEFAULT_RGB_CONFIG),
     ...(presetParam && Object.hasOwn(STUDIO_PRESETS, presetParam) ? { preset: presetParam } : {}),
   };
 
@@ -180,9 +184,48 @@ export function sanitizeRestoredStudioConfig(
   }
   if (typeof raw.shadowsEnabled === 'boolean') out.shadowsEnabled = raw.shadowsEnabled;
   if (typeof raw.rgbEnabled === 'boolean') out.rgbEnabled = raw.rgbEnabled;
+  if (typeof raw.systemPowerOn === 'boolean') out.systemPowerOn = raw.systemPowerOn;
+  const rgb = sanitizeRgbConfig(raw.rgbConfig);
+  if (rgb) out.rgbConfig = rgb;
   if (typeof raw.sidePanelOpen === 'boolean') out.sidePanelOpen = raw.sidePanelOpen;
   if (typeof raw.cameraLocked === 'boolean') out.cameraLocked = raw.cameraLocked;
   if (typeof raw.showMatePoints === 'boolean') out.showMatePoints = raw.showMatePoints;
   if (typeof raw.showPowerCables === 'boolean') out.showPowerCables = raw.showPowerCables;
   return out;
+}
+
+const RGB_EFFECTS: readonly RgbEffectId[] = ['static', 'breathing', 'rainbow', 'off'];
+
+function sanitizeRgbConfig(raw: unknown): RgbConfig | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const value = raw as Record<string, unknown>;
+  const next = cloneRgbConfig(DEFAULT_RGB_CONFIG);
+  if (value.mode === 'sync' || value.mode === 'individual') next.mode = value.mode;
+  if (typeof value.effect === 'string' && RGB_EFFECTS.includes(value.effect as RgbEffectId)) {
+    next.effect = value.effect as RgbEffectId;
+  }
+  if (typeof value.syncColor === 'string' && /^#?[0-9a-f]{6}$/i.test(value.syncColor.trim())) {
+    next.syncColor = normalizeHex(value.syncColor);
+  }
+  if (typeof value.brightness === 'number' && Number.isFinite(value.brightness)) {
+    next.brightness = Math.max(0.2, Math.min(2, value.brightness));
+  }
+  if (value.zones && typeof value.zones === 'object') {
+    const zones = value.zones as Record<string, unknown>;
+    for (const zone of RGB_ZONE_IDS) {
+      const spec = zones[zone];
+      if (!spec || typeof spec !== 'object') continue;
+      const row = spec as Record<string, unknown>;
+      if (typeof row.enabled === 'boolean') next.zones[zone].enabled = row.enabled;
+      if (typeof row.color === 'string' && /^#?[0-9a-f]{6}$/i.test(row.color.trim())) {
+        next.zones[zone].color = normalizeHex(row.color);
+      }
+    }
+  }
+  return next;
+}
+
+function normalizeHex(hex: string): string {
+  const body = hex.trim().replace(/^#/, '');
+  return `#${body.toLowerCase()}`;
 }

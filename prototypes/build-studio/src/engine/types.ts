@@ -80,6 +80,33 @@ export interface MountOptions {
   coolerOrientationDeg: 0 | 90;
 }
 
+export type RgbZoneId = 'case_exterior' | 'case_interior' | 'ram' | 'cooler' | 'gpu' | 'fans';
+
+export type RgbEffectId = 'static' | 'breathing' | 'rainbow' | 'off';
+
+export interface RgbZoneConfig {
+  enabled: boolean;
+  color: string;
+}
+
+export interface RgbConfig {
+  mode: 'sync' | 'individual';
+  effect: RgbEffectId;
+  syncColor: string;
+  /** 0.2 .. 2.0 */
+  brightness: number;
+  zones: Record<RgbZoneId, RgbZoneConfig>;
+}
+
+export const RGB_ZONE_IDS: readonly RgbZoneId[] = [
+  'case_exterior',
+  'case_interior',
+  'ram',
+  'cooler',
+  'gpu',
+  'fans',
+];
+
 export interface StudioConfig {
   mountOptions: MountOptions;
   preset: StudioPresetId;
@@ -89,6 +116,9 @@ export interface StudioConfig {
   focalLengthMm: FocalLengthMm;
   shadowsEnabled: boolean;
   rgbEnabled: boolean;
+  /** Chassis power. Fans spin up and RGB / the power LED fade with this flag. */
+  systemPowerOn: boolean;
+  rgbConfig: RgbConfig;
   sidePanelOpen: boolean;
   caseOpacity: number; // 0.15 .. 1.0 (X-ray)
   explodeAmount: number; // 0 .. 1

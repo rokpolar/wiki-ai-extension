@@ -112,6 +112,7 @@ export function buildAioWaterblock(
     fog: false,
   });
   rgbMat.userData.isRgb = true;
+  rgbMat.userData.rgbZone = 'cooler';
   rgbMat.userData.rgbColor = ledHex;
   rgbMat.userData.rgbIntensity = 2.1;
 

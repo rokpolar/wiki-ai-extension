@@ -1,4 +1,6 @@
 import { MountControls } from './components/MountControls';
+import { PartQuickLinks } from './components/PartQuickLinks';
+import { PowerRgbControls } from './components/PowerRgbControls';
 import { cases as seedCases, parts as seedParts } from '../backend/data/sffwiki_seed.json';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -45,16 +47,17 @@ import { CABLE_STYLES } from './engine/powerCables';
 import { isAioCooler } from './engine/aioBuilder';
 import {
   isLikelyMobileViewport,
-  isSafeHttpUrl,
   parseInitialStateFromUrl,
   sanitizeRestoredStudioConfig,
 } from './utils/studioConfig';
+import { filterReturnHref, resolveStudioQuery } from './utils/filterDeepLink';
 import { StudioEngine } from './engine/StudioEngine';
 import {
   type RemoteCaseSpec,
   type SavedBuildRecord,
   fetchCatalog,
   loadBuild,
+  resolvePartsByTitles,
   saveBuild,
 } from './api/studioApi';
 import { SaveBuildModal, type SaveBuildDraft } from './components/SaveBuildModal';
@@ -103,6 +106,9 @@ export default function App() {
   const loadSeqRef = useRef(0);
 
   const [config, setConfig] = useState<StudioConfig>(initialUrlRef.current.config);
+  const [filterTemplate, setFilterTemplate] = useState<string | null>(
+    () => new URLSearchParams(initialSearch.current).get('filter')?.trim() || null,
+  );
   const [mountWarnings, setMountWarnings] = useState<string[]>([]);
   const [showParticles, setShowParticles] = useState(false);
   const airflow = useMemo(() => ({
@@ -174,6 +180,8 @@ export default function App() {
     }];
   }), [remoteCases]);
   const activeCaseWikiUrl = activeRemoteCase?.wikiUrl;
+  const activeCaseWikiTitle = activeRemoteCase?.wikiTitle
+    ?? seedCases.find((item) => item.id === config.caseId)?.wikiTitle;
   const modeledParts = useMemo(() => catalogParts.filter((item) => item.glbUrl || item.category === 'fan_rear'), [catalogParts]);
   const spineModes = getCaseSpineModes(config.caseId);
   const activeSpineLimits = getCaseSpineLimits(config.caseId, config.spineSlotMode);
@@ -218,6 +226,9 @@ export default function App() {
           setLoading(false);
         }
       },
+      onPowerToggle: (powerOn) => {
+        if (!cancelled) setConfig((prev) => ({ ...prev, systemPowerOn: powerOn }));
+      },
     });
     engineRef.current = engine;
     // Sync hardware-recommended qualityTier to BOTH React state AND StudioEngine unless URL explicitly set ?tier= (H1 + L4)
@@ -257,23 +268,33 @@ export default function App() {
         }
       }
 
-      // 3. Default startup path (supports `?case=`, `?spine=`, `?angle=`, `?open=1`)
-      const params = new URLSearchParams(initialSearch.current);
-      let initialSelection = init.selection;
-      if (params.has('part') || params.has('cooler')) {
-        const catalog = await catPromise;
-        if (cancelled) return;
-        if (catalog) {
-          initialSelection = parseInitialStateFromUrl(
-            initialSearch.current, isLikelyMobileViewport, catalog.parts
-          ).selection;
-          setSelection(initialSelection);
-        }
-      }
+      // 3. Default startup path: `?case=`, `?part(s)=`, `?wiki(s)=`, `?filter=`, `?spine=`, `?angle=`
+      const catalog = await catPromise;
       if (cancelled) return;
+      const parts = catalog?.parts ?? HARDWARE_CATALOG;
+      const caseMeta = (catalog?.cases ?? seedCases).map((item) => ({
+        id: item.id,
+        name: item.name,
+        wikiTitle: item.wikiTitle,
+        wikiAliases: item.wikiAliases,
+      }));
+      const resolved = await resolveStudioQuery(initialSearch.current, parts, caseMeta, async (titles) => {
+        try {
+          return await resolvePartsByTitles(titles);
+        } catch {
+          return null;
+        }
+      });
+      if (cancelled) return;
+      const initialSelection = resolved.selection;
+      if (resolved.filterTemplate) setFilterTemplate(resolved.filterTemplate);
+      setSelection(initialSelection);
+      if (resolved.caseId !== init.config.caseId) {
+        setConfig((prev) => ({ ...prev, caseId: resolved.caseId }));
+      }
       engine.setBuildSelection(initialSelection);
       try {
-        await engine.loadCaseById(init.config.caseId);
+        await engine.loadCaseById(resolved.caseId);
       } catch {
         // onError callback already updates UI error banner
         return;
@@ -688,6 +709,26 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
+          <button
+            type="button"
+            className={`top-btn power-toggle ${config.systemPowerOn ? 'on' : 'off'}`}
+            title={config.systemPowerOn ? '시스템 전원 끄기' : '시스템 전원 켜기'}
+            onClick={() => patchConfig({ systemPowerOn: !config.systemPowerOn })}
+          >
+            <span className={`power-led-dot ${config.systemPowerOn ? 'on' : ''}`} />
+            <span>전원 {config.systemPowerOn ? 'ON' : 'OFF'}</span>
+          </button>
+          {filterTemplate && (
+            <a
+              href={filterReturnHref(filterTemplate) ?? '/filter-extension/'}
+              className="top-btn wiki-nav-btn"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="필터 확장으로 돌아가기"
+            >
+              <span>필터로 돌아가기 ↗</span>
+            </a>
+          )}
           <a
             href="https://sffwiki.org/filter-extension/"
             className="top-btn wiki-nav-btn"
@@ -773,16 +814,11 @@ export default function App() {
           <div className="panel-section">
             <h3 className="case-picker-heading">
               <Cpu size={14} /> 케이스 & 마감
-              {isSafeHttpUrl(activeCaseWikiUrl) && (
-                <a
-                  className="part-wiki-link"
-                  href={activeCaseWikiUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  위키 <ExternalLink size={10} />
-                </a>
-              )}
+              <PartQuickLinks
+                wikiUrl={activeCaseWikiUrl}
+                wikiTitle={activeCaseWikiTitle}
+                filterTemplate={filterTemplate}
+              />
             </h3>
             <SearchableSelect
               ariaLabel="케이스"
@@ -868,17 +904,12 @@ export default function App() {
                 <div key={category} className="field-group">
                   <div className="field-label-row">
                     <span>{label}</span>
-                    {selectedItem && isSafeHttpUrl(selectedItem.wikiUrl) && (
-                      <a
-                        href={selectedItem.wikiUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="part-wiki-link"
-                        title={`${selectedItem.name.replace(/^★\s*/, '')} SFFWiki 문서 열기`}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        위키 <ExternalLink size={10} />
-                      </a>
+                    {selectedItem && (
+                      <PartQuickLinks
+                        wikiUrl={sandboxParts.find((item) => item.id === selectedItem.id)?.wikiUrl ?? selectedItem.wikiUrl}
+                        wikiTitle={sandboxParts.find((item) => item.id === selectedItem.id)?.wikiTitle ?? selectedItem.wikiTitle}
+                        filterTemplate={filterTemplate}
+                      />
                     )}
                   </div>
                   <SearchableSelect
@@ -1141,14 +1172,17 @@ export default function App() {
               />
             </label>
 
-            <label className="toggle-row">
-              <span>내부 RGB / LED</span>
-              <input
-                type="checkbox"
-                checked={config.rgbEnabled}
-                onChange={(e) => patchConfig({ rgbEnabled: e.target.checked })}
-              />
-            </label>
+          </div>
+
+          <div className="panel-section">
+            <PowerRgbControls
+              powerOn={config.systemPowerOn}
+              rgbEnabled={config.rgbEnabled}
+              rgb={config.rgbConfig}
+              onPower={(systemPowerOn) => patchConfig({ systemPowerOn })}
+              onRgbEnabled={(rgbEnabled) => patchConfig({ rgbEnabled })}
+              onRgb={(rgbConfig) => patchConfig({ rgbConfig })}
+            />
           </div>
 
           <div className="panel-section">

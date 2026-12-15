@@ -132,15 +132,18 @@ function createFanAssembly(
   ring.receiveShadow = true;
   group.add(ring);
 
+  const rotor = new THREE.Group();
+  rotor.name = 'fan_rotor_1';
+
   // Center hub
   const hub = new THREE.Mesh(
     new THREE.CylinderGeometry(s * 0.16, s * 0.16, t * 0.72, 20),
     hubMat
   );
   hub.rotation.x = Math.PI / 2;
-  group.add(hub);
+  rotor.add(hub);
 
-  // 9 angled blades
+  // 9 angled blades, grouped on the hub so the rotor can spin as one piece
   const bladeCount = 9;
   const bladeGeo = new THREE.BoxGeometry(s * 0.29, s * 0.085, t * 0.18);
   for (let i = 0; i < bladeCount; i++) {
@@ -152,8 +155,26 @@ function createFanAssembly(
     blade.rotation.x = 0.48;
     blade.castShadow = true;
     pivot.add(blade);
-    group.add(pivot);
+    rotor.add(pivot);
   }
+  group.add(rotor);
+
+  const ledMat = new THREE.MeshStandardMaterial({
+    color: '#7ee7ff',
+    emissive: '#7ee7ff',
+    emissiveIntensity: 1.6,
+    roughness: 0.25,
+    metalness: 0.05,
+  });
+  ledMat.userData.isRgb = true;
+  ledMat.userData.rgbColor = '#7ee7ff';
+  ledMat.userData.rgbIntensity = 1.6;
+  const ledRing = new THREE.Mesh(
+    new THREE.TorusGeometry(s * 0.4, Math.max(0.0008, t * 0.08), 8, 24),
+    ledMat,
+  );
+  ledRing.name = 'fan_rgb_ring';
+  group.add(ledRing);
 
   return group;
 }
@@ -187,6 +208,7 @@ function buildMotherboard(
     fog: false,
   });
   rgbMat.userData.isRgb = true;
+  rgbMat.userData.rgbZone = 'case_interior';
   rgbMat.userData.rgbColor = item.accentColor ?? '#38bdf8';
   rgbMat.userData.rgbIntensity = 2.2;
 
@@ -277,6 +299,7 @@ function buildGpu(
     fog: false,
   });
   ledMat.userData.isRgb = true;
+  ledMat.userData.rgbZone = 'gpu';
   ledMat.userData.rgbColor = ledColor;
   ledMat.userData.rgbIntensity = isFe ? 1.8 : 2.2;
 
@@ -348,6 +371,7 @@ function buildRam(
     fog: false,
   });
   rgbMat.userData.isRgb = true;
+  rgbMat.userData.rgbZone = 'ram';
   rgbMat.userData.rgbColor = ledHex;
   rgbMat.userData.rgbIntensity = 2.0;
   const hasRgb = !item.id.includes('lp') && !isWhite;
